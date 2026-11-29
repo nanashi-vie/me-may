@@ -5742,3 +5742,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan live trên desktop/mobile.
 - **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — ADMIN-BTN-HOVER-FIX-01 — Sửa lỗi mất chữ khi hover nút `<a class="button">` trong admin
+
+- **Nguyên nhân**: trong `code/frontend/src/styles.scss`, rule `:where(.admin-shell .admin-content) a:hover { color: var(--admin-primary-hover); }` có specificity `(0, 1, 1)` đè lên `.button` `(0, 1, 0)` nên khi hover nút link chính (`Thêm sách`, `+ Tạo đơn hàng`...), chữ đổi sang `#1d4ed8` trùng nền `#1d4ed8`.
+- **Thay đổi**: thu hẹp link rule sang `a:where(:not(.button))` / `a:where(:not(.button):hover)` và giữ tường minh `color: #fff` ở `:hover` của `.button`, `.success`, `.danger`.
+- **Kiểm tra**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
+- **Git**: chuẩn bị commit và push lên `dev`.

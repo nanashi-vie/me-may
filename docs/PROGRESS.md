@@ -4,6 +4,8 @@ Cập nhật 29/11/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `ADMIN-BTN-HOVER-FIX-01` (29/11, đã push `dev`): sửa lỗi mất chữ khi hover nút `<a class="button">` trong `.admin-content` (như nút `Thêm sách` ở `/admin/sach` và `+ Tạo đơn hàng` ở `/admin/orders`) trong `code/frontend/src/styles.scss` bằng cách thu hẹp `a` / `a:hover` sang `:not(.button)` và giữ `color: #fff` cho `.button:hover`, `.success:hover`, `.danger:hover`. Chỉ frontend; `npm test -- --watch=false` đạt `82/82 files, 663/663 tests`, `npm run build` đạt `0 lỗi, 0 cảnh báo`. Chưa kiểm trình duyệt live.
+
 - `UI-POLISH-01` (29/11, đã push `dev`):
   - Danh sách đơn: bỏ chữ `"Theo ngày"` ở dropdown `Hôm nay / Hôm qua` thành `Tạo đơn` / `Bàn giao` (nút bật hiển thị `Hôm nay/Hôm qua · Tạo đơn/Bàn giao ✕`), ô `Lọc theo` giữ `Ngày tạo / Ngày bàn giao`.
   - Mobile Home `≤ 720px`: sửa specificity `:where(...)` và thứ tự `@media (max-width: 720px)` trong `home-page.scss` để các kệ `.shelf` và khối 4 ô tiện ích nằm trên băng trắng tràn 100% mép-tới-mép, ngăn cách bởi khe xám `10px`.

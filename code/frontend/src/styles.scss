@@ -256,6 +256,7 @@ form button { width: 100%; margin-top: 1.5rem; }
 :where(.admin-shell, .login-page) .button:where(:hover) {
   background: var(--admin-primary-hover);
   border-color: var(--admin-primary-hover);
+  color: #fff;
 }
 :where(.admin-shell, .login-page) :where(button, .button).secondary {
   border-color: #d0d5dd;
@@ -275,6 +276,7 @@ form button { width: 100%; margin-top: 1.5rem; }
 :where(.admin-shell, .login-page) :where(button, .button).success:where(:hover:not(:disabled)) {
   background: var(--admin-success-hover);
   border-color: var(--admin-success-hover);
+  color: #fff;
 }
 :where(.admin-shell, .login-page) :where(button, .button).success:where(:active:not(:disabled)) {
   background: var(--admin-success-active);
@@ -302,11 +304,12 @@ form button { width: 100%; margin-top: 1.5rem; }
 :where(.admin-shell, .login-page) :where(button, .button).danger:where(:hover:not(:disabled)) {
   background: var(--admin-danger-hover);
   border-color: var(--admin-danger-hover);
+  color: #fff;
 }
-:where(.admin-shell .admin-content) a {
+:where(.admin-shell .admin-content) a:where(:not(.button)) {
   color: var(--admin-primary);
 }
-:where(.admin-shell .admin-content) a:hover {
+:where(.admin-shell .admin-content) a:where(:not(.button):hover) {
   color: var(--admin-primary-hover);
 }
 :where(.admin-shell, .login-page) .eyebrow {
