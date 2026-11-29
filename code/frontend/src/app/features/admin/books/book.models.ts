@@ -104,6 +104,9 @@ export interface Page<T> {
   totalElements: number;
   totalPages: number;
 }
+export interface BookPage extends Page<BookSummary> {
+  totalStock?: number;
+}
 export interface PreviewBook {
   features?: BookFeature[];
   variants: BookVariant[];

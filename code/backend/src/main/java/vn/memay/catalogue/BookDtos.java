@@ -110,6 +110,10 @@ public final class BookDtos {
         public record Page<T>(List<T> items, int page, int size, long totalElements, int totalPages) {
         }
 
+        public record BookPage(List<BookSummary> items, int page, int size, long totalElements, int totalPages,
+                        long totalStock) {
+        }
+
         public record PreviewMedia(String id, MediaRole role, String alt, String contentPath) {
         }
 

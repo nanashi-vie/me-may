@@ -73,7 +73,7 @@ public class BookQueryService {
     }
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public Page<BookSummary> list(AdminUser actor, BookFilter filter) {
+    public BookPage list(AdminUser actor, BookFilter filter) {
         page(filter.page(), filter.size());
         String q = BookValidation.trim(filter.q());
         if (q != null && q.length() > 200)
@@ -116,7 +116,13 @@ public class BookQueryService {
         }
         boolean missingOnly = Boolean.TRUE.equals(filter.missingOnly());
         if (missingOnly) where.append(" and cardinality(").append(MISSING_FIELDS).append(")>0");
-        long total = jdbc.queryForObject("select count(*)" + where, Long.class, args.toArray());
+        long[] totals = jdbc.queryForObject(
+                "select count(*), coalesce(sum((select coalesce(sum(v.stock),0) from book_variant v where v.book_copy_id=b.id)), 0)::bigint"
+                        + where,
+                (r, n) -> new long[] { r.getLong(1), r.getLong(2) },
+                args.toArray());
+        long total = totals[0];
+        long totalStock = totals[1];
         int requestedPage = filter.page();
         if (filter.focusId() != null) {
             var focusArgs = new ArrayList<>(args);
@@ -153,8 +159,8 @@ public class BookQueryService {
                         r.getObject("storage_box_number", Integer.class),
                         Arrays.asList((String[]) r.getArray("unverified_source_roles").getArray())),
                 args.toArray());
-        return new Page<>(items, requestedPage, filter.size(), total,
-                (int) ((total + filter.size() - 1) / filter.size()));
+        return new BookPage(items, requestedPage, filter.size(), total,
+                (int) ((total + filter.size() - 1) / filter.size()), totalStock);
     }
 
     public PreviewBook preview(long id, AdminUser actor) {

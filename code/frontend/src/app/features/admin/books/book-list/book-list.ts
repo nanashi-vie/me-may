@@ -10,7 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { BookApi } from '../book-api';
 import { BookImportApi } from '../book-import-api';
-import { Availability, Binding, BookFilter, BookSummary, CategoryCode, Page, Publication } from '../book.models';
+import { Availability, Binding, BookFilter, BookPage, BookSummary, CategoryCode, Publication } from '../book.models';
 import { CATEGORY_LABELS, MEDIA_LABELS, PUBLICATION_LABELS } from '../book-copy';
 type FilterGroup = 'publication' | 'availability' | 'category' | 'storageBoxNumber' | 'missingOnly';
 function createFilters() { return new FormGroup({
@@ -67,7 +67,7 @@ export class BookList {
     {key:'category',label:'Thể loại & Kiểu bìa'},
     {key:'storageBoxNumber',label:'Nơi lưu trữ'}, {key:'missingOnly',label:'Thiếu thông tin'},
   ];
-  readonly result = signal<Page<BookSummary> | null>(null);
+  readonly result = signal<BookPage | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly labels = PUBLICATION_LABELS;
@@ -194,7 +194,7 @@ export class BookList {
     });
   }
 
-  private focusSavedBook(result: Page<BookSummary>) {
+  private focusSavedBook(result: BookPage) {
     const id = this.focusId;
     if (!id) return;
     this.focusId = undefined;
@@ -372,7 +372,21 @@ export class BookList {
       next: updates=>{
         const changed=new Map(updates.map(update=>[update.id,update]));
         // Patched in place: a reload would move these books, as the list sorts by last update.
-        this.result.update(page=>page && {...page,items:page.items.map(book=>({...book,...changed.get(book.id)}))});
+        this.result.update(page => {
+          if (!page) return page;
+          let stockDelta = 0;
+          const items = page.items.map(book => {
+            const updated = changed.get(book.id);
+            if (!updated) return book;
+            stockDelta += updated.totalStock - book.totalStock;
+            return { ...book, ...updated };
+          });
+          return {
+            ...page,
+            items,
+            ...(page.totalStock != null ? { totalStock: Math.max(0, page.totalStock + stockDelta) } : {}),
+          };
+        });
         this.mutationBusy.set(false);
         this.selected.set(new Set());
         this.notice.set('Đã đánh dấu hết hàng '+(books.length===1 ? books[0].bookCode : books.length+' cuốn')+'.');

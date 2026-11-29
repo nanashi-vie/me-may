@@ -45,7 +45,7 @@ public class AdminBookController {
     }
 
     @GetMapping
-    public Page<BookSummary> list(Authentication a, @RequestParam(required = false) String q,
+    public BookPage list(Authentication a, @RequestParam(required = false) String q,
             @RequestParam(required = false) Publication publication,
             @RequestParam(required = false) Availability availability, @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,@RequestParam(required=false) Boolean unpublishedOnly,

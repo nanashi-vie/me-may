@@ -5804,3 +5804,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Ghi chú môi trường**: banner local 404 vì cấu hình chạy backend thiếu `MEMAY_IMAGE_LOCAL_ENABLED=true`; đã thêm cờ vào `.claude/launch.json` (Git bỏ qua). Ảnh chụp so sánh ở `.local/layout-preview/` (Git bỏ qua).
 - **Chưa chạy**: kiểm trên môi trường online. Banner thật của owner chưa có trong kho local.
 - **Tiếp theo**: owner xem trên `dev`/online sau deploy frontend.
+
+### 2026-11-29 — BOOK-LIST-TOTAL-STOCK-01 — Hiển thị tổng số tồn kho ở chân bảng Quản lý sách
+
+- **Yêu cầu**: Thêm 1 mục đếm bên cạnh mục đếm hiện tại ở chân bảng `/admin/sach` để hiển thị tổng số tồn kho (chốt qua `/grill-me`: phạm vi theo đúng từ khóa/bộ lọc đang áp dụng, cộng cột Tồn kho khả dụng `SUM(book_variant.stock)`, hiển thị `X mã sách · Tổng tồn kho: Y`).
+- **Thay đổi**:
+  - Backend: thêm `BookDtos.BookPage` (giữ nguyên `Page<T>` dùng chung cho public catalogue/trash/audit), cập nhật `AdminBookController.list` và `BookQueryService.list` để tính `count(*)` và `coalesce(sum((select coalesce(sum(v.stock),0) from book_variant v where v.book_copy_id=b.id)), 0)::bigint` trong cùng transaction `REPEATABLE_READ` và mệnh đề `where`; thêm test `listReturnsFilteredTotalStockAcrossAllPagesAndExcludesTrashed` trong `AdminBooksApiTest.java`.
+  - Frontend: thêm `BookPage` trong `book.models.ts` (`totalStock?: number`), cập nhật `BookApi.list`, `book-list.ts` (kèm cập nhật tại chỗ `totalStock` khi Đánh dấu hết hàng đơn lẻ/hàng loạt), `book-list.html` (`{{ data.totalElements }} mã sách@if (data.totalStock != null) { · Tổng tồn kho: {{ data.totalStock }} }`), và `book-list.spec.ts`.
+  - Tài liệu: cập nhật `docs/product/CATALOGUE.md` (371 dòng ≤ 400), `docs/PROGRESS.md`.
+- **Kiểm tra**:
+  - `code/backend`: `./mvnw -B -ntp test -Dtest="AdminBooksApiTest,BookVariantIntegrationTest,BookSoldOutApiTest,BookImportVisibilityTest"` trên PostgreSQL 17.11 tạm (`127.0.0.1:55432/me_may_test`, đã dọn container sau khi chạy) → **24 tests run, 0 failures, 0 errors, BUILD SUCCESS**.
+  - `code/frontend`: `npm test -- --watch=false` → **82/82 files, 674/674 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
+- **Triển khai & Git**: Không migration DB; triển khai **backend trước frontend**. Chuẩn bị commit và push lên branch `dev`.

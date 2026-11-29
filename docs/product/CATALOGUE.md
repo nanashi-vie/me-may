@@ -109,7 +109,7 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 
 | Method/path | Input / kết quả |
 |---|---|
-| GET /books | q?, publication?, availability?, unpublishedOnly?, page=0, size=20 (1..100); 200 Page<BookSummary> |
+| GET /books | q?, publication?, availability?, unpublishedOnly?, page=0, size=20 (1..100); 200 BookPage |
 | POST /books | {write:BookWrite,uploadSessionId,media:[{mediaId,role}],confirmedActualCopy,publication?}; 201 BookDetail; cùng payload retry trả cùng sách |
 | GET /books/{id} | 200 BookDetail hoặc 404 |
 | PUT /books/{id} | BookWrite + version + media? [{mediaId,role}]; publishAfterSave?, confirmedActualCopy?, mediaMetadata?; thay nội dung/ảnh/tags và xuất bản nguyên tử, 200 BookDetail mới |
@@ -132,7 +132,7 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 - BookDetail gồm id,bookCode,slug,version, các field BookWrite,publication,availability,publishedAt,createdAt,updatedAt và media[{id,role,alt,sourceRef,contentPath}],variants,totalStock.
 - BookSummary là id,bookCode,title,priceMinVnd,priceMaxVnd,publication,availability,version,updatedAt,frontContentPath?,totalStock,publishedAt; không có cloud URL hoặc dữ liệu nội bộ.
 - PreviewBook gồm bookCode,slug,title,publisher,author,ageGroups,categoryCode,binding,conditionGrade,conditionNote,weightG,priceMinVnd,priceMaxVnd,description,readingLevel,readingVideoUrl,availability,media,variants,totalStock; không có source_ref. Grade/note null, variants rỗng và totalStock0; preview không hiện tồn nội bộ.
-- Page<T> = {items,page,size,totalElements,totalPages}; sort list updated_at DESC,id DESC, audit created_at DESC,id DESC.
+- `Page<T>` = {items,page,size,totalElements,totalPages}; `BookPage` thêm `totalStock` (`SUM(book_variant.stock)` trên toàn tập sách chưa xóa khớp bộ lọc GET /books). Sort list updated_at DESC,id DESC, audit created_at DESC,id DESC.
 - q trim, tối đa 200 ký tự; mã so khớp không phân biệt hoa/thường, tên tìm substring không phân biệt hoa/thường, escape wildcard và bind SQL parameters.
 - Không hứa tìm admin tiếng Việt không dấu; publicsearch ở ARCHITECTURE. Filter admin không tự thêm filter public.
 - Metadata taxonomy giữ thứ tự DATA. Collection slug do Owner nhập, lowercase ASCII [a-z0-9]+(-[a-z0-9]+)*, tối đa 120; duplicate trả 409.
