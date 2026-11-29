@@ -18,10 +18,23 @@ public final class BookImportDtos {
     public record ImportGroup(String key,BookWrite write,List<String> collectionSlugs,List<Integer> rows,Long unitPricePerKgVnd) {
         public ImportGroup(String key,BookWrite write,List<String> collectionSlugs,List<Integer> rows) {this(key,write,collectionSlugs,rows,null);}
     }
-    public record ImportDocument(List<ImportGroup> groups,List<ImportIssue> issues,int totalIssues,int rowCount,String fingerprint,int schemaVersion) {
+    /** v5Rows: canonical V5 rows kept for build/commit, never serialized. items: V5 row plan, null for V1–V4. */
+    public record ImportDocument(List<ImportGroup> groups,List<ImportIssue> issues,int totalIssues,int rowCount,String fingerprint,int schemaVersion,
+                                 @com.fasterxml.jackson.annotation.JsonIgnore List<V5Row> v5Rows,List<V5Item> items) {
+        public ImportDocument(List<ImportGroup> groups,List<ImportIssue> issues,int totalIssues,int rowCount,String fingerprint,int schemaVersion){this(groups,issues,totalIssues,rowCount,fingerprint,schemaVersion,null,null);}
         public ImportDocument(List<ImportGroup> groups,List<ImportIssue> issues,int totalIssues,int rowCount,String fingerprint){this(groups,issues,totalIssues,rowCount,fingerprint,1);}
         public boolean valid() { return totalIssues == 0; }
     }
+    public enum V5Kind { NEW, UPDATE, UNCHANGED }
+    /** before/after are display values (labels), as the owner sees them in Excel. */
+    public record V5Change(String column,String before,String after) {}
+    public record V5Item(V5Kind kind,int row,String bookId,String bookCode,String title,boolean published,List<V5Change> changes,List<String> warnings) {}
+    /** UPDATE row: write carries stored values for unchanged fields (variants unused: stock goes through options). */
+    public record PlannedWrite(long id,long version,BookWrite write,BookEntryInput.Options options) {}
+    /** NEW row: V4-style group (collection IDs resolved) plus V5 extras (stock, features, box, unit price). */
+    public record PlannedCreate(ImportGroup group,BookEntryInput.Options options) {}
+    /** Maps are keyed by source row number. */
+    public record V5Result(List<V5Item> items,List<ImportIssue> issues,Map<Integer,PlannedWrite> writes,Map<Integer,PlannedCreate> creates) {}
     public record ImportedBook(String groupKey,String id,String bookCode,String title,boolean purged) {}
     public record ImportReceipt(UUID id,String fingerprint,Instant createdAt,List<ImportedBook> books) {}
     public record ImportPreview(ImportDocument document,ImportReceipt receipt) {}

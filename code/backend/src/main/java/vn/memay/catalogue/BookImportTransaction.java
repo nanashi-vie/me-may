@@ -36,9 +36,13 @@ public class BookImportTransaction {
         return new CommitResult(store.find(document.fingerprint()).orElseThrow(),true);
     }
     public ResolvedImport resolve(ImportDocument document,boolean lock) {
+        return resolve(jdbc,document.groups(),lock);
+    }
+    /** Static so the V5 plan can reuse V4 title/category/collection checks without a bean cycle. */
+    static ResolvedImport resolve(JdbcTemplate jdbc,List<ImportGroup> groups,boolean lock) {
         var errors=new ArrayList<ImportIssue>();var allSlugs=new TreeSet<String>();
-        validateTitles(document.groups(),errors);
-        document.groups().forEach(g->allSlugs.addAll(g.collectionSlugs()));
+        validateTitles(jdbc,groups,errors);
+        groups.forEach(g->allSlugs.addAll(g.collectionSlugs()));
         Set<String> categories=new HashSet<>(jdbc.queryForList("select code from category",String.class));
         var collections=new HashMap<String,Map<String,Object>>();
         if(!allSlugs.isEmpty()) {
@@ -46,7 +50,7 @@ public class BookImportTransaction {
             for(var row:jdbc.queryForList(sql,allSlugs.toArray()))collections.put((String)row.get("slug"),row);
         }
         var result=new ArrayList<ImportGroup>();
-        for(var group:document.groups()) {
+        for(var group:groups) {
             if(!categories.contains(group.write().categoryCode()))for(int row:group.rows())errors.add(new ImportIssue(null,row,"the_loai","reference","Thể loại không còn hợp lệ."));
             var ids=new ArrayList<String>();
             for(String slug:group.collectionSlugs()) {
@@ -59,7 +63,7 @@ public class BookImportTransaction {
         if(!errors.isEmpty())throw invalid(errors,errors.size());return new ResolvedImport(List.copyOf(result));
     }
 
-    private void validateTitles(List<ImportGroup> groups,List<ImportIssue> errors) {
+    private static void validateTitles(JdbcTemplate jdbc,List<ImportGroup> groups,List<ImportIssue> errors) {
         var titledGroups=groups.stream().filter(group->group.write().title()!=null).toList();
         if(titledGroups.isEmpty())return;
 

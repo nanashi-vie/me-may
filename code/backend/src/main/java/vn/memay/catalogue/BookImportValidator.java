@@ -107,7 +107,7 @@ public class BookImportValidator {
     private static void issue(List<ImportIssue> errors,CellRow row,String column,String code,String message) {
         errors.add(new ImportIssue(row==null?null:row.sheet(),row==null?null:row.row(),column,code,message));
     }
-    private static BookWrite withCalculatedPrices(BookWrite w,long unit,CellRow row,List<ImportIssue> errors) {
+    static BookWrite withCalculatedPrices(BookWrite w,long unit,CellRow row,List<ImportIssue> errors) {
         var product=BigInteger.valueOf(unit).multiply(BigInteger.valueOf(w.weightG()));
         var min=roundedPrice(product,1000000);
         var max=roundedPrice(product.multiply(BigInteger.valueOf(115)),100000000);
@@ -121,7 +121,7 @@ public class BookImportValidator {
     private static BigInteger roundedPrice(BigInteger numerator,long denominator) {
         return numerator.add(BigInteger.valueOf(denominator-1)).divide(BigInteger.valueOf(denominator)).multiply(BigInteger.valueOf(1000));
     }
-    private static Long number(String value,long min,long max,String column,CellRow row,List<ImportIssue> errors) {
+    static Long number(String value,long min,long max,String column,CellRow row,List<ImportIssue> errors) {
         try { if(value==null || !value.matches("[0-9]+")) throw new NumberFormatException();
             long n=Long.parseLong(value);if(n<min || n>max) throw new NumberFormatException();return n;
         } catch(NumberFormatException e) { issue(errors,row,column,"number","Nhập số nguyên từ "+min+" đến "+max+", không dấu phân nhóm.");return null; }
