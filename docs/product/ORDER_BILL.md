@@ -7,11 +7,10 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 
 ## Header
 
-- Trái: "Đơn DH-…", badge trạng thái cùng màu danh sách (xám Nháp, xanh dương Đang keep,
-  cam Đang đóng gói, xanh lá Hoàn tất, đỏ Đã hủy/Đã hoàn đơn) và badge Thanh toán ngay cạnh
-  (mỗi badge có chấm màu), rồi "Tạo lúc …". Không còn dòng Keep sách/Giao ngay trên tiêu đề.
+- Trái: "Đơn DH-…", badge trạng thái và badge Thanh toán ngay cạnh (nền đặc đậm, chấm tròn trắng, chữ trắng, không viền; giữ bảng danh sách đơn kiểu pastel nhẹ), rồi "Tạo lúc …". Không còn dòng Keep sách/Giao ngay trên tiêu đề.
 - Phải: **Xuất bill** (chỉ chuyển sang tab Xuất bill; ẩn khi đơn chưa có sách hoặc Đã hủy),
   **1 nút chính** và menu **⋮**. Chọn nút hoặc mục ⋮ mở panel thao tác dưới header như cũ.
+- Nút **＋ Thêm sách** và **Nhận cọc** (cả trên card Chi tiết đơn và phần Nội bộ tab Xuất bill) dùng nút nền đen chữ trắng (`.dark`).
 
 | Trạng thái | Nút chính | Mục trong ⋮ |
 |---|---|---|
@@ -38,17 +37,19 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 
 - **Trái:** Thông tin cơ bản (Hình thức, Hạn keep chỉ với đơn Keep — ngày khi Đang keep,
   "—" khi khác —, Mã vận đơn; mã đơn và ngày tạo chỉ ở header) · Sách trong đơn (nút nhỏ
-  "＋ Thêm sách" ở góc phải tiêu đề khi sửa được; ảnh bìa 40×53 cho sách website có ảnh FRONT,
+  "＋ Thêm sách" nền đen ở góc phải tiêu đề khi sửa được; ảnh bìa 40×53 cho sách website có ảnh FRONT,
   khung xám cho sách ngoài; Sửa chữ thường, Xóa chữ đỏ; "n quyển · m g" căn phải dưới bảng) ·
-  Thanh toán (nút nhỏ Nhận cọc/Hoàn tiền ở góc phải tiêu đề; Tiền sách, Phí ship hoặc "Chưa
-  chốt"; **Tổng/Tạm tính** chữ to nhất có kẻ trên; Đã nhận; Còn thu (màu cảnh báo)/Cần hoàn/Đã
-  thanh toán đủ (xanh lá) đậm cỡ thường; đơn Đã hủy không thu thêm: tiền còn giữ là Cần hoàn,
-  không giữ thì "Không còn giữ tiền") · Lịch sử thu/hoàn luôn mở.
+  Thanh toán (nút nhỏ Nhận cọc nền đen / Hoàn tiền ở góc phải tiêu đề; Tiền sách, Phí ship theo
+  phí đã lưu — "Chưa chốt" nếu chưa nhập, "Khách tự lấy", "Miễn phí" hoặc số tiền; **Tổng/Tạm tính**
+  chữ to nhất có kẻ trên đồng bộ ngay khi đã lưu phí ship ở Nháp/Đang keep; Đã nhận; Còn thu
+  (màu cảnh báo)/Cần hoàn/Đã thanh toán đủ (xanh lá) đậm cỡ thường; đơn Đã hủy không thu thêm:
+  tiền còn giữ là Cần hoàn, không giữ thì "Không còn giữ tiền") · Lịch sử thu/hoàn luôn mở.
 - **Phải:** Thời gian giữ sách (Đang keep) hoặc dòng tóm tắt keep đã bàn giao · Khách hàng
   (2 dòng không nhãn: tên đậm link hồ sơ không gạch chân + chip 1 kênh TikTok → Threads → Zalo;
-  "mã · SĐT" chữ mờ) · Giao hàng ("Chưa chốt bill" +
-  "Xuất bill →", hoặc người nhận/SĐT/địa chỉ/J&T/cân/thanh toán ship/COD/mã vận đơn; lịch sử
-  giao và hàng hoàn thu gọn; đơn đã mở lại ghi "Cần xuất lại bill cho đơn này.") · Lịch sử đơn (timeline) · Ghi chú/lịch sử xử lý (5 mới nhất,
+  "mã · SĐT" chữ mờ) · Giao hàng (đã chốt hiện snapshot; đã lưu bill nháp ở Nháp/Đang keep hiện
+  thông tin đã lưu kèm "Đã lưu bill · chưa đóng gói" và "Mở tab Xuất bill →"; chưa có hiện
+  "Chưa chốt bill" + "Xuất bill →"; lịch sử giao và hàng hoàn thu gọn; đơn đã mở lại ghi
+  "Cần xuất lại bill cho đơn này.") · Lịch sử đơn (timeline) · Ghi chú/lịch sử xử lý (5 mới nhất,
   "Xem tất cả").
 
 | Badge Thanh toán ở header (theo thứ tự) | |
@@ -56,7 +57,7 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 | Đã hủy/Đã hoàn đơn, còn giữ tiền | đỏ "Còn giữ x" (không giữ thì không badge) |
 | Chưa nhận đồng nào | đỏ "Chưa cọc" |
 | Còn thu ≤ 0 (chưa chốt: tiền sách − đã nhận; đã chốt: `balance`) | xanh lá "Đã thanh toán đủ" |
-| Còn lại | xanh dương "Đã cọc" |
+| Còn lại | xanh lá "Đã cọc" |
 
 Timeline: Tạo đơn → Bắt đầu keep (đơn Keep) → Chốt đơn (ngày tạo lần giao mới nhất không
 ABORTED) → Đã bàn giao · Hoàn tất. Đơn hủy chỉ giữ các mốc đã qua (đã từng chốt bill thì vẫn có
@@ -79,9 +80,9 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 |---|---|
 | Chưa có sách | "Đơn chưa có sách." và nút về tab Chi tiết đơn; form vẫn giữ chữ đang gõ (ẩn) |
 | Đã hủy | "Đơn đã hủy, không xuất bill." |
-| Nháp / Đang keep | Form; **Lưu bill** chốt đơn (sang Đang đóng gói, ở lại tab) |
+| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút chính) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
-| Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Hoàn tác/Nhận cọc |
+| Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
 
 - **Giao hàng** (owner 27/11): 3 nút J&T Express (mặc định) / Shopee Express / Khách tự lấy
   ở đầu phần Nội bộ. Shopee Express cùng luật J&T. Khách tự lấy: bill ẩn Địa chỉ, Phí ship ghi

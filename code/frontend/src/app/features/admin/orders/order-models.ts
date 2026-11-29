@@ -66,6 +66,8 @@ export interface OrderSummary {
   keepWarning: string;
   /** One contact handle from the live customer profile: TikTok, then Threads, then Zalo. */
   customerChannel?: { type: 'TIKTOK' | 'THREADS' | 'ZALO'; value: string } | null;
+  shippingFee?: number | null;
+  shippingProvider?: string | null;
 }
 export interface OrderItem {
   id: string;
@@ -241,6 +243,7 @@ export type OrderAction =
   | 'extend-keep'
   | 'reopen'
   | 'cancel'
+  | 'bill'
   | 'finalize'
   | 'shipping'
   | 'ship'

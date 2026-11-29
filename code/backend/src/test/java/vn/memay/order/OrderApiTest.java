@@ -75,5 +75,15 @@ class OrderApiTest extends OrderTestSupport {
   var result=tree(a.send("GET",BASE+"/catalog?q="+b.bookCode(),null,false));assertThat(result.path("items").get(0).path("salePriceVnd").asLong()).isEqualTo(7000);
   long id=draft();assertThat(a.send("POST",BASE+"/"+id+"/items",json(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"quantity",1)),true).statusCode()).isEqualTo(400);assertThat(orders.require(id,false).items()).isEmpty();
  }
+ @Test void patchBillSavesDraftBillOverHttp()throws Exception{
+  var a=api();long id=draft();manual(id,120000,1,300);
+  var res=a.send("PATCH",BASE+"/"+id+"/bill",json(Map.of("version",0,"requestId",UUID.randomUUID(),"shippingProvider","SPX","shippingFee",25000,"customerPaymentMode","MONTHLY")),true);
+  assertThat(res.statusCode()).isEqualTo(200);
+  assertThat(tree(res).path("status").asString()).isEqualTo("DRAFT");
+  var detail=tree(a.send("GET",BASE+"/"+id,null,false));
+  assertThat(detail.path("shippingFee").asLong()).isEqualTo(25000L);
+  assertThat(detail.path("shippingProvider").asString()).isEqualTo("SPX");
+  assertThat(detail.path("totals").path("orderTotal").asLong()).isEqualTo(145000L);
+ }
 
 }

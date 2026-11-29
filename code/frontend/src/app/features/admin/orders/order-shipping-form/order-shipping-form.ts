@@ -40,6 +40,7 @@ export class OrderShippingForm {
   readonly conflict = signal(false);
   readonly refreshing = signal(false);
   readonly retry = output<void>();
+  readonly draftSaved = output<ShippingDraft>();
   readonly saved = output<ShippingDraft>();
   /** Everything typed so far, saved or not; the page uses it to warn before leaving. */
   readonly changed = output<ShippingDraft>();
@@ -82,6 +83,10 @@ export class OrderShippingForm {
     this.mode = mode;
     // The recipient starts as the customer until the shop types someone else.
     const carrier = carrierOf(order.shippingProvider);
+    const keepSavedWeight =
+      mode === 'shipping' || (!!order.parcelWeightOverridden && order.parcelWeightGrams !== null);
+    const keepSavedCod =
+      mode === 'shipping' || (order.customerPaymentMode != null && !order.codNeedsReview);
     this.model = {
       shippingProvider: carrier,
       customerPaymentMode:
@@ -91,7 +96,7 @@ export class OrderShippingForm {
       shippingAddress: order.shippingAddress ?? '',
       shippingFee: order.shippingFee,
       parcelWeightGrams:
-        carrier === 'PICKUP' ? null : mode === 'shipping' ? order.parcelWeightGrams : this.suggestedWeight(),
+        carrier === 'PICKUP' ? null : keepSavedWeight ? order.parcelWeightGrams : this.suggestedWeight(),
       parcelWeightOverridden: true,
       parcelWeightConfirmed: false,
       codAmount: order.codAmount,
@@ -105,8 +110,8 @@ export class OrderShippingForm {
     this.conflict.set(false);
     this.refreshing.set(false);
     this.reviewRequired = false;
-    this.manualWeight = mode === 'shipping';
-    this.manualCod = mode !== 'finalize';
+    this.manualWeight = keepSavedWeight;
+    this.manualCod = keepSavedCod;
     this.suggestCod();
     this.initial = JSON.stringify(this.model);
     this.loaded.set(true);
@@ -185,7 +190,7 @@ export class OrderShippingForm {
   }
   weightHint() {
     const suggested = this.suggestedWeight();
-    if (this.mode === 'shipping') return '';
+    if (this.mode === 'shipping' || this.order?.parcelWeightOverridden) return '';
     return suggested === null
       ? 'Chưa đủ trọng lượng sách, nhập số cân thật'
       : `Sách ${grams(suggested - PACKAGING_GRAMS)} + ${grams(PACKAGING_GRAMS)} đóng gói`;
@@ -193,6 +198,17 @@ export class OrderShippingForm {
   suggestCod() {
     if (this.model.customerPaymentMode === 'MONTHLY') this.model.codAmount = 0;
     else if (!this.manualCod) this.model.codAmount = Math.max(0, this.balance() ?? 0);
+  }
+  /** Flexible validation for saving a draft bill without moving to READY_TO_SHIP. */
+  draftValid() {
+    if (!this.allowed() || this.reviewRequired || !this.dirty()) return false;
+    const m = this.model;
+    if (this.pickup()) return true;
+    return (
+      (m.shippingFee === null || (integer(m.shippingFee) && this.billTotal() !== null)) &&
+      (m.parcelWeightGrams === null || integer(m.parcelWeightGrams, 1)) &&
+      (m.codAmount === null || integer(m.codAmount))
+    );
   }
   valid() {
     if (!this.allowed()) return false;
@@ -228,6 +244,29 @@ export class OrderShippingForm {
     ]
       .filter(([gap]) => gap)
       .map(([, name]) => name as string);
+  }
+  saveDraft() {
+    if (this.mode !== 'finalize' || !this.draftValid() || this.locked()) return;
+    this.draftSaved.emit({
+      ...this.model,
+      codConfirmed: true,
+      parcelWeightConfirmed: true,
+      parcelWeightOverridden: this.manualWeight && this.model.parcelWeightGrams !== null,
+      recipientName: this.model.recipientName.trim(),
+      recipientPhone: this.model.recipientPhone.trim(),
+      shippingAddress: this.model.shippingAddress.trim(),
+      shippingFee: this.model.shippingFee,
+      additionalShippingFee: null,
+      ...(this.pickup()
+        ? {
+            shippingFee: 0,
+            codAmount: 0,
+            parcelWeightGrams: null,
+            customerPaymentMode: null,
+            parcelWeightOverridden: false,
+          }
+        : {}),
+    });
   }
   submit() {
     if (!this.valid() || this.locked()) return;

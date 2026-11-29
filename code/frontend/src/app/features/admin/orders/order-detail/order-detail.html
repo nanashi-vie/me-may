@@ -613,7 +613,7 @@
             </p>
             @if (editable()) {
               <button
-                class="secondary small add-book"
+                class="dark small add-book"
                 [disabled]="busy() || !!pending()"
                 (click)="itemForm()?.open(d)"
               >
@@ -701,7 +701,7 @@
             <div class="actions">
               @if (d.status !== 'CANCELLED') {
                 <button
-                  class="success small"
+                  class="dark small"
                   [disabled]="busy() || !!pending()"
                   (click)="openPayment('DEPOSIT')"
                 >
@@ -728,13 +728,19 @@
               <dt>Phí ship</dt>
               <dd>
                 {{
-                  !billed() ? 'Chưa chốt' : d.shippingFee === 0 ? 'Miễn phí' : money(d.shippingFee)
+                  !priced()
+                    ? 'Chưa chốt'
+                    : carrierOf(d.shippingProvider) === 'PICKUP'
+                      ? 'Khách tự lấy'
+                      : d.shippingFee === 0
+                        ? 'Miễn phí'
+                        : money(d.shippingFee)
                 }}
               </dd>
             </div>
             <div class="total">
-              <dt>{{ billed() ? 'Tổng' : 'Tạm tính' }}</dt>
-              <dd>{{ money(billed() ? d.totals.orderTotal : d.totals.goodsTotal) }}</dd>
+              <dt>{{ priced() ? 'Tổng' : 'Tạm tính' }}</dt>
+              <dd>{{ money(priced() ? d.totals.orderTotal : d.totals.goodsTotal) }}</dd>
             </div>
             <div>
               <dt>Đã nhận</dt>
@@ -911,6 +917,62 @@
                 <dd>{{ d.trackingCode || 'Chưa có' }}</dd>
               </div>
             </dl>
+          } @else if (billDraftSaved()) {
+            <p class="muted draft-bill-note">
+              {{
+                needsNewBill()
+                  ? 'Đã lưu bill nháp · cần chốt đóng gói lại'
+                  : 'Đã lưu bill · chưa đóng gói'
+              }}
+            </p>
+            <dl class="facts">
+              <div>
+                <dt>Người nhận</dt>
+                <dd>{{ d.recipientName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>SĐT</dt>
+                <dd>{{ d.recipientPhone || '—' }}</dd>
+              </div>
+              @if (carrierOf(d.shippingProvider) !== 'PICKUP') {
+                <div>
+                  <dt>Địa chỉ</dt>
+                  <dd>{{ d.shippingAddress || '—' }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Vận chuyển</dt>
+                <dd>
+                  {{ carrierLabels[carrierOf(d.shippingProvider)] }}
+                  @if (d.parcelWeightGrams) {
+                    · {{ d.parcelWeightGrams }} g
+                  }
+                </dd>
+              </div>
+              @if (carrierOf(d.shippingProvider) !== 'PICKUP') {
+                <div>
+                  <dt>Thanh toán ship</dt>
+                  <dd>
+                    {{
+                      d.customerPaymentMode === 'MONTHLY'
+                        ? 'Thanh toán cuối tháng'
+                        : d.customerPaymentMode === 'RECIPIENT'
+                          ? 'Người nhận thanh toán'
+                          : 'Chưa chọn'
+                    }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>COD</dt>
+                  <dd>{{ money(d.codAmount) }}</dd>
+                </div>
+              }
+            </dl>
+            @if (state !== 'cancelled') {
+              <button type="button" class="text-button" (click)="selectTab('bill')">
+                Mở tab Xuất bill →
+              </button>
+            }
           } @else {
             <p class="muted">
               {{ needsNewBill() ? 'Cần xuất lại bill cho đơn này.' : 'Chưa chốt bill' }}
@@ -1026,6 +1088,7 @@
             (paymentRequested)="openPayment('DEPOSIT')"
             (retry)="retry()"
             (refreshRequested)="refresh()"
+            (draftSaved)="billSaved($event)"
             (saved)="shippingSaved($event)"
           />
         </div>

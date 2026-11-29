@@ -101,4 +101,14 @@ describe('OrderApi', () => {
     const { api } = setup();
     expect(api.proofUrl('5', '9')).toBe('/api/v1/admin/orders/5/payments/9/proof');
   });
+  it('sends PATCH for saving a draft bill', () => {
+    const { api, http } = setup();
+    api.command('5', 'bill', { version: 1, requestId: 'r-bill', shippingFee: 25000 }).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const req = http.expectOne('/api/v1/admin/orders/5/bill');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body.shippingFee).toBe(25000);
+    req.flush({ id: '5', orderCode: 'DH-000005', version: 2, status: 'DRAFT' });
+    http.verify();
+  });
 });

@@ -19,7 +19,7 @@
     </div>
   }
   <form
-    (ngSubmit)="submit()"
+    (ngSubmit)="mode === 'shipping' ? submit() : saveDraft()"
     #form="ngForm"
     aria-label="Xuất bill"
     (input)="emitChange()"
@@ -157,7 +157,7 @@
             } @else if ((balance() ?? 0) > 0 && !readOnly()) {
               <p>
                 Còn thiếu {{ money(balance()) }}.
-                <button type="button" class="success" (click)="paymentRequested.emit()">
+                <button type="button" class="dark small" (click)="paymentRequested.emit()">
                   Nhận cọc
                 </button>
               </p>
@@ -168,7 +168,7 @@
           @if ((balance() ?? 0) > 0 && !readOnly()) {
             <p>
               Còn thiếu {{ money(balance()) }}.
-              <button type="button" class="success" (click)="paymentRequested.emit()">
+              <button type="button" class="dark small" (click)="paymentRequested.emit()">
                 Nhận cọc
               </button>
             </p>
@@ -181,13 +181,24 @@
         }
         @if (!readOnly()) {
           @if (missing().length) {
-            <p class="missing">Còn thiếu: {{ missing().join(', ') }}</p>
+            <p class="missing">
+              {{ mode === 'finalize' ? 'Còn thiếu để đóng gói: ' : 'Còn thiếu: ' }}{{ missing().join(', ') }}
+            </p>
           }
           <footer class="form-footer">
             @if (dirty()) {
               <button type="button" class="secondary" (click)="undo()">Hoàn tác</button>
             }
-            <button class="primary" [disabled]="!valid() || form.invalid">Lưu bill</button>
+            @if (mode === 'finalize') {
+              <button type="button" class="secondary" [disabled]="!draftValid()" (click)="saveDraft()">
+                Lưu bill
+              </button>
+              <button type="button" class="primary" [disabled]="!valid() || form.invalid" (click)="submit()">
+                Chuyển sang đóng gói
+              </button>
+            } @else {
+              <button type="submit" class="primary" [disabled]="!valid() || form.invalid">Lưu bill</button>
+            }
           </footer>
         }
       </section>

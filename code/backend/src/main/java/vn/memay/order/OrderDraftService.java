@@ -26,7 +26,8 @@ public class OrderDraftService {
   long discount=old.discountAmount();
   if(r.discountAmount()!=null && r.discountAmount()!=discount)throw AdminApiException.field("discountAmount","Điều chỉnh giá trên từng cuốn sách");
   if(r.shippingFee()!=null)number(r.shippingFee(),"shippingFee",0,MAX);
-  boolean overridden=Boolean.TRUE.equals(r.parcelWeightOverridden());Long weight=overridden?number(r.parcelWeightGrams(),"parcelWeightGrams",1,MAX):null;
+  boolean overridden=r.parcelWeightOverridden()==null&&r.parcelWeightGrams()==null?old.parcelWeightOverridden():Boolean.TRUE.equals(r.parcelWeightOverridden());
+  Long weight=r.parcelWeightOverridden()==null&&r.parcelWeightGrams()==null?old.parcelWeightGrams():overridden?number(r.parcelWeightGrams(),"parcelWeightGrams",1,MAX):null;
   db.jdbc.update("update orders set fulfillment_type=?,discount_amount=?,recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=?,parcel_weight_grams=?,parcel_weight_overridden=?,parcel_weight_needs_review=false where id=?",type,discount,text(r.recipientName(),"recipientName",150,false),CustomerValidation.normalizePhone(r.recipientPhone()),text(r.shippingAddress(),"shippingAddress",500,false),r.shippingFee(),weight,overridden,id);
   refresh(id,false,discount!=old.discountAmount()||!Objects.equals(r.shippingFee(),old.shippingFee()));return id;
  });}

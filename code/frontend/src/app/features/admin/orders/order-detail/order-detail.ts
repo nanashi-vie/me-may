@@ -48,6 +48,7 @@ import {
   billTab,
   currentShipment,
   dueAmount,
+  hasSavedBill,
   menuActions,
   paymentBadge,
   primaryAction,
@@ -166,6 +167,14 @@ export class OrderDetailPage {
     return d ? currentShipment(d) : null;
   });
   readonly billed = computed(() => !!this.shipment());
+  readonly billDraftSaved = computed(() => {
+    const d = this.order();
+    return !!d && !this.shipment() && hasSavedBill(d);
+  });
+  readonly priced = computed(() => {
+    const d = this.order();
+    return !!d && (this.billed() || d.shippingFee !== null);
+  });
   /** A saved bill was dropped by reopening; the order needs a new one. */
   readonly needsNewBill = computed(() => {
     const d = this.order();
@@ -622,6 +631,9 @@ export class OrderDetailPage {
       if (r.top < view.top + head || r.bottom > view.bottom)
         box.scrollTop += r.top - view.top - head - (view.height - head - r.height) / 2;
     });
+  }
+  billSaved(body: ShippingDraft) {
+    this.mutate('bill', body);
   }
   shippingSaved(body: ShippingDraft) {
     this.mutate(this.shippingForm()?.mode ?? 'finalize', body);

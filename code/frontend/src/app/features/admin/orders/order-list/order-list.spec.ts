@@ -102,8 +102,40 @@ describe('OrderList', () => {
     const { f } = await setup();
     expect(f.nativeElement.textContent).toContain('Quản lý đơn hàng');
     expect(f.nativeElement.textContent).toContain('DH-000001');
-    expect(f.nativeElement.textContent).toContain('Tạm tính');
+    expect(f.nativeElement.textContent).toContain('Tạm tính · chưa có phí ship');
     expect(f.nativeElement.querySelector('[href="/admin/orders/new"]')).toBeTruthy();
+  });
+  it('shows shipping fee details under order total for paid, free, pickup and legacy payloads', async () => {
+    const t = await setup();
+    const base = page('DH-000001').items[0];
+    const totalSub = () => t.text(t.el.querySelector('tbody td:nth-child(5) small'));
+    const showItem = async (patch: object) => {
+      t.api.list.mockReturnValue(of({ ...page('DH-000001'), items: [{ ...base, ...patch }] }));
+      t.c.refresh();
+      await t.settle();
+    };
+    await showItem({
+      shippingFee: 25000,
+      shippingProvider: 'JNT',
+      totals: { ...base.totals, orderTotal: 525000, balance: 425000, provisional: false },
+    });
+    expect(totalSub()).toMatch(/Phí ship 25\.000\s?đ/);
+    await showItem({
+      shippingFee: 0,
+      shippingProvider: 'SPX',
+      totals: { ...base.totals, orderTotal: 500000, balance: 400000, provisional: false },
+    });
+    expect(totalSub()).toBe('Miễn phí ship');
+    await showItem({
+      shippingFee: 0,
+      shippingProvider: 'PICKUP',
+      totals: { ...base.totals, orderTotal: 500000, balance: 400000, provisional: false },
+    });
+    expect(totalSub()).toBe('Khách tự lấy');
+    await showItem({
+      totals: { ...base.totals, orderTotal: 530000, balance: 430000, provisional: false },
+    });
+    expect(totalSub()).toMatch(/Phí ship 30\.000\s?đ/);
   });
   it('opens the order from anywhere on its row except its controls', async () => {
     const { f, api } = await setup();
