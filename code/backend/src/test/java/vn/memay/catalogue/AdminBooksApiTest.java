@@ -56,4 +56,57 @@ class AdminBooksApiTest extends CatalogueTestSupport {
   assertThat(api.send("POST","/api/v1/admin/books",json(Map.of("priceMinVnd","1000")),true).statusCode()).isEqualTo(400);
   var b=seed(owner,BookFixtures.draft("A"));assertThat(api.send("PATCH","/api/v1/admin/books/"+b.id()+"/availability",json(Map.of("version","0","availability","SOLD")),true).statusCode()).isEqualTo(400);
  }
+ @Test void listReturnsFilteredTotalStockAcrossAllPagesAndExcludesTrashed()throws Exception{
+  var first=seed(owner,BookFixtures.draft("Alpha stock"));
+  var wFirst=new LinkedHashMap<String,Object>(JSON.convertValue(BookFixtures.draft("Alpha stock"),Map.class));
+  wFirst.put("version",first.version());
+  wFirst.put("variants",List.of(Map.of("id",first.variants().getFirst().id(),"name","Đẹp","stock",2L),Map.of("name","Nhẹ","stock",3L)));
+  assertThat(api.send("PUT","/api/v1/admin/books/"+first.id(),json(wFirst),true).statusCode()).isEqualTo(200);
+
+  var second=seed(owner,BookFixtures.draft("Beta stock"));
+  var wSecond=new LinkedHashMap<String,Object>(JSON.convertValue(BookFixtures.draft("Beta stock"),Map.class));
+  wSecond.put("version",second.version());
+  wSecond.put("variants",List.of(Map.of("id",second.variants().getFirst().id(),"stock",4L)));
+  assertThat(api.send("PUT","/api/v1/admin/books/"+second.id(),json(wSecond),true).statusCode()).isEqualTo(200);
+
+  var sold=seed(owner,BookFixtures.draft("Sold stock"));
+  var wSold=new LinkedHashMap<String,Object>(JSON.convertValue(BookFixtures.draft("Sold stock"),Map.class));
+  wSold.put("version",sold.version());
+  wSold.put("variants",List.of(Map.of("id",sold.variants().getFirst().id(),"stock",0L)));
+  assertThat(api.send("PUT","/api/v1/admin/books/"+sold.id(),json(wSold),true).statusCode()).isEqualTo(200);
+
+  var trashed=seed(owner,BookFixtures.draft("Trashed stock"));
+  var wTrashed=new LinkedHashMap<String,Object>(JSON.convertValue(BookFixtures.draft("Trashed stock"),Map.class));
+  wTrashed.put("version",trashed.version());
+  wTrashed.put("variants",List.of(Map.of("id",trashed.variants().getFirst().id(),"stock",7L)));
+  var savedTrashed=api.send("PUT","/api/v1/admin/books/"+trashed.id(),json(wTrashed),true);
+  assertThat(savedTrashed.statusCode()).isEqualTo(200);
+  assertThat(api.send("PATCH","/api/v1/admin/books/"+trashed.id()+"/trash",json(Map.of("version",tree(savedTrashed).path("version").asLong(),"trashed",true)),true).statusCode()).isEqualTo(204);
+
+  var all=tree(api.send("GET","/api/v1/admin/books?size=1",null,false));
+  assertThat(all.path("items").size()).isEqualTo(1);
+  assertThat(all.path("totalElements").asLong()).isEqualTo(3);
+  assertThat(all.path("totalPages").asInt()).isEqualTo(3);
+  assertThat(all.path("totalStock").asLong()).isEqualTo(9);
+
+  var available=tree(api.send("GET","/api/v1/admin/books?availability=AVAILABLE",null,false));
+  assertThat(available.path("totalElements").asLong()).isEqualTo(2);
+  assertThat(available.path("totalStock").asLong()).isEqualTo(9);
+
+  var soldRes=tree(api.send("GET","/api/v1/admin/books?availability=SOLD",null,false));
+  assertThat(soldRes.path("totalElements").asLong()).isEqualTo(1);
+  assertThat(soldRes.path("totalStock").asLong()).isZero();
+
+  var qMatch=tree(api.send("GET","/api/v1/admin/books?q=Alpha",null,false));
+  assertThat(qMatch.path("totalElements").asLong()).isEqualTo(1);
+  assertThat(qMatch.path("totalStock").asLong()).isEqualTo(5);
+
+  var empty=tree(api.send("GET","/api/v1/admin/books?q=nonexistent",null,false));
+  assertThat(empty.path("totalElements").asLong()).isZero();
+  assertThat(empty.path("totalStock").asLong()).isZero();
+
+  var pub=api.send("GET","/api/v1/books",null,false);
+  assertThat(pub.statusCode()).isEqualTo(200);
+  assertThat(pub.body()).doesNotContain("totalStock");
+ }
 }

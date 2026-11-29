@@ -206,7 +206,7 @@ describe('BookList', () => {
     function setup(role = 'OWNER') {
       const response = new Subject<unknown[]>();
       const markSoldOut = vi.fn(() => response);
-      const list = vi.fn(() => of({items:books(),page:0,size:20,totalElements:3,totalPages:1}));
+      const list = vi.fn(() => of({items:books(),page:0,size:20,totalElements:3,totalPages:1,totalStock:10}));
       TestBed.configureTestingModule({providers:[provideRouter([]),
         {provide:AuthService,useValue:{user:()=>({role})}},
         {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
@@ -226,6 +226,7 @@ describe('BookList', () => {
 
     it('confirms one book then updates its row in place without reloading', () => {
       const t = setup();
+      expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 10');
       t.rowButton('7')!.click(); t.f.detectChanges();
       expect(t.dialog.showModal).toHaveBeenCalledOnce();
       expect(t.dialog.textContent).toContain('MM-000007');
@@ -245,6 +246,7 @@ describe('BookList', () => {
       expect(t.row('7').textContent).toContain('25/11/2026 13:00');
       expect(t.rowButton('7')).toBeNull();
       expect(t.f.componentInstance.result()!.items[0]).toMatchObject({version:3,totalStock:0,availability:'SOLD'});
+      expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 9');
       expect(t.root.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hết hàng MM-000007');
     });
     it('renders the cancel button before opening so the browser can autofocus it', () => {
@@ -288,10 +290,12 @@ describe('BookList', () => {
       expect(t.f.componentInstance.selected().size).toBe(0);
       expect(t.bulk()).toBeNull();
       expect(t.root.querySelectorAll('.sold-out-badge').length).toBe(3);
+      expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 6');
       expect(t.root.querySelector('[role="status"]')?.textContent).toContain('2 cuốn');
     });
     it('keeps the dialog open with a clear version conflict and reloads the list', () => {
       const t = setup();
+      expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 10');
       t.rowButton('7')!.click(); t.f.detectChanges();
       t.dialogButton('Đánh dấu hết hàng')!.click();
       t.response.error(new HttpErrorResponse({status:409,error:{error:'version_conflict',currentVersion:3}})); t.f.detectChanges();
@@ -307,6 +311,7 @@ describe('BookList', () => {
     });
     it('does not claim the stock is unchanged when the result is unknown', () => {
       const t = setup();
+      expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 10');
       t.rowButton('7')!.click(); t.f.detectChanges();
       t.dialogButton('Đánh dấu hết hàng')!.click();
       t.response.error(new HttpErrorResponse({status:0})); t.f.detectChanges();
@@ -448,5 +453,22 @@ describe('BookList', () => {
       button()!.click(); f.detectChanges();
       expect((f.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('Chưa xuất được');
     });
+  });
+  it('renders totalStock next to code count and omits it cleanly when absent', () => {
+    const response = new Subject<{items: unknown[]; page: number; size: number; totalElements: number; totalPages: number; totalStock?: number}>();
+    TestBed.configureTestingModule({providers:[provideRouter([]),
+      {provide:AuthService,useValue:{user:()=>({role:'STAFF'})}},
+      {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+      {provide:BookApi,useValue:{storageBoxes:()=>of([]),list:()=>response}}]});
+    const f = TestBed.createComponent(BookList); f.detectChanges();
+    response.next({items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, totalStock: 0});
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.book-total')?.textContent?.trim()).toBe('0 mã sách · Tổng tồn kho: 0');
+
+    f.componentInstance.result.set({items: [], page: 0, size: 20, totalElements: 2, totalPages: 1});
+    f.detectChanges();
+    const text = f.nativeElement.querySelector('.book-total')?.textContent?.trim();
+    expect(text).toBe('2 mã sách');
+    expect(text).not.toContain('Tổng tồn kho');
   });
 });

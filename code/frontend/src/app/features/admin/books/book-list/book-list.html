@@ -307,7 +307,7 @@
 </div>
 @if (result(); as data) {
   <footer class="pagination">
-    <span class="book-total">{{ data.totalElements }} cuốn</span>
+    <span class="book-total">{{ data.totalElements }} mã sách@if (data.totalStock != null) { · Tổng tồn kho: {{ data.totalStock }} }</span>
     <app-pagination [page]="data.page" [totalPages]="data.totalPages" [disabled]="loading() || mutationBusy()" (pageChange)="search($event)" />
   </footer>
 }

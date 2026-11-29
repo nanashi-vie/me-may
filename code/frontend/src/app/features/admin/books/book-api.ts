@@ -7,7 +7,7 @@ import {
   AuditSummary,
   BookDetail,
   BookFilter,
-  BookSummary,
+  BookPage,
   BookWrite,
   MediaRole,
   Page,
@@ -27,7 +27,7 @@ export class BookApi {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(filter))
       if (value !== undefined && value !== '') params = params.set(key, String(value));
-    return this.http.get<Page<BookSummary>>('/books', params);
+    return this.http.get<BookPage>('/books', params);
   }
   bulkTrash(items: readonly {id:string;version:number}[]) {
     return this.http.mutate<void>('POST','/books/trash/bulk',{items,permanent:false});
