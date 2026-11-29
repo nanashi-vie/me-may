@@ -23,11 +23,14 @@
           (input)="search($any($event.target).value)"
           placeholder="Tìm mã đơn, tên khách, SĐT, mã KH, Zalo, TikTok, Threads…"
       /></label>
-      <div class="quick-days" role="group" aria-label="Lọc nhanh theo ngày tạo">
+      <div class="quick-days" role="group" aria-label="Lọc nhanh theo ngày">
         @for (p of presets; track p.key) {
-          <button type="button" [attr.aria-pressed]="preset() === p.key" (click)="togglePreset(p)">
-            {{ p.label }}
-          </button>
+          <app-order-day-preset
+            [preset]="p"
+            [activeField]="presetField(p)"
+            (pick)="pickPreset(p, $event)"
+            (clear)="clearPreset()"
+          />
         }
       </div>
       <button
@@ -47,21 +50,27 @@
     <div class="toolbar dates" id="order-filters" [hidden]="!filterOpen()">
       @if (filterOpen()) {
         <label
-          ><span>Từ ngày tạo</span
+          ><span>Lọc theo</span
+          ><select [value]="dateField()" (change)="changeDateField($any($event.target).value)">
+            <option value="CREATED">Ngày tạo</option>
+            <option value="COMPLETED">Ngày bàn giao</option>
+          </select></label
+        ><label
+          ><span>Từ ngày</span
           ><input
             type="date"
-            [value]="filter().createdFrom"
+            [value]="activeFrom()"
             [attr.aria-invalid]="datesReversed() || null"
             [attr.aria-describedby]="datesReversed() ? 'order-date-error' : null"
-            (change)="change('createdFrom', $any($event.target).value)" /></label
+            (change)="changeDate('from', $any($event.target).value)" /></label
         ><label
           ><span>Đến ngày</span
           ><input
             type="date"
-            [value]="filter().createdTo"
+            [value]="activeTo()"
             [attr.aria-invalid]="datesReversed() || null"
             [attr.aria-describedby]="datesReversed() ? 'order-date-error' : null"
-            (change)="change('createdTo', $any($event.target).value)"
+            (change)="changeDate('to', $any($event.target).value)"
         /></label>
         @if (dated()) {
           <button type="button" class="secondary" (click)="clearFilters()">Xóa lọc</button>
@@ -151,7 +160,7 @@
               <tr>
                 <th>Khách hàng</th>
                 <th>Mã đơn</th>
-                <th>Ngày tạo</th>
+                <th>Ngày tạo / Bàn giao</th>
                 <th class="number">Số lượng sách</th>
                 <th class="number">Tổng đơn</th>
                 <th class="number">Đã cọc</th>
@@ -173,7 +182,14 @@
                     <strong>{{ o.customerNameSnapshot }}</strong><small>{{ channelLine(o) }}</small>
                   </td>
                   <td class="order-code">{{ o.orderCode }}</td>
-                  <td class="nowrap">{{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</td>
+                  <td class="nowrap">
+                    {{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}
+                    @if (o.completedAt) {
+                      <small class="handover-date" [class.handover-active]="filteringByHandover()">
+                        Giao {{ o.completedAt | date: 'dd/MM/yyyy' : '+0700' }}
+                      </small>
+                    }
+                  </td>
                   <td class="number">{{ o.totalQuantity }}</td>
                   <td class="number nowrap">
                     <strong>{{ money(o.totals.orderTotal ?? o.totals.goodsTotal) }}</strong>

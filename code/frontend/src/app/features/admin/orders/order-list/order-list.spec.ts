@@ -341,7 +341,7 @@ describe('OrderList', () => {
   });
   it('shows the same nine columns on every tab', async () => {
     const t = await setup();
-    const headings = ['Khách hàng', 'Mã đơn', 'Ngày tạo', 'Số lượng sách', 'Tổng đơn', 'Đã cọc', 'Trạng thái', 'Hạn keep', 'Thao tác'];
+    const headings = ['Khách hàng', 'Mã đơn', 'Ngày tạo / Bàn giao', 'Số lượng sách', 'Tổng đơn', 'Đã cọc', 'Trạng thái', 'Hạn keep', 'Thao tác'];
     for (const tab of ORDER_TABS) {
       await t.go(tab.slug ? { nhom: tab.slug } : {});
       expect(Array.from(t.el.querySelectorAll('thead th'), t.text), tab.label).toEqual(headings);
@@ -380,39 +380,89 @@ describe('OrderList', () => {
       TestBed.resetTestingModule();
     }
   });
-  it('filters today or yesterday by creation date and clears on a second press', async () => {
+  it('opens quick-day dropdown on hover or click, picks created/handover date, and clears via ×', async () => {
     const t = await setup();
     const today = shopDay();
     const yesterday = presetRange(DATE_PRESETS[1]).from;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const quick = () => Array.from(t.el.querySelectorAll<HTMLButtonElement>('.quick-days button'));
-    expect(quick().map((b) => [t.text(b), b.getAttribute('aria-pressed')])).toEqual([
-      ['Hôm nay', 'false'],
-      ['Hôm qua', 'false'],
+    const presets = () => Array.from(t.el.querySelectorAll<HTMLElement>('.quick-days .day-preset'));
+    const triggers = () => Array.from(t.el.querySelectorAll<HTMLButtonElement>('.quick-days .day-trigger'));
+    expect(triggers().map((b) => [t.text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['Hôm nay▾', 'false'],
+      ['Hôm qua▾', 'false'],
     ]);
-    quick()[0].click();
-    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ createdFrom: today, createdTo: today });
+
+    // Hover opens the menu immediately; clicking the trigger while hovered keeps it open.
+    presets()[0].dispatchEvent(new MouseEvent('mouseenter'));
+    t.f.detectChanges();
+    let items = Array.from(presets()[0].querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+    expect(items.map((b) => t.text(b))).toEqual(['Theo ngày tạo', 'Theo ngày bàn giao']);
+    triggers()[0].click();
+    t.f.detectChanges();
+    expect(presets()[0].querySelector('[role="menu"]')).toBeTruthy();
+
+    // Selecting handover date navigates with completedFrom/completedTo and clears created*.
+    items[1].click();
+    t.f.detectChanges();
+    expect(presets()[0].querySelector('[role="menu"]')).toBeNull();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ completedFrom: today, completedTo: today });
+
+    await t.go({ completedFrom: today, completedTo: today });
+    expect(triggers().map((b) => [t.text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['Hôm nay · Bàn giao', 'true'],
+      ['Hôm qua▾', 'false'],
+    ]);
+
+    // Hovering active pill marks current choice and mouseleave closes it; switching to yesterday created clears completed*.
+    presets()[0].dispatchEvent(new MouseEvent('mouseenter'));
+    t.f.detectChanges();
+    items = Array.from(presets()[0].querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    presets()[0].dispatchEvent(new MouseEvent('mouseleave'));
+    t.f.detectChanges();
+    expect(presets()[0].querySelector('[role="menu"]')).toBeNull();
+
+    // Escape closes and refocuses trigger.
+    document.body.append(t.el);
+    triggers()[1].click();
+    t.f.detectChanges();
+    expect(presets()[1].querySelector('[role="menu"]')).toBeTruthy();
+    presets()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    t.f.detectChanges();
+    expect(presets()[1].querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(triggers()[1]);
+
+    triggers()[1].click();
+    t.f.detectChanges();
+    presets()[1].querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')[0].click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ createdFrom: yesterday, createdTo: yesterday });
+
     await t.go({ createdFrom: yesterday, createdTo: yesterday });
-    expect(quick().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    quick()[1].click();
+    expect(triggers().map((b) => [t.text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['Hôm nay▾', 'false'],
+      ['Hôm qua · Tạo', 'true'],
+    ]);
+
+    // Clicking × clears without reopening the dropdown.
+    (presets()[1].querySelector('.day-clear') as HTMLButtonElement).click();
+    t.f.detectChanges();
+    expect(presets()[1].querySelector('[role="menu"]')).toBeNull();
     expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({});
+
     await t.go({ createdFrom: yesterday, createdTo: today });
-    expect(quick().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
+    expect(triggers().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
   });
   it('keeps the toolbar still on a quick day: no date row, no dot, no clear button', async () => {
     const t = await setup();
     const day = shopDay();
-    const toolbar = () =>
-      Array.from(t.el.querySelectorAll('.toolbar:not(.dates) button'), (b) => t.text(b).replace(' (đang lọc ngày)', ''));
-    const before = toolbar();
-    await t.go({ createdFrom: day, createdTo: day });
-    expect(toolbar()).toEqual(before);
+    await t.go({ completedFrom: day, completedTo: day });
     expect(t.el.querySelector('.filter-dot')).toBeNull();
     expect(t.el.querySelectorAll('input[type=date]').length).toBe(0);
-    await t.go({ createdFrom: '2026-11-01', createdTo: day });
+    expect(t.button('Xóa lọc')).toBeUndefined();
+    await t.go({ completedFrom: '2026-11-01', completedTo: day });
     expect(t.el.querySelector('.filter-dot')).not.toBeNull();
     expect(t.el.querySelector('.toolbar.dates')?.textContent).toContain('Xóa lọc');
-    expect(toolbar()).toEqual(before);
+    expect(t.text(t.button('Bộ lọc'))).toBe('Bộ lọc (đang lọc ngày)');
   });
   it('searches social channels too', async () => {
     const t = await setup();
@@ -619,6 +669,89 @@ describe('OrderList', () => {
     await t.go({ customerId: 'abc' });
     expect(t.text(t.el.querySelector('.customer-filter'))).toContain('Đang xem đơn của một khách');
     expect(t.el.querySelector('.customer-filter button')).toBeTruthy();
+  });
+  it('switches the filter row between created and handover dates and validates reversed handover dates', async () => {
+    const t = await setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    t.button('Bộ lọc').click();
+    t.f.detectChanges();
+    const select = () => t.el.querySelector('#order-filters select') as HTMLSelectElement;
+    expect(select().value).toBe('CREATED');
+    select().value = 'COMPLETED';
+    select().dispatchEvent(new Event('change'));
+    t.f.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+
+    const dateInputs = () => Array.from(t.el.querySelectorAll<HTMLInputElement>('#order-filters input[type=date]'));
+    dateInputs()[0].value = '2026-11-25';
+    dateInputs()[0].dispatchEvent(new Event('change'));
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ completedFrom: '2026-11-25' });
+
+    await t.go({ completedFrom: '2026-11-25', completedTo: '2026-11-28' });
+    expect(select().value).toBe('COMPLETED');
+    expect(t.c.tabQuery(tabOf('COMPLETED'))).toEqual({
+      nhom: 'hoan-tat',
+      completedFrom: '2026-11-25',
+      completedTo: '2026-11-28',
+    });
+
+    select().value = 'CREATED';
+    select().dispatchEvent(new Event('change'));
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({
+      createdFrom: '2026-11-25',
+      createdTo: '2026-11-28',
+    });
+
+    const calls = [t.api.list.mock.calls.length, t.api.stats.mock.calls.length];
+    await t.go({ completedFrom: '2026-11-29', completedTo: '2026-11-25' });
+    expect([t.api.list.mock.calls.length, t.api.stats.mock.calls.length]).toEqual(calls);
+    expect(Array.from(t.el.querySelectorAll('[role="alert"]'), t.text)).toEqual(['Từ ngày phải trước hoặc bằng Đến ngày.']);
+
+    t.button('Xóa lọc').click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({});
+    expect(t.c.dateField()).toBe('CREATED');
+  });
+  it('shows handover date under created date for completed and returned orders and highlights it when filtering by handover', async () => {
+    const t = await show({
+      status: 'COMPLETED',
+      createdAt: '2026-11-28T05:00:00Z',
+      completedAt: '2026-11-29T05:00:00Z',
+    });
+    const base = page('DH-000001').items[0];
+    const dateCell = () => t.el.querySelector('tbody td:nth-child(3)')!;
+    expect(t.text(dateCell())).toBe('28/11/2026 Giao 29/11/2026');
+    expect(dateCell().querySelector('.handover-active')).toBeNull();
+
+    await t.go({ completedFrom: '2026-11-29', completedTo: '2026-11-29' });
+    expect(dateCell().querySelector('.handover-active')).toBeTruthy();
+
+    t.api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [
+          {
+            ...base,
+            status: 'CANCELLED',
+            returned: true,
+            createdAt: '2026-11-29T02:00:00Z',
+            completedAt: '2026-11-29T08:00:00Z',
+          },
+        ],
+      }),
+    );
+    t.c.refresh();
+    await t.settle();
+    expect(t.text(dateCell())).toBe('29/11/2026 Giao 29/11/2026');
+
+    t.api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [{ ...base, status: 'DRAFT', completedAt: null }],
+      }),
+    );
+    t.c.refresh();
+    await t.settle();
+    expect(dateCell().querySelector('small')).toBeNull();
   });
 });
 function f(t: { f: { detectChanges(): void } }) {

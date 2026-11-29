@@ -81,10 +81,18 @@
   .carousel-nav {
     display: none;
   }
+  .shelf-carousel,
+  :host(.flat-cards) .shelf-carousel {
+    --per-view: 2.25;
+    --gap: .5rem;
+    padding: 8px 12px 10px;
+    scroll-padding-inline: 12px;
+  }
 }
 @media (max-width: 560px) {
-  .shelf-carousel {
-    --per-view: 2;
-    --gap: 0.5rem;
+  .shelf-carousel,
+  :host(.flat-cards) .shelf-carousel {
+    --per-view: 2.2;
+    --gap: .5rem;
   }
 }

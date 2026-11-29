@@ -1,0 +1,51 @@
+<div
+  class="day-preset"
+  [class.active]="!!activeField()"
+  (mouseenter)="onEnter()"
+  (mouseleave)="onLeave()"
+  (focusout)="onFocusOut($event)"
+  (keydown)="onKeydown($event)"
+>
+  <button
+    type="button"
+    class="day-trigger"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="open()"
+    [attr.aria-pressed]="!!activeField()"
+    (click)="toggle()"
+  >
+    @if (activeField(); as field) {
+      <span>{{ preset().label }} · {{ field === 'COMPLETED' ? 'Bàn giao' : 'Tạo' }}</span>
+    } @else {
+      <span>{{ preset().label }}</span>
+      <span class="caret" aria-hidden="true">▾</span>
+    }
+  </button>
+  @if (activeField()) {
+    <button
+      type="button"
+      class="day-clear"
+      [attr.aria-label]="'Bỏ lọc ' + preset().label"
+      (click)="$event.stopPropagation(); clearPreset()"
+    >
+      ✕
+    </button>
+  }
+  @if (open()) {
+    <div class="day-menu-wrap">
+      <div class="day-menu" role="menu" [attr.aria-label]="'Chọn loại ngày cho ' + preset().label">
+        @for (opt of options; track opt.field) {
+          <button
+            type="button"
+            role="menuitemradio"
+            [attr.aria-checked]="activeField() === opt.field"
+            (click)="choose(opt.field)"
+          >
+            <span>{{ opt.label }}</span>
+            <span class="check" aria-hidden="true">{{ activeField() === opt.field ? '✓' : '' }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  }
+</div>

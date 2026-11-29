@@ -71,7 +71,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
 
 | Tab (`nhom`, `group` API) | Trạng thái | Nút phụ | Thứ tự (null cuối, `id` phụ cùng chiều) |
 |---|---|---|---|
-| Tất cả (trống, `ALL`) | Mọi đơn chưa vào Thùng rác | Không | `created_at` giảm |
+| Tất cả (trống, `ALL`) | Mọi đơn chưa vào Thùng rác | Không | `created_at` giảm (hoặc `completed_at` giảm khi lọc ngày bàn giao) |
 | Chờ xử lý (`cho-xu-ly`, `ACTION`) | DRAFT | Không | `created_at` tăng |
 | Đang keep (`dang-keep`, `KEEPING`) | KEEPING | Quá hạn, Đến hạn hôm nay, Sắp hết hạn | `keep_until` tăng |
 | Đang đóng gói (`dang-dong-goi`, `PACKING`) | READY_TO_SHIP | Không | `created_at` tăng |
@@ -84,12 +84,14 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   tiêu đề, ô tìm và bộ lọc (áp cho mọi tab) nằm ngoài, trên hàng tab; tab kiểu trình duyệt mở
   lên một tấm xám lạnh `#f4f5f7` chung (theo mẫu owner) chứa nút phụ, bảng và phân trang; chỉ chữ
   tab mở đổi màu nhãn. Card trắng viền `#e8e6e1` + bóng mảnh. Chi tiết đơn dùng cùng tấm.
-- Lọc nhanh "Hôm nay · Hôm qua" (28/11) cạnh ô tìm: đặt `createdFrom = createdTo` một ngày giờ
-  Việt Nam (`shared/date-presets`, để trang Tổng quan dùng lại), sáng khi khoảng ngày khớp, bấm
-  lại bỏ lọc ngày. Lọc nhanh không mở hàng ngày, không hiện chấm/Xóa lọc nên thanh công cụ
-  đứng yên. Ô tìm còn khớp Zalo/TikTok/Threads trong hồ sơ khách hiện tại (bỏ "@" đầu).
-- Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo · Số lượng sách · Tổng đơn
-  (dưới số tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)
+- Lọc nhanh `Hôm nay ▾` / `Hôm qua ▾` (28/11, bổ sung ngày bàn giao 29/11) cạnh ô tìm: hover hoặc
+  bấm mở dropdown chọn `Theo ngày tạo` (`createdFrom/To`) hoặc `Theo ngày bàn giao`
+  (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);
+  khi bật hiện `[Hôm nay/Hôm qua · Tạo/Bàn giao ✕]`, bấm `✕` tắt nhanh. Lọc nhanh không mở hàng
+  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp Zalo/TikTok/Threads trong hồ sơ hiện tại (bỏ `@`).
+- Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo / Bàn giao (dưới ngày tạo hiện
+  `Giao dd/MM/yyyy` khi có `completedAt`, nhấn đậm khi đang lọc bàn giao) · Số lượng sách · Tổng đơn
+  (dưới tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)
   · Đã cọc (`paidAmount`) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
 - Khách hàng: tên snapshot, dòng phụ một kênh từ hồ sơ hiện tại theo thứ tự TikTok → Threads
   → Zalo ("TikTok: …", API `customerChannel`, join trong cùng truy vấn), không có thì SĐT
@@ -101,18 +103,10 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   vẫn có ⋮ để xem giải thích; đơn không thuộc diện xóa hiện "—". Menu mở cạnh nút, Esc/bấm
   ngoài đóng và trả focus về ⋮.
 - Mỗi đơn thuộc đúng một nhóm; tổng năm nhóm bằng Tất cả. Không có tự chọn sắp xếp.
-- Số cạnh tab và nút phụ theo từ khóa, khoảng ngày tạo, khách; không theo nhóm, nút phụ, trang. Số 0 mờ nhưng bấm được.
-  Tab Đang keep thêm "· N quá hạn" đỏ khi N > 0.
-- Bộ lọc thu gọn chỉ có Từ/Đến ngày tạo, tự mở khi nhập ngày tay (khác lọc nhanh); khi đó nút Bộ lọc có chấm đỏ
-  (không đổi độ rộng) và hàng ngày có Xóa lọc. Lọc khách hiện
-  "Đang xem đơn của [tên] ✕" (chưa có dòng thì "một khách"). Xóa lọc bỏ ngày và khách, giữ tab, nút phụ, từ khóa;
-  bấm ✕/Xóa lọc đưa focus về Bộ lọc. Từ ngày sau Đến ngày: báo lỗi cạnh ô, không gọi API, ẩn số. Ô tìm không bị viết đè khi đang gõ.
-- Đổi tab giữ từ khóa, ngày, khách, size; bỏ nút phụ và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`.
-  Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý,
-  READY_TO_SHIP → Đang đóng gói); UNSUCCESSFUL và giá trị lạ → Tất cả.
-  Trang vượt quá số trang tự về trang cuối còn dữ liệu.
-- `GET /orders`: `group` sai trả 400, trống là `ALL`, AND với `status`/`keepWarning`; trả `completedAt`, `cancelledAt`.
-  `GET /orders/stats` kiểm mọi tham số nhưng không áp dụng `group`/`status`/`keepWarning`/trang; có đủ 6 nhãn và ba mức hạn.
+- Số cạnh tab và nút phụ theo từ khóa, khoảng ngày (tạo hoặc bàn giao), khách; không theo nhóm, nút phụ, trang. Số 0 mờ nhưng bấm được. Tab Đang keep thêm "· N quá hạn" đỏ khi N > 0.
+- Bộ lọc thu gọn gồm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) + `Từ/Đến ngày`, đồng bộ 2 chiều với lọc nhanh, tự mở khi nhập ngày tay; khi đó nút Bộ lọc có chấm và hàng ngày có Xóa lọc. Lọc khách hiện "Đang xem đơn của [tên] ✕" (chưa có dòng thì "một khách"). Xóa lọc bỏ ngày/khách và đưa `Lọc theo` về Ngày tạo, giữ tab, nút phụ, từ khóa; bấm ✕/Xóa lọc đưa focus về Bộ lọc. Từ ngày sau Đến ngày: báo lỗi, không gọi API, ẩn số. Ô tìm không bị viết đè khi đang gõ.
+- Đổi tab giữ từ khóa, loại/khoảng ngày, khách, size; bỏ nút phụ và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`. Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý, READY_TO_SHIP → Đang đóng gói); UNSUCCESSFUL và giá trị lạ → Tất cả. Trang vượt quá số trang tự về trang cuối còn dữ liệu.
+- `GET /orders`: `group` sai trả 400, trống là `ALL`, AND với `status`/`keepWarning`; hỗ trợ `createdFrom/To` hoặc `completedFrom/To` (gửi lẫn cả hai hoặc sai định dạng/ngược ngày trả 400); trả `completedAt`, `cancelledAt`. `GET /orders/stats` kiểm mọi tham số nhưng không áp dụng `group`/`status`/`keepWarning`/trang; có đủ 6 nhãn và ba mức hạn.
 - Số và danh sách tải riêng: số lỗi thì ẩn số, danh sách vẫn dùng; đang tải giữ số cũ; đổi phiên xóa ngay.
 - Desktop là chính; màn hẹp tab và nút phụ cuộn ngang bằng CSS.
 

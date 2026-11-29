@@ -13,27 +13,25 @@
 
 .search-card {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0 0 auto;
   z-index: 40;
   background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   border-radius: 23px;
-  box-shadow: 0 3px 14px rgba(41, 39, 36, 0.08), 0 1px 3px rgba(41, 39, 36, 0.04);
-  transition: box-shadow 0.16s ease, border-color 0.16s ease, border-radius 0.12s ease;
+  box-shadow: 0 3px 14px rgb(41 39 36 / .08), 0 1px 3px rgb(41 39 36 / .04);
+  transition: box-shadow .16s ease, border-color .16s ease, border-radius .12s ease;
   overflow: hidden;
 }
 
 .search-card.focused {
   border-color: color-mix(in srgb, var(--red) 38%, var(--line));
-  box-shadow: 0 6px 20px rgba(41, 39, 36, 0.11), 0 2px 6px rgba(41, 39, 36, 0.05);
+  box-shadow: 0 6px 20px rgb(41 39 36 / .11), 0 2px 6px rgb(41 39 36 / .05);
 }
 
 .search-card.open {
   border-radius: 22px;
   border-color: var(--line);
-  box-shadow: 0 14px 36px rgba(41, 39, 36, 0.15), 0 3px 10px rgba(41, 39, 36, 0.06);
+  box-shadow: 0 14px 36px rgb(41 39 36 / .15), 0 3px 10px rgb(41 39 36 / .06);
 }
 
 .search-input-row {
@@ -109,11 +107,11 @@
 
 :host-context([data-theme='dark']) .search-card {
   border-color: var(--line);
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 14px rgb(0 0 0 / .32), 0 1px 3px rgb(0 0 0 / .2);
 }
 
 :host-context([data-theme='dark']) .search-card.open {
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 16px 40px rgb(0 0 0 / .55), 0 4px 12px rgb(0 0 0 / .35);
 }
 
 .search-panel {
@@ -392,33 +390,18 @@
   background: var(--surface-hover);
 }
 
-@media (hover: none) {
-  .history-remove {
-    opacity: 1;
-  }
+@media (hover: none), (max-width: 720px) {
+  .history-remove { opacity: 1; }
 }
 
 @media (max-width: 720px) {
-  :host {
-    max-width: none;
-  }
-
-  .search-panel {
-    max-height: min(60dvh, 400px);
-  }
-
-  .history-remove {
-    opacity: 1;
-  }
+  :host { max-width: none; }
+  .search-shell { height: 40px; }
+  .search-card { border-radius: 20px; border-color: transparent; }
+  .search-input-row { height: 38px; }
+  .search-panel { max-height: min(60dvh, 400px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .search-card,
-  .search-submit,
-  .search-icon-btn,
-  .panel-row,
-  .row-arrow,
-  .history-remove {
-    transition: none;
-  }
+  * { transition: none !important; }
 }

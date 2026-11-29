@@ -20,12 +20,16 @@ describe('OrderApi', () => {
         customerId: '9007199254740993',
         createdFrom: '',
         createdTo: '',
+        completedFrom: '2026-11-29',
+        completedTo: '2026-11-29',
         keepWarning: 'ALL',
       })
       .subscribe();
     const r = http.expectOne((r) => r.url === '/api/v1/admin/orders');
     expect(r.request.params.get('q')).toBe('+84901234567');
     expect(r.request.params.get('customerId')).toBe('9007199254740993');
+    expect(r.request.params.get('completedFrom')).toBe('2026-11-29');
+    expect(r.request.params.get('completedTo')).toBe('2026-11-29');
     expect(r.request.params.get('page')).toBe('1');
     expect(r.request.withCredentials).toBe(true);
     expect(r.request.transferCache).toBe(false);

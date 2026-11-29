@@ -1,0 +1,108 @@
+:host {
+  position: relative;
+  display: inline-flex;
+}
+.day-preset {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 44px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+}
+.day-preset.active {
+  border-color: #181a1f;
+  background: #181a1f;
+  color: #fff;
+}
+.day-trigger,
+.day-clear {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  white-space: nowrap;
+}
+.day-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 999px;
+}
+.day-preset.active .day-trigger {
+  padding-right: 8px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.day-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px 0 6px;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+.day-clear:hover {
+  opacity: 1;
+}
+.caret {
+  font-size: 0.72em;
+  opacity: 0.72;
+}
+.day-trigger:focus-visible,
+.day-clear:focus-visible,
+.day-menu button:focus-visible {
+  outline: 2px solid var(--admin-primary, #2563eb);
+  outline-offset: 2px;
+}
+.day-preset.active :is(.day-trigger, .day-clear):focus-visible {
+  outline-offset: -3px;
+}
+/* Padding bridges button and menu so moving the mouse down never fires mouseleave. */
+.day-menu-wrap {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  padding-top: 6px;
+}
+.day-menu {
+  min-width: 184px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.day-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+.day-menu button:hover {
+  background: #f3f4f6;
+}
+.day-menu button[aria-checked='true'] {
+  font-weight: 600;
+  color: var(--admin-primary, #2563eb);
+}
+.check {
+  width: 1em;
+  text-align: right;
+}

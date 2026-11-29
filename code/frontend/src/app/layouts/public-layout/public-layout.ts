@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
   computed,
@@ -9,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Meta } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { PublicApi } from '../../features/catalogue/public-api';
@@ -70,15 +72,21 @@ export class PublicLayout {
   readonly sidebarCollectionsOpen = signal(false);
   readonly currentPath = signal('/');
   readonly currentCategory = signal('');
+  readonly isBookDetail = computed(() => /^\/sach\/[^/]+$/.test(this.currentPath()));
   private pointerDown = false;
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
+  private readonly meta = inject(Meta);
+  private readonly searchBar = viewChild(SearchBar);
+  readonly searchFocused = computed(() => this.searchBar()?.focused() ?? false);
   private readonly sidebarDialog = viewChild<ElementRef<HTMLDialogElement>>('sidebarDialog');
   private readonly menuTrigger = viewChild<ElementRef<HTMLButtonElement>>('menuTrigger');
   private readonly langSwitcher = viewChild<ElementRef<HTMLElement>>('langSwitcher');
   private readonly langTrigger = viewChild<ElementRef<HTMLButtonElement>>('langTrigger');
 
   constructor() {
+    this.meta.updateTag({ name: 'theme-color', content: '#b32635' });
+    inject(DestroyRef).onDestroy(() => this.meta.updateTag({ name: 'theme-color', content: '#ffffff' }));
     const api = inject(PublicApi);
     api.collections().subscribe({ next: (c) => this.collections.set(c), error: () => {} });
     api.taxonomy().subscribe({ next: (t) => this.taxonomy.set(t), error: () => {} });
@@ -97,6 +105,7 @@ export class PublicLayout {
         this.syncRoute();
         this.openMenu.set(null);
         this.langMenuOpen.set(false);
+        this.searchBar()?.close();
         if (this.sidebarOpen()) this.closeSidebar();
       });
   }
@@ -233,5 +242,9 @@ export class PublicLayout {
 
   onSidebarBackdropClick(event: MouseEvent) {
     if (event.target === this.sidebarDialog()?.nativeElement) this.closeSidebar();
+  }
+
+  focusSearch() {
+    this.searchBar()?.focusInput();
   }
 }

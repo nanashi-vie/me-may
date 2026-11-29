@@ -181,5 +181,15 @@ describe('SearchBar', () => {
     fixture.detectChanges();
     expect(input.value).toBe('');
   });
+
+  it('focusInput() focuses #site-search and marks search as focused', async () => {
+    const { fixture, el, input } = await setup();
+    const focusSpy = vi.spyOn(input, 'focus');
+    fixture.componentInstance.focusInput();
+    fixture.detectChanges();
+    expect(focusSpy).toHaveBeenCalled();
+    expect(fixture.componentInstance.focused()).toBe(true);
+    expect(el.querySelector('.search-card')?.classList.contains('focused')).toBe(true);
+  });
 });
 

@@ -203,23 +203,9 @@
   display: flex;
   gap: 6px;
 }
-.quick-days button {
-  min-height: 44px;
-  padding: 6px 16px;
-  border: 1px solid #d0d5dd;
-  border-radius: 999px;
-  background: #fff;
+.handover-active {
   color: var(--ink);
-  white-space: nowrap;
-}
-.quick-days button[aria-pressed='true'] {
-  border-color: #181a1f;
-  background: #181a1f;
-  color: #fff;
-}
-.quick-days button:focus-visible {
-  outline: 2px solid var(--admin-primary, #2563eb);
-  outline-offset: 2px;
+  font-weight: 600;
 }
 /* A dot in the button's own padding: the toolbar never changes width. */
 [aria-controls='order-filters'] {

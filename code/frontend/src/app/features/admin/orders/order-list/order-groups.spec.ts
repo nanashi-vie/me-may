@@ -53,7 +53,16 @@ describe('order groups', () => {
   });
 
   it('round-trips every tab and sub filter', () => {
-    const rest = { q: 'Lan', createdFrom: '2026-11-01', createdTo: '2026-11-20', customerId: '3', page: 2, size: 50 };
+    const rest = {
+      q: 'Lan',
+      createdFrom: '2026-11-01',
+      createdTo: '2026-11-20',
+      completedFrom: '',
+      completedTo: '',
+      customerId: '3',
+      page: 2,
+      size: 50,
+    };
     let checked = 0;
     for (const tab of ORDER_TABS)
       for (const sub of [null, ...tab.subs]) {
@@ -70,6 +79,31 @@ describe('order groups', () => {
         checked++;
       }
     expect(checked).toBe(11);
+  });
+
+  it('round-trips handover dates and drops conflicting created dates', () => {
+    const handover = parse({ completedFrom: '2026-11-29', completedTo: '2026-11-29' });
+    expect(handover).toMatchObject({
+      createdFrom: '',
+      createdTo: '',
+      completedFrom: '2026-11-29',
+      completedTo: '2026-11-29',
+    });
+    expect(orderQuery(handover)).toEqual({
+      completedFrom: '2026-11-29',
+      completedTo: '2026-11-29',
+    });
+    const mixed = parse({
+      createdFrom: '2026-11-28',
+      createdTo: '2026-11-28',
+      completedFrom: '2026-11-29',
+    });
+    expect(mixed).toMatchObject({
+      createdFrom: '',
+      createdTo: '',
+      completedFrom: '2026-11-29',
+      completedTo: '',
+    });
   });
 
   it('counts each tab so the five groups add up to all', () => {

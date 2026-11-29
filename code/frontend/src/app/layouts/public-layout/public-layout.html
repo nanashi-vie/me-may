@@ -109,89 +109,93 @@
   </div>
 </div>
 <header class="site-header wrap">
-  <button
-    #menuTrigger
-    type="button"
-    class="menu-toggle"
-    aria-label="Mở menu"
-    aria-controls="mobile-sidebar"
-    [attr.aria-expanded]="sidebarOpen()"
-    (click)="openSidebar()"
-  >
-    ☰
-  </button>
-  <a routerLink="/" class="brand" aria-label="Mẹ Mây — Trang chủ">
-    <img src="/favicon/web-app-manifest-192x192.png" alt="" width="72" height="72" />
-    <span class="brand-name">Mẹ Mây<small>Sách ngoại văn cho bé</small></span>
-  </a>
-  <app-search-bar [initialQuery]="q()" />
-  <div class="header-links">
-    <a
-      class="wishlist-link"
-      routerLink="/quan-tam"
-      [class.active]="isActive('wishlist')"
-      [attr.aria-current]="isActive('wishlist') ? 'page' : null"
-      [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? 'Danh sách quan tâm (' + wishlist.codes().length + ' cuốn)' : 'Danh sách quan tâm'"
-    >
-      <span class="wishlist-icon-wrap">
-        <svg class="wishlist-heart-svg" width="24" height="24" aria-hidden="true">
-          <use href="#icon-wishlist-heart" />
-        </svg>
-        @if (wishlist.ready() && wishlist.codes().length > 0) {
-          <span class="wishlist-count" aria-hidden="true">{{ wishlist.codes().length }}</span>
-        }
-      </span>
-      <span class="wl-label">Danh sách quan tâm</span>
+  <div class="header-brand-row">
+    <a routerLink="/" class="brand" aria-label="Mẹ Mây — Trang chủ">
+      <img src="/favicon/web-app-manifest-192x192.png" alt="" width="72" height="72" />
+      <span class="brand-name">Mẹ Mây<small>Sách ngoại văn cho bé</small></span>
     </a>
-    <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" />
-    <div class="lang-switcher" #langSwitcher>
-      <button
-        #langTrigger
-        type="button"
-        class="lang-trigger"
-        aria-haspopup="menu"
-        [attr.aria-expanded]="langMenuOpen()"
-        aria-controls="lang-menu"
-        [attr.aria-label]="'Ngôn ngữ hiển thị: ' + currentLangOption().label"
-        (click)="toggleLangMenu()"
+    <div class="header-links">
+      <a
+        class="wishlist-link"
+        routerLink="/quan-tam"
+        [class.active]="isActive('wishlist')"
+        [attr.aria-current]="isActive('wishlist') ? 'page' : null"
+        [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? 'Danh sách quan tâm (' + wishlist.codes().length + ' cuốn)' : 'Danh sách quan tâm'"
       >
-        <svg class="lang-flag" width="22" height="15" aria-hidden="true">
-          <use [attr.href]="'#' + currentLangOption().flagId" />
-        </svg>
-        <svg class="lang-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-          <path
-            d="M2.5 4.25 6 7.75l3.5-3.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
-      @if (langMenuOpen()) {
-        <div id="lang-menu" class="lang-menu" role="menu" aria-label="Chọn ngôn ngữ">
-          @for (lang of langs; track lang.code) {
-            <button
-              type="button"
-              class="lang-option"
-              role="menuitemradio"
-              [class.active]="lang.code === currentLang()"
-              [attr.aria-checked]="lang.code === currentLang()"
-              (click)="selectLang(lang.code)"
-            >
-              <svg class="lang-flag" width="20" height="14" aria-hidden="true">
-                <use [attr.href]="'#' + lang.flagId" />
-              </svg>
-              <span class="lang-option-label">{{ lang.label }}</span>
-              @if (lang.code === currentLang()) {
-                <span class="lang-check" aria-hidden="true">✓</span>
-              }
-            </button>
+        <span class="wishlist-icon-wrap">
+          <svg class="wishlist-heart-svg" width="24" height="24" aria-hidden="true">
+            <use href="#icon-wishlist-heart" />
+          </svg>
+          @if (wishlist.ready() && wishlist.codes().length > 0) {
+            <span class="wishlist-count" aria-hidden="true">{{ wishlist.codes().length }}</span>
           }
-        </div>
-      }
+        </span>
+        <span class="wl-label">Danh sách quan tâm</span>
+      </a>
+      <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" />
+      <div class="lang-switcher" #langSwitcher>
+        <button
+          #langTrigger
+          type="button"
+          class="lang-trigger"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="langMenuOpen()"
+          aria-controls="lang-menu"
+          [attr.aria-label]="'Ngôn ngữ hiển thị: ' + currentLangOption().label"
+          (click)="toggleLangMenu()"
+        >
+          <svg class="lang-flag" width="22" height="15" aria-hidden="true">
+            <use [attr.href]="'#' + currentLangOption().flagId" />
+          </svg>
+          <svg class="lang-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M2.5 4.25 6 7.75l3.5-3.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        @if (langMenuOpen()) {
+          <div id="lang-menu" class="lang-menu" role="menu" aria-label="Chọn ngôn ngữ">
+            @for (lang of langs; track lang.code) {
+              <button
+                type="button"
+                class="lang-option"
+                role="menuitemradio"
+                [class.active]="lang.code === currentLang()"
+                [attr.aria-checked]="lang.code === currentLang()"
+                (click)="selectLang(lang.code)"
+              >
+                <svg class="lang-flag" width="20" height="14" aria-hidden="true">
+                  <use [attr.href]="'#' + lang.flagId" />
+                </svg>
+                <span class="lang-option-label">{{ lang.label }}</span>
+                @if (lang.code === currentLang()) {
+                  <span class="lang-check" aria-hidden="true">✓</span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
     </div>
+  </div>
+  <div class="header-search-row">
+    <button
+      #menuTrigger
+      type="button"
+      class="menu-toggle"
+      aria-label="Mở menu"
+      aria-controls="mobile-sidebar"
+      [attr.aria-expanded]="sidebarOpen()"
+      (click)="openSidebar()"
+    >
+      ☰
+    </button>
+    <app-search-bar #searchBar [initialQuery]="q()" />
   </div>
 </header>
 @if (wishlist.warning()) {
@@ -524,4 +528,68 @@
     </div>
   </div>
 </footer>
+@if (!isBookDetail()) {
+  <nav class="mobile-bottom-nav" aria-label="Điều hướng nhanh di động">
+    <a
+      routerLink="/"
+      class="bottom-nav-item"
+      [class.active]="isActive('home') && !searchFocused()"
+      [attr.aria-current]="isActive('home') ? 'page' : null"
+    >
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20h5v-5h4v5h5V9.5" />
+        </svg>
+      </span>
+      <span class="bottom-nav-label">Trang chủ</span>
+    </a>
+    <a
+      routerLink="/sach"
+      class="bottom-nav-item"
+      [class.active]="isActive('books') && !searchFocused()"
+      [attr.aria-current]="isActive('books') ? 'page' : null"
+    >
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 4.5A2.5 2.5 0 0 1 4.5 2H11v18H4.5A2.5 2.5 0 0 0 2 22Z" />
+          <path d="M22 4.5A2.5 2.5 0 0 0 19.5 2H13v18h6.5a2.5 2.5 0 0 1 2.5 2Z" />
+        </svg>
+      </span>
+      <span class="bottom-nav-label">Sách mới</span>
+    </a>
+    <button
+      type="button"
+      class="bottom-nav-item"
+      [class.active]="searchFocused()"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="focusSearch()"
+    >
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.8-3.8" />
+        </svg>
+      </span>
+      <span class="bottom-nav-label">Tìm kiếm</span>
+    </button>
+    <a
+      routerLink="/quan-tam"
+      class="bottom-nav-item"
+      [class.active]="isActive('wishlist') && !searchFocused()"
+      [attr.aria-current]="isActive('wishlist') ? 'page' : null"
+      [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? 'Quan tâm (' + wishlist.codes().length + ' cuốn)' : 'Quan tâm'"
+    >
+      <span class="bottom-nav-icon">
+        <svg viewBox="0 0 24 24" width="21" height="21" [attr.fill]="isActive('wishlist') && !searchFocused() ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20.4S4 15.2 4 9.5A4.5 4.5 0 0 1 12 6.7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.9-8 10.9Z" />
+        </svg>
+        @if (wishlist.ready() && wishlist.codes().length > 0) {
+          <span class="bottom-nav-badge" aria-hidden="true">{{ wishlist.codes().length }}</span>
+        }
+      </span>
+      <span class="bottom-nav-label">Quan tâm</span>
+    </a>
+  </nav>
+}
 

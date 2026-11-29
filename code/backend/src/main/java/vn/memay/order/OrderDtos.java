@@ -38,7 +38,9 @@ public final class OrderDtos {
   Instant createdAt,Instant keepUntil,long totalQuantity,Totals totals,long version,String keepWarning,boolean trashable,boolean returned,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,Long shippingFee,String shippingProvider){}
  /** One contact handle for the list, TikTok first, then Threads, then Zalo; read from the live profile. */
  public record CustomerChannel(String type,String value){}
- public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){}
+ public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,keepWarning,page,size,group);}
+ }
  public record OrderStats(long keeping,long soon,long due,long overdue,long readyToShip,long completed,long draft,long cancelled,long returned){}
  public record Page<T>(List<T> items,int page,int size,long totalElements,long totalPages){}
  public record CatalogCandidate(String id,String listingId,String bookCode,String title,Long weightG,Long priceMinVnd,Long priceMaxVnd,long stock,String publication,long version,String coverUrl,Long salePriceVnd,long reservedQuantity,long totalStock,boolean exact){

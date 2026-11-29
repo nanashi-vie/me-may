@@ -5676,3 +5676,37 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: backend 165/165 (`Order*Test,JntFeesTest,TitleMatchTest,PaymentProofSweepTest`, PostgreSQL 17 container tạm `memay-jnt-test`); frontend 657/657, build 0 cảnh báo; trực quan dev local như [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#phí-jt-ship-khách-chịu-và-cod-nhập-jt--29112026). Chưa xem live card đơn đóng gói có snapshot mới.
 - **Tài liệu**: ORDER_BILL bổ sung endpoint/snapshot; xóa plan `docs/specs/ORDER-JNT-FEE-01.md` (đã hết vai trò), gỡ khỏi README.
 - **Git**: commit trên `claude/order-jnt-fee`, gộp và push `dev` (29/11). Bước tiếp: deploy backend trước frontend; xem live card đơn đóng gói có snapshot mới. Tài khoản OWNER local ghi ở `.local/owner-local.env` (không commit) theo [chạy local](runbooks/LOCAL.md).
+
+### 2026-11-29 — MOBILE-UI-UX-01 — Tối ưu UI/UX Mobile (dải đỏ, header sticky search, Bottom Nav, utility box gọn & carousel ló sách thứ 3)
+
+- **Yêu cầu owner (qua `/grill-me`, đã duyệt)**:
+  1. Giữ dải đỏ `.utility` trên mobile `≤ 720px` (3 icon MXH trái + email phải, bỏ dòng chữ chạy) và đồng bộ `<meta name="theme-color" content="#b32635">` (trả về `#ffffff` ngoài `PublicLayout`).
+  2. Header mobile 2 tầng: hàng 1 (`Logo + Mẹ Mây` trái kể cả `≤ 420px`, bỏ dòng phụ; `ThemeSwitch` scale `0.78` và `.lang-switcher` thu gọn phải; ẩn icon `♡` khỏi header vì đã có ở đáy); hàng 2 dính cứng (`position: sticky; top: 0`) nền đỏ `#b32635` gồm `☰` trắng + `app-search-bar` trắng bo tròn.
+  3. Thanh Bottom Nav cố định đáy nền `#b32635` chữ/icon trắng (`safe-area-inset-bottom`, `.site-footer` đệm đáy tương ứng) gồm 4 mục `Trang chủ · Sách mới · Tìm kiếm (focus thẳng #site-search không nhảy cuộn) · Quan tâm` (kèm badge trắng chữ đỏ khi `> 0`); tự ẩn trên `/sach/:slug` để giữ thanh 2 nút `Quan tâm | Liên hệ` hiện có (`z-index: 25`, đệm `safe-area-inset-bottom`).
+  4. Home mobile `≤ 720px`: thu nhỏ 4 ô tiện ích 2×2 (cao từ `50px`, icon `20px`, chữ `.72rem`, hotline 1 dòng không gãy số); kệ `.shelf` và Flash Sale trải ngang sát mép; `app-book-carousel` hiển thị `~2.2`–`2.25` thẻ/khung để ló cuốn thứ 3 bên phải, mỗi thẻ trong carousel mobile có viền mảnh bo `8px` tách bạch, vẫn giữ `Xem tất cả →` ở góc phải tiêu đề kệ.
+- **File thay đổi (chỉ frontend & tài liệu)**:
+  - Layout & Search: `public-layout.{ts,html,scss,spec.ts}`, `search-bar.{ts,scss,spec.ts}`, `theme-switch.ts`, `styles.scss`. Bổ sung `this.searchBar()?.close()` khi `NavigationEnd` để bấm Bottom Nav `Tìm kiếm` rồi chuyển route khác không giữ trạng thái active giả trên nút `Tìm kiếm`. Đưa CSS `.mobile-bottom-nav` và `.utility`/`.site-footer`/`.lang-switcher` mobile về `styles.scss` và rút gọn CSS `search-bar.scss` để đạt budget 6 kB mọi component.
+  - Home, Detail & Carousel: `home-page.scss`, `book-carousel.scss`, `book-card.scss`, `book-detail.scss`.
+  - Tài liệu: `docs/product/DESIGN.md` (396 dòng, cập nhật tại chỗ ≤ 400), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - `cd code/frontend && npm run build`: đạt (`6.544s`, **0 lỗi, 0 cảnh báo** `anyComponentStyle`).
+  - `cd code/frontend && npm test -- --watch=false`: **82/82 files, 660/660 tests đạt** (`14.87s`).
+  - Chưa chạy: kiểm tra trực quan trình duyệt / thiết bị mobile thật (iOS Safari / Chrome Android) ở breakpoint `360px`–`390px` và `> 720px`.
+- **Trạng thái Git**: đã commit và push lên `origin/dev`. Bước tiếp: kiểm tra trực quan trên trình duyệt/thiết bị mobile thật nếu cần tinh chỉnh thêm.
+
+### 2026-11-29 — ORDER-HANDOVER-FILTER-01 — Hiển thị ngày bàn giao và lọc Ngày tạo / Ngày bàn giao ở danh sách đơn
+
+- **Yêu cầu owner (qua `/grill-me`, Q1–Q6 + bổ sung hover mở dropdown)**:
+  1. Gộp cột thứ 3 thành `Ngày tạo / Bàn giao` (giữ nguyên 9 cột): dòng trên giữ ngày tạo `dd/MM/yyyy`, dòng dưới hiện `Giao dd/MM/yyyy` khi có `completedAt` (gồm cả `COMPLETED`, `PICKUP` và `RETURNED` giữ `completed_at`; nhấn đậm khi đang lọc theo ngày bàn giao).
+  2. Hai nút lọc nhanh `Hôm nay ▾` / `Hôm qua ▾` mở dropdown ngay khi hover hoặc bấm/phím mũi tên để chọn `Theo ngày tạo` hoặc `Theo ngày bàn giao`; khi đang bật hiển thị `[Hôm nay/Hôm qua · Tạo/Bàn giao ✕]` và bấm `✕` tắt nhanh (không mở `Bộ lọc` hay hiện chấm).
+  3. Trong `Bộ lọc` mở rộng thêm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) đồng bộ 2 chiều với lọc nhanh.
+  4. Lọc theo ngày bàn giao tính cả đơn `Đã hoàn đơn` theo lịch sử `completed_at` (tab `Hoàn tất` và `Hủy/Hoàn` tách số riêng trên `stats`); tab `Tất cả` tự sắp `completed_at desc, id desc` khi lọc theo ngày bàn giao; giữ nguyên bộ lọc khi chuyển tab.
+- **File thay đổi**:
+  - Backend (không migration DB, tương thích ngược): `OrderDtos.java` (mở rộng `OrderFilter` với `completedFrom`/`completedTo` + constructor 9 tham số cũ), `OrderController.java`, `OrderQueryService.java` (lọc `o.completed_at` theo múi giờ VN, chặn gửi lẫn `created*` và `completed*` với 400, sắp `Tất cả` theo `completed_at desc` khi lọc bàn giao, truyền vào `stats`), `OrderListApiTest.java`.
+  - Frontend: `order-models.ts`, `order-groups.ts`, `order-detail.ts`, component mới `order-day-preset.{ts,html,scss}` (`padding-top: 6px` nối liền vùng hover tránh rớt `mouseleave`, bấm khi đang hover giữ menu mở), `order-list.{ts,html,scss}`, cùng unit tests `order-list.spec.ts`, `order-groups.spec.ts`, `order-api.spec.ts`.
+  - Tài liệu: `docs/product/ORDERS.md` §4.1 (`394` dòng `≤ 400`), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - Backend (từ root repo, trên container PostgreSQL 17 tạm `memay-handover-test` do `my-postgres` local đang lệch checksum Flyway V21): `TEST_DB_URL="jdbc:postgresql://127.0.0.1:55432/me_may_test" ... code/backend/mvnw -f code/backend/pom.xml -B -ntp -Dtest='Order*Test,JntFeesTest' test` → **152/152 tests đạt** (0 fail, 0 error).
+  - Frontend (từ `code/frontend`): `npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan hover/dropdown/bảng trên trình duyệt live.
+- **Lưu ý triển khai & Git**: deploy backend trước frontend (API mới tương thích ngược tham số cũ). Chuẩn bị commit và push lên `dev`.
