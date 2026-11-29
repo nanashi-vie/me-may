@@ -123,8 +123,8 @@ final class BookImportXlsxReader {
                         value=Long.toString(n);
                     } catch(Exception e) {problem="Ô số không nguyên, mất độ chính xác, ngày hoặc vượt giới hạn.";}
                 }
-                if(col>=20 && sheet.equals("Sach") && (problem!=null || !value.isBlank()))
-                    bad("Sheet Sach chỉ có 20 cột theo mẫu.");
+                if(col>=(row==1?24:Math.max(20,headers.size())) && sheet.equals("Sach") && (problem!=null || !value.isBlank()))
+                    bad("Sheet Sach chỉ có tối đa 24 cột theo mẫu.");
                 if(problem!=null) {
                     if(row==1 || !sheet.equals("Sach"))bad(problem);
                     issues.add(new ImportIssue(sheet,row,col<headers.size()?headers.get(col):"file","cell_type",problem));value="";

@@ -3,7 +3,6 @@ package vn.memay.catalogue;
 import org.springframework.stereotype.Component;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.apache.poi.ss.util.CellRangeAddressList;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -15,24 +14,12 @@ public class BookImportTemplate {
         try {
             if("csv".equals(format)) {
                 var writer=new StringWriter();writer.write('\ufeff');
-                try(var printer=CSVFormat.RFC4180.print(writer)){printer.printRecord(BookImportSchema.V4_HEADERS);}
+                try(var printer=CSVFormat.RFC4180.print(writer)){printer.printRecord(BookImportSchema.V5_HEADERS);}
                 return writer.toString().getBytes(StandardCharsets.UTF_8);
             }
             if(!"xlsx".equals(format))throw BookImportException.file(400,"template_format","Chọn csv hoặc xlsx.");
             try(var book=new XSSFWorkbook();var out=new ByteArrayOutputStream()) {
-                var sheet=book.createSheet("Sach");var row=sheet.createRow(0);
-                var text=book.createCellStyle();text.setDataFormat(book.createDataFormat().getFormat("@"));
-                for(int i=0;i<BookImportSchema.V4_HEADERS.size();i++){row.createCell(i).setCellValue(BookImportSchema.V4_HEADERS.get(i));sheet.setDefaultColumnStyle(i,text);sheet.setColumnWidth(i,24*256);}
-                var description=book.createCellStyle();description.cloneStyleFrom(text);description.setWrapText(true);
-                sheet.setDefaultColumnStyle(6,description);sheet.setColumnWidth(6,50*256);
-                var helper=sheet.getDataValidationHelper();
-                for(int column:List.of(3,4)) {
-                    var choices=(column==3?options.taxonomy().categories():options.taxonomy().bindings()).stream().map(v->v.label()).toArray(String[]::new);
-                    if(choices.length==0)continue;
-                    var validation=helper.createValidation(helper.createExplicitListConstraint(choices),new CellRangeAddressList(1,100,column,column));
-                    validation.setEmptyCellAllowed(true);sheet.addValidationData(validation);
-                }
-                sheet.createFreezePane(0,1);
+                BookImportV5Export.sheet(book,options);
                 var guide=book.createSheet("HuongDan");guide.setColumnWidth(0,90*256);int i=0;
                 for(String line:instructions())guide.createRow(i++).createCell(0).setCellValue(line);
                 for(var option:options.taxonomy().categories())guide.createRow(i++).createCell(0).setCellValue("Thể loại: "+option.code()+" — "+option.label());
