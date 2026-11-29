@@ -9,7 +9,7 @@
   </a>
   <h1>Import sách</h1>
 </div>
-<p>Nhập thông tin từ file CSV/Excel, sau đó thêm ảnh và tự xuất bản từng sách.</p>
+<p>Nhập thông tin từ file CSV/Excel, sau đó thêm ảnh và tự xuất bản từng sách. File xuất từ nút Xuất Excel ở danh sách sách chỉ ghi các dòng có thay đổi.</p>
 @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
 @if (notice()) { <p role="status">{{ notice() }}</p> }
 @if (needsLogin()) {
@@ -41,13 +41,43 @@
   @if (receipt(); as saved) {
     <section aria-labelledby="receipt-title"><h2 id="receipt-title">Lô đã được nhập</h2>
       <p>Biên nhận {{ saved.id }} · {{ saved.books.length }} sách. Nếu đây là lần thử lại, mã sách được giữ nguyên; trạng thái hiện tại xem ở từng sách.</p>
-      <ul>@for (book of saved.books; track book.id) {<li>@if (book.purged) { {{ book.bookCode }} · {{ book.title }} · Đã xóa vĩnh viễn }
-        @else { <a [routerLink]="['/admin/sach',book.id]">{{ book.bookCode }} · {{ book.title }}</a> }</li>}</ul>
+      @if (saved.books[0]?.action) {
+        @for (group of [{title:'Đã sửa',action:'UPDATE'},{title:'Đã tạo',action:'CREATE'}]; track group.action) {
+          @if (receiptGroup(saved.books,$any(group.action)); as list) { @if (list.length) {
+            <h3>{{ group.title }} ({{ list.length }})</h3>
+            <ul>@for (book of list; track book.id) {<li>@if (book.purged) { {{ book.bookCode }} · {{ book.title }} · Đã xóa vĩnh viễn }
+              @else { <a [routerLink]="['/admin/sach',book.id]">{{ book.bookCode }} · {{ book.title }}</a> }</li>}</ul>
+          } }
+        }
+      } @else {
+        <ul>@for (book of saved.books; track book.id) {<li>@if (book.purged) { {{ book.bookCode }} · {{ book.title }} · Đã xóa vĩnh viễn }
+          @else { <a [routerLink]="['/admin/sach',book.id]">{{ book.bookCode }} · {{ book.title }}</a> }</li>}</ul>
+      }
       <a routerLink="/admin/sach" [queryParams]="{unpublishedOnly:true}">Mở danh sách chưa xuất bản</a>
     </section>
   } @else if (preview(); as result) {
     <section aria-labelledby="preview-title"><h2 id="preview-title">2. Xem trước và kiểm tra lại</h2>
-      <p>{{ result.document.rowCount }} dòng · {{ result.document.groups.length }} sách · Tổng tồn: {{ display(totalStock()) }}</p>
+      @if (items(); as rows) {
+        <p class="summary">Mới {{ counts().created }} · Sửa {{ counts().updated }} · Không đổi {{ counts().same }}</p>
+        @if (noChange()) { <p role="status">File không có thay đổi</p> }
+        @if (updates().length) {
+          <div class="table-scroll"><table class="changes"><thead><tr><th>Mã</th><th>Tên</th><th>Cột</th><th>Cũ</th><th>Mới</th><th>Trạng thái</th></tr></thead><tbody>
+            @for (item of updates(); track item.row) {
+              @for (change of item.changes; track change.column; let first=$first) {
+                <tr><td>{{ item.bookCode }}</td><td [title]="item.title ?? ''">{{ item.title }}</td><td>{{ label(change.column) }}</td>
+                  <td [title]="change.before">{{ change.before || '—' }}</td><td [title]="change.after">{{ change.after || '—' }}</td>
+                  <td>@if (first && item.published) {Công khai}</td></tr>
+              }
+            }
+          </tbody></table></div>
+        }
+        @if (warned().length) {
+          <h3>Cảnh báo</h3>
+          <ul>@for (item of warned(); track item.row) {@for (w of item.warnings; track $index) {<li>Dòng {{ item.row }}{{ item.title ? ' · ' + item.title : '' }}: {{ w }}</li>}}</ul>
+        }
+      } @else {
+        <p>{{ result.document.rowCount }} dòng · {{ result.document.groups.length }} sách · Tổng tồn: {{ display(totalStock()) }}</p>
+      }
       @for (group of result.document.groups; track group.key) {
         <details><summary>{{ (result.document.schemaVersion ?? 1) >= 2 ? 'Dòng ' + group.rows[0] : group.key }} · {{ group.write.title || 'Chưa có tên' }} · {{ price(group.write.priceMinVnd,group.write.priceMaxVnd) }} · Tồn {{ stock(group.write) }}</summary>
           <dl>@if (group.unitPricePerKgVnd != null) {<dt>Đơn giá/kg</dt><dd>{{ price(group.unitPricePerKgVnd,group.unitPricePerKgVnd) }}/kg</dd>}@for (field of metadata; track field.key) {<dt>{{ field.label }}</dt><dd>{{ display(group.write[field.key]) }}</dd>}<dt>Bộ sưu tập</dt><dd>{{ display(group.collectionSlugs) }}</dd></dl>
@@ -61,9 +91,10 @@
     @if (reviewed()) {
       <section aria-labelledby="final-import-title">
         <h2 id="final-import-title">3. Xác nhận import</h2>
-        <p>Đã kiểm tra lại file. Sách sẽ được tạo ở trạng thái Ẩn sau khi bạn xác nhận.</p>
+        @if (items()) { <p>Đã kiểm tra lại file. Thay đổi chỉ được ghi sau khi bạn xác nhận; sách mới được tạo ở trạng thái Ẩn.</p> }
+        @else { <p>Đã kiểm tra lại file. Sách sẽ được tạo ở trạng thái Ẩn sau khi bạn xác nhận.</p> }
         <button type="button" class="secondary" [disabled]="busy()" (click)="discard(fileInput)">Hủy import</button>
-        <button type="button" [disabled]="!canConfirm()" (click)="confirm()">Xác nhận import {{ result.document.groups.length }} sách ẩn</button>
+        <button type="button" [disabled]="!canConfirm()" (click)="confirm()">@if (items()) {Xác nhận: tạo {{ counts().created }}, sửa {{ counts().updated }} sách} @else {Xác nhận import {{ result.document.groups.length }} sách ẩn}</button>
       </section>
     }
   }

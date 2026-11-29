@@ -106,6 +106,32 @@ receipt cũ, không ghi đè sửa tay. Đổi schema7→8cột hoặc đổi đ
 không cập nhật sách đã nhập. Không tạo hướng dẫn/workbook giao riêng;
 endpoint template hiện có dùngV4. Nhập số như80000, không80000đ/80.000/80,000.
 
+### V5 — 24 cột, xuất và nhập lại (29/11/2026)
+
+Nhận diện schema 5 khi đủ 24 header, được đổi thứ tự. Sheet `Sach`; xuất, mẫu và nhập dùng
+chung. Luồng, xung đột và giới hạn ở [BOOK_IMPORT](../product/BOOK_IMPORT.md#v5--xuất-toàn-bộ-sách-sửa-trong-excel-nhập-lại-29112026).
+
+| Header | Vai trò | Chuẩn hóa khi so sánh |
+|---|---|---|
+| ma_sach | Khóa MM-\d{6,}; trống = sách mới | trim |
+| phien_ban | Khóa, version lúc xuất; số nguyên ≥0 | bỏ `.0` |
+| trang_thai | Chỉ xem (Ẩn/Công khai/Chưa xuất bản), bỏ qua khi nhập | không so |
+| ten_sach, isbn, nha_xuat_ban, tac_gia, ngon_ngu | Sửa được | trim; ngon_ngu mới trống = Tiếng Anh |
+| the_loai, kieu_bia, trinh_do_doc, tinh_trang | Nhãn hoặc mã (không phân biệt hoa/thường) | → mã; nhãn legacy V2–V4 vẫn nhận |
+| dac_diem | `;` nhãn/mã đặc điểm, giữ thứ tự, tối đa 3 | → mã; mã inactive đang lưu được giữ |
+| do_tuoi | `;` nhãn/mã nhóm tuổi | → mã, sắp theo thứ tự tuổi |
+| bo_suu_tap | `;` tên/slug | → slug, sắp theo slug |
+| link_video, mo_ta_sach, ghi_chu_noi_bo | Sửa được | CRLF→LF; mô tả/ghi chú giữ xuống dòng |
+| trong_luong_g, don_gia_kg, gia_tu, gia_den, ton_kho, thung | Số nguyên | bỏ `.0`; ton_kho là tổng tồn gộp |
+
+Ô số Excel ở cột text (ISBN) mất số 0 đầu bị báo `isbn/numeric_cell`. Không có cột ảnh,
+trạng thái xuất bản hay xóa. V1–V4 giữ nguyên; digest V5 là SHA-256 của `[5, các dòng]` theo
+mã, không gồm số dòng.
+
+**Migration V42** (`book_import_item.action`): thêm cột `action VARCHAR(10) NOT NULL DEFAULT
+'CREATE' CHECK (action IN ('CREATE','UPDATE'))`. Biên nhận cũ mặc định CREATE; dòng sửa của
+V5 ghi UPDATE. Không đổi bảng khác. Rollback code không đảo V42 (cột thừa vô hại).
+
 ### Tương thích V2/16cột
 
 V2/16cột vẫn nhận nguyên contract01/11, cùng schema cho CSV UTF-8 (BOM tùy chọn) và

@@ -133,4 +133,41 @@ describe('BookImport file and session boundaries',()=>{
     expect(harness.routeNativeElement?.querySelector('app-book-import')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('app-book-editor')).toBeNull();
   });
+  describe('V5 change review',()=>{
+    const item=(over:object={})=>({kind:'UPDATE',row:3,bookId:'7',bookCode:'MM-000007',title:'Sách A',published:true,changes:[{column:'ton_kho',before:'1',after:'5'},{column:'the_loai',before:'Truyện',after:'Sách thiếu nhi'}],warnings:[],...over});
+    function v5(items:any[]):ImportPreview{const d=valid().document;return {receipt:null,document:{...d,schemaVersion:5,groups:[],items,rowCount:items.length}};}
+    function show(items:any[]){const f=setup(),c=f.componentInstance;c.select(new File(['x'],'me-may-sach.xlsx'));c.checkFile();previews[0].next(v5(items));f.detectChanges();return {f,c,root:f.nativeElement as HTMLElement};}
+    const items=[item(),item({kind:'NEW',row:4,bookId:null,bookCode:null,title:'Sách mới',published:false,changes:[],warnings:['Trùng tên với MM-000001']}),item({kind:'UNCHANGED',row:5,changes:[]})];
+    it('summarises counts, lists UPDATE changes with Vietnamese labels and warnings',()=>{
+      const {root,c}=show(items);const preview=root.querySelector('[aria-labelledby="preview-title"]') as HTMLElement;
+      expect(preview.textContent).toContain('Mới 1 · Sửa 1 · Không đổi 1');
+      const rows=Array.from(preview.querySelectorAll('.table-scroll tbody tr'));
+      expect(rows.length).toBe(2);expect(rows[0].textContent).toContain('MM-000007');expect(rows[0].textContent).toContain('Sách A');
+      expect(rows[0].textContent).toContain('Tồn kho');expect(rows[1].textContent).toContain('Thể loại');expect(rows[1].textContent).toContain('Sách thiếu nhi');
+      expect(preview.textContent).toContain('Công khai');
+      expect(preview.textContent).toContain('Trùng tên với MM-000001');
+      expect(preview.querySelector('details')).toBeNull();
+      expect(c.canConfirm()).toBe(true);
+    });
+    it('shows the confirm label after the second check',()=>{
+      const {f,c,root}=show(items);c.confirmed.set(true);c.checkFile(true);previews.at(-1)!.next(v5(items));f.detectChanges();
+      expect(root.textContent).toContain('Xác nhận: tạo 1, sửa 1 sách');
+    });
+    it('blocks confirmation when nothing changed',()=>{
+      const {root,c}=show([item({kind:'UNCHANGED',changes:[]})]);
+      expect(c.canConfirm()).toBe(false);expect(root.textContent).toContain('File không có thay đổi');
+    });
+    it('does not claim "no changes" while issues remain',()=>{
+      const {f,c,root}=show([item({kind:'UNCHANGED',changes:[]})]);
+      c.totalIssues.set(1);f.detectChanges();
+      expect(c.noChange()).toBe(false);expect(root.textContent).not.toContain('File không có thay đổi');
+    });
+    it('splits the V5 receipt into updated and created books',()=>{
+      const {f,c,root}=show(items);
+      c.receipt.set({...receipt,books:[{groupKey:'U2',id:'7',bookCode:'MM-000007',title:'Sách A',action:'UPDATE'},{groupKey:'R5',id:'8',bookCode:'MM-000008',title:'Sách mới',action:'CREATE'}]});f.detectChanges();
+      const text=root.textContent!;expect(text).toContain('Đã sửa');expect(text).toContain('Đã tạo');
+      expect(text.indexOf('Đã sửa')).toBeLessThan(text.indexOf('MM-000007'));expect(text.indexOf('MM-000007')).toBeLessThan(text.indexOf('Đã tạo'));
+      expect(text.indexOf('Đã tạo')).toBeLessThan(text.indexOf('MM-000008'));
+    });
+  });
 });

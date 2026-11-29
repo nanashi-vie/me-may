@@ -21,10 +21,12 @@ describe('Accessible wishlist heart', () => {
     const { f, button, store } = setup();
     expect(button.getAttribute('aria-label')).toBe('Lưu vào danh sách quan tâm: Moon — MM-000001');
     expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.querySelectorAll('.heart-label span').length).toBe(1);
     expect(button.querySelector('.heart-label .visible')?.textContent?.trim()).toBe('Quan tâm');
     button.click(); f.detectChanges();
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(button.getAttribute('aria-label')).toBe('Bỏ khỏi danh sách quan tâm: Moon — MM-000001');
+    expect(button.querySelectorAll('.heart-label span').length).toBe(1);
     expect(button.querySelector('.heart-label .visible')?.textContent?.trim()).toBe('Đã quan tâm');
     expect(button.closest('a')).toBeNull();
     button.click(); f.detectChanges();

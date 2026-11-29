@@ -15,7 +15,8 @@ import java.util.*;
 import vn.memay.catalogue.BookImportDtos.*;
 
 final class BookImportXlsxReader {
-    private static final long MAX_XML=20L*1024*1024;
+    private static final long MAX_XML=60L*1024*1024;
+    private static final int MAX_CELLS=60000;
     static {
         ZipSecureFile.setMaxEntrySize(MAX_XML);ZipSecureFile.setMaxTextSize(MAX_XML);
         ZipSecureFile.setMaxFileCount(100);ZipSecureFile.setMinInflateRatio(.01);
@@ -36,7 +37,7 @@ final class BookImportXlsxReader {
                 while(sheets.hasNext())try(var stream=sheets.next()) {
                     String name=sheets.getSheetName();
                     if(!Set.of("Sach","HuongDan").contains(name) || !seen.add(name))bad("Workbook chỉ có sheet Sach và HuongDan, không trùng tên.");
-                    var handler=new SheetHandler(name,strings,styles,20000-cells);parse(stream,handler);cells+=handler.cellCount;
+                    var handler=new SheetHandler(name,strings,styles,MAX_CELLS-cells);parse(stream,handler);cells+=handler.cellCount;
                     if(name.equals("Sach"))rows.addAll(handler.rows);
                 }
                 if(!seen.contains("Sach"))bad("Thiếu sheet Sach.");return List.copyOf(rows);
@@ -53,7 +54,7 @@ final class BookImportXlsxReader {
                 if(name.toLowerCase(Locale.ROOT).matches(".*(vbaproject|embeddings/|activex/|externallinks/).*"))bad("Không nhận macro, đối tượng nhúng hoặc liên kết workbook.");
                 try(var in=zip.getInputStream(e)) {
                     byte[] buffer=new byte[8192];int n;
-                    while((n=in.read(buffer))!=-1){total+=n;if(total>MAX_XML)limit("Tổng dữ liệu giải nén tối đa 20 MiB.");}
+                    while((n=in.read(buffer))!=-1){total+=n;if(total>MAX_XML)limit("Tổng dữ liệu giải nén tối đa 60 MiB.");}
                 }
                 if(name.endsWith(".xml") || name.endsWith(".rels"))try(var in=zip.getInputStream(e)) {
                     parse(in,new DefaultHandler() {
@@ -87,13 +88,13 @@ final class BookImportXlsxReader {
         final String sheet;final SharedStrings strings;final StylesTable styles;final int budget;
         final List<CellRow> rows=new ArrayList<>();final List<String> headers=new ArrayList<>();
         final Map<Integer,String> values=new TreeMap<>();final List<ImportIssue> issues=new ArrayList<>();
-        final StringBuilder text=new StringBuilder();int row,col,cellCount,style,version=1;String type;boolean formula,capture;
+        final Set<String> numeric=new HashSet<>();final StringBuilder text=new StringBuilder();int row,col,cellCount,style,version=1;String type;boolean formula,capture;
         SheetHandler(String sheet,SharedStrings strings,StylesTable styles,int budget) { this.sheet=sheet;this.strings=strings;this.styles=styles;this.budget=budget; }
         @Override public void startElement(String uri,String local,String q,Attributes a) {
             if(local.equals("mergeCell") && sheet.equals("Sach"))bad("Không gộp ô trong sheet Sach.");
-            if(local.equals("row")) {row=Integer.parseInt(a.getValue("r"));values.clear();issues.clear();}
+            if(local.equals("row")) {row=Integer.parseInt(a.getValue("r"));values.clear();issues.clear();numeric.clear();}
             if(local.equals("c")) {
-                if(++cellCount>budget)limit("Tối đa 20000 ô toàn workbook.");
+                if(++cellCount>budget)limit("Tối đa 60000 ô toàn workbook.");
                 String ref=a.getValue("r");if(ref==null || !ref.matches("[A-Z]{1,3}"+row))bad("Địa chỉ ô không hợp lệ.");
                 int n=0;for(char ch:ref.replaceAll("[0-9]","").toCharArray())n=n*26+ch-'A'+1;col=n-1;
                 if(values.containsKey(col))bad("Ô bị trùng.");
@@ -118,13 +119,14 @@ final class BookImportXlsxReader {
                     else try {
                         if(styles!=null && DateUtil.isADateFormat(styles.getStyleAt(style).getDataFormat(),styles.getStyleAt(style).getDataFormatString()))throw new IllegalArgumentException();
                         long n=new BigDecimal(value).longValueExact();if(n<0 || n>9007199254740991L)throw new IllegalArgumentException();
-                        if(row==1 || (col<headers.size() && Set.of("isbn","nhom_sach").contains(headers.get(col))))problem="Nhập ô dạng text để giữ nguyên mã và số 0 đầu.";
+                        if(version==5 && row>1){if(col<headers.size())numeric.add(headers.get(col));}
+                        else if(row==1 || (col<headers.size() && Set.of("isbn","nhom_sach").contains(headers.get(col))))problem="Nhập ô dạng text để giữ nguyên mã và số 0 đầu.";
                         else if(col<headers.size() && !Set.of("gia_tu","gia_den","trong_luong_g","ton_kho","don_gia_kg").contains(headers.get(col)))problem="Cột này cần text.";
                         value=Long.toString(n);
                     } catch(Exception e) {problem="Ô số không nguyên, mất độ chính xác, ngày hoặc vượt giới hạn.";}
                 }
-                if(col>=20 && sheet.equals("Sach") && (problem!=null || !value.isBlank()))
-                    bad("Sheet Sach chỉ có 20 cột theo mẫu.");
+                if(col>=(row==1?24:Math.max(20,headers.size())) && sheet.equals("Sach") && (problem!=null || !value.isBlank()))
+                    bad("Sheet Sach chỉ có tối đa 24 cột theo mẫu.");
                 if(problem!=null) {
                     if(row==1 || !sheet.equals("Sach"))bad(problem);
                     issues.add(new ImportIssue(sheet,row,col<headers.size()?headers.get(col):"file","cell_type",problem));value="";
@@ -139,10 +141,10 @@ final class BookImportXlsxReader {
                     var raw=new ArrayList<String>();for(int i=0;i<width;i++)raw.add(values.getOrDefault(i,""));
                     headers.addAll(BookImportSchema.canonicalHeaders(raw));version=BookImportSchema.version(headers);
                 } else if(!issues.isEmpty() || values.values().stream().anyMatch(v->!v.isBlank())) {
-                    if(headers.isEmpty())bad("Thiếu hàng tiêu đề số 1.");int max=version>=2?100:500;
+                    if(headers.isEmpty())bad("Thiếu hàng tiêu đề số 1.");int max=BookImportSchema.maxRows(version);
                     if(rows.size()>=max)limit("Tối đa "+max+" dòng dữ liệu.");
                     var mapped=new LinkedHashMap<String,String>();for(int i=0;i<headers.size();i++)mapped.put(headers.get(i),values.getOrDefault(i,""));
-                    rows.add(new CellRow(sheet,row,mapped,List.copyOf(issues),version));
+                    rows.add(new CellRow(sheet,row,mapped,List.copyOf(issues),version,Set.copyOf(numeric)));
                 }
             }
         }

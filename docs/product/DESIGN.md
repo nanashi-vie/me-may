@@ -154,8 +154,7 @@ Dưới phần thông tin chi tiết cuốn, hiển thị 2 section kệ sách l
 
 ## Danh sách quan tâm — khách mobile
 
-- CTA card/detail duyệt14/11: `Quan tâm` / `Đã quan tâm`, một dòng, tối thiểu44px;
-  dành sẵn chỗ cho nhãn dài để tim/chữ không dịch khi đổi trạng thái.
+- CTA card/detail (14/11, sửa card mobile 29/11): `Quan tâm` / `Đã quan tâm`, một dòng căn giữa thật (bỏ giữ chỗ ảo ở nhãn để tránh tràn tim trên thẻ hẹp); desktop/detail giữ cao ≥44px và tim 20px, thẻ sách mobile (`≤720px`) dùng cao 38px và tim 16px.
 - Tim SVG20px viền đỏ/đỏ đặc, chỉ lắc500ms khi thêm thành công; không lắc lúc
   restore/bỏ sách/hover. Reduced motion tắt lắc, giữ native button/aria/keyboard.
 - Giữ theme/font hiện hành; không nền chấm bi, không thay đổi wishlist storage.
@@ -178,7 +177,7 @@ Refresh khi vào trang/retry/foreground/codes thay đổi; hủy response cũ. S
 
 Sidebar trắng + vùng nội dung xám lạnh `#F4F5F7` (chốt 28/11/2026; sidebar rộng 240px, nền `#FFFFFF`, viền phải `#E5E7EB`, sticky 100vh):
 - Đầu sidebar: logo tròn Mẹ Mây (`favicon/web-app-manifest-192x192.png`) + chữ **Mẹ Mây** đỏ chuẩn (`#9B1C28`, font Baloo 2) và nhãn `Trang quản trị`.
-- Menu điều hướng kèm icon SVG Lucide: `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER), phân cách, `Xem website` (↗).
+- Menu điều hướng kèm icon SVG (`AdminNavIcon` `currentColor` cho `Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`; các mục khác tùy chỉnh/Lucide): `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER), phân cách, `Xem website` (↗).
 - Trạng thái Active & nhánh submenu: mục cấp 1 và mục con active dùng nền đỏ pastel `#FEF2F2` + chữ/icon đỏ `#9B1C28` in đậm (nhóm cha chữ `#9B1C28` nền `#FAFAFB`); submenu dùng đường nhánh cong mảnh `#E2E8F0`. Hover nền `#F3F4F6` chữ `#1F2328`.
 - Đáy sidebar: 1 hàng gọn gồm avatar tròn (`#FEF2F2` / `#9B1C28`), email + badge `OWNER`/`STAFF` và nút icon Đăng xuất ở mép phải (tooltip `Đăng xuất`, hover đỏ `#D92D20`). Bỏ thanh admin-header phía trên.
 - Link "Quản trị" public: footer và cuối menu mobile; header dùng switch sáng/tối từ14/11. Link menu nhận diện phiên để chuyển /admin hoặc /admin/dang-nhap.
@@ -320,7 +319,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 ## Box tiện ích & hỗ trợ bên dưới Banner Hero — 06–07/11/2026 (chuẩn mẫu IPM)
 
-- **Vị trí & Bố cục**: Đặt ngay dưới Banner Hero trên Trang chủ (`/`), 4 box ngang trên Desktop (`repeat(4, 1fr)`) và lưới 2x2 thu gọn trên Mobile (`≤720px`: cao từ `50px`, icon `20px`, chữ `.72rem`, giữ mỗi số hotline 1 dòng không gãy số).
+- **Vị trí & Bố cục**: Đặt ngay dưới Banner Hero trên Trang chủ (`/`), 4 box ngang trên Desktop (`repeat(4, 1fr)`) và lưới 2x2 thu gọn nằm trên băng trắng tràn 100% mép-tới-mép ở Mobile (`≤720px`: cao từ `50px`, icon `20px`, chữ `.72rem`, giữ mỗi số hotline 1 dòng không gãy số).
 - **Thẻ thông tin**: Nền trắng `#FFFFFF`, viền đỏ thương hiệu 1px `#9B1C28`, bo góc vuông 4px chuẩn mẫu IPM, hover bóng đổ nhẹ và đổi sắc đỏ đậm `#7D131E`. Icon SVG đỏ trần (không nền phụ), tiêu đề in hoa đậm 2 dòng (`font-weight: 800`).
 - **4 nội dung**:
   1. "ƯU ĐÃI VẬN CHUYỂN" (icon 🚚): mở popup chi tiết ưu đãi vận chuyển (`ShippingPromoDialog`).
@@ -351,7 +350,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 - **Trang chủ (`/`) & Kệ carousel (`app-book-carousel`)**:
   - Tất cả các kệ sách (`Sách mới đăng`, `Board books cho bé nhỏ`, `Picture books`, tối đa 2 `Bộ sưu tập` đang bật, và khối `Flash Sale`) hiển thị tối đa **10 cuốn** trên một thanh trượt ngang (`scroll-snap-type: x mandatory`).
-  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn hết hai mép ngang (`width: 100%`, không bo góc) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ).
+  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn 100% mép-tới-mép (`width: 100%`, không bo góc, ngăn cách bởi khe xám `#F4F3EF` `10px`) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ).
   - Nút mũi tên tròn hai bên (`‹` / `›`): mỗi lần bấm trượt đúng **1 cuốn sách** (`1 card width + gap`); tự động làm mờ và khóa (`disabled`) nút trái khi ở đầu dãy hoặc nút phải khi ở cuối dãy; ẩn nút nếu kệ có từ 5 cuốn trở xuống.
 - **Quản trị `/admin/sach-noi-bat` ("Hiển thị sách nổi bật")**:
   - Nằm trong nhóm menu **Quản lý sách**, chỉ dành cho quyền `OWNER`.

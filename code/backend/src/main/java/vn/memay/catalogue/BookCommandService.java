@@ -107,6 +107,11 @@ public class BookCommandService {
     }
 
     BookDetail createImported(AdminUser actor, BookWrite input, UUID batchId, int schemaVersion, Long unitPrice) {
+        return createImported(actor,input,batchId,schemaVersion,unitPrice,null);
+    }
+
+    /** options (V5 NEW rows): storage box and features are applied before the single CREATE audit snapshot. */
+    BookDetail createImported(AdminUser actor, BookWrite input, UUID batchId, int schemaVersion, Long unitPrice, BookEntryInput.Options options) {
         access.requireOwner(actor);
         var required = schemaVersion>=3?validation.importMetadataErrors(input):validation.metadataErrors(input);
         if (!required.isEmpty())
@@ -114,7 +119,11 @@ public class BookCommandService {
         if (BookValidation.trim(input.language()) == null || input.conditionGrade()!=null && !Set.of("HIGH_FRESHNESS", "MINOR_FLAWS")
                 .contains(input.conditionGrade()))
             throw AdminApiException.field("import", "Kiểm tra ngôn ngữ và tình trạng trong file.");
-        var aggregate = createAggregate(actor, input, unitPrice);
+        Integer box = options != null && options.storageBoxSupplied() ? options.storageBoxNumber() : null;
+        storageBoxes.requireExisting(box);
+        var featureCodes = options != null && options.featuresSupplied() ? features.validate(options.featureCodes(), List.of()) : List.<String>of();
+        var aggregate = createAggregate(actor, input, unitPrice, false, box);
+        if (!featureCodes.isEmpty()) features.save(aggregate.listing().id, featureCodes);
         var result = mapper.detail(aggregate.book(), aggregate.listing());
         var snapshot = audit.snapshot(result);
         snapshot.put("source", "IMPORT");
@@ -238,6 +247,18 @@ public class BookCommandService {
 
     @Transactional
     public BookDetail update(long id, long version, AdminUser actor, BookWrite input, List<MediaAssignment> media, BookEntryInput.Options options, boolean publishAfterSave, boolean confirmedActualCopy, List<MediaMetadata> mediaMetadata) {
+        return update(id,version,actor,input,media,options,publishAfterSave,confirmedActualCopy,mediaMetadata,Map.of());
+    }
+
+    /** Excel import update: same editor save rules; no media, no publication change; audit marks source=IMPORT. */
+    @Transactional
+    BookDetail updateImported(AdminUser actor, BookImportDtos.PlannedWrite w, UUID batchId) {
+        access.requireOwner(actor);
+        return update(w.id(),w.version(),actor,w.write(),null,w.options(),false,false,List.of(),
+                Map.of("source","IMPORT","importBatchId",batchId.toString()));
+    }
+
+    private BookDetail update(long id, long version, AdminUser actor, BookWrite input, List<MediaAssignment> media, BookEntryInput.Options options, boolean publishAfterSave, boolean confirmedActualCopy, List<MediaMetadata> mediaMetadata, Map<String,Object> auditExtras) {
         var b = books.findLockedById(id).orElseThrow(() -> new AdminApiException(404, "not_found"));
         var l = listings.findByBookCopyId(id).orElseThrow();
         access.requireWritable(actor, l.publicationStatus);
@@ -302,7 +323,9 @@ public class BookCommandService {
             var published=audit.snapshot(after);published.put("confirmedActualCopy",true);
             audit.record(actor,"BOOK",id,"PUBLICATION_CHANGED",audit.snapshot(before),published,b.version);
         }
-        audit.record(actor, "BOOK", id, "UPDATE", audit.snapshot(before), audit.snapshot(after), b.version);
+        var updated = audit.snapshot(after);
+        updated.putAll(auditExtras);
+        audit.record(actor, "BOOK", id, "UPDATE", audit.snapshot(before), updated, b.version);
         return after;
     }
 

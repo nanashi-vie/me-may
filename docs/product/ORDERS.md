@@ -85,9 +85,9 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   lên một tấm xám lạnh `#f4f5f7` chung (theo mẫu owner) chứa nút phụ, bảng và phân trang; chỉ chữ
   tab mở đổi màu nhãn. Card trắng viền `#e8e6e1` + bóng mảnh. Chi tiết đơn dùng cùng tấm.
 - Lọc nhanh `Hôm nay ▾` / `Hôm qua ▾` (28/11, bổ sung ngày bàn giao 29/11) cạnh ô tìm: hover hoặc
-  bấm mở dropdown chọn `Theo ngày tạo` (`createdFrom/To`) hoặc `Theo ngày bàn giao`
+  bấm mở dropdown chọn `Tạo đơn` (`createdFrom/To`) hoặc `Bàn giao`
   (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);
-  khi bật hiện `[Hôm nay/Hôm qua · Tạo/Bàn giao ✕]`, bấm `✕` tắt nhanh. Lọc nhanh không mở hàng
+  khi bật hiện `[Hôm nay/Hôm qua · Tạo đơn/Bàn giao ✕]`, bấm `✕` tắt nhanh. Lọc nhanh không mở hàng
   ngày, không hiện chấm/Xóa lọc. Ô tìm khớp Zalo/TikTok/Threads trong hồ sơ hiện tại (bỏ `@`).
 - Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo / Bàn giao (dưới ngày tạo hiện
   `Giao dd/MM/yyyy` khi có `completedAt`, nhấn đậm khi đang lọc bàn giao) · Số lượng sách · Tổng đơn

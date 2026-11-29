@@ -5710,3 +5710,88 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - Frontend (từ `code/frontend`): `npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan hover/dropdown/bảng trên trình duyệt live.
 - **Lưu ý triển khai & Git**: deploy backend trước frontend (API mới tương thích ngược tham số cũ). Chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — UI-POLISH-01 — Nhãn Tạo đơn/Bàn giao, kệ Home mobile tràn full, sửa tràn icon tim và icon sidebar admin
+
+- **Yêu cầu owner (qua `/grill-me`, Q1–Q3 đã duyệt + bổ sung icon sidebar)**:
+  1. Đổi nhãn dropdown/pill `Hôm nay / Hôm qua` từ `Theo ngày tạo` / `Theo ngày bàn giao` thành `Tạo đơn` / `Bàn giao` (giữ `Ngày tạo` / `Ngày bàn giao` ở ô `Lọc theo` trong `Bộ lọc`).
+  2. Mobile Home (`≤ 720px`): các kệ `.shelf` và khối 4 ô tiện ích 2×2 tràn full màn hình 100% trên băng trắng ngăn cách bằng khe xám `#f4f3ef` `10px`, giữ `Xem tất cả →` ở tiêu đề kệ.
+  3. Sửa icon trái tim nút `♡ Quan tâm` bị tràn viền trái trên thẻ sách mobile: bỏ CSS Grid giữ chỗ ảo của `"Đã quan tâm"` để căn giữa thật; trên thẻ sách `≤ 720px` thu gọn chiều cao `38px`, icon `16px`, chữ `0.74rem` (thanh đáy `/sach/:slug` giữ nguyên nút lớn).
+  4. Đổi 3 icon sidebar admin (`Tổng quan`, `Quản lý sách`, `Đơn hàng`) sang SVG owner gửi, tối ưu sạch wrapper/mảnh vụn thừa và dùng `fill="currentColor"` qua component `AdminNavIcon`.
+- **File thay đổi (chỉ frontend & tài liệu)**:
+  - `order-day-preset.{ts,html,scss}`, `order-list.spec.ts`.
+  - `home-page.scss` (đưa `:host > :where(...)` và chuyển `@media (max-width: 720px)` xuống cuối file).
+  - `wishlist-button.ts`, `wishlist-button.spec.ts`, `book-card.scss`.
+  - `admin-nav-icon.ts` (mới), `admin-layout.{ts,html,spec.ts}`.
+  - Tài liệu: `docs/product/ORDERS.md` (`394` dòng), `docs/product/DESIGN.md` (`395` dòng), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo** (không cảnh báo `anyComponentStyle`).
+  - Chưa chạy: kiểm tra trực quan live trên thiết bị mobile thật và desktop admin.
+- **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — ADMIN-SIDEBAR-ICONS-02 — Đổi bộ icon sidebar admin (Quản lý sách, Khách hàng, Đơn hàng, Nhân viên)
+
+- **Yêu cầu owner**: thay mới SVG cho `Quản lý sách` (3 quyển sách đứng) và `Đơn hàng` (xe tải giao hàng), đồng thời thay thêm SVG cho `Khách hàng` và `Nhân viên` theo mẫu SVGRepo.
+- **File thay đổi (chỉ frontend & tài liệu)**:
+  - `code/frontend/src/app/layouts/admin-layout/admin-nav-icon.ts`: mở rộng `AdminNavIconName` sang `'overview' | 'books' | 'customers' | 'orders' | 'employees'`, cập nhật SVG mới cho `books`/`orders` và thêm `customers`/`employees` (đều dùng `fill="currentColor"`, bỏ wrapper/style thừa).
+  - `code/frontend/src/app/layouts/admin-layout/admin-layout.html`, `admin-layout.spec.ts`: chuyển `Khách hàng` và `Nhân viên` sang `<app-admin-nav-icon>`, kiểm `viewBox` và `fill="currentColor"` cho cả 5 icon.
+  - Tài liệu: `docs/product/DESIGN.md` (`395` dòng), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan live trên desktop/mobile.
+- **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — ADMIN-BTN-HOVER-FIX-01 — Sửa lỗi mất chữ khi hover nút `<a class="button">` trong admin
+
+- **Nguyên nhân**: trong `code/frontend/src/styles.scss`, rule `:where(.admin-shell .admin-content) a:hover { color: var(--admin-primary-hover); }` có specificity `(0, 1, 1)` đè lên `.button` `(0, 1, 0)` nên khi hover nút link chính (`Thêm sách`, `+ Tạo đơn hàng`...), chữ đổi sang `#1d4ed8` trùng nền `#1d4ed8`.
+- **Thay đổi**: thu hẹp link rule sang `a:where(:not(.button))` / `a:where(:not(.button):hover)` và giữ tường minh `color: #fff` ở `:hover` của `.button`, `.success`, `.danger`.
+- **Kiểm tra**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
+- **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — HOME-UTILITY-CENTER-FIX-01 — Căn giữa lại 4 ô tiện ích trên desktop
+
+- **Nguyên nhân**: ở `UI-POLISH-01`, việc bọc selector chung trong `:where(...)` (specificity `0`) khiến rule `.banner-info-boxes { margin: 0 0 2.5rem; }` phía dưới đè mất `margin-inline: auto`, làm khối 4 ô tiện ích bị lệch trái trên desktop.
+- **Thay đổi**: sửa `code/frontend/src/app/features/home/home-page.scss` sang `margin: 0 auto 2.5rem;` và thêm `.hero:not(:has(.carousel)) + .banner-info-boxes { margin-top: 1.5rem; }` (giữ `margin: 0 0 10px` trên mobile `≤ 720px`).
+- **Kiểm tra**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo** (`home-page.scss` 5.754 bytes < 6 kB).
+  - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
+- **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — BOOK-EXCEL-ROUNDTRIP-01 — Thiết kế xuất Excel và nhập lại để sửa đồng loạt
+
+- **Yêu cầu**: chủ muốn xuất toàn bộ sách (~687) ra Excel đủ cột (không ảnh), sửa đồng loạt rồi import lại; thường sửa thể loại, đặc điểm, link video, trình độ đọc.
+- **Phát hiện**: import hiện tại chỉ tạo sách Ẩn mới, chặn tên trùng, tối đa 100 dòng, V4 chỉ 8 cột, không có mã nên không nhập lại được file xuất.
+- **Quyết định**: owner chọn hướng A: định dạng V5 đủ cột dùng chung cho xuất và nhập; có mã thì cập nhật (kiểm `version`), không mã thì tạo mới. Hướng B (luồng riêng) và C (ít cột) không chọn. Builder check bằng subagent; hai điểm được chốt theo editor: tên trùng ở dòng sửa chỉ cảnh báo, giá trị bằng giá trị đang lưu luôn được nhận.
+- **File**: `docs/specs/2026-11-29-book-excel-roundtrip-design.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chưa có code nên chưa chạy test.
+- **Tiếp theo**: owner duyệt spec → viết implementation plan. Thay đổi còn local, chưa commit.
+- **Cập nhật 29/11**: owner duyệt spec. Đã viết `docs/specs/2026-11-29-book-excel-roundtrip-plan.md` (6 task: export/snapshot, reader V5, so sánh/preview, commit/migration V42, frontend, kiểm chứng/tài liệu). Chưa code, chưa commit.
+
+### 2026-11-29 — BOOK-EXCEL-ROUNDTRIP-01 — Task 6: kiểm chứng và tài liệu V5
+
+- **Phạm vi**: Task 1–5 (backend, frontend) xong trên `claude/book-excel-roundtrip` (edbeda0..96e3dc6). Task 6: chạy verify đầy đủ, đo 700 sách, thử Excel, ghi tài liệu chuẩn. Browser QA để controller làm; spec/plan chưa xóa (xóa sau review cuối).
+- **File**: `BookImportV5Snapshot.java` (sửa CRLF ghi chú), `BookImportV5ScaleIntegrationTest.java` (mới), `docs/product/BOOK_IMPORT.md`, `docs/context/DATA.md`, `docs/verification/BOOK_IMPORT_VERIFICATION.md`, `docs/runbooks/ROLLOUT_CHECKS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**:
+  - `./mvnw -B -ntp verify` (code/backend, DB tạm) → 522 test, 0 lỗi, 3 bỏ qua (live), BUILD SUCCESS (chạy lại sau sửa snapshot).
+  - `npm test -- --watch=false` (code/frontend) → 672/672; `npm run build` → đạt, 0 cảnh báo.
+  - Đo 700 sách tổng hợp: file 125.212 byte; xuất 590 ms; preview 0 thay đổi 307 ms; preview 100 Sửa 151 ms; confirm 876 ms.
+  - Excel round trip: chưa chạy được (osascript AppleEvent timeout -1712, không loop lại).
+  - Chưa chạy: browser QA, bản sao dữ liệu thật, deploy online.
+- **Phát hiện**: ghi chú nội bộ có `\r\n` bị báo đổi giả; đã sửa trong snapshot.
+- **Tiếp theo**: controller browser QA; review cuối; xóa spec/plan và gỡ link README; owner duyệt rồi push `dev`. Chưa push; thay đổi local trên `claude/book-excel-roundtrip`.
+
+
+### 2026-11-29 — BOOK-EXCEL-ROUNDTRIP-01 — Sửa theo review cuối toàn branch
+
+- **Phạm vi**: sửa các phát hiện review cuối; branch `claude/book-excel-roundtrip`, chưa push.
+- **Thay đổi**: `BookImportV5Snapshot` trim mọi ô text (CRLF→LF rồi trim) khớp reader, tránh dòng Sửa giả với text lưu có khoảng trắng đầu/cuối; `book-import.ts` `noChange` cần `totalIssues()===0`; sửa chữ HuongDan (nút ở trang Quản lý sách) và thêm lưu ý xuất lại sau khi giá tính lại; BOOK_IMPORT nhận thêm hướng A/B/C, lưu ý vận hành, nghiệm thu còn mở, nhãn enum tiếng Anh; sửa câu "vô hại" ở VERIFICATION; xóa spec và plan, gỡ link ở README; cập nhật PROGRESS.
+- **Kiểm tra**: test mới `storedTextWithOuterSpacesRoundTripsAsUnchanged` đỏ trước sửa, xanh sau; spec frontend mới đỏ trước sửa, xanh sau. `test-backend.sh -Dtest='BookImport*Test' test` → 106 đạt, BUILD SUCCESS. `npm test -- --watch=false` (code/frontend) → 673/673; `npm run build` → đạt, 0 cảnh báo.
+- **Browser QA (controller, `me_may_dev` local)**: xuất đạt; nhập lại 13 sách 0 thay đổi; một ô sửa hiện đúng bảng cũ → mới; chưa bấm Xác nhận trên DB dev.
+- **Chưa chạy**: bản sao 687 sách thật; Excel thật mở-lưu-nhập lại.
+- **Tiếp theo**: hai nghiệm thu trên, rồi owner duyệt và push `dev`.

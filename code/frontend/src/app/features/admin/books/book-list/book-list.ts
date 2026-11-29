@@ -9,6 +9,7 @@ import { DatePipe, DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { BookApi } from '../book-api';
+import { BookImportApi } from '../book-import-api';
 import { Availability, Binding, BookFilter, BookSummary, CategoryCode, Page, Publication } from '../book.models';
 import { CATEGORY_LABELS, MEDIA_LABELS, PUBLICATION_LABELS } from '../book-copy';
 type FilterGroup = 'publication' | 'availability' | 'category' | 'storageBoxNumber' | 'missingOnly';
@@ -227,6 +228,34 @@ export class BookList {
   }
   selectPage(items:readonly {id:string}[], checked:boolean) {
     this.selected.set(new Set(checked ? items.map(item=>item.id) : []));
+  }
+
+  readonly exportBusy = signal(false);
+  readonly exportError = signal('');
+  exportExcel() {
+    if (this.exportBusy() || this.auth.user()?.role !== 'OWNER') return;
+    const epoch = this.auth.epoch();
+    this.exportBusy.set(true);
+    this.exportError.set('');
+    this.injector.get(BookImportApi).exportAll().pipe(
+      takeUntilDestroyed(this.destroy),
+      finalize(() => this.exportBusy.set(false)),
+    ).subscribe({
+      next: response => {
+        if (epoch !== this.auth.epoch()) return;
+        if (!response.body?.size) { this.exportError.set('File Excel trống. Vui lòng thử lại.'); return; }
+        const name = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
+        const url = URL.createObjectURL(response.body);
+        const link = this.document.createElement('a');
+        link.href = url;
+        link.download = name ?? 'me-may-sach.xlsx';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+      error: ({status}) => this.exportError.set(status === 403 ? 'Chỉ chủ tiệm được xuất Excel.'
+        : status === 429 ? 'Đang có lượt xuất khác. Vui lòng thử lại sau.'
+        : 'Chưa xuất được file Excel. Vui lòng thử lại.'),
+    });
   }
 
   downloadPhotos() {

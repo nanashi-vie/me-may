@@ -4,7 +4,7 @@ import java.util.*;
 
 public final class BookImportSchema {
     private BookImportSchema() {}
-    public static final int VERSION=1, MAX_BYTES=2*1024*1024, MAX_ROWS=500, MAX_BOOKS=100,
+    public static final int VERSION=1, MAX_BYTES=2*1024*1024, MAX_UPLOAD_BYTES=10*1024*1024, MAX_ROWS=500, MAX_BOOKS=100,
             MAX_VARIANTS=100, MAX_ISSUES=1000, MAX_CELL=10000;
     public static final List<String> HEADERS=List.of("nhom_sach","ten_sach","isbn","nha_xuat_ban","tac_gia",
             "ngon_ngu","the_loai","kieu_bia","gia_tu","gia_den","trong_luong_g","tinh_trang",
@@ -13,13 +13,20 @@ public final class BookImportSchema {
             "gia_tu","gia_den","trong_luong_g","tinh_trang","mo_ta_tinh_trang","do_tuoi","mo_ta_sach","trinh_do_doc","link_video","bo_suu_tap");
     public static final List<String> V3_HEADERS=List.of("ten_sach","nha_xuat_ban","tac_gia","the_loai","kieu_bia","trong_luong_g","mo_ta_sach");
     public static final List<String> V4_HEADERS=List.of("ten_sach","nha_xuat_ban","tac_gia","the_loai","kieu_bia","trong_luong_g","mo_ta_sach","don_gia_kg");
+    public static final int V5_MAX_ROWS=2000;
+    public static int maxRows(int version) { return version>=5?V5_MAX_ROWS:version>=2?100:MAX_ROWS; }
+    public static final List<String> V5_HEADERS=List.of("ma_sach","phien_ban","trang_thai","ten_sach","isbn","nha_xuat_ban","tac_gia",
+            "ngon_ngu","the_loai","kieu_bia","dac_diem","do_tuoi","trinh_do_doc","link_video","bo_suu_tap","mo_ta_sach",
+            "trong_luong_g","don_gia_kg","gia_tu","gia_den","ton_kho","tinh_trang","ghi_chu_noi_bo","thung");
+    public static final List<String> V5_EDITABLE=V5_HEADERS.subList(3,V5_HEADERS.size());
     public static int version(List<String> headers) {
         var set=new HashSet<>(headers);
+        if(headers.size()==24 && set.size()==24 && set.equals(new HashSet<>(V5_HEADERS)))return 5;
         if(headers.size()==20 && set.size()==20 && set.equals(new HashSet<>(HEADERS)))return 1;
         if(headers.size()==16 && set.size()==16 && set.equals(new HashSet<>(V2_HEADERS)))return 2;
         if(headers.size()==7 && set.size()==7 && set.equals(new HashSet<>(V3_HEADERS)))return 3;
         if(headers.size()==8 && set.size()==8 && set.equals(new HashSet<>(V4_HEADERS)))return 4;
-        throw BookImportException.file(422,"headers","File cần đúng 8 cột V4 (hoặc 7 cột V3, 16 cột V2, 20 cột V1), không cột lạ, thiếu hoặc trùng.");
+        throw BookImportException.file(422,"headers","File cần đúng 24 cột V5 (hoặc 8 cột V4, 7 cột V3, 16 cột V2, 20 cột V1), không cột lạ, thiếu hoặc trùng.");
     }
     public static List<String> canonicalHeaders(List<String> input) {
         var trimmed=input.stream().map(String::trim).toList();
