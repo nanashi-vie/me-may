@@ -38,6 +38,7 @@ import {
   CARRIER_LABELS,
   Carrier,
   carrierOf,
+  JntQuote,
 } from '../order-models';
 import { OrderItemForm } from '../order-item-form/order-item-form';
 import { OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
@@ -95,7 +96,7 @@ type Panel =
     OrderActionsMenu,
   ],
   templateUrl: './order-detail.html',
-  styleUrls: ['../orders.scss', '../order-picker.scss', './order-detail.scss'],
+  styleUrls: ['../orders.scss', '../order-picker.scss', './order-detail.scss', './order-delivery.scss'],
 })
 export class OrderDetailPage {
   private readonly api = inject(OrderApi);
@@ -167,6 +168,54 @@ export class OrderDetailPage {
     return d ? currentShipment(d) : null;
   });
   readonly billed = computed(() => !!this.shipment());
+  /** Backend J&T quote for a bill saved on a draft or keep (no shipment snapshot yet). */
+  private readonly draftQuote = signal<JntQuote | null>(null);
+  /**
+   * J&T fees for the delivery card (owner 29/11/2026): the shipment snapshot once packed,
+   * a backend quote for a saved draft bill; null for other carriers and bills saved earlier.
+   */
+  readonly jntFees = computed(() => {
+    const d = this.order();
+    if (!d || carrierOf(this.shipment()?.shippingSnapshot.shippingProvider ?? d.shippingProvider) !== 'JNT') return null;
+    const snap = this.shipment()?.shippingSnapshot;
+    if (snap) {
+      if (snap.jntTotalFee == null) return null;
+      return {
+        actualFee: snap.jntActualFee ?? null,
+        insuranceFee: snap.jntInsuranceFee ?? null,
+        jntTotal: snap.jntTotalFee,
+        customerFee: snap.shippingFee,
+        shopExtra: snap.jntTotalFee - snap.shippingFee,
+        declaredValue: snap.declaredValue,
+      };
+    }
+    const q = this.draftQuote();
+    if (!this.billDraftSaved() || !q || q.jntTotal === null) return null;
+    return {
+      actualFee: q.actualFee,
+      insuranceFee: q.insuranceFee,
+      jntTotal: q.jntTotal,
+      customerFee: d.shippingFee,
+      shopExtra: d.shippingFee === null ? null : q.shopExtra,
+      declaredValue: d.totals.goodsTotal,
+    };
+  });
+  readonly copied = signal('');
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Copies a plain number (no thousands dots) to paste into the J&T form. */
+  async copyNumber(value: number | null | undefined, label: string) {
+    if (value == null) return;
+    try {
+      const clipboard = globalThis.navigator?.clipboard;
+      if (!clipboard) throw new Error('Clipboard unavailable');
+      await clipboard.writeText(String(value));
+      this.copied.set(`Đã sao chép ${label}`);
+    } catch {
+      this.copied.set(`Chưa sao chép được ${label}`);
+    }
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => this.copied.set(''), 2000);
+  }
   readonly billDraftSaved = computed(() => {
     const d = this.order();
     return !!d && !this.shipment() && hasSavedBill(d);
@@ -298,7 +347,28 @@ export class OrderDetailPage {
       this.flashFor = null;
       untracked(() => this.flash(id));
     });
-    this.destroy.onDestroy(() => clearTimeout(this.flashTimer));
+    this.destroy.onDestroy(() => {
+      clearTimeout(this.flashTimer);
+      clearTimeout(this.copiedTimer);
+    });
+    toObservable(this.order)
+      .pipe(
+        switchMap((d) => {
+          this.draftQuote.set(null);
+          if (!d || !hasSavedBill(d) || currentShipment(d) || carrierOf(d.shippingProvider) !== 'JNT' || !d.parcelWeightGrams)
+            return of(null);
+          return this.api
+            .shippingQuote(d.id, {
+              weightGrams: d.parcelWeightGrams,
+              shippingFee: d.shippingFee,
+              provider: 'JNT',
+              mode: d.customerPaymentMode ?? null,
+            })
+            .pipe(catchError(() => of(null)));
+        }),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((q) => this.draftQuote.set(q));
     combineLatest([this.route.paramMap, toObservable(this.auth.epoch)])
       .pipe(
         switchMap(([params]) => {

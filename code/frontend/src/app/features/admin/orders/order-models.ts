@@ -118,6 +118,10 @@ export interface Shipment {
     parcelCount: number;
     codAmount: number;
     declaredValue: number;
+    /** J&T fees at bill time; absent on bills saved before 29/11/2026 and on other carriers. */
+    jntActualFee?: number;
+    jntInsuranceFee?: number;
+    jntTotalFee?: number;
   };
   trackingCode: string | null;
   handedOverAt: string | null;
@@ -262,6 +266,25 @@ export const statusLabel = (o: { status: OrderStatus; returned?: boolean; return
 export const statusTone = (o: { status: OrderStatus }) =>
   o.status === 'READY_TO_SHIP' ? 'packing' : o.status === 'CANCELLED' ? 'closed' : o.status.toLowerCase();
 export type Carrier = 'JNT' | 'SPX' | 'PICKUP';
+/** Backend J&T quote (owner 29/11/2026); every field is null when it does not apply (not J&T, no weight). */
+export interface JntQuote {
+  actualFee: number | null;
+  insuranceFee: number | null;
+  jntTotal: number | null;
+  /** J&T total minus what the customer pays; negative means the shop earns on shipping. */
+  shopExtra: number | null;
+  customerFeeSuggestion: number | null;
+  codSuggestion: number | null;
+  /** How much more the receiver pays the shipper than is still owed, when COD had to stop at 0. */
+  codShortfall: number | null;
+}
+export interface JntQuoteQuery {
+  weightGrams: number | null;
+  /** null: the backend uses the policy suggestion. */
+  shippingFee: number | null;
+  provider: Carrier;
+  mode: CustomerPaymentMode | null;
+}
 export const CARRIER_LABELS: Record<Carrier, string> = {
   JNT: 'J&T Express',
   SPX: 'Shopee Express',

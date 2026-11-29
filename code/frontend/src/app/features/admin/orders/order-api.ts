@@ -4,6 +4,8 @@ import { AdminHttp } from '../../../core/auth/admin-http';
 import {
   CatalogCandidate,
   ItemWrite,
+  JntQuote,
+  JntQuoteQuery,
   MatchResult,
   MutationResult,
   OrderAction,
@@ -26,6 +28,13 @@ export class OrderApi {
   }
   detail(id: string) {
     return this.http.get<OrderDetail>(this.path(id));
+  }
+  /** J&T fees, suggested customer fee and COD for what the bill form is typing. */
+  shippingQuote(id: string, q: JntQuoteQuery) {
+    let p = new HttpParams();
+    for (const [key, value] of Object.entries(q))
+      if (value !== null && value !== undefined) p = p.set(key, String(value));
+    return this.http.get<JntQuote>(this.path(id) + '/shipping-quote', p);
   }
   catalog(q: string, page = 0, size = 20) {
     return this.http.get<Page<CatalogCandidate>>(

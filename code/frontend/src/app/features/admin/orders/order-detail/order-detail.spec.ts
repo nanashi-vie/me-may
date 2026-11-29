@@ -49,6 +49,9 @@ async function setup(id = '1', queryParams: Record<string, string> = {}, page: a
     catalog: vi.fn(() => of({ items: [], totalPages: 0 })),
     matches: vi.fn(() => of({ items: [] })),
     lots: vi.fn(() => of([])),
+    shippingQuote: vi.fn((..._args: any[]) =>
+      of({ actualFee: null, insuranceFee: null, jntTotal: null, shopExtra: null, customerFeeSuggestion: null, codSuggestion: null, codShortfall: null } as any),
+    ),
   };
   const params = new BehaviorSubject(convertToParamMap({ id }));
   const auth = { user: signal({ id: 1, role: 'OWNER' }), epoch: signal(0) };
@@ -473,6 +476,43 @@ describe('OrderDetail', () => {
     c.runHeaderAction('ship');
     expect(c.panel()).toBe('ship');
     vi.restoreAllMocks();
+  });
+  it('shows J&T fees and copy buttons from the packed shipment snapshot', async () => {
+    const { f, c } = await setup();
+    const snap = { recipientName: 'Reader', recipientPhone: '0901', shippingAddress: 'A', shippingProvider: 'JNT', customerPaymentMode: 'RECIPIENT', shippingFee: 38000, parcelWeightGrams: 5747, codAmount: 384476, declaredValue: 485000, jntActualFee: 38000, jntInsuranceFee: 524, jntTotalFee: 38524 };
+    c.order.set(billable({ status: 'READY_TO_SHIP', shippingProvider: 'JNT', shippingFee: 38000, shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: snap, handedOverAt: null }] }));
+    await settle(f);
+    const card = f.nativeElement.querySelector('.delivery-card');
+    const rows = [...card.querySelectorAll('.facts > div')].map((d: Element) => [...d.children].map((x) => text(x)).join(' '));
+    expect(rows).toEqual(expect.arrayContaining(['Ship thực tế 38.000đ', 'Phí khai giá 524đ', 'Tổng ship J&T 38.524đ', 'Ship khách chịu 38.000đ', 'Tiệm chịu thêm 524đ']));
+    expect(rows.find((r) => r.startsWith('COD nhập J&T'))).toContain('384.476đ');
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    (card.querySelector('[aria-label="Sao chép COD 384476"]') as HTMLButtonElement).click();
+    await settle(f);
+    expect(writeText).toHaveBeenCalledWith('384476');
+    expect(text(card.querySelector('.copied'))).toBe('Đã sao chép COD');
+  });
+  it('hides J&T fees for bills saved before they existed', async () => {
+    const { f, c } = await setup();
+    const snap = { shippingProvider: 'JNT', customerPaymentMode: 'RECIPIENT', shippingFee: 30000, codAmount: 120000, declaredValue: 150000 };
+    c.order.set(billable({ status: 'READY_TO_SHIP', shippingProvider: 'JNT', shippingFee: 30000, shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: snap, handedOverAt: null }] }));
+    await settle(f);
+    const card = text(f.nativeElement.querySelector('.delivery-card'));
+    expect(card).not.toContain('Tổng ship J&T');
+    expect(card).toContain('COD 120.000đ');
+    expect(card).not.toContain('COD nhập J&T');
+  });
+  it('asks the backend for J&T fees of a saved draft bill', async () => {
+    const { f, c, api } = await setup();
+    api.shippingQuote.mockReturnValue(of({ actualFee: 20000, insuranceFee: 162, jntTotal: 20162, shopExtra: -9838, customerFeeSuggestion: 20000, codSuggestion: 129838, codShortfall: 0 }));
+    c.order.set(billable({ shippingProvider: 'JNT', shippingFee: 30000, parcelWeightGrams: 1200, customerPaymentMode: 'RECIPIENT', codAmount: 129838, recipientName: 'Reader' }));
+    await settle(f);
+    expect(c.billDraftSaved()).toBe(true);
+    expect(api.shippingQuote).toHaveBeenCalledWith('1', expect.objectContaining({ weightGrams: 1200, shippingFee: 30000 }));
+    const rows = [...f.nativeElement.querySelectorAll('.delivery-card .facts > div')].map((d: Element) => [...d.children].map((x) => text(x)).join(' '));
+    expect(rows).toContain('Tổng ship J&T 20.162đ');
+    expect(rows).toContain('Tiệm chịu thêm -9.838đ tiệm có lời');
   });
   it('hands a pickup over without a tracking code once paid', async () => {
     const { f, c, api } = await setup();

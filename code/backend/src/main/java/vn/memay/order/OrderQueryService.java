@@ -37,6 +37,10 @@ public class OrderQueryService {
   return db.jdbc.queryForObject(sql,(r,n)->new OrderStats(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9)),args.toArray());
  }
  public OrderDetail detail(long id,AdminUser actor){access.requireOwner(actor,false);return db.requireDetail(id);}
+ /** J&T fees, suggested customer fee and COD for what the bill form is typing; goods and paid money come from the saved order. */
+ public JntFees.Quote shippingQuote(long id,Long weightGrams,Long shippingFee,String provider,String mode,AdminUser actor){access.requireOwner(actor,false);
+  var d=db.requireDetail(id);Long weight=weightGrams==null?null:number(weightGrams,"weightGrams",1,MAX);Long fee=shippingFee==null?null:number(shippingFee,"shippingFee",0,MAX);
+  return JntFees.quote(provider==null||provider.isBlank()?d.shippingProvider():provider,mode,d.totals().goodsTotal(),d.totals().paidAmount(),weight,fee);}
  public Page<CatalogCandidate> catalog(String q,int page,int size,AdminUser actor){access.requireOwner(actor,false);paging(page,size);return catalog.catalogList(q,page,size);}
  /** Up to ten lot names last used on outside books, newest first, to save retyping. */
  public List<String> recentLots(AdminUser actor){access.requireOwner(actor,false);return db.jdbc.queryForList("select lot_label from order_items where lot_label is not null group by lot_label order by max(added_at) desc,lot_label limit 10",String.class);}

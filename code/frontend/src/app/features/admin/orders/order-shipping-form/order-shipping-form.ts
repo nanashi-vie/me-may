@@ -1,8 +1,9 @@
-import { Component, output, signal } from '@angular/core';
+import { Component, inject, OnDestroy, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { VndInput } from '../../books/vnd-input';
 import { OrderBill } from '../order-bill/order-bill';
-import { Carrier, CARRIER_LABELS, carrierOf, CustomerPaymentMode, OrderDetail, ShippingPaymentType } from '../order-models';
+import { OrderApi } from '../order-api';
+import { Carrier, CARRIER_LABELS, carrierOf, CustomerPaymentMode, JntQuote, OrderDetail, ShippingPaymentType } from '../order-models';
 import { integer, vnd } from '../order-values';
 export interface ShippingDraft {
   shippingProvider: Carrier;
@@ -33,8 +34,15 @@ const grams = (n: number) => new Intl.NumberFormat('vi-VN').format(n) + ' g';
   templateUrl: './order-shipping-form.html',
   styleUrls: ['../orders.scss', './order-shipping-form.scss'],
 })
-export class OrderShippingForm {
+export class OrderShippingForm implements OnDestroy {
+  private readonly api = inject(OrderApi);
   private order: OrderDetail | null = null;
+  /** Backend J&T fees for what is typed; null when not J&T, no weight yet or the request failed. */
+  readonly quote = signal<JntQuote | null>(null);
+  /** The fee follows the shop's policy while the owner has not typed one (owner 29/11/2026). */
+  feeAuto = false;
+  private quoteTimer: ReturnType<typeof setTimeout> | undefined;
+  private quoteSeq = 0;
   private initial = '';
   readonly refreshRequested = output<void>();
   readonly conflict = signal(false);
@@ -112,10 +120,13 @@ export class OrderShippingForm {
     this.reviewRequired = false;
     this.manualWeight = keepSavedWeight;
     this.manualCod = keepSavedCod;
+    this.feeAuto = !finished(order) && carrier !== 'PICKUP' && order.shippingFee === null;
+    this.quote.set(null);
     this.suggestCod();
     this.initial = JSON.stringify(this.model);
     this.loaded.set(true);
     this.emitChange();
+    this.requestQuote(true);
   }
   /** The customer collects at the shop: no shipping fee, parcel, COD or payment mode. */
   pickup() {
@@ -131,9 +142,11 @@ export class OrderShippingForm {
       Object.assign(this.model, { shippingFee: saved, customerPaymentMode: 'RECIPIENT', parcelWeightGrams: this.suggestedWeight() });
       this.manualWeight = false;
       this.manualCod = false;
+      this.feeAuto = this.model.shippingFee === null;
       this.suggestCod();
     }
     this.emitChange();
+    this.requestQuote();
   }
   emitChange() {
     this.draft.set({ ...this.model });
@@ -158,6 +171,7 @@ export class OrderShippingForm {
     this.model.parcelWeightConfirmed = false;
     if (!this.manualWeight) this.model.parcelWeightGrams = this.suggestedWeight();
     this.suggestCod();
+    this.requestQuote();
     if (!this.allowed())
       this.error.set(
         'Trạng thái đơn đã đổi. Thông tin đang nhập được giữ để kiểm tra.',
@@ -197,7 +211,80 @@ export class OrderShippingForm {
   }
   suggestCod() {
     if (this.model.customerPaymentMode === 'MONTHLY') this.model.codAmount = 0;
-    else if (!this.manualCod) this.model.codAmount = Math.max(0, this.balance() ?? 0);
+    else if (!this.manualCod) this.model.codAmount = this.jntCod() ?? Math.max(0, this.balance() ?? 0);
+  }
+  /** J&T + receiver pays: COD is what is still owed minus the J&T fee the receiver also pays. */
+  private jntCod() {
+    const q = this.quote();
+    return this.model.shippingProvider === 'JNT' && q?.codSuggestion != null ? q.codSuggestion : null;
+  }
+  /** Fee typed by hand; clearing it hands it back to the policy. */
+  feeTyped() {
+    this.feeAuto = this.model.shippingFee === null;
+    this.suggestCod();
+    this.requestQuote();
+  }
+  applyPolicyFee() {
+    const fee = this.quote()?.customerFeeSuggestion;
+    if (fee == null) return;
+    this.model.shippingFee = fee;
+    this.feeAuto = true;
+    this.emitChange();
+    this.requestQuote();
+  }
+  useCodSuggestion() {
+    this.manualCod = false;
+    this.model.codConfirmed = false;
+    this.suggestCod();
+    this.emitChange();
+  }
+  /** Policy fee worth offering: it differs from what was typed by hand. */
+  policyFee() {
+    const fee = this.quote()?.customerFeeSuggestion;
+    return !this.feeAuto && fee != null && fee !== this.model.shippingFee ? fee : null;
+  }
+  /**
+   * Asks the backend for J&T fees after typing settles. `settle` is the first quote after loading:
+   * the fee and COD it fills count as part of the loaded bill, like the suggested weight.
+   */
+  requestQuote(settle = false) {
+    clearTimeout(this.quoteTimer);
+    const seq = ++this.quoteSeq;
+    const order = this.order;
+    if (!order || this.readOnly() || this.model.shippingProvider !== 'JNT' || !integer(this.model.parcelWeightGrams, 1)) {
+      if (this.quote()) {
+        this.quote.set(null);
+        this.suggestCod();
+        this.emitChange();
+      }
+      return;
+    }
+    this.quoteTimer = setTimeout(() => {
+      const m = this.model;
+      this.api
+        .shippingQuote(order.id, {
+          weightGrams: m.parcelWeightGrams,
+          shippingFee: this.feeAuto ? null : m.shippingFee,
+          provider: 'JNT',
+          mode: m.customerPaymentMode,
+        })
+        .subscribe({
+          next: (q) => seq === this.quoteSeq && this.applyQuote(q, settle),
+          error: () => seq === this.quoteSeq && this.quote.set(null),
+        });
+    }, settle ? 0 : 250);
+  }
+  private applyQuote(q: JntQuote, settle: boolean) {
+    const clean = settle && !this.dirty();
+    this.quote.set(q);
+    if (this.feeAuto && q.customerFeeSuggestion !== null) this.model.shippingFee = q.customerFeeSuggestion;
+    this.suggestCod();
+    if (clean) this.initial = JSON.stringify(this.model);
+    this.emitChange();
+  }
+  ngOnDestroy() {
+    clearTimeout(this.quoteTimer);
+    this.quoteSeq++;
   }
   /** Flexible validation for saving a draft bill without moving to READY_TO_SHIP. */
   draftValid() {

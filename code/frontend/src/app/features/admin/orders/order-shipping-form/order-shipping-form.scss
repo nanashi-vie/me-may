@@ -137,3 +137,42 @@ $bill-field: ':is(.bill-contact, .bill-fee) :is(input, textarea):not([type="chec
   color: #9c5b0b;
   font-size: 0.88rem;
 }
+.policy-fee {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+}
+.jnt-fees {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+  font-size: 0.9rem;
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+  }
+  dt small {
+    margin-left: 4px;
+    color: var(--muted, #6b7280);
+    font-size: 0.8rem;
+  }
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .strong {
+    font-weight: 600;
+  }
+  .strong + div:not(.strong) {
+    border-top: 1px dashed #e5e7eb;
+  }
+}
+.warning {
+  margin: 8px 0 0;
+  color: #9c5b0b;
+  font-size: 0.88rem;
+}

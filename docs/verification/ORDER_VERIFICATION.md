@@ -283,3 +283,24 @@ Gate và cách chạy theo [PROGRESS](../PROGRESS.md), [DEPLOYMENT](../runbooks/
   tiêu đề bảng `#f9fafb`; ô tìm/Hôm nay/Hôm qua/Bộ lọc/lọc khách lên trên hàng tab; trang khách ô
   tìm ngoài tấm. Sidebar thêm icon Lucide users/receipt/id-card, bỏ đường kẻ giữa Đơn hàng và Nhân
   viên. `npm test` 642/642, build đạt; trình duyệt 1440px: danh sách đơn, chi tiết đơn, danh sách khách.
+
+## Phí J&T, ship khách chịu và COD nhập J&T — 29/11/2026
+
+`ORDER-JNT-FEE-01`, contract ở [ORDER_BILL](../product/ORDER_BILL.md#phí-jt-ship-khách-chịu-và-cod-nhập-jt).
+
+- Backend (`code/backend`, PostgreSQL 17 container tạm, `TEST_DB_URL`/`DB_URL`/`DB_USER`/`DB_PASSWORD`):
+  `./mvnw -o test -Dtest="Order*Test,JntFeesTest,TitleMatchTest,PaymentProofSweepTest"` → 165/165 đạt.
+  `JntFeesTest` (8) phủ bậc cân 1/3000/3001/4000/4001/5747 g, khai giá làm tròn (92k→99, 485k→524,
+  463.426→501), mốc 149.999/150k/299.999/300k/500k/500.001, trần hỗ trợ 50k, COD 384.476 và dòng Excel
+  96.901, COD âm có shortfall, MONTHLY, SPX, overflow. `OrderJntFeeTest` (4): quote đọc tiền đã nhận, từ
+  chối số sai, snapshot JNT có `jntTotalFee`, SPX không có.
+- Frontend (`code/frontend`): `npm test` 82 file/657 test đạt (một lần chạy đầu có
+  `shipping-promo-dialog.spec.ts` chập chờn, chạy riêng 2 lần đạt); `npm run build` 0 lỗi 0 cảnh báo
+  (style card J&T tách `order-delivery.scss` để giữ budget 6 kB).
+- Trực quan trên dev local (`:4210` → backend `:18080`, DB `me_may_dev`), đơn mẫu DH-000012 (115k, chưa
+  phí ship): tự điền 25.000, 1480 g → Ship thực tế 20.000, khai giá 124, Tổng 20.124, COD 119.876, form
+  không bị coi là sửa; gõ 5747 g → phí gợi ý 43.000, Tổng 38.124; gõ phí 38.000 → giữ số, hiện "Theo chính
+  sách: 43.000đ · Áp dụng", COD 114.876; Áp dụng → 43.000; bill gửi khách không có chữ J&T; Hoàn tác về
+  số đã lưu, không ghi DB. Quote debounce: mỗi lần ngừng gõ một request 200. DH-000011 (bill cũ) không
+  hiện dòng J&T. Chưa xem live: card Giao hàng của đơn đóng gói có snapshot mới (đã phủ bằng spec).
+

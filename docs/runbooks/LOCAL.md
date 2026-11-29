@@ -7,6 +7,7 @@
 - Chạy frontend dev/test (từ `code/frontend`): `npm ci && npm start` (`http://127.0.0.1:4200`, giữ cùng hostname `127.0.0.1` cho cookie session), `npm test`, `npm run build`, `npm audit`. Node SSR local: `PORT=4000 npm run serve:ssr:me-may-web` rồi `node scripts/check-ssr.mjs http://127.0.0.1:4000`.
 - Workers local (từ `code/frontend`): `npm run dev:workers` (`http://127.0.0.1:8787`, dùng `wrangler.local.jsonc`), kiểm bằng `node scripts/check-ssr.mjs http://127.0.0.1:8787` và `npm run check:workers:proxy` (probe workerd `8788`/`9231`, mock backend).
 - Trên `me_may_test` với `CLOUDINARY_NAMESPACE=memay/test`, hai ca `MediaLiveTest` và `CloudinaryLiveTest` dùng cờ `MEMAY_LIVE_MEDIA_TEST=true`. Ca `CloudinaryVariantLiveTest` dùng cờ riêng `MEMAY_LIVE_VARIANTS_TEST=true`.
+- Tài khoản OWNER local của `me_may_dev` lưu trong `.local/owner-local.env` (`LOCAL_OWNER_EMAIL`, `LOCAL_OWNER_PASSWORD`; `.local/` bị Git bỏ qua, chmod 600). Chỉ dùng để agent đăng nhập kiểm tra trên `127.0.0.1`; không chép giá trị vào log, tài liệu hay chat.
 - Auth/API M1 (session in-memory 30 phút, cookie `HttpOnly`/`SameSite=Lax`, `Secure=true` ngoài profile local; cấp owner bằng `python3 scripts/deploy/create_owner.py` với `--target local`):
   - `GET /api/v1/auth/csrf` (`{headerName, token}`, `no-store`)
   - `POST /api/v1/auth/login` (form-urlencoded `username`, `password` + CSRF → user DTO hoặc `401`)
