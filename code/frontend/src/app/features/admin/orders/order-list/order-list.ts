@@ -225,6 +225,16 @@ export class OrderList {
     const c = o.customerChannel;
     return c ? CHANNEL_LABELS[c.type] + ': ' + c.value : o.customerPhoneSnapshot || 'Chưa có SĐT';
   }
+  /** The shipping note under the order total. */
+  shippingLine(o: OrderSummary): string {
+    if (o.totals.provisional) return 'Tạm tính · chưa có phí ship';
+    if (o.shippingProvider === 'PICKUP') return 'Khách tự lấy';
+    const fee =
+      o.shippingFee ??
+      (o.totals.orderTotal !== null ? o.totals.orderTotal - o.totals.goodsTotal : null);
+    if (fee === null) return 'Tạm tính · chưa có phí ship';
+    return fee === 0 ? 'Miễn phí ship' : 'Phí ship ' + vnd(fee);
+  }
   readonly badgeClass = statusTone;
   /** Enter on the row itself opens it; Enter on the ⋮ menu stays with the menu. */
   openRowKey(event: Event, id: string) {

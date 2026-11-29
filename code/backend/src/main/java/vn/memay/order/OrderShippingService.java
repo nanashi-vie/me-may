@@ -17,6 +17,31 @@ public class OrderShippingService {
   apply(id,d,r);if(d.status()==Status.DRAFT)inventory.sync(id,actor);else inventory.verify(id,"ACTIVE");
   db.jdbc.update("update orders set status='READY_TO_SHIP' where id=?",id);newPlan(id,0);return id;
  });}
+ /** Saves customer bill fields while keeping the order in DRAFT or KEEPING (no stock reservation or shipment plan yet). */
+ public MutationResult saveBill(long id,ShippingRequest r,AdminUser actor){return mutations.run(actor,"BILL_SAVE",id,r.meta(),r,()->{
+  var d=db.require(id,false);transition((d.status()==Status.DRAFT||d.status()==Status.KEEPING)&&!OrderKeepService.everShipped(d));
+  if(d.items().isEmpty())throw AdminApiException.field("items","Thêm ít nhất một cuốn");
+  String provider=carrier(r.shippingProvider(),d.shippingProvider());
+  String name=text(r.recipientName(),"recipientName",150,false);
+  String phone=optionalPhone(r.recipientPhone());
+  String address=text(r.shippingAddress(),"shippingAddress",500,false);
+  if(PICKUP.equals(provider)){
+   db.jdbc.update("update orders set recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=0,parcel_weight_grams=null,parcel_weight_overridden=false,parcel_weight_needs_review=false,cod_amount=0,cod_needs_review=false,customer_payment_mode=null,shipping_provider=?,tracking_code=null where id=?",name,phone,address,provider,id);
+   return id;
+  }
+  if(r.additionalShippingFee()!=null&&r.additionalShippingFee()!=0)throw AdminApiException.field("additionalShippingFee","Không còn phí gửi lại");
+  Long fee=r.shippingFee()==null?null:number(r.shippingFee(),"shippingFee",0,MAX);
+  if(fee!=null)add(d.totals().goodsTotal(),fee,"shippingFee");
+  Long weight=r.parcelWeightGrams()==null?null:number(r.parcelWeightGrams(),"parcelWeightGrams",1,MAX);
+  boolean overridden=weight!=null&&Boolean.TRUE.equals(r.parcelWeightOverridden());
+  String mode=r.customerPaymentMode()==null||r.customerPaymentMode().isBlank()?null:r.customerPaymentMode();
+  if(mode!=null&&!"RECIPIENT".equals(mode)&&!"MONTHLY".equals(mode))throw AdminApiException.field("customerPaymentMode","Chọn phương thức thanh toán bill");
+  long cod="MONTHLY".equals(mode)?0L:(r.codAmount()==null?0L:number(r.codAmount(),"codAmount",0,MAX));
+  String payment=r.shippingPaymentType()==null?d.shippingPaymentType():r.shippingPaymentType();
+  if(!Set.of("PP_CASH","CC_CASH","PP_PM").contains(payment))throw AdminApiException.field("shippingPaymentType","Chọn phương thức trả phí");
+  db.jdbc.update("update orders set recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=?,parcel_weight_grams=?,parcel_weight_overridden=?,parcel_weight_needs_review=false,cod_amount=?,cod_needs_review=false,shipping_payment_type=?,customer_payment_mode=?,shipping_provider=? where id=?",name,phone,address,fee,weight,overridden,cod,payment,mode,provider,id);
+  return id;
+ });}
  public MutationResult updateShipping(long id,ShippingRequest r,AdminUser actor){return mutations.run(actor,"SHIPPING_UPDATE",id,r.meta(),r,()->{
   var d=db.require(id,false);
   if(d.status()==Status.COMPLETED){
@@ -126,6 +151,7 @@ public class OrderShippingService {
   return code;
  }
  private static String phone(String input){try{String value=CustomerValidation.normalizePhone(input);if(value==null)throw AdminApiException.field("recipientPhone","Nhập số điện thoại nhận hàng");return value;}catch(AdminApiException e){throw AdminApiException.field("recipientPhone","Số điện thoại nhận hàng không hợp lệ");}}
+ private static String optionalPhone(String input){if(input==null||input.isBlank())return null;return phone(input);}
  private static void requireAddress(String name,String phone,String address){text(name,"recipientName",150,true);phone(phone);text(address,"shippingAddress",500,true);}
  private Timestamp now(){return Timestamp.from(db.clock.instant());}
 }

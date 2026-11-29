@@ -89,6 +89,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   lại bỏ lọc ngày. Lọc nhanh không mở hàng ngày, không hiện chấm/Xóa lọc nên thanh công cụ
   đứng yên. Ô tìm còn khớp Zalo/TikTok/Threads trong hồ sơ khách hiện tại (bỏ "@" đầu).
 - Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo · Số lượng sách · Tổng đơn
+  (dưới số tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)
   · Đã cọc (`paidAmount`) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
 - Khách hàng: tên snapshot, dòng phụ một kênh từ hồ sơ hiện tại theo thứ tự TikTok → Threads
   → Zalo ("TikTok: …", API `customerChannel`, join trong cùng truy vấn), không có thì SĐT
@@ -316,8 +317,8 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |
-| POST /{id}/finalize, /reopen | Chốt giao hoặc mở sửa có audit, không PATCH status |
-| PATCH /{id}/shipping | Field whitelist theo trạng thái, review COD/kiện hoặc bổ sung tracking |
+| PATCH /{id}/bill, /{id}/shipping | Lưu nháp bill giữ DRAFT/KEEPING, hoặc cập nhật bill READY_TO_SHIP / mã vận đơn |
+| POST /{id}/finalize, /reopen | Chốt Đang đóng gói hoặc mở sửa có audit, không PATCH status |
 | POST /{id}/ship, /cancel | Bàn giao chuyển COMPLETED hoặc hủy trước gửi; version/requestId |
 | POST /{id}/return | Hoàn đơn từ COMPLETED, nhập tồn thực nhận; version/requestId/lý do. `/fail`, `/resend`, `/abort-resend` đã gỡ 26/11 |
 

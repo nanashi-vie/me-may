@@ -14,6 +14,13 @@ export function currentShipment(d: OrderDetail): Shipment | null {
   return d.shipments.filter((s) => s.state !== 'ABORTED').at(-1) ?? null;
 }
 
+/** Whether the owner has saved any bill details while the order is still in draft/keep. */
+export const hasSavedBill = (d: OrderDetail) =>
+  d.shippingFee !== null ||
+  d.customerPaymentMode != null ||
+  d.shippingProvider === 'PICKUP' ||
+  d.parcelWeightOverridden;
+
 export interface TimelineStep {
   key: 'created' | 'keep' | 'finalized' | 'completed' | 'cancelled' | 'returned';
   label: string;
@@ -55,7 +62,7 @@ export function dueAmount(d: OrderDetail): number {
   const t = d.totals;
   if (d.status === 'CANCELLED') return 0 - t.paidAmount;
   const unbilled = t.goodsTotal - t.paidAmount;
-  return currentShipment(d) ? (t.balance ?? unbilled) : unbilled;
+  return currentShipment(d) || d.shippingFee !== null ? (t.balance ?? unbilled) : unbilled;
 }
 
 export type PaymentBadge = { label: string; tone: 'danger' | 'info' | 'success' } | null;

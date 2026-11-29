@@ -48,6 +48,7 @@ public class OrderController {
   return ResponseEntity.ok().header("Content-Type",proof.mime()).header("Cache-Control","private, no-store").header("X-Content-Type-Options","nosniff").header("Content-Disposition","inline").body(payments.proofBytes(proof));
  }
  @PostMapping("/{id}/payments/{paymentId}/void") public MutationResult voidPayment(Authentication a,@PathVariable long id,@PathVariable long paymentId,@RequestBody JsonNode body){return payments.voidPayment(id,paymentId,decode(body,ReasonRequest.class),actors.current(a));}
+ @PatchMapping("/{id}/bill") public MutationResult saveBill(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return shipping.saveBill(id,decode(body,ShippingRequest.class),actors.current(a));}
  @PostMapping("/{id}/finalize") public MutationResult finalizeOrder(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return shipping.finalizeOrder(id,decode(body,ShippingRequest.class),actors.current(a));}
  @PatchMapping("/{id}/shipping") public MutationResult shipping(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return shipping.updateShipping(id,decode(body,ShippingRequest.class),actors.current(a));}
  @PostMapping("/{id}/ship") public MutationResult ship(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return shipping.ship(id,decode(body,ShipRequest.class),actors.current(a));}
@@ -58,7 +59,7 @@ public class OrderController {
  private <T>T decode(JsonNode body,Class<T> type){strict(body);try{return db.json.readerFor(type).with(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(body.toString());}catch(tools.jackson.core.JacksonException e){throw new AdminApiException(400,"invalid_request");}}
  private static final Set<String> INTEGERS=Set.of("version","discountAmount","unitPriceVnd","quantity","unitWeightGrams","shippingFee","parcelWeightGrams","codAmount","amount","additionalShippingFee","quantityReceived","quantityRestocked");
  private static final Set<String> FLAGS=Set.of("actualConfirmed","codConfirmed","parcelWeightConfirmed","parcelWeightOverridden","allowInsufficientDeposit");
- private static final Set<String> TEXTS=Set.of("customerId","bookCopyId","itemId","requestId","transactionType","fulfillmentType","sourceType","shippingPaymentType","customerPaymentMode","trackingCode","reason","recipientName","recipientPhone","shippingAddress","title","note","occurredAt","keepUntilDate","normalizedTitle","fingerprint");
+ private static final Set<String> TEXTS=Set.of("customerId","bookCopyId","itemId","requestId","transactionType","fulfillmentType","sourceType","shippingProvider","shippingPaymentType","customerPaymentMode","trackingCode","reason","recipientName","recipientPhone","shippingAddress","title","note","occurredAt","keepUntilDate","normalizedTitle","fingerprint");
  private static void strict(JsonNode n){
   if(n==null||!n.isObject())throw AdminApiException.field("body","Nội dung phải là object");
   for(String field:INTEGERS){var v=n.get(field);if(v!=null&&!v.isNull()&&(!v.isIntegralNumber()||!v.canConvertToLong()))throw AdminApiException.field(field,"Nhập số nguyên hợp lệ");}

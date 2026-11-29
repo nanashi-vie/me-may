@@ -104,7 +104,7 @@ describe('OrderShippingForm', () => {
       expect(t.c.readOnly()).toBe(true);
       expect(t.f.nativeElement.querySelector('fieldset').disabled).toBe(true);
       const labels = Array.from(t.f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).map((b) => b.textContent!.trim());
-      for (const hidden of ['Lưu bill', 'Hoàn tác', 'Nhận cọc']) expect(labels).not.toContain(hidden);
+      for (const hidden of ['Lưu bill', 'Chuyển sang đóng gói', 'Hoàn tác', 'Nhận cọc']) expect(labels).not.toContain(hidden);
       expect(t.input.value).toBe('700');
     }
     expect((await shown(order())).c.readOnly()).toBe(false);
@@ -184,8 +184,52 @@ describe('OrderShippingForm', () => {
     t = await shown(order({ shippingProvider: 'PICKUP', shippingFee: 0 }));
     expect(t.f.nativeElement.querySelector('.internal').textContent).toContain('Còn thiếu 170.000đ');
     expect(deposit(t)).toBeDefined();
+    expect(deposit(t)!.classList.contains('dark')).toBe(true);
     t = await shown(order({ shippingProvider: 'PICKUP', shippingFee: 0 }, { paidAmount: 170000 }));
     expect(deposit(t)).toBeUndefined();
+  });
+  it('separates flexible draft bill saving from moving to packing', async () => {
+    const t = await shown(order({ shippingAddress: null, shippingFee: null, parcelWeightGrams: null }));
+    const el = t.f.nativeElement as HTMLElement;
+    const btn = (label: string) =>
+      Array.from(el.querySelectorAll('.form-footer button') as NodeListOf<HTMLButtonElement>).find(
+        (b) => b.textContent!.trim() === label,
+      )!;
+    expect(btn('Lưu bill').disabled).toBe(true);
+    expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
+    expect(el.querySelector('.missing')!.textContent).toContain('Còn thiếu để đóng gói:');
+    const drafts: any[] = [];
+    const finalized: any[] = [];
+    t.c.draftSaved.subscribe((d) => drafts.push(d));
+    t.c.saved.subscribe((d) => finalized.push(d));
+    const fee = el.querySelector('input[name=fee]') as HTMLInputElement;
+    fee.value = '25000';
+    fee.dispatchEvent(new Event('input', { bubbles: true }));
+    const monthly = el.querySelector('input[name=mode][value=MONTHLY]') as HTMLInputElement;
+    monthly.click();
+    await t.repaint();
+    expect(t.c.draftValid()).toBe(true);
+    expect(t.c.valid()).toBe(false);
+    expect(btn('Lưu bill').disabled).toBe(false);
+    expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
+    el.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(finalized).toHaveLength(0);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ shippingFee: 25000, customerPaymentMode: 'MONTHLY', codAmount: 0 });
+  });
+  it('preserves saved overridden weight and COD when reopening a draft-saved bill', async () => {
+    const t = await shown(
+      order({
+        parcelWeightGrams: 1200,
+        parcelWeightOverridden: true,
+        customerPaymentMode: 'RECIPIENT',
+        codAmount: 150000,
+        codNeedsReview: false,
+      }),
+    );
+    expect(t.c.model.parcelWeightGrams).toBe(1200);
+    expect(t.c.model.codAmount).toBe(150000);
+    expect(t.hint()).toBeUndefined();
   });
   it('turns read-only with the saved values when the order is finished elsewhere', async () => {
     const t = await shown(order({ status: 'READY_TO_SHIP' }));

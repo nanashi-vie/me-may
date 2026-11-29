@@ -228,4 +228,19 @@ class OrderListApiTest extends OrderTestSupport {
         for (String bad : List.of("group=BAD", "status=BAD", "keepWarning=BAD", "size=0", "createdFrom=2026-02-30"))
             assertThat(api.send("GET", BASE + "/stats?" + bad, null, false).statusCode()).as(bad).isEqualTo(400);
     }
+
+    @Test void listSummaryIncludesShippingFeeAndProvider() throws Exception {
+        long provisional = draft(), paidShip = draft(), freeShip = draft(), pickup = draft();
+        jdbc.update("update orders set shipping_fee=25000,shipping_provider='JNT' where id=?", paidShip);
+        jdbc.update("update orders set shipping_fee=0,shipping_provider='SPX' where id=?", freeShip);
+        jdbc.update("update orders set shipping_fee=0,shipping_provider='PICKUP' where id=?", pickup);
+        assertThat(summary(provisional).path("shippingFee").isNull()).isTrue();
+        assertThat(summary(provisional).path("shippingProvider").asString()).isEqualTo("JNT");
+        assertThat(summary(paidShip).path("shippingFee").asLong()).isEqualTo(25000L);
+        assertThat(summary(paidShip).path("shippingProvider").asString()).isEqualTo("JNT");
+        assertThat(summary(freeShip).path("shippingFee").asLong()).isZero();
+        assertThat(summary(freeShip).path("shippingProvider").asString()).isEqualTo("SPX");
+        assertThat(summary(pickup).path("shippingFee").asLong()).isZero();
+        assertThat(summary(pickup).path("shippingProvider").asString()).isEqualTo("PICKUP");
+    }
 }

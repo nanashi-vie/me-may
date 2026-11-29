@@ -177,9 +177,7 @@
                   <td class="number">{{ o.totalQuantity }}</td>
                   <td class="number nowrap">
                     <strong>{{ money(o.totals.orderTotal ?? o.totals.goodsTotal) }}</strong>
-                    @if (o.totals.provisional) {
-                      <small>Tạm tính · chưa có phí ship</small>
-                    }
+                    <small>{{ shippingLine(o) }}</small>
                   </td>
                   <td class="number nowrap">{{ money(o.totals.paidAmount) }}</td>
                   <td>

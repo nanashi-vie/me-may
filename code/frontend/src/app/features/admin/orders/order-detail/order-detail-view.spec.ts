@@ -3,6 +3,7 @@ import {
   billTab,
   currentShipment,
   dueAmount,
+  hasSavedBill,
   menuActions,
   paymentBadge,
   primaryAction,
@@ -158,8 +159,20 @@ describe('order detail view', () => {
   it('owes the goods less payments before the bill and the balance after', () => {
     expect(dueAmount(order({ totals: totals(200000, 50000) }))).toBe(150000);
     expect(
+      dueAmount(order({ status: 'KEEPING', shippingFee: 25000, totals: totals(200000, 50000, 175000) })),
+    ).toBe(175000);
+    expect(
       dueAmount(order({ status: 'READY_TO_SHIP', shipments: [ship(1, 'PLANNED')], totals: totals(200000, 50000, 180000) })),
     ).toBe(180000);
+  });
+  it('detects draft-saved bill fields before moving to packing', () => {
+    expect(hasSavedBill(order({ shippingFee: null, customerPaymentMode: null, shippingProvider: 'JNT', parcelWeightOverridden: false }))).toBe(false);
+    expect(hasSavedBill(order({ shippingFee: 25000 }))).toBe(true);
+    expect(hasSavedBill(order({ shippingProvider: 'PICKUP' }))).toBe(true);
+    expect(paymentBadge(order({ status: 'KEEPING', shippingFee: 25000, totals: totals(200000, 200000, 25000) }))).toEqual({
+      label: 'Đã cọc',
+      tone: 'info',
+    });
   });
   it('owes nothing on a cancelled order: whatever is still held is to refund', () => {
     expect(dueAmount(order({ status: 'CANCELLED', totals: totals(150000, 70000) }))).toBe(-70000);

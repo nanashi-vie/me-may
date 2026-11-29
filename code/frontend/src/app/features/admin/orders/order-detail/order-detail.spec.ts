@@ -334,6 +334,24 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(c.tab()).toBe('bill');
     expect(f.nativeElement.querySelector('#order-bill-tab').getAttribute('aria-selected')).toBe('true');
+    for (const patch of [
+      { status: 'DRAFT' },
+      { status: 'KEEPING' },
+    ]) {
+      c.order.set(billable(patch));
+      await settle(f);
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).toContain('Xuất bill');
+    }
+    for (const patch of [
+      { status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] },
+      { status: 'COMPLETED', shippingFee: 30000 },
+      { status: 'CANCELLED', returns: [{ id: '1' }], shippingFee: 30000 },
+    ]) {
+      c.order.set(billable(patch));
+      await settle(f);
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).not.toContain('Xuất bill');
+      expect(f.nativeElement.querySelector('#order-bill-tab')).not.toBeNull();
+    }
     TestBed.resetTestingModule();
     expect((await setup('1', { tab: 'total' })).c.tab()).toBe('bill');
   });
@@ -363,6 +381,45 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(c.shippingForm()!.model.shippingFee).toBe(30000);
     expect(bill()).toContain('Tổng tiền 180.000đ');
+  });
+  it('saves a draft bill without moving to packing and syncs the detail tab', async () => {
+    const { f, c, api } = await setup();
+    c.order.set(billable({ status: 'KEEPING' }));
+    c.selectTab('bill');
+    await settle(f);
+    c.shippingForm()!.model.shippingFee = 25000;
+    c.shippingForm()!.emitChange();
+    await settle(f);
+    api.command.mockReturnValueOnce(of({ id: '1', version: 4, status: 'KEEPING' }));
+    api.detail.mockReturnValue(
+      of(
+        billable({
+          status: 'KEEPING',
+          version: 4,
+          shippingFee: 25000,
+          shippingProvider: 'JNT',
+          customerPaymentMode: 'RECIPIENT',
+          codAmount: 175000,
+          parcelWeightGrams: 1500,
+          parcelWeightOverridden: true,
+          totals: { ...billable().totals, orderTotal: 175000, balance: 175000, provisional: false },
+        }),
+      ),
+    );
+    buttonNamed(f, 'Lưu bill')!.click();
+    await settle(f);
+    const [, action, body] = api.command.mock.calls.at(-1)! as any[];
+    expect(action).toBe('bill');
+    expect(body).toMatchObject({ shippingFee: 25000, version: 3 });
+    expect(c.order()!.status).toBe('KEEPING');
+    expect(c.shippingForm()!.dirty()).toBe(false);
+    c.selectTab('detail');
+    await settle(f);
+    const el = f.nativeElement as HTMLElement;
+    expect(text(el.querySelector('.payment-card .money-lines .total'))).toContain('Tổng');
+    expect(text(el.querySelector('.payment-card .money-lines .total'))).toContain('175.000');
+    expect(text(el.querySelector('.delivery-card'))).toContain('Đã lưu bill · chưa đóng gói');
+    expect(text(el.querySelector('.delivery-card'))).toContain('Mở tab Xuất bill →');
   });
   it('saves the bill from the tab and stays there with the saved values', async () => {
     const { f, c, api } = await setup();
@@ -560,7 +617,9 @@ describe('OrderDetail', () => {
     expect(el.querySelector('.payment-card .badge')).toBeNull();
     expect(text(el.querySelector('.payment-card .money-lines .total'))).toContain('Tạm tính');
     expect(text(el.querySelector('.payment-card .card-head'))).toContain('Nhận cọc');
+    expect(el.querySelector('.payment-card .card-head button.dark')).not.toBeNull();
     expect(text(el.querySelector('.item-table')!.closest('.card')!.querySelector('.card-head'))).toContain('＋ Thêm sách');
+    expect(el.querySelector('.add-book')!.classList.contains('dark')).toBe(true);
     expect(text(el.querySelector('.items-total'))).toContain('quyển');
     const basics = text(el.querySelector('.basics'));
     for (const gone of ['Mã đơn', 'Ngày tạo']) expect(basics).not.toContain(gone);

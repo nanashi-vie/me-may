@@ -59,7 +59,11 @@ export class OrderApi {
     return this.send('DELETE', this.path(id) + '/items/' + encodeURIComponent(itemId), body);
   }
   command(id: string, action: OrderAction, body: object) {
-    return this.send(action === 'shipping' ? 'PATCH' : 'POST', this.path(id) + '/' + action, body);
+    return this.send(
+      action === 'shipping' || action === 'bill' ? 'PATCH' : 'POST',
+      this.path(id) + '/' + action,
+      body,
+    );
   }
   /** One multipart request: the JSON command and its transfer receipt, if there is one. */
   recordPayment(id: string, body: PaymentWrite, proof: File | null) {

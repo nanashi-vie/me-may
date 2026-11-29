@@ -75,5 +75,48 @@ class OrderShippingTest extends OrderShippingTestSupport {
   assertThatThrownBy(()->keeps.keep(id,new KeepRequest(3L,UUID.randomUUID(),false,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("deposit_required"));
   keeps.keep(id,new KeepRequest(3L,UUID.randomUUID(),true,"Owner exception"),owner);d=orders.require(id,false);assertThat(d.keepStartedAt()).isNotNull();assertThat(d.keepUntil()).isAfter(d.keepStartedAt());
  }
+ @Test void saveBillPersistsFlexibleDraftWithoutReservingOrMovingToPacking(){
+  long id=sale(1);long book=Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId());
+  var partial=new ShippingRequest(1L,UUID.randomUUID(),"  ",null,"  ",25000L,null,false,false,525000L,false,"PP_CASH","MONTHLY",null,0L,null,"SPX");
+  var saved=shipping.saveBill(id,partial,owner);
+  assertThat(saved.status()).isEqualTo(Status.DRAFT);assertThat(saved.version()).isEqualTo(2);
+  var d=orders.require(id,false);
+  assertThat(d.shippingFee()).isEqualTo(25000L);assertThat(d.shippingProvider()).isEqualTo("SPX");
+  assertThat(d.customerPaymentMode()).isEqualTo("MONTHLY");assertThat(d.codAmount()).isZero();
+  assertThat(d.parcelWeightGrams()).isNull();assertThat(d.shipments()).isEmpty();
+  assertThat(d.totals().orderTotal()).isEqualTo(525000L);assertThat(d.totals().provisional()).isFalse();
+  assertThat(queries.detail(book,owner).totalStock()).isEqualTo(1);
+  // Idempotent replay returns same version/status.
+  assertThat(shipping.saveBill(id,partial,owner)).isEqualTo(saved);
+  // Stale version returns 409 version_conflict; invalid phone returns 400.
+  var stale=new ShippingRequest(1L,UUID.randomUUID(),"Receiver","0901234567",null,10000L,null,false,false,0L,false,"PP_CASH","RECIPIENT",null,0L,null,"JNT");
+  assertThatThrownBy(()->shipping.saveBill(id,stale,owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("version_conflict"));
+  var badPhone=new ShippingRequest(2L,UUID.randomUUID(),"Receiver","abc",null,10000L,null,false,false,0L,false,"PP_CASH","RECIPIENT",null,0L,null,"JNT");
+  assertThatThrownBy(()->shipping.saveBill(id,badPhone,owner)).isInstanceOf(AdminApiException.class);
+  // PUT update omitting parcelWeight keeps saved weight/override and shipping fields intact.
+  var withWeight=new ShippingRequest(2L,UUID.randomUUID(),"Receiver","0901234567","Hanoi",25000L,1250L,true,true,525000L,true,"PP_CASH","RECIPIENT",null,0L,null,"SPX");
+  shipping.saveBill(id,withWeight,owner);
+  drafts.update(id,new UpdateRequest(3L,UUID.randomUUID(),null,"DRAFT".equals(d.status().name())?"IMMEDIATE":"KEEP",0L,"Receiver","0901234567","Hanoi",25000L,null,null),owner);
+  var afterEdit=orders.require(id,false);
+  assertThat(afterEdit.parcelWeightGrams()).isEqualTo(1250L);assertThat(afterEdit.parcelWeightOverridden()).isTrue();
+  assertThat(afterEdit.shippingProvider()).isEqualTo("SPX");assertThat(afterEdit.codAmount()).isEqualTo(525000L);
+  // Finalize after saveBill transitions cleanly to READY_TO_SHIP, reserves stock, and creates PLANNED shipment.
+  shipping.finalizeOrder(id,new ShippingRequest(4L,UUID.randomUUID(),"Receiver","0901234567","Hanoi",25000L,1250L,true,true,525000L,true,"PP_CASH","RECIPIENT",null,0L,null,"SPX"),owner);
+  var ready=orders.require(id,false);
+  assertThat(ready.status()).isEqualTo(Status.READY_TO_SHIP);assertThat(ready.shipments()).hasSize(1);
+  assertThat(queries.detail(book,owner).totalStock()).isZero();
+  // SaveBill is rejected once READY_TO_SHIP.
+  var afterReady=new ShippingRequest(5L,UUID.randomUUID(),"Receiver","0901234567","Hanoi",25000L,1250L,true,true,525000L,true,"PP_CASH","RECIPIENT",null,0L,null,"SPX");
+  assertThatThrownBy(()->shipping.saveBill(id,afterReady,owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("transition_conflict"));
+ }
+ @Test void saveBillPickupSavesWithoutFullPaymentAndKeepsDraft(){
+  long id=sale(1);
+  var pickup=new ShippingRequest(1L,UUID.randomUUID(),"Receiver",null,null,null,null,false,false,null,false,"PP_CASH",null,null,0L,null,"PICKUP");
+  var res=shipping.saveBill(id,pickup,owner);
+  assertThat(res.status()).isEqualTo(Status.DRAFT);
+  var d=orders.require(id,false);
+  assertThat(d.shippingProvider()).isEqualTo("PICKUP");assertThat(d.shippingFee()).isZero();
+  assertThat(d.codAmount()).isZero();assertThat(d.parcelWeightGrams()).isNull();assertThat(d.customerPaymentMode()).isNull();
+ }
 
 }
