@@ -8,7 +8,7 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 ## Header
 
 - Trái: "Đơn DH-…", badge trạng thái và badge Thanh toán ngay cạnh (nền đặc đậm, chấm tròn trắng, chữ trắng, không viền; giữ bảng danh sách đơn kiểu pastel nhẹ), rồi "Tạo lúc …". Không còn dòng Keep sách/Giao ngay trên tiêu đề.
-- Phải: **Xuất bill** (chỉ chuyển sang tab Xuất bill; ẩn khi đơn chưa có sách hoặc Đã hủy),
+- Phải: **Xuất bill** (chỉ chuyển sang tab Xuất bill; chỉ hiện ở Nháp và Đang keep khi đã có sách; ẩn ở Đang đóng gói, Hoàn tất, Đã hoàn đơn, Đã hủy và đơn chưa có sách),
   **1 nút chính** và menu **⋮**. Chọn nút hoặc mục ⋮ mở panel thao tác dưới header như cũ.
 - Nút **＋ Thêm sách** và **Nhận cọc** (cả trên card Chi tiết đơn và phần Nội bộ tab Xuất bill) dùng nút nền đen chữ trắng (`.dark`).
 

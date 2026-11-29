@@ -184,7 +184,7 @@
         </div>
       </div>
       <div class="head-actions">
-        @if (state === 'edit' || state === 'readonly') {
+        @if (state === 'edit' && editable()) {
           <button
             type="button"
             [class.primary]="!primary()"

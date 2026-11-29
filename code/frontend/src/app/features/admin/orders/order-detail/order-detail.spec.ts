@@ -334,6 +334,24 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(c.tab()).toBe('bill');
     expect(f.nativeElement.querySelector('#order-bill-tab').getAttribute('aria-selected')).toBe('true');
+    for (const patch of [
+      { status: 'DRAFT' },
+      { status: 'KEEPING' },
+    ]) {
+      c.order.set(billable(patch));
+      await settle(f);
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).toContain('Xuất bill');
+    }
+    for (const patch of [
+      { status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] },
+      { status: 'COMPLETED', shippingFee: 30000 },
+      { status: 'CANCELLED', returns: [{ id: '1' }], shippingFee: 30000 },
+    ]) {
+      c.order.set(billable(patch));
+      await settle(f);
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).not.toContain('Xuất bill');
+      expect(f.nativeElement.querySelector('#order-bill-tab')).not.toBeNull();
+    }
     TestBed.resetTestingModule();
     expect((await setup('1', { tab: 'total' })).c.tab()).toBe('bill');
   });
