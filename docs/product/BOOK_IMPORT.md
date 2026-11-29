@@ -319,7 +319,7 @@ biên nhận cũ. Biên nhận có `books[]` gồm `groupKey` (`R<dòng>` tạo,
 (nhãn hiển thị), `warnings`. Tóm tắt Mới/Sửa/Không đổi; 0 Mới và 0 Sửa thì tắt Xác nhận ("File
 không có thay đổi"). `fingerprint` null khi còn lỗi.
 
-**Giới hạn V5.** Tối đa 2000 dòng; file ≤10 MiB; XML giải nén ≤60 MiB; ≤60000 ký tự mỗi ô.
+**Giới hạn V5.** Tối đa 2000 dòng; file ≤10 MiB; XML giải nén ≤60 MiB; ≤10000 ký tự mỗi ô và ≤60000 ô toàn workbook.
 V1–V4 giữ 2 MiB và 500/100 dòng cũ. Đo trên 700 sách tổng hợp (không phải bản sao dữ liệu
 thật): file xuất 125 KB, nên biên 10 MiB và 2000 dòng dư rộng. Số đo thời gian ở
 [bằng chứng](../verification/BOOK_IMPORT_VERIFICATION.md#v5--xuất-và-nhập-lại-29112026).
