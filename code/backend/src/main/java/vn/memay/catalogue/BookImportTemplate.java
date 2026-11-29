@@ -29,16 +29,12 @@ public class BookImportTemplate {
         } catch(BookImportException e){throw e;}catch(IOException e){throw new IllegalStateException("import_template_failed",e);}
     }
     public static List<String> instructions() {
-        return List.of("Mẹ Mây — import schema 4. Sheet Sach có 8 header; có thể bỏ cột don_gia_kg để dùng file 7 cột.",
-                "Mỗi dòng là một sách riêng, tối đa 100 sách/2 MiB. Không ghép theo tên hoặc ISBN.",
-                "Tự điền Tiếng Anh và tồn 1. Thêm ảnh, chỉnh tồn gộp rồi tự xuất bản.",
-                "Bắt buộc: ten_sach, the_loai, trong_luong_g. nha_xuat_ban, tac_gia, mo_ta_sach để trống được.",
-                "Kiểu bìa: Paperback hoặc Hardcover; Board Book để trống. Có thể bổ sung kiểu bìa trước khi xuất bản.",
-                "Có thể dùng nhãn dễ đọc hoặc code chuẩn. Trọng lượng gram nguyên dương, không dấu phân nhóm.",
-                "don_gia_kg không bắt buộc. Nhập số nguyên VND/kg không dấu nhóm, ví dụ 80000; tự tính hai giá theo trọng lượng và làm tròn như form. Trống thì bổ sung khi thêm ảnh.",
-                "Khi thêm ảnh vẫn sửa đơn giá và hai giá được; đủ giá và ảnh mới xuất bản. File cũ 7, 16 hoặc 20 cột vẫn được hỗ trợ, giữ nguyên receipt và giá cũ.",
-                "Không công thức, macro, ngày, ô gộp hoặc external link. CSV UTF-8, dấu phẩy; quote kép khi ô có dấu phẩy/xuống dòng.",
-                "Dòng CSV tính theo bản ghi logic, header=1; XLSX dùng số hàng thật. Sửa lỗi ngoài website rồi kiểm lại, cả file hợp lệ mới nhập.",
-                "Import tạo sách Ẩn; cùng nội dung thử lại trả biên nhận cũ. Đổi nội dung là lô mới, không dùng để cập nhật sách cũ.");
+        return List.of("Mẹ Mây — import V5. Sheet Sach có 24 cột: xuất toàn bộ sách (Sách > Xuất Excel), sửa rồi nhập lại để cập nhật hàng loạt; tối đa 2000 dòng, 10 MiB.",
+                "Ba cột đầu ma_sach, phien_ban, trang_thai do hệ thống ghi: không sửa mã và phiên bản. Dòng không có ma_sach là sách mới (phien_ban để trống).",
+                "Sửa ô nào chỉ ô đó đổi; ô để nguyên không đổi. Xóa nội dung một ô sẽ xóa giá trị đó trên sách.",
+                "Thể loại, kiểu bìa, trình độ đọc, tình trạng chọn theo nhãn trong danh sách; độ tuổi, đặc điểm, bộ sưu tập nhiều giá trị cách nhau bằng dấu chấm phẩy (;).",
+                "Số nguyên VND/gram/kg không dấu phân nhóm, ví dụ 80000. Giữ ô ISBN dạng text để không mất số 0 đầu.",
+                "Không công thức, macro, ngày, ô gộp hoặc external link. Dùng file .xlsx hoặc CSV UTF-8, dấu phẩy.",
+                "Xem trước thay đổi trước khi áp dụng; cả file hợp lệ mới được nhập. File cũ 7, 8, 16 hoặc 20 cột vẫn được hỗ trợ (tối đa 2 MiB).");
     }
 }

@@ -6,10 +6,14 @@ import vn.memay.catalogue.BookDtos.BookWrite;
 
 public final class BookImportDtos {
     private BookImportDtos() {}
-    public record CellRow(String sheet,int row,Map<String,String> cells,List<ImportIssue> issues,int schemaVersion) {
+    /** numericColumns: V5 columns whose XLSX cell was numeric (so "123.0" may be a float artifact, not text). */
+    public record CellRow(String sheet,int row,Map<String,String> cells,List<ImportIssue> issues,int schemaVersion,Set<String> numericColumns) {
+        public CellRow(String sheet,int row,Map<String,String> cells,List<ImportIssue> issues,int schemaVersion) { this(sheet,row,cells,issues,schemaVersion,Set.of()); }
         public CellRow(String sheet,int row,Map<String,String> cells) { this(sheet,row,cells,List.of()); }
         public CellRow(String sheet,int row,Map<String,String> cells,List<ImportIssue> issues) {this(sheet,row,cells,issues,1);}
     }
+    public record V5Row(String sheet,int row,String bookCode,Long version,Map<String,String> cells) {}
+    public record V5Read(List<V5Row> rows,List<ImportIssue> issues) {}
     public record ImportIssue(String sheet,Integer row,String column,String code,String message) {}
     public record ImportGroup(String key,BookWrite write,List<String> collectionSlugs,List<Integer> rows,Long unitPricePerKgVnd) {
         public ImportGroup(String key,BookWrite write,List<String> collectionSlugs,List<Integer> rows) {this(key,write,collectionSlugs,rows,null);}

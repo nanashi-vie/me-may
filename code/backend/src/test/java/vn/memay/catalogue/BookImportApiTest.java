@@ -52,7 +52,7 @@ class BookImportApiTest extends CatalogueTestSupport {
     @Test void ownerCsrfAndFileBoundsAreEnforced()throws Exception {
         var anon=new AdminHttpClient(port);assertThat(anon.send("GET","/api/v1/admin/book-imports/options",null,false).statusCode()).isEqualTo(401);
         assertThat(api.multipart("/api/v1/admin/book-imports/preview","books.csv",file(),Map.of(),false).statusCode()).isEqualTo(403);
-        assertThat(request("preview",new byte[2097153],null).statusCode()).isEqualTo(413);
+        assertThat(request("preview",new byte[10485761],null).statusCode()).isEqualTo(413);
         assertThat(request("preview","bad".getBytes(java.nio.charset.StandardCharsets.UTF_8),null).statusCode()).isEqualTo(422);
         api.login("staff@catalogue.test");assertThat(request("preview",file(),null).statusCode()).isEqualTo(403);
         assertThat(api.send("GET","/api/v1/admin/book-imports/options",null,false).statusCode()).isEqualTo(403);

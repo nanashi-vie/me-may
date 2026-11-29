@@ -54,7 +54,7 @@ public class AdminBookImportController {
         return new ImportOptions(taxonomy.get(),jdbc.query("select slug,name from collection where active=true order by sort_order,id",(r,n)->new CollectionOption(r.getString(1),r.getString(2))));
     }
     private byte[] bytes(MultipartFile file) throws IOException {
-        if(file.getSize()>BookImportSchema.MAX_BYTES)throw BookImportException.file(413,"file_limit","File tối đa 2 MiB.");
+        if(file.getSize()>BookImportSchema.MAX_UPLOAD_BYTES)throw BookImportException.file(413,"file_limit","File tối đa 10 MiB.");
         return file.getBytes();
     }
 }

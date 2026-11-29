@@ -103,4 +103,27 @@ class BookImportV5ExportTest extends CatalogueTestSupport {
             assertThat(sheet.getRow(1).getCell(BookImportSchema.V5_HEADERS.indexOf("bo_suu_tap")).getStringCellValue()).isEqualTo("tat");
         }
     }
+
+    @Test void exportReadsBackAsSnapshotCells() throws Exception {
+        var first = book("Alpha", List.of("AGE_4_6", "AGE_0_3"), List.of());
+        long collection = jdbc.queryForObject("insert into collection(name,slug,active) values('Mới về','moi-ve',true) returning id", Long.class);
+        long listing = listingId(first);
+        jdbc.update("insert into listing_collection values(?,?)", listing, collection);
+        jdbc.update("insert into listing_feature(listing_id,feature_code,position) values(?,'SOUND',1),(?,'POP_UP',2)", listing, listing);
+        jdbc.update("update listing set description=?,reading_level='A1' where id=?", "Dòng một\r\nDòng hai", listing);
+        jdbc.update("insert into book_storage_box(number) values(7) on conflict do nothing");
+        jdbc.update("update book_copy set isbn='0123456789',condition_grade='MINOR_FLAWS',weight_g=250,unit_price_per_kg_vnd=80000,storage_box_number=7 where id=?", Long.parseLong(first.id()));
+        book("Beta", List.of(), List.of());
+        var opts = new ImportOptions(taxonomy.get(), List.of(new BookImportDtos.CollectionOption("moi-ve", "Mới về")));
+        var rows = new BookImportParser().parse("a.xlsx", export.render(opts));
+        var read = new BookImportV5Reader().read(rows, opts);
+        assertThat(read.issues()).isEmpty();
+        var current = new BookImportV5Snapshot(jdbc).loadAll();
+        assertThat(read.rows()).hasSize(current.size()).hasSize(2);
+        for (int i = 0; i < current.size(); i++) {
+            assertThat(read.rows().get(i).bookCode()).isEqualTo(current.get(i).bookCode());
+            assertThat(read.rows().get(i).version()).isEqualTo(current.get(i).version());
+            assertThat(read.rows().get(i).cells()).isEqualTo(current.get(i).cells());
+        }
+    }
 }
