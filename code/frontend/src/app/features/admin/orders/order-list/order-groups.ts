@@ -102,13 +102,18 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
   const tab = tabFrom(p);
   const sub = (key: OrderSub['key']) =>
     tab.subs.find((s) => s.key === key && s.value === p.get(key))?.value ?? 'ALL';
+  const completedFrom = p.get('completedFrom') || '',
+    completedTo = p.get('completedTo') || '',
+    byHandover = !!(completedFrom || completedTo);
   const f: OrderFilter = {
     group: tab.group,
     q: (p.get('q') || '').trim().replace(/\s+/g, ' '),
     status: sub('status') as OrderFilter['status'],
     keepWarning: sub('keepWarning') as OrderFilter['keepWarning'],
-    createdFrom: p.get('createdFrom') || '',
-    createdTo: p.get('createdTo') || '',
+    createdFrom: byHandover ? '' : p.get('createdFrom') || '',
+    createdTo: byHandover ? '' : p.get('createdTo') || '',
+    completedFrom,
+    completedTo,
     page: number('page', 0, 2147483647),
     size: number('size', 20, 100) || 20,
   };

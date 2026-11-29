@@ -5693,3 +5693,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `cd code/frontend && npm test -- --watch=false`: **82/82 files, 660/660 tests đạt** (`14.87s`).
   - Chưa chạy: kiểm tra trực quan trình duyệt / thiết bị mobile thật (iOS Safari / Chrome Android) ở breakpoint `360px`–`390px` và `> 720px`.
 - **Trạng thái Git**: đã commit và push lên `origin/dev`. Bước tiếp: kiểm tra trực quan trên trình duyệt/thiết bị mobile thật nếu cần tinh chỉnh thêm.
+
+### 2026-11-29 — ORDER-HANDOVER-FILTER-01 — Hiển thị ngày bàn giao và lọc Ngày tạo / Ngày bàn giao ở danh sách đơn
+
+- **Yêu cầu owner (qua `/grill-me`, Q1–Q6 + bổ sung hover mở dropdown)**:
+  1. Gộp cột thứ 3 thành `Ngày tạo / Bàn giao` (giữ nguyên 9 cột): dòng trên giữ ngày tạo `dd/MM/yyyy`, dòng dưới hiện `Giao dd/MM/yyyy` khi có `completedAt` (gồm cả `COMPLETED`, `PICKUP` và `RETURNED` giữ `completed_at`; nhấn đậm khi đang lọc theo ngày bàn giao).
+  2. Hai nút lọc nhanh `Hôm nay ▾` / `Hôm qua ▾` mở dropdown ngay khi hover hoặc bấm/phím mũi tên để chọn `Theo ngày tạo` hoặc `Theo ngày bàn giao`; khi đang bật hiển thị `[Hôm nay/Hôm qua · Tạo/Bàn giao ✕]` và bấm `✕` tắt nhanh (không mở `Bộ lọc` hay hiện chấm).
+  3. Trong `Bộ lọc` mở rộng thêm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) đồng bộ 2 chiều với lọc nhanh.
+  4. Lọc theo ngày bàn giao tính cả đơn `Đã hoàn đơn` theo lịch sử `completed_at` (tab `Hoàn tất` và `Hủy/Hoàn` tách số riêng trên `stats`); tab `Tất cả` tự sắp `completed_at desc, id desc` khi lọc theo ngày bàn giao; giữ nguyên bộ lọc khi chuyển tab.
+- **File thay đổi**:
+  - Backend (không migration DB, tương thích ngược): `OrderDtos.java` (mở rộng `OrderFilter` với `completedFrom`/`completedTo` + constructor 9 tham số cũ), `OrderController.java`, `OrderQueryService.java` (lọc `o.completed_at` theo múi giờ VN, chặn gửi lẫn `created*` và `completed*` với 400, sắp `Tất cả` theo `completed_at desc` khi lọc bàn giao, truyền vào `stats`), `OrderListApiTest.java`.
+  - Frontend: `order-models.ts`, `order-groups.ts`, `order-detail.ts`, component mới `order-day-preset.{ts,html,scss}` (`padding-top: 6px` nối liền vùng hover tránh rớt `mouseleave`, bấm khi đang hover giữ menu mở), `order-list.{ts,html,scss}`, cùng unit tests `order-list.spec.ts`, `order-groups.spec.ts`, `order-api.spec.ts`.
+  - Tài liệu: `docs/product/ORDERS.md` §4.1 (`394` dòng `≤ 400`), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - Backend (từ root repo, trên container PostgreSQL 17 tạm `memay-handover-test` do `my-postgres` local đang lệch checksum Flyway V21): `TEST_DB_URL="jdbc:postgresql://127.0.0.1:55432/me_may_test" ... code/backend/mvnw -f code/backend/pom.xml -B -ntp -Dtest='Order*Test,JntFeesTest' test` → **152/152 tests đạt** (0 fail, 0 error).
+  - Frontend (từ `code/frontend`): `npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan hover/dropdown/bảng trên trình duyệt live.
+- **Lưu ý triển khai & Git**: deploy backend trước frontend (API mới tương thích ngược tham số cũ). Chuẩn bị commit và push lên `dev`.

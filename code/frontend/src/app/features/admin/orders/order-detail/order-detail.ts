@@ -486,6 +486,8 @@ export class OrderDetailPage {
         keepWarning: 'ALL',
         createdFrom: '',
         createdTo: '',
+        completedFrom: '',
+        completedTo: '',
         page: 0,
         size: 20,
         customerId: c.id,

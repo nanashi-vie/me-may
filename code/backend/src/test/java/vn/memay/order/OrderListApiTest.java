@@ -243,4 +243,52 @@ class OrderListApiTest extends OrderTestSupport {
         assertThat(summary(pickup).path("shippingFee").asLong()).isZero();
         assertThat(summary(pickup).path("shippingProvider").asString()).isEqualTo("PICKUP");
     }
+
+    @Test void filtersAndSortsByHandoverDateInVietnamTimezone() throws Exception {
+        // 2026-11-28T17:00:00Z is 2026-11-29 00:00:00+07 (start of 29/11 in Vietnam).
+        long yesterdayCreatedTodayHanded = order("COMPLETED");
+        at(yesterdayCreatedTodayHanded, "created_at", "2026-11-28T05:00:00Z");
+        at(yesterdayCreatedTodayHanded, "completed_at", "2026-11-28T17:00:00Z");
+
+        long pickupLater = order("COMPLETED");
+        jdbc.update("update orders set shipping_provider='PICKUP' where id=?", pickupLater);
+        at(pickupLater, "created_at", "2026-11-27T05:00:00Z");
+        at(pickupLater, "completed_at", "2026-11-29T10:00:00Z");
+
+        long returnedOrder = returned();
+        at(returnedOrder, "created_at", "2026-11-26T05:00:00Z");
+        at(returnedOrder, "completed_at", "2026-11-29T06:00:00Z");
+
+        // Handed over 2026-11-28 23:59:59+07 (16:59:59Z) -> excluded from 29/11.
+        long handedYesterday = order("COMPLETED");
+        at(handedYesterday, "created_at", "2026-11-28T05:00:00Z");
+        at(handedYesterday, "completed_at", "2026-11-28T16:59:59Z");
+
+        // Created today 29/11 but not handed over -> excluded from handover filter.
+        long unhandedToday = order("READY_TO_SHIP");
+        at(unhandedToday, "created_at", "2026-11-29T04:00:00Z");
+
+        String range = "completedFrom=2026-11-29&completedTo=2026-11-29";
+        // group=ALL sorts newest handover first when filtering by handover date.
+        assertThat(listed("?" + range)).containsExactly(pickupLater, returnedOrder, yesterdayCreatedTodayHanded);
+        assertThat(listed("?group=COMPLETED&" + range)).containsExactly(pickupLater, yesterdayCreatedTodayHanded);
+        assertThat(listed("?group=CLOSED&" + range)).containsExactly(returnedOrder);
+        assertThat(listed("?group=PACKING&" + range)).isEmpty();
+
+        var stats = get("/stats?" + range);
+        Map.of("draft", 0, "keeping", 0, "readyToShip", 0, "completed", 2, "cancelled", 0, "returned", 1)
+                .forEach((field, count) -> assertThat(stats.path(field).asInt(-1)).as(field).isEqualTo(count));
+    }
+
+    @Test void rejectsInvalidOrMixedHandoverDateFilters() throws Exception {
+        for (String bad : List.of(
+                "completedFrom=2026-02-30",
+                "completedTo=2026-11-31",
+                "completedFrom=2026-11-29&completedTo=2026-11-28",
+                "createdFrom=2026-11-28&completedFrom=2026-11-29",
+                "createdTo=2026-11-28&completedTo=2026-11-29")) {
+            assertThat(api.send("GET", BASE + "?" + bad, null, false).statusCode()).as(bad).isEqualTo(400);
+            assertThat(api.send("GET", BASE + "/stats?" + bad, null, false).statusCode()).as("/stats?" + bad).isEqualTo(400);
+        }
+    }
 }

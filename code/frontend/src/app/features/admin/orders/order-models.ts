@@ -14,6 +14,7 @@ export interface Page<T> {
   totalPages: number;
 }
 export type OrderGroup = 'ALL' | 'ACTION' | 'KEEPING' | 'PACKING' | 'COMPLETED' | 'CLOSED';
+export type OrderDateField = 'CREATED' | 'COMPLETED';
 export interface OrderFilter {
   group?: OrderGroup;
   q: string;
@@ -21,6 +22,8 @@ export interface OrderFilter {
   customerId?: string;
   createdFrom: string;
   createdTo: string;
+  completedFrom: string;
+  completedTo: string;
   keepWarning: 'ALL' | 'SOON' | 'DUE' | 'OVERDUE';
   page: number;
   size: number;
@@ -304,6 +307,8 @@ export const defaultOrderFilter = (): OrderFilter => ({
   status: 'ALL',
   createdFrom: '',
   createdTo: '',
+  completedFrom: '',
+  completedTo: '',
   keepWarning: 'ALL',
   page: 0,
   size: 20,

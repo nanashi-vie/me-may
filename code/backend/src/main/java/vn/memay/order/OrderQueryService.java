@@ -22,7 +22,9 @@ public class OrderQueryService {
  private static final String CHANNEL=OrderRepository.CHANNEL;
  public Page<OrderSummary> list(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();var w=where(f,now);var args=new ArrayList<>(w.args());
   long count=db.jdbc.queryForObject("select count(*) from orders o"+w.sql(),Long.class,args.toArray());args.add(f.size());args.add((long)f.page()*f.size());
-  var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+group(f).order+" limit ? offset ?",(r,n)->{
+  var g=group(f);boolean byHandover=(f.completedFrom()!=null&&!f.completedFrom().isBlank())||(f.completedTo()!=null&&!f.completedTo().isBlank());
+  String order=g==Group.ALL&&byHandover?Group.COMPLETED.order:g.order;
+  var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+order+" limit ? offset ?",(r,n)->{
    long subtotal=checked(r.getBigDecimal("item_subtotal").toBigIntegerExact(),"subtotal"),paid=checked(r.getBigDecimal("paid_amount").toBigIntegerExact(),"paidAmount");var weight=r.getBigDecimal("book_weight");
    Long shippingFee=r.getObject("shipping_fee",Long.class);
    var total=aggregate(subtotal,r.getLong("discount_amount"),shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
@@ -32,7 +34,7 @@ public class OrderQueryService {
  }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */
  public OrderStats stats(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();where(f,now);
-  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),"ALL",0,1,"ALL"),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
+  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),"ALL",0,1,"ALL"),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
   String sql="with t as(select cast(? as timestamptz) moment,cast(? as date) today) select count(*) filter(where status='KEEPING'),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+" between t.today+1 and t.today+3),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+"=t.today),count(*) filter(where status='KEEPING' and keep_until<=t.moment),count(*) filter(where status='READY_TO_SHIP'),count(*) filter(where status='COMPLETED'),count(*) filter(where status='DRAFT'),count(*) filter(where status='CANCELLED' and not "+RETURNED+"),count(*) filter(where "+RETURNED+") from orders o cross join t"+w.sql();
   return db.jdbc.queryForObject(sql,(r,n)->new OrderStats(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9)),args.toArray());
  }
@@ -57,7 +59,10 @@ public class OrderQueryService {
    sql.append(" and (lower(o.order_code) like ? escape '!' or lower(o.customer_code_snapshot) like ? escape '!' or lower(o.customer_name_snapshot) like ? escape '!' or o.customer_phone_snapshot like ? escape '!' or exists(select 1 from customer c where c.id=o.customer_id and (lower(c.customer_code) like ? escape '!' or lower(c.full_name) like ? escape '!' or c.phone like ? escape '!' or lower(c.zalo_name) like ? escape '!' or lower(c.tiktok_id) like ? escape '!' or lower(c.threads_id) like ? escape '!')))");String handle=q.startsWith("@")?q.substring(1):q;String ht="%"+literal(handle.toLowerCase(Locale.ROOT))+"%";Collections.addAll(args,token,token,token,pt,token,token,pt,ht,ht,ht);
   }
   LocalDate from=date(f.createdFrom(),"createdFrom"),to=date(f.createdTo(),"createdTo");if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("createdFrom","Ngày bắt đầu phải trước ngày kết thúc");
+  LocalDate cFrom=date(f.completedFrom(),"completedFrom"),cTo=date(f.completedTo(),"completedTo");if(cFrom!=null&&cTo!=null&&cFrom.isAfter(cTo))throw AdminApiException.field("completedFrom","Ngày bắt đầu phải trước ngày kết thúc");
+  if((from!=null||to!=null)&&(cFrom!=null||cTo!=null))throw AdminApiException.field("completedFrom","Chỉ lọc theo ngày tạo hoặc ngày bàn giao");
   if(from!=null){sql.append(" and o.created_at>=?");args.add(Timestamp.from(from.atStartOfDay(ZONE).toInstant()));}if(to!=null){sql.append(" and o.created_at<?");args.add(Timestamp.from(to.plusDays(1).atStartOfDay(ZONE).toInstant()));}
+  if(cFrom!=null){sql.append(" and o.completed_at>=?");args.add(Timestamp.from(cFrom.atStartOfDay(ZONE).toInstant()));}if(cTo!=null){sql.append(" and o.completed_at<?");args.add(Timestamp.from(cTo.plusDays(1).atStartOfDay(ZONE).toInstant()));}
   String warning=f.keepWarning()==null||f.keepWarning().isBlank()?"ALL":f.keepWarning();if(!Set.of("ALL","SOON","DUE","OVERDUE").contains(warning))throw new AdminApiException(400,"invalid_request");
   if(!warning.equals("ALL")){sql.append(" and o.status='KEEPING' and o.keep_until").append(warning.equals("OVERDUE")?"<=?":" >?");args.add(Timestamp.from(now));var today=now.atZone(ZONE).toLocalDate();
    if(warning.equals("SOON")){sql.append(" and ").append(END_DATE).append(" between ? and ?");args.add(java.sql.Date.valueOf(today.plusDays(1)));args.add(java.sql.Date.valueOf(today.plusDays(3)));}
