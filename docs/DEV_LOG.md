@@ -5752,3 +5752,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
 - **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — HOME-UTILITY-CENTER-FIX-01 — Căn giữa lại 4 ô tiện ích trên desktop
+
+- **Nguyên nhân**: ở `UI-POLISH-01`, việc bọc selector chung trong `:where(...)` (specificity `0`) khiến rule `.banner-info-boxes { margin: 0 0 2.5rem; }` phía dưới đè mất `margin-inline: auto`, làm khối 4 ô tiện ích bị lệch trái trên desktop.
+- **Thay đổi**: sửa `code/frontend/src/app/features/home/home-page.scss` sang `margin: 0 auto 2.5rem;` và thêm `.hero:not(:has(.carousel)) + .banner-info-boxes { margin-top: 1.5rem; }` (giữ `margin: 0 0 10px` trên mobile `≤ 720px`).
+- **Kiểm tra**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo** (`home-page.scss` 5.754 bytes < 6 kB).
+  - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
+- **Git**: chuẩn bị commit và push lên `dev`.

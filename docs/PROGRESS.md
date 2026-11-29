@@ -8,7 +8,7 @@ Cập nhật 29/11/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 - `UI-POLISH-01` (29/11, đã push `dev`):
   - Danh sách đơn: bỏ chữ `"Theo ngày"` ở dropdown `Hôm nay / Hôm qua` thành `Tạo đơn` / `Bàn giao` (nút bật hiển thị `Hôm nay/Hôm qua · Tạo đơn/Bàn giao ✕`), ô `Lọc theo` giữ `Ngày tạo / Ngày bàn giao`.
-  - Mobile Home `≤ 720px`: sửa specificity `:where(...)` và thứ tự `@media (max-width: 720px)` trong `home-page.scss` để các kệ `.shelf` và khối 4 ô tiện ích nằm trên băng trắng tràn 100% mép-tới-mép, ngăn cách bởi khe xám `10px`.
+  - Mobile Home `≤ 720px` & căn giữa Desktop: sửa specificity `:where(...)` và thứ tự `@media (max-width: 720px)` trong `home-page.scss` để các kệ `.shelf` và khối 4 ô tiện ích nằm trên băng trắng tràn 100% mép-tới-mép trên mobile; giữ `margin: 0 auto 2.5rem` (kèm `margin-top: 1.5rem` khi không có banner) để 4 ô tiện ích luôn căn giữa trên desktop.
   - Nút `♡ Quan tâm` thẻ sách mobile: bỏ grid giữ chỗ ảo để căn giữa thật, không tràn tim trái trên thẻ hẹp; card `≤ 720px` dùng cao `38px`, tim `16px`, chữ `0.74rem` (giữ nguyên nút lớn ở thanh đáy `/sach/:slug`).
   - Sidebar admin: thay 5 icon (`Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`) bằng component `AdminNavIcon` với SVG tối ưu `fill="currentColor"`.
   - Chỉ frontend; `npm test -- --watch=false` đạt `82/82 files, 663/663 tests`, `npm run build` đạt `0 lỗi, 0 cảnh báo`. Chưa kiểm trực quan trình duyệt live. [Thiết kế](product/DESIGN.md#carousel-10-cuốn-trên-trang-chủ--quản-trị-hiển-thị-sách-nổi-bật--07112026) · [Đơn hàng](product/ORDERS.md#41-tab-danh-sách-owner-chốt-2511-sửa-26112026)
