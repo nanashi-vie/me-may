@@ -59,6 +59,15 @@ class BookImportV5PreviewIntegrationTest extends CatalogueTestSupport {
     }
     long count(String table) { return jdbc.queryForObject("select count(*) from "+table,Long.class); }
 
+    @Test void storedTextWithOuterSpacesRoundTripsAsUnchanged() throws Exception {
+        var a=book("Padded");
+        jdbc.update("update book_copy set title=?,author=? where id=?","  Padded Title ","Tác giả  ",Long.parseLong(a.id()));
+        jdbc.update("update listing set description=? where id=?","  Mô tả có khoảng trắng \n",listing(a));
+        var doc=preview(export());
+        assertThat(doc.path("issues").size()).as(doc.toString()).isZero();
+        assertThat(kinds(doc)).containsExactly("UNCHANGED");
+    }
+
     @Test void exportThenImportUnchangedIsAllUnchanged() throws Exception {
         var a=ready();long la=listing(a);
         jdbc.update("insert into book_storage_box(number) values(7) on conflict do nothing");

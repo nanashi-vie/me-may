@@ -66,14 +66,14 @@ public class BookImportV5Snapshot {
         c.put("ngon_ngu",text(r.getString("language")));c.put("the_loai",text(r.getString("category")));
         c.put("kieu_bia",text(r.getString("binding")));c.put("trinh_do_doc",text(r.getString("reading_level")));
         c.put("link_video",text(r.getString("reading_video_url")));
-        c.put("mo_ta_sach",text(r.getString("description")).replace("\r\n","\n").replace('\r','\n'));
+        c.put("mo_ta_sach",text(r.getString("description")));
         c.put("trong_luong_g",number(r,"weight_g"));c.put("don_gia_kg",number(r,"unit_price_per_kg_vnd"));
         c.put("gia_tu",number(r,"price_min_vnd"));c.put("gia_den",number(r,"price_max_vnd"));
         c.put("ton_kho",number(r,"stock"));c.put("tinh_trang",text(r.getString("condition_grade")));
-        c.put("ghi_chu_noi_bo",text(r.getString("condition_note")).replace("\r\n","\n").replace('\r','\n'));c.put("thung",number(r,"storage_box_number"));
+        c.put("ghi_chu_noi_bo",text(r.getString("condition_note")));c.put("thung",number(r,"storage_box_number"));
         return c;
     }
-    private static String text(String value) { return value==null?"":value; }
+    private static String text(String value) { return value==null?"":value.replace("\r\n","\n").replace('\r','\n').trim(); }
     private static String number(ResultSet r,String column) throws SQLException {
         long value=r.getLong(column);return r.wasNull()?"":Long.toString(value);
     }

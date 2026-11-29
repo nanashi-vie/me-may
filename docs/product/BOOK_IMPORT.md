@@ -280,7 +280,7 @@ fingerprint, biên nhận, gate (10 lần/10 phút), CSRF và no-store giữ nh�
 no-store`, tên `me-may-sach-yyyyMMdd-HHmm.xlsx` giờ Asia/Ho_Chi_Minh. Xuất mọi sách chưa vào
 Thùng rác, Ẩn lẫn Công khai, một sheet `Sach`. Mọi ô là text; ba cột đầu (`ma_sach`,
 `phien_ban`, `trang_thai`) nền xám; dropdown cho the_loai, kieu_bia, trinh_do_doc, tinh_trang.
-Giá trị enum ghi nhãn tiếng Việt đang active; không còn nhãn thì ghi mã thô để nhập lại khớp.
+Giá trị enum ghi nhãn đang active (thể loại, kiểu bìa là nhãn tiếng Anh như "Picture book", "Paperback"; trình độ, tình trạng theo nhãn hiện hành); không còn nhãn thì ghi mã thô để nhập lại khớp.
 
 **Phân loại dòng.** So sánh trên giá trị đã chuẩn hóa (trim, CRLF→LF, nhãn/mã→mã, tuổi và bộ
 sưu tập theo thứ tự cố định, đặc điểm giữ thứ tự, trống = null, bỏ đuôi `.0` ở ô số):
@@ -323,3 +323,19 @@ không có thay đổi"). `fingerprint` null khi còn lỗi.
 V1–V4 giữ 2 MiB và 500/100 dòng cũ. Đo trên 700 sách tổng hợp (không phải bản sao dữ liệu
 thật): file xuất 125 KB, nên biên 10 MiB và 2000 dòng dư rộng. Số đo thời gian ở
 [bằng chứng](../verification/BOOK_IMPORT_VERIFICATION.md#v5--xuất-và-nhập-lại-29112026).
+
+**Lưu ý vận hành.** Sau khi nhập làm đổi `trong_luong_g` hoặc `don_gia_kg` (giá tính lại), version
+và giá trong DB đã khác file cũ, nên nhập lại đúng file đó báo xung đột ở dòng ấy: xuất lại trước
+khi sửa tiếp. Sách Ẩn hoặc legacy có giá trị đang lưu không hợp lệ (ví dụ thiếu trọng lượng) bị
+từ chối khi một ô khác trên dòng đó đổi, giống bấm Lưu trong editor.
+
+**Hướng đã cân nhắc (owner chọn A, 29/11/2026).** A: một định dạng V5 dùng chung xuất/nhập, có mã
+thì sửa, không mã thì tạo (chọn: đúng ý "y chang", một nút). B: chức năng cập nhật hàng loạt riêng
+(không chọn: hai định dạng, hai nút, dễ nhầm). C: chỉ các cột hay sửa (không chọn: trái yêu cầu
+"tất cả các cột"). Ngoài phạm vi: ảnh, xuất bản/ẩn/xóa qua file, đơn/khách/keep, CSV và xuất theo
+bộ lọc, sửa ô trên web. Quyết định của Claude (chủ có thể đổi): tên trùng ở dòng Sửa chỉ cảnh báo;
+tính lại giá như V4.
+
+**Nghiệm thu còn mở (release gate).** (1) Xuất và nhập lại trên bản sao 687 sách thật: 0 dòng Sửa,
+0 lỗi, kèm số sách có giá trị legacy/inactive. (2) Mở file trong Excel thật, lưu, nhập lại: 0 dòng
+Sửa. Chưa thử trên dữ liệu bán thật online; không tự deploy/migrate.

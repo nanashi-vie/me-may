@@ -5786,3 +5786,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Phát hiện**: ghi chú nội bộ có `\r\n` bị báo đổi giả; đã sửa trong snapshot.
 - **Tiếp theo**: controller browser QA; review cuối; xóa spec/plan và gỡ link README; owner duyệt rồi push `dev`. Chưa push; thay đổi local trên `claude/book-excel-roundtrip`.
 
+
+### 2026-11-29 — BOOK-EXCEL-ROUNDTRIP-01 — Sửa theo review cuối toàn branch
+
+- **Phạm vi**: sửa các phát hiện review cuối; branch `claude/book-excel-roundtrip`, chưa push.
+- **Thay đổi**: `BookImportV5Snapshot` trim mọi ô text (CRLF→LF rồi trim) khớp reader, tránh dòng Sửa giả với text lưu có khoảng trắng đầu/cuối; `book-import.ts` `noChange` cần `totalIssues()===0`; sửa chữ HuongDan (nút ở trang Quản lý sách) và thêm lưu ý xuất lại sau khi giá tính lại; BOOK_IMPORT nhận thêm hướng A/B/C, lưu ý vận hành, nghiệm thu còn mở, nhãn enum tiếng Anh; sửa câu "vô hại" ở VERIFICATION; xóa spec và plan, gỡ link ở README; cập nhật PROGRESS.
+- **Kiểm tra**: test mới `storedTextWithOuterSpacesRoundTripsAsUnchanged` đỏ trước sửa, xanh sau; spec frontend mới đỏ trước sửa, xanh sau. `test-backend.sh -Dtest='BookImport*Test' test` → 106 đạt, BUILD SUCCESS. `npm test -- --watch=false` (code/frontend) → 673/673; `npm run build` → đạt, 0 cảnh báo.
+- **Browser QA (controller, `me_may_dev` local)**: xuất đạt; nhập lại 13 sách 0 thay đổi; một ô sửa hiện đúng bảng cũ → mới; chưa bấm Xác nhận trên DB dev.
+- **Chưa chạy**: bản sao 687 sách thật; Excel thật mở-lưu-nhập lại.
+- **Tiếp theo**: hai nghiệm thu trên, rồi owner duyệt và push `dev`.

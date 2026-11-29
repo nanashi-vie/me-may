@@ -331,7 +331,9 @@ hoặc inactive; chỉ chạy trên máy dev.
 
 Phát hiện khi đo: ghi chú nội bộ chứa `\r\n` bị coi là thay đổi vì snapshot chỉ chuẩn hóa mô
 tả. Đã sửa (`ghi_chu_noi_bo` cũng CRLF→LF); test scale giữ làm hồi quy. Văn bản lưu có khoảng
-trắng đầu/cuối (editor không tạo ra) sẽ hiện là dòng Sửa một lần khi nhập lại; vô hại.
+trắng đầu/cuối cũng gây dòng Sửa giả (không thấy bằng mắt; với sách Công khai hoặc legacy còn kích
+hoạt validation cột không đụng tới và có thể chặn cả file). Review cuối phát hiện; đã sửa: snapshot
+trim mọi ô text như reader, test hồi quy `storedTextWithOuterSpacesRoundTripsAsUnchanged`.
 
 **Excel round trip: chưa chạy được.** Mở file xuất trong Microsoft Excel bằng osascript một
 lần thì lệnh bị AppleEvent timeout (-1712), không lưu được file, nên chưa có kết quả mở-lưu-

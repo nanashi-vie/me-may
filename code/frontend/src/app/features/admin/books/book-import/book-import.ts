@@ -24,7 +24,7 @@ export class BookImport {
   readonly counts=computed(()=>{const items=this.items()??[];const n=(k:V5Item['kind'])=>items.filter(i=>i.kind===k).length;return {created:n('NEW'),updated:n('UPDATE'),same:n('UNCHANGED')};});
   readonly updates=computed(()=>(this.items()??[]).filter(i=>i.kind==='UPDATE'));
   readonly warned=computed(()=>(this.items()??[]).filter(i=>i.warnings.length));
-  readonly noChange=computed(()=>this.items()!==null&&!this.counts().created&&!this.counts().updated);
+  readonly noChange=computed(()=>this.items()!==null&&this.totalIssues()===0&&!this.counts().created&&!this.counts().updated);
   readonly columnLabels:Record<string,string>={ten_sach:'Tên sách',isbn:'ISBN',nha_xuat_ban:'NXB',tac_gia:'Tác giả',ngon_ngu:'Ngôn ngữ',the_loai:'Thể loại',kieu_bia:'Kiểu bìa',dac_diem:'Đặc điểm',do_tuoi:'Độ tuổi',trinh_do_doc:'Trình độ đọc',link_video:'Link video',bo_suu_tap:'Bộ sưu tập',mo_ta_sach:'Mô tả',trong_luong_g:'Trọng lượng (g)',don_gia_kg:'Đơn giá/kg',gia_tu:'Giá từ',gia_den:'Giá đến',ton_kho:'Tồn kho',tinh_trang:'Tình trạng',ghi_chu_noi_bo:'Ghi chú nội bộ',thung:'Thùng'};
   label(column:string){return this.columnLabels[column]??column;}
   receiptGroup(books:ImportedBook[],action:'UPDATE'|'CREATE'){return books.filter(b=>b.action===action);}

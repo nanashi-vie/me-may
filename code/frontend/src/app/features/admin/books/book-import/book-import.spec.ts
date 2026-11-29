@@ -157,6 +157,11 @@ describe('BookImport file and session boundaries',()=>{
       const {root,c}=show([item({kind:'UNCHANGED',changes:[]})]);
       expect(c.canConfirm()).toBe(false);expect(root.textContent).toContain('File không có thay đổi');
     });
+    it('does not claim "no changes" while issues remain',()=>{
+      const {f,c,root}=show([item({kind:'UNCHANGED',changes:[]})]);
+      c.totalIssues.set(1);f.detectChanges();
+      expect(c.noChange()).toBe(false);expect(root.textContent).not.toContain('File không có thay đổi');
+    });
     it('splits the V5 receipt into updated and created books',()=>{
       const {f,c,root}=show(items);
       c.receipt.set({...receipt,books:[{groupKey:'U2',id:'7',bookCode:'MM-000007',title:'Sách A',action:'UPDATE'},{groupKey:'R5',id:'8',bookCode:'MM-000008',title:'Sách mới',action:'CREATE'}]});f.detectChanges();
