@@ -35,7 +35,10 @@ public final class BookImportDtos {
     public record PlannedCreate(ImportGroup group,BookEntryInput.Options options) {}
     /** Maps are keyed by source row number. */
     public record V5Result(List<V5Item> items,List<ImportIssue> issues,Map<Integer,PlannedWrite> writes,Map<Integer,PlannedCreate> creates) {}
-    public record ImportedBook(String groupKey,String id,String bookCode,String title,boolean purged) {}
+    /** action: CREATE or UPDATE (V5 files update existing books). */
+    public record ImportedBook(String groupKey,String id,String bookCode,String title,boolean purged,String action) {
+        public ImportedBook(String groupKey,String id,String bookCode,String title,boolean purged) {this(groupKey,id,bookCode,title,purged,"CREATE");}
+    }
     public record ImportReceipt(UUID id,String fingerprint,Instant createdAt,List<ImportedBook> books) {}
     public record ImportPreview(ImportDocument document,ImportReceipt receipt) {}
     public record ResolvedImport(List<ImportGroup> groups) {}

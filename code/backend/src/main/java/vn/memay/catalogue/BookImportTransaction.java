@@ -13,8 +13,49 @@ public class BookImportTransaction {
     private final BookImportStore store;
     private final BookCommandService commands;
     private final BookAccess access;
-    public BookImportTransaction(JdbcTemplate jdbc,BookImportStore store,BookCommandService commands,BookAccess access) {
-        this.jdbc=jdbc;this.store=store;this.commands=commands;this.access=access;
+    private final BookImportV5Plan v5Plan;
+    public BookImportTransaction(JdbcTemplate jdbc,BookImportStore store,BookCommandService commands,BookAccess access,BookImportV5Plan v5Plan) {
+        this.jdbc=jdbc;this.store=store;this.commands=commands;this.access=access;this.v5Plan=v5Plan;
+    }
+    /** V5: creates NEW rows then updates existing books, all in one transaction; any issue or editor rejection rolls back everything. */
+    @Transactional
+    public CommitResult commitV5(AdminUser actor,ImportDocument document) {
+        access.requireOwner(actor);
+        if(!document.valid() || document.fingerprint()==null)throw invalid(document.issues(),document.totalIssues());
+        UUID id=UUID.randomUUID();
+        var inserted=jdbc.queryForList("insert into book_import_batch(id,fingerprint,schema_version,owner_id) values(?,?,?,?) on conflict(fingerprint) do nothing returning id",
+                id,document.fingerprint(),5,actor.getId());
+        if(inserted.isEmpty())return new CommitResult(store.find(document.fingerprint()).orElseThrow(),false);
+        jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
+        var plan=v5Plan.build(document,true);
+        if(!plan.issues().isEmpty())throw invalid(plan.issues(),plan.issues().size());
+        int current=0;
+        try {
+            for(var e:new TreeMap<>(plan.creates()).entrySet()) {
+                current=e.getKey();var c=e.getValue().group();
+                var book=commands.createImported(actor,c.write(),id,5,c.unitPricePerKgVnd(),e.getValue().options());
+                item(id,"R"+current,book,"CREATE");
+            }
+            var updates=new ArrayList<>(plan.writes().entrySet());
+            updates.sort(Comparator.comparingLong(e->e.getValue().id()));
+            for(var e:updates) {
+                current=e.getKey();
+                item(id,"U"+current,commands.updateImported(actor,e.getValue(),id),"UPDATE");
+            }
+        } catch(vn.memay.common.AdminApiException e) {
+            throw invalid(List.of(toIssue(current,e)),1);
+        }
+        return new CommitResult(store.find(document.fingerprint()).orElseThrow(),true);
+    }
+    private void item(UUID batch,String key,BookDtos.BookDetail book,String action) {
+        jdbc.update("insert into book_import_item(batch_id,group_key,book_id,book_code,title,action) values(?,?,?,?,?,?)",batch,key,Long.parseLong(book.id()),book.bookCode(),book.title(),action);
+    }
+    private static ImportIssue toIssue(int row,vn.memay.common.AdminApiException e) {
+        if(e.status==409)return new ImportIssue(null,row,"phien_ban","conflict","Cuốn này đã thay đổi sau lúc xuất (sửa trên web hoặc có đơn). Xóa dòng này hoặc xuất lại.");
+        var field=e.fieldErrors.entrySet().stream().findFirst();
+        String column=field.map(f->BookImportV5Plan.COLUMNS.getOrDefault(f.getKey(),f.getKey())).orElse("file");
+        String message=field.flatMap(f->f.getValue().stream().findFirst()).orElse("Không lưu được dòng này.");
+        return new ImportIssue(null,row,column,"invalid",message);
     }
     @Transactional
     public CommitResult commit(AdminUser actor,ImportDocument document) {

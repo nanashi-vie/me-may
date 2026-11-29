@@ -18,7 +18,7 @@ import vn.memay.taxonomy.TaxonomyService;
 public class BookImportV5Plan {
     static final String CONFLICT="Cuốn này đã thay đổi sau lúc xuất (sửa trên web hoặc có đơn). Xóa dòng này hoặc xuất lại.";
     static final String TITLE_WARNING="Tên sách trùng với một cuốn khác trong danh mục.";
-    private static final Map<String,String> COLUMNS=new HashMap<>(BookImportSchema.FIELDS);
+    static final Map<String,String> COLUMNS=new HashMap<>(BookImportSchema.FIELDS);
     static {
         COLUMNS.put("conditionNote","ghi_chu_noi_bo");COLUMNS.put("variants","ton_kho");COLUMNS.put("stock","ton_kho");
         COLUMNS.put("featureCodes","dac_diem");COLUMNS.put("storageBoxNumber","thung");

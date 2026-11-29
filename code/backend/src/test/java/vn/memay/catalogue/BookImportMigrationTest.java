@@ -22,6 +22,7 @@ class BookImportMigrationTest {
             assertThat(after).isEqualTo(before);
             assertThat(jdbc.queryForObject("select count(*) from book_import_batch",Long.class)).isZero();
             assertThat(jdbc.queryForObject("select count(*) from book_import_item",Long.class)).isZero();
+            assertThat(jdbc.queryForObject("select column_default from information_schema.columns where table_schema=? and table_name='book_import_item' and column_name='action'",String.class,schema)).contains("CREATE");
         } finally {PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
     }
 }
