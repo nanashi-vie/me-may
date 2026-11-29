@@ -350,7 +350,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 - **Trang chủ (`/`) & Kệ carousel (`app-book-carousel`)**:
   - Tất cả các kệ sách (`Sách mới đăng`, `Board books cho bé nhỏ`, `Picture books`, tối đa 2 `Bộ sưu tập` đang bật, và khối `Flash Sale`) hiển thị tối đa **10 cuốn** trên một thanh trượt ngang (`scroll-snap-type: x mandatory`).
-  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn 100% mép-tới-mép (`width: 100%`, không bo góc, ngăn cách bởi khe xám `#F4F3EF` `10px`) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ).
+  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn 100% mép-tới-mép (`width: 100%`, không bo góc, ngăn cách bằng đường kẻ `--line`) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ). Từ 29/11 (owner chọn phương án 3) nền Home dưới banner là trắng `--surface` (tối giữ `--page`); kệ desktop bỏ thẻ trắng, bo góc và bóng, các kệ ngăn bằng đường kẻ `--line`, kệ cuối không kẻ.
   - Nút mũi tên tròn hai bên (`‹` / `›`): mỗi lần bấm trượt đúng **1 cuốn sách** (`1 card width + gap`); tự động làm mờ và khóa (`disabled`) nút trái khi ở đầu dãy hoặc nút phải khi ở cuối dãy; ẩn nút nếu kệ có từ 5 cuốn trở xuống.
 - **Quản trị `/admin/sach-noi-bat` ("Hiển thị sách nổi bật")**:
   - Nằm trong nhóm menu **Quản lý sách**, chỉ dành cho quyền `OWNER`.

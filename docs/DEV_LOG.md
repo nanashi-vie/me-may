@@ -5795,3 +5795,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Browser QA (controller, `me_may_dev` local)**: xuất đạt; nhập lại 13 sách 0 thay đổi; một ô sửa hiện đúng bảng cũ → mới; chưa bấm Xác nhận trên DB dev.
 - **Chưa chạy**: bản sao 687 sách thật; Excel thật mở-lưu-nhập lại.
 - **Tiếp theo**: hai nghiệm thu trên, rồi owner duyệt và push `dev`.
+
+### 2026-11-29 — HOME-WHITE-BG-01 — Nền trắng trang chủ (phương án 3)
+
+- **Phạm vi**: so 3 bố cục trang chủ (1: banner trong khung 1200px; 2: kệ là dải trắng tràn ngang; 3: toàn bộ nền trắng). Đã dựng cả 3 trên server local để owner quay màn hình duyệt; user chọn phương án 3.
+- **File**: `code/frontend/src/app/features/home/home-page.scss` (nền `:host` mặc định `--surface`; `.shelf` bỏ nền/bo góc/bóng, thêm `border-bottom: 1px solid var(--line)`, kệ cuối không kẻ), `docs/product/DESIGN.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: Playwright local `127.0.0.1:4210`: desktop 1440px nền trắng, đường kẻ ở 2 kệ đầu, kệ cuối 0px; mobile 390px không tràn ngang; chế độ tối nền `--page`, đường kẻ tối. `npm test -- --watch=false` (code/frontend) → 82 file, 673/673 đạt; `npm run build` → đạt, không cảnh báo.
+- **Ghi chú môi trường**: banner local 404 vì cấu hình chạy backend thiếu `MEMAY_IMAGE_LOCAL_ENABLED=true`; đã thêm cờ vào `.claude/launch.json` (Git bỏ qua). Ảnh chụp so sánh ở `.local/layout-preview/` (Git bỏ qua).
+- **Chưa chạy**: kiểm trên môi trường online. Banner thật của owner chưa có trong kho local.
+- **Tiếp theo**: owner xem trên `dev`/online sau deploy frontend.
