@@ -24,8 +24,7 @@ import { WishlistStore } from './wishlist-store';
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" />
     </svg>
     <span class="heart-label" aria-hidden="true">
-      <span [class.visible]="!store.has(bookCode())">Quan tâm</span>
-      <span [class.visible]="store.has(bookCode())">Đã quan tâm</span>
+      <span class="visible">{{ store.has(bookCode()) ? 'Đã quan tâm' : 'Quan tâm' }}</span>
     </span>
   </button>`,
   styles: `
@@ -33,17 +32,20 @@ import { WishlistStore } from './wishlist-store';
       display: flex;
     }
     .heart {
-      min-height: 44px;
+      min-height: var(--heart-height, 44px);
       margin-top: var(--heart-gap, 0.6rem);
       width: var(--heart-width, 100%);
-      font-size: 0.78rem;
+      max-width: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
+      font-size: var(--heart-font, 0.78rem);
       line-height: 1.25;
-      padding: 0.45rem 0.5rem;
+      padding: var(--heart-pad, 0.45rem 0.5rem);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 0.35rem;
+      gap: var(--heart-icon-gap, 0.35rem);
       white-space: nowrap;
     }
     .heart[aria-pressed='true'] {
@@ -51,14 +53,12 @@ import { WishlistStore } from './wishlist-store';
       border-color: var(--red);
     }
     .heart-icon {
-      width: 20px;
-      height: 20px;
+      width: var(--heart-icon-size, 20px);
+      height: var(--heart-icon-size, 20px);
       flex-shrink: 0;
       transform-origin: center;
     }
-    .heart-label { display: grid; }
-    .heart-label > span { grid-area: 1 / 1; visibility: hidden; }
-    .heart-label > .visible { visibility: visible; }
+    .heart-label { display: inline-flex; align-items: center; min-width: 0; }
     .wiggle { animation: wishlist-wiggle 0.5s ease-in-out; }
     @keyframes wishlist-wiggle {
       0%, 100% { transform: rotate(0deg); }

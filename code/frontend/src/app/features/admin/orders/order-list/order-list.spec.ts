@@ -396,7 +396,7 @@ describe('OrderList', () => {
     presets()[0].dispatchEvent(new MouseEvent('mouseenter'));
     t.f.detectChanges();
     let items = Array.from(presets()[0].querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
-    expect(items.map((b) => t.text(b))).toEqual(['Theo ngày tạo', 'Theo ngày bàn giao']);
+    expect(items.map((b) => t.text(b))).toEqual(['Tạo đơn', 'Bàn giao']);
     triggers()[0].click();
     t.f.detectChanges();
     expect(presets()[0].querySelector('[role="menu"]')).toBeTruthy();
@@ -440,7 +440,7 @@ describe('OrderList', () => {
     await t.go({ createdFrom: yesterday, createdTo: yesterday });
     expect(triggers().map((b) => [t.text(b), b.getAttribute('aria-pressed')])).toEqual([
       ['Hôm nay▾', 'false'],
-      ['Hôm qua · Tạo', 'true'],
+      ['Hôm qua · Tạo đơn', 'true'],
     ]);
 
     // Clicking × clears without reopening the dropdown.

@@ -5710,3 +5710,22 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - Frontend (từ `code/frontend`): `npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan hover/dropdown/bảng trên trình duyệt live.
 - **Lưu ý triển khai & Git**: deploy backend trước frontend (API mới tương thích ngược tham số cũ). Chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — UI-POLISH-01 — Nhãn Tạo đơn/Bàn giao, kệ Home mobile tràn full, sửa tràn icon tim và icon sidebar admin
+
+- **Yêu cầu owner (qua `/grill-me`, Q1–Q3 đã duyệt + bổ sung icon sidebar)**:
+  1. Đổi nhãn dropdown/pill `Hôm nay / Hôm qua` từ `Theo ngày tạo` / `Theo ngày bàn giao` thành `Tạo đơn` / `Bàn giao` (giữ `Ngày tạo` / `Ngày bàn giao` ở ô `Lọc theo` trong `Bộ lọc`).
+  2. Mobile Home (`≤ 720px`): các kệ `.shelf` và khối 4 ô tiện ích 2×2 tràn full màn hình 100% trên băng trắng ngăn cách bằng khe xám `#f4f3ef` `10px`, giữ `Xem tất cả →` ở tiêu đề kệ.
+  3. Sửa icon trái tim nút `♡ Quan tâm` bị tràn viền trái trên thẻ sách mobile: bỏ CSS Grid giữ chỗ ảo của `"Đã quan tâm"` để căn giữa thật; trên thẻ sách `≤ 720px` thu gọn chiều cao `38px`, icon `16px`, chữ `0.74rem` (thanh đáy `/sach/:slug` giữ nguyên nút lớn).
+  4. Đổi 3 icon sidebar admin (`Tổng quan`, `Quản lý sách`, `Đơn hàng`) sang SVG owner gửi, tối ưu sạch wrapper/mảnh vụn thừa và dùng `fill="currentColor"` qua component `AdminNavIcon`.
+- **File thay đổi (chỉ frontend & tài liệu)**:
+  - `order-day-preset.{ts,html,scss}`, `order-list.spec.ts`.
+  - `home-page.scss` (đưa `:host > :where(...)` và chuyển `@media (max-width: 720px)` xuống cuối file).
+  - `wishlist-button.ts`, `wishlist-button.spec.ts`, `book-card.scss`.
+  - `admin-nav-icon.ts` (mới), `admin-layout.{ts,html,spec.ts}`.
+  - Tài liệu: `docs/product/ORDERS.md` (`394` dòng), `docs/product/DESIGN.md` (`395` dòng), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo** (không cảnh báo `anyComponentStyle`).
+  - Chưa chạy: kiểm tra trực quan live trên thiết bị mobile thật và desktop admin.
+- **Git**: chuẩn bị commit và push lên `dev`.

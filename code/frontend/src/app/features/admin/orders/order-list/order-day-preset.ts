@@ -18,8 +18,8 @@ interface DateOption {
 }
 
 const DATE_OPTIONS: readonly DateOption[] = [
-  { field: 'CREATED', label: 'Theo ngày tạo' },
-  { field: 'COMPLETED', label: 'Theo ngày bàn giao' },
+  { field: 'CREATED', label: 'Tạo đơn' },
+  { field: 'COMPLETED', label: 'Bàn giao' },
 ];
 
 /** Quick-day pill that opens its Created/Handover menu on hover, click, or keyboard. */

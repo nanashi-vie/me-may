@@ -24,12 +24,7 @@
         class="nav-item"
       >
         <span class="nav-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="9"></rect>
-            <rect x="14" y="3" width="7" height="5"></rect>
-            <rect x="14" y="12" width="7" height="9"></rect>
-            <rect x="3" y="16" width="7" height="5"></rect>
-          </svg>
+          <app-admin-nav-icon name="overview" />
         </span>
         <span class="nav-text">Tổng quan</span>
       </a>
@@ -43,10 +38,7 @@
           aria-controls="book-management-submenu"
         >
           <span class="nav-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-            </svg>
+            <app-admin-nav-icon name="books" />
           </span>
           <span class="nav-text">Quản lý sách</span>
           <span class="nav-chevron" [class.open]="bookMenuOpen()" aria-hidden="true">
@@ -102,7 +94,7 @@
       <a routerLink="/admin/customers" routerLinkActive="active" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><span class="nav-text">Khách hàng</span></a>
 
       @if (auth.user()?.role === 'OWNER') {
-        <a routerLink="/admin/orders" routerLinkActive="active" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 17.5v-11"></path></svg></span><span class="nav-text">Đơn hàng</span></a>
+        <a routerLink="/admin/orders" routerLinkActive="active" class="nav-item"><span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="orders" /></span><span class="nav-text">Đơn hàng</span></a>
         <div class="nav-group" routerLinkActive="group-active">
           <button type="button" class="nav-item nav-group-btn"
             (click)="employeeMenuOpen.set(!employeeMenuOpen())"

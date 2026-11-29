@@ -59,6 +59,15 @@ describe('AdminLayout', () => {
         i.textContent?.includes(label),
       )?.querySelector('.nav-icon svg');
     for (const label of ['Khách hàng', 'Đơn hàng', 'Nhân viên']) expect(withIcon(label), label).toBeTruthy();
+    for (const [label, viewBox] of [
+      ['Tổng quan', '0 0 462.8 462.8'],
+      ['Quản lý sách', '0 0 512 512'],
+      ['Đơn hàng', '0 0 32 32'],
+    ] as const) {
+      const icon = withIcon(label);
+      expect(icon?.getAttribute('viewBox'), label).toBe(viewBox);
+      expect(icon?.getAttribute('fill'), label).toBe('currentColor');
+    }
     expect(fixture.nativeElement.querySelectorAll('.sidebar-divider').length).toBe(2);
 
     const chevron = fixture.nativeElement.querySelector('.nav-chevron svg');

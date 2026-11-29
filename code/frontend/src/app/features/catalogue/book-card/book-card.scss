@@ -127,6 +127,13 @@ app-wishlist-button {
     border-radius: 8px;
     padding: 8px;
   }
+  app-wishlist-button {
+    --heart-height: 38px;
+    --heart-font: 0.74rem;
+    --heart-pad: 0.35rem 0.375rem;
+    --heart-icon-gap: 0.28rem;
+    --heart-icon-size: 16px;
+  }
 }
 @media (max-width: 480px) {
   .book-card {
