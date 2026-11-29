@@ -31,6 +31,9 @@ public class BookImportV5Reader {
                 else version=Long.parseLong(rawVersion);
             }
             if(code==null && !rawVersion.isEmpty())issue(issues,row,"phien_ban","invalid","Dòng sách mới (không có mã) phải để trống phien_ban.");
+            String isbn=clean(row,"isbn");
+            if(row.numericColumns().contains("isbn") && !isbn.isEmpty() && isbn.length()!=10 && isbn.length()!=13)
+                issue(issues,row,"isbn","numeric_cell","ISBN đang ở dạng số nên mất số 0 đầu. Định dạng ô là Text rồi nhập lại.");
             var cells=new LinkedHashMap<String,String>();
             for(String column:BookImportSchema.V5_EDITABLE)cells.put(column,canonical(column,clean(row,column),maps));
             var v5=new V5Row(row.sheet(),row.row(),code,version,cells);out.add(v5);

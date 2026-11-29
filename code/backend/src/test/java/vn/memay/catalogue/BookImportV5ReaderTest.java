@@ -33,13 +33,13 @@ class BookImportV5ReaderTest {
 
     @Test void normalizesExcelRoundTripArtifacts() {
         var values=new HashMap<String,String>();
-        values.put("don_gia_kg","80000.0");values.put("isbn","123456789.0");values.put("mo_ta_sach","a\r\nb");
+        values.put("don_gia_kg","80000.0");values.put("isbn","1234567890.0");values.put("mo_ta_sach","a\r\nb");
         values.put("the_loai"," Picture Book ");values.put("do_tuoi","4-6; 0–3");values.put("tinh_trang","độ mới cao");
         values.put("dac_diem"," Âm thanh ; Pop-up ");values.put("bo_suu_tap","Sách hay;moi-ve");values.put("trinh_do_doc","Movers · A1");
         var read=reader.read(List.of(row(2,values,"isbn")),options());
         assertThat(read.issues()).isEmpty();
         var cells=read.rows().getFirst().cells();
-        assertThat(cells).containsEntry("don_gia_kg","80000").containsEntry("isbn","123456789").containsEntry("mo_ta_sach","a\nb")
+        assertThat(cells).containsEntry("don_gia_kg","80000").containsEntry("isbn","1234567890").containsEntry("mo_ta_sach","a\nb")
                 .containsEntry("the_loai","PICTURE_BOOK").containsEntry("do_tuoi","AGE_0_3;AGE_4_6").containsEntry("tinh_trang","HIGH_FRESHNESS")
                 .containsEntry("dac_diem","SOUND;POP_UP").containsEntry("bo_suu_tap","moi-ve;sach-hay").containsEntry("trinh_do_doc","A1");
         assertThat(cells.keySet()).containsExactlyElementsOf(BookImportSchema.V5_EDITABLE);
@@ -67,5 +67,14 @@ class BookImportV5ReaderTest {
         byte[] bytes=("﻿"+header+"\r\n"+line).getBytes(StandardCharsets.UTF_8);
         assertThatThrownBy(()->parser.parse("a.csv",bytes)).isInstanceOfSatisfying(BookImportException.class,e->assertThat(e.status).isEqualTo(413));
         assertThatThrownBy(()->parser.parse("a.csv",new byte[BookImportSchema.MAX_UPLOAD_BYTES+1])).isInstanceOf(BookImportException.class);
+    }
+    @Test void numericIsbnLosingLeadingZerosIsFlagged() {
+        var bad=reader.read(List.of(row(2,Map.of("isbn","439023521"),"isbn")),options());
+        assertThat(bad.issues()).extracting(ImportIssue::column,ImportIssue::code).containsExactly(tuple("isbn","numeric_cell"));
+        var ok=reader.read(List.of(row(2,Map.of("isbn","9780439023528"),"isbn")),options());
+        assertThat(ok.issues()).isEmpty();assertThat(ok.rows().getFirst().cells()).containsEntry("isbn","9780439023528");
+        var text=reader.read(List.of(row(2,Map.of("isbn","0439023521"))),options());
+        assertThat(text.issues()).isEmpty();assertThat(text.rows().getFirst().cells()).containsEntry("isbn","0439023521");
+        assertThat(reader.read(List.of(row(2,Map.of("ma_sach","123"),"ma_sach")),options()).issues()).extracting(ImportIssue::code).contains("invalid");
     }
 }
