@@ -1,11 +1,12 @@
 import {AuthService} from '../../../../core/auth/auth.service';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { vi } from 'vitest';
 import { BookList } from './book-list';
 import { BookApi } from '../book-api';
+import { BookImportApi } from '../book-import-api';
 describe('BookList', () => {
   it('jumps directly using applied admin filters and locks pagination during loading/mutation', () => {
     const { f, root, open, textClick, navigate } = setupFilters(new Map([['q', 'cat'], ['publication', 'ARCHIVED']]));
@@ -408,5 +409,44 @@ describe('BookList', () => {
     expect(navigate).not.toHaveBeenCalled();
     row.click();
     expect(navigate).toHaveBeenCalledWith(['/admin/sach','7'],expect.objectContaining({queryParamsHandling:'preserve'}));
+  });
+  describe('Excel export', () => {
+    function setup(role: string, exportAll = vi.fn()) {
+      TestBed.configureTestingModule({providers: [provideRouter([]),
+        {provide: AuthService, useValue: {user: () => ({role}), epoch: () => 0}},
+        {provide: ActivatedRoute, useValue: {queryParamMap: of(new Map())}},
+        {provide: BookImportApi, useValue: {exportAll}},
+        {provide: BookApi, useValue: {storageBoxes: () => of([]), list: () => of({items: [], page: 0, size: 20, totalElements: 0, totalPages: 1})}}]});
+      const f = TestBed.createComponent(BookList); f.detectChanges();
+      const button = () => Array.from((f.nativeElement as HTMLElement).querySelectorAll('button, a'))
+        .find(n => n.textContent?.trim() === 'Xuất Excel') as HTMLElement | undefined;
+      return {f, button};
+    }
+    it('shows the export button to OWNER only', () => {
+      expect(setup('OWNER').button()).toBeDefined();
+      TestBed.resetTestingModule();
+      expect(setup('STAFF').button()).toBeUndefined();
+    });
+    it.each([
+      ['attachment; filename="me-may-sach-20261129-1030.xlsx"', 'me-may-sach-20261129-1030.xlsx'],
+      [null, 'me-may-sach.xlsx'],
+    ])('downloads using Content-Disposition %s', (header, name) => {
+      const exportAll = vi.fn(() => of(new HttpResponse({body: new Blob(['x']),
+        headers: new HttpHeaders(header ? {'Content-Disposition': header} : {})})));
+      const {f, button} = setup('OWNER', exportAll);
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        expect(this.download).toBe(name);
+      });
+      try {
+        button()!.click(); f.detectChanges();
+        expect(exportAll).toHaveBeenCalledOnce(); expect(click).toHaveBeenCalledOnce();
+      } finally { click.mockRestore(); }
+    });
+    it('shows an alert on failure without reloading', () => {
+      const exportAll = vi.fn(() => throwError(() => new HttpErrorResponse({status: 500})));
+      const {f, button} = setup('OWNER', exportAll);
+      button()!.click(); f.detectChanges();
+      expect((f.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('Chưa xuất được');
+    });
   });
 });

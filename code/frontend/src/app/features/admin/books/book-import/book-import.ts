@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { BookImportApi } from '../book-import-api';
-import { ImportIssue,ImportOptions,ImportPreview,ImportReceipt,ImportWrite } from '../book-import-models';
+import { ImportedBook,ImportIssue,V5Item,ImportOptions,ImportPreview,ImportReceipt,ImportWrite } from '../book-import-models';
 import { formatAdminPriceRange } from '../book-copy';
 
 @Component({selector:'app-book-import',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./book-import.html',styleUrl:'./book-import.scss'})
@@ -20,7 +20,15 @@ export class BookImport {
   readonly loginBusy=signal(false);
   readonly loginForm=new FormGroup({email:new FormControl('',{nonNullable:true}),password:new FormControl('',{nonNullable:true})});
   readonly editable=computed(()=>this.auth.user()?.role==='OWNER');readonly price=formatAdminPriceRange;
-  readonly canConfirm=computed(()=>this.editable()&&!this.busy()&&!this.needsLogin()&&!this.retryable()&&!!this.preview()?.document.fingerprint&&this.totalIssues()===0&&!this.receipt()&&!!this.selectedFile());
+  readonly items=computed(()=>this.preview()?.document.items??null);
+  readonly counts=computed(()=>{const items=this.items()??[];const n=(k:V5Item['kind'])=>items.filter(i=>i.kind===k).length;return {created:n('NEW'),updated:n('UPDATE'),same:n('UNCHANGED')};});
+  readonly updates=computed(()=>(this.items()??[]).filter(i=>i.kind==='UPDATE'));
+  readonly warned=computed(()=>(this.items()??[]).filter(i=>i.warnings.length));
+  readonly noChange=computed(()=>this.items()!==null&&!this.counts().created&&!this.counts().updated);
+  readonly columnLabels:Record<string,string>={ten_sach:'Tên sách',isbn:'ISBN',nha_xuat_ban:'NXB',tac_gia:'Tác giả',ngon_ngu:'Ngôn ngữ',the_loai:'Thể loại',kieu_bia:'Kiểu bìa',dac_diem:'Đặc điểm',do_tuoi:'Độ tuổi',trinh_do_doc:'Trình độ đọc',link_video:'Link video',bo_suu_tap:'Bộ sưu tập',mo_ta_sach:'Mô tả',trong_luong_g:'Trọng lượng (g)',don_gia_kg:'Đơn giá/kg',gia_tu:'Giá từ',gia_den:'Giá đến',ton_kho:'Tồn kho',tinh_trang:'Tình trạng',ghi_chu_noi_bo:'Ghi chú nội bộ',thung:'Thùng'};
+  label(column:string){return this.columnLabels[column]??column;}
+  receiptGroup(books:ImportedBook[],action:'UPDATE'|'CREATE'){return books.filter(b=>b.action===action);}
+  readonly canConfirm=computed(()=>this.editable()&&!this.busy()&&!this.needsLogin()&&!this.retryable()&&!!this.preview()?.document.fingerprint&&this.totalIssues()===0&&!this.receipt()&&!!this.selectedFile()&&!this.noChange());
   readonly totalStock=computed(()=>this.totalIssues()?null:this.preview()?.document.groups.reduce((sum,g)=>sum+g.write.variants.reduce((n,v)=>n+(v.stock??0),0),0));
   readonly metadata:{label:string;key:keyof ImportWrite}[]=[
     {label:'ISBN',key:'isbn'},{label:'Nhà xuất bản',key:'publisher'},{label:'Tác giả',key:'author'},{label:'Ngôn ngữ',key:'language'},

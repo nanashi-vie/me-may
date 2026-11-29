@@ -20,4 +20,9 @@ describe('BookImportApi transport',()=>{
     const request=TestBed.inject(HttpTestingController).expectOne('/api/v1/admin/book-imports/templates?format=xlsx');
     expect(request.request.responseType).toBe('blob');expect(request.request.withCredentials).toBe(true);request.flush(new Blob(['xlsx']));
   });
+  it('exports all books as a private blob response',()=>{
+    TestBed.inject(BookImportApi).exportAll().subscribe(value=>expect(value.body).toBeInstanceOf(Blob));
+    const request=TestBed.inject(HttpTestingController).expectOne('/api/v1/admin/book-imports/export');
+    expect(request.request.responseType).toBe('blob');expect(request.request.withCredentials).toBe(true);request.flush(new Blob(['xlsx']));
+  });
 });

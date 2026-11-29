@@ -9,4 +9,5 @@ export class BookImportApi {
   confirm(file:File,fingerprint:string){const body=new FormData();body.set('file',file);body.set('fingerprint',fingerprint);return this.http.mutate<ImportReceipt>('POST','/book-imports/confirm',body);}
   options(){return this.http.get<ImportOptions>('/book-imports/options');}
   template(format:'csv'|'xlsx'){return this.http.download('/book-imports/templates',new HttpParams().set('format',format));}
+  exportAll(){return this.http.downloadResponse('/book-imports/export',new HttpParams());}
 }

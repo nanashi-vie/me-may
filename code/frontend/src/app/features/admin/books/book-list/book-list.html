@@ -3,8 +3,9 @@
     <p class="eyebrow">Catalogue · Nhập thủ công</p>
     <h1>Quản lý sách</h1>
   </div>
-  @if(auth.user()?.role === 'OWNER') { <div><a class="button secondary" routerLink="/admin/sach/import">Import sách</a> <a class="button" routerLink="/admin/sach/moi" queryParamsHandling="preserve">Thêm sách</a></div> }
+  @if(auth.user()?.role === 'OWNER') { <div><button type="button" class="button secondary" [disabled]="exportBusy()" (click)="exportExcel()">Xuất Excel</button> <a class="button secondary" routerLink="/admin/sach/import">Import sách</a> <a class="button" routerLink="/admin/sach/moi" queryParamsHandling="preserve">Thêm sách</a></div> }
 </div>
+@if (exportError()) { <p role="alert" class="error">{{ exportError() }}</p> }
 <div class="admin-card admin-card-flush book-card">
 <div class="book-card-head">
 <form class="filters" [formGroup]="filters" (ngSubmit)="search()">
