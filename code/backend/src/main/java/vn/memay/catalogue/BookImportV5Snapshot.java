@@ -70,7 +70,7 @@ public class BookImportV5Snapshot {
         c.put("trong_luong_g",number(r,"weight_g"));c.put("don_gia_kg",number(r,"unit_price_per_kg_vnd"));
         c.put("gia_tu",number(r,"price_min_vnd"));c.put("gia_den",number(r,"price_max_vnd"));
         c.put("ton_kho",number(r,"stock"));c.put("tinh_trang",text(r.getString("condition_grade")));
-        c.put("ghi_chu_noi_bo",text(r.getString("condition_note")));c.put("thung",number(r,"storage_box_number"));
+        c.put("ghi_chu_noi_bo",text(r.getString("condition_note")).replace("\r\n","\n").replace('\r','\n'));c.put("thung",number(r,"storage_box_number"));
         return c;
     }
     private static String text(String value) { return value==null?"":value; }

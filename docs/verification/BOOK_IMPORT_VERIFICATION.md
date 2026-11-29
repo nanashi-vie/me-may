@@ -301,3 +301,45 @@ không chạy lại realCloudinary/labLighthouse/publicSSRchecker trong phiên n
 không đổi publicdelivery/runtime. OnlineV12/V2 smoke và targetperf vẫn là gate.
 Browser/SSR4009 riêng đãdừng trước bàn giao; safeledger/results giữ ignored tại
 `.local/book-import-v2/`, owned planworkspace dọn sau khi Task4 hoàn tất.
+
+## V5 — xuất và nhập lại (29/11/2026)
+
+Branch `claude/book-excel-roundtrip`, DB tạm PostgreSQL 17 (`me_may_test`), không chạm `me_may_dev` hay online.
+
+| Kiểm tra | Lệnh / thư mục | Kết quả |
+|---|---|---|
+| Backend đầy đủ | `code/backend`: `./mvnw -B -ntp verify` (qua script đặt `TEST_DB_URL`) | 522 test, 0 lỗi, 3 bỏ qua (`CloudinaryLiveTest`, `MediaLiveTest`, `CloudinaryVariantLiveTest` cần dịch vụ live), BUILD SUCCESS |
+| Frontend | `code/frontend`: `npm test -- --watch=false` | 82 file, 672 test đạt |
+| Build | `code/frontend`: `npm run build` | đạt, 0 cảnh báo |
+
+Test V5 chính: export (4), reader (9), preview integration (7), commit integration (6: tạo+sửa
+nguyên tử, sách Công khai vẫn hợp lệ, lỗi giữa lô rollback hết, retry trả biên nhận cũ, STAFF 403,
+sách Ẩn vẫn Ẩn), migration V42, scale (1). V1–V4 và biên nhận cũ chạy trong cùng bộ, không đổi.
+
+**Đo quy mô** (`BookImportV5ScaleIntegrationTest`, 8,7 s, giữ trong repo): 700 sách tổng hợp,
+mô tả 300–1500 ký tự có xuống dòng, ghi chú nhiều dòng, tuổi/đặc điểm/bộ sưu tập/thùng ngẫu nhiên.
+Giới hạn: không phải bản sao dữ liệu thật (687 sách), nên chưa đếm được sách có giá trị legacy
+hoặc inactive; chỉ chạy trên máy dev.
+
+| Bước | Kết quả |
+|---|---|
+| Seed 700 sách | 3,2 s |
+| Xuất | 125.212 byte, 590 ms |
+| Preview 0 thay đổi | 307 ms; 700 Không đổi, 0 lỗi |
+| Preview 100 dòng Sửa | 151 ms; 100 Sửa, 600 Không đổi |
+| Confirm 100 dòng Sửa | 876 ms, 201; 100 audit UPDATE `source=IMPORT` |
+
+Phát hiện khi đo: ghi chú nội bộ chứa `\r\n` bị coi là thay đổi vì snapshot chỉ chuẩn hóa mô
+tả. Đã sửa (`ghi_chu_noi_bo` cũng CRLF→LF); test scale giữ làm hồi quy. Văn bản lưu có khoảng
+trắng đầu/cuối (editor không tạo ra) sẽ hiện là dòng Sửa một lần khi nhập lại; vô hại.
+
+**Excel round trip: chưa chạy được.** Mở file xuất trong Microsoft Excel bằng osascript một
+lần thì lệnh bị AppleEvent timeout (-1712), không lưu được file, nên chưa có kết quả mở-lưu-
+nhập lại với Excel thật. Phần đã chứng minh: test export → reader (ISBN số 0 đầu, nhiều dòng, nhãn,
+CRLF) và ISBN dạng số bị báo `isbn/numeric_cell`. Cần chủ hoặc controller làm tay: xuất, mở/lưu
+trong Excel, nhập lại và kỳ vọng 0 dòng Sửa.
+
+**Chưa chạy:** browser QA xuất → sửa → nhập → xác nhận và STAFF không thấy nút (controller làm
+sau); thử trên 687 sách thật; deploy/migrate online (không làm). Bảng ~700 dòng chưa đo hiệu
+năng trong trình duyệt (danh sách `@for` thường, không virtualization).
+

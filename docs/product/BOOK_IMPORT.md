@@ -1,6 +1,6 @@
 # Import CSV/Excel — contract hiện hành
 
-Triển khai local31/10–06/11/2026; chưa deployV4 online.
+Triển khai local31/10–06/11/2026; chưa deployV4 online. V5 (xuất Excel và nhập sửa theo mã) làm xong local 29/11/2026, chưa deploy: xem mục V5 ở cuối.
 [Bằng chứng](../verification/BOOK_IMPORT_VERIFICATION.md) và [rollout](../runbooks/DEPLOYMENT.md#import-csvxlsx--v11).
 
 ## 1. Mục tiêu và quyết định
@@ -264,3 +264,62 @@ cho các thể loại ngoài Board book. Board book để trống; giá trị nh
 này sẽ bị báo lỗi. Các thể loại còn lại có thể để trống để nhập sách ẩn
 rồi bổ sung trước khi xuất bản. Nhãn Bìa mềm/Bìa cứng được nhận ở V2–V4.
 Mẫu cũ và bước rà soát trước xác nhận vẫn dùng được.
+
+## V5 — xuất toàn bộ sách, sửa trong Excel, nhập lại (29/11/2026)
+
+Owner duyệt hướng A: một định dạng V5 24 cột dùng chung cho xuất, mẫu và nhập. Bổ sung
+mục 1: quyết định "chỉ tạo mới, không sửa sách đã có" chỉ còn đúng cho V1–V4. Dòng V5
+có `ma_sach` thì cập nhật sách đó; dòng không mã tạo sách Ẩn như V4. Cột và chuẩn
+hóa ở [DATA](../context/DATA.md#v5--24-cột-xuất-và-nhập-lại-29112026).
+
+**Luồng.** OWNER bấm **Xuất Excel** ở `/admin/sach` (STAFF không thấy nút) → sửa file →
+**Import sách** → Kiểm tra file → rà soát → Kiểm tra lại → Xác nhận. Preview không ghi DB;
+fingerprint, biên nhận, gate (10 lần/10 phút), CSRF và no-store giữ như V1–V4.
+
+**Xuất.** `GET /api/v1/admin/book-imports/export`, chỉ OWNER (STAFF 403), `Cache-Control:
+no-store`, tên `me-may-sach-yyyyMMdd-HHmm.xlsx` giờ Asia/Ho_Chi_Minh. Xuất mọi sách chưa vào
+Thùng rác, Ẩn lẫn Công khai, một sheet `Sach`. Mọi ô là text; ba cột đầu (`ma_sach`,
+`phien_ban`, `trang_thai`) nền xám; dropdown cho the_loai, kieu_bia, trinh_do_doc, tinh_trang.
+Giá trị enum ghi nhãn tiếng Việt đang active; không còn nhãn thì ghi mã thô để nhập lại khớp.
+
+**Phân loại dòng.** So sánh trên giá trị đã chuẩn hóa (trim, CRLF→LF, nhãn/mã→mã, tuổi và bộ
+sưu tập theo thứ tự cố định, đặc điểm giữ thứ tự, trống = null, bỏ đuôi `.0` ở ô số):
+- **Mới**: không mã. Tạo sách Ẩn với một audit CREATE, áp thêm tồn, đặc điểm, thùng, ngôn
+  ngữ (trống thì Tiếng Anh), ghi chú. Kiểm trùng tên như V4.
+- **Sửa**: có mã, ít nhất một ô khác giá trị hiện tại.
+- **Không đổi**: có mã, mọi ô bằng hiện tại. Không ghi, không audit, không tăng version, không
+  kiểm xung đột.
+
+Lỗi chặn cả lô: mã không tồn tại, sách trong Thùng rác, mã trùng, `phien_ban` không phải số,
+ISBN dạng số mất số 0 đầu, giá trị sai luật, sách Công khai thành không đủ điều kiện công khai
+(qua đúng validation lưu của editor, báo theo cột), dòng Mới trùng tên.
+
+**Xung đột.** Dòng Sửa có `phien_ban` khác version hiện tại báo `phien_ban/conflict`: cuốn đã
+đổi sau lúc xuất (sửa trên web hoặc có đơn). Xóa dòng đó hoặc xuất lại. Hệ quả đã chấp nhận:
+sách bán sau lúc xuất có `ton_kho` trong file khác DB nên là dòng Sửa và bị coi là xung đột,
+chặn cả file cho đến khi xóa dòng hoặc xuất lại (spec §5 thắng ví dụ cũ của kế hoạch). Muốn
+đổi quyết định thì sửa ở đây trước. Một cuốn có version đổi nhưng ô trở về y như lúc xuất
+(1→2→1) là Không đổi, không xung đột.
+
+**Quy tắc giá trị.** Chỉ ô đã đổi mới bị validate theo luật nhập; ô bằng giá trị đang lưu luôn
+được nhận (bộ sưu tập/đặc điểm inactive, mã legacy). Sách Công khai vẫn qua validation lưu của
+editor. Tên trùng ở dòng Sửa (chỉ khi `ten_sach` đổi) là cảnh báo, không chặn. Giá: đổi
+`don_gia_kg` hoặc `trong_luong_g` mà giữ nguyên hai giá thì tính lại hai giá như V4; chủ đổi
+giá thì giữ giá chủ nhập. Không đổi mã, trạng thái xuất bản, publishedAt, ảnh.
+
+**Xác nhận.** Một transaction: dòng Mới tạo trước, rồi dòng Sửa qua `BookCommandService`
+(chung khóa dòng, kiểm version, availability, audit). Audit UPDATE/CREATE có `source=IMPORT`
+và `importBatchId`. Lỗi ở dòng nào thì rollback toàn lô và trả 422 `import_validation_error`
+kèm `issues` (409 version đổi giữa chừng thành `phien_ban/conflict`). Retry cùng file: 200 với
+biên nhận cũ. Biên nhận có `books[]` gồm `groupKey` (`R<dòng>` tạo, `U<dòng>` sửa) và
+`action` CREATE/UPDATE; lô cũ mặc định CREATE.
+
+**Preview JSON (V5).** `document.schemaVersion=5`, `groups=[]`, `items[]` gồm `kind`
+(NEW/UPDATE/UNCHANGED), `row`, `bookCode`, `title`, `published`, `changes[{column,before,after}]`
+(nhãn hiển thị), `warnings`. Tóm tắt Mới/Sửa/Không đổi; 0 Mới và 0 Sửa thì tắt Xác nhận ("File
+không có thay đổi"). `fingerprint` null khi còn lỗi.
+
+**Giới hạn V5.** Tối đa 2000 dòng; file ≤10 MiB; XML giải nén ≤60 MiB; ≤60000 ký tự mỗi ô.
+V1–V4 giữ 2 MiB và 500/100 dòng cũ. Đo trên 700 sách tổng hợp (không phải bản sao dữ liệu
+thật): file xuất 125 KB, nên biên 10 MiB và 2000 dòng dư rộng. Số đo thời gian ở
+[bằng chứng](../verification/BOOK_IMPORT_VERIFICATION.md#v5--xuất-và-nhập-lại-29112026).

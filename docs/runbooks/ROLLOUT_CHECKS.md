@@ -66,5 +66,18 @@ revision backend/frontend, image digest, tên môi trường và phiên bản Fl
    chỗ), ngày tương lai bị từ chối; gợi ý lô; tìm đơn theo TikTok có "@"; Hôm nay/Hôm qua.
    Rollback code không đảo V41 (hai cột thừa vô hại, `sold_on` có mặc định).
 
+## Xuất Excel và nhập sửa theo mã V42
+
+1. Trước V42: backup DB. V42 chỉ thêm `book_import_item.action` (mặc định CREATE), không đổi dữ
+   liệu cũ; đếm `book_import_item` trước và sau phải bằng nhau.
+2. Backend trước, frontend ngay sau (frontend mới gọi `GET /api/v1/admin/book-imports/export` và
+   đọc `items`/`action`). Frontend cũ với backend mới vẫn nhập V1–V4 như cũ.
+3. Smoke bằng OWNER: Xuất Excel (STAFF không thấy nút, gọi API trả 403) → nhập lại đúng file đó:
+   0 Sửa, 0 lỗi, Xác nhận tắt. Sửa một ô vài cuốn → preview đúng cũ → mới → xác nhận; audit có
+   `source=IMPORT`. Sửa một cuốn trên web rồi nhập file cũ có dòng đó: lỗi `phien_ban/conflict`.
+   Mở file trong Excel, lưu, nhập lại: vẫn 0 Sửa (chưa kiểm với Excel thật).
+4. Rollback code không đảo V42 (cột thừa vô hại). Sách đã sửa qua import không tự hoàn tác; dùng
+   audit để khôi phục.
+
 [Contract đơn](../product/ORDERS.md) · [Runbook triển khai](DEPLOYMENT.md) ·
 [Khôi phục media](IMAGE_OPERATIONS.md).

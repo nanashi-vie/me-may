@@ -5772,3 +5772,17 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chưa có code nên chưa chạy test.
 - **Tiếp theo**: owner duyệt spec → viết implementation plan. Thay đổi còn local, chưa commit.
 - **Cập nhật 29/11**: owner duyệt spec. Đã viết `docs/specs/2026-11-29-book-excel-roundtrip-plan.md` (6 task: export/snapshot, reader V5, so sánh/preview, commit/migration V42, frontend, kiểm chứng/tài liệu). Chưa code, chưa commit.
+
+### 2026-11-29 — BOOK-EXCEL-ROUNDTRIP-01 — Task 6: kiểm chứng và tài liệu V5
+
+- **Phạm vi**: Task 1–5 (backend, frontend) xong trên `claude/book-excel-roundtrip` (edbeda0..96e3dc6). Task 6: chạy verify đầy đủ, đo 700 sách, thử Excel, ghi tài liệu chuẩn. Browser QA để controller làm; spec/plan chưa xóa (xóa sau review cuối).
+- **File**: `BookImportV5Snapshot.java` (sửa CRLF ghi chú), `BookImportV5ScaleIntegrationTest.java` (mới), `docs/product/BOOK_IMPORT.md`, `docs/context/DATA.md`, `docs/verification/BOOK_IMPORT_VERIFICATION.md`, `docs/runbooks/ROLLOUT_CHECKS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**:
+  - `./mvnw -B -ntp verify` (code/backend, DB tạm) → 522 test, 0 lỗi, 3 bỏ qua (live), BUILD SUCCESS (chạy lại sau sửa snapshot).
+  - `npm test -- --watch=false` (code/frontend) → 672/672; `npm run build` → đạt, 0 cảnh báo.
+  - Đo 700 sách tổng hợp: file 125.212 byte; xuất 590 ms; preview 0 thay đổi 307 ms; preview 100 Sửa 151 ms; confirm 876 ms.
+  - Excel round trip: chưa chạy được (osascript AppleEvent timeout -1712, không loop lại).
+  - Chưa chạy: browser QA, bản sao dữ liệu thật, deploy online.
+- **Phát hiện**: ghi chú nội bộ có `\r\n` bị báo đổi giả; đã sửa trong snapshot.
+- **Tiếp theo**: controller browser QA; review cuối; xóa spec/plan và gỡ link README; owner duyệt rồi push `dev`. Chưa push; thay đổi local trên `claude/book-excel-roundtrip`.
+
