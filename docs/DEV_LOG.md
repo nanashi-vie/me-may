@@ -5729,3 +5729,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo** (không cảnh báo `anyComponentStyle`).
   - Chưa chạy: kiểm tra trực quan live trên thiết bị mobile thật và desktop admin.
 - **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — ADMIN-SIDEBAR-ICONS-02 — Đổi bộ icon sidebar admin (Quản lý sách, Khách hàng, Đơn hàng, Nhân viên)
+
+- **Yêu cầu owner**: thay mới SVG cho `Quản lý sách` (3 quyển sách đứng) và `Đơn hàng` (xe tải giao hàng), đồng thời thay thêm SVG cho `Khách hàng` và `Nhân viên` theo mẫu SVGRepo.
+- **File thay đổi (chỉ frontend & tài liệu)**:
+  - `code/frontend/src/app/layouts/admin-layout/admin-nav-icon.ts`: mở rộng `AdminNavIconName` sang `'overview' | 'books' | 'customers' | 'orders' | 'employees'`, cập nhật SVG mới cho `books`/`orders` và thêm `customers`/`employees` (đều dùng `fill="currentColor"`, bỏ wrapper/style thừa).
+  - `code/frontend/src/app/layouts/admin-layout/admin-layout.html`, `admin-layout.spec.ts`: chuyển `Khách hàng` và `Nhân viên` sang `<app-admin-nav-icon>`, kiểm `viewBox` và `fill="currentColor"` cho cả 5 icon.
+  - Tài liệu: `docs/product/DESIGN.md` (`395` dòng), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - `cd code/frontend && npm test -- --watch=false` → **82/82 files, 663/663 tests đạt**.
+  - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan live trên desktop/mobile.
+- **Git**: chuẩn bị commit và push lên `dev`.

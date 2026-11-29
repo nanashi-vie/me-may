@@ -62,7 +62,9 @@ describe('AdminLayout', () => {
     for (const [label, viewBox] of [
       ['Tổng quan', '0 0 462.8 462.8'],
       ['Quản lý sách', '0 0 512 512'],
+      ['Khách hàng', '0 0 512 512'],
       ['Đơn hàng', '0 0 32 32'],
+      ['Nhân viên', '0 0 512 512'],
     ] as const) {
       const icon = withIcon(label);
       expect(icon?.getAttribute('viewBox'), label).toBe(viewBox);
