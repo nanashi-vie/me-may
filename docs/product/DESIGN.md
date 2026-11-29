@@ -61,12 +61,12 @@ Mẫu có nền trắng, màu đỏ làm điểm nhấn, header thấp, ô tìm 
 
 ## Desktop — thứ tự từ trên xuống
 
-1. **Utility bar:** dải đỏ trên cùng (`.utility`) trên desktop (>720px; ẩn ở ≤720px) chia 3 vùng trong khung `.wrap`: bên trái là 3 icon trắng mạng xã hội (`Facebook`: `sachngoaivanmemay`, `Threads`: `@sachngoaivanmemay`, `TikTok`: `@andamdaily`); ở giữa là thông điệp “Sách ngoại văn đã qua sử dụng cho bé · Ảnh thật từng cuốn” chạy ngang (`marquee`, tự dừng khi hover hoặc bật `prefers-reduced-motion`); bên phải là icon phong bì kèm email CSKH `support@memaybooks.com` (`mailto:`). Không tự nhận freeship/giảm giá.
-2. **Header (cập nhật 13/11):** desktop giữ logo Mẹ Mây (`code/frontend/public/favicon/web-app-manifest-192x192.png`), search (`placeholder="Bạn đang tìm…"`, đồng bộ `q` từ URL), nút `Danh sách quan tâm` (icon trái tim SVG `#icon-wishlist-heart` ở trên, chữ `Danh sách quan tâm` bên dưới, màu `--ink` đổi `--red` khi hover/focus/active; badge số cuốn đỏ chỉ hiện ở góc trên-phải icon khi `> 0`), nút chuyển ngôn ngữ UI `.lang-switcher` bên phải switch sáng/tối (đổi vị trí14/11) (nút pill bên ngoài chỉ hiện cờ + chevron `⌄`; menu thả xuống click-to-open gồm cờ + tên `Tiếng Việt` / `English (US)`, lưu lựa chọn ở `localStorage` `memay.uiLang.v1`, chưa dịch toàn trang), và switch sáng/tối CSS 60×44px thay nút `Quản trị` (14/11, đã gỡ `Nhắn tiệm ↗` khỏi header). Mobile (≤720px) hàng 1 gồm nút ☰ bên trái · logo giữa · icon trái tim + sáng/tối + switcher cờ bên phải; hàng 2 là search full-width. Không sticky header để giữ ổn định CLS.
-3. **Navigation & Sidebar (chốt 02/11):**
+1. **Utility bar (cập nhật 29/11):** dải đỏ trên cùng (`.utility`, `--action: #b32635`): desktop (`>720px`) chia 3 vùng trong `.wrap` gồm 3 icon trắng MXH (`Facebook`: `sachngoaivanmemay`, `Threads`: `@sachngoaivanmemay`, `TikTok`: `@andamdaily`), thông điệp “Sách ngoại văn đã qua sử dụng cho bé · Ảnh thật từng cuốn” chạy ngang (`marquee`, dừng khi hover/reduced-motion), và email CSKH `support@memaybooks.com`; mobile (`≤720px`) giữ hiển thị 1 hàng gọn gồm 3 icon MXH trái + email phải, ẩn chữ chạy, đồng bộ `<meta name="theme-color" content="#b32635">` (trả về `#ffffff` khi rời sang `/admin*`). Không tự nhận freeship/giảm giá.
+2. **Header (cập nhật 29/11):** desktop giữ logo Mẹ Mây (`code/frontend/public/favicon/web-app-manifest-192x192.png`), search (`placeholder="Bạn đang tìm…"`, đồng bộ `q` từ URL), nút `Danh sách quan tâm` (icon `#icon-wishlist-heart`, badge số đỏ khi `> 0`), switch sáng/tối CSS 60×44px và `.lang-switcher` bên phải. Mobile (`≤720px`) chia 2 tầng gọn: hàng 1 cuộn theo trang gồm logo tròn + chữ `Mẹ Mây` (giữ hiện cả ở `≤420px`, ẩn dòng phụ) bên trái và switch sáng/tối thu gọn + switcher cờ gọn bên phải (ẩn `♡` khỏi header); hàng 2 dính cứng (`.header-search-row`, `position: sticky; top: 0`) nền đỏ `--action` gồm `☰` trắng trái + ô search bo tròn trắng full-width để bấm `Tìm kiếm` từ bottom nav focus thẳng không nhảy vị trí cuộn.
+3. **Navigation, Sidebar & Bottom Nav (cập nhật 29/11):**
    - Desktop (>720px): hàng nav căn giữa, gap ngang `clamp(3rem, 5vw, 4.5rem)` (15/11), CHỮ IN HOA đậm, thứ tự `Trang chủ · Tất cả sách ▾ · Flash Sale · Bộ sưu tập ▾ · Liên hệ` (tablet 721–960px thu gọn khoảng cách/cỡ chữ; gỡ mục `Cách mua` vì đã tích hợp popup trực tiếp từ box tiện ích Home). Mục đang active tô `--red` (`Tất cả sách` active trên mọi `/sach`; `Bộ sưu tập` active trên `/bo-suu-tap/*`; `Trang chủ` chỉ ở `/`).
    - Dropdown `Tất cả sách` (gồm `Tất cả thể loại` + 9 thể loại từ `/taxonomy`) và `Bộ sưu tập` mở khi hover, focus bàn phím hoặc bấm nút `▾` trên thiết bị chạm; nền xám nhạt, vạch chấm phân cách, gạch `--red` dưới đáy; `aria-expanded`/`aria-controls`, Escape đóng và trả focus về nút/link cha; bấm chữ `Tất cả sách` đi `/sach`, bấm `Bộ sưu tập` chỉ mở/đóng.
-   - Mobile (≤720px): `<dialog>` native mở bằng `showModal()`, trượt từ trái (~80vw, tối đa 320px), nền `--red`, chữ trắng IN HOA, nút Đóng ✕; `Tất cả sách ›` và `Bộ sưu tập ›` mở accordion tại chỗ; đóng khi Escape, chạm backdrop, bấm ✕, chọn link hoặc đổi route, khóa cuộn nền và trả focus về ☰; tắt animation khi `prefers-reduced-motion: reduce`.
+   - Mobile (`≤720px`): `<dialog>` native trượt từ trái (~80vw, tối đa 320px), nền `--red`, chữ trắng IN HOA, giữ luồng accordion/Escape cũ; thêm thanh **Bottom Nav** cố định đáy nền `--action` chữ/icon trắng (`safe-area-inset-bottom`, `.site-footer` đệm đáy tương ứng) gồm 4 mục `Trang chủ · Sách mới · Tìm kiếm (focus #site-search) · Quan tâm` (kèm badge số trắng/đỏ khi `> 0`), **tự động ẩn trên `/sach/:slug`** để nhường chỗ cho thanh 2 nút `Quan tâm | Liên hệ`.
 4. **Hero ngang & Các box tiện ích (cập nhật 06/11):** banner hero, bên dưới là 4 box tiện ích viền xanh IPM (`Ưu đãi vận chuyển`, `Cách hỏi mua sách`, `Cộng đồng Mẹ Mây`, `Hotline: 0966075005 · 0703260005`). Bấm `Cách hỏi mua sách` mở popup dialog 2x2 gồm 4 bước ngắn gọn, tiêu đề in đậm, bước 4 hướng dẫn gửi hotline Zalo; đã gỡ hoàn toàn `/cach-mua` và section cuối trang Home.
    Ô Cộng đồng mở dialog trên desktop với nền xanh theo mẫu Zalo, thẻ trắng chứa logo Mẹ Mây và nhãn `Cộng đồng Zalo · zalo.me`. QR tạo từ link nhóm Zalo, có nút mở tab mới và sao chép liên kết. Android/iOS đi thẳng đến link nhóm. Dialog đóng bằng X, Escape hoặc nhấn ngoài, rồi trả focus về ô Cộng đồng.
 5. **Flash Sale (cập nhật 03/11):** ngay dưới hero, nền đỏ cam `#ff625c` tràn toàn chiều ngang (`100vw`) kèm họa tiết tia sét mờ hai bên; bên trong `.wrap` là thanh tiêu đề trắng bo góc gồm `FLASH ⚡ SALE`, đếm ngược 3 ô đen bo góc (`HH : MM : SS`) và `Xem tất cả ›` màu xanh đậm (`#1976d2`). Thẻ sách và trang chi tiết hiển thị giá sale kèm badge `-XX%` màu đỏ (tính theo `priceMaxVnd`, làm tròn `Math.round((1 - salePriceVnd / priceMaxVnd) * 100)`) và khoảng giá gốc gạch ngang; đồng bộ 3 ô đếm ngược trên Home, `/flash-sale` và thanh banner `FLASH ⚡ SALE` ở `/sach/:slug`. Chỉ hiển thị khi có đợt thật đang hiệu lực; không có thanh số đã bán. Mobile hai cột. OWNER biên tập ở `/admin/flash-sale`.
@@ -86,7 +86,7 @@ Số hàng sách ban đầu đề xuất 4–5, có thể tăng khi có dữ li�
 - Bìa dùng `object-fit: cover` trong khung `.cover-link` tỉ lệ `3:4` cố định không padding thừa (`grid-template-rows: minmax(0, 1fr); overflow: hidden; flex-shrink: 0`) để ảnh chụp lấp kín khung đồng bộ và giữ mọi card thẳng hàng trên cùng hàng (cập nhật 22/11). Thẻ `.book-card` có viền mảnh `1px solid var(--line, #ddd7ce)`. Không chỉnh ảnh thật theo tone làm che tình trạng cuốn.
 - Tên tối đa 2 dòng; mã dễ đọc (ẩn trên Home kể cả Flash Sale, carousel detail và lưới `/sach`/bộ sưu tập, 24/11); thẻ `flat-cards` (kệ Home, carousel detail, lưới `/sach`/bộ sưu tập) không viền, không vạch ngăn, hover/focus nổi viền `--line` và bóng; giá tham khảo VND nổi bật; nhãn tình trạng vật lý tách khỏi khả dụng; nút trái tim quan tâm có tên truy cập rõ và thể hiện trạng thái đã thêm/xóa.
 - Chỉ hiện sale badge/giá gạch ngang khi API xác nhận Flash Sale còn hiệu lực; không có số đã bán, “bán chạy”, rating hoặc preorder giả.
-- Desktop khoảng 1200–1280 px nội dung, 5 cột; tablet 3 cột; mobile 360–390 px: 2 cột, search một hàng riêng, menu cuộn ngang hoặc menu mở bằng nút có nhãn.
+- Desktop khoảng 1200–1280 px nội dung, 5 cột; tablet 3 cột; mobile 360–390 px: lưới catalogue 2 cột, carousel kệ ngang ~`2.2` cuốn (ló cuốn thứ 3 bên phải), thanh search sticky một hàng riêng và menu mở bằng nút `☰` trắng.
 - Mobile cho mỗi nhóm tối đa 4 cuốn + Xem tất cả; tránh hàng ngang chỉ có thể kéo mà không có chỉ dẫn. Hero có asset/tỉ lệ riêng cho mobile, không thu nhỏ chữ trên banner desktop.
 - Không dùng animation xuất hiện khiến sách/giá bị ẩn trước khi chạy JavaScript. Không autoplay bắt buộc; tôn trọng reduced motion.
 
@@ -320,7 +320,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 ## Box tiện ích & hỗ trợ bên dưới Banner Hero — 06–07/11/2026 (chuẩn mẫu IPM)
 
-- **Vị trí & Bố cục**: Đặt ngay dưới Banner Hero trên Trang chủ (`/`), 4 box ngang trên Desktop (`repeat(4, 1fr)`) và lưới 2x2 trên Mobile (`repeat(2, 1fr)`).
+- **Vị trí & Bố cục**: Đặt ngay dưới Banner Hero trên Trang chủ (`/`), 4 box ngang trên Desktop (`repeat(4, 1fr)`) và lưới 2x2 thu gọn trên Mobile (`≤720px`: cao từ `50px`, icon `20px`, chữ `.72rem`, giữ mỗi số hotline 1 dòng không gãy số).
 - **Thẻ thông tin**: Nền trắng `#FFFFFF`, viền đỏ thương hiệu 1px `#9B1C28`, bo góc vuông 4px chuẩn mẫu IPM, hover bóng đổ nhẹ và đổi sắc đỏ đậm `#7D131E`. Icon SVG đỏ trần (không nền phụ), tiêu đề in hoa đậm 2 dòng (`font-weight: 800`).
 - **4 nội dung**:
   1. "ƯU ĐÃI VẬN CHUYỂN" (icon 🚚): mở popup chi tiết ưu đãi vận chuyển (`ShippingPromoDialog`).
@@ -349,9 +349,9 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 ## Carousel 10 cuốn trên Trang chủ & Quản trị "Hiển thị sách nổi bật" — 07/11/2026
 
-- **Trang chủ (`/`)**:
+- **Trang chủ (`/`) & Kệ carousel (`app-book-carousel`)**:
   - Tất cả các kệ sách (`Sách mới đăng`, `Board books cho bé nhỏ`, `Picture books`, tối đa 2 `Bộ sưu tập` đang bật, và khối `Flash Sale`) hiển thị tối đa **10 cuốn** trên một thanh trượt ngang (`scroll-snap-type: x mandatory`).
-  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), 2 thẻ trên Mobile (`≤ 560px`).
+  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn hết hai mép ngang (`width: 100%`, không bo góc) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ).
   - Nút mũi tên tròn hai bên (`‹` / `›`): mỗi lần bấm trượt đúng **1 cuốn sách** (`1 card width + gap`); tự động làm mờ và khóa (`disabled`) nút trái khi ở đầu dãy hoặc nút phải khi ở cuối dãy; ẩn nút nếu kệ có từ 5 cuốn trở xuống.
 - **Quản trị `/admin/sach-noi-bat` ("Hiển thị sách nổi bật")**:
   - Nằm trong nhóm menu **Quản lý sách**, chỉ dành cho quyền `OWNER`.
@@ -382,8 +382,7 @@ Contract UI/dirty/modal/search/role tại [CUSTOMERS](CUSTOMERS.md);
 
 ## Sáng/tối public — duyệt14/11/2026
 
-- Switch60×44px bên trái ngôn ngữ (đổi vị trí14/11), cả desktop/mobile; ≤420px header chỉ logo
-  (ẩn chữ thương hiệu) để giữ đủ chỗ. Chỉ phần khách, admin/login giữ sáng.
+- Switch 60×44px bên trái ngôn ngữ (cả desktop/mobile; trên `≤720px` thu gọn còn 48×38px scale ~0.78 nhưng vẫn giữ hiện tên `Mẹ Mây` cạnh logo tròn ở cả màn `≤420px`). Chỉ phần khách, admin/login giữ sáng.
 - Sáng mặc định; nhớ light/dark qua localStorage memay.theme.v1. Không tự theo
   hệ điều hành, không lưu tài khoản/backend; storage lỗi vẫn chuyển trong phiên.
 - Thay đổi23/11: bỏ Rive, dùng switch CSS/SVG thuần (Uiverse jolly-chicken-91,

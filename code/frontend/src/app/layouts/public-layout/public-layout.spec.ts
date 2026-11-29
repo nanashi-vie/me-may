@@ -1,11 +1,17 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Meta } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PublicLayout } from './public-layout';
 import { PublicApi } from '../../features/catalogue/public-api';
 import { AuthService } from '../../core/auth/auth.service';
+import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-store';
+
+@Component({ template: '' })
+class DummyPage {}
 
 describe('Public theme switch', () => {
   async function setup() {
@@ -64,5 +70,84 @@ describe('Public theme switch', () => {
     button.dispatchEvent(new MouseEvent('pointermove'));
     f.detectChanges();
     expect(button.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('syncs theme-color meta tag to brand red and restores white on destroy', async () => {
+    const meta = TestBed.configureTestingModule({ providers: [
+      provideRouter([]),
+      { provide: PublicApi, useValue: { collections: () => of([]), taxonomy: () => of(null) } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] }).inject(Meta);
+    const f = TestBed.createComponent(PublicLayout);
+    f.detectChanges();
+    expect(meta.getTag('name="theme-color"')?.content).toBe('#b32635');
+    f.destroy();
+    expect(meta.getTag('name="theme-color"')?.content).toBe('#ffffff');
+  });
+
+  it('renders mobile bottom nav with 4 items, wishlist badge, route active state, search focus, and hides on book detail', async () => {
+    localStorage.removeItem(WISHLIST_KEY);
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([
+        {
+          path: '',
+          component: PublicLayout,
+          children: [
+            { path: '', component: DummyPage },
+            { path: 'sach', component: DummyPage },
+            { path: 'sach/:slug', component: DummyPage },
+            { path: 'quan-tam', component: DummyPage },
+          ],
+        },
+      ]),
+      { provide: PublicApi, useValue: { collections: () => of([]), taxonomy: () => of(null) } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] });
+    const wishlist = TestBed.inject(WishlistStore);
+    wishlist.initialize();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/');
+    harness.detectChanges();
+
+    const root = harness.routeNativeElement!;
+    const nav = () => root.querySelector('.mobile-bottom-nav') as HTMLElement | null;
+    expect(nav()).toBeTruthy();
+    const items = () => Array.from(nav()!.querySelectorAll('.bottom-nav-item'));
+    expect(items().map((i) => i.querySelector('.bottom-nav-label')?.textContent?.trim())).toEqual([
+      'Trang chủ',
+      'Sách mới',
+      'Tìm kiếm',
+      'Quan tâm',
+    ]);
+    expect(items()[0].classList.contains('active')).toBe(true);
+    expect(nav()!.querySelector('.bottom-nav-badge')).toBeNull();
+
+    wishlist.toggle('MM-000001');
+    wishlist.toggle('MM-000002');
+    harness.detectChanges();
+    expect(nav()!.querySelector('.bottom-nav-badge')?.textContent?.trim()).toBe('2');
+
+    await harness.navigateByUrl('/sach');
+    harness.detectChanges();
+    expect(items()[0].classList.contains('active')).toBe(false);
+    expect(items()[1].classList.contains('active')).toBe(true);
+
+    const input = root.querySelector('#site-search') as HTMLInputElement;
+    const focusSpy = vi.spyOn(input, 'focus');
+    const searchBtn = items()[2] as HTMLButtonElement;
+    searchBtn.click();
+    harness.detectChanges();
+    expect(searchBtn.classList.contains('active')).toBe(true);
+    expect(root.querySelector('.search-card')?.classList.contains('focused')).toBe(true);
+    expect(focusSpy).toHaveBeenCalled();
+
+    await harness.navigateByUrl('/sach/gruffalo');
+    harness.detectChanges();
+    expect(nav()).toBeNull();
+
+    await harness.navigateByUrl('/quan-tam');
+    harness.detectChanges();
+    expect(nav()).toBeTruthy();
+    expect(items()[3].classList.contains('active')).toBe(true);
   });
 });

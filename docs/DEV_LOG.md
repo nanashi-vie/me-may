@@ -5676,3 +5676,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: backend 165/165 (`Order*Test,JntFeesTest,TitleMatchTest,PaymentProofSweepTest`, PostgreSQL 17 container tạm `memay-jnt-test`); frontend 657/657, build 0 cảnh báo; trực quan dev local như [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#phí-jt-ship-khách-chịu-và-cod-nhập-jt--29112026). Chưa xem live card đơn đóng gói có snapshot mới.
 - **Tài liệu**: ORDER_BILL bổ sung endpoint/snapshot; xóa plan `docs/specs/ORDER-JNT-FEE-01.md` (đã hết vai trò), gỡ khỏi README.
 - **Git**: commit trên `claude/order-jnt-fee`, gộp và push `dev` (29/11). Bước tiếp: deploy backend trước frontend; xem live card đơn đóng gói có snapshot mới. Tài khoản OWNER local ghi ở `.local/owner-local.env` (không commit) theo [chạy local](runbooks/LOCAL.md).
+
+### 2026-11-29 — MOBILE-UI-UX-01 — Tối ưu UI/UX Mobile (dải đỏ, header sticky search, Bottom Nav, utility box gọn & carousel ló sách thứ 3)
+
+- **Yêu cầu owner (qua `/grill-me`, đã duyệt)**:
+  1. Giữ dải đỏ `.utility` trên mobile `≤ 720px` (3 icon MXH trái + email phải, bỏ dòng chữ chạy) và đồng bộ `<meta name="theme-color" content="#b32635">` (trả về `#ffffff` ngoài `PublicLayout`).
+  2. Header mobile 2 tầng: hàng 1 (`Logo + Mẹ Mây` trái kể cả `≤ 420px`, bỏ dòng phụ; `ThemeSwitch` scale `0.78` và `.lang-switcher` thu gọn phải; ẩn icon `♡` khỏi header vì đã có ở đáy); hàng 2 dính cứng (`position: sticky; top: 0`) nền đỏ `#b32635` gồm `☰` trắng + `app-search-bar` trắng bo tròn.
+  3. Thanh Bottom Nav cố định đáy nền `#b32635` chữ/icon trắng (`safe-area-inset-bottom`, `.site-footer` đệm đáy tương ứng) gồm 4 mục `Trang chủ · Sách mới · Tìm kiếm (focus thẳng #site-search không nhảy cuộn) · Quan tâm` (kèm badge trắng chữ đỏ khi `> 0`); tự ẩn trên `/sach/:slug` để giữ thanh 2 nút `Quan tâm | Liên hệ` hiện có (`z-index: 25`, đệm `safe-area-inset-bottom`).
+  4. Home mobile `≤ 720px`: thu nhỏ 4 ô tiện ích 2×2 (cao từ `50px`, icon `20px`, chữ `.72rem`, hotline 1 dòng không gãy số); kệ `.shelf` và Flash Sale trải ngang sát mép; `app-book-carousel` hiển thị `~2.2`–`2.25` thẻ/khung để ló cuốn thứ 3 bên phải, mỗi thẻ trong carousel mobile có viền mảnh bo `8px` tách bạch, vẫn giữ `Xem tất cả →` ở góc phải tiêu đề kệ.
+- **File thay đổi (chỉ frontend & tài liệu)**:
+  - Layout & Search: `public-layout.{ts,html,scss,spec.ts}`, `search-bar.{ts,scss,spec.ts}`, `theme-switch.ts`, `styles.scss`. Bổ sung `this.searchBar()?.close()` khi `NavigationEnd` để bấm Bottom Nav `Tìm kiếm` rồi chuyển route khác không giữ trạng thái active giả trên nút `Tìm kiếm`. Đưa CSS `.mobile-bottom-nav` và `.utility`/`.site-footer`/`.lang-switcher` mobile về `styles.scss` và rút gọn CSS `search-bar.scss` để đạt budget 6 kB mọi component.
+  - Home, Detail & Carousel: `home-page.scss`, `book-carousel.scss`, `book-card.scss`, `book-detail.scss`.
+  - Tài liệu: `docs/product/DESIGN.md` (396 dòng, cập nhật tại chỗ ≤ 400), `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - `cd code/frontend && npm run build`: đạt (`6.544s`, **0 lỗi, 0 cảnh báo** `anyComponentStyle`).
+  - `cd code/frontend && npm test -- --watch=false`: **82/82 files, 660/660 tests đạt** (`14.87s`).
+  - Chưa chạy: kiểm tra trực quan trình duyệt / thiết bị mobile thật (iOS Safari / Chrome Android) ở breakpoint `360px`–`390px` và `> 720px`.
+- **Trạng thái Git**: đã commit và push lên `origin/dev`. Bước tiếp: kiểm tra trực quan trên trình duyệt/thiết bị mobile thật nếu cần tinh chỉnh thêm.

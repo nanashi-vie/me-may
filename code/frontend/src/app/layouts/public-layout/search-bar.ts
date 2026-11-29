@@ -284,6 +284,11 @@ export class SearchBar {
     this.activeIndex.set(-1);
   }
 
+  focusInput() {
+    this.inputRef()?.nativeElement.focus();
+    this.onFocus();
+  }
+
   private loadHistory() {
     try {
       const raw = this.doc.defaultView?.localStorage?.getItem(SEARCH_HISTORY_KEY);

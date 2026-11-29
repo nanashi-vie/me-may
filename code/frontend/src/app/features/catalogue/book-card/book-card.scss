@@ -119,6 +119,15 @@ app-wishlist-button {
   margin-top: 0.5rem;
   width: 100%;
 }
+@media (max-width: 720px) {
+  :host-context(app-book-carousel.flat-cards) .book-card:not(:hover, :focus-within),
+  :host-context(app-book-carousel) .book-card {
+    background: var(--surface);
+    border-color: var(--line, #ddd7ce);
+    border-radius: 8px;
+    padding: 8px;
+  }
+}
 @media (max-width: 480px) {
   .book-card {
     padding: 8px;
