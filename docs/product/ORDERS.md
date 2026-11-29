@@ -258,9 +258,9 @@ HÀNG HÓA, không gửi tại bưu cục, parcelCount1, không dùng dài/rộn
 shippingPaymentType: CC_CASH (người nhận), PP_CASH (người gửi), PP_PM (cuối tháng);
 tách khỏi tiền khách trả tiệm. User chốt17/11: bill khách gồm tiền hàng+ship,
 tiệm trả J&T từng đơn; mặc định PP_CASH, thay CC_CASH trong bản gốc.
-**User chốt:** shippingFee do admin nhập thủ công, không tự tra/tính phí J&T;
-nullable khi chưa biết ở draft/keep, phải có khi chốt (0 nếu miễn). COD nguyên≥0
-gợi ý max(0, tiền hàng + ship − đã nhận ròng), admin được sửa.
+**User chốt 29/11** (thay 17/11): shippingFee = Ship khách chịu, tự gợi ý theo chính sách, vẫn sửa;
+nullable ở draft/keep, phải có khi chốt (0 nếu miễn). COD nguyên≥0 gợi ý, admin được sửa;
+J&T tính phí và COD theo [ORDER_BILL](ORDER_BILL.md#phí-jt-ship-khách-chịu-và-cod-nhập-jt), còn lại max(0, bill − đã nhận).
 Đổi hàng/phí ship/tiền nhận hoặc hoàn → COD needsReview;
 không tự sửa COD. Finalize phải xác nhận COD theo version đang đọc.
 Sau READY có giao dịch làm đổi số dư: chặn ship đến khi review COD

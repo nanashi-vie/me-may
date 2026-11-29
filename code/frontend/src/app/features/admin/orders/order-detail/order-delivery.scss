@@ -1,0 +1,12 @@
+// Delivery card J&T fees (owner 29/11/2026): label and amount on one line, copy confirmation.
+.facts .jnt-row,
+.facts .jnt-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+}
+.facts .jnt-row + .jnt-row { margin-top: -8px; }
+.facts .jnt-copy dd { display: flex; align-items: baseline; gap: 8px; }
+.copied { margin: 8px 0 0; color: #24723f; font-size: 0.82rem; }
+.copied:empty { display: none; }

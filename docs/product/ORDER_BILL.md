@@ -104,6 +104,59 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 - Có sách thiếu trọng lượng: để trống, ghi "Chưa đủ trọng lượng sách, nhập số cân thật".
 - Tải lại do đơn đổi: chưa sửa ô thì tính lại; đã sửa hoặc xóa trắng thì giữ nguyên.
 
+## Phí J&T, ship khách chịu và COD nhập J&T
+
+Owner chốt 29/11/2026 (`ORDER-JNT-FEE-01`), thay quy tắc 17/11 "phí ship nhập tay, không tự
+tính phí J&T". Mọi số nguyên VND, cân là Trọng lượng sau đóng gói. Bảng giá J&T và chính sách
+ship cố định một chỗ ở backend `JntFees` (đổi giá thì sửa code); backend tính, frontend chỉ hiển thị
+qua `GET /api/v1/admin/orders/{id}/shipping-quote?weightGrams&shippingFee&provider&mode` (OWNER,
+gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã lưu; phí trống thì dùng phí gợi ý).
+
+**Phí J&T (nội bộ, không lên bill gửi khách)**
+- **Ship thực tế** = 20.000 khi cân ≤ 3000 g; trên đó + 6.000 cho mỗi 1000 g dư, phần lẻ tròn
+  lên: 3000 g → 20k, 3001 g → 26k, 4000 g → 26k, 4001 g → 32k, 5747 g → 38k.
+- **Phí khai giá** = 0,108% × `declaredValue` (tiền sách), làm tròn thông thường đến đồng:
+  485.000 → 524.
+- **Tổng ship J&T** = Ship thực tế + Phí khai giá. **Tiệm chịu thêm** = Tổng ship J&T − Ship
+  khách chịu (âm = tiệm có lời).
+
+**Ship khách chịu** (`shippingFee`, ô Phí ship trên bill) gợi ý theo tiền sách `goodsTotal`:
+
+| Tiền sách | Ship khách chịu gợi ý |
+|---|---|
+| < 150.000 | 25.000 |
+| 150.000 – < 300.000 | 20.000 |
+| 300.000 – 500.000 | 16.000 |
+| > 500.000 | Ship thực tế − min(50% Ship thực tế, 50.000) |
+
+- Đơn ≤ 500.000 nặng trên 3000 g: + 6.000 mỗi 1000 g dư, tròn lên (485k, 5747 g → 34.000).
+  Đơn > 500.000 đã tính theo cân qua Ship thực tế (600k, 9000 g → 56.000 − 28.000 = 28.000).
+- Ô trống: tự điền khi đủ cân và tiền sách, tự cập nhật khi cân/tiền sách đổi. Ô đã có số khác
+  gợi ý (sửa tay, nhập từ lúc tạo/keep): giữ nguyên, hiện "Theo chính sách: X [Áp dụng]".
+  Chưa có cân thì chưa gợi ý.
+- Áp dụng J&T cả hai hình thức thanh toán; Shopee Express nhập tay; Khách tự lấy phí 0.
+
+**COD nhập J&T**
+- J&T + Người nhận thanh toán: **COD = max(0, Cần thanh toán − Tổng ship J&T)**, tức tiền sách
+  − đã nhận + Ship khách chịu − Tổng ship J&T (khách trả shipper COD + phí J&T = Cần thanh toán).
+  Ví dụ 485.000 − 100.000 + 38.000 − 38.524 = 384.476. Số âm: COD 0 kèm cảnh báo "Khách sẽ trả
+  shipper nhiều hơn số còn thu X đ, nên đổi sang Thanh toán cuối tháng hoặc giảm Phí ship";
+  không chặn lưu.
+- J&T + Thanh toán cuối tháng: COD 0 như cũ, vẫn tính bộ phí để đối chiếu. Shopee Express giữ
+  COD gợi ý max(0, bill − đã nhận). Admin vẫn sửa COD; quy tắc COD needsReview giữ nguyên.
+
+**Lưu và hiển thị**
+- Chốt/sửa bill đóng gói ghi `jntActualFee`, `jntInsuranceFee`, `jntTotalFee` vào snapshot lần
+  giao (jsonb, không migration). Bill nháp (Nháp/Đang keep) chưa có snapshot: card gọi quote từ
+  cân/phí đã lưu. Snapshot trước 29/11 không có khóa: ẩn dòng, không tính bù. Lần tải đầu tự điền
+  phí/COD vẫn tính là chưa sửa (như cân gợi ý).
+- Tab Xuất bill, phần Nội bộ: khối chỉ đọc dưới Trọng lượng/COD, cập nhật khi gõ cân — Ship
+  thực tế, Phí khai giá (0,108% × tiền sách), Tổng ship J&T, Ship khách chịu, Tiệm chịu thêm,
+  COD gợi ý [Dùng số này]. Không dòng nào lên bill gửi khách.
+- Card Giao hàng (đơn hàng chỉ OWNER, như toàn module): sau "Thanh toán ship" là Ship thực tế · Phí khai giá ·
+  Tổng ship J&T · Ship khách chịu · Tiệm chịu thêm · **COD nhập J&T** (nút copy số không dấu
+  chấm) và Khai giá (giá trị hàng) có nút copy.
+
 ## Bill để chụp màn hình
 
 - Chỉ OWNER, trong tab Xuất bill. Không có link công khai, tải ảnh, in hay PDF.

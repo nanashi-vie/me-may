@@ -871,6 +871,67 @@
             {{ d.customerCodeSnapshot }} · {{ d.customerPhoneSnapshot || 'Chưa có SĐT' }}
           </p>
         </section>
+        <ng-template #jntRows let-cod="cod" let-mode="mode">
+          @if (jntFees(); as f) {
+            <div class="jnt-row">
+              <dt>Ship thực tế</dt>
+              <dd>{{ money(f.actualFee) }}</dd>
+            </div>
+            <div class="jnt-row">
+              <dt>Phí khai giá</dt>
+              <dd>{{ money(f.insuranceFee) }}</dd>
+            </div>
+            <div class="jnt-row">
+              <dt>Tổng ship J&T</dt>
+              <dd><strong>{{ money(f.jntTotal) }}</strong></dd>
+            </div>
+            <div class="jnt-row">
+              <dt>Ship khách chịu</dt>
+              <dd>{{ money(f.customerFee) }}</dd>
+            </div>
+            <div class="jnt-row">
+              <dt>Tiệm chịu thêm</dt>
+              <dd>
+                {{ money(f.shopExtra) }}
+                @if ((f.shopExtra ?? 0) < 0) {
+                  <small class="muted">tiệm có lời</small>
+                }
+              </dd>
+            </div>
+            <div class="jnt-copy">
+              <dt>Khai giá (giá trị hàng)</dt>
+              <dd>
+                {{ money(f.declaredValue) }}
+                <button
+                  type="button"
+                  class="text-button"
+                  [attr.aria-label]="'Sao chép khai giá ' + f.declaredValue"
+                  (click)="copyNumber(f.declaredValue, 'khai giá')"
+                >
+                  Sao chép
+                </button>
+              </dd>
+            </div>
+          }
+          <div [class.jnt-copy]="!!jntFees()">
+            <dt>{{ jntFees() && mode === 'RECIPIENT' ? 'COD nhập J&T' : 'COD' }}</dt>
+            <dd>
+              @if (jntFees() && mode === 'RECIPIENT') {
+                <strong>{{ money(cod) }}</strong>
+                <button
+                  type="button"
+                  class="text-button"
+                  [attr.aria-label]="'Sao chép COD ' + cod"
+                  (click)="copyNumber(cod, 'COD')"
+                >
+                  Sao chép
+                </button>
+              } @else {
+                {{ money(cod) }}
+              }
+            </dd>
+          </div>
+        </ng-template>
         <section class="card delivery-card" aria-labelledby="delivery-title">
           <h2 id="delivery-title">Giao hàng</h2>
           @if (shipment(); as s) {
@@ -908,10 +969,10 @@
                   }}
                 </dd>
               </div>
-              <div>
-                <dt>COD</dt>
-                <dd>{{ money(s.shippingSnapshot.codAmount) }}</dd>
-              </div>
+              <ng-container
+                [ngTemplateOutlet]="jntRows"
+                [ngTemplateOutletContext]="{ cod: s.shippingSnapshot.codAmount, mode: s.shippingSnapshot.customerPaymentMode }"
+              />
               <div>
                 <dt>Mã vận đơn</dt>
                 <dd>{{ d.trackingCode || 'Chưa có' }}</dd>
@@ -962,10 +1023,10 @@
                     }}
                   </dd>
                 </div>
-                <div>
-                  <dt>COD</dt>
-                  <dd>{{ money(d.codAmount) }}</dd>
-                </div>
+                <ng-container
+                  [ngTemplateOutlet]="jntRows"
+                  [ngTemplateOutletContext]="{ cod: d.codAmount, mode: d.customerPaymentMode }"
+                />
               }
             </dl>
             @if (state !== 'cancelled') {
@@ -983,6 +1044,7 @@
               </button>
             }
           }
+          <p class="copied" role="status" aria-live="polite">{{ copied() }}</p>
           @if (d.shipments.length) {
             <details>
               <summary>Lịch sử giao hàng</summary>
@@ -1003,6 +1065,9 @@
                     {{ s.shippingSnapshot.shippingPaymentType }} · COD
                     {{ money(s.shippingSnapshot.codAmount) }} · Khai giá
                     {{ money(s.shippingSnapshot.declaredValue) }}
+                    @if (s.shippingSnapshot.jntTotalFee != null) {
+                      · Tổng ship J&T {{ money(s.shippingSnapshot.jntTotalFee) }}
+                    }
                   </p>
                   <p>
                     Ship khách trả lũy kế {{ money(s.shippingSnapshot.shippingFee) }} · Thu thêm lần

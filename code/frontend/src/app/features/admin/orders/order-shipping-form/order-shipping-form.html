@@ -80,7 +80,7 @@
                   placeholder="nhập phí"
                   aria-label="Phí ship khách trả (VNĐ)"
                   [(ngModel)]="model.shippingFee"
-                  (ngModelChange)="suggestCod()"
+                  (ngModelChange)="feeTyped()"
                 />
                 @if (model.shippingFee !== null) {
                   đ
@@ -116,7 +116,7 @@
                   name="mode"
                   value="RECIPIENT"
                   [(ngModel)]="model.customerPaymentMode"
-                  (ngModelChange)="manualCod = false; suggestCod()"
+                  (ngModelChange)="manualCod = false; suggestCod(); requestQuote()"
                 />Người nhận thanh toán</label
               ><label
                 ><input
@@ -124,7 +124,7 @@
                   name="mode"
                   value="MONTHLY"
                   [(ngModel)]="model.customerPaymentMode"
-                  (ngModelChange)="manualCod = false; suggestCod()"
+                  (ngModelChange)="manualCod = false; suggestCod(); requestQuote()"
                 />Thanh toán cuối tháng</label
               >
             </fieldset>
@@ -137,7 +137,7 @@
                 name="weight"
                 required
                 [(ngModel)]="model.parcelWeightGrams"
-                (ngModelChange)="manualWeight = true; model.parcelWeightConfirmed = false"
+                (ngModelChange)="manualWeight = true; model.parcelWeightConfirmed = false; requestQuote()"
               />
               @if (weightHint(); as hint) {
                 <small>{{ hint }}</small>
@@ -163,6 +163,57 @@
               </p>
             }
           </div>
+          @if (policyFee(); as fee) {
+            <p class="policy-fee">
+              Phí ship theo chính sách: {{ money(fee) }}
+              <button type="button" class="text-button" (click)="applyPolicyFee()">Áp dụng</button>
+            </p>
+          }
+          @if (quote(); as q) {
+            @if (q.jntTotal !== null) {
+              <dl class="jnt-fees" aria-label="Phí J&T">
+                <div>
+                  <dt>Ship thực tế</dt>
+                  <dd>{{ money(q.actualFee) }}</dd>
+                </div>
+                <div>
+                  <dt>Phí khai giá <small>0,108% × {{ money(declaredValue()) }}</small></dt>
+                  <dd>{{ money(q.insuranceFee) }}</dd>
+                </div>
+                <div class="strong">
+                  <dt>Tổng ship J&T</dt>
+                  <dd>{{ money(q.jntTotal) }}</dd>
+                </div>
+                <div>
+                  <dt>Ship khách chịu</dt>
+                  <dd>{{ money(model.shippingFee) }}</dd>
+                </div>
+                <div>
+                  <dt>Tiệm chịu thêm @if ((q.shopExtra ?? 0) < 0) {<small>tiệm có lời</small>}</dt>
+                  <dd>{{ money(q.shopExtra) }}</dd>
+                </div>
+                @if (model.customerPaymentMode === 'RECIPIENT') {
+                  <div class="strong">
+                    <dt>COD gợi ý</dt>
+                    <dd>
+                      {{ money(q.codSuggestion) }}
+                      @if (!readOnly() && model.codAmount !== q.codSuggestion) {
+                        <button type="button" class="text-button" (click)="useCodSuggestion()">
+                          Dùng số này
+                        </button>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+              @if (model.customerPaymentMode === 'RECIPIENT' && q.codShortfall) {
+                <p class="warning" role="status">
+                  Khách sẽ trả shipper nhiều hơn số còn thu {{ money(q.codShortfall) }}, nên đổi sang
+                  Thanh toán cuối tháng hoặc giảm Phí ship.
+                </p>
+              }
+            }
+          }
         } @else {
           <p class="muted">Khách lấy tại tiệm: cần thanh toán đủ trước khi giao.</p>
           @if ((balance() ?? 0) > 0 && !readOnly()) {

@@ -1,7 +1,27 @@
 import { TestBed } from '@angular/core/testing';
 import { OrderShippingForm } from './order-shipping-form';
 import { vi } from 'vitest';
+import { of } from 'rxjs';
+import { OrderApi } from '../order-api';
+import { JntQuote } from '../order-models';
+const NO_QUOTE: JntQuote = {
+  actualFee: null,
+  insuranceFee: null,
+  jntTotal: null,
+  shopExtra: null,
+  customerFeeSuggestion: null,
+  codSuggestion: null,
+  codShortfall: null,
+};
 describe('OrderShippingForm', () => {
+  let quote: JntQuote = NO_QUOTE;
+  const shippingQuote = vi.fn(() => of(quote));
+  beforeEach(() => {
+    quote = NO_QUOTE;
+    shippingQuote.mockClear();
+    TestBed.configureTestingModule({ providers: [{ provide: OrderApi, useValue: { shippingQuote } }] });
+  });
+  const settle = () => new Promise((r) => setTimeout(r, 300));
   const order = (patch: object = {}, totals: object = {}) =>
     ({
       status: 'KEEPING',
@@ -238,5 +258,57 @@ describe('OrderShippingForm', () => {
     expect(t.c.readOnly()).toBe(true);
     expect(t.c.model.recipientName).toBe('Reader');
     expect(t.c.dirty()).toBe(false);
+  });
+  describe('J&T fees (owner 29/11/2026)', () => {
+    const jnt: JntQuote = {
+      actualFee: 38000,
+      insuranceFee: 524,
+      jntTotal: 38524,
+      shopExtra: 4524,
+      customerFeeSuggestion: 34000,
+      codSuggestion: 380476,
+      codShortfall: 0,
+    };
+    it('fills an empty fee from the policy and uses the J&T COD without marking the bill changed', async () => {
+      quote = jnt;
+      const t = await shown(order({ id: '7', shippingFee: null, shippingProvider: 'JNT', customerPaymentMode: null, codAmount: 0 }, { goodsTotal: 485000, paidAmount: 100000 }));
+      await settle();
+      t.f.detectChanges();
+      expect(shippingQuote).toHaveBeenCalledWith('7', expect.objectContaining({ shippingFee: null, provider: 'JNT', mode: 'RECIPIENT' }));
+      expect(t.c.model.shippingFee).toBe(34000);
+      expect(t.c.model.codAmount).toBe(380476);
+      expect(t.c.dirty()).toBe(false);
+      const rows = [...t.f.nativeElement.querySelectorAll('.jnt-fees > div')].map((d: Element) =>
+        [...d.children].map((c) => c.textContent!.trim().replace(/\s+/g, ' ')).join(' | '),
+      );
+      expect(rows).toContain('Tổng ship J&T | 38.524đ');
+      expect(rows).toContain('COD gợi ý | 380.476đ');
+      expect(t.f.nativeElement.querySelector('app-order-bill').textContent).not.toContain('J&T');
+    });
+    it('keeps a typed fee and offers the policy fee', async () => {
+      quote = jnt;
+      const t = await shown(order({ id: '7', shippingFee: 38000, shippingProvider: 'JNT', customerPaymentMode: 'RECIPIENT' }));
+      await settle();
+      t.f.detectChanges();
+      expect(t.c.model.shippingFee).toBe(38000);
+      expect(t.c.policyFee()).toBe(34000);
+      expect(shippingQuote).toHaveBeenLastCalledWith('7', expect.objectContaining({ shippingFee: 38000 }));
+      (t.f.nativeElement.querySelector('.policy-fee button') as HTMLButtonElement).click();
+      expect(t.c.model.shippingFee).toBe(34000);
+      expect(t.c.feeAuto).toBe(true);
+    });
+    it('warns when the receiver would pay the shipper more than is owed', async () => {
+      quote = { ...jnt, codSuggestion: 0, codShortfall: 108 };
+      const t = await shown(order({ id: '7', shippingFee: 20000, shippingProvider: 'JNT', customerPaymentMode: 'RECIPIENT' }));
+      await settle();
+      t.f.detectChanges();
+      expect(t.f.nativeElement.querySelector('.warning').textContent).toContain('108đ');
+    });
+    it('asks for no quote for Shopee Express and keeps the old COD', async () => {
+      const t = await shown(order({ id: '7', shippingProvider: 'SPX', customerPaymentMode: null }));
+      await settle();
+      expect(shippingQuote).not.toHaveBeenCalled();
+      expect(t.c.model.codAmount).toBe(170000 + 30000);
+    });
   });
 });
