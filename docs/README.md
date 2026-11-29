@@ -43,6 +43,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này.
+Đang mở: [xuất Excel và nhập lại để sửa đồng loạt](specs/2026-11-29-book-excel-roundtrip-design.md) (owner duyệt 29/11), [kế hoạch triển khai](specs/2026-11-29-book-excel-roundtrip-plan.md).
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
 tiêu chí còn mở và bằng chứng về đúng nguồn. Git lưu phiên bản trước.

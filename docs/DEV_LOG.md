@@ -5762,3 +5762,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `cd code/frontend && npm run build` → **đạt, 0 lỗi, 0 cảnh báo** (`home-page.scss` 5.754 bytes < 6 kB).
   - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
 - **Git**: chuẩn bị commit và push lên `dev`.
+
+### 2026-11-29 — BOOK-EXCEL-ROUNDTRIP-01 — Thiết kế xuất Excel và nhập lại để sửa đồng loạt
+
+- **Yêu cầu**: chủ muốn xuất toàn bộ sách (~687) ra Excel đủ cột (không ảnh), sửa đồng loạt rồi import lại; thường sửa thể loại, đặc điểm, link video, trình độ đọc.
+- **Phát hiện**: import hiện tại chỉ tạo sách Ẩn mới, chặn tên trùng, tối đa 100 dòng, V4 chỉ 8 cột, không có mã nên không nhập lại được file xuất.
+- **Quyết định**: owner chọn hướng A: định dạng V5 đủ cột dùng chung cho xuất và nhập; có mã thì cập nhật (kiểm `version`), không mã thì tạo mới. Hướng B (luồng riêng) và C (ít cột) không chọn. Builder check bằng subagent; hai điểm được chốt theo editor: tên trùng ở dòng sửa chỉ cảnh báo, giá trị bằng giá trị đang lưu luôn được nhận.
+- **File**: `docs/specs/2026-11-29-book-excel-roundtrip-design.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chưa có code nên chưa chạy test.
+- **Tiếp theo**: owner duyệt spec → viết implementation plan. Thay đổi còn local, chưa commit.
+- **Cập nhật 29/11**: owner duyệt spec. Đã viết `docs/specs/2026-11-29-book-excel-roundtrip-plan.md` (6 task: export/snapshot, reader V5, so sánh/preview, commit/migration V42, frontend, kiểm chứng/tài liệu). Chưa code, chưa commit.

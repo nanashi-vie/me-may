@@ -4,6 +4,8 @@ Cập nhật 29/11/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `BOOK-EXCEL-ROUNDTRIP-01` (29/11, thiết kế, chưa code): xuất toàn bộ sách ra Excel định dạng V5 đủ cột và nhập lại để sửa đồng loạt theo mã MM; owner chọn hướng A (một định dạng chung cho xuất và nhập). Owner đã duyệt [thiết kế](specs/2026-11-29-book-excel-roundtrip-design.md); [kế hoạch](specs/2026-11-29-book-excel-roundtrip-plan.md) 6 task chờ owner xem và chọn cách thực thi.
+
 - `ADMIN-BTN-HOVER-FIX-01` (29/11, đã push `dev`): sửa lỗi mất chữ khi hover nút `<a class="button">` trong `.admin-content` (như nút `Thêm sách` ở `/admin/sach` và `+ Tạo đơn hàng` ở `/admin/orders`) trong `code/frontend/src/styles.scss` bằng cách thu hẹp `a` / `a:hover` sang `:not(.button)` và giữ `color: #fff` cho `.button:hover`, `.success:hover`, `.danger:hover`. Chỉ frontend; `npm test -- --watch=false` đạt `82/82 files, 663/663 tests`, `npm run build` đạt `0 lỗi, 0 cảnh báo`. Chưa kiểm trình duyệt live.
 
 - `UI-POLISH-01` (29/11, đã push `dev`):
