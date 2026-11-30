@@ -178,4 +178,12 @@ describe('photo panel accessible order and readonly mode',()=>{
   for(const block of await f.getDeferBlocks())await block.render(DeferBlockState.Complete);
   expect(f.nativeElement.querySelectorAll('img')).toHaveLength(2);expect(f.nativeElement.querySelectorAll('input,select,fieldset')).toHaveLength(0);expect(f.nativeElement.querySelectorAll('.view-photo')).toHaveLength(2);
  });
+ it('uses shared multi-file upload card with photo count footer and pill replace controls',()=>{
+  const {f}=setup();
+  const root=f.nativeElement as HTMLElement;
+  expect(root.querySelector('app-file-upload input[type="file"][multiple]')).not.toBeNull();
+  expect(root.querySelector('app-file-upload .file-label')?.textContent?.trim()).toBe('Đã có 2 / 8 ảnh');
+  expect(root.querySelector('app-file-upload .clear-btn')).toBeNull();
+  expect(root.querySelectorAll('.photo-slot label.replace-action')).toHaveLength(2);
+ });
 });

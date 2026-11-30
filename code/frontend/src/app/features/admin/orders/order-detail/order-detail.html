@@ -342,40 +342,45 @@
                   ><input type="checkbox" name="noProof" [(ngModel)]="payment.noProof" />Chuyển
                   khoản không có ảnh bill</label
                 >
-                <div class="grid">
+                <div class="grid payment-grid">
                   <label
                     ><span>Số tiền (VNĐ) *</span
                     ><input appVndInput name="amount" required [(ngModel)]="payment.amount"
                   /></label>
+                  <label class="payment-note"
+                    ><span>{{ payment.noProof ? 'Lý do không có ảnh *' : 'Ghi chú' }}</span
+                    ><textarea
+                      name="note"
+                      rows="1"
+                      maxlength="1000"
+                      [(ngModel)]="payment.note"
+                    ></textarea>
+                  </label>
                   @if (!payment.noProof) {
-                    <label class="proof-field"
-                      ><span>Ảnh bill chuyển khoản *</span
-                      ><input
-                        type="file"
-                        name="proof"
+                    <div class="proof-field full">
+                      <span class="field-caption">Ảnh bill chuyển khoản *</span>
+                      <app-file-upload
+                        inputName="proof"
                         accept="image/jpeg,image/png"
-                        [attr.aria-invalid]="proofError() ? true : null"
-                        [attr.aria-describedby]="proofError() ? 'proof-error' : null"
-                        (change)="chooseProof($any($event.target).files?.[0] ?? null)"
+                        ariaLabel="Ảnh bill chuyển khoản"
+                        prompt="Chọn ảnh hoặc kéo thả vào đây"
+                        hint="JPG, PNG · tối đa 10 MB · Hỗ trợ Ctrl+V / Cmd+V dán ảnh"
+                        [fileName]="proofFileName()"
+                        [previewUrl]="proofPreview()"
+                        previewAlt="Ảnh bill đã chọn"
+                        [invalid]="!!proofError()"
+                        [describedBy]="proofError() ? 'proof-error' : null"
+                        [disabled]="busy() || !!pending()"
+                        (filesSelected)="chooseProof($event[0])"
+                        (cleared)="chooseProof(null)"
                       />
                       @if (proofError()) {
                         <small class="error" id="proof-error" role="alert">{{
                           proofError()
                         }}</small>
                       }
-                      @if (proofPreview()) {
-                        <img class="proof-preview" [src]="proofPreview()" alt="Ảnh bill đã chọn" />
-                      }
-                    </label>
+                    </div>
                   }
-                  <label class="full"
-                    ><span>{{ payment.noProof ? 'Lý do không có ảnh *' : 'Ghi chú' }}</span
-                    ><textarea
-                      name="note"
-                      maxlength="1000"
-                      [(ngModel)]="payment.note"
-                    ></textarea>
-                  </label>
                 </div>
                 @if (payment.transactionType === 'REFUND') {
                   <label class="check"

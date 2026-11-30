@@ -5,24 +5,18 @@
     có thể lưu sách ẩn khi bộ ảnh chưa hoàn thiện.
   </p>
   @if (!readonly()) {
-    <div
-      class="drop-zone"
-      [class.dragging]="dragging()"
-      (dragover)="over($event)"
-      (dragleave)="dragging.set(false)"
-      (drop)="dropFiles($event)"
-    >
-      <label
-        >Chọn nhiều ảnh hoặc kéo file vào đây<input
-          type="file"
-          multiple
-          [accept]="acceptedImages()"
-          [disabled]="writeLocked()"
-          (change)="select($event)"
-      /></label>
-      <small
-        >Ảnh tối đa 10 MiB và 25 megapixel. Với LOCAL, chọn file gốc dùng để đối chiếu nguồn Drive.</small
-      >
+    <div class="media-upload">
+      <app-file-upload
+        [accept]="acceptedImages()"
+        [multiple]="true"
+        [disabled]="writeLocked()"
+        [clearable]="false"
+        ariaLabel="Chọn nhiều ảnh sách"
+        prompt="Chọn nhiều ảnh hoặc kéo thả vào đây"
+        hint="Ảnh tối đa 10 MiB và 25 megapixel. Với LOCAL, chọn file gốc dùng để đối chiếu nguồn Drive."
+        [footerText]="photoSummary()"
+        (filesSelected)="addFiles($event)"
+      />
     </div>
   }
   @if (!readonly()) {
@@ -208,6 +202,18 @@
               >
                 Gỡ ảnh
               </button>
+              <label
+                class="replace-action"
+                [class.disabled]="writeLocked() || drive.active() || row.sourceBusy || row.commitBusy || row.state !== 'READY' || row.pendingLocal"
+              >
+                Thay ảnh
+                <input
+                  type="file"
+                  [accept]="acceptedImages()"
+                  [disabled]="row.state !== 'READY' || row.pendingLocal"
+                  (change)="replace(row.id, $event)"
+                />
+              </label>
             </div>
             @if (row.state === 'error') {
               <button type="button" [disabled]="photos.expired()" (click)="photos.retry(row.id)">
@@ -219,13 +225,6 @@
                 Giữ ảnh cũ
               </button>
             }
-            <label
-              >Thay ảnh<input
-                type="file"
-                [accept]="acceptedImages()"
-                [disabled]="row.state !== 'READY' || row.pendingLocal"
-                (change)="replace(row.id, $event)"
-            /></label>
             @if (row.provider === 'LOCAL' && row.state === 'READY') {
               <label>
                 Nguồn Drive

@@ -170,4 +170,13 @@ describe('BookImport file and session boundaries',()=>{
       expect(text.indexOf('Đã tạo')).toBeLessThan(text.indexOf('MM-000008'));
     });
   });
+  it('shows selected filename with size in app-file-upload and clears on trash click',()=>{
+    const f=setup(),c=f.componentInstance,root=f.nativeElement as HTMLElement;
+    const file=new File(['a'.repeat(2048)],'catalog.xlsx');
+    c.filesSelected([file]);f.detectChanges();
+    expect(root.querySelector('app-file-upload .file-label')?.textContent?.trim()).toBe('catalog.xlsx (2.0 KB)');
+    (root.querySelector('app-file-upload .clear-btn') as HTMLButtonElement).click();f.detectChanges();
+    expect(c.selectedFile()).toBeNull();
+    expect(root.querySelector('app-file-upload .file-label')?.textContent?.trim()).toBe('Chưa chọn file');
+  });
 });

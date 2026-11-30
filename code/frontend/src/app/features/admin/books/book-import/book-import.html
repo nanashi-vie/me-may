@@ -23,8 +23,19 @@
 }
 @if (editable()) {
   <section aria-labelledby="file-title"><h2 id="file-title">1. Kiểm tra file</h2>
-    <label>File CSV/Excel<input type="file" #fileInput accept=".csv,.xlsx" [disabled]="busy()" (change)="fileChanged($event)" /></label>
-    @if (selectedFile(); as file) {<p>Đã chọn: {{ file.name }} · {{ file.size }} bytes</p>}
+    <div class="import-upload">
+      <app-file-upload
+        accept=".csv,.xlsx"
+        ariaLabel="File CSV hoặc Excel"
+        prompt="Chọn file CSV/Excel hoặc kéo thả vào đây"
+        hint="Hỗ trợ .csv, .xlsx · tối đa 2 MB"
+        [fileName]="selectedFileLabel()"
+        [disabled]="busy()"
+        [invalid]="!!error() && !!selectedFile()"
+        (filesSelected)="filesSelected($event)"
+        (cleared)="discard()"
+      />
+    </div>
     <button type="button" (click)="checkFile()" [disabled]="!selectedFile() || busy() || needsLogin() || retryable()">Kiểm tra file</button>
     @if (busy()) {<p role="status">Đang xử lý… File và lần import đang được kiểm tra.</p>}
     @if (retryAfter()) {<p>Thử lại sau {{ retryAfter() }} giây.</p>}
@@ -93,7 +104,7 @@
         <h2 id="final-import-title">3. Xác nhận import</h2>
         @if (items()) { <p>Đã kiểm tra lại file. Thay đổi chỉ được ghi sau khi bạn xác nhận; sách mới được tạo ở trạng thái Ẩn.</p> }
         @else { <p>Đã kiểm tra lại file. Sách sẽ được tạo ở trạng thái Ẩn sau khi bạn xác nhận.</p> }
-        <button type="button" class="secondary" [disabled]="busy()" (click)="discard(fileInput)">Hủy import</button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="discard()">Hủy import</button>
         <button type="button" [disabled]="!canConfirm()" (click)="confirm()">@if (items()) {Xác nhận: tạo {{ counts().created }}, sửa {{ counts().updated }} sách} @else {Xác nhận import {{ result.document.groups.length }} sách ẩn}</button>
       </section>
     }

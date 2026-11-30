@@ -56,6 +56,7 @@ import {
 } from './order-detail-view';
 import { OrderTimeline } from './order-timeline';
 import { OrderActionsMenu } from './order-actions-menu';
+import { FileUpload } from '../../../../shared/file-upload/file-upload';
 type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
 const tabOf = (q: string | null | undefined): Tab => (q === 'bill' || q === 'total' ? 'bill' : 'detail');
@@ -94,9 +95,10 @@ type Panel =
     OrderShippingForm,
     OrderTimeline,
     OrderActionsMenu,
+    FileUpload,
   ],
   templateUrl: './order-detail.html',
-  styleUrls: ['../orders.scss', '../order-picker.scss', './order-detail.scss', './order-delivery.scss'],
+  styleUrls: ['../orders.scss', '../order-picker.scss', './order-detail.scss', './order-delivery.scss', './order-payment.scss'],
 })
 export class OrderDetailPage {
   private readonly api = inject(OrderApi);
@@ -127,6 +129,7 @@ export class OrderDetailPage {
   readonly paymentConflict = signal(false);
   /** The receipt stays outside `pending` (which is JSON-cloned) so a retry resends the same file. */
   readonly paymentProof = signal<File | null>(null);
+  readonly proofFileName = computed(() => this.paymentProof()?.name ?? '');
   readonly proofPreview = signal('');
   readonly proofError = signal('');
   readonly viewing = signal<OrderPayment | null>(null);
@@ -764,6 +767,30 @@ export class OrderDetailPage {
     this.openPanel('payment');
     this.payment = { transactionType: type, amount: null, note: '', noProof: false };
     this.chooseProof(null);
+  }
+  @HostListener('window:paste', ['$event'])
+  pasteProof(event: ClipboardEvent) {
+    if (this.panel() !== 'payment' || this.payment.noProof || this.busy() || this.pending()) return;
+    const data = event.clipboardData;
+    if (!data) return;
+    let image: File | null = null;
+    for (const item of Array.from(data.items ?? [])) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        image = item.getAsFile();
+        if (image) break;
+      }
+    }
+    if (!image) {
+      image = Array.from(data.files ?? []).find((f) => f.type.startsWith('image/')) ?? null;
+    }
+    if (!image) return;
+    event.preventDefault();
+    const file = image.name
+      ? image
+      : new File([image], image.type === 'image/jpeg' ? 'anh-bill.jpg' : 'anh-bill.png', {
+          type: image.type,
+        });
+    this.chooseProof(file);
   }
   chooseProof(file: File | null) {
     if (this.proofPreview()) URL.revokeObjectURL?.(this.proofPreview());
