@@ -73,7 +73,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
 |---|---|---|---|
 | Tất cả (trống, `ALL`) | Mọi đơn chưa vào Thùng rác | Không | `created_at` giảm (hoặc `completed_at` giảm khi lọc ngày bàn giao) |
 | Chờ xử lý (`cho-xu-ly`, `ACTION`) | DRAFT | Không | `created_at` tăng |
-| Đang keep (`dang-keep`, `KEEPING`) | KEEPING | Quá hạn, Đến hạn hôm nay, Sắp hết hạn | `keep_until` tăng |
+| Đang keep (`dang-keep`, `KEEPING`) | KEEPING | Quá hạn, Đến hạn hôm nay, Sắp hết hạn | `created_at` giảm (mới nhất trước) |
 | Đang đóng gói (`dang-dong-goi`, `PACKING`) | READY_TO_SHIP | Không | `created_at` tăng |
 | Hoàn tất (`hoan-tat`, `COMPLETED`) | COMPLETED | Không | `completed_at` giảm |
 | Hủy/Hoàn (`huy-hoan`, `CLOSED`) | CANCELLED gồm RETURNED | Đã hủy, Đã hoàn đơn | `cancelled_at` giảm |
@@ -102,11 +102,11 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   Enter mở ("Mở đơn DH-…"). Menu ⋮ chỉ có Xóa theo [TRASH](TRASH.md): đơn hủy còn giữ tiền
   vẫn có ⋮ để xem giải thích; đơn không thuộc diện xóa hiện "—". Menu mở cạnh nút, Esc/bấm
   ngoài đóng và trả focus về ⋮.
-- Mỗi đơn thuộc đúng một nhóm; tổng năm nhóm bằng Tất cả. Không có tự chọn sắp xếp.
+- Mỗi đơn thuộc đúng một nhóm; tổng năm nhóm bằng Tất cả. Tiêu đề cột `Ngày tạo / Bàn giao` cho bấm trực tiếp từng tên để sắp xếp 3 nhịp (`Mới → Cũ ↓` → `Cũ → Mới ↑` → bỏ sort về mặc định theo tab, `nulls last`); lưu `?sort=` trên URL, bấm sort về trang 0, đổi tab tự reset `sort`; 3 tab chưa giao (`Chờ xử lý`, `Đang keep`, `Đang đóng gói`) chỉ bật bấm `Ngày tạo`.
 - Số cạnh tab và nút phụ theo từ khóa, khoảng ngày (tạo hoặc bàn giao), khách; không theo nhóm, nút phụ, trang. Số 0 mờ nhưng bấm được. Tab Đang keep thêm "· N quá hạn" đỏ khi N > 0.
 - Bộ lọc thu gọn gồm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) + `Từ/Đến ngày`, đồng bộ 2 chiều với lọc nhanh, tự mở khi nhập ngày tay; khi đó nút Bộ lọc có chấm và hàng ngày có Xóa lọc. Lọc khách hiện "Đang xem đơn của [tên] ✕" (chưa có dòng thì "một khách"). Xóa lọc bỏ ngày/khách và đưa `Lọc theo` về Ngày tạo, giữ tab, nút phụ, từ khóa; bấm ✕/Xóa lọc đưa focus về Bộ lọc. Từ ngày sau Đến ngày: báo lỗi, không gọi API, ẩn số. Ô tìm không bị viết đè khi đang gõ.
-- Đổi tab giữ từ khóa, loại/khoảng ngày, khách, size; bỏ nút phụ và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`. Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý, READY_TO_SHIP → Đang đóng gói); UNSUCCESSFUL và giá trị lạ → Tất cả. Trang vượt quá số trang tự về trang cuối còn dữ liệu.
-- `GET /orders`: `group` sai trả 400, trống là `ALL`, AND với `status`/`keepWarning`; hỗ trợ `createdFrom/To` hoặc `completedFrom/To` (gửi lẫn cả hai hoặc sai định dạng/ngược ngày trả 400); trả `completedAt`, `cancelledAt`. `GET /orders/stats` kiểm mọi tham số nhưng không áp dụng `group`/`status`/`keepWarning`/trang; có đủ 6 nhãn và ba mức hạn.
+- Đổi tab giữ từ khóa, loại/khoảng ngày, khách, size; bỏ nút phụ, `sort` và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`. Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý, READY_TO_SHIP → Đang đóng gói); UNSUCCESSFUL và giá trị lạ → Tất cả. Trang vượt quá số trang tự về trang cuối còn dữ liệu.
+- `GET /orders`: `group` sai trả 400, trống là `ALL`, AND với `status`/`keepWarning`; hỗ trợ `sort` (`created_desc`/`created_asc`/`completed_desc`/`completed_asc`, giá trị lạ trả 400) và `createdFrom/To` hoặc `completedFrom/To` (gửi lẫn cả hai hoặc sai định dạng/ngược ngày trả 400); trả `completedAt`, `cancelledAt`. `GET /orders/stats` kiểm mọi tham số (gồm `sort`) nhưng không áp dụng `group`/`status`/`keepWarning`/`sort`/trang; có đủ 6 nhãn và ba mức hạn.
 - Số và danh sách tải riêng: số lỗi thì ẩn số, danh sách vẫn dùng; đang tải giữ số cũ; đổi phiên xóa ngay.
 - Desktop là chính; màn hẹp tab và nút phụ cuộn ngang bằng CSS.
 

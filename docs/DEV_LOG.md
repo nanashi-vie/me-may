@@ -5848,3 +5848,19 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo** (đã sửa cảnh báo `NG8102` và ngân sách CSS bằng `order-payment.scss`).
   - Chưa chạy: kiểm tra trực quan trình duyệt live.
 - **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-11-30 — ORDER-SORT-PACKING-CTA-01 — Nút Chuyển sang đóng gói cam pastel, sort 3 nhịp Ngày tạo / Bàn giao và Đang keep mặc định mới nhất
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  1. Đổi nút **Chuyển sang đóng gói** ở tab Xuất bill sang cam pastel (`#fed7aa` nền, `#b45309` chữ, viền mảnh) khớp màu tab `Đang đóng gói`; giữ nguyên `Lưu bill` và `Hoàn tác`.
+  2. Tab **Đang keep** (`KEEPING`) mặc định xếp theo Ngày tạo mới nhất (`created_at desc, id desc`) cho toàn bộ tab (gồm cả `Quá hạn`, `Đến hạn hôm nay`, `Sắp hết hạn`); chưa thêm sort cho cột `Hạn keep`.
+  3. Tiêu đề cột **Ngày tạo / Bàn giao** cho bấm đúng tên `Ngày tạo` hoặc `Bàn giao` để quay vòng 3 nhịp (`Mới → Cũ ↓` → `Cũ → Mới ↑` → bỏ sort về mặc định theo tab, `nulls last`), lưu `?sort=` trên URL, bấm sort về trang 0, đổi tab tự reset `sort`; 3 tab chưa từng bàn giao (`Chờ xử lý`, `Đang keep`, `Đang đóng gói`) giữ nguyên nhãn cột nhưng chỉ bật bấm sort `Ngày tạo`.
+- **Thay đổi (không migration DB; deploy backend trước frontend)**:
+  - Backend: `OrderDtos.java` (đổi `Group.KEEPING` sang `o.created_at desc,o.id desc`; thêm `sort` vào `OrderFilter` giữ constructor cũ), `OrderController.java` (đọc query `sort`), `OrderQueryService.java` (allowlist `created_desc`/`created_asc`/`completed_desc`/`completed_asc`, giá trị lạ trả `400 invalid_request` trên cả `/orders` và `/orders/stats`), `OrderListApiTest.java` (cập nhật test `KEEPING` và thêm `supportsExplicitCreatedAndHandoverSortsAndRejectsUnknownSort`).
+  - Frontend: `order-shipping-form.html|scss|spec.ts` (`.packing-cta` cam pastel `#fed7aa`/`#b45309`), `order-models.ts`, `order-groups.ts|spec.ts` (parse/serialize `sort`, bỏ `completed_*` trên tab chưa giao), `order-list.ts|html|scss|spec.ts` (nút sort 3 nhịp `Ngày tạo` / `Bàn giao`, nhấn đậm `Giao dd/MM/yyyy` khi sort theo bàn giao, reset `sort` khi đổi tab).
+  - Tài liệu: `docs/product/ORDERS.md`, `docs/product/ORDER_BILL.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (30/11/2026)**:
+  - `code/backend`: `./mvnw -B -ntp flyway:migrate test -Dtest="Order*Test,JntFeesTest"` trên container PostgreSQL 17.12 tạm (`127.0.0.1:55432/me_may_test`, đã dọn container) → **153 tests run, 0 failures, 0 errors, BUILD SUCCESS**. (Lưu ý: chạy thẳng vào DB local 5432 trước đó bị `FlywayValidateException` do DB local đang giữ migration khác từ branch khác.)
+  - `code/frontend`: `npm test -- --watch=false` → **83/83 files, 686/686 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.

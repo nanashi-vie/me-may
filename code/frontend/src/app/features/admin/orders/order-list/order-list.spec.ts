@@ -341,10 +341,20 @@ describe('OrderList', () => {
   });
   it('shows the same nine columns on every tab', async () => {
     const t = await setup();
-    const headings = ['Khách hàng', 'Mã đơn', 'Ngày tạo / Bàn giao', 'Số lượng sách', 'Tổng đơn', 'Đã cọc', 'Trạng thái', 'Hạn keep', 'Thao tác'];
+    const headingsFor = (group: string) => [
+      'Khách hàng',
+      'Mã đơn',
+      ['ALL', 'COMPLETED', 'CLOSED'].includes(group) ? 'Ngày tạo ↕ / Bàn giao ↕' : 'Ngày tạo ↕ / Bàn giao',
+      'Số lượng sách',
+      'Tổng đơn',
+      'Đã cọc',
+      'Trạng thái',
+      'Hạn keep',
+      'Thao tác',
+    ];
     for (const tab of ORDER_TABS) {
       await t.go(tab.slug ? { nhom: tab.slug } : {});
-      expect(Array.from(t.el.querySelectorAll('thead th'), t.text), tab.label).toEqual(headings);
+      expect(Array.from(t.el.querySelectorAll('thead th'), t.text), tab.label).toEqual(headingsFor(tab.group));
       expect(t.el.querySelectorAll('tbody td').length, tab.label).toBe(9);
     }
     const cells = Array.from(t.el.querySelectorAll('tbody td'), t.text);
@@ -752,6 +762,62 @@ describe('OrderList', () => {
     t.c.refresh();
     await t.settle();
     expect(dateCell().querySelector('small')).toBeNull();
+  });
+  it('cycles 3-state sort on created and handover labels, hides handover sort on non-handover tabs, and resets sort on tab change', async () => {
+    const t = await setup('OWNER', { page: '2' });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const sortBtn = (kind: 'created' | 'completed') =>
+      t.el.querySelector(`button[data-sort="${kind}"]`) as HTMLButtonElement | null;
+
+    expect(sortBtn('created')).toBeTruthy();
+    expect(sortBtn('completed')).toBeTruthy();
+
+    // Created date 3-click cycle: desc -> asc -> clear, always resetting page to 0.
+    sortBtn('created')!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ sort: 'created_desc' });
+    await t.go({ sort: 'created_desc' });
+    expect(t.text(sortBtn('created'))).toBe('Ngày tạo ↓');
+    expect(sortBtn('created')!.classList.contains('active')).toBe(true);
+
+    sortBtn('created')!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ sort: 'created_asc' });
+    await t.go({ sort: 'created_asc' });
+    expect(t.text(sortBtn('created'))).toBe('Ngày tạo ↑');
+
+    sortBtn('created')!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({});
+    await t.go({});
+    expect(t.text(sortBtn('created'))).toBe('Ngày tạo ↕');
+
+    // Handover sort cycles on ALL / COMPLETED / CLOSED and highlights handover date.
+    t.api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [
+          {
+            ...page('DH-000001').items[0],
+            status: 'COMPLETED',
+            completedAt: '2026-11-29T05:00:00Z',
+          },
+        ],
+      }),
+    );
+    sortBtn('completed')!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ sort: 'completed_desc' });
+    await t.go({ sort: 'completed_desc' });
+    expect(t.text(sortBtn('completed'))).toBe('Bàn giao ↓');
+    expect(t.el.querySelector('tbody td:nth-child(3) .handover-active')).toBeTruthy();
+
+    // Switching tab resets sort in tab link queryParams.
+    const keepTab = t.c.tabs.find((tab) => tab.group === 'KEEPING')!;
+    expect(t.c.tabQuery(keepTab)).toEqual({ nhom: 'dang-keep' });
+
+    // Non-handover tabs only allow sorting by created date while keeping the combined column label.
+    await t.go({ nhom: 'dang-keep' });
+    expect(sortBtn('created')).toBeTruthy();
+    expect(sortBtn('completed')).toBeNull();
+    expect(t.text(t.el.querySelector('th.date-sort-th'))).toBe('Ngày tạo ↕ / Bàn giao');
   });
 });
 function f(t: { f: { detectChanges(): void } }) {

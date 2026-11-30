@@ -160,7 +160,60 @@
               <tr>
                 <th>Khách hàng</th>
                 <th>Mã đơn</th>
-                <th>Ngày tạo / Bàn giao</th>
+                <th
+                  class="date-sort-th"
+                  [attr.aria-sort]="
+                    filter().sort === 'created_desc' || filter().sort === 'completed_desc'
+                      ? 'descending'
+                      : filter().sort === 'created_asc' || filter().sort === 'completed_asc'
+                        ? 'ascending'
+                        : null
+                  "
+                >
+                  <span class="sort-pair">
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      data-sort="created"
+                      [class.active]="!!sortDirection('created')"
+                      [attr.aria-pressed]="!!sortDirection('created')"
+                      [attr.aria-label]="sortAriaLabel('created')"
+                      (click)="toggleSort('created')"
+                    >
+                      Ngày tạo
+                      <span class="sort-icon" aria-hidden="true">{{
+                        sortDirection('created') === 'desc'
+                          ? '↓'
+                          : sortDirection('created') === 'asc'
+                            ? '↑'
+                            : '↕'
+                      }}</span>
+                    </button>
+                    <span class="sort-sep" aria-hidden="true"> / </span>
+                    @if (canSortHandover()) {
+                      <button
+                        type="button"
+                        class="sort-btn"
+                        data-sort="completed"
+                        [class.active]="!!sortDirection('completed')"
+                        [attr.aria-pressed]="!!sortDirection('completed')"
+                        [attr.aria-label]="sortAriaLabel('completed')"
+                        (click)="toggleSort('completed')"
+                      >
+                        Bàn giao
+                        <span class="sort-icon" aria-hidden="true">{{
+                          sortDirection('completed') === 'desc'
+                            ? '↓'
+                            : sortDirection('completed') === 'asc'
+                              ? '↑'
+                              : '↕'
+                        }}</span>
+                      </button>
+                    } @else {
+                      <span class="sort-static">Bàn giao</span>
+                    }
+                  </span>
+                </th>
                 <th class="number">Số lượng sách</th>
                 <th class="number">Tổng đơn</th>
                 <th class="number">Đã cọc</th>
@@ -185,7 +238,7 @@
                   <td class="nowrap">
                     {{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}
                     @if (o.completedAt) {
-                      <small class="handover-date" [class.handover-active]="filteringByHandover()">
+                      <small class="handover-date" [class.handover-active]="highlightHandover()">
                         Giao {{ o.completedAt | date: 'dd/MM/yyyy' : '+0700' }}
                       </small>
                     }
