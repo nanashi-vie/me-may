@@ -12,7 +12,7 @@ public abstract class CatalogueTestSupport {
  @DynamicPropertySource static void db(DynamicPropertyRegistry p){p.add("spring.datasource.url",()->PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")));}
  @Autowired protected JdbcTemplate jdbc; @Autowired protected AdminUserRepository users; @Autowired protected BookCommandService commands; @Autowired protected BookQueryService queries;
  protected AdminUser owner,staff;
- @BeforeEach void catalogueSetup(){PgTestData.clean(jdbc);var hash=new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("test-password-123");owner=users.save(new AdminUser("owner@catalogue.test",hash,AdminUser.Role.OWNER));staff=users.save(new AdminUser("staff@catalogue.test",hash,AdminUser.Role.STAFF));}
+ @BeforeEach void catalogueSetup(){PgTestData.clean(jdbc);var hash=PgTestData.TEST_PASSWORD_HASH;owner=users.save(new AdminUser("owner@catalogue.test",hash,AdminUser.Role.OWNER));staff=users.save(new AdminUser("staff@catalogue.test",hash,AdminUser.Role.STAFF));}
  protected BookDtos.BookDetail seed(AdminUser actor,BookDtos.BookWrite w){return BookTestData.seed(jdbc,queries,actor,w);}
  protected BookDtos.BookDetail update(long id,long version,AdminUser actor,BookDtos.BookWrite w){return commands.update(id,version,actor,BookFixtures.variants(w,queries.detail(id,owner).variants()));}
  protected BookDtos.BookDetail ready(){

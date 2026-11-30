@@ -7,12 +7,54 @@ on:
     branches: [main]
     paths:
       - 'code/backend/**'
-      - 'code/image-worker/**'
       - '.github/workflows/publish-backend.yml'
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: 'Run backend & image-worker tests before publish'
+        type: boolean
+        required: false
+        default: true
 
 jobs:
-  test:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Detect backend or worker changes
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git rev-parse --verify -q HEAD^1 >/dev/null; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+          else
+            base_sha="${{ github.event.pull_request.base.sha }}"
+            git cat-file -e "${base_sha}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base_sha"
+            changed=$(git diff --name-only "$base_sha" HEAD)
+          fi
+          if printf '%s\n' "$changed" | grep -qE '^(code/backend/|code/image-worker/|\.github/workflows/publish-backend\.yml$)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  backend-test:
+    needs: [changes]
+    if: >-
+      always() && !cancelled() && (
+        (github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.backend == 'true')
+        || (github.event_name == 'workflow_dispatch' && inputs.run_tests)
+      )
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -27,7 +69,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd="pg_isready -U memay_ci -d me_may_test"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
           --health-retries=10
     defaults:
@@ -54,6 +96,12 @@ jobs:
           cache: maven
           cache-dependency-path: code/backend/pom.xml
 
+      - name: Cache Maven wrapper
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('code/backend/.mvn/wrapper/maven-wrapper.properties') }}
+
       - name: Set up Node.js 22 for image worker integration tests
         uses: actions/setup-node@v5
         with:
@@ -69,24 +117,53 @@ jobs:
         working-directory: code/image-worker
         run: npm test
 
-      - name: Initialize test database with Flyway
+      - name: Migrate test database and run backend tests
         run: |
           chmod +x mvnw
-          ./mvnw -B -ntp flyway:migrate
+          ./mvnw -B -ntp flyway:migrate test
 
-      - name: Run backend tests
-        run: ./mvnw -B -ntp test
+  test:
+    needs: [changes, backend-test]
+    if: always() && !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_tests))
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Verify test gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          event="${{ github.event_name }}"
+          changes_result="${{ needs.changes.result }}"
+          backend_changed="${{ needs.changes.outputs.backend }}"
+          backend_test_result="${{ needs.backend-test.result }}"
+          if [[ "$event" == "pull_request" && "$changes_result" != "success" ]]; then
+            echo "::error::Change detection failed ($changes_result)."
+            exit 1
+          fi
+          if [[ "$backend_test_result" == "success" ]]; then
+            exit 0
+          fi
+          if [[ "$event" == "pull_request" && "$backend_changed" == "false" && "$backend_test_result" == "skipped" ]]; then
+            echo "No backend, image-worker, or workflow changes detected; skipping backend test suite."
+            exit 0
+          fi
+          echo "::error::Required backend tests did not succeed (result=$backend_test_result, backend_changed=$backend_changed)."
+          exit 1
 
   publish:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' && (
+        github.event_name == 'push'
+        || (github.event_name == 'workflow_dispatch' && (needs.test.result == 'success' || needs.test.result == 'skipped'))
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

@@ -1,8 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 29/11/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 30/11/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
+
+- `CI-WORKFLOW-OPT-01` (30/11, đã push `dev`): tối ưu CI/test workflow theo hướng C1 + cache Docker + tối ưu test harness backend. [publish-backend.yml](../.github/workflows/publish-backend.yml) giữ required check tên `test` cho branch rule `main` (bỏ qua suite nặng trên PR chỉ sửa frontend/docs), bỏ chạy lại `test` khi `push` vào `main` để `publish` → `deploy` chạy thẳng (mặc định vẫn chạy test ở `workflow_dispatch`), gộp `flyway:migrate test` và cache `~/.m2/wrapper`; [Dockerfile](../code/backend/Dockerfile) tách lớp `dependency:go-offline` trước `COPY src`; test harness dùng `bcrypt-strength: 4` riêng cho `test` profile (`SecurityConfiguration` giữ mặc định `12`), pre-hash `PgTestData.TEST_PASSWORD_HASH` và gộp `PgTestData.clean` vào 1 block `DO $$`. Đã kiểm local: `image-worker` `14/14`, full backend `./mvnw -B -ntp flyway:migrate test` trên PostgreSQL 17 tạm `525/525` đạt (`3` live skip, `02:00 min`), `docker build` đạt và không chứa `application-test.yml`. Cần kiểm thực tế khi mở PR và merge `main`. [Triển khai](runbooks/DEPLOYMENT.md#github-actions--dokploy)
 
 - `BOOK-LIST-TOTAL-STOCK-01` (29/11, đã push `dev`): chân bảng `/admin/sach` đổi từ `X cuốn` sang `X mã sách · Tổng tồn kho: Y` (ẩn phần tổng tồn kho nếu backend chưa trả `totalStock`). Backend `GET /api/v1/admin/books` trả `BookPage` thêm trường `totalStock = SUM(book_variant.stock)` trên toàn tập sách chưa xóa mềm khớp bộ lọc/từ khóa đang áp dụng (không đụng `Page<T>` của public catalogue); nút Đánh dấu hết hàng (đơn lẻ/hàng loạt) cập nhật tại chỗ đồng bộ `totalStock`. Backend trước frontend, không migration DB. Đã kiểm `AdminBooksApiTest,BookVariantIntegrationTest,BookSoldOutApiTest,BookImportVisibilityTest` (`24/24` đạt trên PostgreSQL 17 tạm), frontend `npm test -- --watch=false` (`82/82 files, 674/674 tests`), `npm run build` sạch (0 cảnh báo). Chưa kiểm trình duyệt live. [Catalogue](product/CATALOGUE.md#7-api-quản-trị-catalogue)
 

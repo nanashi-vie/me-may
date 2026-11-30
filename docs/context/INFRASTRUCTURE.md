@@ -10,7 +10,7 @@ PostgreSQL qua JDBC. Angular và Worker không có thông tin đăng nhập DB.
 | Nguồn | Điều xác định được | Điều cần kiểm trên môi trường đích |
 |---|---|---|
 | [Wrangler](../../code/frontend/wrangler.jsonc) | Custom domain, Worker entry, assets binding, API origin, public cache | Revision đang phục vụ, HTML/OG, cache và origin của preview |
-| [Workflow backend](../../.github/workflows/publish-backend.yml) | PR nhắm main chạy test backend/worker. Push main theo path hoặc chạy thủ công trên main có thể publish image và gọi Dokploy | Image digest và log của deployment cụ thể |
+| [Workflow backend](../../.github/workflows/publish-backend.yml) | PR nhắm main kiểm tra file đổi rồi chạy test backend/worker khi cần, xuất gate `test`. Push main theo path (`code/backend/**`, workflow) chạy thẳng publish image và gọi Dokploy; chạy thủ công mặc định có test | Image digest và log của deployment cụ thể |
 | [Dockerfile](../../code/backend/Dockerfile) | Java 21, user 10001, profile mặc định render | Profile, biến JDBC và revision thực tế sau khi Dokploy áp cấu hình |
 | [Compose ảnh](../../ops/images/compose.yml) | Worker và Nginx dùng mạng nội bộ, volume ảnh trên host | Mount, quyền, recipe, dung lượng, giám sát backup và restore |
 | Nhật ký S8/R6 và HERO-FIX-C02/C03 | Ubuntu đã được tiếp cận qua SSH; ngày 12/11 SSH đi qua Cloudflare Access. Owner xác nhận xử lý được upload banner | Quyền hiện tại, chính sách Access và cấu hình host sau các lần rollout |

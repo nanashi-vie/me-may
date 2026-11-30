@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -42,7 +41,7 @@ class AuthIntegrationTest {
     void setup() {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isEqualTo("me_may_test");
         vn.memay.support.PgTestData.clean(jdbc);
-        var hash = new BCryptPasswordEncoder().encode("test-password-123");
+        var hash = vn.memay.support.PgTestData.TEST_PASSWORD_HASH;
         jdbc.update("INSERT INTO admin_user(email,password_hash,role,active) VALUES (?,?,?,?)", "owner@test.local", hash, "OWNER", true);
         jdbc.update("INSERT INTO admin_user(email,password_hash,role,active) VALUES (?,?,?,?)", "staff@test.local", hash, "STAFF", true);
         jdbc.update("INSERT INTO admin_user(email,password_hash,role,active) VALUES (?,?,?,?)", "inactive@test.local", hash, "STAFF", false);
