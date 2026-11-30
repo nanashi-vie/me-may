@@ -120,20 +120,33 @@ class OrderListApiTest extends OrderTestSupport {
 
     @Test void ordersEachGroupByWhatNeedsAttention() throws Exception {
         for (var group : List.of(
-                List.of("ACTION", "DRAFT", "created_at"), List.of("KEEPING", "KEEPING", "keep_until"),
-                List.of("COMPLETED", "COMPLETED", "completed_at"), List.of("CLOSED", "CANCELLED", "cancelled_at"))) {
+                List.of("ACTION", "DRAFT", "created_at", "asc"),
+                List.of("KEEPING", "KEEPING", "created_at", "desc"),
+                List.of("COMPLETED", "COMPLETED", "completed_at", "desc"),
+                List.of("CLOSED", "CANCELLED", "cancelled_at", "desc"))) {
             String column = group.get(2);
+            boolean soonestFirst = group.get(3).equals("asc");
             long a = order(group.get(1)), b = order(group.get(1)), c = order(group.get(1)), d = order(group.get(1));
             // Creation order must not decide: b and c tie, d is last either way.
             at(a, column, "2026-11-20T00:00:00Z");
             at(b, column, "2026-11-10T00:00:00Z");
             at(c, column, "2026-11-10T00:00:00Z");
-            at(d, column, column.equals("created_at") ? "2026-11-25T00:00:00Z" : null);
+            at(d, column, column.equals("created_at")
+                    ? (soonestFirst ? "2026-11-25T00:00:00Z" : "2026-11-05T00:00:00Z")
+                    : null);
             var ids = new ArrayList<Long>();
             for (int page = 0; page < 4; page++) ids.addAll(listed("?group=" + group.get(0) + "&size=1&page=" + page));
-            boolean soonestFirst = List.of("created_at", "keep_until").contains(column);
             assertThat(ids).as(group.get(0)).isEqualTo(soonestFirst ? List.of(b, c, a, d) : List.of(a, c, b, d));
         }
+
+        // KEEPING defaults to newest created_at even when keep_until is in reverse order or keepWarning is active.
+        long olderCreatedSoonerDeadline = order("KEEPING");
+        long newerCreatedLaterDeadline = order("KEEPING");
+        at(olderCreatedSoonerDeadline, "created_at", "2026-11-01T00:00:00Z");
+        at(newerCreatedLaterDeadline, "created_at", "2026-11-02T00:00:00Z");
+        jdbc.update("update orders set keep_until=? where id=?", Timestamp.from(OrderValidation.keepUntil(Instant.now(), -2)), olderCreatedSoonerDeadline);
+        jdbc.update("update orders set keep_until=? where id=?", Timestamp.from(OrderValidation.keepUntil(Instant.now(), -1)), newerCreatedLaterDeadline);
+        assertThat(listed("?group=KEEPING&keepWarning=OVERDUE")).containsExactly(newerCreatedLaterDeadline, olderCreatedSoonerDeadline);
     }
 
     @Test void defaultListStaysNewestFirstWhateverTheStatus() throws Exception {
@@ -287,6 +300,31 @@ class OrderListApiTest extends OrderTestSupport {
                 "completedFrom=2026-11-29&completedTo=2026-11-28",
                 "createdFrom=2026-11-28&completedFrom=2026-11-29",
                 "createdTo=2026-11-28&completedTo=2026-11-29")) {
+            assertThat(api.send("GET", BASE + "?" + bad, null, false).statusCode()).as(bad).isEqualTo(400);
+            assertThat(api.send("GET", BASE + "/stats?" + bad, null, false).statusCode()).as("/stats?" + bad).isEqualTo(400);
+        }
+    }
+
+    @Test void supportsExplicitCreatedAndHandoverSortsAndRejectsUnknownSort() throws Exception {
+        long oldDone = order("COMPLETED");
+        long newDone = order("COMPLETED");
+        long unhanded = order("KEEPING");
+        at(oldDone, "created_at", "2026-11-10T00:00:00Z");
+        at(oldDone, "completed_at", "2026-11-29T05:00:00Z");
+        at(newDone, "created_at", "2026-11-20T00:00:00Z");
+        at(newDone, "completed_at", "2026-11-29T01:00:00Z");
+        at(unhanded, "created_at", "2026-11-15T00:00:00Z");
+
+        assertThat(listed("?group=ALL&sort=created_asc")).containsExactly(oldDone, unhanded, newDone);
+        assertThat(listed("?group=ALL&sort=created_desc")).containsExactly(newDone, unhanded, oldDone);
+        assertThat(listed("?group=ALL&sort=completed_desc")).containsExactly(oldDone, newDone, unhanded);
+        assertThat(listed("?group=ALL&sort=completed_asc")).containsExactly(newDone, oldDone, unhanded);
+        assertThat(listed("?group=COMPLETED&sort=created_asc")).containsExactly(oldDone, newDone);
+        assertThat(listed("?group=ALL&completedFrom=2026-11-29&completedTo=2026-11-29&sort=created_asc"))
+                .containsExactly(oldDone, newDone);
+
+        assertThat(api.send("GET", BASE + "/stats?sort=created_asc", null, false).statusCode()).isEqualTo(200);
+        for (String bad : List.of("sort=keep_until", "sort=bad")) {
             assertThat(api.send("GET", BASE + "?" + bad, null, false).statusCode()).as(bad).isEqualTo(400);
             assertThat(api.send("GET", BASE + "/stats?" + bad, null, false).statusCode()).as("/stats?" + bad).isEqualTo(400);
         }

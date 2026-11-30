@@ -31,6 +31,7 @@ import {
   OrderDateField,
   OrderFilter,
   OrderGroup,
+  OrderSort,
   OrderStats,
   OrderSummary,
   Page,
@@ -108,6 +109,15 @@ export class OrderList {
   );
   readonly filteringByHandover = computed(
     () => !!(this.filter().completedFrom || this.filter().completedTo),
+  );
+  readonly canSortHandover = computed(() =>
+    ['ALL', 'COMPLETED', 'CLOSED'].includes(this.tab().group),
+  );
+  readonly highlightHandover = computed(
+    () =>
+      this.filteringByHandover() ||
+      this.filter().sort === 'completed_desc' ||
+      this.filter().sort === 'completed_asc',
   );
   readonly customerName = computed(
     () => this.page()?.items[0]?.customerNameSnapshot || 'một khách',
@@ -257,8 +267,30 @@ export class OrderList {
       group: t.group,
       status: 'ALL',
       keepWarning: 'ALL',
+      sort: '',
       page: 0,
     });
+  }
+  toggleSort(field: 'created' | 'completed') {
+    if (field === 'completed' && !this.canSortHandover()) return;
+    const cur = this.filter().sort || '';
+    const desc: OrderSort = field === 'created' ? 'created_desc' : 'completed_desc';
+    const asc: OrderSort = field === 'created' ? 'created_asc' : 'completed_asc';
+    const next: OrderSort | '' = cur === desc ? asc : cur === asc ? '' : desc;
+    this.navigate({ sort: next, page: 0 });
+  }
+  sortDirection(field: 'created' | 'completed'): 'desc' | 'asc' | '' {
+    const s = this.filter().sort || '';
+    if (s === field + '_desc') return 'desc';
+    if (s === field + '_asc') return 'asc';
+    return '';
+  }
+  sortAriaLabel(field: 'created' | 'completed'): string {
+    const label = field === 'created' ? 'Ngày tạo' : 'Ngày bàn giao';
+    const dir = this.sortDirection(field);
+    if (dir === 'desc') return `${label}: đang xếp mới đến cũ, bấm để xếp cũ đến mới`;
+    if (dir === 'asc') return `${label}: đang xếp cũ đến mới, bấm để bỏ sắp xếp`;
+    return `Sắp xếp theo ${label} mới đến cũ`;
   }
   selectSub(s: OrderSub | null) {
     this.navigate({

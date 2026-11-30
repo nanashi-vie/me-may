@@ -15,6 +15,7 @@ export interface Page<T> {
 }
 export type OrderGroup = 'ALL' | 'ACTION' | 'KEEPING' | 'PACKING' | 'COMPLETED' | 'CLOSED';
 export type OrderDateField = 'CREATED' | 'COMPLETED';
+export type OrderSort = 'created_desc' | 'created_asc' | 'completed_desc' | 'completed_asc';
 export interface OrderFilter {
   group?: OrderGroup;
   q: string;
@@ -25,6 +26,7 @@ export interface OrderFilter {
   completedFrom: string;
   completedTo: string;
   keepWarning: 'ALL' | 'SOON' | 'DUE' | 'OVERDUE';
+  sort?: OrderSort | '';
   page: number;
   size: number;
 }
@@ -310,6 +312,7 @@ export const defaultOrderFilter = (): OrderFilter => ({
   completedFrom: '',
   completedTo: '',
   keepWarning: 'ALL',
+  sort: '',
   page: 0,
   size: 20,
 });

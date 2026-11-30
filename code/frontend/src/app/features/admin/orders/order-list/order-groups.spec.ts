@@ -60,6 +60,7 @@ describe('order groups', () => {
       completedFrom: '',
       completedTo: '',
       customerId: '3',
+      sort: '',
       page: 2,
       size: 50,
     };
@@ -127,5 +128,18 @@ describe('order groups', () => {
     expect(subs('COMPLETED')).toEqual([]);
     expect(subs('CLOSED')).toEqual([['Đã hủy', 4], ['Đã hoàn đơn', 6]]);
     expect(tabOf(undefined).group).toBe('ALL');
+  });
+
+  it('parses valid sorts, drops unknown sorts, and drops handover sorts on non-handover tabs', () => {
+    expect(parse({ sort: 'created_desc' }).sort).toBe('created_desc');
+    expect(parse({ nhom: 'dang-keep', sort: 'created_asc' }).sort).toBe('created_asc');
+    expect(parse({ nhom: 'hoan-tat', sort: 'completed_desc' }).sort).toBe('completed_desc');
+    expect(parse({ nhom: 'dang-keep', sort: 'completed_desc' }).sort).toBe('');
+    expect(parse({ nhom: 'cho-xu-ly', sort: 'completed_asc' }).sort).toBe('');
+    expect(parse({ sort: 'keep_until' }).sort).toBe('');
+    expect(orderQuery(parse({ nhom: 'dang-keep', sort: 'created_asc' }))).toEqual({
+      nhom: 'dang-keep',
+      sort: 'created_asc',
+    });
   });
 });

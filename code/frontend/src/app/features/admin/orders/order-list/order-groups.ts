@@ -1,5 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
-import { OrderFilter, OrderGroup, OrderStats, STATUS_LABELS } from '../order-models';
+import { OrderFilter, OrderGroup, OrderSort, OrderStats, STATUS_LABELS } from '../order-models';
+const ORDER_SORTS: readonly OrderSort[] = ['created_desc', 'created_asc', 'completed_desc', 'completed_asc'];
 export interface OrderSub {
   key: 'status' | 'keepWarning';
   value: string;
@@ -105,6 +106,12 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
   const completedFrom = p.get('completedFrom') || '',
     completedTo = p.get('completedTo') || '',
     byHandover = !!(completedFrom || completedTo);
+  const rawSort = p.get('sort') || '';
+  const handoverTab = ['ALL', 'COMPLETED', 'CLOSED'].includes(tab.group);
+  const sort =
+    (ORDER_SORTS as readonly string[]).includes(rawSort) && (handoverTab || !rawSort.startsWith('completed_'))
+      ? (rawSort as OrderSort)
+      : '';
   const f: OrderFilter = {
     group: tab.group,
     q: (p.get('q') || '').trim().replace(/\s+/g, ' '),
@@ -114,6 +121,7 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     createdTo: byHandover ? '' : p.get('createdTo') || '',
     completedFrom,
     completedTo,
+    sort,
     page: number('page', 0, 2147483647),
     size: number('size', 20, 100) || 20,
   };

@@ -217,6 +217,8 @@ describe('OrderShippingForm', () => {
       )!;
     expect(btn('Lưu bill').disabled).toBe(true);
     expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
+    expect(btn('Chuyển sang đóng gói').classList.contains('packing-cta')).toBe(true);
+    expect(btn('Chuyển sang đóng gói').classList.contains('primary')).toBe(false);
     expect(el.querySelector('.missing')!.textContent).toContain('Còn thiếu để đóng gói:');
     const drafts: any[] = [];
     const finalized: any[] = [];

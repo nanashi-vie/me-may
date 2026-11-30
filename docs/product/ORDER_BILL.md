@@ -80,7 +80,7 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 |---|---|
 | Chưa có sách | "Đơn chưa có sách." và nút về tab Chi tiết đơn; form vẫn giữ chữ đang gõ (ẩn) |
 | Đã hủy | "Đơn đã hủy, không xuất bill." |
-| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút chính) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
+| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút cam pastel `#fed7aa`/`#b45309` khớp màu tab Đang đóng gói) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
 | Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
 

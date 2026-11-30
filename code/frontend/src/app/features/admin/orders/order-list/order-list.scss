@@ -233,3 +233,42 @@
 .order-panel .list-filters > * {
   margin: 0;
 }
+.sort-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.sort-btn {
+  min-height: 0;
+  padding: 3px 6px;
+  margin: -3px -2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  gap: 3px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.sort-btn:hover {
+  background: #f3f4f6;
+  color: var(--ink);
+}
+.sort-btn.active {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 700;
+}
+.sort-icon {
+  font-size: 0.95em;
+  opacity: 0.65;
+}
+.sort-btn.active .sort-icon {
+  opacity: 1;
+}
+.sort-sep,
+.sort-static {
+  color: var(--muted);
+}

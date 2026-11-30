@@ -10,7 +10,7 @@ public final class OrderDtos {
   ALL("","o.created_at desc,o.id desc"),
   ACTION("o.status='DRAFT'","o.created_at,o.id"),
   PACKING("o.status='READY_TO_SHIP'","o.created_at,o.id"),
-  KEEPING("o.status='KEEPING'","o.keep_until nulls last,o.id"),
+  KEEPING("o.status='KEEPING'","o.created_at desc,o.id desc"),
   COMPLETED("o.status='COMPLETED'","o.completed_at desc nulls last,o.id desc"),
   CLOSED("o.status='CANCELLED'","o.cancelled_at desc nulls last,o.id desc");
   final String condition,order;
@@ -38,8 +38,9 @@ public final class OrderDtos {
   Instant createdAt,Instant keepUntil,long totalQuantity,Totals totals,long version,String keepWarning,boolean trashable,boolean returned,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,Long shippingFee,String shippingProvider){}
  /** One contact handle for the list, TikTok first, then Threads, then Zalo; read from the live profile. */
  public record CustomerChannel(String type,String value){}
- public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,keepWarning,page,size,group);}
+ public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group,String sort){
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,keepWarning,page,size,group,null);}
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,keepWarning,page,size,group,null);}
  }
  public record OrderStats(long keeping,long soon,long due,long overdue,long readyToShip,long completed,long draft,long cancelled,long returned){}
  public record Page<T>(List<T> items,int page,int size,long totalElements,long totalPages){}
