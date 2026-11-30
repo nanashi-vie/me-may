@@ -58,7 +58,7 @@ class AttendanceIntegrationTest {
             }
         }
         vn.memay.support.PgTestData.clean(jdbc);
-        var hash = new BCryptPasswordEncoder().encode("test-password-123");
+        var hash = vn.memay.support.PgTestData.TEST_PASSWORD_HASH;
         jdbc.update("INSERT INTO admin_user(email,password_hash,role,active) VALUES (?,?,?,?)", "owner@test.local", hash, "OWNER", true);
         jdbc.update("INSERT INTO admin_user(email,password_hash,role,active) VALUES (?,?,?,?)", "staff@test.local", hash, "STAFF", true);
         jdbc.update("INSERT INTO admin_user(email,password_hash,role,active) VALUES (?,?,?,?)", "inactive@test.local", hash, "STAFF", false);

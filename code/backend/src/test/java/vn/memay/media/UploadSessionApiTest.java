@@ -18,7 +18,7 @@ class UploadSessionApiTest extends MediaTestSupport {
   assertThat(jdbc.queryForObject("select count(*) from book_copy",Integer.class)).isZero();assertThat(jdbc.queryForObject("select count(*) from audit_event",Integer.class)).isZero();
   var anon=new AdminHttpClient(port);assertThat(anon.send("GET",base,null,false).statusCode()).isEqualTo(401);
   assertThat(api.send("POST",base+"/media","{}",false).statusCode()).isEqualTo(403);
-  var other=users.save(new vn.memay.auth.AdminUser("other@catalogue.test",new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("test-password-123"),vn.memay.auth.AdminUser.Role.OWNER));
+  var other=users.save(new vn.memay.auth.AdminUser("other@catalogue.test",vn.memay.support.PgTestData.TEST_PASSWORD_HASH,vn.memay.auth.AdminUser.Role.OWNER));
   api.login(other.getEmail());assertThat(api.send("GET",base,null,false).statusCode()).isEqualTo(404);
   api.login("staff@catalogue.test");assertThat(api.send("POST","/api/v1/admin/upload-sessions","{}",true).statusCode()).isEqualTo(403);assertThat(api.send("GET",base,null,false).statusCode()).isEqualTo(403);
  }

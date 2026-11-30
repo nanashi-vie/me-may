@@ -5817,3 +5817,34 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `code/frontend`: `npm test -- --watch=false` → **82/82 files, 674/674 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan live trên trình duyệt.
 - **Triển khai & Git**: Không migration DB; triển khai **backend trước frontend**. Chuẩn bị commit và push lên branch `dev`.
+
+### 2026-11-30 — CI-WORKFLOW-OPT-01 — Tối ưu CI/test workflow và Docker cache (C1)
+
+- **Yêu cầu**: Tối ưu thời gian chờ mỗi lần merge `main` → deploy (trước đó ~`6m 23s`: `test` `4m 42s`, `publish` `1m 35s`, `deploy` `6s`) theo hướng C1 đã duyệt (không chạy lại bộ test ở `push main` vì đã test ở PR nhắm `main` với Branch Ruleset bắt buộc check `test` xanh & up-to-date).
+- **Thay đổi**:
+  - `.github/workflows/publish-backend.yml`: thêm job `changes` trên `pull_request` để chỉ chạy `backend-test` khi chạm `code/backend/**`, `code/image-worker/**` hoặc workflow; giữ job gate tên `test` làm required status check cho `main`; gộp `./mvnw -B -ntp flyway:migrate test`, cache `~/.m2/wrapper`, rút `--health-interval=5s`; `push` vào `main` (`code/backend/**`, workflow) bỏ chạy lại `test`, đi thẳng `publish` → `deploy`; `workflow_dispatch` thêm input `run_tests` (mặc định `true`); nâng `actions/checkout` lên `v5`.
+  - `code/backend/Dockerfile`: tách `RUN chmod +x mvnw && ./mvnw -B -ntp dependency:go-offline` trước `COPY src ./src` để lớp dependency được cache qua GHA (`type=gha,mode=max`).
+  - Test harness backend (`code/backend`): `SecurityConfiguration.passwordEncoder` đọc `${memay.security.bcrypt-strength:12}` (production giữ nguyên `12`); thêm `src/test/resources/application-test.yml` (`bcrypt-strength: 4`, bị `.dockerignore` loại khỏi image); thêm `SecurityConfigurationTest`; `PgTestData` thêm `TEST_PASSWORD_HASH` (dùng lại ở `CatalogueTestSupport`, `AttendanceIntegrationTest`, `AuthIntegrationTest`, `AdminThumbnailIntegrationTest`, `UploadSessionApiTest`) và gộp `clean(JdbcTemplate)` thành 1 block `DO $$ ... END $$;` giữ nguyên ngữ nghĩa `DELETE` trên 34 bảng + `admin_user`.
+  - Tài liệu: cập nhật `docs/runbooks/DEPLOYMENT.md`, `docs/context/INFRASTRUCTURE.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (local Mac, 30/11/2026)**:
+  - YAML workflow: `yaml.safe_load` hợp lệ, jobs `['changes', 'backend-test', 'test', 'publish', 'deploy']`.
+  - `npm --prefix code/image-worker test`: **14/14 đạt** (`697ms`).
+  - Full backend trên container PostgreSQL 17 tạm (`127.0.0.1:55433/me_may_test`, đã dọn container): `./mvnw -B -ntp flyway:migrate test` → **525 tests run, 0 failures, 0 errors, 3 skipped (live tests), BUILD SUCCESS**, tổng thời gian Maven `02:00 min` (`real 122.03s`, tổng Surefire `112.8s` so với baseline `128.2s` trước tối ưu).
+  - `docker build -t memay-api-ci-opt ./code/backend`: đạt (`103.9s` cold build; bước `package` sau lớp `go-offline` mất `7.2s`), xác minh `application-test.yml` **không** có trong `/app/app.jar`, đã xóa image tạm.
+  - Chưa chạy: kiểm tra trực tiếp trên GitHub Actions PR thật và merge `main` (chỉ xác minh được sau khi push `dev` / mở PR vào `main`).
+- **Bước tiếp theo**: mở PR `dev → main` để xác nhận required check `test` trên GitHub Actions, giữ rule `test` xanh & up-to-date trên `main`. Đã push lên nhánh `dev`.
+
+### 2026-11-30 — ADMIN-FILE-UPLOAD-UI-01 — Đồng bộ UI upload file theo mẫu 2 & đổi vị trí Upload/Ghi chú ở Nhận cọc/Hoàn tiền
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**: Áp dụng UI upload file theo mẫu 2 (tinh chỉnh màu xanh admin `#2563EB`, bóng dịu, co giãn `100%`, hiệu ứng kéo-thả Lift + Cloud Bounce) cho 3 vùng upload chính (Nhận cọc/Hoàn tiền, Import CSV/Excel, Bộ ảnh sách); đổi nút `Thay ảnh` từng ảnh sách sang pill gọn đồng bộ Banner (giữ nguyên Banner trang chủ); riêng modal Nhận cọc/Hoàn tiền đổi `Ghi chú` lên hàng 1 cùng `Số tiền (VNĐ) *`, đưa upload `Ảnh bill chuyển khoản *` full ngang xuống hàng 2, hiện xem trước trong khung và hỗ trợ dán ảnh `Ctrl+V` / `Cmd+V`.
+- **Thay đổi (chỉ frontend, không backend/DB)**:
+  - `code/frontend/src/app/shared/file-upload/` (`file-upload.ts|html|scss|spec.ts`): component `app-file-upload` có drag depth counter tránh nhấp nháy `dragleave`, preview trong khung nét đứt kèm lớp phủ khi kéo thả, footer icon file + nhãn rút gọn + nút thùng rác `app-trash-icon` (có thể ẩn qua `clearable=false` hoặc đổi nội dung qua `footerText`).
+  - `code/frontend/src/app/features/admin/orders/order-detail/` (`order-detail.ts|html`, `order-payment.scss` tách riêng để giữ budget CSS `< 6 kB`): hàng 1 chia 2 cột `Số tiền | Ghi chú` (cao 46px ngang hàng), hàng 2 full ngang `app-file-upload` kèm `@HostListener('window:paste')` chỉ bắt ảnh khi modal `payment` mở và chưa tick `noProof`.
+  - `code/frontend/src/app/features/admin/books/book-import/` (`book-import.ts|html|scss`): dùng `app-file-upload`, hiện `tên-file (dung lượng)` và nút thùng rác gọi `discard()`, bỏ dòng `"Đã chọn:"` rời bên ngoài.
+  - `code/frontend/src/app/features/admin/books/book-media-panel/` (`book-media-panel.ts|html|scss`): dùng `app-file-upload` cho vùng chọn nhiều ảnh (`Đã có X / 8 ảnh`, `clearable=false`) và đổi `Thay ảnh` thành `.replace-action` pill cạnh `Gỡ ảnh`.
+  - Tài liệu & test: bổ sung test trong `file-upload.spec.ts`, `order-detail.spec.ts`, `book-import.spec.ts`, `book-media-panel.spec.ts`; cập nhật `docs/product/ORDER_PAYMENTS.md`, `docs/product/DESIGN.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (`code/frontend`, 30/11/2026)**:
+  - `npm --prefix code/frontend test -- --watch=false` → **83/83 files, 684/684 tests đạt** (`11.22s`).
+  - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo** (đã sửa cảnh báo `NG8102` và ngân sách CSS bằng `order-payment.scss`).
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.

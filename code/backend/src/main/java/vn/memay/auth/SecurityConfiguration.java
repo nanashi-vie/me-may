@@ -3,6 +3,7 @@ package vn.memay.auth;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -21,8 +22,8 @@ import java.util.Map;
 @Configuration
 public class SecurityConfiguration {
         @Bean
-        PasswordEncoder passwordEncoder() {
-                return new BCryptPasswordEncoder(12);
+        PasswordEncoder passwordEncoder(@Value("${memay.security.bcrypt-strength:12}") int strength) {
+                return new BCryptPasswordEncoder(strength);
         }
 
         @Bean

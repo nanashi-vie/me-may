@@ -27,8 +27,7 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 
 - Hai nút **Nhận cọc** (ẩn khi đơn hủy/hoàn) và **Hoàn tiền** (chỉ khi `paidAmount > 0`) ở card Thanh toán.
   Tab Xuất bill chỉ có Nhận cọc khi Thanh toán cuối tháng hoặc Khách tự lấy còn thiếu, mở cùng popup.
-- Popup: ô tick không có ảnh, Số tiền (VND) *, **Ảnh bill chuyển khoản** * (JPEG/PNG,
-  ≤ 10 MB, có xem trước; ẩn khi tick), Ghi chú (thành Lý do không có ảnh * khi tick); Hoàn tiền thêm ô xác nhận hoàn thực tế. Sai định dạng/quá cỡ báo tại ô.
+- Popup: ô tick không có ảnh; hàng 1 gồm Số tiền (VND) * và Ghi chú (thành Lý do không có ảnh * khi tick); hàng 2 full ngang là card upload **Ảnh bill chuyển khoản** * (`app-file-upload`: JPEG/PNG, ≤ 10 MB, có xem trước ngay trong khung nét đứt, hỗ trợ kéo-thả, dán ảnh `Ctrl+V`/`Cmd+V` và nút thùng rác xóa ảnh; ẩn khi tick); Hoàn tiền thêm ô xác nhận hoàn thực tế. Sai định dạng/quá cỡ báo tại ô.
 - Lỗi mạng giữ số tiền, ghi chú, ảnh và gửi lại cùng `requestId`.
 - Lịch sử thu/hoàn: loại, ảnh nhỏ (bấm mở ảnh lớn, Esc đóng, focus trở về ảnh nhỏ),
   số tiền, ghi chú/VOID. Dòng cũ không ảnh hiện "Không có ảnh". Bill gửi khách không có ảnh.

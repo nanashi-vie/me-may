@@ -25,11 +25,11 @@ Code được agent bàn giao trên `dev`; user tự merge qua `main` khi sẵn 
 service production vẫn theo branch `main`, không tự đổi deployment sang dev.
 
 ### GitHub Actions → Dokploy
-- [Workflow backend](../../.github/workflows/publish-backend.yml) có trong cây dev.
-- Test worker và backend/PostgreSQL 17 trên PR main. Push main lọc đường dẫn backend/worker/workflow. Sau test,
-  publish GHCR `:main`/`:${github.sha}`, rồi gọi Dokploy API. PR/dev không deploy.
-- User cho phép riêng sửa/commit workflow trực tiếp main05/11. Job deploy cần
-  publish thành công, timeout3phút; thiếu secret hoặc HTTP ngoài2xx sẽ FAIL.
+- [Workflow backend](../../.github/workflows/publish-backend.yml) trên `dev`/`main`:
+  - `pull_request` nhắm `main`: job `changes` lọc thay đổi; chỉ chạy `backend-test` (PostgreSQL 17, `image-worker`, `./mvnw -B -ntp flyway:migrate test`) khi đụng `code/backend/**`, `code/image-worker/**` hoặc workflow; gate `test` luôn báo kết quả để đáp ứng branch rule `test` (PR chỉ sửa frontend/docs qua trong ~10s).
+  - `push` vào `main` (lọc `code/backend/**` và workflow): bỏ chạy lại `test`, chạy thẳng `publish` GHCR `:main`/`:${github.sha}` → `deploy` Dokploy (cần bật rule bắt buộc check `test` xanh & up-to-date trên `main`).
+  - `workflow_dispatch`: mặc định `run_tests: true` trước khi `publish` → `deploy`. PR/`dev` không deploy; job `deploy` timeout 3 phút, thiếu secret hoặc HTTP ngoài 2xx sẽ FAIL.
+- User cho phép riêng sửa/commit workflow trực tiếp `main` (05/11).
 - GitHub repository → Settings → Secrets and variables → Actions: thêm secrets
   `DOKPLOY_URL` (origin HTTPS dashboard Dokploy, không phải hostname API Spring),
   `DOKPLOY_API_KEY` (token từ profile Dokploy), `DOKPLOY_APPLICATION_ID` (ID ứng dụng

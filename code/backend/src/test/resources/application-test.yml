@@ -1,0 +1,3 @@
+memay:
+  security:
+    bcrypt-strength: 4

@@ -1,9 +1,11 @@
 import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { FileUpload } from '../../../../shared/file-upload/file-upload';
 import { BookUploadQueue, UploadItem } from '../book-upload-queue';
 import { DriveBatch } from '../drive-batch';
 import { MEDIA_ROLES, MEDIA_LABELS } from '../book-copy';
 @Component({
   selector: 'app-book-media-panel',
+  imports: [FileUpload],
   providers: [DriveBatch],
   templateUrl: './book-media-panel.html',
   styleUrl: './book-media-panel.scss',
@@ -22,7 +24,10 @@ export class BookMediaPanel {
   });
   readonly roles = MEDIA_ROLES;
   readonly labels = MEDIA_LABELS;
-  readonly dragging = signal(false);
+  readonly photoSummary = computed(() => {
+    const count = this.photos.rows().length;
+    return count ? `Đã có ${count} / 8 ảnh` : 'Chưa có ảnh nào (tối đa 8 ảnh)';
+  });
   readonly viewer = viewChild<ElementRef<HTMLDialogElement>>('viewer');
   readonly selectedPhoto = signal<{src:string;alt:string}|null>(null);
   readonly viewerFailed = signal(false);
@@ -89,26 +94,13 @@ export class BookMediaPanel {
     this.selectedPhoto.set({...photo,src:src.startsWith('/api/v1/admin/')?src+(src.includes('?')?'&':'?')+'previewRetry='+Date.now():src});
   }
   previewFailed(id:string) {this.failedPreviews.update(values=>({...values,[id]:true}));}
-  select(event: Event) {
-    const input = event.target as HTMLInputElement;
-    if (!this.writeLocked() && !this.readonly()) this.photos.add(Array.from(input.files ?? []));
-    input.value = '';
+  addFiles(files: File[]) {
+    if (!this.writeLocked() && !this.readonly() && files.length) this.photos.add(files);
   }
   replace(id: string, event: Event) {
     const input = event.target as HTMLInputElement;
     if (input.files?.[0] && !this.writeLocked() && !this.readonly())
       this.photos.replace(id, input.files[0]);
     input.value = '';
-  }
-  over(event: DragEvent) {
-    event.preventDefault();
-    if (!this.writeLocked() && !this.readonly()) this.dragging.set(true);
-  }
-  dropFiles(event: DragEvent) {
-    event.preventDefault();
-    event.stopPropagation();
-    this.dragging.set(false);
-    if (!this.writeLocked() && !this.readonly())
-      this.photos.add(Array.from(event.dataTransfer?.files ?? []));
   }
 }

@@ -28,7 +28,7 @@ class AdminThumbnailIntegrationTest extends MediaTestSupport {
   assertThat(api.download(base+"/"+id+"?size=320").statusCode()).isEqualTo(200);
   assertThat(api.download(base+"/"+id+"?size=900").statusCode()).isEqualTo(400);
   api.login(staff.getEmail());assertThat(api.download(base+"/"+id+"?size=320").statusCode()).isEqualTo(403);
-  var other=users.save(new vn.memay.auth.AdminUser("other-thumb@test.test",new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("test-password-123"),vn.memay.auth.AdminUser.Role.OWNER));
+  var other=users.save(new vn.memay.auth.AdminUser("other-thumb@test.test",vn.memay.support.PgTestData.TEST_PASSWORD_HASH,vn.memay.auth.AdminUser.Role.OWNER));
   api.login(other.getEmail());assertThat(api.download(base+"/"+id+"?size=320").statusCode()).isEqualTo(404);
   assertThat(new AdminHttpClient(port).download("/api/v1/books/"+b.slug()+"/media/FRONT?size=320").statusCode()).isEqualTo(404);
  }

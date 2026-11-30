@@ -162,6 +162,51 @@ describe('OrderDetail', () => {
     f.detectChanges();
     expect(confirm().disabled).toBe(false);
   });
+  it('places note before file upload for both deposit and refund, supports image paste, and clears on trash click', async () => {
+    const { f, c } = await setup();
+    for (const type of ['DEPOSIT', 'REFUND'] as const) {
+      c.order.set({ ...detail, totals: { ...detail.totals, paidAmount: 5000 } });
+      c.openPayment(type);
+      await settle(f);
+      const dialog = f.nativeElement.querySelector('#payment-dialog') as HTMLElement;
+      const note = dialog.querySelector('textarea[name=note]')!;
+      const upload = dialog.querySelector('app-file-upload')!;
+      expect(note.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+
+    const img = png();
+    const pasteImage = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteImage, 'clipboardData', {
+      value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => img }], files: [img] },
+    });
+    window.dispatchEvent(pasteImage);
+    await settle(f);
+    expect(pasteImage.defaultPrevented).toBe(true);
+    expect(c.paymentProof()).toBe(img);
+    expect(f.nativeElement.querySelector('#payment-dialog .file-label')?.textContent?.trim()).toBe('bill.png');
+
+    const pasteText = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteText, 'clipboardData', {
+      value: { items: [{ kind: 'string', type: 'text/plain' }], files: [] },
+    });
+    window.dispatchEvent(pasteText);
+    expect(pasteText.defaultPrevented).toBe(false);
+
+    (f.nativeElement.querySelector('#payment-dialog app-file-upload .clear-btn') as HTMLButtonElement).click();
+    await settle(f);
+    expect(c.paymentProof()).toBeNull();
+    expect(c.proofPreview()).toBe('');
+
+    (f.nativeElement.querySelector('#payment-dialog input[name=noProof]') as HTMLInputElement).click();
+    await settle(f);
+    const ignoredPaste = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(ignoredPaste, 'clipboardData', {
+      value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => img }], files: [img] },
+    });
+    window.dispatchEvent(ignoredPaste);
+    expect(ignoredPaste.defaultPrevented).toBe(false);
+    expect(c.paymentProof()).toBeNull();
+  });
   it('titles the refund form and still asks to confirm the actual refund', async () => {
     const { f, c, api } = await setup();
     c.order.set({ ...detail, totals: { ...detail.totals, paidAmount: 5000 } });

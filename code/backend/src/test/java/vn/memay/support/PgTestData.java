@@ -3,7 +3,10 @@ import java.net.URI;
 import java.util.Properties;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 public final class PgTestData {
+ /** Pre-hashed password for test fixtures ("test-password-123"), computed once per JVM. */
+ public static final String TEST_PASSWORD_HASH = new BCryptPasswordEncoder(4).encode("test-password-123");
  public static String requireTestJdbcUrl(String value) {
   if(value==null || !value.startsWith("jdbc:postgresql://")) throw new IllegalArgumentException("TEST_DB_URL must name me_may_test");
   try { if(!"/me_may_test".equals(URI.create(value.substring(5)).getPath())) throw new IllegalArgumentException(); }
@@ -17,17 +20,47 @@ public final class PgTestData {
  }
  public static void clean(JdbcTemplate jdbc){
   if(!"me_may_test".equals(jdbc.queryForObject("select current_database()",String.class))) throw new IllegalStateException("Refusing non-test database");
-  if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('hero_banner_upload') is not null",Boolean.class))){
-   var media=jdbc.queryForList("select media_id from hero_banner_upload",java.util.UUID.class);
-   jdbc.execute("delete from hero_banner_item");jdbc.execute("delete from hero_banner_upload");
-   for(var id:media){jdbc.update("delete from image_job where media_id=?",id);jdbc.update("delete from image_generation where media_id=?",id);jdbc.update("delete from image_source_binding where media_id=?",id);jdbc.update("delete from image_asset where media_id=?",id);}
-   jdbc.execute("update hero_banner_config set version=0");
-  }
-  for(String table:new String[]{"order_action_notes","order_mutation_receipt","order_returns","order_shipments","order_payments","order_reservation","order_items","orders","customer","drive_image_batch_item","drive_image_batch","image_recovery_item","image_recovery_operation","image_migration_rollback","image_migration_apply_item","image_migration_apply_book","image_migration_apply","image_migration_receipt","book_import_item","book_import_batch","temporary_media","upload_session","audit_event","home_featured_item","flash_sale_item","book_media","listing_feature","listing_collection","listing_age_group","book_variant","listing","book_copy","book_storage_box","collection"}) {
-   if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,table))) jdbc.execute("delete from "+table);
-  }
-  if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('flash_sale') is not null",Boolean.class))) jdbc.update("update flash_sale set enabled=false,starts_at=null,ends_at=null,version=0");
-  if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('home_featured_config') is not null",Boolean.class))) jdbc.update("update home_featured_config set version=0");
-  jdbc.execute("delete from admin_user");
+  jdbc.execute("""
+   DO $$
+   DECLARE
+    media_ids UUID[];
+    t TEXT;
+   BEGIN
+    IF to_regclass('hero_banner_upload') IS NOT NULL THEN
+     SELECT COALESCE(array_agg(media_id), ARRAY[]::UUID[]) INTO media_ids FROM hero_banner_upload;
+     DELETE FROM hero_banner_item;
+     DELETE FROM hero_banner_upload;
+     IF cardinality(media_ids) > 0 THEN
+      DELETE FROM image_job WHERE media_id = ANY(media_ids);
+      DELETE FROM image_generation WHERE media_id = ANY(media_ids);
+      DELETE FROM image_source_binding WHERE media_id = ANY(media_ids);
+      DELETE FROM image_asset WHERE media_id = ANY(media_ids);
+     END IF;
+     UPDATE hero_banner_config SET version = 0;
+    END IF;
+    FOREACH t IN ARRAY ARRAY[
+     'order_action_notes','order_mutation_receipt','order_returns','order_shipments',
+     'order_payments','order_reservation','order_items','orders','customer',
+     'drive_image_batch_item','drive_image_batch','image_recovery_item',
+     'image_recovery_operation','image_migration_rollback','image_migration_apply_item',
+     'image_migration_apply_book','image_migration_apply','image_migration_receipt',
+     'book_import_item','book_import_batch','temporary_media','upload_session',
+     'audit_event','home_featured_item','flash_sale_item','book_media',
+     'listing_feature','listing_collection','listing_age_group','book_variant',
+     'listing','book_copy','book_storage_box','collection'
+    ] LOOP
+     IF to_regclass(t) IS NOT NULL THEN
+      EXECUTE 'DELETE FROM ' || quote_ident(t);
+     END IF;
+    END LOOP;
+    IF to_regclass('flash_sale') IS NOT NULL THEN
+     UPDATE flash_sale SET enabled = false, starts_at = null, ends_at = null, version = 0;
+    END IF;
+    IF to_regclass('home_featured_config') IS NOT NULL THEN
+     UPDATE home_featured_config SET version = 0;
+    END IF;
+    DELETE FROM admin_user;
+   END $$;
+   """);
  }
 }

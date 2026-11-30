@@ -2,8 +2,9 @@ FROM eclipse-temurin:21-jdk-jammy AS build
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw -B -ntp dependency:go-offline
 COPY src ./src
-RUN chmod +x mvnw && ./mvnw -B -ntp -Dmaven.test.skip=true package
+RUN ./mvnw -B -ntp -Dmaven.test.skip=true package
 
 FROM eclipse-temurin:21-jre-jammy
 RUN useradd --system --uid 10001 --create-home memay

@@ -239,6 +239,7 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 - Báo lỗi (Error State): viền và nhãn đỏ (`#D92D20`), icon cảnh báo tam giác (⚠️) góc phải ô, helper text đỏ.
 - Native select giữ một chevron16px bên phải/không lặp và đủ padding; module chỉ đổi background-color, không reset ảnh bằng shorthand background (sửa18/11).
 - Áp dụng đồng bộ cho toàn bộ trang quản trị (`/admin/*` và `/admin/dang-nhap`). Vùng nội dung `.admin-main-wrap` dùng nền xám `#F4F5F7` với các card trắng `#FFFFFF` (`border-radius: 14px`, viền `#EAECF0`, bỏ tấm xám lồng nhau): Đơn hàng giữ bảng dưới màu trắng, riêng thẻ tab đang mở ở danh sách đơn tô nền pastel theo màu nhãn (cam `Đang đóng gói` `#FED7AA` / `#B45309`) kèm chip số trắng, còn 2 tab chi tiết đơn nằm trong khay segmented `#E2E8F0` (tab chọn nền trắng chữ `#2563EB`); Khách hàng và `/admin/sach` gộp tìm kiếm/bộ lọc vào đầu card bảng trắng (phân trang nằm dưới card trên `#F4F5F7`); Sửa/Import/Xem trước sách, Bộ sưu tập, Flash Sale, Thùng rác và Tổng quan bọc phần nội dung chính trong card trắng.
+- Vùng upload file dùng chung (`app-file-upload`, chốt 30/11): card nền xanh nhạt bo `12px`, khung nét đứt `#2563EB` kéo-thả có hiệu ứng Lift + Cloud Bounce (giảm chuyển động theo `prefers-reduced-motion`), thanh footer tên file/tóm tắt + nút thùng rác; áp dụng tại Nhận cọc/Hoàn tiền, Import sách và Bộ ảnh sách (nút `Thay ảnh` dùng pill gọn đồng bộ Banner).
 
 ## Thanh điều hướng Admin Sidebar — 06/11 (cập nhật 28/11/2026)
 

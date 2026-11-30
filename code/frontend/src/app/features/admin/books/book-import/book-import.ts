@@ -1,18 +1,21 @@
-import { Component,DestroyRef,HostListener,computed,effect,inject,signal } from '@angular/core';
+import { Component,DestroyRef,HostListener,computed,effect,inject,signal,viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormControl,FormGroup,ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { FileUpload } from '../../../../shared/file-upload/file-upload';
 import { BookImportApi } from '../book-import-api';
 import { ImportedBook,ImportIssue,V5Item,ImportOptions,ImportPreview,ImportReceipt,ImportWrite } from '../book-import-models';
 import { formatAdminPriceRange } from '../book-copy';
 
-@Component({selector:'app-book-import',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./book-import.html',styleUrl:'./book-import.scss'})
+@Component({selector:'app-book-import',imports:[RouterLink,ReactiveFormsModule,FileUpload],templateUrl:'./book-import.html',styleUrl:'./book-import.scss'})
 export class BookImport {
   readonly auth=inject(AuthService);private readonly api=inject(BookImportApi);private readonly destroy=inject(DestroyRef);
-  readonly selectedFile=signal<File|null>(null);readonly preview=signal<ImportPreview|null>(null);readonly receipt=signal<ImportReceipt|null>(null);
+  readonly fileUpload=viewChild(FileUpload);
+  readonly selectedFile=signal<File|null>(null);
+  readonly selectedFileLabel=computed(()=>{const f=this.selectedFile();return f?`${f.name} (${this.formatBytes(f.size)})`:'';});readonly preview=signal<ImportPreview|null>(null);readonly receipt=signal<ImportReceipt|null>(null);
   readonly options=signal<ImportOptions|null>(null);readonly busy=signal(false);readonly confirmed=signal(false);
   readonly reviewed=signal(false);
   readonly error=signal('');readonly notice=signal('');readonly issues=signal<ImportIssue[]>([]);readonly totalIssues=signal(0);
@@ -56,7 +59,9 @@ export class BookImport {
   private cancel(){++this.sequence;this.request?.unsubscribe();this.busy.set(false);}
   private clearResult(){this.reviewed.set(false);this.preview.set(null);this.receipt.set(null);this.issues.set([]);this.totalIssues.set(0);this.confirmed.set(false);this.previewFile=null;this.previewEpoch=-1;this.pending=null;this.retryable.set(false);this.uncertain.set(false);this.retryAfter.set('');}
   select(file:File|null){this.cancel();this.clearResult();this.selectedFile.set(file);this.error.set('');this.notice.set('');if(file&&!this.validFile(file))this.error.set('Dùng file .csv hoặc .xlsx không rỗng, tối đa 2 MiB.');}
+  filesSelected(files:File[]){this.select(files[0]??null);}
   fileChanged(event:Event){this.select((event.target as HTMLInputElement).files?.item(0)??null);}
+  private formatBytes(bytes:number){return bytes<1024?`${bytes} B`:bytes<1048576?`${(bytes/1024).toFixed(1)} KB`:`${(bytes/1048576).toFixed(2)} MB`;}
   private validFile(file:File){return /\.(csv|xlsx)$/i.test(file.name)&&file.size>0&&file.size<=2097152;}
   private current(sequence:number,epoch:number,file:File){return sequence===this.sequence&&epoch===this.auth.epoch()&&file===this.selectedFile()&&this.editable();}
   checkFile(recheck=false,recover=false){
@@ -92,10 +97,11 @@ export class BookImport {
     if(!this.retryable() || this.busy()) return;
     this.checkFile(false,true);
   }
-  discard(input:HTMLInputElement){
+  discard(input?:HTMLInputElement){
     if (this.pending) return;
     this.select(null);
-    input.value='';
+    if(input) input.value='';
+    this.fileUpload()?.resetInput();
   }
   private sendCommit(){
     const pending=this.pending;if(!pending||this.busy()||!this.editable()||pending.file!==this.selectedFile()||pending.epoch!==this.auth.epoch())return;
