@@ -21,7 +21,7 @@
           maxlength="200"
           [value]="searchText()"
           (input)="search($any($event.target).value)"
-          placeholder="Tìm mã đơn, tên khách, SĐT, mã KH, Zalo, TikTok, Threads…"
+          placeholder="Tìm mã đơn, khách, SĐT, tên/mã sách, lô hàng, Zalo, TikTok, Threads…"
       /></label>
       <div class="quick-days" role="group" aria-label="Lọc nhanh theo ngày">
         @for (p of presets; track p.key) {
@@ -234,6 +234,9 @@
                 >
                   <td>
                     <strong>{{ o.customerNameSnapshot }}</strong><small>{{ channelLine(o) }}</small>
+                    @if (matchedBooksLine(o); as matched) {
+                      <small class="matched-books">Khớp sách: {{ matched }}</small>
+                    }
                   </td>
                   <td class="order-code">{{ o.orderCode }}</td>
                   <td class="nowrap">

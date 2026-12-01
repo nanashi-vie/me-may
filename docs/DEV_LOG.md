@@ -5888,3 +5888,18 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan trình duyệt live.
 - **Trạng thái Git**: thay đổi còn local trên nhánh `dev`, chưa commit, chưa push.
+
+### 2026-12-01 — ORDER-BOOK-SEARCH-01 — Tìm kiếm đơn hàng theo tên/mã sách & lô hàng + hiển thị sách khớp
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  - Gộp vào thanh tìm kiếm hiện tại (`q`) trên trang Quản lý đơn hàng: tìm theo tên sách lưu trong đơn (`title_snapshot`), tên/mã sách hiện tại trên website (`book_copy.title`, `book_copy.book_code`), mã sách snapshot và lô hàng (`lot_label`) cho cả sách website và sách ngoài.
+  - Không phân biệt hoa/thường, bỏ dấu tiếng Việt, tách từ khóa theo khoảng trắng (tối đa 10 từ) — khớp khi mọi từ khóa xuất hiện trên cùng một dòng `order_items` theo bất kỳ thứ tự nào; số đếm 6 tab tự cập nhật theo sách khớp; hiện thêm dòng phụ gọn `Khớp sách: Tên sách ×SL` (tối đa 2 cuốn + `+N cuốn khác`) dưới cột Khách hàng trên bảng.
+- **Thay đổi (không migration DB; deploy backend trước frontend)**:
+  - Backend: `OrderDtos.java` (thêm record `MatchedItem` và `matchedItems` vào `OrderSummary`, giữ constructor 20 tham số cũ), `OrderQueryService.java` (thêm `ITEM_TEXT` dùng `normalize(..., NFD)` + `replace('đ','d')`, `itemTokens`, `appendItemMatch` vào `where(...)` cho cả `list`/`stats`, và 1 query batch `matchedItems(...)` cho các đơn trên trang hiện tại), `OrderListApiTest.java` (thêm `searchesOrdersByCatalogAndManualBooksWithAccentsMultiWordCodeAndLot`).
+  - Frontend: `order-models.ts` (thêm `MatchedOrderItem` và `matchedItems?`), `order-list.ts|html|scss|spec.ts` (cập nhật placeholder ô tìm, thêm `matchedBooksLine(o)` hiển thị `.matched-books` dưới cột Khách hàng khi `matchedItems` không rỗng).
+  - Tài liệu: cập nhật `docs/product/ORDERS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (01/12/2026)**:
+  - `code/backend`: `./mvnw -B -ntp flyway:migrate test -Dtest="Order*Test,JntFeesTest"` trên container PostgreSQL 17.12 tạm (`127.0.0.1:55432/me_may_test`, đã dọn container) → **154 tests run, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS**.
+  - `code/frontend`: `npm test -- --watch=false` → **84/84 files, 694/694 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.

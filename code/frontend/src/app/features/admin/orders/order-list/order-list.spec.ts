@@ -869,6 +869,54 @@ describe('OrderList', () => {
     await t.go({});
     expect(t.el.querySelectorAll('tbody tr.overpaid')).toHaveLength(1);
   });
+  it('mentions book search in placeholder and shows matched books summary up to two titles', async () => {
+    const t = await setup();
+    const input = t.el.querySelector('input[type="search"]') as HTMLInputElement;
+    expect(input.placeholder).toContain('tên/mã sách');
+
+    const base = page('DH-000001').items[0];
+    expect(t.el.querySelector('.matched-books')).toBeNull();
+
+    t.api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [
+          {
+            ...base,
+            id: '21',
+            orderCode: 'DH-000021',
+            matchedItems: [
+              { title: 'Fun to learn french', quantity: 1, bookCode: null, lotLabel: 'T7 - 2026' },
+            ],
+          },
+          {
+            ...base,
+            id: '22',
+            orderCode: 'DH-000022',
+            matchedItems: [
+              { title: 'Book 1', quantity: 1, bookCode: 'MM-000001', lotLabel: null },
+              { title: 'Book 2', quantity: 2, bookCode: null, lotLabel: null },
+              { title: 'Book 3', quantity: 1, bookCode: null, lotLabel: null },
+              { title: 'Book 4', quantity: 1, bookCode: null, lotLabel: null },
+            ],
+          },
+          {
+            ...base,
+            id: '23',
+            orderCode: 'DH-000023',
+            matchedItems: [],
+          },
+        ],
+      }),
+    );
+    t.c.refresh();
+    await t.settle();
+
+    const rows = Array.from(t.el.querySelectorAll('tbody tr'));
+    expect(t.text(rows[0].querySelector('.matched-books'))).toBe('Khớp sách: Fun to learn french ×1');
+    expect(t.text(rows[1].querySelector('.matched-books'))).toBe('Khớp sách: Book 1 ×1, Book 2 ×2 (+2 cuốn khác)');
+    expect(rows[2].querySelector('.matched-books')).toBeNull();
+  });
 });
 function f(t: { f: { detectChanges(): void } }) {
   t.f.detectChanges();

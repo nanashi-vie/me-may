@@ -344,6 +344,16 @@ export class OrderList {
     const c = o.customerChannel;
     return c ? CHANNEL_LABELS[c.type] + ': ' + c.value : o.customerPhoneSnapshot || 'Chưa có SĐT';
   }
+  matchedBooksLine(o: OrderSummary): string {
+    const items = o.matchedItems;
+    if (!items?.length) return '';
+    const shown = items
+      .slice(0, 2)
+      .map((i) => `${i.title} ×${i.quantity}`)
+      .join(', ');
+    const more = items.length - 2;
+    return more > 0 ? `${shown} (+${more} cuốn khác)` : shown;
+  }
   /** The shipping note under the order total. */
   shippingLine(o: OrderSummary): string {
     if (o.totals.provisional) return 'Tạm tính · chưa có phí ship';

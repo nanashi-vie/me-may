@@ -285,3 +285,8 @@
 .sort-static {
   color: var(--muted);
 }
+.order-table td small.matched-books {
+  margin-top: 2px;
+  color: #1d4ed8;
+  font-weight: 500;
+}

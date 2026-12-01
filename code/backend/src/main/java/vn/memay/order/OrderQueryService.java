@@ -20,6 +20,8 @@ public class OrderQueryService {
  private static final String RETURNED="(o.status='CANCELLED' and exists(select 1 from order_returns x where x.order_id=o.id))";
  private static final String AGGREGATES=" from orders o left join lateral (select coalesce(sum(quantity),0) qty,coalesce(sum(unit_price_vnd::numeric*quantity),0) subtotal,case when count(*) filter(where unit_weight_grams is null)>0 then null else coalesce(sum(unit_weight_grams::numeric*quantity),0) end weight from order_items where order_id=o.id) i on true left join lateral(select coalesce(sum(case when transaction_type='REFUND' then -amount else amount end),0) paid from order_payments where order_id=o.id and voided_at is null) p on true";
  private static final String CHANNEL=OrderRepository.CHANNEL;
+ private static final String ITEM_TEXT=
+  "regexp_replace(replace(normalize(lower(concat_ws(' ',oi.title_snapshot,oi.book_code_snapshot,oi.lot_label,b.title,b.book_code)),NFD),'đ','d'),U&'[\\0300-\\036F]','','g')";
  public Page<OrderSummary> list(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();var w=where(f,now);var args=new ArrayList<>(w.args());
   long count=db.jdbc.queryForObject("select count(*) from orders o"+w.sql(),Long.class,args.toArray());args.add(f.size());args.add((long)f.page()*f.size());
   var g=group(f);boolean byHandover=(f.completedFrom()!=null&&!f.completedFrom().isBlank())||(f.completedTo()!=null&&!f.completedTo().isBlank());
@@ -31,7 +33,19 @@ public class OrderQueryService {
    var total=aggregate(subtotal,r.getLong("discount_amount"),shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
    Status status=Status.valueOf(r.getString("status"));Instant until=instant(r,"keep_until");
    return new OrderSummary(r.getString("id"),r.getString("order_code"),r.getString("customer_id"),r.getString("customer_name_snapshot"),r.getString("customer_phone_snapshot"),status,r.getString("fulfillment_type"),r.getTimestamp("created_at").toInstant(),until,r.getLong("item_qty"),total,r.getLong("version"),warning(status,until,now),r.getBoolean("trashable"),r.getBoolean("returned"),instant(r,"completed_at"),instant(r,"cancelled_at"),r.getString("channel_type")==null?null:new CustomerChannel(r.getString("channel_type"),r.getString("channel_value")),shippingFee,r.getString("shipping_provider"));
-  },args.toArray());return new Page<>(rows,f.page(),f.size(),count,(count+f.size()-1)/f.size());
+  },args.toArray());
+  String q=text(f.q(),"q",200,false);
+  var tokens=q==null?List.<String>of():itemTokens(q);
+  if(!tokens.isEmpty()&&!rows.isEmpty()){
+   var matched=matchedItems(rows,tokens);
+   if(!matched.isEmpty()){
+    rows=rows.stream().map(row->{
+     var list=matched.get(row.id());
+     return list==null?row:new OrderSummary(row.id(),row.orderCode(),row.customerId(),row.customerNameSnapshot(),row.customerPhoneSnapshot(),row.status(),row.fulfillmentType(),row.createdAt(),row.keepUntil(),row.totalQuantity(),row.totals(),row.version(),row.keepWarning(),row.trashable(),row.returned(),row.completedAt(),row.cancelledAt(),row.customerChannel(),row.shippingFee(),row.shippingProvider(),list);
+    }).toList();
+   }
+  }
+  return new Page<>(rows,f.page(),f.size(),count,(count+f.size()-1)/f.size());
  }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */
  public OrderStats stats(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();where(f,now);sortOrder(f.sort());
@@ -57,7 +71,14 @@ public class OrderQueryService {
   }
   if(f.customerId()!=null&&!f.customerId().isBlank()){sql.append(" and o.customer_id=?");args.add(id(f.customerId(),"customerId"));}
   if(q!=null){String token="%"+literal(q.toLowerCase(Locale.ROOT))+"%";String phone=q.replaceAll("[\\s.\\-]","");if(phone.startsWith("+84"))phone="0"+phone.substring(3);String pt="%"+literal(phone)+"%";
-   sql.append(" and (lower(o.order_code) like ? escape '!' or lower(o.customer_code_snapshot) like ? escape '!' or lower(o.customer_name_snapshot) like ? escape '!' or o.customer_phone_snapshot like ? escape '!' or exists(select 1 from customer c where c.id=o.customer_id and (lower(c.customer_code) like ? escape '!' or lower(c.full_name) like ? escape '!' or c.phone like ? escape '!' or lower(c.zalo_name) like ? escape '!' or lower(c.tiktok_id) like ? escape '!' or lower(c.threads_id) like ? escape '!')))");String handle=q.startsWith("@")?q.substring(1):q;String ht="%"+literal(handle.toLowerCase(Locale.ROOT))+"%";Collections.addAll(args,token,token,token,pt,token,token,pt,ht,ht,ht);
+   sql.append(" and (lower(o.order_code) like ? escape '!' or lower(o.customer_code_snapshot) like ? escape '!' or lower(o.customer_name_snapshot) like ? escape '!' or o.customer_phone_snapshot like ? escape '!' or exists(select 1 from customer c where c.id=o.customer_id and (lower(c.customer_code) like ? escape '!' or lower(c.full_name) like ? escape '!' or c.phone like ? escape '!' or lower(c.zalo_name) like ? escape '!' or lower(c.tiktok_id) like ? escape '!' or lower(c.threads_id) like ? escape '!'))");String handle=q.startsWith("@")?q.substring(1):q;String ht="%"+literal(handle.toLowerCase(Locale.ROOT))+"%";Collections.addAll(args,token,token,token,pt,token,token,pt,ht,ht,ht);
+   var tokens=itemTokens(q);
+   if(!tokens.isEmpty()){
+    sql.append(" or exists(select 1 from order_items oi left join book_copy b on b.id=oi.book_copy_id where oi.order_id=o.id and ");
+    appendItemMatch(sql,args,tokens);
+    sql.append(')');
+   }
+   sql.append(')');
   }
   LocalDate from=date(f.createdFrom(),"createdFrom"),to=date(f.createdTo(),"createdTo");if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("createdFrom","Ngày bắt đầu phải trước ngày kết thúc");
   LocalDate cFrom=date(f.completedFrom(),"completedFrom"),cTo=date(f.completedTo(),"completedTo");if(cFrom!=null&&cTo!=null&&cFrom.isAfter(cTo))throw AdminApiException.field("completedFrom","Ngày bắt đầu phải trước ngày kết thúc");
@@ -69,6 +90,33 @@ public class OrderQueryService {
    if(warning.equals("SOON")){sql.append(" and ").append(END_DATE).append(" between ? and ?");args.add(java.sql.Date.valueOf(today.plusDays(1)));args.add(java.sql.Date.valueOf(today.plusDays(3)));}
    else if(warning.equals("DUE")){sql.append(" and ").append(END_DATE).append("=?");args.add(java.sql.Date.valueOf(today));}
   }return new Where(sql.toString(),args);
+ }
+ private Map<String,List<MatchedItem>> matchedItems(List<OrderSummary> rows,List<String> tokens){
+  if(tokens.isEmpty()||rows.isEmpty())return Map.of();
+  var sql=new StringBuilder("select oi.order_id,oi.title_snapshot,oi.quantity,coalesce(b.book_code,oi.book_code_snapshot) book_code,oi.lot_label from order_items oi left join book_copy b on b.id=oi.book_copy_id where oi.order_id in (");
+  var args=new ArrayList<Object>();
+  for(int i=0;i<rows.size();i++){if(i>0)sql.append(',');sql.append('?');args.add(Long.parseLong(rows.get(i).id()));}
+  sql.append(") and ");
+  appendItemMatch(sql,args,tokens);
+  sql.append(" order by oi.order_id,oi.sold_on,oi.id");
+  var out=new LinkedHashMap<String,List<MatchedItem>>();
+  db.jdbc.query(sql.toString(),r->{
+   String orderId=String.valueOf(r.getLong("order_id"));
+   out.computeIfAbsent(orderId,k->new ArrayList<>()).add(new MatchedItem(r.getString("title_snapshot"),r.getLong("quantity"),r.getString("book_code"),r.getString("lot_label")));
+  },args.toArray());
+  return out;
+ }
+ private static List<String> itemTokens(String q){
+  String norm=normalizeTitle(q);
+  if(norm.isEmpty())return List.of();
+  return Arrays.stream(norm.split(" ")).filter(t->!t.isEmpty()).distinct().limit(10).toList();
+ }
+ private static void appendItemMatch(StringBuilder sql,List<Object> args,List<String> tokens){
+  for(int i=0;i<tokens.size();i++){
+   if(i>0)sql.append(" and ");
+   sql.append(ITEM_TEXT).append(" like ? escape '!'");
+   args.add("%"+literal(tokens.get(i))+"%");
+  }
  }
  private static String sortOrder(String sort){
   if(sort==null||sort.isBlank())return null;

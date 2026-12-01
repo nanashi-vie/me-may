@@ -51,6 +51,12 @@ export interface Totals {
   provisional: boolean;
   paymentStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERPAID' | 'PROVISIONAL';
 }
+export interface MatchedOrderItem {
+  title: string;
+  quantity: number;
+  bookCode: string | null;
+  lotLabel: string | null;
+}
 export interface OrderSummary {
   trashable?: boolean;
   returned?: boolean;
@@ -73,6 +79,7 @@ export interface OrderSummary {
   customerChannel?: { type: 'TIKTOK' | 'THREADS' | 'ZALO'; value: string } | null;
   shippingFee?: number | null;
   shippingProvider?: string | null;
+  matchedItems?: MatchedOrderItem[];
 }
 export interface OrderItem {
   id: string;
