@@ -46,6 +46,16 @@ class OrderDraftTest extends OrderTestSupport {
   var b=ready();
   assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,"Lô web"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(400));
  }
+ @Test void outsideBookCategoryIsOptionalValidatedAndRefusedForWebsiteBooks(){
+  long id=draft();
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Cat synthetic",1000L,1L,100L,null,null,null,null,"PICTURE_BOOK"),owner);
+  var line=orders.require(id,false).items().getFirst();assertThat(line.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(line.categoryName()).isEqualTo("Picture book");
+  drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,null,""),owner);
+  assertThat(orders.require(id,false).items().getFirst().categoryCode()).isNull();
+  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Bad cat",1000L,1L,100L,null,null,null,null,"NO_SUCH"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
+  var b=ready();
+  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,null,"BOARD_BOOK"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
+ }
  @Test void orderSearchMatchesCustomerSocialChannels(){
   long id=draft();jdbc.update("update customer set zalo_name='Huyền Hab',tiktok_id='em bé hyhy',threads_id='minh.threads' where id=(select customer_id from orders where id=?)",id);
   for(String q:List.of("hyhy","@em bé","huyền hab","MINH.THREADS"))

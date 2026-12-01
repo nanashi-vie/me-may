@@ -74,9 +74,14 @@ public class OrderDraftService {
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
   String lot=source.equals("MANUAL")?text(r.lotLabel(),"lotLabel",60,false):null;
   if(lot==null&&source.equals("CATALOG")&&r.lotLabel()!=null&&!r.lotLabel().isBlank())throw AdminApiException.field("lotLabel","Lô hàng chỉ dành cho sách ngoài");
+  var catCode=r.categoryCode()==null?"":r.categoryCode().trim();Long category=null;
+  if(!catCode.isEmpty()){
+   if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");
+   category=db.jdbc.query("select id from category where code=?",(rs,n)->rs.getLong(1),catCode).stream().findFirst().orElseThrow(()->AdminApiException.field("categoryCode","Chọn thể loại trong danh sách"));
+  }
   if(d.status()==Status.KEEPING&&weight==null)throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng trước khi giữ");
-  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,reason,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot);
-  else db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_override_reason=?,manual_match_evidence=?,sold_on=?,lot_label=? where id=? and order_id=?",title,price,quantity,weight,reason,evidence,java.sql.Date.valueOf(soldOn),lot,itemId,id);
+  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,reason,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category);
+  else db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_override_reason=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=? where id=? and order_id=?",title,price,quantity,weight,reason,evidence,java.sql.Date.valueOf(soldOn),lot,category,itemId,id);
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
  }
