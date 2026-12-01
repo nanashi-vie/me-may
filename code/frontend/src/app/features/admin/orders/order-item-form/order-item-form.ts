@@ -255,7 +255,8 @@ export class OrderItemForm {
     if (m.categoryCode) this.initial = JSON.stringify(this.model);
   }
   categoryOptions() {
-    return matchCategories(this.categories(), this.model.categoryText);
+    // A picked category keeps its full label in the box, so show everything until the text changes.
+    return this.model.categoryCode ? this.categories() : matchCategories(this.categories(), this.model.categoryText);
   }
   categoryTyped(text: string) {
     this.model.categoryText = text;

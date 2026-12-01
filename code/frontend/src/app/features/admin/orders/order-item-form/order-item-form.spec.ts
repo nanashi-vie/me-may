@@ -450,6 +450,22 @@ describe('OrderItemForm', () => {
       expect(box(f).value).toBe('Board book');
       expect(box(f).getAttribute('role')).toBe('combobox');
     });
+    it('shows the full list for a prefilled box and again on click after picking', async () => {
+      const { c, f } = await manual();
+      expect(box(f).placeholder).toBe('Không bắt buộc');
+      box(f).dispatchEvent(new Event('focus'));
+      await settle(f);
+      const count = () => f.nativeElement.querySelectorAll('[role="option"]').length;
+      expect(count()).toBe(3);
+      await type(f, 'pic');
+      expect(count()).toBe(1);
+      (f.nativeElement.querySelector('[role="option"]') as HTMLElement).click();
+      await settle(f);
+      expect(c.categoryOpen()).toBe(false);
+      box(f).click();
+      await settle(f);
+      expect(count()).toBe(3);
+    });
     it('leaves the box empty when opening an old line without a category', async () => {
       const { c, f } = await manual(lines, { ...item, id: '3', soldOn: '2026-11-20', categoryCode: null, categoryName: null } as OrderItem);
       expect(c.model.categoryCode).toBeNull();
