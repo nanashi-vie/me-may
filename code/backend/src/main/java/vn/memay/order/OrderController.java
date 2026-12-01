@@ -15,11 +15,16 @@ import static vn.memay.order.OrderDtos.*;
 @RestController
 @RequestMapping("/api/v1/admin/orders")
 public class OrderController {
- private final OrderQueryService queries;private final OrderDraftService drafts;private final OrderKeepService keep;private final OrderPaymentService payments;private final OrderShippingService shipping;private final AdminActorResolver actors;private final OrderRepository db;private final OrderTrashService trash;
- public OrderController(OrderQueryService queries,OrderDraftService drafts,OrderKeepService keep,OrderPaymentService payments,OrderShippingService shipping,AdminActorResolver actors,OrderRepository db,OrderTrashService trash){this.trash=trash;this.queries=queries;this.drafts=drafts;this.keep=keep;this.payments=payments;this.shipping=shipping;this.actors=actors;this.db=db;}
+ private final OrderQueryService queries;private final OrderDraftService drafts;private final OrderKeepService keep;private final OrderPaymentService payments;private final OrderShippingService shipping;private final AdminActorResolver actors;private final OrderRepository db;private final OrderTrashService trash;private final OrderSalesExport sales;
+ public OrderController(OrderQueryService queries,OrderDraftService drafts,OrderKeepService keep,OrderPaymentService payments,OrderShippingService shipping,AdminActorResolver actors,OrderRepository db,OrderTrashService trash,OrderSalesExport sales){this.sales=sales;this.trash=trash;this.queries=queries;this.drafts=drafts;this.keep=keep;this.payments=payments;this.shipping=shipping;this.actors=actors;this.db=db;}
  @GetMapping public Page<OrderSummary> list(Authentication a,@RequestParam Map<String,String> params){return queries.list(filter(params),actors.current(a));}
  @GetMapping("/stats") public OrderStats stats(Authentication a,@RequestParam Map<String,String> params){return queries.stats(filter(params),actors.current(a));}
  @GetMapping("/catalog") public Page<CatalogCandidate> catalog(Authentication a,@RequestParam(defaultValue="")String q,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){return queries.catalog(q,page,size,actors.current(a));}
+ @GetMapping("/sales-export") public ResponseEntity<byte[]> salesExport(Authentication a,@RequestParam(required=false) String from,@RequestParam(required=false) String to){
+  var actor=actors.current(a);var f=day(from);var t=day(to);var body=sales.render(f,t,actor);
+  return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).header("Content-Disposition","attachment; filename=\"me-may-sach-da-ban-"+f.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)+"-"+t.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)+".xlsx\"").body(body);
+ }
+ private static java.time.LocalDate day(String v){try{return java.time.LocalDate.parse(v);}catch(RuntimeException e){throw AdminApiException.field("range","Chọn đủ ngày bắt đầu và ngày kết thúc hợp lệ");}}
  @GetMapping("/lots") public List<String> lots(Authentication a){return queries.recentLots(actors.current(a));}
  @GetMapping("/catalog-match") public MatchResult match(Authentication a,@RequestParam String title){return queries.matches(title,actors.current(a));}
  public record TrashChange(@NotNull @PositiveOrZero Long version,@NotNull Boolean trashed){}
