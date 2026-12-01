@@ -1,14 +1,16 @@
 import { Pagination } from '../../../../shared/pagination/pagination';
-import { DATE_PRESETS, DatePreset, matchingPreset, presetRange } from '../../../../shared/date-presets/date-presets';
+import { DATE_PRESETS, DatePreset, matchingPreset, presetRange, shopDay } from '../../../../shared/date-presets/date-presets';
 import {
   Component,
   DestroyRef,
   ElementRef,
   computed,
+  HostListener,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DOCUMENT } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -17,6 +19,7 @@ import {
   catchError,
   combineLatest,
   debounceTime,
+  finalize,
   merge,
   of,
   startWith,
@@ -57,9 +60,12 @@ export class OrderList {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
-  private readonly view = inject(DOCUMENT).defaultView;
+  private readonly document = inject(DOCUMENT);
+  private readonly view = this.document.defaultView;
   private readonly trash = viewChild.required(TrashDialog);
   private readonly filterToggle = viewChild<ElementRef<HTMLButtonElement>>('filterToggle');
+  private readonly exportToggle = viewChild<ElementRef<HTMLButtonElement>>('exportToggle');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly reloads = new Subject<void>();
   private readonly searches = new Subject<string>();
   private typing = false;
@@ -139,6 +145,11 @@ export class OrderList {
   readonly warningLabels = WARNING_LABELS;
   readonly money = vnd;
   readonly keepEnd = keepEnd;
+  readonly exportOpen = signal(false);
+  readonly exportFrom = signal(shopDay());
+  readonly exportTo = signal(shopDay());
+  readonly exportBusy = signal(false);
+  readonly exportError = signal('');
   constructor() {
     let seenEpoch = this.auth.epoch();
     combineLatest([
@@ -396,6 +407,73 @@ export class OrderList {
   onTrashed(code: string) {
     this.notice.set('Đã chuyển ' + code + ' vào Thùng rác.');
     this.refresh();
+  }
+  toggleExport() {
+    if (this.exportOpen()) this.closeExport();
+    else {
+      this.exportError.set('');
+      this.exportOpen.set(true);
+    }
+  }
+  closeExport(refocus = true) {
+    this.exportOpen.set(false);
+    if (refocus) this.exportToggle()?.nativeElement.focus();
+  }
+  @HostListener('document:click', ['$event'])
+  outsideExport(event: MouseEvent) {
+    const wrap = this.host.nativeElement.querySelector('.sales-export-wrap');
+    if (this.exportOpen() && !this.exportBusy() && wrap && !wrap.contains(event.target as Node))
+      this.closeExport(false);
+  }
+  downloadSalesExport() {
+    if (this.exportBusy() || !this.owner()) return;
+    const from = this.exportFrom(),
+      to = this.exportTo();
+    if (!from || !to || from > to) {
+      this.exportError.set('Từ ngày phải trước hoặc bằng Đến ngày');
+      return;
+    }
+    const epoch = this.auth.epoch();
+    this.exportBusy.set(true);
+    this.exportError.set('');
+    this.api
+      .salesExport(from, to)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.exportBusy.set(false)),
+      )
+      .subscribe({
+        next: (response) => {
+          if (epoch !== this.auth.epoch()) return;
+          if (!response.body?.size) {
+            this.exportError.set('Không xuất được file. Vui lòng thử lại.');
+            return;
+          }
+          const name = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
+          const url = URL.createObjectURL(response.body);
+          const link = this.document.createElement('a');
+          link.href = url;
+          link.download = name ?? 'me-may-sach-da-ban.xlsx';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 0);
+          this.closeExport();
+        },
+        error: (e: HttpErrorResponse) => void this.exportFailed(e, epoch),
+      });
+  }
+  private async exportFailed(e: HttpErrorResponse, epoch: number) {
+    let message = 'Không xuất được file. Vui lòng thử lại.';
+    if (e.status === 403) message = 'Chỉ chủ tiệm được xuất Excel.';
+    else if (e.status === 400) {
+      // The file request asks for a blob, so a JSON error body arrives as a Blob.
+      try {
+        const body = e.error instanceof Blob ? JSON.parse(await e.error.text()) : e.error;
+        message = body?.fieldErrors?.range?.[0] || message;
+      } catch {
+        /* keep the generic message */
+      }
+    }
+    if (epoch === this.auth.epoch()) this.exportError.set(message);
   }
   canLeave() {
     return true;

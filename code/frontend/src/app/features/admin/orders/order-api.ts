@@ -26,6 +26,13 @@ export class OrderApi {
   stats(f: OrderFilter) {
     return this.http.get<OrderStats>('/orders/stats', this.params(f));
   }
+  /** Sold books as an Excel file, by sale date (yyyy-MM-dd, both ends included). */
+  salesExport(from: string, to: string) {
+    return this.http.downloadResponse(
+      '/orders/sales-export',
+      new HttpParams().set('from', from).set('to', to),
+    );
+  }
   detail(id: string) {
     return this.http.get<OrderDetail>(this.path(id));
   }

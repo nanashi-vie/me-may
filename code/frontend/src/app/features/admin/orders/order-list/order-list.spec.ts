@@ -8,6 +8,7 @@ import { OrderApi } from '../order-api';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ORDER_TABS, tabOf } from './order-groups';
 import { vi } from 'vitest';
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 const stats = {
   keeping: 12,
   soon: 3,
@@ -57,6 +58,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
   const api = {
     list: vi.fn((): Observable<any> => of(page('DH-000001'))),
     stats: vi.fn((): Observable<any> => of(stats)),
+    salesExport: vi.fn((): Observable<any> => NEVER),
   };
   TestBed.configureTestingModule({
     imports: [OrderList],
@@ -916,6 +918,120 @@ describe('OrderList', () => {
     expect(t.text(rows[0].querySelector('.matched-books'))).toBe('Khớp sách: Fun to learn french ×1');
     expect(t.text(rows[1].querySelector('.matched-books'))).toBe('Khớp sách: Book 1 ×1, Book 2 ×2 (+2 cuốn khác)');
     expect(rows[2].querySelector('.matched-books')).toBeNull();
+  });
+});
+describe('OrderList sold-books Excel export', () => {
+  const today = shopDay();
+  const open = async (t: Awaited<ReturnType<typeof setup>>) => {
+    t.button('Xuất Excel').click();
+    await t.settle();
+  };
+  const input = (t: Awaited<ReturnType<typeof setup>>, label: string) =>
+    Array.from(t.el.querySelectorAll('.sales-export label'))
+      .find((l) => (l.textContent ?? '').includes(label))!
+      .querySelector('input') as HTMLInputElement;
+  const set = async (t: Awaited<ReturnType<typeof setup>>, label: string, v: string) => {
+    const i = input(t, label);
+    i.value = v;
+    i.dispatchEvent(new Event('input'));
+    await t.settle();
+  };
+  const fail = (status: number, error: unknown = null) =>
+    throwError(() => new HttpErrorResponse({ status, error }));
+
+  it('hides the button from STAFF', async () => {
+    const t = await setup('STAFF');
+    expect(t.button('Xuất Excel')).toBeUndefined();
+  });
+
+  it('opens a popover with both dates defaulting to the shop day', async () => {
+    const t = await setup();
+    await open(t);
+    const from = input(t, 'Từ ngày'), to = input(t, 'Đến ngày');
+    expect(from.type).toBe('date');
+    expect(to.type).toBe('date');
+    expect(from.value).toBe(today);
+    expect(to.value).toBe(today);
+  });
+
+  it('closes on Cancel and Escape, returning focus to the button', async () => {
+    const t = await setup();
+    document.body.appendChild(t.el);
+    await open(t);
+    t.button('Hủy').click();
+    await t.settle();
+    expect(t.el.querySelector('.sales-export')).toBeNull();
+    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    await open(t);
+    input(t, 'Từ ngày').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await t.settle();
+    expect(t.el.querySelector('.sales-export')).toBeNull();
+    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    t.el.remove();
+  });
+
+  it.each([
+    ['attachment; filename="me-may-sach-da-ban-20261101-20261130.xlsx"', 'me-may-sach-da-ban-20261101-20261130.xlsx'],
+    [null, 'me-may-sach-da-ban.xlsx'],
+  ])('downloads the file using Content-Disposition %s', async (header, name) => {
+    const t = await setup();
+    t.api.salesExport.mockReturnValue(
+      of(new HttpResponse({ body: new Blob(['x']), headers: new HttpHeaders(header ? { 'Content-Disposition': header } : {}) })),
+    );
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe(name);
+    });
+    try {
+      await open(t);
+      await set(t, 'Từ ngày', '2026-11-01');
+      await set(t, 'Đến ngày', '2026-11-30');
+      t.button('Tải file').click();
+      await t.settle();
+      expect(t.api.salesExport).toHaveBeenCalledWith('2026-11-01', '2026-11-30');
+      expect(click).toHaveBeenCalledOnce();
+      expect(t.el.querySelector('.sales-export')).toBeNull();
+    } finally {
+      click.mockRestore();
+    }
+  });
+
+  it('refuses a reversed range without calling the API', async () => {
+    const t = await setup();
+    await open(t);
+    await set(t, 'Từ ngày', '2026-11-30');
+    await set(t, 'Đến ngày', '2026-11-01');
+    t.button('Tải file').click();
+    await t.settle();
+    expect(t.api.salesExport).not.toHaveBeenCalled();
+    expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Từ ngày phải trước hoặc bằng Đến ngày');
+  });
+
+  it.each([
+    ['400 server message', 400, new Blob([JSON.stringify({ fieldErrors: { range: ['Khoảng ngày tối đa 366 ngày.'] } })]), 'Khoảng ngày tối đa 366 ngày.'],
+    ['400 plain object', 400, { fieldErrors: { range: ['Sai khoảng ngày.'] } }, 'Sai khoảng ngày.'],
+    ['400 without message', 400, null, 'Không xuất được file. Vui lòng thử lại.'],
+    ['403', 403, null, 'Chỉ chủ tiệm được xuất Excel.'],
+    ['500', 500, null, 'Không xuất được file. Vui lòng thử lại.'],
+  ])('shows the right alert for %s', async (_n, status, body, message) => {
+    const t = await setup();
+    t.api.salesExport.mockReturnValue(fail(status, body));
+    await open(t);
+    t.button('Tải file').click();
+    await t.settle();
+    await t.settle();
+    expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe(message);
+  });
+
+  it('locks the button while downloading', async () => {
+    const t = await setup();
+    await open(t);
+    t.button('Tải file').click();
+    await t.settle();
+    expect(t.api.salesExport).toHaveBeenCalledOnce();
+    expect(t.button('Đang tải').disabled).toBe(true);
+    expect(t.button('Xuất Excel').disabled).toBe(true);
+    t.button('Đang tải').click();
+    expect(t.api.salesExport).toHaveBeenCalledOnce();
   });
 });
 function f(t: { f: { detectChanges(): void } }) {

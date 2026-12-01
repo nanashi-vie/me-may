@@ -6,7 +6,52 @@
       <p>Danh sách và theo dõi các đơn hàng</p>
     </div>
     @if (owner()) {
-      <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
+      <div class="heading-actions">
+        <div class="sales-export-wrap">
+          <button
+            #exportToggle
+            type="button"
+            class="secondary"
+            aria-haspopup="dialog"
+            aria-controls="sales-export"
+            [attr.aria-expanded]="exportOpen()"
+            [disabled]="exportBusy()"
+            (click)="toggleExport()"
+          >
+            Xuất Excel
+          </button>
+          @if (exportOpen()) {
+            <form
+              id="sales-export"
+              class="sales-export"
+              role="dialog"
+              aria-label="Xuất Excel sách đã bán"
+              (submit)="$event.preventDefault(); downloadSalesExport()"
+              (keydown.escape)="closeExport()"
+            >
+              <p class="hint">Sách đã bán theo ngày bán.</p>
+              <label
+                ><span>Từ ngày</span
+                ><input type="date" [value]="exportFrom()" (input)="exportFrom.set($any($event.target).value)"
+              /></label>
+              <label
+                ><span>Đến ngày</span
+                ><input type="date" [value]="exportTo()" (input)="exportTo.set($any($event.target).value)"
+              /></label>
+              @if (exportError()) {
+                <p class="error" role="alert">{{ exportError() }}</p>
+              }
+              <div class="actions">
+                <button type="button" class="secondary" (click)="closeExport()">Hủy</button>
+                <button type="submit" class="primary" [disabled]="exportBusy()">
+                  {{ exportBusy() ? 'Đang tải…' : 'Tải file' }}
+                </button>
+              </div>
+            </form>
+          }
+        </div>
+        <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
+      </div>
     }
   </header>
   @if (!owner()) {
