@@ -466,6 +466,22 @@ describe('OrderItemForm', () => {
       await settle(f);
       expect(count()).toBe(3);
     });
+    it('keeps a prefilled category on Enter and steps from it with the arrow keys', async () => {
+      const history = { ...lines, items: [{ id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', addedAt: '2026-11-20T03:00:00Z' }] } as OrderDetail;
+      const { c, f } = await manual(history);
+      box(f).dispatchEvent(new Event('focus'));
+      await settle(f);
+      expect(c.categoryActive()).toBe(2);
+      await key(f, 'Enter');
+      expect(c.model.categoryCode).toBe('HISTORY');
+      expect(c.categoryOpen()).toBe(false);
+      await key(f, 'ArrowUp');
+      expect(c.categoryOpen()).toBe(true);
+      expect(c.categoryActive()).toBe(2);
+      await key(f, 'ArrowUp');
+      await key(f, 'Enter');
+      expect(c.model.categoryCode).toBe('PICTURE_BOOK');
+    });
     it('leaves the box empty when opening an old line without a category', async () => {
       const { c, f } = await manual(lines, { ...item, id: '3', soldOn: '2026-11-20', categoryCode: null, categoryName: null } as OrderItem);
       expect(c.model.categoryCode).toBeNull();

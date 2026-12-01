@@ -203,8 +203,8 @@
                 [attr.aria-invalid]="categoryInvalid() && categoryTouched()"
                 [ngModel]="model.categoryText"
                 (ngModelChange)="categoryTyped($event)"
-                (focus)="categoryOpen.set(true)"
-                (click)="categoryOpen.set(true)"
+                (focus)="openCategories()"
+                (click)="categoryOpen() || openCategories()"
                 (blur)="categoryBlurred()"
                 (keydown)="categoryKey($event)"
               />

@@ -269,14 +269,22 @@ export class OrderItemForm {
     this.model.categoryText = o.label;
     this.categoryOpen.set(false);
   }
+  /** Opens the list with the highlight on the selected category, so Enter never swaps it by accident. */
+  openCategories() {
+    const i = this.categoryOptions().findIndex((o) => o.code === this.model.categoryCode);
+    this.categoryActive.set(Math.max(0, i));
+    this.categoryOpen.set(true);
+  }
   categoryKey(event: KeyboardEvent) {
     const list = this.categoryOptions();
     const last = list.length - 1;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      this.categoryOpen.set(true);
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      this.categoryActive.update((i) => Math.min(last, Math.max(0, i + step)));
+      if (!this.categoryOpen()) this.openCategories();
+      else {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        this.categoryActive.update((i) => Math.min(last, Math.max(0, i + step)));
+      }
     } else if (event.key === 'Enter' && this.categoryOpen()) {
       event.preventDefault();
       const o = list[this.categoryActive()];
