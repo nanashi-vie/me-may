@@ -819,6 +819,56 @@ describe('OrderList', () => {
     expect(sortBtn('completed')).toBeNull();
     expect(t.text(t.el.querySelector('th.date-sort-th'))).toBe('Ngày tạo ↕ / Bàn giao');
   });
+  it('highlights completed overpaid orders with excess deposit note and clears when paid matches total', async () => {
+    const t = await setup();
+    const base = page('DH-000001').items[0];
+    t.api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [
+          {
+            ...base,
+            id: '10',
+            orderCode: 'DH-000060',
+            status: 'COMPLETED',
+            totals: { ...base.totals, orderTotal: 115000, paidAmount: 205000, balance: -90000, provisional: false, paymentStatus: 'OVERPAID' },
+          },
+          {
+            ...base,
+            id: '11',
+            orderCode: 'DH-000052',
+            status: 'COMPLETED',
+            totals: { ...base.totals, orderTotal: 175000, paidAmount: 175000, balance: 0, provisional: false, paymentStatus: 'PAID' },
+          },
+          {
+            ...base,
+            id: '12',
+            orderCode: 'DH-000058',
+            status: 'COMPLETED',
+            totals: { ...base.totals, orderTotal: 250000, paidAmount: 50000, balance: 200000, provisional: false, paymentStatus: 'PARTIALLY_PAID' },
+          },
+          {
+            ...base,
+            id: '13',
+            orderCode: 'DH-000099',
+            status: 'KEEPING',
+            totals: { ...base.totals, orderTotal: 100000, paidAmount: 150000, balance: -50000, provisional: false, paymentStatus: 'OVERPAID' },
+          },
+        ],
+      }),
+    );
+    await t.go({ nhom: 'hoan-tat' });
+    const rows = Array.from(t.el.querySelectorAll('tbody tr'));
+    expect(rows[0].classList.contains('overpaid')).toBe(true);
+    expect(t.text(rows[0].querySelector('td:nth-child(6) .overpaid-note'))).toMatch(/^Dư 90\.000\s?đ$/);
+    expect(rows[1].classList.contains('overpaid')).toBe(false);
+    expect(rows[1].querySelector('.overpaid-note')).toBeNull();
+    expect(rows[2].classList.contains('overpaid')).toBe(false);
+    expect(rows[3].classList.contains('overpaid')).toBe(false);
+
+    await t.go({});
+    expect(t.el.querySelectorAll('tbody tr.overpaid')).toHaveLength(1);
+  });
 });
 function f(t: { f: { detectChanges(): void } }) {
   t.f.detectChanges();

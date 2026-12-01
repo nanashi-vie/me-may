@@ -355,6 +355,15 @@ export class OrderList {
     return fee === 0 ? 'Miễn phí ship' : 'Phí ship ' + vnd(fee);
   }
   readonly badgeClass = statusTone;
+  overpaidAmount(o: OrderSummary): number {
+    if (
+      o.status !== 'COMPLETED' ||
+      o.totals.paymentStatus !== 'OVERPAID' ||
+      o.totals.orderTotal === null
+    )
+      return 0;
+    return Math.max(0, o.totals.paidAmount - o.totals.orderTotal);
+  }
   /** Enter on the row itself opens it; Enter on the ⋮ menu stays with the menu. */
   openRowKey(event: Event, id: string) {
     if (event.target !== event.currentTarget) return;

@@ -226,6 +226,7 @@
               @for (o of result.items; track o.id) {
                 <tr
                   class="order-row"
+                  [class.overpaid]="overpaidAmount(o) > 0"
                   tabindex="0"
                   [attr.aria-label]="'Mở đơn ' + o.orderCode"
                   (click)="openRow($event, o.id)"
@@ -248,7 +249,12 @@
                     <strong>{{ money(o.totals.orderTotal ?? o.totals.goodsTotal) }}</strong>
                     <small>{{ shippingLine(o) }}</small>
                   </td>
-                  <td class="number nowrap">{{ money(o.totals.paidAmount) }}</td>
+                  <td class="number nowrap">
+                    {{ money(o.totals.paidAmount) }}
+                    @if (overpaidAmount(o); as excess) {
+                      <small class="overpaid-note">Dư {{ money(excess) }}</small>
+                    }
+                  </td>
                   <td>
                     <span [class]="'badge ' + badgeClass(o)">{{ statusLabel(o) }}</span>
                     @if (o.keepWarning) {

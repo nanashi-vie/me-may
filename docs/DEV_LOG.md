@@ -5871,3 +5871,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: `.github/workflows/publish-backend.yml` (job `deploy`) đổi sang `if: always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'`; cập nhật `docs/PROGRESS.md`.
 - **Kiểm tra**: xác thực cú pháp YAML bằng `python3` (`yaml.safe_load`) hợp lệ, kiểm tra lại điều kiện `deploy.if`. Chưa chạy live trên `main` cho tới lần merge `dev → main` tiếp theo.
 - **Trạng thái Git**: đã commit và push lên `dev`.
+
+### 2026-12-01 — ORDER-OVERPAID-BOOK-CHECK-01 — Tô nổi bật đơn Hoàn tất cọc dư & Đối chiếu sách trước khi đóng gói
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  1. Ở danh sách đơn, các đơn `Hoàn tất` có `Đã cọc > Tổng đơn` (`OVERPAID`) tô nền cả dòng vàng cam nhạt (`#fffbeb`, hover `#fef3c7`, vạch trái `#d97706`) và hiện thêm `Dư XXXđ` màu cam đậm dưới cột `Đã cọc` (áp dụng cả tab `Hoàn tất` và `Tất cả`, tự trở về bình thường khi hoàn tiền xong).
+  2. Trên đơn `Nháp` / `Đang keep` có `≥ 1` sách, thêm nút bật/tắt `Đối chiếu sách (X/Y)` cạnh `+ Thêm sách` (lưu `localStorage` theo đơn trên máy chủ tiệm; giữ quyền `OWNER`, không có nút Chọn tất cả). Khi bật chế độ đối chiếu thì tạm ẩn `Sửa · Xóa`, click dòng (hoặc Enter/Space) bật/tắt tô nền cam `#ffedd5` (tắt chế độ vẫn giữ nền cam đã check); thêm sách mới chưa check, sửa tăng `SL` hoặc đổi tên sách tự bỏ cam dòng đó; `Lưu bill` nháp vẫn bật, nhưng `Chuyển sang đóng gói` bị khóa tới khi check đủ 100% dòng (kèm nhắc tiến độ và nút `Mở đối chiếu sách →` nhảy về bật đối chiếu); chuyển sang đóng gói hoặc mở lại đơn xóa trạng thái check cũ.
+- **Thay đổi (chỉ frontend, không migration DB)**:
+  - `order-list.ts|html|scss|spec.ts`: thêm `overpaidAmount(o)` và highlight dòng `.order-row.overpaid` + `.overpaid-note`.
+  - `order-item-checks.ts|spec.ts` (mới): helper `localStorage` (`memay.order-item-checks.v1`) đọc/ghi/xóa và đối soát `reconcileOrderChecks`.
+  - `order-detail.ts|html|spec.ts` + `order-item-check.scss` (mới, tách riêng giữ budget CSS `< 6 kB`): nút `Đối chiếu sách (X/Y)`, banner hướng dẫn, click/bàn phím tô cam dòng, tự đối soát khi sửa/xóa/chuyển đóng gói/mở lại đơn.
+  - `order-shipping-form.ts|html|scss|spec.ts`: input `uncheckedItems`/`totalItems`, khóa `valid()` khi `mode === 'finalize' && uncheckedItems() > 0` (giữ `draftValid()`), nhắc + nút `Mở đối chiếu sách →`.
+  - Tài liệu: cập nhật `docs/product/ORDERS.md`, `docs/product/ORDER_BILL.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (`code/frontend`, 01/12/2026)**:
+  - `npm --prefix code/frontend test -- --watch=false` → **84/84 files, 693/693 tests đạt** (`12.11s`).
+  - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: thay đổi còn local trên nhánh `dev`, chưa commit, chưa push.

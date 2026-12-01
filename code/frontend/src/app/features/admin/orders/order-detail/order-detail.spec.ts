@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { OrderDetailPage } from './order-detail';
+import { ORDER_ITEM_CHECKS_KEY } from './order-item-checks';
 import { OrderApi } from '../order-api';
 import { CustomerApi } from '../../customers/customer-api';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -38,6 +39,7 @@ export const detail: any = {
 const reader: any = { id: '7', customerCode: 'KH-000007', fullName: 'Yến Nhi', phone: '0985642424', status: 'ACTIVE' };
 const readers = { items: [reader], page: 0, size: 20, totalElements: 41, totalPages: 3 };
 async function setup(id = '1', queryParams: Record<string, string> = {}, page: any = { items: [], totalPages: 0 }) {
+  localStorage.removeItem(ORDER_ITEM_CHECKS_KEY);
   const api = {
     detail: vi.fn(() => of(detail)),
     command: vi.fn((..._args: any[]) => of({ id: '1', version: 4, status: 'KEEPING' })),
@@ -367,7 +369,7 @@ describe('OrderDetail', () => {
     expect(Array.from(el.querySelectorAll('.item-table thead th'), text).slice(0, 4)).toEqual(['Lô hàng', 'Ngày bán', 'Ảnh bìa', 'Sách / nguồn']);
     const rows = Array.from(el.querySelectorAll('.item-table tbody tr'), (r) => Array.from(r.children, text).slice(0, 2));
     expect(rows).toEqual([['Lô Mỹ 11', '27/11/2026'], ['—', '28/11/2026']]);
-    expect(text(el.querySelector('#items-title')!.parentElement)).toMatch(/Sách trong đơn 2 quyển · 500 g ＋ Thêm sách/);
+    expect(text(el.querySelector('#items-title')!.parentElement)).toMatch(/Sách trong đơn 2 quyển · 500 g Đối chiếu sách \(0\/2\) ＋ Thêm sách/);
     const basics = Array.from(el.querySelectorAll('.basics > div'), text);
     expect(basics.at(-1)).toBe('Tiền sách150.000đ');
     expect(el.querySelector('.item-scroll')).not.toBeNull();
@@ -406,6 +408,7 @@ describe('OrderDetail', () => {
   it('lets the bill follow the form and keeps typing across tabs', async () => {
     const { f, c } = await setup();
     c.order.set(billable());
+    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     const fee = f.nativeElement.querySelector('input[name=fee]') as HTMLInputElement;
@@ -472,6 +475,7 @@ describe('OrderDetail', () => {
   it('saves the bill from the tab and stays there with the saved values', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
+    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.shippingFee = 30000;
@@ -605,6 +609,7 @@ describe('OrderDetail', () => {
   it('keeps typed bill text when a deposit reloads the order, and asks to recheck', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
+    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
@@ -622,6 +627,7 @@ describe('OrderDetail', () => {
   it('reloads saved bill values after a confirmed command', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
+    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
@@ -640,6 +646,7 @@ describe('OrderDetail', () => {
   it('does not wipe later typing when the reload after a command failed', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
+    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -659,6 +666,7 @@ describe('OrderDetail', () => {
   it('keeps the bill form and its typing while the last book is removed and added back', async () => {
     const { f, c } = await setup();
     c.order.set(billable());
+    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
@@ -1009,6 +1017,125 @@ describe('OrderDetail', () => {
       c.openPanel('edit');
       expect(c.selectedCustomer()).toBeNull();
       confirm.mockRestore();
+    });
+  });
+
+  describe('book verification before packing', () => {
+    const twoItems = (over: object = {}) =>
+      billable({
+        status: 'KEEPING',
+        items: [
+          { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 1 },
+          { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1 },
+        ],
+        ...over,
+      });
+
+    it('toggles orange checked rows only in check mode, persists in localStorage, and hides Sửa/Xóa while active', async () => {
+      const { f, c } = await setup();
+      c.order.set(twoItems());
+      await settle(f);
+      const el = f.nativeElement as HTMLElement;
+      const checkBtn = () => el.querySelector('button.check-books') as HTMLButtonElement | null;
+      const row = (id: string) => el.querySelector(`tr[data-item="${id}"]`) as HTMLTableRowElement;
+
+      expect(text(checkBtn()!)).toBe('Đối chiếu sách (0/2)');
+      expect(el.querySelectorAll('.item-table button').length).toBe(4);
+
+      // Clicking a row outside check mode does nothing.
+      row('i1').click();
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(false);
+
+      // Turning check mode ON enables row click and hides Sửa / Xóa.
+      checkBtn()!.click();
+      await settle(f);
+      expect(text(checkBtn()!)).toBe('Đang đối chiếu (0/2)');
+      expect(el.querySelectorAll('.item-table button')).toHaveLength(0);
+
+      row('i1').click();
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(true);
+      expect(text(checkBtn()!)).toBe('Đang đối chiếu (1/2)');
+
+      // Clicking a checked row unchecks it; clicking again checks it back.
+      row('i1').click();
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(false);
+      row('i1').click();
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(true);
+
+      // Turning check mode OFF keeps orange highlights and restores Sửa / Xóa.
+      checkBtn()!.click();
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(true);
+      expect(el.querySelectorAll('.item-table button').length).toBe(4);
+      expect(JSON.parse(localStorage.getItem(ORDER_ITEM_CHECKS_KEY)!)['1']).toEqual({
+        i1: { qty: 1, title: 'French' },
+      });
+
+      // Increasing quantity or changing title auto-unchecks that row; editing price keeps it checked.
+      c.order.set(
+        twoItems({
+          items: [
+            { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 1, unitPriceVnd: 150000 },
+            { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1 },
+          ],
+        }),
+      );
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(true);
+
+      c.order.set(
+        twoItems({
+          items: [
+            { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 2 },
+            { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1 },
+          ],
+        }),
+      );
+      await settle(f);
+      expect(row('i1').classList.contains('checked')).toBe(false);
+      expect(text(checkBtn()!)).toBe('Đối chiếu sách (0/2)');
+    });
+
+    it('blocks finalizing until all items are checked, jumps from bill tab, and clears checks on finalize/reopen', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(twoItems());
+      c.selectTab('bill');
+      await settle(f);
+      const el = f.nativeElement as HTMLElement;
+
+      expect(buttonNamed(f, 'Chuyển sang đóng gói')!.disabled).toBe(true);
+      expect(el.querySelector('.check-missing')?.textContent).toContain('đã kiểm 0/2 dòng');
+
+      // Draft bill saving remains enabled without book verification.
+      c.shippingForm()!.model.shippingFee = 25000;
+      c.shippingForm()!.emitChange();
+      await settle(f);
+      expect(buttonNamed(f, 'Lưu bill')!.disabled).toBe(false);
+
+      // Clicking "Mở đối chiếu sách →" switches to detail tab and activates check mode.
+      (el.querySelector('.check-missing button') as HTMLButtonElement).click();
+      await settle(f);
+      expect(c.tab()).toBe('detail');
+      expect(c.checkingBooks()).toBe(true);
+
+      // Check both items -> Chuyển sang đóng gói unlocks.
+      for (const item of c.order()!.items) c.toggleItemCheck(item);
+      c.selectTab('bill');
+      await settle(f);
+      expect(text(el.querySelector('button.check-books')!)).toContain('2/2) ✓');
+      expect(buttonNamed(f, 'Chuyển sang đóng gói')!.disabled).toBe(false);
+
+      // Finalizing clears stored checks and hides the button on READY_TO_SHIP.
+      api.command.mockReturnValueOnce(of({ id: '1', version: 4, status: 'READY_TO_SHIP' }));
+      api.detail.mockReturnValue(of(twoItems({ status: 'READY_TO_SHIP', version: 4, shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] })));
+      buttonNamed(f, 'Chuyển sang đóng gói')!.click();
+      await settle(f);
+      expect(localStorage.getItem(ORDER_ITEM_CHECKS_KEY)).toBeNull();
+      expect(el.querySelector('button.check-books')).toBeNull();
     });
   });
 });

@@ -190,6 +190,19 @@
 .order-row:hover {
   background: #f9fafb;
 }
+.order-row.overpaid {
+  background: #fffbeb;
+}
+.order-row.overpaid:hover {
+  background: #fef3c7;
+}
+.order-row.overpaid td:first-child {
+  box-shadow: inset 3px 0 0 #d97706;
+}
+.order-table td small.overpaid-note {
+  color: #b45309;
+  font-weight: 600;
+}
 .order-row:focus-visible {
   outline: 2px solid var(--admin-primary, #2563eb);
   outline-offset: -2px;

@@ -80,10 +80,11 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 |---|---|
 | Chưa có sách | "Đơn chưa có sách." và nút về tab Chi tiết đơn; form vẫn giữ chữ đang gõ (ẩn) |
 | Đã hủy | "Đơn đã hủy, không xuất bill." |
-| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút cam pastel `#fed7aa`/`#b45309` khớp màu tab Đang đóng gói) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
+| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút cam pastel `#fed7aa`/`#b45309` khớp màu tab Đang đóng gói, bị khóa nếu chưa đối chiếu đủ 100% dòng sách ở tab Chi tiết đơn và hiện link `Mở đối chiếu sách →`) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
 | Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
 
+- **Đối chiếu sách trước khi đóng gói** (chốt 01/12/2026): trên đơn `Nháp`/`Đang keep` có `≥ 1` sách, card Sách trong đơn có nút bật/tắt `Đối chiếu sách (X/Y)` cạnh `+ Thêm sách` (lưu `localStorage` theo đơn, khóa tạm `Sửa · Xóa` khi đang bật, click dòng để bật/tắt tô nền cam `#ffedd5` và giữ nguyên màu cam khi tắt chế độ; không có nút Chọn tất cả). Thêm dòng mới chưa check; sửa tăng `SL` hoặc đổi tên sách tự bỏ cam dòng đó để kiểm lại; chuyển sang đóng gói hoặc mở lại đơn xóa trạng thái check cũ.
 - **Giao hàng** (owner 27/11): 3 nút J&T Express (mặc định) / Shopee Express / Khách tự lấy
   ở đầu phần Nội bộ. Shopee Express cùng luật J&T. Khách tự lấy: bill ẩn Địa chỉ, Phí ship ghi
   "Khách tự lấy" (phí 0, Tổng tiền = tiền sách); Nội bộ ẩn phương thức/cân/COD; lưu chỉ cần

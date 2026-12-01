@@ -92,7 +92,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
 - Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo / Bàn giao (dưới ngày tạo hiện
   `Giao dd/MM/yyyy` khi có `completedAt`, nhấn đậm khi đang lọc bàn giao) · Số lượng sách · Tổng đơn
   (dưới tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)
-  · Đã cọc (`paidAmount`) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
+  · Đã cọc (`paidAmount`, riêng đơn `COMPLETED` có `OVERPAID` / `paidAmount > orderTotal` tô nền vàng cam `#fffbeb`, vạch trái `#d97706` và hiện thêm dòng `Dư XXXđ` dưới cột Đã cọc, tự hết sau khi hoàn tiền) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
 - Khách hàng: tên snapshot, dòng phụ một kênh từ hồ sơ hiện tại theo thứ tự TikTok → Threads
   → Zalo ("TikTok: …", API `customerChannel`, join trong cùng truy vấn), không có thì SĐT
   snapshot, không có SĐT thì "Chưa có SĐT". Mã đơn là chữ, không phải link.

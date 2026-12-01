@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, output, signal } from '@angular/core';
+import { Component, inject, input, OnDestroy, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { VndInput } from '../../books/vnd-input';
 import { OrderBill } from '../order-bill/order-bill';
@@ -44,6 +44,9 @@ export class OrderShippingForm implements OnDestroy {
   private quoteTimer: ReturnType<typeof setTimeout> | undefined;
   private quoteSeq = 0;
   private initial = '';
+  readonly uncheckedItems = input(0);
+  readonly totalItems = input(0);
+  readonly checkItemsRequested = output<void>();
   readonly refreshRequested = output<void>();
   readonly conflict = signal(false);
   readonly refreshing = signal(false);
@@ -299,6 +302,7 @@ export class OrderShippingForm implements OnDestroy {
   }
   valid() {
     if (!this.allowed()) return false;
+    if (this.mode === 'finalize' && this.uncheckedItems() > 0) return false;
     const m = this.model;
     if (this.pickup()) return !!m.recipientName.trim() && !!m.recipientPhone.trim();
     return (
