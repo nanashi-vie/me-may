@@ -100,3 +100,21 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   (giảm chuyển động: chỉ tô). Tab Xuất bill vẫn đủ mọi sách theo trang bill.
 - Card thông tin thêm "Tiền sách" ở cuối (bằng dòng Tiền sách của card Thanh toán, cả hai giữ).
   Cột phải trang chi tiết cố định 340px.
+
+## 5. Thể loại sách ngoài (owner duyệt 01/12/2026)
+
+- Mục đích: mọi cuốn đã bán đều có thể loại để sau này xuất file đối soát theo ngày bán.
+  Dùng đúng danh mục thể loại của web (bảng `category`); cách gọi riêng trong bảng của chủ
+  (ví dụ "Pic mới") không phải dữ liệu cần lưu.
+- **Dữ liệu** (V43): `order_items.category_id` trỏ `category(id)`, NULL được; chỉ Sách ngoài
+  (CHECK như `lot_label`). API nhận/trả `categoryCode` (mã như sách); gửi cho sách website
+  hoặc mã không tồn tại: 400 `categoryCode`. Sách website lấy thể loại từ `book_copy.category_id` khi cần.
+- **Form**: ô "Thể loại" không bắt buộc, cạnh Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
+  sách; gõ để lọc không dấu, khớp đầu từ (`pic` → Picture book, `bb` → Board book, `lich` →
+  Lịch sử). Phải chọn một mục trong danh sách; chữ không khớp báo lỗi tại ô, không lưu. Danh
+  sách lấy từ `GET /api/v1/admin/taxonomy`.
+- Dòng Sách ngoài mới điền sẵn thể loại của Sách ngoài thêm gần nhất trong đơn (như Lô).
+  Chọn gợi ý chuyển sang Sách website thì bỏ thể loại; quay lại Sách ngoài khôi phục như tên/giá.
+- **Hiển thị**: bảng Sách trong đơn ghi thể loại ở dòng phụ dưới tên Sách ngoài.
+- Audit dòng có thể loại; request không có `categoryCode` giữ fingerprint cũ.
+- Ngoài phạm vi: xuất Excel, gán thể loại hàng loạt cho dòng cũ, quản lý danh mục thể loại.
