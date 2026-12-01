@@ -3,6 +3,8 @@ import { DATE_PRESETS, DatePreset, matchingPreset, presetRange, shopDay } from '
 import {
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   ElementRef,
   computed,
   HostListener,
@@ -65,6 +67,8 @@ export class OrderList {
   private readonly trash = viewChild.required(TrashDialog);
   private readonly filterToggle = viewChild<ElementRef<HTMLButtonElement>>('filterToggle');
   private readonly exportToggle = viewChild<ElementRef<HTMLButtonElement>>('exportToggle');
+  private readonly exportFromInput = viewChild<ElementRef<HTMLInputElement>>('exportFromInput');
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly reloads = new Subject<void>();
   private readonly searches = new Subject<string>();
@@ -413,6 +417,7 @@ export class OrderList {
     else {
       this.exportError.set('');
       this.exportOpen.set(true);
+      afterNextRender(() => this.exportFromInput()?.nativeElement.focus(), { injector: this.injector });
     }
   }
   closeExport(refocus = true) {
@@ -429,7 +434,11 @@ export class OrderList {
     if (this.exportBusy() || !this.owner()) return;
     const from = this.exportFrom(),
       to = this.exportTo();
-    if (!from || !to || from > to) {
+    if (!from || !to) {
+      this.exportError.set('Chọn đủ Từ ngày và Đến ngày');
+      return;
+    }
+    if (from > to) {
       this.exportError.set('Từ ngày phải trước hoặc bằng Đến ngày');
       return;
     }

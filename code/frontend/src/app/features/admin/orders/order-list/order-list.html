@@ -7,7 +7,7 @@
     </div>
     @if (owner()) {
       <div class="heading-actions">
-        <div class="sales-export-wrap">
+        <div class="sales-export-wrap" (keydown.escape)="exportOpen() && closeExport()">
           <button
             #exportToggle
             type="button"
@@ -26,12 +26,11 @@
               role="dialog"
               aria-label="Xuất Excel sách đã bán"
               (submit)="$event.preventDefault(); downloadSalesExport()"
-              (keydown.escape)="closeExport()"
             >
               <p class="hint">Sách đã bán theo ngày bán.</p>
               <label
                 ><span>Từ ngày</span
-                ><input type="date" [value]="exportFrom()" (input)="exportFrom.set($any($event.target).value)"
+                ><input #exportFromInput type="date" [value]="exportFrom()" (input)="exportFrom.set($any($event.target).value)"
               /></label>
               <label
                 ><span>Đến ngày</span

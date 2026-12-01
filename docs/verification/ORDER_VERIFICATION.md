@@ -321,7 +321,6 @@ Gate và cách chạy theo [PROGRESS](../PROGRESS.md), [DEPLOYMENT](../runbooks/
 - Giới hạn: chưa kiểm thiết bị thật, chưa kiểm production; dòng Sách ngoài cũ giữ thể loại NULL (không
   backfill); chưa có test trực tiếp replay fingerprint với `categoryCode` null.
 
-
 ## Xuất Excel sách đã bán — 01/12/2026
 
 `ORDER-SALES-EXPORT-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6.

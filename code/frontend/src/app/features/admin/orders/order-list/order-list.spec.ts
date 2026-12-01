@@ -970,6 +970,36 @@ describe('OrderList sold-books Excel export', () => {
     t.el.remove();
   });
 
+  it('focuses Từ ngày on open and Escape on the toggle closes and keeps focus there', async () => {
+    const t = await setup();
+    document.body.appendChild(t.el);
+    await open(t);
+    await t.settle();
+    expect(document.activeElement).toBe(input(t, 'Từ ngày'));
+    t.button('Xuất Excel').focus();
+    t.button('Xuất Excel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await t.settle();
+    expect(t.el.querySelector('.sales-export')).toBeNull();
+    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    t.el.remove();
+  });
+
+  it('asks for both dates when one is empty, without calling the API', async () => {
+    const t = await setup();
+    await open(t);
+    await set(t, 'Từ ngày', '');
+    t.button('Tải file').click();
+    await t.settle();
+    expect(t.api.salesExport).not.toHaveBeenCalled();
+    expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Chọn đủ Từ ngày và Đến ngày');
+    await set(t, 'Từ ngày', '2026-11-01');
+    await set(t, 'Đến ngày', '');
+    t.button('Tải file').click();
+    await t.settle();
+    expect(t.api.salesExport).not.toHaveBeenCalled();
+    expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Chọn đủ Từ ngày và Đến ngày');
+  });
+
   it.each([
     ['attachment; filename="me-may-sach-da-ban-20261101-20261130.xlsx"', 'me-may-sach-da-ban-20261101-20261130.xlsx'],
     [null, 'me-may-sach-da-ban.xlsx'],
