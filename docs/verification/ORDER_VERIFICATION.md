@@ -311,8 +311,8 @@ Gate và cách chạy theo [PROGRESS](../PROGRESS.md), [DEPLOYMENT](../runbooks/
 
 - Backend (`code/backend`, PostgreSQL 17 container tạm `me_may_test`, đã dừng sau khi chạy):
   `./mvnw -q verify` → exit 0; 528 test, 0 lỗi, 3 skip (live). `Order*Test` 147/147 (Task 1): `categoryCode`
-  vào/ra kèm `categoryName`, 400 field `categoryCode` cho dòng CATALOG hoặc mã lạ, fingerprint bỏ khóa null,
-  snapshot audit có thể loại.
+  vào/ra kèm `categoryName`, 400 field `categoryCode` cho dòng CATALOG hoặc mã lạ, và từ chối với sách website.
+  Fingerprint bỏ khóa null và snapshot audit có thể loại được triển khai nhưng chưa có test trực tiếp.
 - Frontend (`code/frontend`): `npm test` 85 file/714 test đạt; `npm run build` đạt, 0 cảnh báo.
 - Trình duyệt local (01/12 khoảng 22:30; `me_may_dev`, backend `:18080` đã áp V43, `ng serve :4211`, OWNER):
   đơn DH-000012 (Nháp) → Thêm sách → Sách ngoài; bấm ô hiện đủ 9 thể loại (danh sách cuộn trong dialog);

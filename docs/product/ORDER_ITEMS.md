@@ -109,7 +109,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - **Dữ liệu** (V43): `order_items.category_id` trỏ `category(id)`, NULL được; chỉ Sách ngoài
   (CHECK như `lot_label`). API nhận/trả `categoryCode` (mã như sách); gửi cho sách website
   hoặc mã không tồn tại: 400 `categoryCode`. Sách website lấy thể loại từ `book_copy.category_id` khi cần.
-- **Form**: ô "Thể loại" không bắt buộc, cạnh Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
+- **Form**: ô "Thể loại" không bắt buộc, hàng riêng bên dưới Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
   sách; gõ để lọc không dấu, khớp đầu từ (`pic` → Picture book, `bb` → Board book, `lich` →
   Lịch sử). Phải chọn một mục trong danh sách; chữ không khớp báo lỗi tại ô, không lưu. Danh
   sách lấy từ `GET /api/v1/admin/taxonomy`.
