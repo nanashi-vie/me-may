@@ -5919,3 +5919,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan trình duyệt live.
 - **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-01 — ORDER-ITEM-CATEGORY-01 — Thể loại cho Sách ngoài trong đơn
+
+- **Phạm vi**: Sách ngoài (MANUAL) chọn được thể loại để sau này thống kê/xuất Excel theo thể loại. Spec: `docs/product/ORDER_ITEMS.md` §5.
+- **Thay đổi**: Backend (V43 `order_items.category_id` FK `category` + CHECK chỉ MANUAL; API vào `categoryCode`, ra `categoryCode`+`categoryName`; 400 field `categoryCode` cho CATALOG/mã lạ; fingerprint bỏ khóa null; snapshot audit có thể loại). Frontend: combobox "Thể loại" ở `order-item-form`, `category-match.ts` (không dấu, tiền tố từ hoặc chữ cái đầu), điền sẵn theo dòng MANUAL gần nhất, khôi phục khi chuyển lại tab Sách ngoài, bấm/focus hiện đủ danh sách và tô mục đã chọn, dòng phụ "Sách ngoài · <tên>" ở bảng chi tiết. Docs: ORDER_VERIFICATION, DATA, PROGRESS; gỡ plan khỏi README và xóa file plan.
+- **Quyết định**: dùng tên `categoryCode` (khớp mã thể loại catalogue, không lộ id); dữ liệu cũ giữ NULL, không backfill; khôi phục giá trị khi chuyển CATALOG rồi quay lại để không mất lựa chọn.
+- **Kiểm tra**: backend `./mvnw -q verify` trên postgres:17 tạm → 528 test, 0 lỗi, 3 skip; frontend `npm test` 714/714, `npm run build` 0 cảnh báo; browser QA local đạt (chi tiết ở ORDER_VERIFICATION). Chưa kiểm thiết bị thật/production.
+- **Việc nhỏ còn lại (follow-up)**: (1) taxonomy tải lỗi vẫn có thể gửi `categoryCode` điền sẵn ẩn khi ô trống; (2) taxonomy về muộn đặt lại mốc dirty của form; (3) taxonomy tải mỗi lần mở dialog, chưa gắn vòng đời; (4) `lastCategory` lặp logic `lastLot`; (5) lỗi 400 `categoryCode` chỉ hiện lỗi form chung; (6) chưa test trực tiếp replay fingerprint với `categoryCode` null.
+- **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend (V43) trước frontend; sau đó làm lại xuất Excel sách đã bán theo ngày bán (đang tạm dừng).
+- **Git**: branch `claude/order-item-category`, commit d8a7f1c, 7a2de53, c5ef1fd, 7c823f1 + commit docs; chưa push, chưa merge.

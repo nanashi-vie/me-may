@@ -279,6 +279,8 @@ order_shipments, order_returns, order_mutation_receipt, order_action_notes.
 CATALOG dùng book_copy/listing FK khớp nhau; MANUAL không tạo catalogue.
 Receipt khóa theo actor/operation/requestId; private notes giữ lý do/snapshot
 xóa sách riêng audit. BIGINT ID JSON string; tiền/gram kiểm miền số nguyên an toàn.
+V43 thêm `order_items.category_id` (FK `category`, nullable, CHECK chỉ MANUAL);
+CATALOG luôn NULL, dòng MANUAL cũ giữ NULL. Contract: [ORDER_ITEMS §5](../product/ORDER_ITEMS.md#5-thể-loại-sách-ngoài-owner-duyệt-01122026).
 Customer.orderCount là read aggregate OWNER, không lưu cột counter; STAFF null.
 Bằng chứng transaction/concurrency/privacy: [ORDER_VERIFICATION](../verification/ORDER_VERIFICATION.md).
 
