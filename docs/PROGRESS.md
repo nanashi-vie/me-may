@@ -1,8 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 30/11/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 01/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
+
+- `CI-DEPLOY-SKIP-FIX-01` (01/12, đã push `dev`): sửa điều kiện `if:` của job `deploy` trong [publish-backend.yml](../.github/workflows/publish-backend.yml#L193-L195) sang `always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'` vì mặc định `success()` ngầm của GitHub Actions kiểm tra bắc cầu tổ tiên `needs:` (`test` bị `skipped` khi `push main`) khiến `deploy` bị skip dù `publish` đã thành công (như merge PR `#74`). Xác nhận live trên GitHub Actions từ `CI-WORKFLOW-OPT-01`: PR `backend-test` giảm xuống `2m` và `publish` trên `main` còn `1m`.
 
 - `ORDER-SORT-PACKING-CTA-01` (30/11, đã push `dev`): nút **Chuyển sang đóng gói** tab Xuất bill đổi sang cam pastel (`#fed7aa` / `#b45309`) khớp tab Đang đóng gói; tab **Đang keep** mặc định xếp theo Ngày tạo mới nhất (`created_at desc`, gồm cả các nút phụ hạn keep); cột **Ngày tạo / Bàn giao** danh sách đơn hỗ trợ bấm trực tiếp từng nhãn để sort 3 nhịp (`Mới → Cũ ↓` → `Cũ → Mới ↑` → bỏ sort, `nulls last`), lưu `?sort=` trên URL, đổi tab tự reset `sort`, và 3 tab chưa giao (`Chờ xử lý`, `Đang keep`, `Đang đóng gói`) chỉ bật sort `Ngày tạo`. Không migration DB; deploy **backend trước frontend**. Đã kiểm backend `Order*Test,JntFeesTest` trên PostgreSQL 17.12 tạm (`153/153` đạt), frontend `npm test -- --watch=false` (`83/83 files, 686/686 tests`), `npm run build` sạch (0 lỗi, 0 cảnh báo); chưa kiểm trình duyệt live. [Tab danh sách](product/ORDERS.md#41-tab-danh-sách-owner-chốt-2511-sửa-26112026) · [Xuất bill](product/ORDER_BILL.md#tab-xuất-bill)
 

@@ -192,7 +192,7 @@ jobs:
 
   deploy:
     needs: publish
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions: {}

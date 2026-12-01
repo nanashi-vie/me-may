@@ -5864,3 +5864,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `code/frontend`: `npm test -- --watch=false` → **83/83 files, 686/686 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan trình duyệt live.
 - **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-01 — CI-DEPLOY-SKIP-FIX-01 — Sửa lỗi job deploy bị skip khi push main
+
+- **Nguyên nhân**: Ở lần merge PR `#74` (`91302f2`), job `publish` trên `main` đã build và đẩy `ghcr.io/nanashi-vie/me-may-api:main` thành công trong `1m` (và `backend-test` trên PR giảm còn `2m`), nhưng job `deploy` bị `Skipped` nên Dokploy không tự triển khai bản mới. Do `deploy` chỉ đặt `if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'` (thiếu `always()`), GitHub Actions tự chèn `success()` ngầm kiểm tra bắc cầu cả tổ tiên `test` (đang `skipped` ở `push main`).
+- **Thay đổi**: `.github/workflows/publish-backend.yml` (job `deploy`) đổi sang `if: always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'`; cập nhật `docs/PROGRESS.md`.
+- **Kiểm tra**: xác thực cú pháp YAML bằng `python3` (`yaml.safe_load`) hợp lệ, kiểm tra lại điều kiện `deploy.if`. Chưa chạy live trên `main` cho tới lần merge `dev → main` tiếp theo.
+- **Trạng thái Git**: đã commit và push lên `dev`.
