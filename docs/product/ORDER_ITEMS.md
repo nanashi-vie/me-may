@@ -108,7 +108,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   (ví dụ "Pic mới") không phải dữ liệu cần lưu.
 - **Dữ liệu** (V43): `order_items.category_id` trỏ `category(id)`, NULL được; chỉ Sách ngoài
   (CHECK như `lot_label`). API nhận/trả `categoryCode` (mã như sách); gửi cho sách website
-  hoặc mã không tồn tại: 400 `categoryCode`. Sách website lấy thể loại từ `book_copy.category_id` khi cần.
+  hoặc mã không tồn tại: 400 `categoryCode`. Sách website lấy thể loại từ `listing.category_id` khi cần (`book_copy` không có cột này).
 - **Form**: ô "Thể loại" không bắt buộc, hàng riêng bên dưới Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
   sách; gõ để lọc không dấu, khớp đầu từ (`pic` → Picture book, `bb` → Board book, `lich` →
   Lịch sử). Phải chọn một mục trong danh sách; chữ không khớp báo lỗi tại ô, không lưu. Danh
@@ -131,7 +131,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - **Mỗi dòng sách trong đơn là một dòng file**, giữ số lượng (cùng tựa cùng giá một dòng; khác
   cuốn hoặc khác giá là dòng riêng như đơn đang lưu).
 - **Cột**: Lô (sách ngoài; website trống) · Ngày bán (ô ngày `dd/MM/yy`) · Tên khách (snapshot
-  đơn) · Thể loại (sách ngoài theo §5, website theo `book_copy.category_id`; thiếu thì trống) ·
+  đơn) · Thể loại (sách ngoài theo §5, website theo `listing.category_id`; thiếu thì trống) ·
   Tên sách (snapshot) · Số lượng · Giá bán (một cuốn, số `#,##0`, 0 hiện "-") · Trọng lượng
   (gram một cuốn; thiếu thì trống).
 - **Thứ tự**: tên khách A→Z, rồi mã khách, rồi ngày bán, rồi thứ tự thêm dòng.

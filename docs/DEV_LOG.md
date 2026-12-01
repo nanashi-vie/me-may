@@ -5929,3 +5929,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Việc nhỏ còn lại (follow-up)**: (1) taxonomy tải lỗi vẫn có thể gửi `categoryCode` điền sẵn ẩn khi ô trống; (2) taxonomy về muộn đặt lại mốc dirty của form; (3) taxonomy tải mỗi lần mở dialog, chưa gắn vòng đời; (4) `lastCategory` lặp logic `lastLot`; (5) lỗi 400 `categoryCode` chỉ hiện lỗi form chung; (6) chưa test trực tiếp replay fingerprint với `categoryCode` null.
 - **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend (V43) trước frontend; sau đó làm lại xuất Excel sách đã bán theo ngày bán (đang tạm dừng).
 - **Git**: branch `claude/order-item-category`, commit d8a7f1c, 7a2de53, c5ef1fd, 7c823f1 + commit docs; chưa push, chưa merge.
+
+### 2026-12-01 — ORDER-SALES-EXPORT-01 — Xuất Excel sách đã bán theo ngày bán
+
+- **Phạm vi**: OWNER tải file Excel các dòng sách đã bán trong khoảng ngày bán (đối soát). Spec: `docs/product/ORDER_ITEMS.md` §6.
+- **Thay đổi**: Backend `OrderSalesExport.render(from,to,actor)` (một câu SQL, stream qua `RowCallbackHandler`, POI) và `GET /api/v1/admin/orders/sales-export?from&to` (OWNER, 400 field `range`, no-store, tên `me-may-sach-da-ban-YYYYMMDD-YYYYMMDD.xlsx`). Frontend: nút "Xuất Excel" và popover chọn ngày ở danh sách đơn. Docs: ORDER_ITEMS §6, ORDERS §13, ORDER_VERIFICATION, PROGRESS; gỡ plan khỏi README và xóa file plan.
+- **Quyết định**: thể loại sách website lấy từ `listing.category_id` (`book_copy` không có `category_id`), đã sửa §6; nút "Xuất Excel" không `disabled` khi đang tải để focus quay lại nút sau khi đóng popover.
+- **Kiểm tra**: backend `./mvnw -q verify` trên postgres:17 tạm → 533 test, 0 lỗi, 3 skip; `OrderSalesExportTest` 5/5; frontend `npm test` 727/727, `npm run build` 0 cảnh báo; đo 3000 dòng/366 ngày: 184–280 ms, 87.556 byte (test tạm đã xóa); browser QA local đạt (chi tiết ở ORDER_VERIFICATION). Chưa mở bằng Excel desktop, chưa kiểm production, chưa bấm lưu file thật trong trình duyệt.
+- **Việc nhỏ còn lại (follow-up)**: (1) STAFF gửi ngày sai nhận 400 trước 403; (2) test chưa khẳng định giá trị ngày, quantity>1, trọng lượng trống; (3) OrderController dùng tên đầy đủ inline; (4) ô ngày trống hiện thông báo khoảng ngày đảo ngược; (5) lỗi tải xuất hiện sau khi nhấn Esc lúc đang tải bị mất; (6) nút không có dấu hiệu bận (aria-busy) sau Esc; (7) thành công vẫn trả focus về nút dù người dùng đã chuyển chỗ khác.
+- **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend trước frontend (không migration).
+- **Git**: branch `claude/order-sales-export`, commit b1b46ff, 92dbafe, e5b8a37 + commit docs; chưa push, chưa merge.

@@ -43,7 +43,6 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này.
-Đang thực thi: [xuất Excel sách đã bán](specs/2026-12-01-order-sales-export-plan.md).
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
 tiêu chí còn mở và bằng chứng về đúng nguồn. Git lưu phiên bản trước.

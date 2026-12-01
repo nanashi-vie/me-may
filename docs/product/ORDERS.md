@@ -309,6 +309,7 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | POST /{id}/items | CATALOG refs hoặc MANUAL fields, giá cụ thể + version/requestId |
 | PATCH /{id}/items/{itemId} | quantity/giá/weight + version/requestId; giảm quantity khi KEEPING phải có reason |
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
+| GET /sales-export?from&to | OWNER; .xlsx sách đã bán theo ngày bán, tối đa 366 ngày, 400 field `range`, no-store; xem [ORDER_ITEMS §6](ORDER_ITEMS.md) |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |
 | PATCH /{id}/bill, /{id}/shipping | Lưu nháp bill giữ DRAFT/KEEPING, hoặc cập nhật bill READY_TO_SHIP / mã vận đơn |

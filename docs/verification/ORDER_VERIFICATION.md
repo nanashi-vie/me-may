@@ -320,3 +320,23 @@ Gate và cách chạy theo [PROGRESS](../PROGRESS.md), [DEPLOYMENT](../runbooks/
   hiện "Board book"; ô có nhãn "Thể loại". Dòng thử đã xóa. Hệ quả: V43 đã áp vào `me_may_dev`.
 - Giới hạn: chưa kiểm thiết bị thật, chưa kiểm production; dòng Sách ngoài cũ giữ thể loại NULL (không
   backfill); chưa có test trực tiếp replay fingerprint với `categoryCode` null.
+
+
+## Xuất Excel sách đã bán — 01/12/2026
+
+`ORDER-SALES-EXPORT-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6.
+
+- Backend (`code/backend`, PostgreSQL 17 container tạm `me_may_test`, đã dừng sau khi chạy):
+  `./mvnw -q verify` → exit 0; 533 test, 0 lỗi, 3 skip (live). `OrderSalesExportTest` 5/5, `Order*Test` 152/152
+  (Task 1). Phủ: lọc trạng thái/Thùng rác/khoảng ngày, sắp theo tên khách rồi ngày bán, ô ngày/số, giá 0 hiện
+  "-", chuỗi dạng công thức giữ là text, 400 `range` (đảo ngược, quá 366 ngày), 403 STAFF, header tải về.
+- Frontend (`code/frontend`): `npm test` 85 file/727 test đạt; `npm run build` đạt, 0 cảnh báo.
+- Hiệu năng (test tạm không commit, 3000 dòng `order_items` của 1000 đơn COMPLETED, khoảng 366 ngày, DB local):
+  render 184–280 ms (3 lần đo sau 1 lần khởi động), file 87.556 byte. Dư địa lớn so với yêu cầu.
+- Trình duyệt local (01/12 khoảng 23:00; `me_may_dev`, backend `:18080`, `ng serve :4211`, OWNER): nút
+  "Xuất Excel" cạnh "+ Tạo đơn hàng"; popover mặc định 01/12/2026; Từ 05/12 > Đến 01/12 hiện "Từ ngày phải trước
+  hoặc bằng Đến ngày" và không gửi request; fetch trong trang 2026-11-01..2026-12-01 → 200, đúng tên file,
+  no-store, 4251 byte; workbook đọc lại: 8 tiêu đề, cố định hàng tiêu đề, 9 dòng sắp theo khách rồi ngày bán,
+  ô ngày dd/MM/yy, giá `#,##0;-#,##0;"-"`, có thể loại sách website, không có đơn nháp/đã hủy.
+- Giới hạn: chưa bấm lưu file thật trong trình duyệt (đã phủ bằng unit test); chưa mở bằng Excel desktop
+  (chỉ đọc lại bằng Apache POI); chưa kiểm production. Thể loại sách website lấy từ `listing.category_id`.
