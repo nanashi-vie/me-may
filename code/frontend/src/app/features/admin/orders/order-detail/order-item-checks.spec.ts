@@ -23,6 +23,8 @@ const item = (id: string, titleSnapshot: string, quantity = 1): OrderItem => ({
   coverUrl: null,
   soldOn: '2026-12-01',
   lotLabel: null,
+  categoryCode: null,
+  categoryName: null,
 });
 
 describe('order-item-checks', () => {

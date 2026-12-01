@@ -691,7 +691,9 @@
                       ><small>{{
                         item.sourceType === 'CATALOG'
                           ? 'Website · ' + item.bookCodeSnapshot
-                          : 'Sách ngoài'
+                          : item.categoryName
+                            ? 'Sách ngoài · ' + item.categoryName
+                            : 'Sách ngoài'
                       }}</small>
                     </td>
                     <td class="number">{{ money(item.unitPriceVnd) }}</td>
