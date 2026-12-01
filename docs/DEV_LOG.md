@@ -5864,3 +5864,78 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `code/frontend`: `npm test -- --watch=false` → **83/83 files, 686/686 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan trình duyệt live.
 - **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-01 — CI-DEPLOY-SKIP-FIX-01 — Sửa lỗi job deploy bị skip khi push main
+
+- **Nguyên nhân**: Ở lần merge PR `#74` (`91302f2`), job `publish` trên `main` đã build và đẩy `ghcr.io/nanashi-vie/me-may-api:main` thành công trong `1m` (và `backend-test` trên PR giảm còn `2m`), nhưng job `deploy` bị `Skipped` nên Dokploy không tự triển khai bản mới. Do `deploy` chỉ đặt `if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'` (thiếu `always()`), GitHub Actions tự chèn `success()` ngầm kiểm tra bắc cầu cả tổ tiên `test` (đang `skipped` ở `push main`).
+- **Thay đổi**: `.github/workflows/publish-backend.yml` (job `deploy`) đổi sang `if: always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'`; cập nhật `docs/PROGRESS.md`.
+- **Kiểm tra**: xác thực cú pháp YAML bằng `python3` (`yaml.safe_load`) hợp lệ, kiểm tra lại điều kiện `deploy.if`. Chưa chạy live trên `main` cho tới lần merge `dev → main` tiếp theo.
+- **Trạng thái Git**: đã commit và push lên `dev`.
+
+### 2026-12-01 — ORDER-OVERPAID-BOOK-CHECK-01 — Tô nổi bật đơn Hoàn tất cọc dư & Đối chiếu sách trước khi đóng gói
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  1. Ở danh sách đơn, các đơn `Hoàn tất` có `Đã cọc > Tổng đơn` (`OVERPAID`) tô nền cả dòng vàng cam nhạt (`#fffbeb`, hover `#fef3c7`, vạch trái `#d97706`) và hiện thêm `Dư XXXđ` màu cam đậm dưới cột `Đã cọc` (áp dụng cả tab `Hoàn tất` và `Tất cả`, tự trở về bình thường khi hoàn tiền xong).
+  2. Trên đơn `Nháp` / `Đang keep` có `≥ 1` sách, thêm nút bật/tắt `Đối chiếu sách (X/Y)` cạnh `+ Thêm sách` (lưu `localStorage` theo đơn trên máy chủ tiệm; giữ quyền `OWNER`, không có nút Chọn tất cả). Khi bật chế độ đối chiếu thì tạm ẩn `Sửa · Xóa`, click dòng (hoặc Enter/Space) bật/tắt tô nền cam `#ffedd5` (tắt chế độ vẫn giữ nền cam đã check); thêm sách mới chưa check, sửa tăng `SL` hoặc đổi tên sách tự bỏ cam dòng đó; `Lưu bill` nháp vẫn bật, nhưng `Chuyển sang đóng gói` bị khóa tới khi check đủ 100% dòng (kèm nhắc tiến độ và nút `Mở đối chiếu sách →` nhảy về bật đối chiếu); chuyển sang đóng gói hoặc mở lại đơn xóa trạng thái check cũ.
+- **Thay đổi (chỉ frontend, không migration DB)**:
+  - `order-list.ts|html|scss|spec.ts`: thêm `overpaidAmount(o)` và highlight dòng `.order-row.overpaid` + `.overpaid-note`.
+  - `order-item-checks.ts|spec.ts` (mới): helper `localStorage` (`memay.order-item-checks.v1`) đọc/ghi/xóa và đối soát `reconcileOrderChecks`.
+  - `order-detail.ts|html|spec.ts` + `order-item-check.scss` (mới, tách riêng giữ budget CSS `< 6 kB`): nút `Đối chiếu sách (X/Y)`, banner hướng dẫn, click/bàn phím tô cam dòng, tự đối soát khi sửa/xóa/chuyển đóng gói/mở lại đơn.
+  - `order-shipping-form.ts|html|scss|spec.ts`: input `uncheckedItems`/`totalItems`, khóa `valid()` khi `mode === 'finalize' && uncheckedItems() > 0` (giữ `draftValid()`), nhắc + nút `Mở đối chiếu sách →`.
+  - Tài liệu: cập nhật `docs/product/ORDERS.md`, `docs/product/ORDER_BILL.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (`code/frontend`, 01/12/2026)**:
+  - `npm --prefix code/frontend test -- --watch=false` → **84/84 files, 693/693 tests đạt** (`12.11s`).
+  - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: thay đổi còn local trên nhánh `dev`, chưa commit, chưa push.
+
+### 2026-12-01 — ORDER-BOOK-SEARCH-01 — Tìm kiếm đơn hàng theo tên/mã sách & lô hàng + hiển thị sách khớp
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  - Gộp vào thanh tìm kiếm hiện tại (`q`) trên trang Quản lý đơn hàng: tìm theo tên sách lưu trong đơn (`title_snapshot`), tên/mã sách hiện tại trên website (`book_copy.title`, `book_copy.book_code`), mã sách snapshot và lô hàng (`lot_label`) cho cả sách website và sách ngoài.
+  - Không phân biệt hoa/thường, bỏ dấu tiếng Việt, tách từ khóa theo khoảng trắng (tối đa 10 từ) — khớp khi mọi từ khóa xuất hiện trên cùng một dòng `order_items` theo bất kỳ thứ tự nào; số đếm 6 tab tự cập nhật theo sách khớp; hiện thêm dòng phụ gọn `Khớp sách: Tên sách ×SL` (tối đa 2 cuốn + `+N cuốn khác`) dưới cột Khách hàng trên bảng.
+- **Thay đổi (không migration DB; deploy backend trước frontend)**:
+  - Backend: `OrderDtos.java` (thêm record `MatchedItem` và `matchedItems` vào `OrderSummary`, giữ constructor 20 tham số cũ), `OrderQueryService.java` (thêm `ITEM_TEXT` dùng `normalize(..., NFD)` + `replace('đ','d')`, `itemTokens`, `appendItemMatch` vào `where(...)` cho cả `list`/`stats`, và 1 query batch `matchedItems(...)` cho các đơn trên trang hiện tại), `OrderListApiTest.java` (thêm `searchesOrdersByCatalogAndManualBooksWithAccentsMultiWordCodeAndLot`).
+  - Frontend: `order-models.ts` (thêm `MatchedOrderItem` và `matchedItems?`), `order-list.ts|html|scss|spec.ts` (cập nhật placeholder ô tìm, thêm `matchedBooksLine(o)` hiển thị `.matched-books` dưới cột Khách hàng khi `matchedItems` không rỗng).
+  - Tài liệu: cập nhật `docs/product/ORDERS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (01/12/2026)**:
+  - `code/backend`: `./mvnw -B -ntp flyway:migrate test -Dtest="Order*Test,JntFeesTest"` trên container PostgreSQL 17.12 tạm (`127.0.0.1:55432/me_may_test`, đã dọn container) → **154 tests run, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS**.
+  - `code/frontend`: `npm test -- --watch=false` → **84/84 files, 694/694 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-01 — HOME-BANNER-SKELETON-01 — Skeleton banner trang chủ chống nhảy layout
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  - Trang Home hiện chưa có skeleton cho banner hero nên khi tải lại/chuyển trang (`loading() === true`, `banners = []`), vùng `.hero` co về `0px` làm 4 box tiện ích bị đẩy lên sát header rồi giật xuống khi có banner.
+  - Chốt 2 trạng thái: (1) đang chờ `GET /api/v1/home` và chưa có banner hiện `.carousel-skeleton` (`aria-hidden="true"`, `30:11`, nền `--skeleton` + `breathe`, tắt khi reduced-motion) với khoảng cách giống `.carousel`; tải xong rỗng/lỗi vẫn ẩn `0px` đúng quyết định 14/11; (2) khi đã có URL ảnh banner nhưng ảnh đang tải về, giữ `<img>` hiển thị bình thường (giữ LCP) và hiện lớp nền `--skeleton` (`breathe`) phía sau `.viewport` cho tới khi `(load)` hoặc ảnh đã `complete && naturalWidth > 0`.
+- **Thay đổi (chỉ frontend, không migration DB)**:
+  - `hero-carousel.ts|html|scss`: thêm input `loading`, signal `loaded`, kiểm tra ảnh đã `complete` qua `afterRenderEffect`, lớp `.carousel.img-loading::before` (`z-index: 0` dưới `.viewport`) và khối `.carousel-skeleton`, giữ slide hiện tại khi `loading` thay đổi (`SimpleChanges` chỉ reset khi `banners` đổi).
+  - `home-page.html|scss`: truyền `[loading]="loading()"` vào `app-hero-carousel`; cập nhật selector `:has(.carousel, .carousel-skeleton)` để giữ `margin-bottom` desktop (`2rem`) & mobile (`10px`).
+  - `hero-carousel.spec.ts`, `home-page.spec.ts`: thêm unit test cho skeleton khi đang tải, ẩn khi rỗng/lỗi, `.img-loading` trước/sau `load` và khi ảnh đã `complete` lúc hydrate/render.
+  - Tài liệu: cập nhật `docs/product/HERO_BANNERS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (`code/frontend`, 01/12/2026)**:
+  - `npm --prefix code/frontend test -- --watch=false` → **84/84 files, 698/698 tests đạt** (`17.03s`).
+  - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-01 — ORDER-ITEM-CATEGORY-01 — Thể loại cho Sách ngoài trong đơn
+
+- **Phạm vi**: Sách ngoài (MANUAL) chọn được thể loại để sau này thống kê/xuất Excel theo thể loại. Spec: `docs/product/ORDER_ITEMS.md` §5.
+- **Thay đổi**: Backend (V43 `order_items.category_id` FK `category` + CHECK chỉ MANUAL; API vào `categoryCode`, ra `categoryCode`+`categoryName`; 400 field `categoryCode` cho CATALOG/mã lạ; fingerprint bỏ khóa null; snapshot audit có thể loại). Frontend: combobox "Thể loại" ở `order-item-form`, `category-match.ts` (không dấu, tiền tố từ hoặc chữ cái đầu), điền sẵn theo dòng MANUAL gần nhất, khôi phục khi chuyển lại tab Sách ngoài, bấm/focus hiện đủ danh sách và tô mục đã chọn, dòng phụ "Sách ngoài · <tên>" ở bảng chi tiết. Docs: ORDER_VERIFICATION, DATA, PROGRESS; gỡ plan khỏi README và xóa file plan.
+- **Quyết định**: dùng tên `categoryCode` (khớp mã thể loại catalogue, không lộ id); dữ liệu cũ giữ NULL, không backfill; khôi phục giá trị khi chuyển CATALOG rồi quay lại để không mất lựa chọn.
+- **Kiểm tra**: backend `./mvnw -q verify` trên postgres:17 tạm → 528 test, 0 lỗi, 3 skip; frontend `npm test` 714/714, `npm run build` 0 cảnh báo; browser QA local đạt (chi tiết ở ORDER_VERIFICATION). Chưa kiểm thiết bị thật/production.
+- **Việc nhỏ còn lại (follow-up)**: (1) taxonomy tải lỗi vẫn có thể gửi `categoryCode` điền sẵn ẩn khi ô trống; (2) taxonomy về muộn đặt lại mốc dirty của form; (3) taxonomy tải mỗi lần mở dialog, chưa gắn vòng đời; (4) `lastCategory` lặp logic `lastLot`; (5) lỗi 400 `categoryCode` chỉ hiện lỗi form chung; (6) chưa test trực tiếp replay fingerprint với `categoryCode` null.
+- **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend (V43) trước frontend; sau đó làm lại xuất Excel sách đã bán theo ngày bán (đang tạm dừng).
+- **Git**: branch `claude/order-item-category`, commit d8a7f1c, 7a2de53, c5ef1fd, 7c823f1 + commit docs; chưa push, chưa merge.
+
+### 2026-12-01 — ORDER-SALES-EXPORT-01 — Xuất Excel sách đã bán theo ngày bán
+
+- **Phạm vi**: OWNER tải file Excel các dòng sách đã bán trong khoảng ngày bán (đối soát). Spec: `docs/product/ORDER_ITEMS.md` §6.
+- **Thay đổi**: Backend `OrderSalesExport.render(from,to,actor)` (một câu SQL, stream qua `RowCallbackHandler`, POI) và `GET /api/v1/admin/orders/sales-export?from&to` (OWNER, 400 field `range`, no-store, tên `me-may-sach-da-ban-YYYYMMDD-YYYYMMDD.xlsx`). Frontend: nút "Xuất Excel" và popover chọn ngày ở danh sách đơn. Docs: ORDER_ITEMS §6, ORDERS §13, ORDER_VERIFICATION, PROGRESS; gỡ plan khỏi README và xóa file plan.
+- **Quyết định**: thể loại sách website lấy từ `listing.category_id` (`book_copy` không có `category_id`), đã sửa §6; nút "Xuất Excel" không `disabled` khi đang tải để focus quay lại nút sau khi đóng popover.
+- **Kiểm tra**: backend `./mvnw -q verify` trên postgres:17 tạm → 533 test, 0 lỗi, 3 skip; `OrderSalesExportTest` 5/5; frontend `npm test` 727/727, `npm run build` 0 cảnh báo; đo 3000 dòng/366 ngày: 184–280 ms, 87.556 byte (test tạm đã xóa); browser QA local đạt (chi tiết ở ORDER_VERIFICATION). Chưa mở bằng Excel desktop, chưa kiểm production, chưa bấm lưu file thật trong trình duyệt.
+- **Việc nhỏ còn lại (follow-up)**: (1) STAFF gửi ngày sai nhận 400 trước 403; (2) test chưa khẳng định giá trị ngày, quantity>1, trọng lượng trống; (3) OrderController dùng tên đầy đủ inline; (4) ô ngày trống hiện thông báo khoảng ngày đảo ngược; (5) lỗi tải xuất hiện sau khi nhấn Esc lúc đang tải bị mất; (6) nút không có dấu hiệu bận (aria-busy) sau Esc; (7) thành công vẫn trả focus về nút dù người dùng đã chuyển chỗ khác.
+- **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend trước frontend (không migration).
+- **Git**: branch `claude/order-sales-export`, commit b1b46ff, 92dbafe, e5b8a37 + commit docs; chưa push, chưa merge.

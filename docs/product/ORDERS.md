@@ -88,11 +88,11 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   bấm mở dropdown chọn `Tạo đơn` (`createdFrom/To`) hoặc `Bàn giao`
   (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);
   khi bật hiện `[Hôm nay/Hôm qua · Tạo đơn/Bàn giao ✕]`, bấm `✕` tắt nhanh. Lọc nhanh không mở hàng
-  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp Zalo/TikTok/Threads trong hồ sơ hiện tại (bỏ `@`).
+  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp mã đơn, khách/SĐT, Zalo/TikTok/Threads (bỏ `@`), và sách trong đơn (`order_items` website & ngoài: tên lưu trong đơn, tên/mã trên website, lô hàng; bỏ dấu tiếng Việt, khớp mọi từ khóa trên cùng một dòng sách bất kỳ thứ tự) kèm dòng phụ `Khớp sách: Tên ×SL` dưới cột Khách hàng (tối đa 2 cuốn + `+N cuốn khác`).
 - Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo / Bàn giao (dưới ngày tạo hiện
   `Giao dd/MM/yyyy` khi có `completedAt`, nhấn đậm khi đang lọc bàn giao) · Số lượng sách · Tổng đơn
   (dưới tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)
-  · Đã cọc (`paidAmount`) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
+  · Đã cọc (`paidAmount`, riêng đơn `COMPLETED` có `OVERPAID` / `paidAmount > orderTotal` tô nền vàng cam `#fffbeb`, vạch trái `#d97706` và hiện thêm dòng `Dư XXXđ` dưới cột Đã cọc, tự hết sau khi hoàn tiền) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
 - Khách hàng: tên snapshot, dòng phụ một kênh từ hồ sơ hiện tại theo thứ tự TikTok → Threads
   → Zalo ("TikTok: …", API `customerChannel`, join trong cùng truy vấn), không có thì SĐT
   snapshot, không có SĐT thì "Chưa có SĐT". Mã đơn là chữ, không phải link.
@@ -309,6 +309,7 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | POST /{id}/items | CATALOG refs hoặc MANUAL fields, giá cụ thể + version/requestId |
 | PATCH /{id}/items/{itemId} | quantity/giá/weight + version/requestId; giảm quantity khi KEEPING phải có reason |
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
+| GET /sales-export?from&to | OWNER; .xlsx sách đã bán theo ngày bán, tối đa 366 ngày, 400 field `range`, no-store; xem [ORDER_ITEMS §6](ORDER_ITEMS.md) |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |
 | PATCH /{id}/bill, /{id}/shipping | Lưu nháp bill giữ DRAFT/KEEPING, hoặc cập nhật bill READY_TO_SHIP / mã vận đơn |

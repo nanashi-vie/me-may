@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { HomePage } from './home-page';
 import { PublicApi } from '../catalogue/public-api';
+import { HomeData } from '../catalogue/public.models';
 
 describe('HomePage banner info boxes', () => {
   function setup() {
@@ -246,6 +247,57 @@ describe('HomePage banner info boxes', () => {
     prevBtn.click();
     fixture.detectChanges();
     expect(nextBtn.disabled).toBe(false);
+  });
+
+  it('shows banner skeleton while home request is pending and hides it when empty or errored', () => {
+    const home$ = new Subject<HomeData>();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: PublicApi,
+          useValue: {
+            home: () => home$.asObservable(),
+            sale: () => of({ serverNow: new Date().toISOString(), endsAt: null, items: [] }),
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.hero .carousel-skeleton')).toBeTruthy();
+
+    home$.next({ shelves: [], banners: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('.hero .carousel-skeleton')).toBeNull();
+    expect(getComputedStyle(el.querySelector('.hero')!).marginBottom).toBe('0px');
+
+    const error$ = new Subject<HomeData>();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: PublicApi,
+          useValue: {
+            home: () => error$.asObservable(),
+            sale: () => of({ serverNow: new Date().toISOString(), endsAt: null, items: [] }),
+          },
+        },
+      ],
+    });
+    const errorFixture = TestBed.createComponent(HomePage);
+    errorFixture.detectChanges();
+    const errorEl = errorFixture.nativeElement as HTMLElement;
+    expect(errorEl.querySelector('.hero .carousel-skeleton')).toBeTruthy();
+
+    error$.error(new Error('503'));
+    errorFixture.detectChanges();
+    expect(errorEl.querySelector('.hero .carousel-skeleton')).toBeNull();
+    expect(errorEl.querySelector('app-public-error')).toBeTruthy();
   });
 });
 

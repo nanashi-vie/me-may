@@ -37,3 +37,31 @@
   display: block;
   margin-top: 4px;
 }
+
+.category-box {
+  position: relative;
+}
+.category-box ul {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  max-height: 240px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+}
+.category-box li {
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.category-box li.active,
+.category-box li:hover {
+  background: var(--surface-hover);
+}

@@ -1,11 +1,16 @@
 import {
   Component,
+  ElementRef,
   Input,
   OnChanges,
   PLATFORM_ID,
+  SimpleChanges,
   inject,
+  input,
   signal,
+  viewChild,
   afterNextRender,
+  afterRenderEffect,
   DestroyRef,
 } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
@@ -19,11 +24,14 @@ import { HeroBanner } from '../catalogue/public.models';
 })
 export class HeroCarousel implements OnChanges {
   @Input() banners: HeroBanner[] = [];
+  readonly loading = input(false);
   readonly active = signal(0);
   readonly paused = signal(false);
   readonly broken = signal(new Set<string>());
+  readonly loaded = signal(new Set<string>());
   readonly outgoing = signal<HeroBanner | null>(null);
   readonly direction = signal<'ltr' | 'rtl'>('rtl');
+  private readonly activeImg = viewChild<ElementRef<HTMLImageElement>>('activeImg');
   private readonly doc = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private ready = false;
@@ -32,6 +40,12 @@ export class HeroCarousel implements OnChanges {
   private timer?: ReturnType<typeof setTimeout>;
   constructor() {
     const destroy = inject(DestroyRef);
+    afterRenderEffect(() => {
+      const img = this.activeImg()?.nativeElement;
+      const slide = this.current();
+      if (this.browser && img && slide && img.complete && img.naturalWidth > 0)
+        this.markLoaded(slide.id);
+    });
     afterNextRender(() => {
       if (!this.browser || destroy.destroyed) return;
       this.ready = true;
@@ -63,11 +77,20 @@ export class HeroCarousel implements OnChanges {
       this.clear();
     });
   }
-  ngOnChanges() {
+  ngOnChanges(changes: SimpleChanges) {
+    if (!changes['banners']) return;
     this.outgoing.set(null);
     this.active.set(0);
     this.broken.set(new Set());
     this.schedule();
+  }
+  markLoaded(id: string) {
+    if (this.loaded().has(id)) return;
+    this.loaded.update((s) => new Set([...s, id]));
+  }
+  imagePending() {
+    const slide = this.current();
+    return slide !== null && !this.loaded().has(slide.id);
   }
   slides() {
     return this.banners.slice(0, 10).filter((b) => !this.broken().has(b.id));

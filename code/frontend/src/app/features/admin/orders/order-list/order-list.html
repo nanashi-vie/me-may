@@ -6,7 +6,50 @@
       <p>Danh sách và theo dõi các đơn hàng</p>
     </div>
     @if (owner()) {
-      <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
+      <div class="heading-actions">
+        <div class="sales-export-wrap" (keydown.escape)="exportOpen() && closeExport()">
+          <button
+            #exportToggle
+            type="button"
+            class="secondary"
+            aria-haspopup="dialog"
+            aria-controls="sales-export"
+            [attr.aria-expanded]="exportOpen()"
+            (click)="toggleExport()"
+          >
+            Xuất Excel
+          </button>
+          @if (exportOpen()) {
+            <form
+              id="sales-export"
+              class="sales-export"
+              role="dialog"
+              aria-label="Xuất Excel sách đã bán"
+              (submit)="$event.preventDefault(); downloadSalesExport()"
+            >
+              <p class="hint">Sách đã bán theo ngày bán.</p>
+              <label
+                ><span>Từ ngày</span
+                ><input #exportFromInput type="date" [value]="exportFrom()" (input)="exportFrom.set($any($event.target).value)"
+              /></label>
+              <label
+                ><span>Đến ngày</span
+                ><input type="date" [value]="exportTo()" (input)="exportTo.set($any($event.target).value)"
+              /></label>
+              @if (exportError()) {
+                <p class="error" role="alert">{{ exportError() }}</p>
+              }
+              <div class="actions">
+                <button type="button" class="secondary" (click)="closeExport()">Hủy</button>
+                <button type="submit" class="primary" [disabled]="exportBusy()">
+                  {{ exportBusy() ? 'Đang tải…' : 'Tải file' }}
+                </button>
+              </div>
+            </form>
+          }
+        </div>
+        <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
+      </div>
     }
   </header>
   @if (!owner()) {
@@ -21,7 +64,7 @@
           maxlength="200"
           [value]="searchText()"
           (input)="search($any($event.target).value)"
-          placeholder="Tìm mã đơn, tên khách, SĐT, mã KH, Zalo, TikTok, Threads…"
+          placeholder="Tìm mã đơn, khách, SĐT, tên/mã sách, lô hàng, Zalo, TikTok, Threads…"
       /></label>
       <div class="quick-days" role="group" aria-label="Lọc nhanh theo ngày">
         @for (p of presets; track p.key) {
@@ -226,6 +269,7 @@
               @for (o of result.items; track o.id) {
                 <tr
                   class="order-row"
+                  [class.overpaid]="overpaidAmount(o) > 0"
                   tabindex="0"
                   [attr.aria-label]="'Mở đơn ' + o.orderCode"
                   (click)="openRow($event, o.id)"
@@ -233,6 +277,9 @@
                 >
                   <td>
                     <strong>{{ o.customerNameSnapshot }}</strong><small>{{ channelLine(o) }}</small>
+                    @if (matchedBooksLine(o); as matched) {
+                      <small class="matched-books">Khớp sách: {{ matched }}</small>
+                    }
                   </td>
                   <td class="order-code">{{ o.orderCode }}</td>
                   <td class="nowrap">
@@ -248,7 +295,12 @@
                     <strong>{{ money(o.totals.orderTotal ?? o.totals.goodsTotal) }}</strong>
                     <small>{{ shippingLine(o) }}</small>
                   </td>
-                  <td class="number nowrap">{{ money(o.totals.paidAmount) }}</td>
+                  <td class="number nowrap">
+                    {{ money(o.totals.paidAmount) }}
+                    @if (overpaidAmount(o); as excess) {
+                      <small class="overpaid-note">Dư {{ money(excess) }}</small>
+                    }
+                  </td>
                   <td>
                     <span [class]="'badge ' + badgeClass(o)">{{ statusLabel(o) }}</span>
                     @if (o.keepWarning) {

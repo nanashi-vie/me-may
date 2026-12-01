@@ -1,6 +1,7 @@
 @if (current(); as slide) {
 <div
   class="carousel"
+  [class.img-loading]="imagePending()"
   role="region"
   aria-roledescription="băng chuyền"
   aria-label="Banner trang chủ"
@@ -34,6 +35,7 @@
         (animationend)="finishTransition($event)"
       >
           <img
+            #activeImg
             [src]="banner.src"
             [srcset]="banner.srcset"
             sizes="100vw"
@@ -42,6 +44,7 @@
             [alt]="banner.alt"
             [attr.fetchpriority]="active() === 0 ? 'high' : 'auto'"
             [attr.loading]="active() === 0 ? 'eager' : 'lazy'"
+            (load)="markLoaded(banner.id)"
             (error)="failed(banner.id)"
           />
       </a>
@@ -61,4 +64,6 @@
   }
 </div>
 
+} @else if (loading()) {
+  <div class="carousel-skeleton" aria-hidden="true"></div>
 }

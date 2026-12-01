@@ -1,0 +1,51 @@
+// Book verification mode and row highlight before packing.
+.check-books {
+  border: 1px solid #d0d5dd;
+  background: #fff;
+  color: var(--ink);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.check-books:hover:not(:disabled) {
+  background: #f9fafb;
+  border-color: #98a2b3;
+}
+.check-books.active {
+  background: #fed7aa;
+  border-color: color-mix(in srgb, #b45309 34%, transparent);
+  color: #b45309;
+  font-weight: 650;
+}
+.check-books.complete:not(.active) {
+  background: #dcfce7;
+  border-color: color-mix(in srgb, #15803d 30%, transparent);
+  color: #15803d;
+}
+.item-table tr.checkable {
+  cursor: pointer;
+  user-select: none;
+}
+.item-table tr.checkable:hover td {
+  background: #fff7ed;
+}
+.item-table tr.checkable:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: -2px;
+}
+.item-table tr.checked td {
+  background: #ffedd5;
+}
+.item-table tr.checked.checkable:hover td {
+  background: #fed7aa;
+}
+.check-state {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.check-state.done {
+  color: #c2410c;
+}

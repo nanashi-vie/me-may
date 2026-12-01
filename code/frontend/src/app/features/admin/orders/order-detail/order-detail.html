@@ -617,13 +617,30 @@
               }}
             </p>
             @if (editable()) {
-              <button
-                class="dark small add-book"
-                [disabled]="busy() || !!pending()"
-                (click)="itemForm()?.open(d)"
-              >
-                ＋ Thêm sách
-              </button>
+              <div class="actions">
+                @if (d.items.length) {
+                  <button
+                    type="button"
+                    class="small check-books"
+                    [class.active]="checkingBooks()"
+                    [class.complete]="allItemsChecked()"
+                    [attr.aria-pressed]="checkingBooks()"
+                    [disabled]="busy() || !!pending()"
+                    (click)="toggleCheckMode()"
+                  >
+                    {{ checkingBooks() ? 'Đang đối chiếu' : 'Đối chiếu sách' }} ({{
+                      checkedItemCount()
+                    }}/{{ d.items.length }})@if (allItemsChecked()) { ✓ }
+                  </button>
+                }
+                <button
+                  class="dark small add-book"
+                  [disabled]="busy() || !!pending()"
+                  (click)="itemForm()?.open(d)"
+                >
+                  ＋ Thêm sách
+                </button>
+              </div>
             }
           </div>
           <div
@@ -649,7 +666,17 @@
               </thead>
               <tbody>
                 @for (item of d.items; track item.id) {
-                  <tr [attr.data-item]="item.id" [class.flash]="flashed() === item.id">
+                  <tr
+                    [attr.data-item]="item.id"
+                    [class.flash]="flashed() === item.id"
+                    [class.checked]="isItemChecked(item.id)"
+                    [class.checkable]="checkingBooks()"
+                    [attr.tabindex]="checkingBooks() ? 0 : null"
+                    [attr.aria-pressed]="checkingBooks() ? isItemChecked(item.id) : null"
+                    (click)="onItemRowClick($event, item)"
+                    (keydown.enter)="onItemRowKey($event, item)"
+                    (keydown.space)="onItemRowKey($event, item)"
+                  >
                     <td class="lot">{{ item.lotLabel || '—' }}</td>
                     <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
                     <td>
@@ -664,7 +691,9 @@
                       ><small>{{
                         item.sourceType === 'CATALOG'
                           ? 'Website · ' + item.bookCodeSnapshot
-                          : 'Sách ngoài'
+                          : item.categoryName
+                            ? 'Sách ngoài · ' + item.categoryName
+                            : 'Sách ngoài'
                       }}</small>
                     </td>
                     <td class="number">{{ money(item.unitPriceVnd) }}</td>
@@ -673,21 +702,27 @@
                     <td class="number">{{ money(item.unitPriceVnd * item.quantity) }}</td>
                     <td>
                       @if (editable()) {
-                        <div class="actions">
-                          <button
-                            class="text-button neutral"
-                            [disabled]="busy() || !!pending()"
-                            (click)="itemForm()?.open(d, item)"
-                          >
-                            Sửa</button
-                          ><button
-                            class="text-button danger-text"
-                            [disabled]="busy() || !!pending()"
-                            (click)="remove(item)"
-                          >
-                            Xóa
-                          </button>
-                        </div>
+                        @if (checkingBooks()) {
+                          <span class="check-state" [class.done]="isItemChecked(item.id)">
+                            {{ isItemChecked(item.id) ? 'Đã kiểm' : 'Chưa kiểm' }}
+                          </span>
+                        } @else {
+                          <div class="actions">
+                            <button
+                              class="text-button neutral"
+                              [disabled]="busy() || !!pending()"
+                              (click)="itemForm()?.open(d, item)"
+                            >
+                              Sửa</button
+                            ><button
+                              class="text-button danger-text"
+                              [disabled]="busy() || !!pending()"
+                              (click)="remove(item)"
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        }
                       }
                     </td>
                   </tr>
@@ -1155,6 +1190,9 @@
         <!-- Kept alive while the order has no book, so typing survives removing the last one. -->
         <div class="card bill-card" [hidden]="state === 'empty'">
           <app-order-shipping-form
+            [uncheckedItems]="uncheckedItemCount()"
+            [totalItems]="d.items.length"
+            (checkItemsRequested)="openBookCheck()"
             (paymentRequested)="openPayment('DEPOSIT')"
             (retry)="retry()"
             (refreshRequested)="refresh()"

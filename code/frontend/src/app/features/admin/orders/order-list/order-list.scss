@@ -190,6 +190,19 @@
 .order-row:hover {
   background: #f9fafb;
 }
+.order-row.overpaid {
+  background: #fffbeb;
+}
+.order-row.overpaid:hover {
+  background: #fef3c7;
+}
+.order-row.overpaid td:first-child {
+  box-shadow: inset 3px 0 0 #d97706;
+}
+.order-table td small.overpaid-note {
+  color: #b45309;
+  font-weight: 600;
+}
 .order-row:focus-visible {
   outline: 2px solid var(--admin-primary, #2563eb);
   outline-offset: -2px;
@@ -271,4 +284,49 @@
 .sort-sep,
 .sort-static {
   color: var(--muted);
+}
+.order-table td small.matched-books {
+  margin-top: 2px;
+  color: #1d4ed8;
+  font-weight: 500;
+}
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sales-export-wrap {
+  position: relative;
+}
+.sales-export {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 12px;
+  width: 280px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.sales-export p {
+  margin: 0;
+}
+.sales-export .hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.sales-export label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.sales-export .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

@@ -206,4 +206,54 @@ describe('HeroCarousel', () => {
     fixture.detectChanges();
     expect(c.paused()).toBe(false);
   });
+  it('shows a 30:11 aria-hidden skeleton while loading with no banners and hides it once resolved', () => {
+    const { fixture, el } = setup(0);
+    expect(el.querySelector('.carousel-skeleton')).toBeNull();
+
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    const skeleton = el.querySelector('.carousel-skeleton');
+    expect(skeleton).toBeTruthy();
+    expect(skeleton?.getAttribute('aria-hidden')).toBe('true');
+
+    fixture.componentRef.setInput('banners', banners);
+    fixture.detectChanges();
+    expect(el.querySelector('.carousel-skeleton')).toBeNull();
+    expect(el.querySelector('.carousel')).toBeTruthy();
+
+    fixture.componentRef.setInput('banners', []);
+    fixture.componentRef.setInput('loading', false);
+    fixture.detectChanges();
+    expect(el.querySelector('.carousel-skeleton')).toBeNull();
+    expect(el.querySelector('.carousel')).toBeNull();
+  });
+  it('marks carousel img-loading until load fires and preserves active slide on loading changes', () => {
+    const { fixture, c, el } = setup(2);
+    const carousel = el.querySelector('.carousel')!;
+    const img = el.querySelector<HTMLImageElement>('img')!;
+    expect(carousel.classList.contains('img-loading')).toBe(true);
+
+    img.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    expect(carousel.classList.contains('img-loading')).toBe(false);
+
+    c.choose(1);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    expect(c.active()).toBe(1);
+    expect(el.querySelector('.carousel')).toBeTruthy();
+    expect(el.querySelector('.carousel')!.classList.contains('img-loading')).toBe(true);
+
+    el.querySelector<HTMLImageElement>('a img')!.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    expect(el.querySelector('.carousel')!.classList.contains('img-loading')).toBe(false);
+  });
+  it('clears img-loading automatically when the rendered image is already complete (hydrated/cached)', () => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(1600);
+    const { fixture, el } = setup(1);
+    fixture.detectChanges();
+    expect(el.querySelector('.carousel')!.classList.contains('img-loading')).toBe(false);
+  });
 });

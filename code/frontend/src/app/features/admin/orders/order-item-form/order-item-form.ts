@@ -16,6 +16,8 @@ import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, debounceTime, map, of, switchMap, timeout, timer } from 'rxjs';
 import { VndInput } from '../../books/vnd-input';
+import { BookApi } from '../../books/book-api';
+import { TaxonomyOption } from '../../books/book.models';
 import { OrderApi } from '../order-api';
 import {
   CatalogCandidate,
@@ -26,11 +28,18 @@ import {
   Page,
 } from '../order-models';
 import { integer, product, vnd } from '../order-values';
+import { fold, matchCategories } from './category-match';
 /** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail) {
   const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
   const last = manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
   return last?.lotLabel ?? '';
+}
+/** Category of the outside book added last to this order, same rule as the lot. */
+function lastCategory(order: OrderDetail) {
+  const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
+  const last = manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
+  return last?.categoryCode ?? null;
 }
 type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
 @Component({
@@ -41,6 +50,7 @@ type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
 })
 export class OrderItemForm {
   private readonly api = inject(OrderApi);
+  private readonly books = inject(BookApi);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -72,6 +82,8 @@ export class OrderItemForm {
     title: string;
     unitPriceVnd: number | null;
     unitWeightGrams: number | null;
+    categoryCode: string | null;
+    categoryText: string;
   } | null = null;
   model = {
     sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL',
@@ -85,9 +97,16 @@ export class OrderItemForm {
     confirmed: false,
     soldOn: '',
     lotLabel: '',
+    categoryCode: null as string | null,
+    categoryText: '',
   };
   /** Suggestions for the lot box; typing a new name is always allowed. */
   readonly lots = signal<string[]>([]);
+  /** Categories for the type-to-filter box; empty when they failed to load, the box then stays optional. */
+  readonly categories = signal<TaxonomyOption[]>([]);
+  readonly categoryOpen = signal(false);
+  readonly categoryActive = signal(0);
+  readonly categoryTouched = signal(false);
   readonly today = shopDay();
   private initial = '';
   constructor() {
@@ -146,7 +165,20 @@ export class OrderItemForm {
       confirmed: false,
       soldOn: item?.soldOn ?? shopDay(),
       lotLabel: item ? (item.lotLabel ?? '') : lastLot(order),
+      categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
+      categoryText: '',
     };
+    this.categoryOpen.set(false);
+    this.categoryTouched.set(false);
+    this.categories.set([]);
+    this.books
+      .taxonomy()
+      .pipe(catchError(() => of(null)))
+      .subscribe((t) => {
+        this.categories.set(t?.categories ?? []);
+        this.syncCategoryText();
+      });
+    this.syncCategoryText();
     this.initial = JSON.stringify(this.model);
     this.api
       .lots()
@@ -167,6 +199,7 @@ export class OrderItemForm {
     if (this.model.sourceType === 'MANUAL') {
       if (this.manualDraft) Object.assign(this.model, this.manualDraft);
       else this.model.unitPriceVnd = null;
+      this.categoryTouched.set(false);
       this.manualDraft = null;
       this.titleChanged(this.model.title);
     } else {
@@ -189,8 +222,11 @@ export class OrderItemForm {
   }
   /** Moves a manual line to the suggested book, keeping what was agreed with the customer. */
   pickSuggestion(book: CatalogCandidate) {
-    const { title, unitPriceVnd, unitWeightGrams } = this.model;
-    this.manualDraft = { title, unitPriceVnd, unitWeightGrams };
+    const { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText } = this.model;
+    this.manualDraft = { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText };
+    this.model.categoryCode = null;
+    this.model.categoryText = '';
+    this.categoryOpen.set(false);
     this.model.sourceType = 'CATALOG';
     this.model.bookCopyId = book.id;
     this.model.title = book.title;
@@ -211,6 +247,71 @@ export class OrderItemForm {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
+  }
+  private syncCategoryText() {
+    const m = this.model;
+    if (m.categoryCode && !m.categoryText)
+      m.categoryText = this.categories().find((o) => o.code === m.categoryCode)?.label ?? '';
+    if (m.categoryCode) this.initial = JSON.stringify(this.model);
+  }
+  categoryOptions() {
+    // A picked category keeps its full label in the box, so show everything until the text changes.
+    return this.model.categoryCode ? this.categories() : matchCategories(this.categories(), this.model.categoryText);
+  }
+  categoryTyped(text: string) {
+    this.model.categoryText = text;
+    this.model.categoryCode = null;
+    this.categoryActive.set(0);
+    this.categoryOpen.set(true);
+  }
+  categoryPicked(o: TaxonomyOption) {
+    this.model.categoryCode = o.code;
+    this.model.categoryText = o.label;
+    this.categoryOpen.set(false);
+  }
+  /** Opens the list with the highlight on the selected category, so Enter never swaps it by accident. */
+  openCategories() {
+    const i = this.categoryOptions().findIndex((o) => o.code === this.model.categoryCode);
+    this.categoryActive.set(Math.max(0, i));
+    this.categoryOpen.set(true);
+  }
+  categoryKey(event: KeyboardEvent) {
+    const list = this.categoryOptions();
+    const last = list.length - 1;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!this.categoryOpen()) this.openCategories();
+      else {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        this.categoryActive.update((i) => Math.min(last, Math.max(0, i + step)));
+      }
+    } else if (event.key === 'Enter' && this.categoryOpen()) {
+      event.preventDefault();
+      const o = list[this.categoryActive()];
+      if (o) this.categoryPicked(o);
+    } else if (event.key === 'Escape' && this.categoryOpen()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.categoryOpen.set(false);
+    }
+  }
+  /** Leaving the box without picking: empty clears, a single exact label is taken, anything else is an error. */
+  categoryBlurred() {
+    const m = this.model;
+    this.categoryOpen.set(false);
+    this.categoryTouched.set(true);
+    const text = m.categoryText.trim();
+    if (!text) {
+      m.categoryText = '';
+      m.categoryCode = null;
+    } else if (!m.categoryCode) {
+      const exact = this.categories().filter((o) => fold(o.label) === fold(text));
+      if (exact.length === 1) this.categoryPicked(exact[0]);
+    }
+  }
+  categoryInvalid() {
+    const m = this.model;
+    return m.sourceType === 'MANUAL' && !!m.categoryText.trim() && !m.categoryCode;
   }
   titleChanged(title: string) {
     this.model.title = title;
@@ -278,6 +379,7 @@ export class OrderItemForm {
       (!this.requiresReason() || !!m.reason.trim()) &&
       (!this.item || (!!m.soldOn && m.soldOn <= shopDay())) &&
       m.lotLabel.trim().length <= 60 &&
+      !this.categoryInvalid() &&
       (m.sourceType === 'CATALOG'
         ? !!m.bookCopyId
         : !!m.title.trim() &&
@@ -298,6 +400,7 @@ export class OrderItemForm {
       reason: m.reason.trim() || null,
       soldOn: this.item ? m.soldOn : null,
       lotLabel: m.sourceType === 'MANUAL' ? m.lotLabel.trim() || null : null,
+      categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
       matchConfirmation:
         m.sourceType === 'MANUAL' && this.exactMatches().length
           ? {

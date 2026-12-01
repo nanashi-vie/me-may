@@ -51,6 +51,12 @@ export interface Totals {
   provisional: boolean;
   paymentStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERPAID' | 'PROVISIONAL';
 }
+export interface MatchedOrderItem {
+  title: string;
+  quantity: number;
+  bookCode: string | null;
+  lotLabel: string | null;
+}
 export interface OrderSummary {
   trashable?: boolean;
   returned?: boolean;
@@ -73,6 +79,7 @@ export interface OrderSummary {
   customerChannel?: { type: 'TIKTOK' | 'THREADS' | 'ZALO'; value: string } | null;
   shippingFee?: number | null;
   shippingProvider?: string | null;
+  matchedItems?: MatchedOrderItem[];
 }
 export interface OrderItem {
   id: string;
@@ -90,6 +97,9 @@ export interface OrderItem {
   soldOn: string;
   /** Stock lot an outside book came from, in the owner's own words; null for website books. */
   lotLabel: string | null;
+  /** Category of an outside book; null for website books and old rows. */
+  categoryCode: string | null;
+  categoryName: string | null;
   /** Admin cover image of a website book; null for outside books or books without a front image. */
   coverUrl?: string | null;
 }
@@ -238,6 +248,8 @@ export interface ItemWrite extends MutationMeta {
   /** Missing keeps the line's date (today for a new line). */
   soldOn?: string | null;
   lotLabel?: string | null;
+  /** Outside books only; must be sent every save, a missing code clears it. */
+  categoryCode?: string | null;
 }
 export interface PaymentWrite {
   transactionType: PaymentType;

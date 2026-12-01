@@ -9,8 +9,29 @@
   background: var(--cream);
   overflow: hidden;
 }
+.carousel.img-loading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--skeleton);
+  pointer-events: none;
+  animation: hero-breathe 1.6s ease-in-out infinite alternate;
+}
+.carousel-skeleton {
+  width: 100%;
+  aspect-ratio: 30/11;
+  background: var(--skeleton);
+  animation: hero-breathe 1.6s ease-in-out infinite alternate;
+}
+@keyframes hero-breathe {
+  to {
+    opacity: 0.5;
+  }
+}
 .viewport {
   position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   aspect-ratio: 30/11;
@@ -91,6 +112,7 @@
 
 .arrow {
   position: absolute;
+  z-index: 2;
   top: 50%;
   transform: translateY(-50%);
   width: 44px;
@@ -141,6 +163,10 @@
   box-shadow: inset 0 0 0 5px #ad2034;
 }
 @media (prefers-reduced-motion: reduce) {
+  .carousel-skeleton,
+  .carousel.img-loading::before {
+    animation: none;
+  }
   .arrow::before {
     transition: none;
   }

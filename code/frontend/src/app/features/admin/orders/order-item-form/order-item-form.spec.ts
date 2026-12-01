@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { NEVER, Observable, Subject, delay, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { OrderItemForm } from './order-item-form';
+import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
 import { CatalogCandidate, MatchResult, OrderDetail, OrderItem } from '../order-models';
 function setup() {
@@ -11,10 +12,26 @@ function setup() {
     lots: vi.fn(() => of(['Lô Mỹ 11'])),
     matches: vi.fn(() => of({ normalizedTitle: 'outside', fingerprint: 'fp', items: [] })),
   };
-  TestBed.configureTestingModule({ providers: [{ provide: OrderApi, useValue: api }] });
+  const books = {
+    taxonomy: vi.fn(() =>
+      of({
+        categories: [
+          { code: 'BOARD_BOOK', label: 'Board book', sortOrder: 1 },
+          { code: 'PICTURE_BOOK', label: 'Picture book', sortOrder: 2 },
+          { code: 'HISTORY', label: 'Lịch sử', sortOrder: 3 },
+        ],
+      }),
+    ),
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: OrderApi, useValue: api },
+      { provide: BookApi, useValue: books },
+    ],
+  });
   const f = TestBed.createComponent(OrderItemForm);
   f.detectChanges();
-  return { f, c: f.componentInstance, api };
+  return { f, c: f.componentInstance, api, books };
 }
 const order = { status: 'KEEPING', version: 2, items: [{ id: '3' }] } as OrderDetail;
 const item = {
@@ -376,6 +393,173 @@ describe('OrderItemForm', () => {
       c.saved.subscribe(saved);
       c.submit();
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ soldOn: '2026-11-21', lotLabel: null }));
+    });
+  });
+  describe('category of an outside book', () => {
+    const lines = {
+      status: 'DRAFT',
+      version: 1,
+      items: [
+        { id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', addedAt: '2026-11-20T03:00:00Z' },
+        { id: '2', sourceType: 'MANUAL', categoryCode: 'BOARD_BOOK', addedAt: '2026-11-27T03:00:00Z' },
+        { id: '3', sourceType: 'MANUAL', categoryCode: null, addedAt: '2026-11-10T03:00:00Z' },
+      ],
+    } as OrderDetail;
+    const fill = (c: OrderItemForm) =>
+      Object.assign(c.model, { title: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100 });
+    const box = (f: { nativeElement: HTMLElement }) => f.nativeElement.querySelector('input[name="category"]') as HTMLInputElement;
+    type Fixture = { detectChanges(): void; whenStable(): Promise<unknown>; nativeElement: HTMLElement };
+    const settle = async (f: Fixture) => {
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+    };
+    const type = async (f: Fixture, text: string) => {
+      const el = box(f);
+      el.dispatchEvent(new Event('focus'));
+      el.value = text;
+      el.dispatchEvent(new Event('input'));
+      await settle(f);
+    };
+    const blur = async (f: Fixture) => {
+      box(f).dispatchEvent(new Event('blur'));
+      await settle(f);
+    };
+    const key = async (f: Fixture, k: string) => {
+      box(f).dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true }));
+      await settle(f);
+    };
+    const submitted = (c: OrderItemForm) => {
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      return saved;
+    };
+    async function manual(order = lines, line: OrderItem | null = null) {
+      const s = setup();
+      s.c.open(order, line);
+      s.c.model.sourceType = 'MANUAL';
+      fill(s.c);
+      await settle(s.f);
+      return s;
+    }
+
+    it('prefills the category of the last outside book and shows its name', async () => {
+      const { c, f } = await manual();
+      expect(c.model.categoryCode).toBe('BOARD_BOOK');
+      expect(box(f).value).toBe('Board book');
+      expect(box(f).getAttribute('role')).toBe('combobox');
+    });
+    it('shows the full list for a prefilled box and again on click after picking', async () => {
+      const { c, f } = await manual();
+      expect(box(f).placeholder).toBe('Không bắt buộc');
+      box(f).dispatchEvent(new Event('focus'));
+      await settle(f);
+      const count = () => f.nativeElement.querySelectorAll('[role="option"]').length;
+      expect(count()).toBe(3);
+      await type(f, 'pic');
+      expect(count()).toBe(1);
+      (f.nativeElement.querySelector('[role="option"]') as HTMLElement).click();
+      await settle(f);
+      expect(c.categoryOpen()).toBe(false);
+      box(f).click();
+      await settle(f);
+      expect(count()).toBe(3);
+    });
+    it('keeps a prefilled category on Enter and steps from it with the arrow keys', async () => {
+      const history = { ...lines, items: [{ id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', addedAt: '2026-11-20T03:00:00Z' }] } as OrderDetail;
+      const { c, f } = await manual(history);
+      box(f).dispatchEvent(new Event('focus'));
+      await settle(f);
+      expect(c.categoryActive()).toBe(2);
+      await key(f, 'Enter');
+      expect(c.model.categoryCode).toBe('HISTORY');
+      expect(c.categoryOpen()).toBe(false);
+      await key(f, 'ArrowUp');
+      expect(c.categoryOpen()).toBe(true);
+      expect(c.categoryActive()).toBe(2);
+      await key(f, 'ArrowUp');
+      await key(f, 'Enter');
+      expect(c.model.categoryCode).toBe('PICTURE_BOOK');
+    });
+    it('leaves the box empty when opening an old line without a category', async () => {
+      const { c, f } = await manual(lines, { ...item, id: '3', soldOn: '2026-11-20', categoryCode: null, categoryName: null } as OrderItem);
+      expect(c.model.categoryCode).toBeNull();
+      expect(box(f).value).toBe('');
+    });
+    it('filters while typing and sends the picked code', async () => {
+      const { c, f } = await manual();
+      await type(f, 'pic');
+      const options = f.nativeElement.querySelectorAll('[role="listbox"] [role="option"]');
+      expect(options.length).toBe(1);
+      (options[0] as HTMLElement).click();
+      await settle(f);
+      expect(box(f).value).toBe('Picture book');
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: 'PICTURE_BOOK' }));
+    });
+    it('moves with the arrow keys, picks with Enter and closes with Escape', async () => {
+      const { c, f } = await manual();
+      await type(f, 'b');
+      expect(box(f).getAttribute('aria-expanded')).toBe('true');
+      await key(f, 'ArrowDown');
+      expect(box(f).getAttribute('aria-activedescendant')).toBe('item-category-1');
+      await key(f, 'Enter');
+      expect(c.model.categoryCode).toBe('PICTURE_BOOK');
+      await type(f, 'li');
+      await key(f, 'Escape');
+      expect(box(f).getAttribute('aria-expanded')).toBe('false');
+    });
+    it('rejects unmatched text on blur and blocks saving', async () => {
+      const { c, f } = await manual();
+      await type(f, 'zzz');
+      await blur(f);
+      expect(f.nativeElement.textContent).toContain('Chọn thể loại trong danh sách');
+      expect(c.valid()).toBe(false);
+      expect(submitted(c)).not.toHaveBeenCalled();
+    });
+    it('accepts text equal to one label without picking, ignoring accents and case', async () => {
+      const { c, f } = await manual();
+      await type(f, 'LICH SU');
+      await blur(f);
+      expect(c.model.categoryCode).toBe('HISTORY');
+      expect(box(f).value).toBe('Lịch sử');
+    });
+    it('clears the category when the box is emptied', async () => {
+      const { c, f } = await manual();
+      await type(f, '');
+      await blur(f);
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: null }));
+    });
+    it('has no box for website books and sends no category', async () => {
+      const { c, f } = setup();
+      c.open(lines);
+      await settle(f);
+      expect(box(f)).toBeNull();
+      Object.assign(c.model, { bookCopyId: '6', unitPriceVnd: 1000, unitWeightGrams: 100 });
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: null }));
+    });
+    it('drops the category when a suggestion replaces the line and restores it on return', async () => {
+      const { c, f } = await manual();
+      await type(f, 'pic');
+      (f.nativeElement.querySelector('[role="option"]') as HTMLElement).click();
+      await settle(f);
+      c.pickSuggestion(book);
+      expect(c.model).toMatchObject({ categoryCode: null, categoryText: '' });
+      c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
+      await settle(f);
+      expect(c.model.categoryCode).toBe('PICTURE_BOOK');
+      expect(box(f).value).toBe('Picture book');
+    });
+    it('still saves with an empty box when the categories fail to load', async () => {
+      const { c, f, books } = setup();
+      books.taxonomy.mockReturnValue(throwError(() => new Error('down')));
+      c.open({ ...lines, items: [] } as OrderDetail);
+      c.model.sourceType = 'MANUAL';
+      fill(c);
+      await settle(f);
+      expect(box(f)).not.toBeNull();
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: null }));
     });
   });
 });

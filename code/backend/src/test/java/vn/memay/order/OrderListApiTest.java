@@ -329,4 +329,70 @@ class OrderListApiTest extends OrderTestSupport {
             assertThat(api.send("GET", BASE + "/stats?" + bad, null, false).statusCode()).as("/stats?" + bad).isEqualTo(400);
         }
     }
+
+    @Test void searchesOrdersByCatalogAndManualBooksWithAccentsMultiWordCodeAndLot() throws Exception {
+        var book = ready();
+        long orderA = order("KEEPING");
+        long listingId = jdbc.queryForObject("select id from listing where book_copy_id=?", Long.class, Long.parseLong(book.id()));
+        jdbc.update(
+                "insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'CATALOG',?,?,?,?,10000,1,200,?)",
+                orderA, Long.parseLong(book.id()), listingId, book.bookCode(), book.title(), owner.getId());
+        jdbc.update("update book_copy set title=? where id=?", "Sách Ngoại Văn Đổi Tên", Long.parseLong(book.id()));
+        jdbc.update(
+                "insert into order_items(order_id,source_type,title_snapshot,lot_label,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'MANUAL','Mẹ Mây Truyện Cổ Tích','Lô Mỹ 11',50000,2,300,?)",
+                orderA, owner.getId());
+
+        long orderB = order("COMPLETED");
+        jdbc.update(
+                "insert into order_items(order_id,source_type,title_snapshot,lot_label,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'MANUAL','Fun to learn french','T7 - 2026',120000,1,400,?)",
+                orderB, owner.getId());
+        jdbc.update(
+                "insert into order_items(order_id,source_type,title_snapshot,lot_label,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'MANUAL','Horrible christmas','T7 - 2026',75000,1,300,?)",
+                orderB, owner.getId());
+
+        long lanCustomer = jdbc.queryForObject(
+                "insert into customer(full_name,phone,default_address,created_by) values('Lan Nguyễn','0909999888','HCM',?) returning id",
+                Long.class, owner.getId());
+        long orderC = jdbc.queryForObject(
+                "insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,status,created_by) values(?,'KH-LAN','Lan Nguyễn','DRAFT',?) returning id",
+                Long.class, lanCustomer, owner.getId());
+        jdbc.update(
+                "insert into order_items(order_id,source_type,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'MANUAL','Unrelated Book',30000,1,150,?)",
+                orderC, owner.getId());
+
+        // Multi-word reversed order matches single item, updates stats, and does not return sibling item.
+        var french = get("?q=french%20learn");
+        assertThat(french.path("items")).hasSize(1);
+        assertThat(french.path("items").get(0).path("id").asString()).isEqualTo(String.valueOf(orderB));
+        assertThat(french.path("items").get(0).path("matchedItems")).hasSize(1);
+        assertThat(french.path("items").get(0).path("matchedItems").get(0).path("title").asString()).isEqualTo("Fun to learn french");
+        assertThat(french.path("items").get(0).path("matchedItems").get(0).path("quantity").asLong()).isEqualTo(1);
+        assertThat(french.path("items").get(0).path("matchedItems").get(0).path("lotLabel").asString()).isEqualTo("T7 - 2026");
+        var frenchStats = get("/stats?q=french%20learn");
+        assertThat(frenchStats.path("completed").asLong()).isEqualTo(1);
+        assertThat(frenchStats.path("keeping").asLong()).isZero();
+        assertThat(frenchStats.path("draft").asLong()).isZero();
+
+        // Words split across two different book rows in the same order must NOT match.
+        assertThat(listed("?q=french%20christmas")).isEmpty();
+
+        // Accent-insensitive Vietnamese search on manual item.
+        var vn = get("?q=me%20may%20co%20tich");
+        assertThat(vn.path("items")).hasSize(1);
+        assertThat(vn.path("items").get(0).path("id").asString()).isEqualTo(String.valueOf(orderA));
+        assertThat(vn.path("items").get(0).path("matchedItems").get(0).path("quantity").asLong()).isEqualTo(2);
+
+        // Lot label + title on the same item row.
+        assertThat(listed("?q=T7%20french")).containsExactly(orderB);
+
+        // Catalog book code and updated live catalog title both match orderA.
+        assertThat(listed("?q=" + java.net.URLEncoder.encode(book.bookCode(), java.nio.charset.StandardCharsets.UTF_8))).containsExactly(orderA);
+        assertThat(listed("?q=ngoai%20van%20doi%20ten")).containsExactly(orderA);
+
+        // Customer-only match returns empty matchedItems.
+        var byCustomer = get("?q=Lan");
+        assertThat(byCustomer.path("items")).hasSize(1);
+        assertThat(byCustomer.path("items").get(0).path("id").asString()).isEqualTo(String.valueOf(orderC));
+        assertThat(byCustomer.path("items").get(0).path("matchedItems")).isEmpty();
+    }
 }

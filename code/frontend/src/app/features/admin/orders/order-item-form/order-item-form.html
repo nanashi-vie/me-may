@@ -187,6 +187,48 @@
           } @else {
             <span aria-hidden="true"></span>
           }
+          @if (model.sourceType === 'MANUAL') {
+            <div class="category-box full">
+              <label for="item-category"><span>Thể loại</span></label>
+              <input
+                id="item-category"
+                name="category"
+                role="combobox"
+                autocomplete="off"
+                placeholder="Không bắt buộc"
+                aria-autocomplete="list"
+                aria-controls="item-category-list"
+                [attr.aria-expanded]="categoryOpen() && categoryOptions().length > 0"
+                [attr.aria-activedescendant]="categoryOpen() && categoryOptions().length ? 'item-category-' + categoryActive() : null"
+                [attr.aria-invalid]="categoryInvalid() && categoryTouched()"
+                [ngModel]="model.categoryText"
+                (ngModelChange)="categoryTyped($event)"
+                (focus)="openCategories()"
+                (click)="categoryOpen() || openCategories()"
+                (blur)="categoryBlurred()"
+                (keydown)="categoryKey($event)"
+              />
+              @if (categoryOpen() && categoryOptions().length) {
+                <ul id="item-category-list" role="listbox" aria-label="Thể loại">
+                  @for (o of categoryOptions(); track o.code; let i = $index) {
+                    <li
+                      role="option"
+                      [id]="'item-category-' + i"
+                      [attr.aria-selected]="i === categoryActive()"
+                      [class.active]="i === categoryActive()"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="categoryPicked(o)"
+                    >
+                      {{ o.label }}
+                    </li>
+                  }
+                </ul>
+              }
+              @if (categoryInvalid() && categoryTouched()) {
+                <p class="error" role="alert">Chọn thể loại trong danh sách</p>
+              }
+            </div>
+          }
           <small class="full"
             >Trọng lượng lưu riêng cho dòng sách. Khác giá hoặc gram: thêm dòng mới.</small
           >

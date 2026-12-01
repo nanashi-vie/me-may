@@ -231,6 +231,14 @@
           </button>
         }
         @if (!readOnly()) {
+          @if (mode === 'finalize' && uncheckedItems() > 0) {
+            <p class="missing check-missing" role="status">
+              Cần đối chiếu đủ sách trước khi đóng gói (đã kiểm {{ totalItems() - uncheckedItems() }}/{{ totalItems() }} dòng).
+              <button type="button" class="text-button" (click)="checkItemsRequested.emit()">
+                Mở đối chiếu sách →
+              </button>
+            </p>
+          }
           @if (missing().length) {
             <p class="missing">
               {{ mode === 'finalize' ? 'Còn thiếu để đóng gói: ' : 'Còn thiếu: ' }}{{ missing().join(', ') }}

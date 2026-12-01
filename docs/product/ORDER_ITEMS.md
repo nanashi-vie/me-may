@@ -100,3 +100,42 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   (giảm chuyển động: chỉ tô). Tab Xuất bill vẫn đủ mọi sách theo trang bill.
 - Card thông tin thêm "Tiền sách" ở cuối (bằng dòng Tiền sách của card Thanh toán, cả hai giữ).
   Cột phải trang chi tiết cố định 340px.
+
+## 5. Thể loại sách ngoài (owner duyệt 01/12/2026)
+
+- Mục đích: mọi cuốn đã bán đều có thể loại để sau này xuất file đối soát theo ngày bán.
+  Dùng đúng danh mục thể loại của web (bảng `category`); cách gọi riêng trong bảng của chủ
+  (ví dụ "Pic mới") không phải dữ liệu cần lưu.
+- **Dữ liệu** (V43): `order_items.category_id` trỏ `category(id)`, NULL được; chỉ Sách ngoài
+  (CHECK như `lot_label`). API nhận/trả `categoryCode` (mã như sách); gửi cho sách website
+  hoặc mã không tồn tại: 400 `categoryCode`. Sách website lấy thể loại từ `listing.category_id` khi cần (`book_copy` không có cột này).
+- **Form**: ô "Thể loại" không bắt buộc, hàng riêng bên dưới Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
+  sách; gõ để lọc không dấu, khớp đầu từ (`pic` → Picture book, `bb` → Board book, `lich` →
+  Lịch sử). Phải chọn một mục trong danh sách; chữ không khớp báo lỗi tại ô, không lưu. Danh
+  sách lấy từ `GET /api/v1/admin/taxonomy`.
+- Dòng Sách ngoài mới điền sẵn thể loại của Sách ngoài thêm gần nhất trong đơn (như Lô).
+  Chọn gợi ý chuyển sang Sách website thì bỏ thể loại; quay lại Sách ngoài khôi phục như tên/giá.
+- **Hiển thị**: bảng Sách trong đơn ghi thể loại ở dòng phụ dưới tên Sách ngoài.
+- Audit dòng có thể loại; request không có `categoryCode` giữ fingerprint cũ.
+- Ngoài phạm vi: xuất Excel, gán thể loại hàng loạt cho dòng cũ, quản lý danh mục thể loại.
+
+## 6. Xuất Excel sách đã bán (owner duyệt 01/12/2026)
+
+- Mục đích: chủ tiệm tải các cuốn đã bán trong một khoảng ngày để tự đối chiếu hàng/vốn ngoài
+  web. Chỉ xuất, không nhập ngược.
+- **Nút "Xuất Excel"** ở trang Quản lý đơn hàng, chỉ OWNER thấy và gọi được (backend kiểm OWNER).
+  Mở ô Từ ngày/Đến ngày, mặc định hôm nay; ngày sau trước ngày trước báo lỗi, không gọi API.
+  Tối đa 366 ngày/lần (400 `range`).
+- **Lọc** theo `order_items.sold_on` (giờ Việt Nam) trong khoảng đã chọn; đơn KEEPING,
+  READY_TO_SHIP, COMPLETED; bỏ DRAFT, CANCELLED (gồm Đã hoàn đơn) và đơn trong Thùng rác.
+- **Mỗi dòng sách trong đơn là một dòng file**, giữ số lượng (cùng tựa cùng giá một dòng; khác
+  cuốn hoặc khác giá là dòng riêng như đơn đang lưu).
+- **Cột**: Lô (sách ngoài; website trống) · Ngày bán (ô ngày `dd/MM/yy`) · Tên khách (snapshot
+  đơn) · Thể loại (sách ngoài theo §5, website theo `listing.category_id`; thiếu thì trống) ·
+  Tên sách (snapshot) · Số lượng · Giá bán (một cuốn, số `#,##0`, 0 hiện "-") · Trọng lượng
+  (gram một cuốn; thiếu thì trống).
+- **Thứ tự**: tên khách A→Z, rồi mã khách, rồi ngày bán, rồi thứ tự thêm dòng.
+- **File**: một sheet, tiêu đề đậm và cố định khi cuộn; tên
+  `me-may-sach-da-ban-YYYYMMDD-YYYYMMDD.xlsx`; `Cache-Control: no-store`. Không có dòng nào
+  vẫn trả file chỉ có tiêu đề. Apache POI sẵn có, không thêm dependency.
+- Ngoài phạm vi: vốn, phí ship, trạng thái thanh toán, tô màu dòng, nhập ngược.
