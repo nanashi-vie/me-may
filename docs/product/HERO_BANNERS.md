@@ -32,7 +32,7 @@ Contract hiện hành14/11/2026, thay spec/plan đã triển khai. OWNER duyệt
 
 ## Public và carousel
 
-- `GET /api/v1/home` thêm `banners`, theo thứ tự đã lưu. Rỗng không hiển thị banner, không chừa khung ảnh.
+- `GET /api/v1/home` thêm `banners`, theo thứ tự đã lưu. Trong lúc `HomePage` đang tải `/api/v1/home` (chưa có `banners`), `.hero` giữ chỗ bằng `.carousel-skeleton` (`aria-hidden="true"`, full-width `30:11`, nền `--skeleton` + `breathe`, tắt ở `prefers-reduced-motion`) với cùng khoảng cách như `.carousel` để 4 box tiện ích không bị kéo lên/nhảy xuống; nếu đã có banner hoặc khi refresh nền thì giữ `.carousel` và hiện lớp nền `--skeleton` phía sau `<img>` cho tới khi ảnh tải xong (không ẩn `<img>`). Tải xong mà rỗng hoặc tất cả lỗi vẫn ẩn khối banner (`0px`), không chừa khung ảnh.
 - Mỗi banner `{id,alt,src,srcset,width,height}`; srcset800/1600/3200, sizes100vw.
   Khung do CSS giữ `30:11` và cover, metadata width 3200 / height 1173. Mọi ảnh link `/sach`, cùng tab.
 - Một ảnh không controls/timer. Hai đến10ảnh tự chuyển5000ms, quay vòng;

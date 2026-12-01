@@ -1,6 +1,6 @@
 <section class="hero">
   <h1 class="sr-only">Tiệm sách ngoại văn Mẹ Mây — Mở sách nhỏ, khám phá thế giới lớn</h1>
-  <app-hero-carousel [banners]="data()?.banners ?? []" />
+  <app-hero-carousel [banners]="data()?.banners ?? []" [loading]="loading()" />
 </section>
 
 <section class="banner-info-boxes" aria-label="Tiện ích & Hỗ trợ">

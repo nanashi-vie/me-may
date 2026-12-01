@@ -5903,3 +5903,19 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `code/frontend`: `npm test -- --watch=false` → **84/84 files, 694/694 tests đạt**; `npm run build` → **đạt, 0 lỗi, 0 cảnh báo**.
   - Chưa chạy: kiểm tra trực quan trình duyệt live.
 - **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-01 — HOME-BANNER-SKELETON-01 — Skeleton banner trang chủ chống nhảy layout
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  - Trang Home hiện chưa có skeleton cho banner hero nên khi tải lại/chuyển trang (`loading() === true`, `banners = []`), vùng `.hero` co về `0px` làm 4 box tiện ích bị đẩy lên sát header rồi giật xuống khi có banner.
+  - Chốt 2 trạng thái: (1) đang chờ `GET /api/v1/home` và chưa có banner hiện `.carousel-skeleton` (`aria-hidden="true"`, `30:11`, nền `--skeleton` + `breathe`, tắt khi reduced-motion) với khoảng cách giống `.carousel`; tải xong rỗng/lỗi vẫn ẩn `0px` đúng quyết định 14/11; (2) khi đã có URL ảnh banner nhưng ảnh đang tải về, giữ `<img>` hiển thị bình thường (giữ LCP) và hiện lớp nền `--skeleton` (`breathe`) phía sau `.viewport` cho tới khi `(load)` hoặc ảnh đã `complete && naturalWidth > 0`.
+- **Thay đổi (chỉ frontend, không migration DB)**:
+  - `hero-carousel.ts|html|scss`: thêm input `loading`, signal `loaded`, kiểm tra ảnh đã `complete` qua `afterRenderEffect`, lớp `.carousel.img-loading::before` (`z-index: 0` dưới `.viewport`) và khối `.carousel-skeleton`, giữ slide hiện tại khi `loading` thay đổi (`SimpleChanges` chỉ reset khi `banners` đổi).
+  - `home-page.html|scss`: truyền `[loading]="loading()"` vào `app-hero-carousel`; cập nhật selector `:has(.carousel, .carousel-skeleton)` để giữ `margin-bottom` desktop (`2rem`) & mobile (`10px`).
+  - `hero-carousel.spec.ts`, `home-page.spec.ts`: thêm unit test cho skeleton khi đang tải, ẩn khi rỗng/lỗi, `.img-loading` trước/sau `load` và khi ảnh đã `complete` lúc hydrate/render.
+  - Tài liệu: cập nhật `docs/product/HERO_BANNERS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (`code/frontend`, 01/12/2026)**:
+  - `npm --prefix code/frontend test -- --watch=false` → **84/84 files, 698/698 tests đạt** (`17.03s`).
+  - `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.

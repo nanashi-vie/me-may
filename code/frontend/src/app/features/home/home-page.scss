@@ -15,7 +15,7 @@
   width: 100%;
   margin: 0;
 }
-.hero:has(.carousel) { margin-bottom: 2rem; }
+.hero:has(.carousel, .carousel-skeleton) { margin-bottom: 2rem; }
 .hero img {
   display: block;
   width: 100%;
@@ -24,7 +24,7 @@
 .banner-info-boxes {
   margin: 0 auto 2.5rem;
 }
-.hero:not(:has(.carousel)) + .banner-info-boxes {
+.hero:not(:has(.carousel, .carousel-skeleton)) + .banner-info-boxes {
   margin-top: 1.5rem;
 }
 .info-boxes-grid {
@@ -216,7 +216,7 @@
   text-decoration: underline;
 }
 @media (max-width: 720px) {
-  .hero:has(.carousel) { margin-bottom: 10px; }
+  .hero:has(.carousel, .carousel-skeleton) { margin-bottom: 10px; }
   :host > section.banner-info-boxes {
     width: 100%;
     margin: 0 0 10px;
