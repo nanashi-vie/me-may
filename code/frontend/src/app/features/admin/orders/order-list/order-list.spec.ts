@@ -981,6 +981,7 @@ describe('OrderList sold-books Excel export', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       expect(this.download).toBe(name);
     });
+    document.body.appendChild(t.el);
     try {
       await open(t);
       await set(t, 'Từ ngày', '2026-11-01');
@@ -990,7 +991,9 @@ describe('OrderList sold-books Excel export', () => {
       expect(t.api.salesExport).toHaveBeenCalledWith('2026-11-01', '2026-11-30');
       expect(click).toHaveBeenCalledOnce();
       expect(t.el.querySelector('.sales-export')).toBeNull();
+      expect(document.activeElement).toBe(t.button('Xuất Excel'));
     } finally {
+      t.el.remove();
       click.mockRestore();
     }
   });
@@ -1029,9 +1032,21 @@ describe('OrderList sold-books Excel export', () => {
     await t.settle();
     expect(t.api.salesExport).toHaveBeenCalledOnce();
     expect(t.button('Đang tải').disabled).toBe(true);
-    expect(t.button('Xuất Excel').disabled).toBe(true);
     t.button('Đang tải').click();
     expect(t.api.salesExport).toHaveBeenCalledOnce();
+  });
+
+  it('closes on Escape during a download and returns focus to the button', async () => {
+    const t = await setup();
+    document.body.appendChild(t.el);
+    await open(t);
+    t.button('Tải file').click();
+    await t.settle();
+    input(t, 'Từ ngày').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await t.settle();
+    expect(t.el.querySelector('.sales-export')).toBeNull();
+    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    t.el.remove();
   });
 });
 function f(t: { f: { detectChanges(): void } }) {
