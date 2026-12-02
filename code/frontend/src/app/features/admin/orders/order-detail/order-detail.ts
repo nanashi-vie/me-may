@@ -50,6 +50,7 @@ import {
   currentShipment,
   dueAmount,
   hasSavedBill,
+  liveHandover,
   menuActions,
   paymentBadge,
   primaryAction,
@@ -311,7 +312,7 @@ export class OrderDetailPage {
   readonly keepHandedOver = computed(() => {
     const d = this.order();
     if (!d?.keepStartedAt || !d.keepUntil || d.status !== 'COMPLETED') return null;
-    return d.shipments.find((s) => s.handedOverAt)?.handedOverAt ?? null;
+    return d.shipments.find(liveHandover)?.handedOverAt ?? null;
   });
   readonly keepError = signal('');
   readonly selectedCustomer = signal<CustomerSummary | null>(null);
@@ -1094,7 +1095,7 @@ export class OrderDetailPage {
       document.getElementById('items-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }, 0);
   }
-  readonly everShipped = computed(() => !!this.order()?.shipments.some((s) => s.handedOverAt));
+  readonly everShipped = computed(() => !!this.order()?.shipments.some(liveHandover));
   readonly deposit = computed(
     () =>
       this.order()

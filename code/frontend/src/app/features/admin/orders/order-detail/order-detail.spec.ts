@@ -677,6 +677,19 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(c.shippingForm()!.model.recipientName).toBe('Typed name');
   });
+  it('warns that only a parcel still at the shop may be reopened after completion', async () => {
+    const { f, c } = await setup();
+    const handedOver = { id: '1', attemptNo: 1, state: 'HANDED_OVER', shippingSnapshot: {}, handedOverAt: '2026-11-04T05:00:00Z' };
+    const warning = 'Chỉ mở lại khi kiện còn ở tiệm và đã hủy vận đơn J&T.';
+    c.order.set(billable({ status: 'COMPLETED', shipments: [handedOver] }));
+    c.openPanel('reopen');
+    await settle(f);
+    expect(text(f.nativeElement)).toContain(warning);
+    c.order.set(billable({ status: 'READY_TO_SHIP', shipments: [{ ...handedOver, state: 'PLANNED', handedOverAt: null }] }));
+    c.openPanel('reopen');
+    await settle(f);
+    expect(text(f.nativeElement)).not.toContain(warning);
+  });
   it('tells a reopened order that its bill must be exported again', async () => {
     const { f, c } = await setup();
     c.order.set(billable({ shipments: [{ id: '1', state: 'ABORTED', shippingSnapshot: {}, handedOverAt: null }] }));

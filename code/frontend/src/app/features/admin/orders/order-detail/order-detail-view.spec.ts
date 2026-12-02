@@ -56,6 +56,7 @@ const cases: Record<string, OrderDetail> = {
   keeping: order({ status: 'KEEPING', keepStartedAt: '2026-11-01T02:00:00Z' }),
   packing: order({ status: 'READY_TO_SHIP', shipments: [ship(1, 'PLANNED')] }),
   completed: order({ status: 'COMPLETED', shipments: [handed] }),
+  completedPickup: order({ status: 'COMPLETED', shippingProvider: 'PICKUP', shipments: [handed] }),
   cancelled: order({ status: 'CANCELLED', cancelledAt: '2026-11-05T01:00:00Z' }),
   returned: order({
     status: 'CANCELLED',
@@ -71,7 +72,8 @@ describe('order detail view', () => {
     ['draftNow', null, ['edit', 'cancel'], 'edit'],
     ['keeping', null, ['edit', 'extend-keep', 'cancel'], 'edit'],
     ['packing', 'ship', ['reopen', 'cancel'], 'edit'],
-    ['completed', 'return', ['tracking'], 'readonly'],
+    ['completed', 'return', ['reopen', 'tracking'], 'readonly'],
+    ['completedPickup', 'return', ['tracking'], 'readonly'],
     ['cancelled', null, [], 'cancelled'],
     ['returned', null, [], 'readonly'],
   ])('%s: primary %s, menu %j, bill tab %s', (key, primary, menu, tab) => {
@@ -83,6 +85,12 @@ describe('order detail view', () => {
   it('drops reopen and cancel once a parcel was handed over', () => {
     const resent = order({ status: 'READY_TO_SHIP', shipments: [handed, ship(2, 'PLANNED')] });
     expect(menuActions(resent)).toEqual([]);
+  });
+
+  it('reopened completed order acts like an unsent one', () => {
+    const reopened = order({ status: 'DRAFT', fulfillmentType: 'IMMEDIATE', shipments: [{ ...handed, state: 'ABORTED' }] });
+    expect(menuActions(reopened)).toEqual(['edit', 'cancel']);
+    expect(timeline(reopened).find((s) => s.key === 'completed')).toMatchObject({ done: false, at: null });
   });
 
   it('has no bill for an order without books', () => {

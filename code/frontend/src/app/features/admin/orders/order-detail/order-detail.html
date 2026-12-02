@@ -272,6 +272,9 @@
                   được giữ lại.
                 </p>
               }
+              @if (action === 'reopen' && d.status === 'COMPLETED') {
+                <p class="note">Chỉ mở lại khi kiện còn ở tiệm và đã hủy vận đơn J&amp;T.</p>
+              }
               @if (action === 'keep') {
                 <p>
                   Cọc yêu cầu {{ money(d.requiredDepositVnd) }}; đã nhận
