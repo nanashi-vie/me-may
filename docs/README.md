@@ -20,6 +20,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Sửa thông báo khi máy chủ không phản hồi (530), màn "Tiệm tạm nghỉ", banner admin | [Máy chủ không phản hồi](product/OUTAGE.md) |
 | Xóa, khôi phục, dọn sách/khách/đơn; Thùng rác chung | [Thùng rác](product/TRASH.md) |
 | Kiểm tra tạo thùng → lưu → mở lại → lọc trên candidate | [Nơi lưu trữ](product/CATALOGUE.md#nơi-lưu-trữ-sách), [smoke V20](runbooks/ROLLOUT_CHECKS.md#nơi-lưu-trữ-v20) |
+| Chặn tải ảnh, copy mô tả, phím DevTools trang sách public | [Chống lấy nội dung](product/CONTENT_PROTECTION.md) |
 | Điều tra cảnh báo nguồn ảnh, upload máy/Drive và phục hồi | [Quy tắc xuất bản](product/IMAGES.md#10-xác-minh-nguồn-và-chống-ghi-đè), [vận hành ảnh](runbooks/IMAGE_OPERATIONS.md), [bằng chứng](verification/IMAGE_VERIFICATION.md) |
 | Sửa hồ sơ khách, đơn keep, giao nhận, tiền và bill | [Khách hàng](product/CUSTOMERS.md), [đơn nội bộ](product/ORDERS.md) |
 | Sửa Nhận cọc/Hoàn tiền, ảnh bill chuyển khoản, COD | [Nhận tiền và ảnh bill](product/ORDER_PAYMENTS.md) |

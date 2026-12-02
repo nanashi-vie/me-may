@@ -14,6 +14,7 @@
               <div
                 #stage
                 class="main-media-stage"
+                data-protect-image
                 role="button"
                 tabindex="0"
                 title="Click để xem"
@@ -30,6 +31,7 @@
                   }
                   <img
                     #mainImg
+                    draggable="false"
                     [src]="main.src"
                     [attr.srcset]="main.jpeg"
                     sizes="(max-width: 720px) 90vw, 576px"
@@ -94,6 +96,7 @@
                   <button
                     type="button"
                     class="thumb"
+                    data-protect-image
                     [attr.aria-pressed]="mainMedia() === m"
                     [attr.aria-label]="'Xem ảnh ' + mediaLabels[$any(m.role)]"
                     (click)="selectMedia(i)"
@@ -102,7 +105,7 @@
                     @if (thumb.src && !failedImages().has(thumb.src)) {
                       <picture>
                         @if (thumb.webp) { <source type="image/webp" [srcset]="thumb.webp" sizes="72px" /> }
-                        <img [src]="thumb.src" alt="" width="72" height="96" loading="lazy" (error)="imageFailed(thumb.src)" />
+                        <img [src]="thumb.src" alt="" draggable="false" width="72" height="96" loading="lazy" (error)="imageFailed(thumb.src)" />
                       </picture>
                     } @else {
                       <span class="thumb-placeholder" aria-hidden="true">—</span>
@@ -246,7 +249,7 @@
         </dl>
       }
       @if (b.description) {
-        <p class="description">{{ b.description }}</p>
+        <p class="description" data-protect-copy [attr.data-source-url]="origin + '/sach/' + b.slug">{{ b.description }}</p>
       }
     </article>
   </div>
@@ -315,6 +318,7 @@
           <div
             #lbViewport
             class="lightbox-viewport"
+            data-protect-image
             [class.is-zoomed]="zoomScale() > 1"
             (dblclick)="toggleZoom($event, lbViewport)"
             (wheel)="onLightboxWheel($event, lbViewport)"

@@ -36,9 +36,11 @@ import {
   MEDIA_LABELS,
 } from '../../admin/books/book-copy';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
+import { ContentProtection } from '../../../shared/content-protection/content-protection';
 @Component({
   selector: 'app-book-detail',
   imports: [PublicSkeleton, RouterLink, PublicError, ContactDialog, WishlistButton, BookCarousel, Breadcrumb],
+  hostDirectives: [ContentProtection],
   templateUrl: './book-detail.html',
   styleUrl: './book-detail.scss',
   host: { '(window:blur)': 'cancelLightboxDrag()' },
