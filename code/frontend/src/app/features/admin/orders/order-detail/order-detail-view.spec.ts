@@ -4,6 +4,7 @@ import {
   currentShipment,
   dueAmount,
   hasSavedBill,
+  keepDeposit,
   menuActions,
   paymentBadge,
   primaryAction,
@@ -67,6 +68,10 @@ const cases: Record<string, OrderDetail> = {
 };
 
 describe('order detail view', () => {
+  it('asks for the standard deposit, or the book total when the books cost less', () => {
+    expect(keepDeposit(order({ requiredDepositVnd: 100000, totals: totals(30000, 0) }))).toBe(30000);
+    expect(keepDeposit(order({ requiredDepositVnd: 100000, totals: totals(200000, 0) }))).toBe(100000);
+  });
   it.each([
     ['draftKeep', 'keep', ['edit', 'cancel'], 'edit'],
     ['draftNow', null, ['edit', 'cancel'], 'edit'],

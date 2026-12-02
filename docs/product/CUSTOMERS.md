@@ -180,6 +180,8 @@ API lỗi giữ nguyên form, lỗi validation cạnh field và lỗi chung rõ 
 Tạo thành công: backend sinh mã, đóng modal, toast “Đã thêm khách hàng thành công”,
 về ACTIVE/page0/q rỗng/sort mặc định để thấy khách mới; không reset khi lỗi.
 Sửa: điền sẵn, toast và cập nhật snapshot/version mới, giữ trạng thái list.
+Sửa SĐT/địa chỉ (02/12): đơn Nháp/Đang keep của khách đang trống SĐT người nhận/địa chỉ/SĐT
+snapshot được điền theo hồ sơ mới (tăng version đơn); ô đã nhập riêng cho đơn và đơn đã chốt giữ nguyên.
 Chỉ sửa bảy field nghiệp vụ; không sửa ID/mã/ngày/người tạo hoặc status qua PUT.
 Hồ sơ archived vẫn xem/sửa được bởi OWNER; khôi phục là hành động riêng.
 

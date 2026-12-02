@@ -49,6 +49,7 @@ public class CustomerService {
   if(!Objects.equals(c.phone(),w.phone()))checkPhone(w.phone(),id,r.confirmDuplicatePhone(),r.confirmedPhone());
   if(c.write().equals(w))return c;
   if(customers.update(id,c.version(),w,clock.instant())!=1)throw AdminApiException.conflict(current(id,false).version());
+  customers.fillOpenOrders(id,w.phone(),w.defaultAddress(),clock.instant());
   var result=current(id,false);record(actor,result,"UPDATE");return result;
  }
  @Transactional

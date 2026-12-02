@@ -12,7 +12,8 @@ public class OrderKeepService {
  public OrderKeepService(OrderRepository db,OrderMutations mutations,OrderInventory inventory){this.db=db;this.mutations=mutations;this.inventory=inventory;}
  public MutationResult keep(long id,KeepRequest r,AdminUser actor){return mutations.run(actor,"KEEP",id,r.meta(),r,()->{
   var d=db.require(id,false);transition(d.status()==Status.DRAFT&&d.fulfillmentType().equals("KEEP"));requireItems(d);
-  if(d.totals().paidAmount()<d.requiredDepositVnd()){
+  // A keep needs the standard deposit, or the whole book total when the books cost less (02/12/2026).
+  if(d.totals().paidAmount()<Math.min(d.requiredDepositVnd(),d.totals().goodsTotal())){
    if(!Boolean.TRUE.equals(r.allowInsufficientDeposit()))throw new AdminApiException(409,"deposit_required");
    String reason=text(r.reason(),"reason",1000,true);db.jdbc.update("update orders set deposit_override_reason=?,deposit_override_by=?,deposit_override_at=? where id=?",reason,actor.getId(),Timestamp.from(db.clock.instant()),id);db.note(id,"KEEP_OVERRIDE",reason,r.meta(),actor);
   }

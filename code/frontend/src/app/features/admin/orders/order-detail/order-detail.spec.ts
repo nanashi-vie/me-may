@@ -690,6 +690,19 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(text(f.nativeElement)).not.toContain(warning);
   });
+  it('lets a keep start without an exception once the whole cheaper book total is paid', async () => {
+    const { f, c } = await setup();
+    const keepDraft = (paidAmount: number) =>
+      billable({ status: 'DRAFT', fulfillmentType: 'KEEP', requiredDepositVnd: 100000, totals: { ...detail.totals, goodsTotal: 30000, paidAmount } });
+    c.order.set(keepDraft(0));
+    c.openPanel('keep');
+    await settle(f);
+    expect(text(f.nativeElement)).toContain('Cọc yêu cầu 30.000đ');
+    expect(f.nativeElement.querySelector('input[name=allow]')).not.toBeNull();
+    c.order.set(keepDraft(30000));
+    await settle(f);
+    expect(f.nativeElement.querySelector('input[name=allow]')).toBeNull();
+  });
   it('tells a reopened order that its bill must be exported again', async () => {
     const { f, c } = await setup();
     c.order.set(billable({ shipments: [{ id: '1', state: 'ABORTED', shippingSnapshot: {}, handedOverAt: null }] }));

@@ -89,6 +89,10 @@ describe('OrderBill', () => {
     expect(t.text(t.card())).not.toContain('SĐT');
     expect(t.text(t.card())).not.toContain('Địa chỉ');
   });
+  it('shows the phone saved on the order when there is no form draft', () => {
+    const t = setup(order(1, {}, { recipientPhone: '0999888777' }), null);
+    expect(t.text(t.card())).toContain('SĐT: 0999888777');
+  });
   it('follows the fee being typed', () => {
     const t = setup(order(1, {}, { status: 'KEEPING' }), { ...saved, shippingFee: 25000 });
     expect(t.sums()).toEqual(['Tiền sách 150.000đ', 'Phí ship 25.000đ', 'Tổng tiền 175.000đ', 'Đã thanh toán 100.000đ', 'Cần thanh toán 75.000đ']);

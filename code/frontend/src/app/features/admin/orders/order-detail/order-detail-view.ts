@@ -60,6 +60,8 @@ export function timeline(d: OrderDetail): TimelineStep[] {
  * Still to collect: the balance once billed, otherwise the books less what was paid.
  * A cancelled order collects nothing, so any money it still holds is to refund (negative).
  */
+/** Deposit a keep needs: the standard amount, or the whole book total when the books cost less. */
+export const keepDeposit = (d: OrderDetail) => Math.min(d.requiredDepositVnd, d.totals.goodsTotal);
 export function dueAmount(d: OrderDetail): number {
   const t = d.totals;
   if (d.status === 'CANCELLED') return 0 - t.paidAmount;

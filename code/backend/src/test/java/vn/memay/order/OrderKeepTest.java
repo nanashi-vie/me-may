@@ -25,6 +25,16 @@ class OrderKeepTest extends OrderTestSupport {
   drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",book,null,150000L,1L,300L,null),owner);
   assertThat(orders.require(id,false).keepUntil()).isEqualTo(first.keepUntil());assertThat(queries.detail(Long.parseLong(book),owner).totalStock()).isEqualTo(2);
  }
+ @Test void depositCoveringCheaperBooksAllowsKeepWithoutException(){
+  var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,30000L,1L,250L,null),owner);
+  jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',29999,current_timestamp,?)",id,owner.getId());
+  assertThatThrownBy(()->keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("deposit_required"));
+  jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',1,current_timestamp,?)",id,owner.getId());
+  keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);
+  assertThat(orders.require(id,false).status()).isEqualTo(Status.KEEPING);
+  assertThat(jdbc.queryForObject("select deposit_override_reason from orders where id=?",String.class,id)).isNull();
+ }
  @Test void exceptionRequiresExplicitReasonAndCancelRestoresOnlyOnce(){
   long id=populated("KEEP",2);var book=orders.require(id,false).items().getFirst().bookCopyId();
   assertThatThrownBy(()->keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("deposit_required"));

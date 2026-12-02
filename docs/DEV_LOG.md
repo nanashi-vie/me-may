@@ -5978,3 +5978,22 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Review cuối (subagent độc lập)**: Important — đơn gửi lại cũ `[FAILED, HANDED_OVER]` mở lại được nhưng kẹt Nháp (không chốt/hủy được) vì `everShipped` vẫn tính FAILED → chặn ở BE `reopenableCompleted` và FE `menuActions`, test RED→GREEN. Minor để sau: mã ABORTED vẫn chặn trùng với đơn khác; keep mở lại có thể đã quá hạn và không gia hạn được (đúng spec giữ hạn cũ); chưa có test keep đi tiếp chốt lại/ship lần hai.
 - **Ghi chú**: Flyway plugin đọc `NEON_JDBC_URL_UNPOOLED/NEON_DB_USER/NEON_DB_PASSWORD`; khi chạy test local cần trỏ các biến này vào DB test tạm. `me_may_dev` còn đơn thử `DH-000016`.
 - **Git**: branch `claude/reopen-completed-order` (3 commit tính năng/tài liệu + commit bàn giao), merge vào `dev` sau review cuối.
+
+### 2026-12-02 — CUSTOMER-SYNC-KEEP-DEPOSIT-01 — Đồng bộ hồ sơ khách vào đơn mở và cọc keep theo tiền sách
+
+- **Yêu cầu**: (1) khách tạo khi chưa có SĐT/địa chỉ, tạo đơn, sau đó sửa hồ sơ thì tab Xuất bill vẫn trống/lệch. (2) Cho keep khi đã cọc đủ tiền sách (đơn dưới 100.000đ).
+- **Nguyên nhân (1)**: `OrderDraftService.create` chép SĐT/địa chỉ hồ sơ vào `orders.recipient_*`/`customer_phone_snapshot` một lần; `CustomerService.update` không động tới đơn. Ngoài ra bill khi không có draft form lấy `customerPhoneSnapshot` thay vì SĐT đã lưu trên đơn.
+- **Owner chốt**: chỉ tự điền ô trống trên đơn Nháp/Đang keep, giữ ô đã nhập riêng; mức cọc = min(100.000đ, tiền sách `goodsTotal`).
+- **Thay đổi**: `CustomerRepository.fillOpenOrders` + gọi trong `CustomerService.update` (tăng version đơn được điền); `OrderKeepService.keep` so `paidAmount` với `min(requiredDepositVnd, goodsTotal)`. Frontend `keepDeposit` trong `order-detail-view.ts`, popup keep hiện mức cọc thực và ẩn ô ngoại lệ khi đủ; `order-bill.ts` dùng `order.recipientPhone` khi không có draft. Docs: `ORDERS.md` §8, `CUSTOMERS.md`, `ORDER_BILL.md`, `ORDER_VERIFICATION.md`, `ROLLOUT_CHECKS.md`.
+- **Kiểm tra**: xem [bằng chứng](verification/ORDER_VERIFICATION.md#đồng-bộ-hồ-sơ-khách-và-cọc-keep-theo-tiền-sách--02122026). Runner test cần thêm `TEST_DB_URL` ngoài `DB_URL`/`NEON_*`.
+- **Ghi chú**: đơn tạo trước khi deploy chỉ được điền khi hồ sơ khách được sửa lại sau deploy. `me_may_dev` có thêm khách "Khách QA đồng bộ" và đơn thử `DH-000018`.
+- **Git**: branch `claude/customer-sync-keep-deposit` merge vào `dev`, đã push `dev`.
+
+### 2026-12-02 — PUBLIC-CONTENT-PROTECT-01 — Chống lấy ảnh/mô tả trên trang chi tiết sách
+
+- **Yêu cầu (brainstorm với owner)**: shop khác lấy ảnh và mô tả để đăng lại; biển "memaybooks.com" chụp cạnh sách bị cắt được. Owner chọn phương án A (lớp chặn nhẹ ở frontend), clipboard kiểu chuỗi rối + dòng nguồn. Loại: chụp màn hình bị đen (cần DRM video), phát hiện DevTools đang mở, đảo câu/từ. Watermark in vào ảnh (B) để owner quyết sau.
+- **Thay đổi**: `shared/content-protection/content-protection.ts` (hàm `protectedCopyText`, `isDevtoolsShortcut`, directive `ContentProtection`); `BookDetail` dùng `hostDirectives`; template đánh dấu `data-protect-image` (khung ảnh, thumbnail, lightbox), `draggable="false"`, `data-protect-copy` + `data-source-url` trên mô tả; SCSS `-webkit-touch-callout: none`, `user-select: none`, lớp phủ `::after`. Docs: `product/CONTENT_PROTECTION.md` (spec chuyển thành contract), `IMAGE_VERIFICATION.md`, `README.md`, `PROGRESS.md`; plan tạm đã xóa.
+- **Quyết định khi triển khai**: dùng `Range.intersectsNode` thay `Selection.containsNode(…, true)` vì jsdom trả `true` sai; so phím bằng `event.code` vì Option trên macOS đổi `event.key`.
+- **Kiểm tra**: xem [bằng chứng](verification/IMAGE_VERIFICATION.md#chống-lấy-ảnh-và-mô-tả-trang-sách--02122026). Owner tự kiểm thực tế sau merge và xác nhận ổn; đã xóa branch `claude/content-protection`.
+- **Review cuối (subagent độc lập)**: Important — (1) `copy` nghe trên host bị bỏ qua khi vùng chọn bắt đầu ngoài component (Ctrl+A) vì Chromium bắn `copy` tại điểm đầu vùng chọn → nghe `document:copy`, vẫn chỉ so `[data-protect-copy]` trong host; (2) chặn chuột phải mọi `img` kể cả thẻ sách liên quan, trái phạm vi → chỉ `[data-protect-image]`. Kèm: bỏ qua copy trong `input/textarea/[contenteditable]`, test dọn selection. Mỗi sửa có test RED→GREEN; suite 762/762. Minor để sau: Ctrl-shortcut so `code` lệch bàn phím Dvorak/AZERTY; chưa chặn Cmd+Shift+C/Ctrl+Shift+K; `stopPropagation` ở document gần như không tác dụng; lớp phủ chưa `border-radius: inherit`.
+- **Git**: branch `claude/content-protection` merge `--no-ff` vào `dev`, đã push `dev`; chưa deploy (chỉ frontend).

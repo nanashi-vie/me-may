@@ -356,3 +356,15 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
 - Review độc lập cả nhánh: sửa thêm chặn mở lại đơn gửi lại cũ (lần giao FAILED trước đó) vì sẽ kẹt ở
   Nháp; test `legacyResentOrderCannotReopen` và FE `offers no reopen for a legacy resent order` RED→GREEN.
 - Chưa chạy: kiểm trên môi trường deploy.
+
+## Đồng bộ hồ sơ khách và cọc keep theo tiền sách — 02/12/2026
+
+- Backend (PostgreSQL 17 tạm `127.0.0.1:55432`): `CustomerOrderSyncTest` (2) và
+  `OrderKeepTest.depositCoveringCheaperBooksAllowsKeepWithoutException` RED → GREEN;
+  `Order*Test,Customer*Test,JntFeesTest` 188/188.
+- Frontend: 3 spec mới (bill SĐT khi không có draft, `keepDeposit`, popup keep) RED → GREEN;
+  `npm test -- --watch=false` 85 files 739/739; `npm run build` 0 lỗi 0 cảnh báo.
+- Browser local (`me_may_dev`, đơn thử `DH-000018`): khách tạo không SĐT/địa chỉ → đơn keep
+  sách 30.000đ → sửa hồ sơ thêm SĐT/địa chỉ → đơn và tab Xuất bill hiện thông tin mới; nhận cọc
+  30.000đ → popup "Cọc yêu cầu 30.000đ", không còn ô ngoại lệ, keep thành công không cần lý do.
+- Chưa chạy: kiểm trên môi trường deploy.
