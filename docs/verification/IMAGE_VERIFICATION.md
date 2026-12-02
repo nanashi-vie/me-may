@@ -160,5 +160,5 @@ Contract: [CONTENT_PROTECTION](../product/CONTENT_PROTECTION.md). Từ `code/fro
   F12, Cmd+Option+I bị chặn; lightbox mở, double-click zoom 250%, kéo pan đúng;
   loupe/flyout desktop 1280 chạy; HTML SSR còn chữ mô tả và `og:image`;
   Ctrl+A rồi copy bị thay; chuột phải ảnh thẻ sách liên quan không bị chặn.
-- Chưa chạy: nhấn giữ ảnh và Sao chép trên iPhone/Android thật; F12 thật trong
-  Chrome ngoài (pane trình duyệt nội bộ chỉ kiểm được bằng sự kiện).
+- Owner tự kiểm thực tế ngày 02/12/2026 và xác nhận hoạt động ổn (agent không
+  có chi tiết thiết bị/trình duyệt đã dùng).
