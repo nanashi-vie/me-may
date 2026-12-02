@@ -87,6 +87,11 @@ describe('order detail view', () => {
     expect(menuActions(resent)).toEqual([]);
   });
 
+  it('offers no reopen for a legacy resent order', () => {
+    const failed = ship(1, 'FAILED', { handedOverAt: '2026-11-02T05:00:00Z' });
+    expect(menuActions(order({ status: 'COMPLETED', shipments: [failed, ship(2, 'HANDED_OVER', { handedOverAt: '2026-11-04T05:00:00Z' })] }))).toEqual(['tracking']);
+  });
+
   it('reopened completed order acts like an unsent one', () => {
     const reopened = order({ status: 'DRAFT', fulfillmentType: 'IMMEDIATE', shipments: [{ ...handed, state: 'ABORTED' }] });
     expect(menuActions(reopened)).toEqual(['edit', 'cancel']);

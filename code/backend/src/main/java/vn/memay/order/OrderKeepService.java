@@ -44,7 +44,10 @@ public class OrderKeepService {
  static boolean everShipped(OrderDetail d){return d.shipments().stream().anyMatch(s->s.handedOverAt()!=null&&!"ABORTED".equals(s.state()));}
  private static boolean reopenableCompleted(OrderDetail d){
   if(d.status()!=Status.COMPLETED||OrderShippingService.PICKUP.equals(d.shippingProvider()))return false;
-  return d.shipments().stream().max(java.util.Comparator.comparingInt(Shipment::attemptNo)).map(s->"HANDED_OVER".equals(s.state())).orElse(false);
+  // The latest attempt is the only live hand-over: a legacy resend leaves a FAILED one that would block re-finalizing.
+  // Returned orders are CANCELLED, so the status check already excludes them.
+  var live=d.shipments().stream().filter(s->s.handedOverAt()!=null&&!"ABORTED".equals(s.state())).toList();
+  return live.size()==1&&"HANDED_OVER".equals(live.getFirst().state())&&d.shipments().stream().mapToInt(Shipment::attemptNo).max().orElse(0)==live.getFirst().attemptNo();
  }
  static void requireItems(OrderDetail d){if(d.items().isEmpty())throw AdminApiException.field("items","Thêm ít nhất một cuốn");if(d.items().stream().anyMatch(i->i.unitWeightGrams()==null))throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng từng cuốn");}
 }

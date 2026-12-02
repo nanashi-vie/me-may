@@ -112,7 +112,8 @@ export function menuActions(d: OrderDetail): HeaderAction[] {
   if (d.status === 'KEEPING') actions.push('extend-keep');
   if (d.status === 'READY_TO_SHIP' && open) actions.push('reopen');
   // Parcel still at the shop after completion: the shop cancels the J&T bill and reopens.
-  if (d.status === 'COMPLETED' && d.shippingProvider !== 'PICKUP' && d.shipments.at(-1)?.state === 'HANDED_OVER')
+  const live = d.shipments.filter(liveHandover);
+  if (d.status === 'COMPLETED' && d.shippingProvider !== 'PICKUP' && live.length === 1 && d.shipments.at(-1) === live[0] && live[0].state === 'HANDED_OVER')
     actions.push('reopen');
   if (d.status === 'COMPLETED') actions.push('tracking');
   if ((editable(d) || d.status === 'READY_TO_SHIP') && open) actions.push('cancel');

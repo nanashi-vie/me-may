@@ -58,6 +58,13 @@ class OrderReopenCompletedTest extends OrderShippingTestSupport {
   assertThat(orders.require(id,false).shipments()).extracting(Shipment::state).containsExactly("ABORTED","FAILED");
  }
 
+ @Test void legacyResentOrderCannotReopen(){
+  long id=shippedOrder();
+  jdbc.update("update order_shipments set state='FAILED',failed_at=current_timestamp,failed_by=?,failure_reason='Legacy failed attempt' where order_id=?",owner.getId(),id);
+  jdbc.update("insert into order_shipments(order_id,attempt_no,state,shipping_snapshot,tracking_code,handed_over_at,handed_over_by) values(?,2,'HANDED_OVER','{}'::jsonb,'TRACKLEG02',current_timestamp,?)",id,owner.getId());
+  assertThatThrownBy(()->keeps.reopen(id,reason(id),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("transition_conflict"));
+ }
+
  @Test void pickupAndReturnedOrdersCannotReopen(){
   long pickup=shippedOrder();jdbc.update("update orders set shipping_provider='PICKUP' where id=?",pickup);
   assertThatThrownBy(()->keeps.reopen(pickup,reason(pickup),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("transition_conflict"));
