@@ -4,6 +4,8 @@ Cập nhật 01/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `CI-PUBLISH-MAVEN-FETCH-01` (02/12, đã push `dev`): Docker build backend dùng `maven:3.9.15-eclipse-temurin-21` thay vì `mvnw` (lỗi `publish` do tải Maven chập chờn); `publish`/`deploy` có `concurrency`. `docker build` local đạt; chờ xác nhận trên GitHub Actions khi merge `main`. [Triển khai](runbooks/DEPLOYMENT.md#github-actions--dokploy)
+
 - `ORDER-SALES-EXPORT-01` (01/12, xong trên branch `claude/order-sales-export`, chưa merge `dev`, chưa push, chưa deploy): OWNER bấm "Xuất Excel" ở danh sách đơn, chọn Từ/Đến ngày (tối đa 366 ngày) để tải `.xlsx` sách đã bán theo ngày bán (`GET /api/v1/admin/orders/sales-export`), không migration. Backend 533 test đạt (3 skip), frontend 727/727, build 0 cảnh báo, 3000 dòng xuất ~0,3 s, browser QA local đạt. Việc sau: owner duyệt, merge `dev`, deploy backend trước frontend. [Contract](product/ORDER_ITEMS.md) · [bằng chứng](verification/ORDER_VERIFICATION.md#xuất-excel-sách-đã-bán--01122026)
 
 - `ORDER-ITEM-CATEGORY-01` (01/12, xong trên branch `claude/order-item-category`, chưa merge `dev`, chưa push, chưa deploy): Sách ngoài trong đơn có ô "Thể loại" (gợi ý không dấu, tiền tố từ/chữ cái đầu), lưu `order_items.category_id` (**migration V43**, deploy backend trước frontend), bảng chi tiết hiện "Sách ngoài · <tên>". Backend 528 test đạt (3 skip), frontend 714/714, build 0 cảnh báo, browser QA local đạt. Việc sau: xuất Excel sách đã bán theo ngày bán (đang tạm dừng). [Contract](product/ORDER_ITEMS.md#5-thể-loại-sách-ngoài-owner-duyệt-01122026) · [bằng chứng](verification/ORDER_VERIFICATION.md#thể-loại-sách-ngoài--01122026)

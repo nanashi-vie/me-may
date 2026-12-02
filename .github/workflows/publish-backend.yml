@@ -158,6 +158,9 @@ jobs:
         || (github.event_name == 'workflow_dispatch' && (needs.test.result == 'success' || needs.test.result == 'skipped'))
       )
     runs-on: ubuntu-latest
+    concurrency:
+      group: publish-backend-main
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -194,6 +197,9 @@ jobs:
     needs: publish
     if: always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: deploy-backend-main
+      cancel-in-progress: false
     timeout-minutes: 3
     permissions: {}
     steps:

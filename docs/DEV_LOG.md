@@ -5939,3 +5939,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Việc nhỏ còn lại (follow-up)**: (1) STAFF gửi ngày sai nhận 400 trước 403; (2) test chưa khẳng định giá trị ngày, quantity>1, trọng lượng trống; (3) OrderController dùng tên đầy đủ inline; (4) ô ngày trống hiện thông báo khoảng ngày đảo ngược; (5) lỗi tải xuất hiện sau khi nhấn Esc lúc đang tải bị mất; (6) nút không có dấu hiệu bận (aria-busy) sau Esc; (7) thành công vẫn trả focus về nút dù người dùng đã chuyển chỗ khác.
 - **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend trước frontend (không migration).
 - **Git**: branch `claude/order-sales-export`, commit b1b46ff, 92dbafe, e5b8a37 + commit docs; chưa push, chưa merge.
+
+### 2026-12-02 — CI-PUBLISH-MAVEN-FETCH-01 — Bỏ tải Maven trong Docker build và chống deploy chồng
+
+- **Phạm vi**: job `publish` trên `main` lỗi `wget: Failed to fetch .../apache-maven-3.9.15-bin.tar.gz` ở bước `./mvnw dependency:go-offline`. URL vẫn trả HTTP 200 khi kiểm tra lại, nên đây là lỗi mạng tạm thời giữa runner và Maven Central (thất bại sau 0.154 s, `mvnw` chạy `wget` im lặng và không thử lại). User duyệt sửa mục 1 (bỏ tải Maven) và mục 3 (concurrency).
+- **Thay đổi**: `code/backend/Dockerfile` đổi stage build sang `maven:3.9.15-eclipse-temurin-21` (Maven có sẵn, khớp `distributionUrl` của wrapper), chạy `mvn`, bỏ `COPY .mvn`/`mvnw`; stage runtime giữ nguyên. Không dùng `RUN --mount=type=cache` vì cache mount không được giữ giữa các runner GitHub và sẽ hỏng với builder cũ. `.github/workflows/publish-backend.yml`: thêm `concurrency` `publish-backend-main` và `deploy-backend-main` (`cancel-in-progress: false`). Runbook DEPLOYMENT ghi lại hai điểm này.
+- **Kiểm tra**: `docker build` local (arm64, `code/backend`) đạt; image chứa `/app/app.jar` thuộc user `10001`, chạy với `uid=10001(memay)`; đã xóa image thử. YAML workflow parse đạt. Chưa chạy: build `linux/amd64` trên GitHub Actions và deploy thật (cần merge `main`).
+- **Còn mở (chưa làm)**: push `main` không chạy test nếu merge local rồi push thẳng; `dev` và frontend chưa có CI; `deploy` chưa đợi health.
+- **Git**: commit riêng trên `dev` (chỉ phần CI và log liên quan), đã push `dev`; chưa merge `main`.
