@@ -149,14 +149,16 @@ giảm số dòng hoặc biến snapshot cũ thành trạng thái deploy hiện 
 
 Contract: [CONTENT_PROTECTION](../product/CONTENT_PROTECTION.md). Từ `code/frontend`:
 
-- `npm test`: 86/86 files, 759/759 (mới: 16 test hàm thuần, 4 test tích hợp
-  `BookDetail` — copy tràn từ tên sang mô tả bị thay, chỉ copy tên không đổi,
-  chặn contextmenu/dragstart trên ảnh, F12 bị chặn còn Ctrl+C không).
+- `npm test`: 86/86 files, 762/762 (mới: 16 test hàm thuần, 7 test tích hợp
+  `BookDetail` — copy tràn từ tên hoặc từ ngoài trang (Ctrl+A) sang mô tả bị
+  thay, chỉ copy tên hoặc copy trong ô nhập không đổi, chặn contextmenu/dragstart
+  trên ảnh bảo vệ nhưng không chặn ảnh thẻ sách liên quan, F12 bị chặn còn Ctrl+C không).
 - `npm run build`: 0 lỗi, 0 cảnh báo; bundle chứa `-webkit-touch-callout:none`.
 - Browser local (`ng serve` :4200 + backend :8080, sách `mm-000001`):
   copy mô tả → clipboard 40 ký tự rối + `Mô tả thuộc Mẹ Mây Books — xem tại
   http://localhost:4200/sach/mm-000001`; copy tên sách không đổi; contextmenu ảnh,
   F12, Cmd+Option+I bị chặn; lightbox mở, double-click zoom 250%, kéo pan đúng;
-  loupe/flyout desktop 1280 chạy; HTML SSR còn chữ mô tả và `og:image`.
+  loupe/flyout desktop 1280 chạy; HTML SSR còn chữ mô tả và `og:image`;
+  Ctrl+A rồi copy bị thay; chuột phải ảnh thẻ sách liên quan không bị chặn.
 - Chưa chạy: nhấn giữ ảnh và Sao chép trên iPhone/Android thật; F12 thật trong
   Chrome ngoài (pane trình duyệt nội bộ chỉ kiểm được bằng sự kiện).

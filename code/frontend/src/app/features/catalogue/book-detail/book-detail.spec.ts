@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { BookDetail } from './book-detail';
 import { PUBLIC_SITE_ORIGIN, PublicApi } from '../public-api';
 import { PublicBook } from '../public.models';
@@ -720,6 +720,39 @@ describe('Content protection', () => {
     expect(ev.defaultPrevented).toBe(true);
     expect(text.split('\n')[1]).toBe('Mô tả thuộc Mẹ Mây Books — xem tại ' + TestBed.inject(PUBLIC_SITE_ORIGIN) + '/sach/mm-000001');
     expect(text).not.toContain('động vật');
+  });
+
+  afterEach(() => document.getSelection()?.removeAllRanges());
+
+  it('đổi clipboard khi vùng chọn bắt đầu ngoài trang sách (Ctrl+A)', async () => {
+    const el = await setup();
+    const outside = document.createElement('div');
+    outside.textContent = 'Header';
+    document.body.prepend(outside);
+    try {
+      select(outside, el.querySelector('.description')!);
+      const { ev, text } = copy(outside);
+      expect(ev.defaultPrevented).toBe(true);
+      expect(text).not.toContain('động vật');
+    } finally { outside.remove(); }
+  });
+
+  it('không đổi khi copy trong ô nhập dù mô tả đang được chọn', async () => {
+    const el = await setup();
+    const desc = el.querySelector('.description')!;
+    select(desc, desc);
+    const area = document.createElement('textarea');
+    el.appendChild(area);
+    expect(copy(area).ev.defaultPrevented).toBe(false);
+  });
+
+  it('không chặn chuột phải trên ảnh ngoài vùng bảo vệ (thẻ sách liên quan)', async () => {
+    const el = await setup();
+    const card = document.createElement('img');
+    el.querySelector('article')!.appendChild(card);
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    card.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(false);
   });
 
   it('không đổi khi chỉ chọn tên sách', async () => {

@@ -21,15 +21,15 @@ export function isDevtoolsShortcut(e: ShortcutKey): boolean {
 }
 
 /**
- * Light deterrent for the public book page: blocks right-click/drag on `img` and `[data-protect-image]`,
- * swaps copied text that touches `[data-protect-copy]` (source URL from `data-source-url`), and blocks DevTools shortcuts.
+ * Light deterrent for the public book page: blocks right-click/drag inside `[data-protect-image]`,
+ * swaps copied text (listened on document, since Chromium fires `copy` where the selection starts) that touches `[data-protect-copy]` (source URL from `data-source-url`), and blocks DevTools shortcuts.
  */
 @Directive({
   selector: '[appContentProtection]',
   host: {
     '(contextmenu)': 'blockImage($event)',
     '(dragstart)': 'blockImage($event)',
-    '(copy)': 'onCopy($event)',
+    '(document:copy)': 'onCopy($event)',
     '(document:keydown)': 'onKeydown($event)',
   },
 })
@@ -37,12 +37,13 @@ export class ContentProtection {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   blockImage(e: Event): void {
-    if (e.target instanceof Element && e.target.closest('img, [data-protect-image]')) e.preventDefault();
+    if (e.target instanceof Element && e.target.closest('[data-protect-image]')) e.preventDefault();
   }
 
   onCopy(e: ClipboardEvent): void {
     const selection = this.host.nativeElement.ownerDocument.getSelection();
     if (!selection?.rangeCount || !e.clipboardData) return;
+    if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
     const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i));
     const block = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-protect-copy]'))
       .find(el => ranges.some(r => r.intersectsNode(el)));
