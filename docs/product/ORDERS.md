@@ -154,7 +154,7 @@ Backend dùng checked arithmetic, UI không mất chính xác; giá0 được b�
 
 ## 8. Keep và gia hạn
 
-fulfillmentType IMMEDIATE/KEEP. KEEP mặc định yêu cầu cọc100.000đ thực nhận;
+fulfillmentType IMMEDIATE/KEEP. KEEP cần cọc thực nhận ≥ min(100.000đ, tiền sách) (02/12);
 không yêu cầu thanh toán dự kiến, không bắt đủ tiền hàng để giữ/giao ngay.
 OWNER có thể xác nhận thiếu cọc kèm lý do và số thiếu; audit cùng giữ tồn.
 keepStartedAt do server ghi ở lần xác nhận KEEPING đầu tiên, không reset do thêm sách.

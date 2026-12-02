@@ -87,3 +87,9 @@ revision backend/frontend, image digest, tên môi trường và phiên bản Fl
 Deploy backend trước frontend. Smoke trên đơn thử: Hoàn tất (J&T) → menu ⋮ có "Mở lại đơn đã chốt" →
 nhập lý do → đơn về Nháp/Đang keep, mã vận đơn trống, tồn đúng (keep giữ nguyên, giao ngay cộng lại).
 Chốt lại, Hoàn tất bằng mã cũ bị chặn, mã mới đạt. Đơn Khách tự lấy và đơn đã Hoàn đơn không có nút.
+
+## Đồng bộ hồ sơ khách và cọc keep (02/12, không migration)
+
+Deploy backend trước frontend. Smoke: khách chưa có SĐT có đơn Nháp → sửa hồ sơ thêm SĐT/địa
+chỉ → tab Xuất bill của đơn hiện thông tin mới. Đơn keep tiền sách dưới 100.000đ, cọc đủ tiền
+sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại lệ.

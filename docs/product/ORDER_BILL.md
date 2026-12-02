@@ -162,7 +162,7 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 
 - Chỉ OWNER, trong tab Xuất bill. Không có link công khai, tải ảnh, in hay PDF.
 - Hiện: logo tròn (favicon 192px) bên trái "Mẹ Mây" và "Sách ngoại văn cho bé", **ngày xuất bill** (ngày `serverNow`, giờ Việt Nam),
-  **Người nhận** (thay "Khách" từ 27/11), **SĐT** (ô SĐT người nhận, trống thì SĐT hồ sơ),
+  **Người nhận** (thay "Khách" từ 27/11), **SĐT** (ô SĐT người nhận, trống thì SĐT hồ sơ; bill chỉ xem dùng SĐT đã lưu trên đơn),
   **Địa chỉ** (ô địa chỉ đang nhập, trống thì địa chỉ đã lưu; trống hẳn thì ẩn dòng); mỗi
   dòng bảng 5 cột tiêu đề đậm **STT · Tên sách · SL · Đơn giá · Thành tiền** (STT đếm liên
   tục qua các trang); các khoản tiền bên dưới.
