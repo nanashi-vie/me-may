@@ -39,9 +39,11 @@ export class OrderBill {
   readonly name = computed(
     () => this.draft()?.recipientName?.trim() || this.order().recipientName || this.order().customerNameSnapshot,
   );
-  readonly phone = computed(
-    () => this.draft()?.recipientPhone.trim() || this.order().customerPhoneSnapshot || '',
-  );
+  // A blank phone box in the form falls back to the profile; a read-only bill shows the phone saved on the order.
+  readonly phone = computed(() => {
+    const draft = this.draft();
+    return (draft ? draft.recipientPhone.trim() : this.order().recipientPhone) || this.order().customerPhoneSnapshot || '';
+  });
   readonly address = computed(
     () => this.draft()?.shippingAddress.trim() || this.order().shippingAddress || '',
   );

@@ -43,5 +43,9 @@ public class CustomerRepository {
   return new Page<>(items,page,size,total,(total+size-1)/size);
  }
  public int update(long id,long version,CustomerWrite w,Instant now){return jdbc.update("update customer set full_name=?,phone=?,default_address=?,zalo_name=?,tiktok_id=?,threads_id=?,note=?,version=version+1,updated_at=? where id=? and version=?",w.fullName(),w.phone(),w.defaultAddress(),w.zaloName(),w.tiktokId(),w.threadsId(),w.note(),Timestamp.from(now),id,version);}
+ /** Fill missing phone/address on the customer's DRAFT/KEEPING orders; values typed on an order stay. */
+ public void fillOpenOrders(long id,String phone,String address,Instant now){
+  jdbc.update("update orders set recipient_phone=coalesce(nullif(recipient_phone,''),?),shipping_address=coalesce(nullif(shipping_address,''),?),customer_phone_snapshot=coalesce(nullif(customer_phone_snapshot,''),?),version=version+1,updated_at=? where customer_id=? and deleted_at is null and status in ('DRAFT','KEEPING') and ((nullif(recipient_phone,'') is null and ?::text is not null) or (nullif(shipping_address,'') is null and ?::text is not null) or (nullif(customer_phone_snapshot,'') is null and ?::text is not null))",phone,address,phone,Timestamp.from(now),id,phone,address,phone);
+ }
  public int setStatus(long id,long version,Status status,Instant now){return jdbc.update("update customer set status=?,version=version+1,updated_at=? where id=? and version=?",status.name(),Timestamp.from(now),id,version);}
 }
