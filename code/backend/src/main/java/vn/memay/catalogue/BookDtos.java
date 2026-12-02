@@ -67,9 +67,13 @@ public final class BookDtos {
 
         public record MediaMetadata(java.util.UUID mediaId,String alt,String sourceRef) {}
 
-        public record MediaView(String id, MediaRole role, String alt, String sourceRef, String contentPath, String provider) {
+        public record MediaView(String id, MediaRole role, String alt, String sourceRef, String contentPath, String provider,
+                        String sourceStatus, String sourceFileId) {
                 public MediaView(String id, MediaRole role, String alt, String sourceRef, String contentPath) {
-                        this(id, role, alt, sourceRef, contentPath, "CLOUDINARY");
+                        this(id, role, alt, sourceRef, contentPath, "CLOUDINARY", null, null);
+                }
+                public MediaView(String id, MediaRole role, String alt, String sourceRef, String contentPath, String provider) {
+                        this(id, role, alt, sourceRef, contentPath, provider, null, null);
                 }
         }
 

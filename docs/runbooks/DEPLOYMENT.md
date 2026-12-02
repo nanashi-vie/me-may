@@ -27,7 +27,7 @@ service production vẫn theo branch `main`, không tự đổi deployment sang 
 ### GitHub Actions → Dokploy
 - [Workflow backend](../../.github/workflows/publish-backend.yml) trên `dev`/`main`:
   - `pull_request` nhắm `main`: job `changes` lọc thay đổi; chỉ chạy `backend-test` (PostgreSQL 17, `image-worker`, `./mvnw -B -ntp flyway:migrate test`) khi đụng `code/backend/**`, `code/image-worker/**` hoặc workflow; gate `test` luôn báo kết quả để đáp ứng branch rule `test` (PR chỉ sửa frontend/docs qua trong ~10s).
-  - `push` vào `main` (lọc `code/backend/**` và workflow): bỏ chạy lại `test`, chạy thẳng `publish` GHCR `:main`/`:${github.sha}` → `deploy` Dokploy (cần bật rule bắt buộc check `test` xanh & up-to-date trên `main`).
+  - `push` vào `main` (lọc `code/backend/**` và workflow): bỏ chạy lại `test`, chạy thẳng `publish` GHCR `:main`/`:${github.sha}` → `deploy` Dokploy (cần bật rule bắt buộc check `test` xanh & up-to-date trên `main`); `publish` và `deploy` có `concurrency` riêng (không hủy job đang chạy, push mới hơn thay bản đang chờ). Docker build stage dùng `maven:3.9.15-eclipse-temurin-21`, không chạy `mvnw` nên không tải Maven lúc build.
   - `workflow_dispatch`: mặc định `run_tests: true` trước khi `publish` → `deploy`. PR/`dev` không deploy; job `deploy` timeout 3 phút, thiếu secret hoặc HTTP ngoài 2xx sẽ FAIL.
 - User cho phép riêng sửa/commit workflow trực tiếp `main` (05/11).
 - GitHub repository → Settings → Secrets and variables → Actions: thêm secrets

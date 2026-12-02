@@ -129,6 +129,8 @@ export class BookUploadQueue {
         storedAlt: m.alt ?? '',
         storedSource: m.sourceRef ?? '',
         provider: m.provider,
+        sourceStatus: m.sourceStatus ?? undefined,
+        sourceFile: m.sourceFileId ?? undefined,
       })) ?? [],
     );
     if (book) void this.restoreLocal();

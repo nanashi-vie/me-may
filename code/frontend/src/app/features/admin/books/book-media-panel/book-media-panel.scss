@@ -2,6 +2,11 @@
 .media-upload {margin-bottom:1rem;}
 .photo-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;}
 .photo-slot {border:1px solid var(--line);padding:1rem;min-width:0;}
+.photo-slot.unverified-source {border-color:#fca5a5;background:#fff5f5;}
+.source-badge {margin:.4rem 0;padding:.3rem .55rem;border-radius:6px;font-size:.8rem;font-weight:600;overflow-wrap:anywhere;}
+.source-badge.verified {background:#ecfdf3;color:#067647;border:1px solid #abefc6;}
+.source-badge.verified a {color:inherit;font-weight:500;}
+.source-badge.unverified {background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;}
 h3 {margin:0 0 .7rem;font-size:1rem;}
 .photo-slot img {width:100%;height:220px;object-fit:contain;background:#f7f5f0;display:block;}
 small {display:block;overflow-wrap:anywhere;color:var(--muted);}

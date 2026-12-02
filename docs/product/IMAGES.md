@@ -236,7 +236,9 @@ Nút gắn riêng xuất hiện ngày 09/11/2026, commit `dceef69`, khi tích h�
 Cloudinary upload trên sách đã lưu trả BookDetail đã gắn ngay; LOCAL tách
 prepare/commit để ảnh mới chưa READY không thay ảnh cũ. Hai giai đoạn kỹ thuật
 không bắt buộc owner bấm từng ảnh; UI được gộp thành một nút ngày11/11 (`f868c85`).
-Sách mới vẫn gắn ảnh qua lần lưu sách, không cần nút commit riêng.
+Sách mới vẫn gắn ảnh qua lần lưu sách, không cần nút commit riêng. Ngoài chọn
+file và kéo thả, bảng ảnh sách hỗ trợ dán trực tiếp một hoặc nhiều ảnh từ
+clipboard (`Ctrl+V` / `⌘V`) và giữ dán chữ bình thường trong ô nhập liệu.
 
 ## 10. Xác minh nguồn và chống ghi đè
 
@@ -250,8 +252,10 @@ Hotfix được owner duyệt12/11: thiếu nguồn LOCAL không chặn create+p
 update+publish, publish riêng, gắn/thay ảnh hoặc sửa sách đang công khai.
 Vẫn kiểm READY/admission, đủ bìa/lưng, dữ liệu bắt buộc, OWNER và version.
 Danh sách admin trả `unverifiedSourceRoles` cho ảnh LOCAL ACTIVE chưa VERIFIED
-đúng input hash/generation; cả dòng nền đỏ nhạt và nêu vai trò chưa xác minh.
-Nguồn mất/đổi/lỗi quyền hoặc hash lệch cũng tiếp tục cảnh báo; khi nguồn hợp
+đúng input hash/generation; cả dòng nền đỏ nhạt rõ (`#fee2e2`, hover `#fecaca`,
+vạch nhấn trái `#dc2626`) và nêu vai trò chưa xác minh. Chi tiết sách admin trả
+thêm `sourceStatus` và `sourceFileId` riêng tư để thẻ ảnh hiện nhãn đã/chưa
+xác minh kèm link Drive; không lộ hai trường này ra API/preview public. Nguồn mất/đổi/lỗi quyền hoặc hash lệch cũng tiếp tục cảnh báo; khi nguồn hợp
 lệ hoặc ảnh không còn ACTIVE thì cảnh báo tương ứng tự hết ở lần tải danh sách.
 Cloudinary legacy không bị gắn cảnh báo thiếu nguồn LOCAL. Không đổi trạng thái
 nguồn thành VERIFIED để cho xuất bản; migration/rebuild giữ kiểm nguồn riêng.

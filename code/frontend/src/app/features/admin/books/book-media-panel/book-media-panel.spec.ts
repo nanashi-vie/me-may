@@ -187,3 +187,144 @@ describe('photo panel accessible order and readonly mode',()=>{
   expect(root.querySelectorAll('.photo-slot label.replace-action')).toHaveLength(2);
  });
 });
+
+describe('BookMediaPanel clipboard paste and Drive source status', () => {
+ function setupWithMedia(media: ReturnType<typeof testBook>['media'] = []) {
+  TestBed.configureTestingModule({
+   providers: [provideHttpClient(), BookUploadQueue, { provide: BookApi, useValue: { cancelSession: () => of(null) } }],
+  });
+  const q = TestBed.inject(BookUploadQueue);
+  q.configure({ ...testBook(), media });
+  const f = TestBed.createComponent(BookMediaPanel);
+  f.detectChanges();
+  return { q, f, panel: f.componentInstance, root: f.nativeElement as HTMLElement };
+ }
+
+ function dispatchPaste(target: EventTarget, init: { items?: { kind: string; type: string; file?: File }[]; files?: File[]; text?: string }) {
+  const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+  const clipboardData = {
+   items: (init.items ?? []).map((item) => ({
+    kind: item.kind,
+    type: item.type,
+    getAsFile: () => item.file ?? null,
+   })),
+   files: init.files ?? [],
+   getData: (type: string) => (type === 'text/plain' ? (init.text ?? '') : ''),
+  };
+  Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+  Object.defineProperty(event, 'target', { value: target });
+  window.dispatchEvent(event);
+  return event;
+ }
+
+ it('adds one or multiple pasted images and advertises Ctrl+V in the upload prompt', () => {
+  const { q, root } = setupWithMedia();
+  expect(root.querySelector('.prompt')?.textContent).toContain('Ctrl+V');
+  const addSpy = vi.spyOn(q, 'add').mockImplementation(() => {});
+
+  const unnamed = new File(['img1'], '', { type: 'image/png' });
+  const single = dispatchPaste(root, { items: [{ kind: 'file', type: 'image/png', file: unnamed }] });
+  expect(single.defaultPrevented).toBe(true);
+  expect(addSpy).toHaveBeenCalledTimes(1);
+  expect(addSpy.mock.calls[0][0][0].name).toBe('anh-dan-1.png');
+
+  const f1 = new File(['a'], 'cover.jpg', { type: 'image/jpeg' });
+  const f2 = new File(['b'], '', { type: 'image/webp' });
+  const multi = dispatchPaste(root, { files: [f1, f2] });
+  expect(multi.defaultPrevented).toBe(true);
+  expect(addSpy).toHaveBeenCalledTimes(2);
+  expect(addSpy.mock.calls[1][0].map((file: File) => file.name)).toEqual(['cover.jpg', 'anh-dan-2.webp']);
+ });
+
+ it('does not hijack text paste inside inputs or paste when readonly, disabled, or viewing a photo', () => {
+  const { f, panel, q, root } = setupWithMedia();
+  const addSpy = vi.spyOn(q, 'add').mockImplementation(() => {});
+  const textArea = root.querySelector('.drive-panel textarea') as HTMLTextAreaElement;
+  const img = new File(['img'], 'sheet.png', { type: 'image/png' });
+
+  const sheetText = dispatchPaste(textArea, {
+   text: 'https://drive.google.com/file/d/abc/view',
+   items: [{ kind: 'file', type: 'image/png', file: img }],
+  });
+  expect(sheetText.defaultPrevented).toBe(false);
+  expect(addSpy).not.toHaveBeenCalled();
+
+  const pureText = dispatchPaste(root, { text: 'plain text' });
+  expect(pureText.defaultPrevented).toBe(false);
+  expect(addSpy).not.toHaveBeenCalled();
+
+  f.componentRef.setInput('readonly', true);
+  f.detectChanges();
+  expect(dispatchPaste(root, { files: [img] }).defaultPrevented).toBe(false);
+  f.componentRef.setInput('readonly', false);
+  f.componentRef.setInput('disabled', true);
+  f.detectChanges();
+  expect(dispatchPaste(root, { files: [img] }).defaultPrevented).toBe(false);
+  f.componentRef.setInput('disabled', false);
+  panel.selectedPhoto.set({ src: '/photo.jpg', alt: 'Ảnh' });
+  f.detectChanges();
+  expect(dispatchPaste(root, { files: [img] }).defaultPrevented).toBe(false);
+  expect(addSpy).not.toHaveBeenCalled();
+ });
+
+ it('shows verified badge + Drive link and unverified/changed source highlights per photo', () => {
+  const { root } = setupWithMedia([
+   {
+    id: 'm1',
+    role: 'FRONT',
+    provider: 'LOCAL',
+    sourceStatus: 'VERIFIED',
+    sourceFileId: 'drive-file-123',
+    alt: null,
+    sourceRef: null,
+    contentPath: '/m1',
+   },
+   {
+    id: 'm2',
+    role: 'BACK',
+    provider: 'LOCAL',
+    sourceStatus: 'UNVERIFIED',
+    sourceFileId: null,
+    alt: null,
+    sourceRef: null,
+    contentPath: '/m2',
+   },
+   {
+    id: 'm3',
+    role: 'SPINE',
+    provider: 'LOCAL',
+    sourceStatus: 'SOURCE_CHANGED',
+    sourceFileId: 'drive-file-999',
+    alt: null,
+    sourceRef: null,
+    contentPath: '/m3',
+   },
+   {
+    id: 'm4',
+    role: 'INSIDE_1',
+    provider: 'CLOUDINARY',
+    sourceStatus: null,
+    sourceFileId: null,
+    alt: null,
+    sourceRef: null,
+    contentPath: '/m4',
+   },
+  ]);
+
+  const slots = Array.from(root.querySelectorAll('.photo-slot'));
+  expect(slots[0].classList.contains('unverified-source')).toBe(false);
+  expect(slots[0].querySelector('.source-badge.verified')?.textContent).toContain('Đã xác minh nguồn');
+  const link = slots[0].querySelector<HTMLAnchorElement>('.source-badge.verified a');
+  expect(link?.getAttribute('href')).toBe('https://drive.google.com/file/d/drive-file-123/view');
+  expect(link?.textContent?.trim()).toBe('drive-file-123');
+
+  expect(slots[1].classList.contains('unverified-source')).toBe(true);
+  expect(slots[1].querySelector('.source-badge.unverified')?.textContent).toContain('Chưa xác minh nguồn Drive');
+
+  expect(slots[2].classList.contains('unverified-source')).toBe(true);
+  expect(slots[2].querySelector('.source-badge.unverified')?.textContent).toContain('Nguồn Drive đã thay đổi');
+
+  expect(slots[3].classList.contains('unverified-source')).toBe(false);
+  expect(slots[3].querySelector('.source-badge')).toBeNull();
+ });
+});

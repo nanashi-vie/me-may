@@ -5939,3 +5939,26 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Việc nhỏ còn lại (follow-up)**: (1) STAFF gửi ngày sai nhận 400 trước 403; (2) test chưa khẳng định giá trị ngày, quantity>1, trọng lượng trống; (3) OrderController dùng tên đầy đủ inline; (4) ô ngày trống hiện thông báo khoảng ngày đảo ngược; (5) lỗi tải xuất hiện sau khi nhấn Esc lúc đang tải bị mất; (6) nút không có dấu hiệu bận (aria-busy) sau Esc; (7) thành công vẫn trả focus về nút dù người dùng đã chuyển chỗ khác.
 - **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend trước frontend (không migration).
 - **Git**: branch `claude/order-sales-export`, commit b1b46ff, 92dbafe, e5b8a37 + commit docs; chưa push, chưa merge.
+
+### 2026-12-02 — BOOK-PASTE-AND-SOURCE-UI-01 — Dán ảnh thêm/sửa sách, hiển thị trạng thái nguồn Drive và tô đỏ rõ dòng chưa xác minh
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  - Hỗ trợ copy/paste ảnh (`Ctrl+V` / `⌘V`) ở phần thêm sách mới (dùng chung cho cả Chỉnh sửa sách qua `BookMediaPanel`): dán 1 hoặc nhiều ảnh vào hàng đợi tối đa 8 ảnh, không cản dán chữ ở ô `input`/`textarea`/editable, bỏ qua khi `readonly`/`writeLocked`/mở popup xem ảnh.
+  - Sửa hai điểm về nguồn Drive: (1) khi mở sách đã lưu có ảnh LOCAL (như `MM-000737`), thẻ ảnh không hiện trạng thái `VERIFIED`/File ID dù DB đã xác minh vì `MediaView` chưa trả về từ `image_source_binding`; (2) nền dòng `tr.source-warning` trên `/admin/sach` (`#fff0f0`) quá nhạt nên dễ nhìn như không tô.
+- **Thay đổi (không migration DB; deploy backend trước frontend)**:
+  - Backend: `BookDtos.java` (mở rộng `MediaView` thêm `sourceStatus`, `sourceFileId`, giữ constructor 5 & 6 tham số; không đổi `PreviewMedia`/public DTO), `BookMapper.java` (nếu sách có ảnh LOCAL `ACTIVE`, truy vấn `image_source_binding` + `image_generation` tính `VERIFIED` / `SOURCE_CHANGED` / `UNVERIFIED` / trạng thái khác), `BookMediaFeatureContractTest.java` (kiểm tra `sourceStatus` & `sourceFileId` qua `UNVERIFIED` → `VERIFIED` → lệch hash `SOURCE_CHANGED` → cập nhật status, và không lộ ra public).
+  - Frontend: `book.models.ts` + `book-upload-queue.ts` (nhận `sourceStatus` & `sourceFile`), `book-media-panel.ts|html|scss` (bắt `window:paste` thêm 1/nhiều ảnh chuẩn hóa tên file `anh-dan-*`, cập nhật prompt gợi ý `Ctrl+V / ⌘V`, hiện `.source-badge.verified` kèm link Drive hoặc `.source-badge.unverified` + viền/nền `.photo-slot.unverified-source`), `book-list.scss` (tăng tương phản `tr.source-warning`: nền `#fee2e2`, hover `#fecaca`, vạch nhấn trái `4px #dc2626`, chữ `#b91c1c`), `book-media-panel.spec.ts` (thêm test dán 1/nhiều ảnh, không chặn dán text, bỏ qua khi khóa/xem ảnh, và badge + link nguồn Drive).
+  - Tài liệu: cập nhật `docs/product/IMAGES.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (02/12/2026)**:
+  - `code/backend`: `./mvnw -B -ntp flyway:migrate test -Dtest="BookMediaFeatureContractTest,Book*Test,Source*Test"` trên container PostgreSQL 17 tạm (`127.0.0.1:55432/me_may_test`, đã dọn container) → **171 tests run, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS**.
+  - `code/frontend`: `npm --prefix code/frontend test -- --watch=false` → **85/85 files, 732/732 tests đạt** (`12.50s`); `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
+### 2026-12-02 — CI-PUBLISH-MAVEN-FETCH-01 — Bỏ tải Maven trong Docker build và chống deploy chồng
+
+- **Phạm vi**: job `publish` trên `main` lỗi `wget: Failed to fetch .../apache-maven-3.9.15-bin.tar.gz` ở bước `./mvnw dependency:go-offline`. URL vẫn trả HTTP 200 khi kiểm tra lại, nên đây là lỗi mạng tạm thời giữa runner và Maven Central (thất bại sau 0.154 s, `mvnw` chạy `wget` im lặng và không thử lại). User duyệt sửa mục 1 (bỏ tải Maven) và mục 3 (concurrency).
+- **Thay đổi**: `code/backend/Dockerfile` đổi stage build sang `maven:3.9.15-eclipse-temurin-21` (Maven có sẵn, khớp `distributionUrl` của wrapper), chạy `mvn`, bỏ `COPY .mvn`/`mvnw`; stage runtime giữ nguyên. Không dùng `RUN --mount=type=cache` vì cache mount không được giữ giữa các runner GitHub và sẽ hỏng với builder cũ. `.github/workflows/publish-backend.yml`: thêm `concurrency` `publish-backend-main` và `deploy-backend-main` (`cancel-in-progress: false`). Runbook DEPLOYMENT ghi lại hai điểm này.
+- **Kiểm tra**: `docker build` local (arm64, `code/backend`) đạt; image chứa `/app/app.jar` thuộc user `10001`, chạy với `uid=10001(memay)`; đã xóa image thử. YAML workflow parse đạt. Chưa chạy: build `linux/amd64` trên GitHub Actions và deploy thật (cần merge `main`).
+- **Còn mở (chưa làm)**: push `main` không chạy test nếu merge local rồi push thẳng; `dev` và frontend chưa có CI; `deploy` chưa đợi health.
+- **Git**: commit riêng trên `dev` (chỉ phần CI và log liên quan), đã push `dev`; chưa merge `main`.

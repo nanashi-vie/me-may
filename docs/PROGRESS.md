@@ -1,8 +1,12 @@
 # Tiến độ và bàn giao
 
-Cập nhật 01/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 02/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
+
+- `CI-PUBLISH-MAVEN-FETCH-01` (02/12, đã push `dev`): Docker build backend dùng `maven:3.9.15-eclipse-temurin-21` thay vì `mvnw` (lỗi `publish` do tải Maven chập chờn); `publish`/`deploy` có `concurrency`. `docker build` local đạt; chờ xác nhận trên GitHub Actions khi merge `main`. [Triển khai](runbooks/DEPLOYMENT.md#github-actions--dokploy)
+
+- `BOOK-PASTE-AND-SOURCE-UI-01` (02/12, đã push `dev`): bổ sung dán ảnh từ clipboard (`Ctrl+V` / `⌘V`, 1 hoặc nhiều ảnh, không chặn dán chữ trong ô input/textarea, bỏ qua khi readonly/khóa/mở ảnh lớn) ở `BookMediaPanel` (Thêm & Chỉnh sửa sách); mở rộng `BookDtos.MediaView` & `BookMapper` (chỉ admin, không lộ ra public/`PreviewMedia`) trả thêm `sourceStatus` & `sourceFileId` cho ảnh LOCAL để thẻ ảnh hiện nhãn xanh `"Đã xác minh nguồn"` kèm link Google Drive hoặc nhãn/viền đỏ `"Chưa xác minh nguồn Drive"` (`SOURCE_CHANGED`, v.v.); và nâng nền cảnh báo `tr.source-warning` trên `/admin/sach` lên `#fee2e2` (hover `#fecaca`, vạch trái `#dc2626`, chữ `#b91c1c`). Không migration DB; deploy **backend trước frontend**. Đã kiểm backend `BookMediaFeatureContractTest,Book*Test,Source*Test` trên PostgreSQL 17 tạm (`171/171` đạt), frontend `npm test -- --watch=false` (`85/85 files, 732/732 tests`) và `npm run build` sạch (0 lỗi, 0 cảnh báo); chưa kiểm trình duyệt live. [Quản lý ảnh & nguồn Drive](product/IMAGES.md#10-xác-minh-nguồn-và-chống-ghi-đè)
 
 - `ORDER-SALES-EXPORT-01` (01/12, xong trên branch `claude/order-sales-export`, chưa merge `dev`, chưa push, chưa deploy): OWNER bấm "Xuất Excel" ở danh sách đơn, chọn Từ/Đến ngày (tối đa 366 ngày) để tải `.xlsx` sách đã bán theo ngày bán (`GET /api/v1/admin/orders/sales-export`), không migration. Backend 533 test đạt (3 skip), frontend 727/727, build 0 cảnh báo, 3000 dòng xuất ~0,3 s, browser QA local đạt. Việc sau: owner duyệt, merge `dev`, deploy backend trước frontend. [Contract](product/ORDER_ITEMS.md) · [bằng chứng](verification/ORDER_VERIFICATION.md#xuất-excel-sách-đã-bán--01122026)
 
