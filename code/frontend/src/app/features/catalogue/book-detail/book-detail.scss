@@ -87,3 +87,7 @@ dd { margin: 0; }
 .media-placeholder, .thumb-placeholder { display: grid; place-items: center; color: var(--muted); }
 .media-placeholder { width: 100%; aspect-ratio: 3 / 4; background: var(--surface-soft); border-radius: 6px; }
 .thumb-placeholder { width: 100%; aspect-ratio: 3 / 4; }
+
+/* Chống lấy ảnh: tắt menu nhấn giữ (iOS) và chọn ảnh; lớp phủ trong suốt trên khung ảnh chính. */
+[data-protect-image] img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.main-media-stage::after { content: ''; position: absolute; inset: 0; }

@@ -4,7 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { BookDetail } from './book-detail';
-import { PublicApi } from '../public-api';
+import { PUBLIC_SITE_ORIGIN, PublicApi } from '../public-api';
 import { PublicBook } from '../public.models';
 import { PageMetadata } from '../../../core/page-metadata';
 import { TransferState, makeStateKey } from '@angular/core';
@@ -679,5 +679,78 @@ describe('Detail refresh and public origin', () => {
     h.detectChanges();
     expect(c.lightboxOpen()).toBe(false);
     expect(dialog.close).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Content protection', () => {
+  const setup = async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'sach/:slug', component: BookDetail }]),
+      { provide: PublicApi, useValue: {
+        detail: () => of({ ...a, description: 'Cuốn sách kể về động vật', media: [{ role: 'FRONT', contentPath: '/cover.jpg', alt: 'Bìa sách' }] }),
+        contact: () => of({ hotlineUrl: null, groupUrl: null }),
+      } },
+    ] });
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach/mm-000001', BookDetail);
+    return h.routeNativeElement!;
+  };
+  const select = (from: Node, to: Node) => {
+    const range = document.createRange();
+    range.setStart(from, 0);
+    range.setEnd(to, to.childNodes.length);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  };
+  const copy = (target: Element) => {
+    const store: Record<string, string> = {};
+    const ev = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'clipboardData', { value: { setData: (t: string, v: string) => { store[t] = v; }, getData: (t: string) => store[t] ?? '' } });
+    target.dispatchEvent(ev);
+    return { ev, text: store['text/plain'] ?? '' };
+  };
+
+  it('đổi clipboard khi vùng chọn chạm mô tả, kể cả kéo từ tên sách', async () => {
+    const el = await setup();
+    const h1 = el.querySelector('h1')!;
+    const desc = el.querySelector('.description')!;
+    select(h1, desc);
+    const { ev, text } = copy(desc);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(text.split('\n')[1]).toBe('Mô tả thuộc Mẹ Mây Books — xem tại ' + TestBed.inject(PUBLIC_SITE_ORIGIN) + '/sach/mm-000001');
+    expect(text).not.toContain('động vật');
+  });
+
+  it('không đổi khi chỉ chọn tên sách', async () => {
+    const el = await setup();
+    const h1 = el.querySelector('h1')!;
+    select(h1, h1);
+    expect(copy(h1).ev.defaultPrevented).toBe(false);
+  });
+
+  it('chặn contextmenu và dragstart trên ảnh, không chặn ngoài ảnh', async () => {
+    const el = await setup();
+    const img = el.querySelector('.main-media-stage img')!;
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    img.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    const drag = new Event('dragstart', { bubbles: true, cancelable: true });
+    img.dispatchEvent(drag);
+    expect(drag.defaultPrevented).toBe(true);
+    expect(img.getAttribute('draggable')).toBe('false');
+    const outside = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    el.querySelector('.description')!.dispatchEvent(outside);
+    expect(outside.defaultPrevented).toBe(false);
+  });
+
+  it('chặn F12 trên document nhưng không chặn Ctrl+C', async () => {
+    await setup();
+    const f12 = new KeyboardEvent('keydown', { key: 'F12', code: 'F12', bubbles: true, cancelable: true });
+    document.dispatchEvent(f12);
+    expect(f12.defaultPrevented).toBe(true);
+    const ctrlC = new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', ctrlKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(ctrlC);
+    expect(ctrlC.defaultPrevented).toBe(false);
   });
 });
