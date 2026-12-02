@@ -57,8 +57,8 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 - READY trước lần gửi đầu được reopen có lý do: KEEP về KEEPING giữ hạn cũ;
   IMMEDIATE về DRAFT và hoàn tồn; KEEP chưa từng bắt đầu giữ cũng về DRAFT/nhả tồn.
   Chỉ keep đã có start/until mới về KEEPING; lần keep đầu vẫn kiểm cọc/khởi tạo hạn.
-- **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối
-  HANDED_OVER, không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
+- **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối là lần
+  HANDED_OVER duy nhất còn hiệu lực (đơn gửi lại cũ không mở), không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
   Hoàn tất lại bắt mã mới. Lần giao ABORTED không tính là "đã gửi": đơn hủy thường/chốt lại được.
 - COMPLETED khóa item/giá.
   Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.

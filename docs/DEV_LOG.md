@@ -5962,3 +5962,19 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `docker build` local (arm64, `code/backend`) đạt; image chứa `/app/app.jar` thuộc user `10001`, chạy với `uid=10001(memay)`; đã xóa image thử. YAML workflow parse đạt. Chưa chạy: build `linux/amd64` trên GitHub Actions và deploy thật (cần merge `main`).
 - **Còn mở (chưa làm)**: push `main` không chạy test nếu merge local rồi push thẳng; `dev` và frontend chưa có CI; `deploy` chưa đợi health.
 - **Git**: commit riêng trên `dev` (chỉ phần CI và log liên quan), đã push `dev`; chưa merge `main`.
+
+### 2026-12-02 — ORDER-REOPEN-COMPLETED-01 — Mở lại đơn Hoàn tất khi kiện còn ở tiệm
+
+- **Yêu cầu (brainstorm với owner)**: đơn đã Hoàn tất (tiệm bấm sau khi tạo vận đơn J&T, kiện còn ở tiệm) nhưng khách đặt thêm, muốn đi chung một kiện. Owner chốt: mở rộng "Mở lại đơn" sẵn có; tiệm **hủy vận đơn J&T cũ, tạo mã mới**. Agent đề xuất và ghi trong contract: không áp cho `PICKUP`/đơn đã Hoàn đơn; tiền đã nhận giữ nguyên.
+- **Thay đổi (không migration, V34 đã có `ABORTED`)**:
+  - Backend: `OrderKeepService.reopen` nhận `COMPLETED` (lần giao cuối `HANDED_OVER`, không PICKUP): reservation `CONSUMED→ACTIVE`, shipment `HANDED_OVER→ABORTED` (giữ mã/ngày cũ), xóa `tracking_code/completed_at/completed_by`, rồi dùng hai nhánh reopen cũ. `everShipped` và `latestHanded` bỏ qua `ABORTED`. Test mới `OrderReopenCompletedTest` (5 case).
+  - Frontend: `liveHandover` trong `order-detail-view.ts` (menu, timeline, `keepHandedOver`); menu ⋮ có "Mở lại đơn đã chốt" cho đơn Hoàn tất; popup nhắc "Chỉ mở lại khi kiện còn ở tiệm và đã hủy vận đơn J&T."
+  - Tài liệu: `ORDERS.md` §3/bảng tồn/API, `ORDER_VERIFICATION.md`, `ROLLOUT_CHECKS.md`, `PROGRESS.md`. Spec/plan tạm ở `docs/specs/` xóa sau khi gộp.
+- **Kiểm tra (02/12/2026)**:
+  - `code/backend` trên PostgreSQL 17 tạm `127.0.0.1:55432` (DB test local `me_may_test` lệch checksum V21 nên không dùng): `OrderReopenCompletedTest` RED 5 lỗi `transition_conflict` → GREEN 5/5; `Order*Test,JntFeesTest` 167/167; sau review 6/6 và 168/168.
+  - `code/frontend`: `npm test -- --watch=false` 85/85 files, 735/735 (sau review 736/736); `npm run build` 0 lỗi 0 cảnh báo.
+  - Browser local (:18080 + :4212, OWNER local) trên đơn thử `DH-000016` của `me_may_dev`: mở lại → Nháp, mã trống, timeline đúng; API chốt lại: mã cũ 400 `trackingCode`, mã mới Hoàn tất.
+  - Chưa chạy: kiểm trên môi trường deploy.
+- **Review cuối (subagent độc lập)**: Important — đơn gửi lại cũ `[FAILED, HANDED_OVER]` mở lại được nhưng kẹt Nháp (không chốt/hủy được) vì `everShipped` vẫn tính FAILED → chặn ở BE `reopenableCompleted` và FE `menuActions`, test RED→GREEN. Minor để sau: mã ABORTED vẫn chặn trùng với đơn khác; keep mở lại có thể đã quá hạn và không gia hạn được (đúng spec giữ hạn cũ); chưa có test keep đi tiếp chốt lại/ship lần hai.
+- **Ghi chú**: Flyway plugin đọc `NEON_JDBC_URL_UNPOOLED/NEON_DB_USER/NEON_DB_PASSWORD`; khi chạy test local cần trỏ các biến này vào DB test tạm. `me_may_dev` còn đơn thử `DH-000016`.
+- **Git**: branch `claude/reopen-completed-order` (3 commit tính năng/tài liệu + commit bàn giao), merge vào `dev` sau review cuối.
