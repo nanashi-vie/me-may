@@ -50,6 +50,7 @@ import {
   currentShipment,
   dueAmount,
   hasSavedBill,
+  keepDeposit,
   liveHandover,
   menuActions,
   paymentBadge,
@@ -169,6 +170,7 @@ export class OrderDetailPage {
   });
   readonly panel = signal<Panel>('');
   readonly money = vnd;
+  readonly keepDeposit = keepDeposit;
   readonly statusLabel = statusLabel;
   readonly keepEnd = keepEnd;
   readonly backQuery = { ...this.route.snapshot.queryParams };

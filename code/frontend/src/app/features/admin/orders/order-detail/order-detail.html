@@ -277,13 +277,15 @@
               }
               @if (action === 'keep') {
                 <p>
-                  Cọc yêu cầu {{ money(d.requiredDepositVnd) }}; đã nhận
+                  Cọc yêu cầu {{ money(keepDeposit(d)) }}; đã nhận
                   {{ money(d.totals.paidAmount) }}. Keep 14 ngày và trừ tồn ngay.
                 </p>
-                <label class="check"
-                  ><input type="checkbox" name="allow" [(ngModel)]="allowInsufficientDeposit" />Cho
-                  keep khi chưa đủ cọc (phải có lý do)</label
-                >
+                @if (d.totals.paidAmount < keepDeposit(d)) {
+                  <label class="check"
+                    ><input type="checkbox" name="allow" [(ngModel)]="allowInsufficientDeposit" />Cho
+                    keep khi chưa đủ cọc (phải có lý do)</label
+                  >
+                }
               }
               @if (action === 'extend-keep') {
                 <label
