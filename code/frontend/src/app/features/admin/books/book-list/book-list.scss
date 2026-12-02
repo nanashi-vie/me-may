@@ -210,8 +210,10 @@ small {
 .cover-placeholder{width:42px;height:58px;flex-shrink:0;display:flex;align-items:center;text-align:center;font-size:.65rem;background:var(--paper,#f5f3ef);color:var(--muted);}
 tr.saved-book > td { background: #fff3d8; }
 
-tr.source-warning > td { background: #fff0f0; }
-.source-warning-reason { color: #9a2633; margin-top: 0.35rem; }
+tr.source-warning > td { background: #fee2e2; }
+tr.source-warning:hover > td { background: #fecaca; }
+tr.source-warning > td:first-child { box-shadow: inset 4px 0 0 #dc2626; }
+.source-warning-reason { color: #b91c1c; font-weight: 600; margin-top: 0.35rem; }
 
 .unified-filter { flex: 0 0 150px; margin-left: auto; }
 .filter-panel.dropdown-popover {

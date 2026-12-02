@@ -37,11 +37,22 @@ public class BookMapper {
                 var cols = jdbc.queryForList(
                                 "select collection_id::text from listing_collection where listing_id=? order by collection_id",
                                 String.class, l.id);
-                var images = media.findByBookCopyIdAndState(b.id, MediaDtos.MediaState.ACTIVE).stream()
+                var mediaRows = media.findByBookCopyIdAndState(b.id, MediaDtos.MediaState.ACTIVE);
+                Map<UUID, MediaSourceInfo> sources = mediaRows.stream().anyMatch(m -> "LOCAL".equals(m.provider))
+                                ? loadLocalSources(b.id)
+                                : Map.of();
+                var images = mediaRows.stream()
                                 .sorted(Comparator.comparing(x -> x.role.ordinal()))
-                                .map(m -> new MediaView(m.id.toString(), m.role,
-                                                m.alt, m.sourceRef,
-                                                "/api/v1/admin/books/" + b.id + "/media/" + m.role + "/content", m.provider == null ? "CLOUDINARY" : m.provider))
+                                .map(m -> {
+                                        String provider = m.provider == null ? "CLOUDINARY" : m.provider;
+                                        MediaSourceInfo source = "LOCAL".equals(provider) ? sources.get(m.id) : null;
+                                        return new MediaView(m.id.toString(), m.role,
+                                                        m.alt, m.sourceRef,
+                                                        "/api/v1/admin/books/" + b.id + "/media/" + m.role + "/content",
+                                                        provider,
+                                                        source != null ? source.status() : null,
+                                                        source != null ? source.fileId() : null);
+                                })
                                 .toList();
                 var stock = variants.read(b.id);
                 return new BookDetail(b.id.toString(), b.bookCode, l.slug, b.version, b.title, b.isbn, b.publisher,
@@ -68,5 +79,30 @@ public class BookMapper {
                                 d.description(), d.categoryCode(), d.ageGroups(),
                                 d.readingLevel(), d.readingVideoUrl(), d.collectionIds(),
                                 d.variants().stream().map(v -> new VariantWrite(v.id(), v.name(), v.stock())).toList());
+        }
+
+        private record MediaSourceInfo(String status, String fileId) {}
+
+        private Map<UUID, MediaSourceInfo> loadLocalSources(long bookCopyId) {
+                var result = new HashMap<UUID, MediaSourceInfo>();
+                jdbc.query("""
+                                SELECT m.id, sb.status, sb.file_id, sb.sha256 AS binding_sha, g.input_sha256 AS gen_sha
+                                FROM book_media m
+                                LEFT JOIN image_generation g ON g.id = m.serving_generation
+                                LEFT JOIN image_source_binding sb ON sb.media_id = m.id
+                                WHERE m.book_copy_id = ? AND m.state = 'ACTIVE' AND m.provider = 'LOCAL'
+                                """, rs -> {
+                        String raw = rs.getString("status");
+                        String genSha = rs.getString("gen_sha");
+                        String bindingSha = rs.getString("binding_sha");
+                        String effective = raw == null
+                                        ? "UNVERIFIED"
+                                        : ("VERIFIED".equals(raw) && (genSha == null || !genSha.equals(bindingSha))
+                                                        ? "SOURCE_CHANGED"
+                                                        : raw);
+                        result.put(rs.getObject("id", UUID.class),
+                                        new MediaSourceInfo(effective, rs.getString("file_id")));
+                }, bookCopyId);
+                return result;
         }
 }

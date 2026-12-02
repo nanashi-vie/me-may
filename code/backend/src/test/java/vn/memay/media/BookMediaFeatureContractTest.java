@@ -78,22 +78,40 @@ class BookMediaFeatureContractTest extends MediaTestSupport {
             assertThat(published.statusCode()).isEqualTo(200);
             var warning = tree(a.send("GET", "/api/v1/admin/books", null, false)).path("items").get(0);
             assertThat(warning.path("unverifiedSourceRoles").toString()).isEqualTo("[\"FRONT\"]");
+            var beforeVerify = tree(a.send("GET", path, null, false)).path("media");
+            assertThat(beforeVerify.get(0).path("provider").asString()).isEqualTo("LOCAL");
+            assertThat(beforeVerify.get(0).path("sourceStatus").asString()).isEqualTo("UNVERIFIED");
+            assertThat(beforeVerify.get(0).path("sourceFileId").isNull()).isTrue();
+            assertThat(beforeVerify.get(1).path("provider").asString()).isEqualTo("CLOUDINARY");
+            assertThat(beforeVerify.get(1).path("sourceStatus").isNull()).isTrue();
+            assertThat(beforeVerify.get(1).path("sourceFileId").isNull()).isTrue();
             jdbc.update("""
                     INSERT INTO image_source_binding(media_id,file_id,sha256,source_bytes,mime,status,verified_at)
                     VALUES(?,'private-drive-id',?,3,'image/jpeg','VERIFIED',now())
                     """, media, hash);
             assertThat(tree(a.send("GET", "/api/v1/admin/books", null, false)).path("items").get(0)
                     .path("unverifiedSourceRoles").size()).isZero();
+            var verifiedDetail = tree(a.send("GET", path, null, false)).path("media");
+            assertThat(verifiedDetail.get(0).path("sourceStatus").asString()).isEqualTo("VERIFIED");
+            assertThat(verifiedDetail.get(0).path("sourceFileId").asString()).isEqualTo("private-drive-id");
             var publishedBook = tree(published);
             String slug = publishedBook.path("slug").asString();
             assertThat(a.send("GET", "/api/v1/books/" + slug, null, false).body())
-                    .doesNotContain("private-drive-id", hash);
+                    .doesNotContain("private-drive-id", hash, "sourceStatus", "sourceFileId");
 
-            jdbc.update("UPDATE image_source_binding SET status='SOURCE_CHANGED' WHERE media_id=?", media);
+            jdbc.update("UPDATE image_source_binding SET sha256=? WHERE media_id=?", "b".repeat(64), media);
+            assertThat(tree(a.send("GET", path, null, false)).path("media").get(0)
+                    .path("sourceStatus").asString()).isEqualTo("SOURCE_CHANGED");
+            assertThat(tree(a.send("GET", "/api/v1/admin/books", null, false)).path("items").get(0)
+                    .path("unverifiedSourceRoles").toString()).isEqualTo("[\"FRONT\"]");
+
+            jdbc.update("UPDATE image_source_binding SET status='SOURCE_CHANGED', sha256=? WHERE media_id=?", hash, media);
             var changed = updateBody(publishedBook);
             changed.put("title", "Allowed edit");
             var edited = a.send("PUT", path, json(changed), true);
             assertThat(edited.statusCode()).isEqualTo(200);
+            assertThat(tree(a.send("GET", path, null, false)).path("media").get(0)
+                    .path("sourceStatus").asString()).isEqualTo("SOURCE_CHANGED");
             assertThat(tree(a.send("GET", "/api/v1/admin/books", null, false)).path("items").get(0)
                     .path("unverifiedSourceRoles").toString()).isEqualTo("[\"FRONT\"]");
             assertThat(a.upload(path + "/media/BACK", tree(edited).path("version").asLong(),

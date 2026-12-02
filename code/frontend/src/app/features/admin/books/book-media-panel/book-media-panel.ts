@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
 import { FileUpload } from '../../../../shared/file-upload/file-upload';
 import { BookUploadQueue, UploadItem } from '../book-upload-queue';
 import { DriveBatch } from '../drive-batch';
@@ -96,6 +96,55 @@ export class BookMediaPanel {
   previewFailed(id:string) {this.failedPreviews.update(values=>({...values,[id]:true}));}
   addFiles(files: File[]) {
     if (!this.writeLocked() && !this.readonly() && files.length) this.photos.add(files);
+  }
+  @HostListener('window:paste', ['$event'])
+  pastePhotos(event: ClipboardEvent) {
+    if (this.readonly() || this.writeLocked() || this.selectedPhoto() !== null) return;
+    const data = event.clipboardData;
+    if (!data) return;
+    if (this.isTextInput(event.target) && (data.getData('text/plain') || '').trim().length > 0) return;
+    const images: File[] = [];
+    for (const item of Array.from(data.items ?? [])) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) images.push(file);
+      }
+    }
+    if (!images.length) {
+      for (const file of Array.from(data.files ?? [])) {
+        if (file.type.startsWith('image/')) images.push(file);
+      }
+    }
+    if (!images.length) return;
+    event.preventDefault();
+    const normalized = images.map((file, index) => {
+      if (file.name) return file;
+      const ext = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/webp' ? 'webp' : 'png';
+      return new File([file], `anh-dan-${index + 1}.${ext}`, { type: file.type });
+    });
+    this.addFiles(normalized);
+  }
+  private isTextInput(target: EventTarget | null): boolean {
+    if (!target || typeof target !== 'object') return false;
+    const el = target as HTMLElement;
+    if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
+    if (el.tagName === 'INPUT') {
+      const type = (el as HTMLInputElement).type?.toLowerCase() ?? 'text';
+      return !['file', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(type);
+    }
+    return false;
+  }
+  sourceStatusLabel(status?: string): string {
+    switch (status) {
+      case 'VERIFIED': return 'Đã xác minh nguồn';
+      case 'SOURCE_CHANGED': return 'Nguồn Drive đã thay đổi';
+      case 'SOURCE_MISSING': return 'Không tìm thấy nguồn Drive';
+      case 'ACCESS_ERROR': return 'Lỗi quyền truy cập nguồn Drive';
+      default: return 'Chưa xác minh nguồn Drive';
+    }
+  }
+  driveFileUrl(fileId?: string): string | null {
+    return fileId ? 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view' : null;
   }
   replace(id: string, event: Event) {
     const input = event.target as HTMLInputElement;

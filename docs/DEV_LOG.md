@@ -5940,6 +5940,21 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Bước tiếp theo**: owner duyệt, merge vào `dev`, deploy backend trước frontend (không migration).
 - **Git**: branch `claude/order-sales-export`, commit b1b46ff, 92dbafe, e5b8a37 + commit docs; chưa push, chưa merge.
 
+### 2026-12-02 — BOOK-PASTE-AND-SOURCE-UI-01 — Dán ảnh thêm/sửa sách, hiển thị trạng thái nguồn Drive và tô đỏ rõ dòng chưa xác minh
+
+- **Yêu cầu & chốt thiết kế (`/grill-me`)**:
+  - Hỗ trợ copy/paste ảnh (`Ctrl+V` / `⌘V`) ở phần thêm sách mới (dùng chung cho cả Chỉnh sửa sách qua `BookMediaPanel`): dán 1 hoặc nhiều ảnh vào hàng đợi tối đa 8 ảnh, không cản dán chữ ở ô `input`/`textarea`/editable, bỏ qua khi `readonly`/`writeLocked`/mở popup xem ảnh.
+  - Sửa hai điểm về nguồn Drive: (1) khi mở sách đã lưu có ảnh LOCAL (như `MM-000737`), thẻ ảnh không hiện trạng thái `VERIFIED`/File ID dù DB đã xác minh vì `MediaView` chưa trả về từ `image_source_binding`; (2) nền dòng `tr.source-warning` trên `/admin/sach` (`#fff0f0`) quá nhạt nên dễ nhìn như không tô.
+- **Thay đổi (không migration DB; deploy backend trước frontend)**:
+  - Backend: `BookDtos.java` (mở rộng `MediaView` thêm `sourceStatus`, `sourceFileId`, giữ constructor 5 & 6 tham số; không đổi `PreviewMedia`/public DTO), `BookMapper.java` (nếu sách có ảnh LOCAL `ACTIVE`, truy vấn `image_source_binding` + `image_generation` tính `VERIFIED` / `SOURCE_CHANGED` / `UNVERIFIED` / trạng thái khác), `BookMediaFeatureContractTest.java` (kiểm tra `sourceStatus` & `sourceFileId` qua `UNVERIFIED` → `VERIFIED` → lệch hash `SOURCE_CHANGED` → cập nhật status, và không lộ ra public).
+  - Frontend: `book.models.ts` + `book-upload-queue.ts` (nhận `sourceStatus` & `sourceFile`), `book-media-panel.ts|html|scss` (bắt `window:paste` thêm 1/nhiều ảnh chuẩn hóa tên file `anh-dan-*`, cập nhật prompt gợi ý `Ctrl+V / ⌘V`, hiện `.source-badge.verified` kèm link Drive hoặc `.source-badge.unverified` + viền/nền `.photo-slot.unverified-source`), `book-list.scss` (tăng tương phản `tr.source-warning`: nền `#fee2e2`, hover `#fecaca`, vạch nhấn trái `4px #dc2626`, chữ `#b91c1c`), `book-media-panel.spec.ts` (thêm test dán 1/nhiều ảnh, không chặn dán text, bỏ qua khi khóa/xem ảnh, và badge + link nguồn Drive).
+  - Tài liệu: cập nhật `docs/product/IMAGES.md`, `docs/PROGRESS.md`.
+- **Kiểm tra (02/12/2026)**:
+  - `code/backend`: `./mvnw -B -ntp flyway:migrate test -Dtest="BookMediaFeatureContractTest,Book*Test,Source*Test"` trên container PostgreSQL 17 tạm (`127.0.0.1:55432/me_may_test`, đã dọn container) → **171 tests run, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS**.
+  - `code/frontend`: `npm --prefix code/frontend test -- --watch=false` → **85/85 files, 732/732 tests đạt** (`12.50s`); `npm --prefix code/frontend run build` → **đạt, 0 lỗi, 0 cảnh báo**.
+  - Chưa chạy: kiểm tra trực quan trình duyệt live.
+- **Trạng thái Git**: đã commit và push lên nhánh `dev`.
+
 ### 2026-12-02 — CI-PUBLISH-MAVEN-FETCH-01 — Bỏ tải Maven trong Docker build và chống deploy chồng
 
 - **Phạm vi**: job `publish` trên `main` lỗi `wget: Failed to fetch .../apache-maven-3.9.15-bin.tar.gz` ở bước `./mvnw dependency:go-offline`. URL vẫn trả HTTP 200 khi kiểm tra lại, nên đây là lỗi mạng tạm thời giữa runner và Maven Central (thất bại sau 0.154 s, `mvnw` chạy `wget` im lặng và không thử lại). User duyệt sửa mục 1 (bỏ tải Maven) và mục 3 (concurrency).

@@ -49,6 +49,8 @@ export interface MediaView {
   sourceRef: string | null;
   contentPath: string;
   provider?: 'LOCAL' | 'CLOUDINARY';
+  sourceStatus?: string | null;
+  sourceFileId?: string | null;
 }
 export interface BookDetail extends BookWrite {
   features?: BookFeature[];
