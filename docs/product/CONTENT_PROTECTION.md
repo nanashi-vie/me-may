@@ -1,6 +1,6 @@
 # Chống lấy ảnh và mô tả trên trang chi tiết sách
 
-Trạng thái: **đã duyệt** · 02/12/2026 · ID `PUBLIC-CONTENT-PROTECT-01`
+Trạng thái: **đã triển khai** (owner duyệt 02/12/2026) · ID `PUBLIC-CONTENT-PROTECT-01`
 
 ## Mục đích
 
@@ -63,14 +63,19 @@ Nội dung clipboard: đã cân nhắc (1) chuỗi ngẫu nhiên, (2) đảo câ
 - Chặn F12, Ctrl+Shift+I/J/C, Cmd+Option+I/J/C, Ctrl+U, Cmd+Option+U.
 - Không chặn phím nào khác; không hiện thông báo.
 
-## Cách làm (gợi ý cho người triển khai)
+## Mã nguồn
 
-- Một directive dùng chung `appContentProtection` trong `shared/`, chỉ gắn
-  listener khi chạy trên trình duyệt (`isPlatformBrowser`), tự gỡ khi rời trang.
-- Phần copy nhận `slug`/origin qua input; hàm tạo chuỗi tách riêng để test.
-- Không thêm dependency.
+- Directive `ContentProtection` và hàm `protectedCopyText` / `isDevtoolsShortcut`:
+  [content-protection.ts](../../code/frontend/src/app/shared/content-protection/content-protection.ts).
+- Gắn vào `BookDetail` qua `hostDirectives`; phần tử được đánh dấu bằng
+  `data-protect-image`, `data-protect-copy` + `data-source-url` trong
+  [book-detail.html](../../code/frontend/src/app/features/catalogue/book-detail/book-detail.html).
+- Nhận vùng chọn bằng `Range.intersectsNode` (không dùng
+  `Selection.containsNode(…, true)` vì jsdom trả sai).
+- Chrome bỏ thuộc tính `-webkit-touch-callout` (chỉ iOS); Android được chặn qua
+  sự kiện `contextmenu` khi nhấn giữ.
 
-## Kiểm tra cần có
+## Kiểm tra
 
 - Unit test: copy trong mô tả → clipboard đúng mẫu (chuỗi rối + dòng nguồn);
   copy ngoài mô tả → không đổi; các phím tắt bị chặn, phím thường không.
@@ -79,3 +84,5 @@ Nội dung clipboard: đã cân nhắc (1) chuỗi ngẫu nhiên, (2) đảo câ
   emulation (nhấn giữ ảnh), lightbox zoom/kéo vẫn chạy; HTML SSR còn mô tả.
 - Kiểm trên iPhone/Android thật trước nghiệm thu (emulation không thay được
   menu nhấn giữ thật).
+
+Bằng chứng: [IMAGE_VERIFICATION](../verification/IMAGE_VERIFICATION.md#chống-lấy-ảnh-và-mô-tả-trang-sách--02122026).
