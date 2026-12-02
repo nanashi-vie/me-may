@@ -81,3 +81,9 @@ revision backend/frontend, image digest, tên môi trường và phiên bản Fl
 
 [Contract đơn](../product/ORDERS.md) · [Runbook triển khai](DEPLOYMENT.md) ·
 [Khôi phục media](IMAGE_OPERATIONS.md).
+
+## Mở lại đơn Hoàn tất (02/12, không migration)
+
+Deploy backend trước frontend. Smoke trên đơn thử: Hoàn tất (J&T) → menu ⋮ có "Mở lại đơn đã chốt" →
+nhập lý do → đơn về Nháp/Đang keep, mã vận đơn trống, tồn đúng (keep giữ nguyên, giao ngay cộng lại).
+Chốt lại, Hoàn tất bằng mã cũ bị chặn, mã mới đạt. Đơn Khách tự lấy và đơn đã Hoàn đơn không có nút.
