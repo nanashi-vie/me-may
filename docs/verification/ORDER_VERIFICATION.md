@@ -339,3 +339,20 @@ Gate và cách chạy theo [PROGRESS](../PROGRESS.md), [DEPLOYMENT](../runbooks/
   ô ngày dd/MM/yy, giá `#,##0;-#,##0;"-"`, có thể loại sách website, không có đơn nháp/đã hủy.
 - Giới hạn: chưa bấm lưu file thật trong trình duyệt (đã phủ bằng unit test); chưa mở bằng Excel desktop
   (chỉ đọc lại bằng Apache POI); chưa kiểm production. Thể loại sách website lấy từ `listing.category_id`.
+
+## Mở lại đơn Hoàn tất — 02/12/2026
+
+Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Không migration.
+
+- `code/backend`, PostgreSQL 17 tạm `127.0.0.1:55432/me_may_test`:
+  `./mvnw -B -ntp flyway:migrate test -Dtest=OrderReopenCompletedTest` → 6/6 đạt (trước khi sửa: lỗi
+  `transition_conflict`, đúng RED); `-Dtest='Order*Test,JntFeesTest'` → 168/168 đạt.
+- `code/frontend`: `npm test -- --watch=false` → 85/85 files, 736/736 tests; `npm run build` 0 lỗi, 0 cảnh báo.
+- Trình duyệt local (backend :18080, `ng serve` :4212, OWNER local): đơn thử giao ngay Hoàn tất →
+  menu có "Mở lại đơn đã chốt", popup hiện "Chỉ mở lại khi kiện còn ở tiệm và đã hủy vận đơn J&T." →
+  về Nháp, mã vận đơn "Chưa có", bước "Đã bàn giao · Hoàn tất" chưa tới, ghi chú REOPEN có lý do.
+  Qua API: thêm sách, chốt lại; ship bằng mã cũ → 400 `trackingCode`; mã mới → Hoàn tất, lịch sử
+  giao `[ABORTED mã cũ, HANDED_OVER mã mới]`.
+- Review độc lập cả nhánh: sửa thêm chặn mở lại đơn gửi lại cũ (lần giao FAILED trước đó) vì sẽ kẹt ở
+  Nháp; test `legacyResentOrderCannotReopen` và FE `offers no reopen for a legacy resent order` RED→GREEN.
+- Chưa chạy: kiểm trên môi trường deploy.

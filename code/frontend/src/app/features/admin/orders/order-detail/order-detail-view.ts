@@ -5,7 +5,9 @@ import { vnd } from '../order-values';
 
 export const isReturned = (d: OrderDetail) => d.status === 'CANCELLED' && d.returns.length > 0;
 
-const everShipped = (d: OrderDetail) => d.shipments.some((s) => s.handedOverAt);
+/** A hand-over that still counts: one undone by reopening a completed order is ABORTED. */
+export const liveHandover = (s: Shipment) => !!s.handedOverAt && s.state !== 'ABORTED';
+const everShipped = (d: OrderDetail) => d.shipments.some(liveHandover);
 const editable = (d: OrderDetail) => d.status === 'DRAFT' || d.status === 'KEEPING';
 
 /** The bill in force: the newest one not aborted, and only once the order left draft/keep. */
@@ -40,7 +42,7 @@ export function timeline(d: OrderDetail): TimelineStep[] {
   // Cancelling aborts the bill, yet the order was finalized: then any bill counts.
   const cancelled = d.status === 'CANCELLED' && !isReturned(d);
   const billed = cancelled ? d.shipments.at(-1) : d.shipments.filter((s) => s.state !== 'ABORTED').at(-1);
-  const handed = d.shipments.filter((s) => s.handedOverAt).at(-1);
+  const handed = d.shipments.filter(liveHandover).at(-1);
   const steps: TimelineStep[] = [step('created', 'Tạo đơn', true, d.createdAt)];
   if (d.fulfillmentType === 'KEEP') steps.push(step('keep', 'Bắt đầu keep', !!d.keepStartedAt, d.keepStartedAt));
   steps.push(step('finalized', 'Chốt đơn', !!billed, billed?.createdAt));
@@ -109,6 +111,10 @@ export function menuActions(d: OrderDetail): HeaderAction[] {
   if (editable(d)) actions.push('edit');
   if (d.status === 'KEEPING') actions.push('extend-keep');
   if (d.status === 'READY_TO_SHIP' && open) actions.push('reopen');
+  // Parcel still at the shop after completion: the shop cancels the J&T bill and reopens.
+  const live = d.shipments.filter(liveHandover);
+  if (d.status === 'COMPLETED' && d.shippingProvider !== 'PICKUP' && live.length === 1 && d.shipments.at(-1) === live[0] && live[0].state === 'HANDED_OVER')
+    actions.push('reopen');
   if (d.status === 'COMPLETED') actions.push('tracking');
   if ((editable(d) || d.status === 'READY_TO_SHIP') && open) actions.push('cancel');
   return actions;

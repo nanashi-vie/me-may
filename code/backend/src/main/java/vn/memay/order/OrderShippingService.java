@@ -132,7 +132,7 @@ public class OrderShippingService {
   if(q.jntTotal()!=null){m.put("jntActualFee",q.actualFee());m.put("jntInsuranceFee",q.insuranceFee());m.put("jntTotalFee",q.jntTotal());}
   return m;}
  private static Shipment planned(OrderDetail d){return d.shipments().stream().filter(s->s.state().equals("PLANNED")).findFirst().orElseThrow(()->new AdminApiException(409,"shipment_missing"));}
- private static Shipment latestHanded(OrderDetail d){return d.shipments().stream().filter(s->s.handedOverAt()!=null).max(Comparator.comparingInt(Shipment::attemptNo)).orElseThrow(()->new AdminApiException(409,"shipment_missing"));}
+ private static Shipment latestHanded(OrderDetail d){return d.shipments().stream().filter(s->s.handedOverAt()!=null&&!"ABORTED".equals(s.state())).max(Comparator.comparingInt(Shipment::attemptNo)).orElseThrow(()->new AdminApiException(409,"shipment_missing"));}
  private void uniqueTracking(OrderDetail d,String code,String currentId){
   if(d.shipments().stream().anyMatch(s->s.handedOverAt()!=null&&!s.id().equals(currentId)&&code.equals(s.trackingCode())))throw AdminApiException.field("trackingCode","Nhập mã vận đơn mới cho lần gửi lại");
   var other=db.jdbc.queryForList("select o.order_code from order_shipments s join orders o on o.id=s.order_id where s.tracking_code=? and s.order_id<>? and s.handed_over_at is not null limit 1",String.class,code,Long.parseLong(d.id()));

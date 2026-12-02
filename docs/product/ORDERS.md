@@ -57,6 +57,9 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 - READY trước lần gửi đầu được reopen có lý do: KEEP về KEEPING giữ hạn cũ;
   IMMEDIATE về DRAFT và hoàn tồn; KEEP chưa từng bắt đầu giữ cũng về DRAFT/nhả tồn.
   Chỉ keep đã có start/until mới về KEEPING; lần keep đầu vẫn kiểm cọc/khởi tạo hạn.
+- **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối là lần
+  HANDED_OVER duy nhất còn hiệu lực (đơn gửi lại cũ không mở), không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
+  Hoàn tất lại bắt mã mới. Lần giao ABORTED không tính là "đã gửi": đơn hủy thường/chốt lại được.
 - COMPLETED khóa item/giá.
   Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
 
@@ -186,6 +189,7 @@ DRAFT chỉ kiểm/thông báo tồn hiện tại, không đảm bảo giữ; ph
 | KEEPING → READY | Giữ reservation hiện có, không giữ lần hai |
 | Cancel trước ship | Reservation RELEASED, cộng S phần đã trừ chưa hoàn đúng một lần |
 | READY → COMPLETED | Reservation CONSUMED; S không đổi vì đã trừ lúc keep/chốt giao ngay |
+| Mở lại từ Hoàn tất | CONSUMED → ACTIVE; về KEEPING giữ nguyên S, về DRAFT thì RELEASED và cộng S đúng một lần |
 | Hoàn đơn từ Hoàn tất | Chủ xác nhận hàng thực nhập và cộng tồn CATALOG đúng một lần; không tự hoàn tiền |
 | Retry ship/cancel/return | Không trừ/nhả tồn thêm |
 
@@ -313,7 +317,7 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |
 | PATCH /{id}/bill, /{id}/shipping | Lưu nháp bill giữ DRAFT/KEEPING, hoặc cập nhật bill READY_TO_SHIP / mã vận đơn |
-| POST /{id}/finalize, /reopen | Chốt Đang đóng gói hoặc mở sửa có audit, không PATCH status |
+| POST /{id}/finalize, /reopen | Chốt Đang đóng gói hoặc mở sửa có audit (reopen: READY chưa gửi hoặc Hoàn tất còn ở tiệm), không PATCH status |
 | POST /{id}/ship, /cancel | Bàn giao chuyển COMPLETED hoặc hủy trước gửi; version/requestId |
 | POST /{id}/return | Hoàn đơn từ COMPLETED, nhập tồn thực nhận; version/requestId/lý do. `/fail`, `/resend`, `/abort-resend` đã gỡ 26/11 |
 

@@ -25,7 +25,12 @@ public class OrderKeepService {
   String reason=text(r.reason(),"reason",1000,true);db.jdbc.update("update orders set keep_until=?,keep_extension_count=keep_extension_count+1 where id=?",Timestamp.from(until),id);db.note(id,"EXTEND_KEEP",reason,r.meta(),actor);return id;
  });}
  public MutationResult reopen(long id,ReasonRequest r,AdminUser actor){return mutations.run(actor,"REOPEN",id,r.meta(),r,()->{
-  var d=db.require(id,false);transition(d.status()==Status.READY_TO_SHIP&&!everShipped(d));String reason=text(r.reason(),"reason",1000,true);
+  var d=db.require(id,false);boolean completed=reopenableCompleted(d);transition(completed||d.status()==Status.READY_TO_SHIP&&!everShipped(d));String reason=text(r.reason(),"reason",1000,true);
+  if(completed){ // Parcel still at the shop: undo the hand-over, then reopen like an unsent order.
+   inventory.verify(id,"CONSUMED");db.jdbc.update("update order_reservation set state='ACTIVE',updated_at=current_timestamp where order_id=? and state='CONSUMED'",id);
+   db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='HANDED_OVER'",id);
+   db.jdbc.update("update orders set tracking_code=null,completed_at=null,completed_by=null where id=?",id);
+  }
   if(d.fulfillmentType().equals("KEEP")&&d.keepStartedAt()!=null&&d.keepUntil()!=null){inventory.verify(id,"ACTIVE");db.jdbc.update("update orders set status='KEEPING',declared_value=null,cod_needs_review=true where id=?",id);}
   else{inventory.release(id,actor);db.jdbc.update("update orders set status='DRAFT',declared_value=null,cod_needs_review=true where id=?",id);}
   db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='PLANNED'",id);db.note(id,"REOPEN",reason,r.meta(),actor);return id;
@@ -35,6 +40,14 @@ public class OrderKeepService {
   String reason=text(r.reason(),"reason",1000,true);inventory.release(id,actor);db.jdbc.update("update orders set status='CANCELLED',cancelled_at=?,cancelled_by=?,cancellation_reason=? where id=?",Timestamp.from(db.clock.instant()),actor.getId(),reason,id);
   db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='PLANNED'",id);db.note(id,"CANCEL",reason,r.meta(),actor);return id;
  });}
- static boolean everShipped(OrderDetail d){return d.shipments().stream().anyMatch(s->s.handedOverAt()!=null);}
+ /** A hand-over that still counts: one undone by reopening a completed order (ABORTED) does not. */
+ static boolean everShipped(OrderDetail d){return d.shipments().stream().anyMatch(s->s.handedOverAt()!=null&&!"ABORTED".equals(s.state()));}
+ private static boolean reopenableCompleted(OrderDetail d){
+  if(d.status()!=Status.COMPLETED||OrderShippingService.PICKUP.equals(d.shippingProvider()))return false;
+  // The latest attempt is the only live hand-over: a legacy resend leaves a FAILED one that would block re-finalizing.
+  // Returned orders are CANCELLED, so the status check already excludes them.
+  var live=d.shipments().stream().filter(s->s.handedOverAt()!=null&&!"ABORTED".equals(s.state())).toList();
+  return live.size()==1&&"HANDED_OVER".equals(live.getFirst().state())&&d.shipments().stream().mapToInt(Shipment::attemptNo).max().orElse(0)==live.getFirst().attemptNo();
+ }
  static void requireItems(OrderDetail d){if(d.items().isEmpty())throw AdminApiException.field("items","Thêm ít nhất một cuốn");if(d.items().stream().anyMatch(i->i.unitWeightGrams()==null))throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng từng cuốn");}
 }
