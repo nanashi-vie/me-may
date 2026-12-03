@@ -16,8 +16,10 @@ h2 { font: 700 0.95rem/1.3 var(--font-sans); color: #667085; margin: 0 0 10px; s
   display: grid; gap: 14px; grid-template-columns: 1fr;
   @media (min-width: 768px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (min-width: 1200px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    .revenue-chart { grid-column: span 2; }
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    > .kpi, > .side { grid-column: span 2; }
+    > .revenue-chart { grid-column: span 4; }
+    > .top { grid-column: span 3; }
   }
 }
 .side { display: grid; gap: 14px; align-content: start; }
@@ -32,13 +34,15 @@ h2 { font: 700 0.95rem/1.3 var(--font-sans); color: #667085; margin: 0 0 10px; s
 .skeleton { height: 48px; border-radius: 10px; background: #f2f4f7; &.tall { height: 220px; } }
 .tile-error { color: #667085; button { border: 0; background: none; color: #257de0; font: inherit; cursor: pointer; text-decoration: underline; } }
 ol { list-style: none; margin: 0; padding: 0; }
-.row { display: grid; grid-template-columns: 36px 64px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eaecf0; color: inherit; text-decoration: none; }
+.row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eaecf0; color: inherit; text-decoration: none; &.no-cover { grid-template-columns: minmax(0, 1fr) auto; } }
 a.row:hover { background: #f9fafb; }
 li:first-child .row { border-top: 0; }
-img, .cover { width: 36px; height: 48px; border-radius: 4px; object-fit: cover; background: #f2f4f7; }
+img, .cover { width: 32px; height: 44px; border-radius: 4px; object-fit: cover; background: #f2f4f7; }
+.text { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .code { color: #667085; font-size: 0.8rem; }
-.title { min-width: 0; overflow-wrap: anywhere; }
-.num { font-weight: 650; white-space: nowrap; }
-.badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #f2f4f7; color: #667085; font-size: 0.72rem; font-style: normal; }
+.title { max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.num { font-weight: 650; white-space: nowrap; text-align: right; }
+.badge { padding: 1px 8px; border-radius: 999px; background: #f2f4f7; color: #667085; font-size: 0.72rem; font-style: normal; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) { .skeleton { animation: pulse 1.4s ease-in-out infinite; } }
 @keyframes pulse { 50% { opacity: 0.55; } }
+.revenue-chart { display: flex; flex-direction: column; app-revenue-chart { flex: 1; } }

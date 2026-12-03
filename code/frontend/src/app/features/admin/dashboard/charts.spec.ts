@@ -2,7 +2,7 @@ import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { CREATE_CHART } from './chart-options';
-import { RevenueChart } from './revenue-chart';
+import { RevenueChart, crosshair } from './revenue-chart';
 import { VisitSparkline } from './visit-sparkline';
 import { WeekdayChart } from './weekday-chart';
 
@@ -128,5 +128,25 @@ describe('dashboard charts', () => {
     f.componentRef.setInput('points', [points[0]]);
     f.detectChanges();
     expect(chart.update).toHaveBeenCalled();
+  });
+
+  it('revenue lines use monotone interpolation and the crosshair plugin', () => {
+    revenue();
+    const c = config();
+    expect(c.data.datasets.map((d: any) => d.cubicInterpolationMode)).toEqual(['monotone', 'monotone']);
+    expect(c.plugins).toContain(crosshair);
+  });
+
+  it('crosshair draws a 1px gray line only while the tooltip is active', () => {
+    const ctx = { save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), lineWidth: 0, strokeStyle: '' };
+    const chart = (active: unknown[]) => ({ ctx, chartArea: { top: 5, bottom: 150 }, tooltip: { getActiveElements: () => active } }) as never;
+    crosshair.afterDatasetsDraw!(chart([]), undefined as never, {}, false);
+    expect(ctx.stroke).not.toHaveBeenCalled();
+    crosshair.afterDatasetsDraw!(chart([{ element: { x: 42 } }]), undefined as never, {}, false);
+    expect(ctx.moveTo).toHaveBeenCalledWith(42, 5);
+    expect(ctx.lineTo).toHaveBeenCalledWith(42, 150);
+    expect(ctx.strokeStyle).toBe('#C4C9D2');
+    expect(ctx.lineWidth).toBe(1);
+    expect(ctx.stroke).toHaveBeenCalledTimes(1);
   });
 });

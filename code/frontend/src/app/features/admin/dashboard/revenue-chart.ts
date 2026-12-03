@@ -1,9 +1,28 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, PLATFORM_ID, inject, ElementRef, effect, input, afterNextRender, viewChild, OnDestroy } from '@angular/core';
-import type { Chart } from 'chart.js';
+import type { Chart, Plugin } from 'chart.js';
 import { vnd } from '../orders/order-values';
 import { Point } from './dashboard-models';
 import { CREATE_CHART, BLUE, GRAY, GRID, MUTED, animation, dayLabel, fullDay, shortMoney } from './chart-options';
+
+/** Vertical crosshair at the hovered index (only while the tooltip is active). */
+export const crosshair: Plugin = {
+  id: 'crosshair',
+  afterDatasetsDraw(chart) {
+    const active = chart.tooltip?.getActiveElements?.() ?? [];
+    if (!active.length) return;
+    const { ctx, chartArea } = chart;
+    const x = active[0].element.x;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, chartArea.top);
+    ctx.lineTo(x, chartArea.bottom);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = GRAY;
+    ctx.stroke();
+    ctx.restore();
+  },
+};
 
 @Component({
   selector: 'app-revenue-chart',
@@ -22,7 +41,8 @@ import { CREATE_CHART, BLUE, GRAY, GRID, MUTED, animation, dayLabel, fullDay, sh
     </div>
   `,
   styles: `
-    .box { position: relative; height: 220px; }
+    :host { display: flex; flex-direction: column; flex: 1; min-height: 240px; }
+    .box { position: relative; flex: 1; min-height: 240px; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   `,
 })
@@ -42,6 +62,7 @@ export class RevenueChart implements OnDestroy {
       this.chart = this.createChart(this.canvas().nativeElement, {
         type: 'line',
         data: this.data(),
+        plugins: [crosshair],
         options: {
           maintainAspectRatio: false,
           animation: animation(),
@@ -92,6 +113,7 @@ export class RevenueChart implements OnDestroy {
           borderColor: BLUE,
           borderWidth: 2,
           tension: 0.4,
+          cubicInterpolationMode: 'monotone' as const,
           pointRadius: 0,
           pointHoverRadius: 4,
           fill: true,
@@ -110,6 +132,7 @@ export class RevenueChart implements OnDestroy {
           borderColor: GRAY,
           borderWidth: 2,
           tension: 0.4,
+          cubicInterpolationMode: 'monotone' as const,
           pointRadius: 0,
           pointHoverRadius: 3,
           fill: false,

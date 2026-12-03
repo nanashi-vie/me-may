@@ -116,7 +116,7 @@
                       <ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" />
                     </a>
                   } @else {
-                    <div class="row"><ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" /></div>
+                    <div class="row" [class.no-cover]="t.outside"><ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" /></div>
                   }
                 </li>
               }
@@ -143,8 +143,10 @@
                 <li>
                   <a class="row" [routerLink]="['/admin/sach', t.bookCopyId]">
                     @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
-                    <span class="code">{{ t.bookCode }}</span>
-                    <span class="title">{{ t.title }}</span>
+                    <span class="text">
+                      <span class="title">{{ t.title }}</span>
+                      <span class="code">{{ t.bookCode }}</span>
+                    </span>
                     <span class="num">{{ count(t.views) }} lượt xem</span>
                   </a>
                 </li>
@@ -157,9 +159,14 @@
   </div>
 
   <ng-template #sold let-t>
-    @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
-    <span class="code">{{ t.bookCode }}</span>
-    <span class="title">{{ t.title }}@if (t.outside) { <em class="badge">Sách ngoài</em> }</span>
+    @if (!t.outside) {
+      @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
+    }
+    <span class="text">
+      <span class="title">{{ t.title }}</span>
+      @if (t.bookCode) { <span class="code">{{ t.bookCode }}</span> }
+      @if (t.outside) { <em class="badge">Sách ngoài</em> }
+    </span>
     <span class="num">{{ count(t.quantity) }} cuốn · {{ money(t.revenue) }}</span>
   </ng-template>
 }
