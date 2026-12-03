@@ -27,6 +27,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Sửa trang chi tiết đơn, tab Xuất bill, cân kiện gợi ý, bill gửi khách | [Chi tiết đơn và bill](product/ORDER_BILL.md) |
 | Sửa tab, số đếm, bộ lọc (Hôm nay/Hôm qua), tìm kiếm danh sách đơn | [Tab danh sách](product/ORDERS.md#41-tab-danh-sách-owner-chốt-2511-sửa-26112026) |
 | Sửa chọn khách, thêm sách, ngày bán/lô hàng, gợi ý/cảnh báo sách trùng trong đơn | [Sách trong đơn và chọn khách](product/ORDER_ITEMS.md) |
+| Sửa dashboard Tổng quan `/admin`: doanh thu, khách, đơn, biểu đồ, top sách, số đếm truy cập/xem | [Dashboard](product/DASHBOARD.md), [bằng chứng](verification/DASHBOARD_VERIFICATION.md), [rollout V44](runbooks/ROLLOUT_CHECKS.md#dashboard-tổng-quan-và-số-đếm-0312-v44) |
 | Chuẩn bị rollout V37–V40 | [Kiểm tra trước và sau rollout](runbooks/ROLLOUT_CHECKS.md#đơn-nội-bộ-và-bill-v37), [V39](runbooks/ROLLOUT_CHECKS.md#ảnh-bill-hoàn-đơn-một-bước-và-danh-sách-đơn-v39), [V40](runbooks/ROLLOUT_CHECKS.md#hãng-vận-chuyển-và-mã-vận-đơn-v40), [bằng chứng đơn](verification/ORDER_VERIFICATION.md), [gate](PROGRESS.md) |
 | Kiểm quyền chấm công, lịch, ca và xuất Excel | [Hồ sơ, quyền và PIN](product/ATTENDANCE.md), [bảo mật](context/SECURITY.md) |
 | Deploy, backup/restore, rollback, điều tra Cloudflare bỏ lỡ merge | [Runbook triển khai](runbooks/DEPLOYMENT.md), [trigger Builds](runbooks/CLOUDFLARE_BUILDS.md), [phục hồi ảnh](runbooks/IMAGE_OPERATIONS.md) |
@@ -40,10 +41,11 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Ảnh, worker, migration, phục hồi | [Hệ ảnh](verification/IMAGE_VERIFICATION.md) |
 | Sao chép hỏi mua và switch sáng/tối | [Clipboard](verification/CONTACT_VERIFICATION.md), [theme](verification/THEME_VERIFICATION.md) |
 | Khách, đơn hàng và bill | [Khách hàng](verification/CUSTOMER_VERIFICATION.md), [đơn](verification/ORDER_VERIFICATION.md) |
+| Dashboard Tổng quan và số đếm truy cập | [Dashboard](verification/DASHBOARD_VERIFICATION.md) |
 
 ## Duy trì tài liệu
 
-Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này.
+Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Hiện không có spec/plan đang mở.
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
 tiêu chí còn mở và bằng chứng về đúng nguồn. Git lưu phiên bản trước.

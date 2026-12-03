@@ -93,3 +93,18 @@ Chốt lại, Hoàn tất bằng mã cũ bị chặn, mã mới đạt. Đơn Kh
 Deploy backend trước frontend. Smoke: khách chưa có SĐT có đơn Nháp → sửa hồ sơ thêm SĐT/địa
 chỉ → tab Xuất bill của đơn hiện thông tin mới. Đơn keep tiền sách dưới 100.000đ, cọc đủ tiền
 sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại lệ.
+
+## Dashboard Tổng quan và số đếm (03/12, V44)
+
+1. Trước V44: backup DB. V44 chỉ thêm `site_visit_daily`, `book_view_daily` và index một phần
+   `order_completed_revenue`; không đổi dữ liệu cũ. Kiểm Flyway đích đạt phiên bản 44.
+2. Deploy backend trước, frontend/Worker ngay sau (frontend mới gọi `GET /api/v1/admin/dashboard`
+   và `POST /api/v1/metrics/**`; Worker mới lọc bot và chuyển `CF-Connecting-IP` cho metrics).
+3. Smoke OWNER: `/admin` hiện dải việc cần xử lý, 3 thẻ số, biểu đồ doanh thu, lượt truy cập,
+   ngày bán đông nhất, Bán chạy, Được xem nhiều. Đổi 5 kỳ, URL đổi `?ky=`/`?tu=&den=`. Doanh
+   thu kỳ bằng tổng "Tổng đơn" tab Hoàn tất lọc cùng ngày hoàn tất. STAFF vào `/admin` chỉ thấy
+   thẻ chào; gọi API dashboard trả 403.
+4. Smoke đếm: mở trang public và một trang sách trên trình duyệt sạch → Network có `POST
+   /api/v1/metrics/visit` và `book-views/{mã}` trả 204, mở lại cùng ngày không gửi thêm; bảng
+   đếm tăng đúng một. Gọi bằng user agent bot trả 204 mà không tăng. Chưa kiểm trên Workers thật.
+5. Rollback code không đảo V44 (bảng và index thừa vô hại); số đếm chỉ có từ ngày deploy.

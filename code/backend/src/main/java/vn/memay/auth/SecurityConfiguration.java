@@ -90,12 +90,14 @@ public class SecurityConfiguration {
                         }
                 }, org.springframework.security.web.access.intercept.AuthorizationFilter.class);
                 return http
+                                .csrf(c -> c.ignoringRequestMatchers("/api/v1/metrics/**"))
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/actuator/health",
                                                                 "/api/v1/auth/csrf")
                                                 .permitAll()
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/metrics/**").permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/books", "/api/v1/books/**",
                                                                 "/api/v1/collections", "/api/v1/collections/**",
                                                                 "/api/v1/taxonomy", "/api/v1/home", "/api/v1/contact",
@@ -103,7 +105,7 @@ public class SecurityConfiguration {
                                                 .permitAll()
                                                 .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**")
                                                 .hasRole("OWNER")
-                                                .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**").hasRole("OWNER")
+                                                .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**", "/api/v1/admin/dashboard").hasRole("OWNER")
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
                                                 .hasAnyRole("OWNER", "STAFF")
                                                 .requestMatchers("/api/v1/admin/**").hasRole("OWNER")

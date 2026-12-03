@@ -82,7 +82,11 @@ describe('Workers HTTP boundary', () => {
   });
   it('passes app errors through unchanged', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ error: 'boom' }, { status: 500 }));
-    const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/api/v1/books'), env, async () => null);
+    const r = await handleWorkerRequest(
+      new Request('http://127.0.0.1:8787/api/v1/books'),
+      env,
+      async () => null,
+    );
     expect(r.status).toBe(500);
     expect(await r.json()).toEqual({ error: 'boom' });
   });
@@ -121,6 +125,56 @@ describe('Workers HTTP boundary', () => {
       async () => null,
     );
     expect(post.status).toBe(405);
+  });
+});
+describe('metrics beacons', () => {
+  const beacon = (headers: Record<string, string>, path = '/api/v1/metrics/visit') =>
+    handleWorkerRequest(
+      new Request('http://127.0.0.1:8787' + path, { method: 'POST', headers }),
+      env,
+      async () => null,
+    );
+  it('metrics beacon from a bot is answered locally', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    for (const ua of ['Googlebot/2.1', 'facebookexternalhit/1.1', 'HeadlessChrome/120', '']) {
+      const r = await beacon({ 'user-agent': ua, 'cf-connecting-ip': '203.0.113.9' });
+      expect(r.status).toBe(204);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('metrics beacon forwards cf-connecting-ip', async () => {
+    let headers = new Headers();
+    vi.stubGlobal('fetch', async (_url: URL, init: RequestInit) => {
+      headers = new Headers(init.headers);
+      return new Response(null, { status: 204 });
+    });
+    const r = await beacon(
+      {
+        'user-agent': 'Mozilla/5.0 (iPhone)',
+        'cf-connecting-ip': '203.0.113.9',
+      },
+      '/api/v1/metrics/book-views/MM-000001',
+    );
+    expect(r.status).toBe(204);
+    expect(headers.get('cf-connecting-ip')).toBe('203.0.113.9');
+    expect(headers.get('user-agent')).toBeNull();
+  });
+  it('other api calls never forward cf-connecting-ip or user-agent', async () => {
+    let headers = new Headers();
+    vi.stubGlobal('fetch', async (_url: URL, init: RequestInit) => {
+      headers = new Headers(init.headers);
+      return new Response('[]');
+    });
+    await handleWorkerRequest(
+      new Request('http://127.0.0.1:8787/api/v1/books', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'cf-connecting-ip': '203.0.113.9' },
+      }),
+      env,
+      async () => null,
+    );
+    expect(headers.get('cf-connecting-ip')).toBeNull();
+    expect(headers.get('user-agent')).toBeNull();
   });
 });
 describe('private asset-like URLs', () => {

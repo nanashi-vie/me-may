@@ -8,6 +8,7 @@
 | Catalogue quản trị | OWNER và STAFF đọc, OWNER ghi | Kiểm quyền khi sửa, xuất bản, thay vị trí và tải ảnh riêng theo từng API. |
 | Hồ sơ khách | OWNER ghi, STAFF đọc và tìm | Giới hạn truy vấn vào vùng admin. Chống ghi đè bằng version, lưu lịch sử thay đổi. |
 | Đơn nội bộ, tiền và giao hàng | OWNER | Chặn STAFF cả khi đọc. Lịch sử đơn trong hồ sơ khách cũng phải kiểm theo quyền đơn. |
+| Dashboard Tổng quan | OWNER (STAFF chỉ thấy thẻ chào) | `GET /api/v1/admin/dashboard` chặn STAFF/anonymous ở backend, kể cả GET. Tiền và số đơn không lộ cho STAFF. |
 | Chấm công | Phiên OWNER đang đăng nhập, nhân viên xác nhận hồ sơ bằng PIN | PIN có thời hạn xác nhận ca. Giới hạn lần thử và khóa theo hồ sơ. |
 
 Contract chi tiết ở [catalogue](../product/CATALOGUE.md),
@@ -15,6 +16,15 @@ Contract chi tiết ở [catalogue](../product/CATALOGUE.md),
 và [chấm công](../product/ATTENDANCE.md).
 
 ## Phiên, media và vận hành
+
+- Số đếm truy cập: `POST /api/v1/metrics/visit` và `/book-views/{mã}` là endpoint public,
+  miễn CSRF vì không có phiên và chỉ tăng bộ đếm theo ngày. Không lưu IP, cookie, mã thiết bị
+  hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chuyển
+  `CF-Connecting-IP` cho đường dẫn metrics. Cloudflare edge đặt header này trên mọi request
+  đi qua proxy; ranh giới riêng tư là backend chỉ dùng nó trong bộ nhớ để giới hạn 60 tín
+  hiệu/phút, không ghi xuống database hay log, còn origin chỉ vào được qua Tunnel nên header
+  không bị giả từ ngoài. Vượt giới hạn thì bỏ qua và vẫn trả 204. Số đếm là xấp xỉ.
+  [Thiết kế](../product/DASHBOARD.md#6-backend).
 
 - Spring Security thực thi quyền sau Worker và frontend. Browser gửi cookie phiên
   tới proxy cùng origin. Dùng CSRF cho thao tác ghi, trả no-store ở vùng admin.
