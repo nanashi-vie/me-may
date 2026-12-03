@@ -47,7 +47,7 @@ tải gửi tối đa một visit; đơn Hoàn tất chưa có `shipping_fee` v�
 ## Hiệu năng
 
 - `DashboardService.load` cho 366 ngày với 3000 đơn Hoàn tất / 6000 dòng ≈ 35 ms (ấm); test
-  khẳng định < 500 ms. Index `order_completed_revenue` (V44) phục vụ truy vấn theo `completed_at`.
+  khẳng định < 2 s (mục tiêu thiết kế 500 ms). Index `order_completed_revenue` (V44) phục vụ truy vấn theo `completed_at`.
 - Chunk `dashboard-page` (build browser): trước 16,60 kB raw / 5,12 kB transfer; sau thêm
   `chart.js@4.6.2` 198,17 kB raw / 60,08 kB transfer. Initial bundle không đổi cấu trúc
   (387,57 kB / 107,02 kB); public không tải Chart.js.
