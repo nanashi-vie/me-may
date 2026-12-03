@@ -40,6 +40,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Ảnh, worker, migration, phục hồi | [Hệ ảnh](verification/IMAGE_VERIFICATION.md) |
 | Sao chép hỏi mua và switch sáng/tối | [Clipboard](verification/CONTACT_VERIFICATION.md), [theme](verification/THEME_VERIFICATION.md) |
 | Khách, đơn hàng và bill | [Khách hàng](verification/CUSTOMER_VERIFICATION.md), [đơn](verification/ORDER_VERIFICATION.md) |
+| Dashboard Tổng quan và số đếm truy cập | [Dashboard](verification/DASHBOARD_VERIFICATION.md) |
 
 ## Duy trì tài liệu
 

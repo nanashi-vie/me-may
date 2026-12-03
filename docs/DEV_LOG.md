@@ -6007,9 +6007,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chưa chạy (chỉ tài liệu).
 - **Tiếp theo**: triển khai subagent-driven theo kế hoạch trên branch `claude/admin-dashboard` (từ `dev`), tích hợp vào `dev` khi xong.
 
-### 2026-12-03 — ADMIN-DASHBOARD-01 — Task 7: biểu đồ Chart.js
+### 2026-12-03 — ADMIN-DASHBOARD-01 — Triển khai xong dashboard Tổng quan (Task 1–8)
 
-- **Thay đổi**: thêm `chart.js@4.6.2` (pin chính xác, không wrapper); `dashboard/chart-setup.ts` (nơi duy nhất import/đăng ký), `chart-options.ts` (màu, `CREATE_CHART` token để test thay factory, nhãn tiền rút gọn, reduced-motion), `revenue-chart.ts`, `weekday-chart.ts`, `visit-sparkline.ts`, `charts.spec.ts`; `dashboard-page.html` thay 3 `chart-slot`. Biểu đồ chỉ dựng ở trình duyệt (`afterNextRender`), kèm bảng số ẩn `.sr-only`.
-- **Kích thước chunk `dashboard-page` (build browser)**: trước 16,60 kB raw / 5,12 kB transfer; sau 198,17 kB raw / 60,08 kB transfer. chart.js chỉ nằm trong chunk dashboard; initial bundle 387,57 kB / 107,02 kB không đổi cấu trúc.
-- **Kiểm tra**: `npm test` 90 file / 803 test đạt; `npm run build`, `npm run build:workers` đạt. Chưa kiểm bằng mắt trên trình duyệt thật.
-- **Git**: branch `claude/admin-dashboard`, chưa push.
+- **Yêu cầu**: thực thi [thiết kế](specs/ADMIN_DASHBOARD.md) theo kế hoạch 8 task (subagent-driven), branch `claude/admin-dashboard` từ `dev`.
+- **Backend**: V44 (`site_visit_daily`, `book_view_daily`, index một phần `order_completed_revenue`); package `vn.memay.dashboard` (`DashboardPeriod`, `DashboardService`, `AdminDashboardController` `GET /api/v1/admin/dashboard` chỉ OWNER, `PublicMetricsController` `POST /api/v1/metrics/visit` và `/book-views/{mã}`, `MetricsService`, `MetricsRateLimiter` 60/phút theo IP trong bộ nhớ); `SecurityConfiguration` cho phép public và miễn CSRF riêng `/api/v1/metrics/**`.
+- **Worker/public**: Worker trả 204 cho bot ở đường dẫn metrics và chỉ chuyển `CF-Connecting-IP` cho metrics; trình duyệt public gửi visit mỗi ngày một lần và book-view mỗi sách mỗi ngày một lần (`localStorage`), không gửi khi SSR, ở admin hay màn "Tiệm tạm nghỉ".
+- **Admin**: `features/admin/dashboard/` (trang, bộ chọn kỳ lưu `?ky=`/`?tu=&den=`, thẻ số, dải việc cần xử lý, bảng Bán chạy/Được xem nhiều); `chart.js@4.6.2` pin chính xác, chỉ trong chunk `dashboard-page` (16,60 → 198,17 kB raw; transfer 5,12 → 60,08 kB; initial bundle không đổi). STAFF vẫn thấy thẻ chào.
+- **Quyết định khi triển khai**: sửa lỗi bố cục QA ở 0dcbb78 (hàng dưới 1/3 chiều rộng, hàng chật, thiếu đường dọc, đường cong vọt, biểu đồ không lấp đầy thẻ) — đường doanh thu dùng nội suy monotone.
+- **Tài liệu**: `DESIGN.md`, `ORDER_ITEMS.md` §4 (doanh thu Tổng quan theo ngày Hoàn tất, owner chốt 03/12), `DECISIONS.md`, `SECURITY.md`, `ROLLOUT_CHECKS.md` (V44 + smoke), `README.md`, [bằng chứng](verification/DASHBOARD_VERIFICATION.md).
+- **Kiểm tra**: backend `bash code/backend/run-local.sh -B -ntp verify` không dùng được vì `me_may_test` lệch checksum Flyway V21 (có từ trước) → chạy `mvnw -B -ntp verify` trên PostgreSQL 18.6 dùng một lần ở 127.0.0.1:55433 (đã dừng): 575 test, 0 lỗi, 3 skipped, BUILD SUCCESS. Frontend `npm test` 90 file/805 test đạt; `npm run build`, `npm run build:workers` đạt. Hiệu năng `DashboardService.load` 366 ngày, 3000 đơn Hoàn tất/6000 dòng ≈ 35 ms (test khẳng định < 500 ms). Trình duyệt Chrome 1440px (backend `:18080` trên `me_may_dev`, `ng serve` `:4213`): visit và book-view trả 204 một lần, bố cục B đúng, đổi kỳ 30 ngày cập nhật, doanh thu 04/11–03/12 = 645.000đ khớp tổng `orderTotal` 4 đơn COMPLETED, console sạch. **Chưa kiểm**: màn STAFF trên trình duyệt, chiều rộng < 1200px, Workers runtime (`npm run dev:workers`), môi trường thật.
+- **Còn lại**: owner/controller review cuối cả branch, gỡ `specs/ADMIN_DASHBOARD.md` và `ADMIN_DASHBOARD_PLAN.md` khỏi mục "Đang mở" của README rồi xóa chúng (tiêu chí đã chuyển vào bằng chứng), tích hợp vào `dev`.
+- **Triển khai**: deploy backend (V44) trước frontend/Worker; xem runbook rollout. Số đếm truy cập chỉ có từ ngày deploy.
+- **Git**: branch `claude/admin-dashboard`, chưa push, chưa merge `dev`, chưa deploy.

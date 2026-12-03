@@ -186,7 +186,7 @@ Main: tiêu đề → Thêm sách → search mã/tên, filter publication/availa
 
 MVP chỉ nhập thủ công, không có nút import CSV/Excel. Import là bước ngay sau MVP: tạo mới thành nháp, mã trùng báo lỗi, không ghi đè; file mẫu/preview/lỗi sẽ đặc tả riêng. Cập nhật sách đang có qua import để giai đoạn sau.
 
-Không có doanh thu/đơn hàng dashboard. Owner đổi trạng thái bằng control rõ ràng, cập nhật server thành công mới báo thành công; network error giữ nguyên trạng thái đã xác nhận trước đó. STAFF không có control tạo hoặc sửa sách, ảnh, trạng thái. Backend từ chối request vượt quyền kể cả tự gọi API.
+Dashboard Tổng quan (OWNER) theo [thiết kế riêng](../specs/ADMIN_DASHBOARD.md); STAFF chỉ thấy thẻ chào, không có số tiền/đơn. Owner đổi trạng thái bằng control rõ ràng, cập nhật server thành công mới báo thành công; network error giữ nguyên trạng thái đã xác nhận trước đó. STAFF không có control tạo hoặc sửa sách, ảnh, trạng thái. Backend từ chối request vượt quyền kể cả tự gọi API.
 
 ## Editor — desktop
 
