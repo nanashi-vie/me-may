@@ -6006,3 +6006,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Khôi phục**: đầu phiên `PROGRESS.md`/`DEV_LOG.md` có thay đổi local chưa commit xóa 3 mục 02/12 và ~36 dòng checkpoint; owner yêu cầu khôi phục → `git checkout --` hai file về bản đã commit.
 - **Kiểm tra**: chưa chạy (chỉ tài liệu).
 - **Tiếp theo**: triển khai subagent-driven theo kế hoạch trên branch `claude/admin-dashboard` (từ `dev`), tích hợp vào `dev` khi xong.
+
+### 2026-12-03 — ADMIN-DASHBOARD-01 — Task 7: biểu đồ Chart.js
+
+- **Thay đổi**: thêm `chart.js@4.6.2` (pin chính xác, không wrapper); `dashboard/chart-setup.ts` (nơi duy nhất import/đăng ký), `chart-options.ts` (màu, `CREATE_CHART` token để test thay factory, nhãn tiền rút gọn, reduced-motion), `revenue-chart.ts`, `weekday-chart.ts`, `visit-sparkline.ts`, `charts.spec.ts`; `dashboard-page.html` thay 3 `chart-slot`. Biểu đồ chỉ dựng ở trình duyệt (`afterNextRender`), kèm bảng số ẩn `.sr-only`.
+- **Kích thước chunk `dashboard-page` (build browser)**: trước 16,60 kB raw / 5,12 kB transfer; sau 198,17 kB raw / 60,08 kB transfer. chart.js chỉ nằm trong chunk dashboard; initial bundle 387,57 kB / 107,02 kB không đổi cấu trúc.
+- **Kiểm tra**: `npm test` 90 file / 803 test đạt; `npm run build`, `npm run build:workers` đạt. Chưa kiểm bằng mắt trên trình duyệt thật.
+- **Git**: branch `claude/admin-dashboard`, chưa push.

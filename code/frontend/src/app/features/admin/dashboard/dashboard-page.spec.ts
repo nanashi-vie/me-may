@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
+import { CREATE_CHART } from './chart-options';
 import { DashboardApi } from './dashboard-api';
 import { Dashboard } from './dashboard-models';
 import { DashboardPage, percentChange } from './dashboard-page';
@@ -36,6 +37,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', load: () => Observable<D
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
       { provide: AuthService, useValue: { user: signal({ id: 1, email: 'o@test', role }), epoch: signal(0) } },
       { provide: DashboardApi, useValue: api },
+      { provide: CREATE_CHART, useValue: () => ({ destroy: vi.fn(), update: vi.fn(), data: {} }) },
     ],
   });
   const f = TestBed.createComponent(DashboardPage);
@@ -136,8 +138,10 @@ describe('DashboardPage', () => {
     expect(el.querySelector('[data-tile=top-viewed] a')!.getAttribute('href')).toBe('/admin/sach/78');
   });
 
-  it('leaves chart slots for the chart task', async () => {
+  it('renders the three charts once data is ready', async () => {
     const { el } = await setup();
-    expect(el.querySelectorAll('.chart-slot').length).toBe(3);
+    for (const tag of ['app-revenue-chart', 'app-visit-sparkline', 'app-weekday-chart']) {
+      expect(el.querySelectorAll(tag).length).toBe(1);
+    }
   });
 });

@@ -64,7 +64,7 @@
     <section class="card revenue-chart" data-tile="revenue-chart">
       <h2>Doanh thu theo ngày</h2>
       @if (state().status === 'loading') { <div class="skeleton tall"></div> }
-      @else { <div class="chart-slot"></div> }
+      @else if (data(); as d) { <app-revenue-chart [points]="d.revenueSeries" [weekly]="d.weekly" /> }
     </section>
 
     <div class="side">
@@ -87,14 +87,14 @@
                 </p>
               }
             }
-            <div class="chart-slot small"></div>
+            @if (data(); as d) { <app-visit-sparkline [points]="d.visitSeries" /> }
           }
         }
       </section>
       <section class="card" data-tile="weekday">
         <h2>Ngày bán đông nhất <small>8 tuần gần nhất</small></h2>
         @if (state().status === 'loading') { <div class="skeleton"></div> }
-        @else { <div class="chart-slot small"></div> }
+        @else if (data(); as d) { <app-weekday-chart [books]="d.weekdayBooks" /> }
       </section>
     </div>
 
