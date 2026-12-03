@@ -7,6 +7,7 @@ import { BookDetail } from './book-detail';
 import { PUBLIC_SITE_ORIGIN, PublicApi } from '../public-api';
 import { PublicBook } from '../public.models';
 import { PageMetadata } from '../../../core/page-metadata';
+import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
 import { TransferState, makeStateKey } from '@angular/core';
 const a: PublicBook = {
   id: '1',
@@ -31,6 +32,15 @@ const a: PublicBook = {
   media: [],
 };
 describe('Detail refresh and public origin', () => {
+  it('counts a book view in the browser when a book is accepted',async()=>{
+    const bookView=vi.fn();
+    TestBed.configureTestingModule({providers:[provideRouter([{path:'sach/:slug',component:BookDetail}]),
+      {provide:MetricsBeacon,useValue:{bookView}},
+      {provide:PublicApi,useValue:{detail:()=>of(a),contact:()=>of({hotlineUrl:null,groupUrl:null})}}]});
+    const h=await RouterTestingHarness.create();const c=await h.navigateByUrl('/sach/mm-000001',BookDetail);
+    expect(bookView).toHaveBeenCalledWith('MM-000001');
+    bookView.mockClear();c.accept(null,404);expect(bookView).not.toHaveBeenCalled();
+  });
   it('shows all features below the title and handles old books without features',async()=>{
     TestBed.configureTestingModule({providers:[provideRouter([{path:'sach/:slug',component:BookDetail}]),
       {provide:PublicApi,useValue:{detail:()=>of({...a,features:[{code:'SPIN',label:'Xoay chuyển'},{code:'TOUCH',label:'Chạm & cảm nhận'}]}),contact:()=>of({hotlineUrl:null,groupUrl:null})}}]});

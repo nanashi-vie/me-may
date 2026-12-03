@@ -21,6 +21,7 @@ import { TaxonomyOption } from '../../features/admin/books/book.models';
 import { ThemeSwitch } from './theme-switch';
 import { SearchBar } from './search-bar';
 import { AuthService } from '../../core/auth/auth.service';
+import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 
 export type UiLang = 'vi' | 'en-US';
 export const UI_LANG_KEY = 'memay.uiLang.v1';
@@ -90,7 +91,9 @@ export class PublicLayout {
     const api = inject(PublicApi);
     api.collections().subscribe({ next: (c) => this.collections.set(c), error: () => {} });
     api.taxonomy().subscribe({ next: (t) => this.taxonomy.set(t), error: () => {} });
+    const beacon = inject(MetricsBeacon);
     afterNextRender(() => {
+      beacon.visit();
       this.loadSavedLang();
       try { this.dark.set(this.doc.defaultView?.localStorage?.getItem('memay.theme.v1') === 'dark'); }
       catch { /* Storage may be denied; the switch still works. */ }

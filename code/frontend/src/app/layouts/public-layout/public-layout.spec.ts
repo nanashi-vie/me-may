@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PublicLayout } from './public-layout';
 import { PublicApi } from '../../features/catalogue/public-api';
+import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 import { AuthService } from '../../core/auth/auth.service';
 import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-store';
 
@@ -14,8 +15,10 @@ import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-st
 class DummyPage {}
 
 describe('Public theme switch', () => {
+  const visit = vi.fn();
   async function setup() {
     TestBed.configureTestingModule({ providers: [
+      { provide: MetricsBeacon, useValue: { visit } },
       provideRouter([]),
       { provide: PublicApi, useValue: { collections: () => of([]), taxonomy: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
@@ -27,6 +30,12 @@ describe('Public theme switch', () => {
     return { f, button: f.nativeElement.querySelector('button[role="switch"]') as HTMLButtonElement };
   }
   afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); localStorage.clear(); });
+
+  it('counts one visit after the first browser render', async () => {
+    visit.mockClear();
+    await setup();
+    expect(visit).toHaveBeenCalledTimes(1);
+  });
 
   it('switches public theme and persists even before the animation is ready', async () => {
     const { f, button } = await setup();

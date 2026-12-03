@@ -19,6 +19,7 @@ import { catchError, map, of, switchMap, combineLatest, Subject, startWith } fro
 import { PublicApi, PUBLIC_SITE_ORIGIN } from '../public-api';
 import { PublicBook, ContactConfig } from '../public.models';
 import { PageMetadata } from '../../../core/page-metadata';
+import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
 import { PublicError } from '../public-error';
 import { ContactDialog } from '../contact-dialog/contact-dialog';
 import { PublicClock } from '../public-clock';
@@ -479,6 +480,7 @@ export class BookDetail {
   readonly verifying = signal(false);
   private readonly state = inject(TransferState);
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
+  private readonly beacon = inject(MetricsBeacon);
   private readonly stateKey = makeStateKey<PublicBook | null>('memay-detail-book');
   readonly error = signal(0);
   readonly config = signal<ContactConfig | null>(null);
@@ -577,6 +579,7 @@ export class BookDetail {
     this.verifying.set(false);
     if(b) b={...b,conditionNote:null,conditionGrade:null,variants:[]};
     if (this.server && b) this.state.set(this.stateKey, b);
+    if (!this.server && b && !error) this.beacon.bookView(b.bookCode);
     this.error.set(error);
     const previous=this.book();
     this.book.set(b);
