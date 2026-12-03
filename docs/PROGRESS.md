@@ -1,8 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 02/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 03/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
+
+- `ADMIN-DASHBOARD-01` (03/12, đang làm trên branch `claude/admin-dashboard`): dashboard Tổng quan bento cho OWNER (doanh thu theo đơn Hoàn tất + ship, khách đã mua, đơn, biểu đồ Chart.js, top bán chạy/được xem, nhắc việc, tự đếm truy cập không lưu dữ liệu người xem). Thiết kế đã duyệt, đang triển khai subagent-driven 8 task. [Thiết kế](specs/ADMIN_DASHBOARD.md) · [kế hoạch](specs/ADMIN_DASHBOARD_PLAN.md)
 
 - `PUBLIC-CONTENT-PROTECT-01` (02/12, đã merge và push `dev`, chưa deploy): trang `/sach/:slug` chặn chuột phải/kéo/nhấn giữ ảnh, copy phần mô tả ra chuỗi rối + dòng nguồn `memaybooks.com/sach/<slug>`, chặn phím tắt DevTools. Chỉ frontend, không migration; HTML SSR/SEO giữ nguyên. Frontend 762/762, build sạch, browser QA local đạt, review cuối đã sửa. Owner đã tự kiểm thực tế và xác nhận ổn (02/12). Còn mở: watermark in vào ảnh (phương án B) owner quyết sau. [Contract](product/CONTENT_PROTECTION.md) · [bằng chứng](verification/IMAGE_VERIFICATION.md#chống-lấy-ảnh-và-mô-tả-trang-sách--02122026)
 

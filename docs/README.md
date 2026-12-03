@@ -44,6 +44,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này.
+Đang mở: [Dashboard Tổng quan admin](specs/ADMIN_DASHBOARD.md) (thiết kế đã duyệt 03/12) và [kế hoạch triển khai](specs/ADMIN_DASHBOARD_PLAN.md).
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
 tiêu chí còn mở và bằng chứng về đúng nguồn. Git lưu phiên bản trước.

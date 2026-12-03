@@ -5997,3 +5997,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: xem [bằng chứng](verification/IMAGE_VERIFICATION.md#chống-lấy-ảnh-và-mô-tả-trang-sách--02122026). Owner tự kiểm thực tế sau merge và xác nhận ổn; đã xóa branch `claude/content-protection`.
 - **Review cuối (subagent độc lập)**: Important — (1) `copy` nghe trên host bị bỏ qua khi vùng chọn bắt đầu ngoài component (Ctrl+A) vì Chromium bắn `copy` tại điểm đầu vùng chọn → nghe `document:copy`, vẫn chỉ so `[data-protect-copy]` trong host; (2) chặn chuột phải mọi `img` kể cả thẻ sách liên quan, trái phạm vi → chỉ `[data-protect-image]`. Kèm: bỏ qua copy trong `input/textarea/[contenteditable]`, test dọn selection. Mỗi sửa có test RED→GREEN; suite 762/762. Minor để sau: Ctrl-shortcut so `code` lệch bàn phím Dvorak/AZERTY; chưa chặn Cmd+Shift+C/Ctrl+Shift+K; `stopPropagation` ở document gần như không tác dụng; lớp phủ chưa `border-radius: inherit`.
 - **Git**: branch `claude/content-protection` merge `--no-ff` vào `dev`, đã push `dev`; chưa deploy (chỉ frontend).
+
+### 2026-12-03 — ADMIN-DASHBOARD-01 — Brainstorm và kế hoạch dashboard Tổng quan
+
+- **Yêu cầu**: owner muốn trang `/admin` thành dashboard bento (tham khảo 4 mẫu): Tổng doanh thu/khách/đơn có dòng hôm nay, biểu đồ doanh thu tháng, lượt truy cập, top sách được xem.
+- **Owner chốt**: doanh thu = đơn Hoàn tất theo ngày `completed_at`, cộng phí ship (thay câu 28/11 "theo ngày bán" trong ORDER_ITEMS §4); số theo kỳ, mặc định Tháng này, so kỳ trước; ô Khách = khách đã mua trong kỳ; Ngày bán đông nhất theo ngày thêm sách vào đơn; bỏ Tỷ lệ khách quay lại; giữ Bán chạy, Ngày bán đông nhất, Việc cần làm; tự đếm truy cập/xem sách (không dịch vụ ngoài, không lưu IP); bố cục B (nhắc việc lên đầu); Chart.js, admin không cần SSR biểu đồ; màu số liệu theo lẽ thường, không dùng đỏ thương hiệu.
+- **File**: `docs/specs/ADMIN_DASHBOARD.md` (thiết kế, builder check bởi subagent: sửa UNSUCCESSFUL đã bỏ, CSRF, IP qua Worker, gộp Sách ngoài), `docs/specs/ADMIN_DASHBOARD_PLAN.md` (8 task), đăng ký ở `docs/README.md`.
+- **Khôi phục**: đầu phiên `PROGRESS.md`/`DEV_LOG.md` có thay đổi local chưa commit xóa 3 mục 02/12 và ~36 dòng checkpoint; owner yêu cầu khôi phục → `git checkout --` hai file về bản đã commit.
+- **Kiểm tra**: chưa chạy (chỉ tài liệu).
+- **Tiếp theo**: triển khai subagent-driven theo kế hoạch trên branch `claude/admin-dashboard` (từ `dev`), tích hợp vào `dev` khi xong.
