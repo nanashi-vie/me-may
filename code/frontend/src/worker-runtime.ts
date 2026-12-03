@@ -152,6 +152,15 @@ export async function handleWorkerRequest(
     );
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
     try {
+      const metrics = url.pathname.startsWith('/api/v1/metrics/');
+      if (
+        metrics &&
+        (!request.headers.get('user-agent') ||
+          /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|lighthouse/i.test(
+            request.headers.get('user-agent') ?? '',
+          ))
+      )
+        return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
       const target = new URL(origins.MEMAY_API_ORIGIN);
       target.pathname = url.pathname;
       target.search = url.search;
@@ -160,6 +169,8 @@ export async function handleWorkerRequest(
         const value = request.headers.get(name);
         if (value !== null) headers.set(name, value);
       }
+      const ip = metrics ? request.headers.get('cf-connecting-ip') : null;
+      if (ip !== null) headers.set('cf-connecting-ip', ip);
       const started = Date.now();
       const response = await fetch(target, {
         method: request.method,
