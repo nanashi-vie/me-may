@@ -140,7 +140,7 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         title: 'Quản trị | Mẹ Mây',
-        loadComponent: () => import('./features/admin/overview').then((m) => m.Overview),
+        loadComponent: () => import('./features/admin/dashboard/dashboard-page').then((m) => m.DashboardPage),
       },
     ],
   },

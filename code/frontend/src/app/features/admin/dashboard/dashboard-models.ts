@@ -1,0 +1,39 @@
+/** Mirrors the backend dashboard records; dates are yyyy-MM-dd strings. */
+export interface Metric { value: number; previous: number; today: number }
+export interface Point { date: string; value: number; previous: number }
+export interface TopSeller {
+  bookCode: string | null;
+  bookCopyId: string | null;
+  title: string;
+  outside: boolean;
+  coverUrl: string | null;
+  quantity: number;
+  revenue: number;
+}
+export interface TopViewed {
+  bookCode: string;
+  bookCopyId: string;
+  title: string;
+  coverUrl: string | null;
+  views: number;
+}
+export interface Todo { keepAttention: number; keepOverdue: number; readyToShip: number }
+export interface Dashboard {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  weekly: boolean;
+  revenue: Metric;
+  customers: Metric;
+  orders: Metric;
+  visits: Metric;
+  revenueSeries: Point[];
+  visitSeries: Point[];
+  /** Seven counts, Monday to Sunday. */
+  weekdayBooks: number[];
+  topSelling: TopSeller[];
+  topViewed: TopViewed[];
+  todo: Todo;
+  countingSince: string | null;
+}

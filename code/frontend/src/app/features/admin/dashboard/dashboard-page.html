@@ -1,0 +1,165 @@
+@if (!owner) {
+  <app-admin-overview />
+} @else {
+  <div class="dash-head">
+    <h1>Tổng quan</h1>
+    <div class="period">
+      <label class="visually-hidden" for="dash-period">Kỳ xem</label>
+      <select id="dash-period" [value]="period().key" (change)="choose($any($event.target).value)">
+        @for (o of options; track o.key) {
+          <option [value]="o.key" [selected]="o.key === period().key">{{ o.label }}</option>
+        }
+      </select>
+      @if (period().key === 'tuy-chon') {
+        <input #from type="date" aria-label="Từ ngày" [value]="period().from" [max]="today" (change)="custom(from.value, to.value)" />
+        <input #to type="date" aria-label="Đến ngày" [value]="period().to" [max]="today" (change)="custom(from.value, to.value)" />
+      }
+    </div>
+  </div>
+
+  @if (state().status === 'error') {
+    <section class="card tile-error" data-tile="error" role="alert">
+      Không tải được — <button type="button" (click)="retry()">Thử lại</button>
+    </section>
+  }
+  @if (data(); as d) {
+    <section class="todo" aria-label="Hôm nay cần xử lý">
+      <span aria-hidden="true">⚠</span>
+      <strong>Hôm nay cần xử lý:</strong>
+      <a routerLink="/admin/orders" [queryParams]="{ nhom: 'dang-keep' }">
+        <b>{{ d.todo.keepAttention }}</b> đơn keep cần chú ý ({{ d.todo.keepOverdue }} quá hạn)
+      </a>
+      <a routerLink="/admin/orders" [queryParams]="{ nhom: 'dang-dong-goi' }">
+        <b>{{ d.todo.readyToShip }}</b> đơn đang đóng gói
+      </a>
+    </section>
+  }
+
+  <div class="grid">
+    @for (k of [
+      { id: 'revenue', label: 'Doanh thu' },
+      { id: 'customers', label: 'Khách' },
+      { id: 'orders', label: 'Đơn hàng' }
+    ]; track k.id) {
+      <section class="card kpi" [attr.data-tile]="k.id" [attr.aria-busy]="state().status === 'loading'">
+        <h2>{{ k.label }}</h2>
+        @switch (state().status) {
+          @case ('loading') { <div class="skeleton"></div> }
+          @case ('error') {
+            <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+          }
+          @default {
+            @let m = $any(data())[k.id];
+            @let c = change(m);
+            <p class="big">{{ k.id === 'revenue' ? money(m.value) : count(m.value) }}</p>
+            <p class="sub">
+              <span class="delta" [class]="c.tone">{{ c.text }}</span>
+              {{ k.id === 'revenue' ? 'Hôm nay ' + money(m.today) : '+' + count(m.today) + ' hôm nay' }}
+            </p>
+          }
+        }
+      </section>
+    }
+
+    <section class="card revenue-chart" data-tile="revenue-chart">
+      <h2>Doanh thu theo ngày</h2>
+      @if (state().status === 'loading') { <div class="skeleton tall"></div> }
+      @else { <div class="chart-slot"></div> }
+    </section>
+
+    <div class="side">
+      <section class="card" data-tile="visits">
+        <h2>Lượt truy cập</h2>
+        @switch (state().status) {
+          @case ('loading') { <div class="skeleton"></div> }
+          @case ('error') {
+            <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+          }
+          @default {
+            @if (data(); as d) {
+              @if (d.countingSince === null) {
+                <p class="muted">Bắt đầu đếm từ khi triển khai</p>
+              } @else {
+                <p class="big">{{ count(d.visits.value) }}</p>
+                <p class="sub">
+                  <span class="delta" [class]="change(d.visits).tone">{{ change(d.visits).text }}</span>
+                  {{ count(d.visits.today) }} hôm nay
+                </p>
+              }
+            }
+            <div class="chart-slot small"></div>
+          }
+        }
+      </section>
+      <section class="card" data-tile="weekday">
+        <h2>Ngày bán đông nhất <small>8 tuần gần nhất</small></h2>
+        @if (state().status === 'loading') { <div class="skeleton"></div> }
+        @else { <div class="chart-slot small"></div> }
+      </section>
+    </div>
+
+    <section class="card top" data-tile="top-selling">
+      <h2>Bán chạy trong kỳ</h2>
+      @switch (state().status) {
+        @case ('loading') { <div class="skeleton tall"></div> }
+        @case ('error') {
+          <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+        }
+        @default {
+          @if (data(); as d) {
+            @if (!d.topSelling.length) { <p class="muted">Chưa có đơn hoàn tất trong kỳ.</p> }
+            <ol>
+              @for (t of d.topSelling; track $index) {
+                <li>
+                  @if (t.bookCopyId) {
+                    <a class="row" [routerLink]="['/admin/sach', t.bookCopyId]">
+                      <ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" />
+                    </a>
+                  } @else {
+                    <div class="row"><ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" /></div>
+                  }
+                </li>
+              }
+            </ol>
+            <p class="note">Doanh thu dòng chưa trừ giảm giá đơn và không gồm phí ship.</p>
+          }
+        }
+      }
+    </section>
+
+    <section class="card top" data-tile="top-viewed">
+      <h2>Được xem nhiều</h2>
+      @switch (state().status) {
+        @case ('loading') { <div class="skeleton tall"></div> }
+        @case ('error') {
+          <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+        }
+        @default {
+          @if (data(); as d) {
+            @if (d.countingSince === null) { <p class="muted">Bắt đầu đếm từ khi triển khai</p> }
+            @else if (!d.topViewed.length) { <p class="muted">Chưa có lượt xem trong kỳ.</p> }
+            <ol>
+              @for (t of d.topViewed; track t.bookCopyId) {
+                <li>
+                  <a class="row" [routerLink]="['/admin/sach', t.bookCopyId]">
+                    @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
+                    <span class="code">{{ t.bookCode }}</span>
+                    <span class="title">{{ t.title }}</span>
+                    <span class="num">{{ count(t.views) }} lượt xem</span>
+                  </a>
+                </li>
+              }
+            </ol>
+          }
+        }
+      }
+    </section>
+  </div>
+
+  <ng-template #sold let-t>
+    @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
+    <span class="code">{{ t.bookCode }}</span>
+    <span class="title">{{ t.title }}@if (t.outside) { <em class="badge">Sách ngoài</em> }</span>
+    <span class="num">{{ count(t.quantity) }} cuốn · {{ money(t.revenue) }}</span>
+  </ng-template>
+}
