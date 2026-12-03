@@ -284,6 +284,14 @@ CATALOG luôn NULL, dòng MANUAL cũ giữ NULL. Contract: [ORDER_ITEMS §5](../
 Customer.orderCount là read aggregate OWNER, không lưu cột counter; STAFF null.
 Bằng chứng transaction/concurrency/privacy: [ORDER_VERIFICATION](../verification/ORDER_VERIFICATION.md).
 
+## Số đếm dashboard — V44 (03/12/2026)
+
+V44 additive: `site_visit_daily(day, visits)` và `book_view_daily(day, book_copy_id, views)`
+(khóa chính theo ngày/sách, FK `book_copy`), chỉ lưu số đếm theo ngày, không IP, user agent
+hay mã thiết bị. Thêm index một phần `order_completed_revenue` trên `orders(completed_at)`
+cho đơn COMPLETED chưa xóa. Rollback không ảnh hưởng dữ liệu cũ. Contract:
+[DASHBOARD](../product/DASHBOARD.md#6-backend).
+
 ## Tham chiếu vị trí lưu trữ
 
 V20 thêm danh mục số thùng duy nhất và khóa ngoại tùy chọn trên BookCopy.

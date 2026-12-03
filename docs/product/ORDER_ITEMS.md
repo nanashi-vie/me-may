@@ -85,7 +85,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - **Ngày bán** (`order_items.sold_on`, ngày giờ Việt Nam, V41): tự là ngày thêm dòng; chỉ hộp
   Sửa dòng có ô "Ngày bán", không sau hôm nay (400 `soldOn`). Dòng cũ lấy theo `added_at`.
   Doanh thu ở trang Tổng quan **không** dùng ngày bán: owner chốt 03/12 tính theo ngày Hoàn tất
-  (`completed_at`) của đơn, cộng phí ship (xem [thiết kế dashboard](../specs/ADMIN_DASHBOARD.md)).
+  (`completed_at`) của đơn, cộng phí ship (xem [thiết kế dashboard](DASHBOARD.md)).
   Ngày bán vẫn dùng cho bảng Sách và các bộ lọc ở mục này.
 - **Lô hàng** (`lot_label`, tối đa 60 ký tự, V41): chỉ Sách ngoài, chữ tự do theo quy tắc của
   chủ tiệm, không bắt buộc; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang Trọng

@@ -1,6 +1,6 @@
 # Kiểm chứng dashboard Tổng quan — 03/12/2026
 
-Contract: [thiết kế dashboard](../specs/ADMIN_DASHBOARD.md). Branch `claude/admin-dashboard`
+Contract: [thiết kế dashboard](../product/DASHBOARD.md). Branch `claude/admin-dashboard`
 (từ `dev`, chưa push, chưa deploy). Bằng chứng local, dữ liệu `me_may_dev` của owner;
 không phải nghiệm thu live.
 
@@ -15,14 +15,19 @@ không phải nghiệm thu live.
 
 | Lệnh (thư mục) | Kết quả |
 |---|---|
-| `mvnw -B -ntp verify` (`code/backend`, DB tạm như trên) | BUILD SUCCESS, 575 test, 0 lỗi, 3 skipped |
-| `npm test` (`code/frontend`) | 90 file, 805 test đạt |
+| `mvnw -B -ntp verify` (`code/backend`, DB tạm như trên) | BUILD SUCCESS, 576 test, 0 lỗi, 3 skipped |
+| `npm test` (`code/frontend`) | 90 file, 807 test đạt |
 | `npm run build`, `npm run build:workers` | Đạt |
 
 Phủ chính: doanh thu khi hoàn tất/hoàn đơn/mở lại/Thùng rác, ranh giới 0h giờ VN, kỳ trước cùng
 số ngày, đơn Hủy không tính, gộp Sách ngoài theo tên, STAFF/anonymous bị chặn, endpoint đếm
 (tăng đúng, bỏ qua sách Ẩn/không tồn tại, rate limit), lọc bot ở Worker, chỉ gửi tín hiệu ở
 trình duyệt ngoài admin.
+
+Các tình huống trọng tâm đã có test: đơn Hoàn tất rồi Hoàn đơn/Mở lại/vào Thùng rác biến
+khỏi doanh thu, khách đã mua và top bán chạy; đơn hoàn tất 23:30 giờ VN thuộc đúng ngày VN;
+"Tháng này" ngày 31/3 so với 1-28/2; `localStorage` bị chặn thì beacon không ném lỗi và mỗi lần
+tải gửi tối đa một visit; đơn Hoàn tất chưa có `shipping_fee` vẫn tính doanh thu.
 
 ## Kiểm bằng trình duyệt (03/12)
 

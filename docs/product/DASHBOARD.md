@@ -1,11 +1,11 @@
-# Dashboard Tổng quan admin — thiết kế
+# Dashboard Tổng quan admin
 
-**Trạng thái:** owner duyệt 03/12/2026 (kèm chỉnh màu số liệu theo lẽ thường). Khi duyệt, spec này
-thay dòng "Không có doanh thu/đơn hàng dashboard" trong
-[DESIGN](../product/DESIGN.md#bảng-quản-trị--desktop), thay câu "Doanh thu theo ngày ở trang
-Tổng quan (đợt sau) sẽ tính theo ngày bán" của quyết định 28/11 trong
-[ORDER_ITEMS §4](../product/ORDER_ITEMS.md) (owner chốt lại 03/12: theo ngày Hoàn tất), và cần
-một dòng mới ở [DECISIONS](../context/DECISIONS.md). Cả ba file sửa cùng lúc triển khai.
+**Trạng thái:** contract hiện hành, owner duyệt 03/12/2026 (kèm chỉnh màu số liệu theo lẽ thường).
+Thay dòng "Không có doanh thu/đơn hàng dashboard" trong
+[DESIGN](DESIGN.md#bảng-quản-trị--desktop) và câu "Doanh thu theo ngày ở trang Tổng quan
+(đợt sau) sẽ tính theo ngày bán" của quyết định 28/11 trong
+[ORDER_ITEMS §4](ORDER_ITEMS.md) (owner chốt lại 03/12: theo ngày Hoàn tất). Quyết định ghi ở
+[DECISIONS](../context/DECISIONS.md); bằng chứng ở [DASHBOARD_VERIFICATION](../verification/DASHBOARD_VERIFICATION.md).
 
 Ghi chú nguồn quyết định: **[owner]** = user/chủ tiệm chốt trong buổi brainstorm 03/12;
 **[agent]** = lựa chọn của agent, owner có thể sửa khi đọc.
@@ -37,7 +37,7 @@ tháng, hôm nay; nhìn được ngày nào chốt nhiều đơn để chọn ng
 **Phản mục tiêu (dù chạy được vẫn là hỏng)**
 - Số doanh thu lệch với tổng tiền các đơn Hoàn tất mà chủ tự cộng từ danh sách đơn.
 - Lưu bất kỳ dữ liệu định danh khách web: IP, cookie theo dõi, mã thiết bị, user agent.
-- STAFF thấy được tiền hoặc số liệu đơn (đơn hiện chặn STAFF cả GET — [ORDERS](../product/ORDERS.md)).
+- STAFF thấy được tiền hoặc số liệu đơn (đơn hiện chặn STAFF cả GET — [ORDERS](ORDERS.md)).
 - Thêm thư viện biểu đồ hoặc framework mới chỉ để vẽ cột.
 - Tín hiệu đếm làm chậm hoặc làm lỗi trang public; backend sập thì public vẫn như hiện nay.
 
@@ -45,7 +45,7 @@ tháng, hôm nay; nhìn được ngày nào chốt nhiều đơn để chọn ng
 
 | Ô | Nội dung | Theo kỳ? |
 |---|---|---|
-| Dải "Hôm nay cần xử lý" | Số đơn keep cần chú ý = Quá hạn + Đến hạn hôm nay + Sắp hết hạn theo [ORDERS §8](../product/ORDERS.md), kèm "(N quá hạn)"; số đơn Đang đóng gói. Link mở tab Đang keep / Đang đóng gói [agent] | Không, luôn là hiện tại |
+| Dải "Hôm nay cần xử lý" | Số đơn keep cần chú ý = Quá hạn + Đến hạn hôm nay + Sắp hết hạn theo [ORDERS §8](ORDERS.md), kèm "(N quá hạn)"; số đơn Đang đóng gói. Link mở tab Đang keep / Đang đóng gói [agent] | Không, luôn là hiện tại |
 | Doanh thu | Tổng doanh thu trong kỳ, % so kỳ trước, dòng nhỏ "Hôm nay X đ" | Có |
 | Khách | Số khách trong kỳ (định nghĩa: mục 5.3), % so kỳ trước, dòng nhỏ "+N hôm nay" | Có |
 | Đơn hàng | Số đơn tạo trong kỳ, % so kỳ trước, dòng nhỏ "+N hôm nay" | Có |
@@ -73,7 +73,7 @@ Tổng quan                                          [Tháng này ▾]
 ```
 
 Bản phác HTML lưu local tại `.superpowers/brainstorm/` (Git bỏ qua).
-- Khung theo admin hiện có ([DESIGN](../product/DESIGN.md)): nền `#F4F5F7`, card trắng bo
+- Khung theo admin hiện có ([DESIGN](DESIGN.md)): nền `#F4F5F7`, card trắng bo
   14px viền `#EAECF0`, chữ `#1F2328`/phụ `#667085`.
 - **Màu số liệu theo lẽ thường của dashboard, không dùng đỏ thương hiệu `#9B1C28`** trong
   vùng nội dung: đỏ trên số tiền/biểu đồ dễ đọc thành "lỗ/cảnh báo" và gây khó chịu. Đỏ
@@ -159,7 +159,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   chi tiết sách public.
 - Chỉ gửi từ trình duyệt sau khi trang hiển thị (không gửi khi SSR, không gửi từ `/admin`).
   Dùng `navigator.sendBeacon` hoặc `fetch keepalive`, lỗi thì bỏ qua im lặng, không thử lại.
-- Không gửi gì khi trang đang ở màn "Tiệm tạm nghỉ" ([OUTAGE](../product/OUTAGE.md)).
+- Không gửi gì khi trang đang ở màn "Tiệm tạm nghỉ" ([OUTAGE](OUTAGE.md)).
 - Top "Được xem nhiều" chỉ gồm sách đang Xuất bản; sách Ẩn không hiện dù có số cũ.
 
 ## 6. Backend
@@ -198,7 +198,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
 - Màu, font, bo góc theo admin; tắt hiệu ứng khi `prefers-reduced-motion`. [agent]
 - Ghi dung lượng chunk dashboard trước/sau khi thêm Chart.js vào bằng chứng kiểm tra.
 
-## 8. Kiểm tra cần có
+## 8. Tiêu chí kiểm tra
 
 - Backend: doanh thu đúng khi đơn hoàn tất, bị hoàn, mở lại, nằm trong Thùng rác; ranh
   giới 0h giờ VN; kỳ trước cùng số ngày (kể cả tháng ngắn); đơn Hủy không tính;
@@ -208,11 +208,11 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   việc mở đúng tab đơn, tín hiệu đếm gửi một lần/ngày, không gửi khi SSR hoặc ở admin.
 - Đối chiếu tay: tổng doanh thu một tháng mẫu bằng tổng cột "Tổng đơn" của tab Hoàn tất
   lọc cùng khoảng ngày hoàn tất.
-- Ghi bằng chứng vào `docs/verification/` và DEV_LOG theo AGENTS.md.
+- Bằng chứng ghi ở [DASHBOARD_VERIFICATION](../verification/DASHBOARD_VERIFICATION.md) và DEV_LOG.
 
 ## 9. Còn mở
 
-Không còn câu hỏi cho owner.
+Không có câu hỏi mở.
 
 ## 10. Các hướng đã cân nhắc
 

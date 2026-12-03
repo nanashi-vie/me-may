@@ -19,10 +19,12 @@ và [chấm công](../product/ATTENDANCE.md).
 
 - Số đếm truy cập: `POST /api/v1/metrics/visit` và `/book-views/{mã}` là endpoint public,
   miễn CSRF vì không có phiên và chỉ tăng bộ đếm theo ngày. Không lưu IP, cookie, mã thiết bị
-  hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chỉ chuyển
-  `CF-Connecting-IP` cho đường dẫn metrics. Backend giới hạn 60 tín hiệu/phút theo IP trong
-  bộ nhớ (không ghi xuống database/log), vượt thì bỏ qua và vẫn trả 204. Số đếm là xấp xỉ.
-  [Thiết kế](../specs/ADMIN_DASHBOARD.md#6-backend).
+  hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chuyển
+  `CF-Connecting-IP` cho đường dẫn metrics. Cloudflare edge đặt header này trên mọi request
+  đi qua proxy; ranh giới riêng tư là backend chỉ dùng nó trong bộ nhớ để giới hạn 60 tín
+  hiệu/phút, không ghi xuống database hay log, còn origin chỉ vào được qua Tunnel nên header
+  không bị giả từ ngoài. Vượt giới hạn thì bỏ qua và vẫn trả 204. Số đếm là xấp xỉ.
+  [Thiết kế](../product/DASHBOARD.md#6-backend).
 
 - Spring Security thực thi quyền sau Worker và frontend. Browser gửi cookie phiên
   tới proxy cùng origin. Dùng CSRF cho thao tác ghi, trả no-store ở vùng admin.
