@@ -39,7 +39,7 @@ public final class PgTestData {
      UPDATE hero_banner_config SET version = 0;
     END IF;
     FOREACH t IN ARRAY ARRAY[
-     'order_action_notes','order_mutation_receipt','order_returns','order_shipments',
+     'site_visit_daily','book_view_daily','order_action_notes','order_mutation_receipt','order_returns','order_shipments',
      'order_payments','order_reservation','order_items','orders','customer',
      'drive_image_batch_item','drive_image_batch','image_recovery_item',
      'image_recovery_operation','image_migration_rollback','image_migration_apply_item',
