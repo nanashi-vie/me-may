@@ -146,14 +146,35 @@ class DashboardServiceTest extends OrderTestSupport {
     @Test void weekdayUsesAddedAtLast8Weeks() {
         long order = draft(), old = draft(), cancelled = draft();
         long a = manual(order, 1000, 3, 1), b = manual(old, 1000, 5, 1), c = manual(cancelled, 1000, 7, 1);
+        long edgeIn = manual(order, 1000, 2, 1), edgeOut = manual(order, 1000, 4, 1);
+        jdbc.update("update order_items set added_at=? where id=?", ts("2026-10-08T17:30:00Z"), edgeIn);   // today-55, 00:30 VN, Friday: included
+        jdbc.update("update order_items set added_at=? where id=?", ts("2026-10-08T16:30:00Z"), edgeOut);  // today-56, 23:30 VN: excluded
         jdbc.update("update order_items set added_at=? where id=?", ts("2026-11-27T05:00:00Z"), a);
         jdbc.update("update order_items set added_at=? where id=?", ts("2026-09-01T05:00:00Z"), b);
         jdbc.update("update order_items set added_at=? where id=?", ts("2026-11-27T05:00:00Z"), c);
         jdbc.update("update orders set status='CANCELLED' where id=?", cancelled);
         var week = load().weekdayBooks();
         assertThat(week).hasSize(7);
-        assertThat(week.get(4)).isEqualTo(3);
-        assertThat(week.stream().mapToLong(Long::longValue).sum()).isEqualTo(3);
+        assertThat(week.get(4)).isEqualTo(5);
+        assertThat(week.stream().mapToLong(Long::longValue).sum()).isEqualTo(5);
+    }
+
+    @Test void vietnamTimeDecidesDayAndWeekday() {
+        long early = draft(), late = draft(), book = draft();
+        manual(early, 100000, 1, 1);
+        manual(late, 100000, 1, 1);
+        jdbc.update("update order_items set added_at=?", ts("2026-12-02T05:00:00Z"));  // Wednesday, keeps the other rows off Thursday
+        complete(early, "2026-11-30T17:30:00Z");   // 00:30 VN on 12-01, still 11-30 in UTC
+        complete(late, "2026-12-02T17:30:00Z");    // 00:30 VN on 12-03, still 12-02 in UTC
+        long item = manual(book, 1000, 6, 1);
+        jdbc.update("update order_items set added_at=? where id=?", ts("2026-11-26T18:00:00Z"), item);  // Friday 01:00 VN, Thursday in UTC
+        var d = load();
+        assertThat(d.revenue().value()).isEqualTo(200000);
+        assertThat(d.revenue().previous()).isZero();
+        assertThat(d.revenue().today()).isEqualTo(100000);
+        assertThat(d.revenueSeries().stream().map(Point::value)).containsExactly(100000L, 0L, 100000L);
+        assertThat(d.weekdayBooks().get(4)).isEqualTo(6);
+        assertThat(d.weekdayBooks().get(3)).isZero();
     }
 
     @Test void topSellingGroupsWebsiteByCodeOutsideByTitle() {
@@ -180,6 +201,19 @@ class DashboardServiceTest extends OrderTestSupport {
         assertThat(top.get(1).coverUrl()).isEqualTo("/api/v1/admin/books/" + book.id() + "/media/FRONT/content");
         assertThat(top.get(1).quantity()).isEqualTo(2);
         assertThat(top.get(2).quantity()).isEqualTo(1);
+    }
+
+    @Test void outsideTitlesFoldVietnameseCaseWithoutDatabaseLocale() {
+        long o = draft();
+        sale(o, "Ếch con", null, null, 10000, 1);
+        sale(o, "ếch  con", null, null, 10000, 2);
+        sale(o, "ÔNG già", null, null, 5000, 1);
+        sale(o, "ông GIÀ", null, null, 5000, 1);
+        complete(o, "2026-12-02T05:00:00Z");
+        var top = load().topSelling();
+        assertThat(top).hasSize(2);
+        assertThat(top.get(0).quantity()).isEqualTo(3);
+        assertThat(top.get(1).quantity()).isEqualTo(2);
     }
 
     @Test void topSellingKeepsFiveAndBreaksTiesByRevenue() {
@@ -268,10 +302,11 @@ class DashboardServiceTest extends OrderTestSupport {
         dashboard.load(start, TO, owner);
         long t0 = System.nanoTime();
         var d = dashboard.load(start, TO, owner);
-        System.out.println("DASHBOARD_366_DAY_LOAD_MS=" + (System.nanoTime() - t0) / 1_000_000);
+        long ms = (System.nanoTime() - t0) / 1_000_000;
         assertThat(d.weekly()).isTrue();
         assertThat(d.revenue().value()).isPositive();
         assertThat(d.revenueSeries().stream().mapToLong(Point::value).sum()).isEqualTo(d.revenue().value());
         assertThat(d.topSelling()).hasSize(5);
+        assertThat(ms).isLessThan(500);
     }
 }

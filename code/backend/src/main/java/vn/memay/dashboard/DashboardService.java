@@ -13,6 +13,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +56,7 @@ public class DashboardService {
         var revenue = revenue(p.from(), p.to());
         var previous = revenue(p.previousFrom(), p.previousTo());
         var now = revenue(today, today);
-                return new Dashboard(p.from(), p.to(), p.previousFrom(), p.previousTo(), p.weekly(),
+        return new Dashboard(p.from(), p.to(), p.previousFrom(), p.previousTo(), p.weekly(),
                 new Metric(revenue[0], previous[0], now[0]),
                 new Metric(revenue[1], previous[1], newCustomers(today)),
                 new Metric(orders(p.from(), p.to()), orders(p.previousFrom(), p.previousTo()), orders(today, today)),
@@ -148,30 +150,39 @@ public class DashboardService {
         return out;
     }
 
+    /** Sách website gộp theo mã; Sách ngoài gộp theo tên bỏ khoảng trắng thừa, không phân biệt hoa/thường (gập chữ trong Java, không phụ thuộc locale DB). */
     private List<TopSeller> topSelling(DashboardPeriod p) {
-        return jdbc.query("""
-                with sold as (
-                  select coalesce(oi.book_code_snapshot,
-                           'M:' || lower(regexp_replace(btrim(oi.title_snapshot), '\\s+', ' ', 'g'))) grp,
-                         oi.book_code_snapshot code, oi.book_copy_id, oi.quantity,
-                         oi.unit_price_vnd::numeric * oi.quantity amount,
-                         btrim(regexp_replace(oi.title_snapshot, '\\s+', ' ', 'g')) title
+        var rows = jdbc.query("""
+                with g as (
+                  select oi.book_code_snapshot code,
+                         min(btrim(regexp_replace(oi.title_snapshot, '\\s+', ' ', 'g'))) title,
+                         max(oi.book_copy_id) book_copy_id,
+                         sum(oi.quantity)::bigint quantity, sum(oi.unit_price_vnd::numeric * oi.quantity)::bigint revenue
                   from orders o join order_items oi on oi.order_id = o.id
                   where o.status = 'COMPLETED' and o.deleted_at is null
-                    and o.completed_at >= ? and o.completed_at < ?),
-                g as (
-                  select grp, max(code) code, max(book_copy_id) book_copy_id, min(title) title,
-                         sum(quantity)::bigint quantity, sum(amount)::bigint revenue
-                  from sold group by grp order by quantity desc, revenue desc, grp limit ?)
+                    and o.completed_at >= ? and o.completed_at < ?
+                  group by oi.book_code_snapshot,
+                           case when oi.book_code_snapshot is null then btrim(regexp_replace(oi.title_snapshot, '\\s+', ' ', 'g')) end)
                 select g.code, b.id, coalesce(b.title, g.title) title, g.code is null outside, g.quantity, g.revenue,
                        exists(select 1 from book_media m where m.book_copy_id = b.id
                               and m.role = 'FRONT' and m.state = 'ACTIVE') has_cover
-                from g left join book_copy b on b.id = g.book_copy_id and b.deleted_at is null
-                order by g.quantity desc, g.revenue desc, g.grp""",
+                from g left join book_copy b on b.id = g.book_copy_id and b.deleted_at is null""",
                 (r, n) -> new TopSeller(r.getString("code"), idOf(r.getObject("id", Long.class)), r.getString("title"),
                         r.getBoolean("outside"), r.getBoolean("has_cover") ? cover(r.getLong("id")) : null,
                         r.getLong("quantity"), r.getLong("revenue")),
-                start(p.from()), end(p.to()), TOP);
+                start(p.from()), end(p.to()));
+        Map<String, TopSeller> merged = new LinkedHashMap<>();
+        for (TopSeller s : rows) {
+            String key = s.outside() ? "M:" + s.title().toLowerCase(Locale.ROOT) : "C:" + s.bookCode();
+            merged.merge(key, s, (x, y) -> new TopSeller(x.bookCode(), x.bookCopyId(),
+                    x.title().compareTo(y.title()) <= 0 ? x.title() : y.title(), x.outside(), x.coverUrl(),
+                    x.quantity() + y.quantity(), x.revenue() + y.revenue()));
+        }
+        return merged.values().stream()
+                .sorted(Comparator.comparingLong(TopSeller::quantity).reversed()
+                        .thenComparing(Comparator.comparingLong(TopSeller::revenue).reversed())
+                        .thenComparing(TopSeller::title))
+                .limit(TOP).toList();
     }
 
     private List<TopViewed> topViewed(DashboardPeriod p) {

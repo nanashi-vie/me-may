@@ -28,7 +28,7 @@ class DashboardAccessTest extends CatalogueTestSupport {
         for (String bad : new String[] {url("nope", today), url(today, "2020-01-01"), "/api/v1/admin/dashboard"}) {
             var r = ownerClient.send("GET", bad, null, false);
             assertThat(r.statusCode()).isEqualTo(400);
-            assertThat(AdminHttpClient.tree(r).path("fieldErrors").has("range") || r.body().contains("range")).isTrue();
+            assertThat(AdminHttpClient.tree(r).path("fieldErrors").has("range")).isTrue();
         }
     }
 }
