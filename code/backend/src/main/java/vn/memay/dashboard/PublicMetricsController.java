@@ -1,12 +1,16 @@
 package vn.memay.dashboard;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/metrics")
 public class PublicMetricsController {
+    private static final Logger log = LoggerFactory.getLogger(PublicMetricsController.class);
     private final MetricsService metrics;
 
     public PublicMetricsController(MetricsService metrics) {
@@ -15,13 +19,21 @@ public class PublicMetricsController {
 
     @PostMapping("/visit")
     ResponseEntity<Void> visit(HttpServletRequest request) {
-        metrics.recordVisit(clientKey(request));
-        return ResponseEntity.noContent().build();
+        return count(() -> metrics.recordVisit(clientKey(request)));
     }
 
     @PostMapping("/book-views/{bookCode}")
     ResponseEntity<Void> bookView(@PathVariable String bookCode, HttpServletRequest request) {
-        metrics.recordBookView(bookCode, clientKey(request));
+        return count(() -> metrics.recordBookView(bookCode, clientKey(request)));
+    }
+
+    /** Best-effort counter: a database failure must not surface to the beacon; never log the client. */
+    private static ResponseEntity<Void> count(Runnable write) {
+        try {
+            write.run();
+        } catch (DataAccessException e) {
+            log.warn("Metrics write failed: {}", e.getClass().getSimpleName());
+        }
         return ResponseEntity.noContent().build();
     }
 

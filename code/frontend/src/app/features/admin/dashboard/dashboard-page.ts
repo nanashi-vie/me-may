@@ -75,6 +75,12 @@ export class DashboardPage {
     void this.router.navigate([], { relativeTo: this.route, queryParams });
   }
 
+  /** dd/MM/yyyy when the period starts before counting did, so low early numbers are explained. */
+  since(d: Dashboard) {
+    if (!d.countingSince || d.from >= d.countingSince) return null;
+    return d.countingSince.split('-').reverse().join('/');
+  }
+
   money = vnd;
   count = (n: number) => number.format(n);
   change(m: Metric) {

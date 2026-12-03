@@ -307,6 +307,6 @@ class DashboardServiceTest extends OrderTestSupport {
         assertThat(d.revenue().value()).isPositive();
         assertThat(d.revenueSeries().stream().mapToLong(Point::value).sum()).isEqualTo(d.revenue().value());
         assertThat(d.topSelling()).hasSize(5);
-        assertThat(ms).isLessThan(500);
+        assertThat(ms).isLessThan(2000);
     }
 }

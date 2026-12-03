@@ -108,7 +108,7 @@ describe('DashboardPage', () => {
   it('shows an error with retry in every tile and retries', async () => {
     let fail = true;
     const { f, el, api } = await setup('OWNER', () => (fail ? throwError(() => new Error('x')) : of(dashboard())));
-    const tiles = ['revenue', 'customers', 'orders', 'visits', 'top-selling', 'top-viewed'];
+    const tiles = ['revenue', 'customers', 'orders', 'revenue-chart', 'visits', 'weekday', 'top-selling', 'top-viewed'];
     for (const t of tiles) expect(el.querySelector(`[data-tile=${t}]`)!.textContent).toContain('Không tải được — Thử lại');
     fail = false;
     el.querySelector<HTMLButtonElement>('[data-tile=revenue] button')!.click();
@@ -127,6 +127,18 @@ describe('DashboardPage', () => {
   it('explains visits when counting has not started', async () => {
     const { text } = await setup('OWNER', () => of(dashboard({ countingSince: null })));
     expect(text('[data-tile=visits]')).toContain('Bắt đầu đếm từ khi triển khai');
+  });
+
+  it('shows the counting start date when the period begins before it', async () => {
+    const { text } = await setup('OWNER', () => of(dashboard({ countingSince: '2026-12-02' })));
+    expect(text('[data-tile=visits]')).toContain('Đếm từ 02/12/2026');
+    expect(text('[data-tile=top-viewed]')).toContain('Đếm từ 02/12/2026');
+  });
+
+  it('hides the counting start date when the period starts on or after it', async () => {
+    const { text } = await setup();
+    expect(text('[data-tile=visits]')).not.toContain('Đếm từ');
+    expect(text('[data-tile=top-viewed]')).not.toContain('Đếm từ');
   });
 
   it('links website sellers to the book editor and tags outside books', async () => {

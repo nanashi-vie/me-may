@@ -1,16 +1,21 @@
 package vn.memay.dashboard;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.*;
 import vn.memay.order.OrderValidation;
 import vn.memay.support.*;
 import java.net.URI;
 import java.net.http.*;
-import java.time.LocalDate;
+import java.time.*;
 import java.util.List;
 import static org.assertj.core.api.Assertions.*;
+@Import(PublicMetricsTest.FixedClock.class)
 class PublicMetricsTest extends CatalogueTestSupport {
+ static final Clock FIXED=Clock.fixed(Instant.parse("2026-12-03T05:00:00Z"),ZoneOffset.UTC);
+ @TestConfiguration static class FixedClock {@Bean @Primary Clock metricsClock(){return FIXED;}}
  @Value("${local.server.port}") int port;
- LocalDate today(){return LocalDate.now(OrderValidation.ZONE);}
+ LocalDate today(){return LocalDate.now(FIXED.withZone(OrderValidation.ZONE));}
  long visits(){var l=jdbc.queryForList("select visits from site_visit_daily where day=?",Long.class,today());return l.isEmpty()?0:l.get(0);}
  @Test void visitCountsOncePerCallWithoutLogin()throws Exception{
   var a=new AdminHttpClient(port);

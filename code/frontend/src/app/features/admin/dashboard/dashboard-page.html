@@ -64,6 +64,9 @@
     <section class="card revenue-chart" data-tile="revenue-chart">
       <h2>Doanh thu theo ngày</h2>
       @if (state().status === 'loading') { <div class="skeleton tall"></div> }
+      @else if (state().status === 'error') {
+        <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+      }
       @else if (data(); as d) { <app-revenue-chart [points]="d.revenueSeries" [weekly]="d.weekly" /> }
     </section>
 
@@ -85,6 +88,7 @@
                   <span class="delta" [class]="change(d.visits).tone">{{ change(d.visits).text }}</span>
                   {{ count(d.visits.today) }} hôm nay
                 </p>
+                @if (since(d); as s) { <p class="muted">Đếm từ {{ s }}</p> }
               }
             }
             @if (data(); as d) { <app-visit-sparkline [points]="d.visitSeries" /> }
@@ -94,6 +98,9 @@
       <section class="card" data-tile="weekday">
         <h2>Ngày bán đông nhất <small>8 tuần gần nhất</small></h2>
         @if (state().status === 'loading') { <div class="skeleton"></div> }
+        @else if (state().status === 'error') {
+          <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+        }
         @else if (data(); as d) { <app-weekday-chart [books]="d.weekdayBooks" /> }
       </section>
     </div>
@@ -138,6 +145,7 @@
           @if (data(); as d) {
             @if (d.countingSince === null) { <p class="muted">Bắt đầu đếm từ khi triển khai</p> }
             @else if (!d.topViewed.length) { <p class="muted">Chưa có lượt xem trong kỳ.</p> }
+            @if (since(d); as s) { <p class="muted">Đếm từ {{ s }}</p> }
             <ol>
               @for (t of d.topViewed; track t.bookCopyId) {
                 <li>
