@@ -1,6 +1,6 @@
 # Làm mới card và biểu đồ trang Tổng quan
 
-**Trạng thái:** bản thiết kế chờ owner duyệt (brainstorm 04/12/2026). Đây là phần thay đổi
+**Trạng thái:** owner duyệt 04/12/2026. Đây là phần thay đổi
 trên contract hiện hành [DASHBOARD](../product/DASHBOARD.md): mục nào không nhắc ở đây thì
 giữ nguyên quy tắc cũ. Khi hoàn tất, gộp vào DASHBOARD.md rồi xóa file này.
 
