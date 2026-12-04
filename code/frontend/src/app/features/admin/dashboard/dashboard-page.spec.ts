@@ -95,8 +95,11 @@ describe('DashboardPage', () => {
     const target = el.querySelector<HTMLElement>('#truy-cap')!;
     expect(target.getAttribute('data-tile')).toBe('traffic');
     target.scrollIntoView = vi.fn();
+    link.dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
     link.click();
     expect(target.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(target);
   });
 
   it('revenue card shows the compact total with the full amount for assistive tech', async () => {

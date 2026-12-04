@@ -47,7 +47,7 @@
           [fragment]="k.id === 'visits' ? 'truy-cap' : undefined"
           [queryParamsHandling]="k.id === 'visits' ? 'preserve' : null"
           [attr.aria-label]="v.label"
-          (click)="k.id === 'visits' ? scrollTo('truy-cap') : undefined"
+          (click)="k.id === 'visits' ? scrollTo('truy-cap', $event) : undefined"
         >
           <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: k }" />
           <span class="go" aria-hidden="true">↗</span>
@@ -152,7 +152,7 @@
       }
     </section>
 
-    <section class="card top full" data-tile="top-selling">
+    <section class="card top full sellers" data-tile="top-selling">
       <h2>Bán chạy trong kỳ</h2>
       @switch (state().status) {
         @case ('loading') { <div class="skeleton tall"></div> }

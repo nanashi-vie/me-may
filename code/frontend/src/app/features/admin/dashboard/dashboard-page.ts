@@ -93,7 +93,8 @@ export class DashboardPage {
   }
 
   /** Router anchor scrolling is off app-wide, so the visits card scrolls to the chart itself. */
-  scrollTo(id: string) {
+  scrollTo(id: string, e?: MouseEvent) {
+    if (e && (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
     const target = document.getElementById(id);
     if (!target) return;
     const calm = typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;

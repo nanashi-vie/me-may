@@ -71,13 +71,15 @@ a.kpi { transition: box-shadow 0.15s, transform 0.15s; .go { top: auto; bottom: 
 .tile-error { color: #667085; button { border: 0; background: none; color: #257de0; font: inherit; cursor: pointer; text-decoration: underline; } }
 ol { list-style: none; margin: 0; padding: 0; }
 .row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eaecf0; color: inherit; text-decoration: none; }
-/* Spec §4.4: top sellers span the row, so code, outside tag, copies and full revenue get their own columns. */
+/* Spec §4.4: top sellers span the row, so code, outside tag, copies and full revenue get their own columns
+   once the tile itself is wide enough (the admin sidebar eats viewport width, so no media query). */
+.sellers { container-type: inline-size; }
 .sold {
   grid-template-columns: 32px minmax(0, 1fr) auto auto;
   grid-template-areas: "cover title qty rev" "cover meta meta meta";
   img, .cover { grid-area: cover; } .title { grid-area: title; } .qty { grid-area: qty; } .rev { grid-area: rev; }
   .code, .tag { grid-area: meta; } /* a row has a code or the outside tag, never both */
-  @media (min-width: 768px) {
+  @container (min-width: 640px) {
     grid-template-columns: 32px minmax(0, 1fr) 110px 100px 80px 130px;
     grid-template-areas: "cover title code tag qty rev";
     .code { grid-area: code; } .tag { grid-area: tag; }

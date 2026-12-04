@@ -128,6 +128,17 @@ describe('dashboard charts', () => {
     expect(c.options.plugins.tooltip.callbacks.title([item])).toBe('01/12/2026');
   });
 
+  it('traffic lists visits before book views in legend and tooltip, line still drawn over bars', () => {
+    trafficChart();
+    const c = config();
+    const [bars, line] = c.data.datasets;
+    expect(line.order).toBeLessThan(bars.order);
+    // Chart.js hands legend/tooltip items sorted by draw order (line first); the sorters restore dataset order.
+    const items = [{ datasetIndex: 1 }, { datasetIndex: 0 }];
+    expect([...items].sort(c.options.plugins.legend.labels.sort).map((i) => i.datasetIndex)).toEqual([0, 1]);
+    expect([...items].sort(c.options.plugins.tooltip.itemSort).map((i) => i.datasetIndex)).toEqual([0, 1]);
+  });
+
   it('traffic renders a hidden table', () => {
     const rows = trafficChart().nativeElement.querySelectorAll('.sr-only table tbody tr');
     expect(rows.length).toBe(2);

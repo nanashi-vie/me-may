@@ -5,6 +5,8 @@ import { TrafficPoint } from './dashboard-models';
 import { CREATE_CHART, BLUE, GRID, MUTED, ORANGE, animation, crosshair, dayLabel, fullDay } from './chart-options';
 
 const count = (n: number) => n.toLocaleString('vi-VN');
+/** Legend and tooltip follow draw `order` (line on top); list visits first anyway. */
+const byDataset = (a: { datasetIndex?: number }, b: { datasetIndex?: number }) => (a.datasetIndex ?? 0) - (b.datasetIndex ?? 0);
 
 @Component({
   selector: 'app-traffic-chart',
@@ -49,10 +51,11 @@ export class TrafficChart implements OnDestroy {
           animation: animation(),
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { display: true, position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, color: MUTED } },
+            legend: { display: true, position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, color: MUTED, sort: byDataset } },
             tooltip: {
               mode: 'index',
               intersect: false,
+              itemSort: byDataset,
               callbacks: {
                 title: (items) => (items[0] ? this.labelOf(items[0].dataIndex) : ''),
                 label: (item) => `${item.dataset.label}: ${count(item.parsed.y ?? 0)}`,
