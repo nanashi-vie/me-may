@@ -143,7 +143,7 @@ describe('dashboard charts', () => {
     const rows = trafficChart().nativeElement.querySelectorAll('.sr-only table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('01/12/2026');
-    expect(rows[0].textContent).toContain('1200');
+    expect(rows[0].textContent).toContain('1.200');
     expect(rows[0].textContent).toContain('30');
   });
 

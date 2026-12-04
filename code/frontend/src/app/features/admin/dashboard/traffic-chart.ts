@@ -18,7 +18,7 @@ const byDataset = (a: { datasetIndex?: number }, b: { datasetIndex?: number }) =
         <thead><tr><th>{{ weekly() ? 'Tuần từ' : 'Ngày' }}</th><th>Lượt truy cập</th><th>Lượt xem sách</th></tr></thead>
         <tbody>
           @for (p of points(); track p.date) {
-            <tr><td>{{ day(p.date) }}</td><td>{{ p.visits }}</td><td>{{ p.bookViews }}</td></tr>
+            <tr><td>{{ day(p.date) }}</td><td>{{ count(p.visits) }}</td><td>{{ count(p.bookViews) }}</td></tr>
           }
         </tbody>
       </table>
@@ -38,6 +38,7 @@ export class TrafficChart implements OnDestroy {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private chart?: Chart;
   readonly day = fullDay;
+  readonly count = count;
 
   constructor() {
     afterNextRender(() => {

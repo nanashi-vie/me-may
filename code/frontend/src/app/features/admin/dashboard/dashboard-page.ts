@@ -110,9 +110,10 @@ export class DashboardPage {
     const sub = id === 'books' ? '+' + formatCount(d.books.added) + ' mã mới trong kỳ' : '+' + formatCount(m.today) + ' hôm nay';
     const delta = this.change(m);
     const pending = id === 'visits' && d.countingSince === null;
+    const since = id === 'visits' ? this.since(d) : null;
     const label = pending
       ? `${c.title}: bắt đầu đếm từ khi triển khai — ${c.action}`
-      : `${c.title} ${big}, ${delta.words}, ${sub} — ${c.action}`;
+      : `${c.title} ${big}, ${delta.words}, ${sub}${since ? `, đếm từ ${since}` : ''} — ${c.action}`;
     return { big, sub, delta, pending, label };
   }
 

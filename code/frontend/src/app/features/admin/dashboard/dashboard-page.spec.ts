@@ -194,8 +194,9 @@ describe('DashboardPage', () => {
   });
 
   it('shows the counting start date when the period begins before it', async () => {
-    const { text } = await setup('OWNER', () => of(dashboard({ countingSince: '2026-12-02' })));
+    const { el, text } = await setup('OWNER', () => of(dashboard({ countingSince: '2026-12-02' })));
     expect(text('[data-tile=visits]')).toContain('Đếm từ 02/12/2026');
+    expect(el.querySelector('[data-tile=visits]')!.getAttribute('aria-label')).toContain('+40 hôm nay, đếm từ 02/12/2026 — xem biểu đồ');
     expect(text('[data-tile=traffic]')).toContain('Đếm từ 02/12/2026');
     expect(text('[data-tile=top-viewed]')).toContain('Đếm từ 02/12/2026');
   });
