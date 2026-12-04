@@ -16,7 +16,8 @@ const dashboard = (patch: Partial<Dashboard> = {}): Dashboard => ({
   customers: metric(1284, 1234, 6),
   orders: metric(318, 328, 14),
   visits: metric(900, 0, 40),
-  revenueSeries: [], visitSeries: [], weekdayBooks: [0, 0, 0, 0, 0, 0, 0],
+  books: { selling: 0, added: 0, addedPrevious: 0 },
+  revenueSeries: [], trafficSeries: [], weekdayBooks: [0, 0, 0, 0, 0, 0, 0],
   topSelling: [
     { bookCode: 'MM001', bookCopyId: '77', title: 'Dế Mèn', outside: false, coverUrl: null, quantity: 3, revenue: 150000 },
     { bookCode: null, bookCopyId: null, title: 'Sách lạ', outside: true, coverUrl: null, quantity: 1, revenue: 50000 },
@@ -152,7 +153,7 @@ describe('DashboardPage', () => {
 
   it('renders the three charts once data is ready', async () => {
     const { el } = await setup();
-    for (const tag of ['app-revenue-chart', 'app-visit-sparkline', 'app-weekday-chart']) {
+    for (const tag of ['app-revenue-chart', 'app-traffic-chart', 'app-weekday-chart']) {
       expect(el.querySelectorAll(tag).length).toBe(1);
     }
   });

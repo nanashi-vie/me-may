@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import type { Plugin } from 'chart.js';
 import { createChart } from './chart-setup';
 
 /** Injectable so tests can swap the canvas-bound factory out. */
@@ -8,6 +9,26 @@ export const BLUE = '#257DE0';
 export const GRAY = '#C4C9D2';
 export const GRID = '#EAECF0';
 export const MUTED = '#667085';
+export const ORANGE = '#F79009';
+
+/** Vertical crosshair at the hovered index (only while the tooltip is active). */
+export const crosshair: Plugin = {
+  id: 'crosshair',
+  afterDatasetsDraw(chart) {
+    const active = chart.tooltip?.getActiveElements?.() ?? [];
+    if (!active.length) return;
+    const { ctx, chartArea } = chart;
+    const x = active[0].element.x;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, chartArea.top);
+    ctx.lineTo(x, chartArea.bottom);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = GRAY;
+    ctx.stroke();
+    ctx.restore();
+  },
+};
 
 /** Chart.js animations are skipped when the visitor asks for reduced motion. */
 export const animation = (): false | undefined =>

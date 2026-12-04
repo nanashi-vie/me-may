@@ -8,7 +8,7 @@ import { shopDay } from '../../../shared/date-presets/date-presets';
 import { vnd } from '../orders/order-values';
 import { Overview } from '../overview';
 import { RevenueChart } from './revenue-chart';
-import { VisitSparkline } from './visit-sparkline';
+import { TrafficChart } from './traffic-chart';
 import { WeekdayChart } from './weekday-chart';
 import { DashboardApi } from './dashboard-api';
 import { Dashboard, Metric } from './dashboard-models';
@@ -24,7 +24,7 @@ export function percentChange(m: Metric): number | null {
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, Overview, NgTemplateOutlet, RevenueChart, VisitSparkline, WeekdayChart],
+  imports: [RouterLink, Overview, NgTemplateOutlet, RevenueChart, TrafficChart, WeekdayChart],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
 })

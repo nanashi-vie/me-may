@@ -1,28 +1,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, PLATFORM_ID, inject, ElementRef, effect, input, afterNextRender, viewChild, OnDestroy } from '@angular/core';
-import type { Chart, Plugin } from 'chart.js';
+import type { Chart } from 'chart.js';
 import { vnd } from '../orders/order-values';
 import { Point } from './dashboard-models';
-import { CREATE_CHART, BLUE, GRAY, GRID, MUTED, animation, dayLabel, fullDay, shortMoney } from './chart-options';
-
-/** Vertical crosshair at the hovered index (only while the tooltip is active). */
-export const crosshair: Plugin = {
-  id: 'crosshair',
-  afterDatasetsDraw(chart) {
-    const active = chart.tooltip?.getActiveElements?.() ?? [];
-    if (!active.length) return;
-    const { ctx, chartArea } = chart;
-    const x = active[0].element.x;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x, chartArea.top);
-    ctx.lineTo(x, chartArea.bottom);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = GRAY;
-    ctx.stroke();
-    ctx.restore();
-  },
-};
+import { CREATE_CHART, BLUE, crosshair, GRAY, GRID, MUTED, animation, dayLabel, fullDay, shortMoney } from './chart-options';
 
 @Component({
   selector: 'app-revenue-chart',

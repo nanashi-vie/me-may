@@ -91,7 +91,7 @@
                 @if (since(d); as s) { <p class="muted">Đếm từ {{ s }}</p> }
               }
             }
-            @if (data(); as d) { <app-visit-sparkline [points]="d.visitSeries" /> }
+            @if (data(); as d) { <app-traffic-chart [points]="d.trafficSeries" [weekly]="d.weekly" /> }
           }
         }
       </section>

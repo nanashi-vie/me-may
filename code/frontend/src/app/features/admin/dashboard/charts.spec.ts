@@ -1,9 +1,9 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { CREATE_CHART } from './chart-options';
-import { RevenueChart, crosshair } from './revenue-chart';
-import { VisitSparkline } from './visit-sparkline';
+import { CREATE_CHART, crosshair } from './chart-options';
+import { RevenueChart } from './revenue-chart';
+import { TrafficChart } from './traffic-chart';
 import { WeekdayChart } from './weekday-chart';
 
 const destroy = vi.fn();
@@ -96,13 +96,49 @@ describe('dashboard charts', () => {
     expect(new Set(config().data.datasets[0].backgroundColor)).toEqual(new Set(['#C4C9D2']));
   });
 
-  it('visit sparkline: hidden table and axis-free line', () => {
-    const f = TestBed.createComponent(VisitSparkline);
-    f.componentRef.setInput('points', points);
+  const traffic = [
+    { date: '2026-12-01', visits: 1200, bookViews: 30 },
+    { date: '2026-12-02', visits: 0, bookViews: 5 },
+  ];
+  function trafficChart(weekly = false) {
+    TestBed.overrideProvider(PLATFORM_ID, { useValue: 'browser' });
+    const f = TestBed.createComponent(TrafficChart);
+    f.componentRef.setInput('points', traffic);
+    f.componentRef.setInput('weekly', weekly);
     f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.sr-only table tbody tr').length).toBe(2);
-    expect(config().options.scales.x.display).toBe(false);
-    expect(config().options.scales.y.display).toBe(false);
+    return f;
+  }
+
+  it('traffic config: blue visit bars and orange monotone book-view line on one y axis', () => {
+    trafficChart();
+    const c = config();
+    const [bars, line] = c.data.datasets;
+    expect(bars.type).toBe('bar');
+    expect(bars.backgroundColor).toBe('#257DE0');
+    expect(bars.label).toBe('Lượt truy cập');
+    expect(line.type).toBe('line');
+    expect(line.borderColor).toBe('#F79009');
+    expect(line.cubicInterpolationMode).toBe('monotone');
+    expect(line.label).toBe('Lượt xem sách');
+    expect(Object.keys(c.options.scales).sort()).toEqual(['x', 'y']);
+    expect(c.options.plugins.legend.display).toBe(true);
+    expect(c.plugins).toContain(crosshair);
+    const item = { dataset: { label: 'Lượt truy cập' }, parsed: { y: 1200 }, dataIndex: 0 };
+    expect(c.options.plugins.tooltip.callbacks.label(item)).toBe('Lượt truy cập: 1.200');
+    expect(c.options.plugins.tooltip.callbacks.title([item])).toBe('01/12/2026');
+  });
+
+  it('traffic renders a hidden table', () => {
+    const rows = trafficChart().nativeElement.querySelectorAll('.sr-only table tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('01/12/2026');
+    expect(rows[0].textContent).toContain('1200');
+    expect(rows[0].textContent).toContain('30');
+  });
+
+  it('weekly traffic labels the tooltip by week', () => {
+    trafficChart(true);
+    expect(config().options.plugins.tooltip.callbacks.title([{ dataIndex: 1 }])).toBe('Tuần từ 02/12/2026');
   });
 
   it('does not create charts on the server', () => {

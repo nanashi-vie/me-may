@@ -17,6 +17,8 @@ export interface TopViewed {
   coverUrl: string | null;
   views: number;
 }
+export interface Books { selling: number; added: number; addedPrevious: number }
+export interface TrafficPoint { date: string; visits: number; bookViews: number }
 export interface Todo { keepAttention: number; keepOverdue: number; readyToShip: number }
 export interface Dashboard {
   from: string;
@@ -28,8 +30,9 @@ export interface Dashboard {
   customers: Metric;
   orders: Metric;
   visits: Metric;
+  books: Books;
   revenueSeries: Point[];
-  visitSeries: Point[];
+  trafficSeries: TrafficPoint[];
   /** Seven counts, Monday to Sunday. */
   weekdayBooks: number[];
   topSelling: TopSeller[];
