@@ -35,78 +35,74 @@
     </section>
   }
 
-  <div class="grid">
-    @for (k of [
-      { id: 'revenue', label: 'Doanh thu' },
-      { id: 'customers', label: 'Khách' },
-      { id: 'orders', label: 'Đơn hàng' }
-    ]; track k.id) {
-      <section class="card kpi" [attr.data-tile]="k.id" [attr.aria-busy]="state().status === 'loading'">
-        <h2>{{ k.label }}</h2>
-        @switch (state().status) {
-          @case ('loading') { <div class="skeleton"></div> }
-          @case ('error') {
+  <div class="cards">
+    @for (k of cards; track k.id) {
+      @if (data(); as d) {
+        @let v = card(k, d);
+        <a
+          class="card kpi"
+          [class]="k.id"
+          [attr.data-tile]="k.id"
+          [routerLink]="k.link"
+          [fragment]="k.id === 'visits' ? 'truy-cap' : undefined"
+          [queryParamsHandling]="k.id === 'visits' ? 'preserve' : null"
+          [attr.aria-label]="v.label"
+          (click)="k.id === 'visits' ? scrollTo('truy-cap', $event) : undefined"
+        >
+          <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: k }" />
+          <span class="go" aria-hidden="true">↗</span>
+          @if (v.pending) {
+            <p class="muted">Bắt đầu đếm từ khi triển khai</p>
+          } @else {
+            <p class="big">{{ v.big }}</p>
+            <p class="sub"><span class="delta" [class]="v.delta.tone">{{ v.delta.text }}</span>{{ v.sub }}</p>
+            @if (k.id === 'visits' && since(d); as s) { <p class="muted">Đếm từ {{ s }}</p> }
+          }
+        </a>
+      } @else {
+        <section class="card kpi" [class]="k.id" [attr.data-tile]="k.id" [attr.aria-busy]="state().status === 'loading'">
+          <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: k }" />
+          @if (state().status === 'error') {
             <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
-          }
-          @default {
-            @let m = $any(data())[k.id];
-            @let c = change(m);
-            <p class="big">{{ k.id === 'revenue' ? money(m.value) : count(m.value) }}</p>
-            <p class="sub">
-              <span class="delta" [class]="c.tone">{{ c.text }}</span>
-              {{ k.id === 'revenue' ? 'Hôm nay ' + money(m.today) : '+' + count(m.today) + ' hôm nay' }}
-            </p>
-          }
-        }
-      </section>
+          } @else { <div class="skeleton"></div> }
+        </section>
+      }
     }
+  </div>
 
-    <section class="card revenue-chart" data-tile="revenue-chart">
-      <h2>Doanh thu theo ngày</h2>
+  <div class="grid">
+    <section class="card revenue-chart wide" data-tile="revenue-chart" [attr.aria-busy]="state().status === 'loading'">
+      @if (data(); as d) {
+        <div class="revenue">
+          <a class="total" routerLink="/admin/orders" [attr.aria-label]="revenueLabel(d.revenue)">
+            <h2>Tổng doanh thu</h2>
+            <p class="big" [title]="money(d.revenue.value)">{{ short(d.revenue.value) }}</p>
+            <p class="sub"><span class="delta" [class]="change(d.revenue).tone">{{ change(d.revenue).text }}</span></p>
+            @if (d.revenue.previous) { <p class="sub">so với {{ short(d.revenue.previous) }} kỳ trước</p> }
+            <p class="sub">Hôm nay {{ short(d.revenue.today) }}</p>
+            <span class="go" aria-hidden="true">↗</span>
+          </a>
+          <app-revenue-chart [points]="d.revenueSeries" [weekly]="d.weekly" />
+        </div>
+      } @else {
+        <h2>Tổng doanh thu</h2>
+        @if (state().status === 'error') {
+          <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+        } @else { <div class="skeleton tall"></div> }
+      }
+    </section>
+
+    <section class="card narrow" data-tile="weekday">
+      <h2>Ngày bán đông nhất <small>8 tuần gần nhất</small></h2>
       @if (state().status === 'loading') { <div class="skeleton tall"></div> }
       @else if (state().status === 'error') {
         <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
       }
-      @else if (data(); as d) { <app-revenue-chart [points]="d.revenueSeries" [weekly]="d.weekly" /> }
+      @else if (data(); as d) { <app-weekday-chart [books]="d.weekdayBooks" /> }
     </section>
 
-    <div class="side">
-      <section class="card" data-tile="visits">
-        <h2>Lượt truy cập</h2>
-        @switch (state().status) {
-          @case ('loading') { <div class="skeleton"></div> }
-          @case ('error') {
-            <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
-          }
-          @default {
-            @if (data(); as d) {
-              @if (d.countingSince === null) {
-                <p class="muted">Bắt đầu đếm từ khi triển khai</p>
-              } @else {
-                <p class="big">{{ count(d.visits.value) }}</p>
-                <p class="sub">
-                  <span class="delta" [class]="change(d.visits).tone">{{ change(d.visits).text }}</span>
-                  {{ count(d.visits.today) }} hôm nay
-                </p>
-                @if (since(d); as s) { <p class="muted">Đếm từ {{ s }}</p> }
-              }
-            }
-            @if (data(); as d) { <app-visit-sparkline [points]="d.visitSeries" /> }
-          }
-        }
-      </section>
-      <section class="card" data-tile="weekday">
-        <h2>Ngày bán đông nhất <small>8 tuần gần nhất</small></h2>
-        @if (state().status === 'loading') { <div class="skeleton"></div> }
-        @else if (state().status === 'error') {
-          <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
-        }
-        @else if (data(); as d) { <app-weekday-chart [books]="d.weekdayBooks" /> }
-      </section>
-    </div>
-
-    <section class="card top" data-tile="top-selling">
-      <h2>Bán chạy trong kỳ</h2>
+    <section class="card chart wide" data-tile="traffic" id="truy-cap" tabindex="-1" [attr.aria-busy]="state().status === 'loading'">
+      <h2>Truy cập &amp; xem sách</h2>
       @switch (state().status) {
         @case ('loading') { <div class="skeleton tall"></div> }
         @case ('error') {
@@ -114,27 +110,18 @@
         }
         @default {
           @if (data(); as d) {
-            @if (!d.topSelling.length) { <p class="muted">Chưa có đơn hoàn tất trong kỳ.</p> }
-            <ol>
-              @for (t of d.topSelling; track $index) {
-                <li>
-                  @if (t.bookCopyId) {
-                    <a class="row" [routerLink]="['/admin/sach', t.bookCopyId]">
-                      <ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" />
-                    </a>
-                  } @else {
-                    <div class="row" [class.no-cover]="t.outside"><ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" /></div>
-                  }
-                </li>
-              }
-            </ol>
-            <p class="note">Doanh thu dòng chưa trừ giảm giá đơn và không gồm phí ship.</p>
+            @if (d.countingSince === null) {
+              <p class="muted">Bắt đầu đếm từ khi triển khai</p>
+            } @else {
+              @if (since(d); as s) { <p class="muted">Đếm từ {{ s }}</p> }
+              <app-traffic-chart [points]="d.trafficSeries" [weekly]="d.weekly" />
+            }
           }
         }
       }
     </section>
 
-    <section class="card top" data-tile="top-viewed">
+    <section class="card top narrow" data-tile="top-viewed">
       <h2>Được xem nhiều</h2>
       @switch (state().status) {
         @case ('loading') { <div class="skeleton tall"></div> }
@@ -164,17 +151,57 @@
         }
       }
     </section>
+
+    <section class="card top full sellers" data-tile="top-selling">
+      <h2>Bán chạy trong kỳ</h2>
+      @switch (state().status) {
+        @case ('loading') { <div class="skeleton tall"></div> }
+        @case ('error') {
+          <p class="tile-error">Không tải được — <button type="button" (click)="retry()">Thử lại</button></p>
+        }
+        @default {
+          @if (data(); as d) {
+            @if (!d.topSelling.length) { <p class="muted">Chưa có đơn hoàn tất trong kỳ.</p> }
+            <ol>
+              @for (t of d.topSelling; track $index) {
+                <li>
+                  @if (t.bookCopyId) {
+                    <a class="row sold" [routerLink]="['/admin/sach', t.bookCopyId]">
+                      <ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" />
+                    </a>
+                  } @else {
+                    <div class="row sold"><ng-container *ngTemplateOutlet="sold; context: { $implicit: t }" /></div>
+                  }
+                </li>
+              }
+            </ol>
+            <p class="note">Doanh thu dòng chưa trừ giảm giá đơn và không gồm phí ship.</p>
+          }
+        }
+      }
+    </section>
   </div>
 
-  <ng-template #sold let-t>
-    @if (!t.outside) {
-      @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
-    }
-    <span class="text">
-      <span class="title">{{ t.title }}</span>
-      @if (t.bookCode) { <span class="code">{{ t.bookCode }}</span> }
-      @if (t.outside) { <em class="badge">Sách ngoài</em> }
+  <ng-template #cardHead let-k>
+    <h2>{{ k.title }}</h2>
+    <span class="icon" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        @switch (k.id) {
+          @case ('visits') { <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /> }
+          @case ('books') { <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /> }
+          @case ('customers') { <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /> }
+          @default { <path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2Z" /><path d="M9 7h6" /><path d="M9 11h6" /><path d="M9 15h4" /> }
+        }
+      </svg>
     </span>
-    <span class="num">{{ count(t.quantity) }} cuốn · {{ money(t.revenue) }}</span>
+  </ng-template>
+
+  <ng-template #sold let-t>
+    @if (t.coverUrl && !t.outside) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover" [class.blank]="t.outside"></span> }
+    <span class="title">{{ t.title }}</span>
+    <span class="code">{{ t.bookCode ?? '' }}</span>
+    <span class="tag">@if (t.outside) { <em class="badge">Sách ngoài</em> }</span>
+    <span class="num qty">{{ count(t.quantity) }} cuốn</span>
+    <span class="num rev">{{ money(t.revenue) }}</span>
   </ng-template>
 }

@@ -247,18 +247,69 @@ class DashboardServiceTest extends OrderTestSupport {
         assertThat(d.visits().value()).isEqualTo(15);
         assertThat(d.visits().today()).isEqualTo(5);
         assertThat(d.visits().previous()).isEqualTo(7);
-        assertThat(d.visitSeries().stream().map(Point::value)).containsExactly(10L, 0L, 5L);
-        assertThat(d.visitSeries().get(1).previous()).isEqualTo(7);
+        assertThat(d.trafficSeries().stream().map(TrafficPoint::visits)).containsExactly(10L, 0L, 5L);
         assertThat(d.countingSince()).isEqualTo(LocalDate.parse("2026-10-20"));
+    }
+
+    long bookRow(String publication, String availability, String createdAt, boolean trashed) {
+        var b = ready();
+        long id = Long.parseLong(b.id());
+        jdbc.update("update listing set publication_status=? where book_copy_id=?", publication, id);
+        jdbc.update("update book_copy set availability=?, created_at=?, deleted_at=? where id=?", availability,
+                ts(createdAt), trashed ? ts("2026-12-02T05:00:00Z") : null, id);
+        return id;
+    }
+
+    @Test void booksSellingCountsPublishedAvailableOnly() {
+        String t = "2026-10-01T05:00:00Z";
+        bookRow("PUBLISHED", "AVAILABLE", t, false);
+        bookRow("PUBLISHED", "SOLD", t, false);
+        bookRow("ARCHIVED", "AVAILABLE", t, false);
+        bookRow("PUBLISHED", "AVAILABLE", t, true);
+        bookRow("PUBLISHED", "AVAILABLE", t, false);
+        assertThat(load().books().selling()).isEqualTo(2);
+    }
+
+    @Test void booksAddedCountsCreatedInPeriodAndPrevious() {
+        bookRow("ARCHIVED", "AVAILABLE", "2026-11-30T17:30:00Z", false);
+        // Kỳ trước của 01–03/12 là 01–03/11 (lùi một tháng); 30/11 giờ VN thuộc cả hai kỳ đều không.
+        bookRow("PUBLISHED", "SOLD", "2026-10-31T17:30:00Z", false);
+        bookRow("ARCHIVED", "AVAILABLE", "2026-11-30T16:30:00Z", false);
+        bookRow("ARCHIVED", "AVAILABLE", "2026-12-02T05:00:00Z", true);
+        var books = load().books();
+        assertThat(books.added()).isEqualTo(1);
+        assertThat(books.addedPrevious()).isEqualTo(1);
+    }
+
+    @Test void trafficSeriesSumsVisitsAndBookViewsPerDay() {
+        long a = Long.parseLong(ready().id()), b = Long.parseLong(ready().id());
+        jdbc.update("insert into site_visit_daily(day,visits) values ('2026-12-01',5),('2026-12-02',3)");
+        jdbc.update("insert into book_view_daily(day,book_copy_id,views) values ('2026-12-01',?,4),('2026-12-01',?,6),('2026-12-03',?,2)", a, b, a);
+        var d = load();
+        assertThat(d.trafficSeries()).containsExactly(
+                new TrafficPoint(LocalDate.parse("2026-12-01"), 5, 10),
+                new TrafficPoint(LocalDate.parse("2026-12-02"), 3, 0),
+                new TrafficPoint(LocalDate.parse("2026-12-03"), 0, 2));
+    }
+
+    @Test void trafficSeriesBucketsWeeklyForLongPeriods() {
+        long a = Long.parseLong(ready().id());
+        jdbc.update("insert into site_visit_daily(day,visits) values ('2026-10-05',1),('2026-10-06',2),('2026-11-12',4)");
+        jdbc.update("insert into book_view_daily(day,book_copy_id,views) values ('2026-10-07',?,3),('2026-11-12',?,5)", a, a);
+        var d = dashboard.load(LocalDate.parse("2026-08-05"), LocalDate.parse("2026-12-03"), owner);
+        assertThat(d.weekly()).isTrue();
+        assertThat(d.trafficSeries().getFirst().date().getDayOfWeek()).isEqualTo(java.time.DayOfWeek.MONDAY);
+        assertThat(d.trafficSeries().stream().mapToLong(TrafficPoint::visits).sum()).isEqualTo(7);
+        assertThat(d.trafficSeries().stream().mapToLong(TrafficPoint::bookViews).sum()).isEqualTo(8);
     }
 
     @Test void longRangeGroupsByWeekStartingMonday() {
         jdbc.update("insert into site_visit_daily(day,visits) values ('2026-10-05',1),('2026-10-06',2),('2026-10-12',4)");
         var d = dashboard.load(LocalDate.parse("2026-08-01"), LocalDate.parse("2026-12-03"), owner);
         assertThat(d.weekly()).isTrue();
-        assertThat(d.visitSeries().getFirst().date()).isEqualTo(LocalDate.parse("2026-07-27"));
-        assertThat(d.visitSeries().stream().filter(p -> p.date().equals(LocalDate.parse("2026-10-05"))).findFirst().orElseThrow().value()).isEqualTo(3);
-        assertThat(d.visitSeries().stream().mapToLong(Point::value).sum()).isEqualTo(d.visits().value());
+        assertThat(d.trafficSeries().getFirst().date()).isEqualTo(LocalDate.parse("2026-07-27"));
+        assertThat(d.trafficSeries().stream().filter(p -> p.date().equals(LocalDate.parse("2026-10-05"))).findFirst().orElseThrow().visits()).isEqualTo(3);
+        assertThat(d.trafficSeries().stream().mapToLong(TrafficPoint::visits).sum()).isEqualTo(d.visits().value());
     }
 
     @Test void todoCountsKeepWarningsAndReadyToShip() {

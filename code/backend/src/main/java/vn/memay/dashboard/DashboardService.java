@@ -61,8 +61,9 @@ public class DashboardService {
                 new Metric(revenue[1], previous[1], newCustomers(today)),
                 new Metric(orders(p.from(), p.to()), orders(p.previousFrom(), p.previousTo()), orders(today, today)),
                 new Metric(visits(p.from(), p.to()), visits(p.previousFrom(), p.previousTo()), visits(today, today)),
+                new Books(selling(), added(p.from(), p.to()), added(p.previousFrom(), p.previousTo())),
                 series(revenueByDay(p.from(), p.to()), revenueByDay(p.previousFrom(), p.previousTo()), p),
-                series(visitsByDay(p.from(), p.to()), visitsByDay(p.previousFrom(), p.previousTo()), p),
+                trafficSeries(p),
                 weekdayBooks(today), topSelling(p), topViewed(p), todo(actor), countingSince());
     }
 
@@ -90,6 +91,10 @@ public class DashboardService {
         return byDay("select day, visits from site_visit_daily where day between ? and ?", from, to);
     }
 
+    private Map<LocalDate, Long> bookViewsByDay(LocalDate from, LocalDate to) {
+        return byDay("select day, sum(views)::bigint from book_view_daily where day between ? and ? group by day", from, to);
+    }
+
     private Map<LocalDate, Long> byDay(String sql, Object... args) {
         Map<LocalDate, Long> out = new LinkedHashMap<>();
         jdbc.query(sql, r -> {
@@ -110,6 +115,23 @@ public class DashboardService {
             i++;
         }
         return points;
+    }
+
+    private List<TrafficPoint> trafficSeries(DashboardPeriod p) {
+        var visits = buckets(visitsByDay(p.from(), p.to()), p.from(), p.to(), p.weekly());
+        var views = buckets(bookViewsByDay(p.from(), p.to()), p.from(), p.to(), p.weekly());
+        return visits.entrySet().stream()
+                .map(c -> new TrafficPoint(c.getKey(), c.getValue(), views.getOrDefault(c.getKey(), 0L))).toList();
+    }
+
+    private long selling() {
+        return jdbc.queryForObject("select count(*) from book_copy b join listing l on l.book_copy_id = b.id "
+                + "where l.publication_status = 'PUBLISHED' and b.availability = 'AVAILABLE' and b.deleted_at is null", Long.class);
+    }
+
+    private long added(LocalDate from, LocalDate to) {
+        return jdbc.queryForObject("select count(*) from book_copy where deleted_at is null "
+                + "and created_at >= ? and created_at < ?", Long.class, start(from), end(to));
     }
 
     private static Map<LocalDate, Long> buckets(Map<LocalDate, Long> perDay, LocalDate from, LocalDate to, boolean weekly) {
