@@ -12,6 +12,12 @@ public final class DashboardDtos {
     /** date là ngày đầu ô: chính ngày đó, hoặc thứ Hai của tuần khi gộp tuần. */
     public record Point(LocalDate date, long value, long previous) {}
 
+    /** Ngày đầu ô như Point; visits và bookViews của kỳ này. */
+    public record TrafficPoint(LocalDate date, long visits, long bookViews) {}
+
+    /** Mã sách đang bán (xuất bản + còn hàng) và mã mới thêm trong kỳ / kỳ trước. */
+    public record Books(long selling, long added, long addedPrevious) {}
+
     public record TopSeller(String bookCode, String bookCopyId, String title, boolean outside, String coverUrl,
             long quantity, long revenue) {}
 
@@ -20,7 +26,7 @@ public final class DashboardDtos {
     public record Todo(long keepAttention, long keepOverdue, long readyToShip) {}
 
     public record Dashboard(LocalDate from, LocalDate to, LocalDate previousFrom, LocalDate previousTo, boolean weekly,
-            Metric revenue, Metric customers, Metric orders, Metric visits,
-            List<Point> revenueSeries, List<Point> visitSeries, List<Long> weekdayBooks,
+            Metric revenue, Metric customers, Metric orders, Metric visits, Books books,
+            List<Point> revenueSeries, List<TrafficPoint> trafficSeries, List<Long> weekdayBooks,
             List<TopSeller> topSelling, List<TopViewed> topViewed, Todo todo, LocalDate countingSince) {}
 }
