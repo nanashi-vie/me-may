@@ -6039,3 +6039,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Tài liệu**: `product/DASHBOARD.md` gộp nốt tiêu chí kiểm tra làm mới (§8), ngoài phạm vi và phản mục tiêu (§2), sửa schema `book_copy_id`; `specs/DASHBOARD_REFRESH.md` và `DASHBOARD_REFRESH_PLAN.md` đã gộp và xóa, README về "Hiện không có spec/plan đang mở".
 - **Kiểm tra**: `npm test` (`code/frontend`) 91 file, 815 test đạt; `npm run build` đạt. Backend không đổi, không chạy lại.
 - **Git**: branch `claude/dashboard-refresh`, chưa push, chưa merge `dev`, chưa deploy.
+
+### 2026-12-04 — DEPS-AUDIT-01 — Dọn lỗ hổng dependency công cụ build frontend
+
+- **Yêu cầu**: log build Cloudflare (`main` 015c8d0) báo 17 lỗ hổng npm (12 moderate, 4 high, 1 critical); owner duyệt dọn trên branch riêng. Build dev lỗi trước đó ("installing tools or dependencies") không tái hiện: `npm ci` sạch với Node 24.22.1 + npm 10.9.3 thành công, build `main` cùng lockfile Ready → coi là lỗi tạm của Cloudflare.
+- **Phân loại**: `npm audit --omit=dev` = 0; cả 17 nằm trong devDependencies (`@angular/cli`, `wrangler`), không vào bundle. Critical là `cross-spawn` 7.0.6 (chèn lệnh khi spawn file batch trên Windows, qua `@angular/cli` → `@modelcontextprotocol/sdk`).
+- **Đã đổi** (`code/frontend/package.json`, `package-lock.json`): `npm audit fix` (không `--force`) nâng `cross-spawn` 7.1.0, `hono`/`@hono/node-server`, `ws`, `tar` 7.5.24, `glob`, `@angular/cli` 21.2.31 trong phạm vi semver; `wrangler` 4.152.0 → 4.171.0 (vẫn ghim chính xác). Giữ override `@modelcontextprotocol/sdk` 1.32.0: dải dependency của nó đã cho phép bản vá.
+- **Còn lại 11** (10 moderate, 1 high), đều trong `@angular/cli` → `pacote`: `tar` cần ≥ 8.0.2 nhưng `pacote` mới nhất (22.0.2) vẫn yêu cầu `tar ^7.4.3`; chuỗi `minimatch`/`glob`/`sigstore`/`tuf-js` tương tự. npm chỉ gợi ý hạ `@angular/cli` xuống 18 (phá vỡ Angular 21) → không áp dụng, không ép override major. Chỉ ảnh hưởng máy build khi CLI tải/giải nén gói; chờ Angular CLI cập nhật.
+- **Kiểm tra** (`code/frontend`): `npm test` 91 file đạt; `npm run build` và `npm run build:workers` đạt; `npx wrangler deploy --dry-run` với 4.171.0 đạt (bindings đúng). Backend không đổi, không chạy.
+- **Tiếp theo**: owner merge `dev` → `main`, xem log build Cloudflare còn 11 lỗ hổng như trên; chạy lại `npm audit` khi lên Angular CLI bản mới.
+- **Git**: branch `claude/deps-audit` từ `dev` @ 47437b3.
