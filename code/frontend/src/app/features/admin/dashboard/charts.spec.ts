@@ -50,7 +50,7 @@ describe('dashboard charts', () => {
     expect(c.data.datasets[1].borderColor).toBe('#C4C9D2');
     expect(c.options.plugins.tooltip.mode).toBe('index');
     expect(c.options.plugins.tooltip.intersect).toBe(false);
-    expect(c.options.scales.y.ticks.callback(1_200_000)).toBe('1,2tr');
+    expect(c.options.scales.y.ticks.callback(1_200_000)).toBe('1tr2');
     expect(c.options.scales.y.ticks.callback(500_000)).toBe('500k');
     const item = { dataset: { label: 'Kỳ này' }, parsed: { y: 1_200_000 }, dataIndex: 0 };
     expect(c.options.plugins.tooltip.callbacks.label(item)).toBe('Kỳ này: 1.200.000đ');

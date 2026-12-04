@@ -13,12 +13,19 @@ export const MUTED = '#667085';
 export const animation = (): false | undefined =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined;
 
-/** Axis money label: 1200000 -> "1,2tr", 500000 -> "500k". */
+/**
+ * Compact VND (spec §5), rounded half up on integers: 850000 -> "850k", 8410000 -> "8tr4", 1230000000 -> "1tỷ2".
+ * Rounding that reaches the next tier is written in that tier (999600 -> "1tr").
+ */
 export function shortMoney(value: number): string {
-  const trim = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
-  if (Math.abs(value) >= 1_000_000) return trim(value / 1_000_000) + 'tr';
-  if (Math.abs(value) >= 1_000) return trim(value / 1_000) + 'k';
-  return String(value);
+  const v = Math.round(value);
+  if (Math.abs(v) < 1_000) return v + 'đ';
+  const tenths = (n: number, unit: string) => Math.floor(n / 10) + unit + (n % 10 ? n % 10 : '');
+  const thousands = Math.floor((v + 500) / 1_000);
+  if (thousands < 1_000) return thousands + 'k';
+  const hundredK = Math.floor((v + 50_000) / 100_000);
+  if (hundredK < 10_000) return tenths(hundredK, 'tr');
+  return tenths(Math.floor((v + 50_000_000) / 100_000_000), 'tỷ');
 }
 
 /** yyyy-MM-dd -> dd/MM */
