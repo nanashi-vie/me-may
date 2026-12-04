@@ -6031,3 +6031,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Minor để sau**: `document` toàn cục trong handler cuộn; ctrl/cmd-click vẫn cuộn; aria-label card visits thiếu "Đếm từ"; trục 0 hiện "0đ"; tùy chọn `tension` thừa trong biểu đồ traffic; bảng ẩn của traffic chưa định dạng số.
 - **Tiếp theo**: controller review cả branch, gỡ hai file spec/plan khỏi README "Đang mở" và xóa; tích hợp vào `dev`; deploy backend rồi frontend.
 - **Git**: branch `claude/dashboard-refresh`, chưa push, chưa merge `dev`, chưa deploy.
+
+#### Sửa sau review cuối (04/12, DASHBOARD-REFRESH-01)
+
+- **Đính chính**: (1) chunk dashboard trước làm mới đo lại ở `b287a1d` (worktree tạm, `npm ci` + `npm run build`): 200,41 kB raw / 60,61 kB transfer; sau (đầu branch, `c068147`) 218,17 kB / 64,95 kB, tức +17,76 kB raw / +4,34 kB transfer — thay số `0739def` (210,27 → 218,07) ở mục Kiểm tra trên, vì `0739def` đã gồm biểu đồ truy cập. (2) Doanh thu ≥ 1 tỷ **đã kiểm** trên trình duyệt: tổng thay bằng JS `999tỷ9` vừa khít cột 180px ở 1440px (scrollWidth = clientWidth = 180); bỏ khỏi "Chưa kiểm". (3) "ctrl/cmd-click vẫn cuộn" đã sửa ở `62a8cc7`, bỏ khỏi "Minor để sau"; "aria-label card visits thiếu Đếm từ" và "bảng ẩn traffic chưa định dạng số" cũng đã sửa ở `c068147`.
+- **Code**: `c068147` bảng ẩn traffic dùng số vi-VN (`1.200`), aria-label card Lượt truy cập thêm ", đếm từ dd/MM/yyyy" khi kỳ bắt đầu trước ngày đếm; thêm/chỉnh test.
+- **Tài liệu**: `product/DASHBOARD.md` gộp nốt tiêu chí kiểm tra làm mới (§8), ngoài phạm vi và phản mục tiêu (§2), sửa schema `book_copy_id`; `specs/DASHBOARD_REFRESH.md` và `DASHBOARD_REFRESH_PLAN.md` đã gộp và xóa, README về "Hiện không có spec/plan đang mở".
+- **Kiểm tra**: `npm test` (`code/frontend`) 91 file, 815 test đạt; `npm run build` đạt. Backend không đổi, không chạy lại.
+- **Git**: branch `claude/dashboard-refresh`, chưa push, chưa merge `dev`, chưa deploy.

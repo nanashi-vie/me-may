@@ -91,10 +91,11 @@ card đúng thứ tự, màu, đích link; biểu đồ mới có legend, bảng
   truy cập liệt kê Lượt truy cập trước Lượt xem sách (sửa sau QA, 62a8cc7).
 - 1024px: card 2 cột, biểu đồ xếp dọc; 860px: tên sách ở Bán chạy 321–331px, không tràn.
 - Console sạch (chỉ 401 trước khi đăng nhập).
-- **Chưa kiểm**: số doanh thu ≥ 1 tỷ trên trình duyệt (chỉ có unit test viết gọn), màn STAFF,
-  Workers runtime, môi trường thật.
+- Số ≥ 1 tỷ ở 1440px: thay bằng JS tổng `999tỷ9`, cột 180px vừa khít (scrollWidth 180 =
+  clientWidth 180), không tràn.
+- **Chưa kiểm**: màn STAFF, Workers runtime, môi trường thật.
 
 ### Chunk dashboard (build browser)
 
-Trước làm mới (`0739def`): 210,27 kB raw / 63,12 kB transfer. Sau (`62a8cc7`): 218,07 kB / 64,97 kB
-(+7,8 kB raw, +1,85 kB transfer; không thêm dependency, không đổi initial bundle).
+Trước làm mới (`b287a1d`, `dev`): 200,41 kB raw / 60,61 kB transfer. Sau (`c068147`, đầu branch): 218,17 kB /
+64,95 kB (+17,76 kB raw, +4,34 kB transfer; không thêm dependency, không đổi initial bundle).

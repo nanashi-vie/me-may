@@ -8,7 +8,7 @@ Thay dòng "Không có doanh thu/đơn hàng dashboard" trong
 [ORDER_ITEMS §4](ORDER_ITEMS.md) (owner chốt lại 03/12: theo ngày Hoàn tất). Quyết định ghi ở
 [DECISIONS](../context/DECISIONS.md); bằng chứng ở [DASHBOARD_VERIFICATION](../verification/DASHBOARD_VERIFICATION.md).
 
-Ghi chú nguồn quyết định: **[owner]** = user/chủ tiệm chốt trong buổi brainstorm 03/12;
+Ghi chú nguồn quyết định: **[owner]** = user/chủ tiệm chốt trong buổi brainstorm 03/12 (và 04/12 cho phần làm mới);
 **[agent]** = lựa chọn của agent, owner có thể sửa khi đọc.
 
 ## 1. Mục đích
@@ -34,6 +34,10 @@ tháng, hôm nay; nhìn được ngày nào chốt nhiều đơn để chọn ng
 - Xuất báo cáo, email báo cáo, dashboard trên điện thoại (admin desktop-first).
 - Đếm lượt truy cập quá khứ: dữ liệu chỉ có từ ngày triển khai.
 - Dịch vụ analytics bên ngoài (Cloudflare Web Analytics, GA). [owner chọn cách A]
+- Bộ lọc "có mua trong khoảng ngày" ở trang Khách; trang riêng cho lượt truy cập; mở trang
+  đích với bộ lọc điền sẵn từ card (card chỉ dẫn sang trang). [owner 04/12]
+- Đổi cách đếm truy cập/xem sách (§5.7) và quy tắc doanh thu, khách, đơn, ngày bán đông nhất,
+  bán chạy (§5): làm mới 04/12 chỉ đổi cách hiển thị.
 
 **Phản mục tiêu (dù chạy được vẫn là hỏng)**
 - Số doanh thu lệch với tổng tiền các đơn Hoàn tất mà chủ tự cộng từ danh sách đơn.
@@ -41,6 +45,9 @@ tháng, hôm nay; nhìn được ngày nào chốt nhiều đơn để chọn ng
 - STAFF thấy được tiền hoặc số liệu đơn (đơn hiện chặn STAFF cả GET — [ORDERS](ORDERS.md)).
 - Thêm thư viện biểu đồ hoặc framework mới chỉ để vẽ cột.
 - Tín hiệu đếm làm chậm hoặc làm lỗi trang public; backend sập thì public vẫn như hiện nay.
+- Số viết gọn làm sai số thật (số đầy đủ phải xem được ở rê chuột, tooltip, trình đọc màn hình).
+- Dùng đỏ thương hiệu `#9B1C28` hoặc đỏ/vàng trạng thái làm màu trang trí card.
+- Thêm thư viện icon/biểu đồ mới, gọi thêm API (mọi số vẫn trong một lần tải), biểu đồ hai trục dọc.
 
 ## 3. Các ô trên trang
 
@@ -78,7 +85,7 @@ Bản phác HTML lưu local tại `.superpowers/brainstorm/` (Git bỏ qua).
 - **Màu số liệu theo lẽ thường của dashboard, không dùng đỏ thương hiệu `#9B1C28`** trong
   vùng nội dung: đỏ trên số tiền/biểu đồ dễ đọc thành "lỗ/cảnh báo" và gây khó chịu. Đỏ
   thương hiệu chỉ còn ở sidebar như hiện tại. [owner 03/12]
-  - Dữ liệu chính (đường doanh thu, cột, đường truy cập): xanh dương `#257DE0` (đã chạy
+  - Dữ liệu chính (đường doanh thu, cột lượt truy cập): xanh dương `#257DE0` (đã chạy
     validator dataviz trên nền trắng: đạt), vùng gradient từ `#257DE0` 20% về 0%.
   - Kỳ trước / cột thường: xám `#C4C9D2`; lưới và trục `#EAECF0`/`#667085`.
   - Tăng: nền `#ECFDF3`, chữ `#067647`, có mũi tên ▲; giảm: nền `#FEF3F2`, chữ `#B42318`,
@@ -227,7 +234,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   (theo mã sách). Mã không tồn tại hoặc sách không Xuất bản thì bỏ qua, vẫn trả 204.
 - **Lưu trữ:** migration mới tạo hai bảng đếm theo ngày, ví dụ
   `site_visit_daily(day DATE PK, visits BIGINT)` và
-  `book_view_daily(day DATE, book_id BIGINT, views BIGINT, PK(day, book_id))`, ghi bằng
+  `book_view_daily(day DATE, book_copy_id BIGINT, views BIGINT, PK(day, book_copy_id))`, ghi bằng
   `INSERT … ON CONFLICT DO UPDATE SET n = n + 1`. Không cột nào chứa dữ liệu về người xem.
 - **Chống bơm số:** Worker proxy `/api` hiện chỉ chuyển 5 header (`worker-runtime.ts`),
   backend không thấy IP/user agent. Vì vậy: Worker bỏ qua (trả 204, không proxy) tín hiệu
@@ -239,7 +246,8 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   addedPrevious}` (mục 5.9) và `trafficSeries [{date, visits, bookViews}]` thay cho
   `visitSeries` (cùng mốc ngày/tuần với chuỗi doanh thu; `bookViews` = tổng `views` của
   `book_view_daily` mọi sách theo ngày, đọc từ cột `book_copy_id`). Giữ `Metric` truy cập
-  (tổng, kỳ trước, hôm nay) và `countingSince`. Vẫn chỉ OWNER, một lần tải. [agent]
+  (tổng, kỳ trước, hôm nay) và `countingSince`; bỏ giá trị kỳ trước trong chuỗi truy cập và
+  component đường xu hướng nhỏ `visit-sparkline.ts`. Vẫn chỉ OWNER, một lần tải. [agent]
 - Truy vấn doanh thu cần index theo `completed_at` cho đơn COMPLETED nếu chưa có. [agent]
 - Thời gian phản hồi API đọc mục tiêu < 500 ms với dữ liệu hiện tại; không cần cache trước. [agent]
 
@@ -268,6 +276,15 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   trong ngày phía client, tăng đúng phía server, bỏ qua sách Ẩn/không tồn tại, rate limit.
 - Frontend: build; trên trình duyệt thật kiểm bố cục hướng 1 (card, biểu đồ, link card, số viết gọn), đổi kỳ cập nhật mọi ô, link nhắc
   việc mở đúng tab đơn, tín hiệu đếm gửi một lần/ngày, không gửi khi SSR hoặc ở admin.
+- **Làm mới 04/12 — backend:** chuỗi lượt xem sách đúng tổng theo ngày và theo tuần, ranh giới 0h
+  giờ VN; mã đang bán chỉ tính Xuất bản + Còn hàng, bỏ Thùng rác; mã mới trong kỳ/kỳ trước đúng số
+  ngày; STAFF bị chặn.
+- **Làm mới 04/12 — frontend:** bảng 5.8 thành test (kể cả 999.600 → `1tr`); card đúng thứ tự,
+  màu, ô %, dòng phụ; link đúng đích và đi được bằng bàn phím; biểu đồ mới có legend, tooltip,
+  bảng ẩn; trạng thái tải/lỗi/chưa có số đếm.
+- **Làm mới 04/12 — trình duyệt thật** ở 1440px và ~1024px: bố cục hướng 1, số tiền ≥ 1 tỷ không
+  tràn card, rê chuột card và biểu đồ, đổi kỳ cập nhật mọi ô; ghi chunk dashboard trước/sau vào
+  bằng chứng.
 - Đối chiếu tay: tổng doanh thu một tháng mẫu bằng tổng cột "Tổng đơn" của tab Hoàn tất
   lọc cùng khoảng ngày hoàn tất.
 - Bằng chứng ghi ở [DASHBOARD_VERIFICATION](../verification/DASHBOARD_VERIFICATION.md) và DEV_LOG.
