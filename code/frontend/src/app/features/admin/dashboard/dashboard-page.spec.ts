@@ -28,8 +28,13 @@ const dashboard = (patch: Partial<Dashboard> = {}): Dashboard => ({
   ...patch,
 });
 
-async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', load: () => Observable<Dashboard> = () => of(dashboard())) {
-  const params = new BehaviorSubject(convertToParamMap({}));
+async function setup(
+  role: 'OWNER' | 'STAFF' = 'OWNER',
+  load: () => Observable<Dashboard> = () => of(dashboard()),
+  url = '/',
+) {
+  const query = Object.fromEntries(new URL(url, 'http://x').searchParams);
+  const params = new BehaviorSubject(convertToParamMap(query));
   const api = { load: vi.fn((..._args: string[]) => load()) };
   TestBed.configureTestingModule({
     imports: [DashboardPage],
@@ -41,6 +46,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', load: () => Observable<D
       { provide: CREATE_CHART, useValue: () => ({ destroy: vi.fn(), update: vi.fn(), data: {} }) },
     ],
   });
+  if (url !== '/') await TestBed.inject(Router).navigateByUrl(url);
   const f = TestBed.createComponent(DashboardPage);
   f.detectChanges();
   await f.whenStable();
@@ -57,19 +63,68 @@ describe('DashboardPage', () => {
     expect(api.load).not.toHaveBeenCalled();
   });
 
-  it('shows the three KPI tiles with change and today lines', async () => {
-    const { text } = await setup();
-    expect(text('[data-tile=revenue]')).toContain('42.600.000đ');
-    expect(text('[data-tile=revenue]')).toContain('▲ 12%');
-    expect(text('[data-tile=revenue]')).toContain('Hôm nay 2.100.000đ');
+  it('shows four cards in order', async () => {
+    const { el, text } = await setup('OWNER', () => of(dashboard({ books: { selling: 1234, added: 6, addedPrevious: 4 } })));
+    const ids = Array.from(el.querySelectorAll('.cards > [data-tile]')).map((c) => c.getAttribute('data-tile'));
+    expect(ids).toEqual(['visits', 'books', 'customers', 'orders']);
+    expect(text('[data-tile=books] .big')).toBe('1.234');
+    expect(text('[data-tile=books] .delta')).toBe('▲ 50%');
+    expect(text('[data-tile=books]')).toContain('+6 mã mới trong kỳ');
     expect(text('[data-tile=customers]')).toContain('+6 hôm nay');
     expect(text('[data-tile=orders]')).toContain('▼ 3%');
+    expect(text('[data-tile=visits]')).toContain('+40 hôm nay');
+    expect(el.querySelector('[data-tile=visits]')!.getAttribute('aria-label')).toBe('Lượt truy cập 900, chưa có kỳ trước để so, +40 hôm nay — xem biểu đồ');
+    expect(el.querySelectorAll('.cards svg[aria-hidden=true]').length).toBe(4);
   });
 
-  it('shows a dash when the previous period is zero', async () => {
+  it('cards link to their pages', async () => {
+    const { el } = await setup();
+    const href = (id: string) => el.querySelector(`a[data-tile=${id}]`)!.getAttribute('href');
+    expect(href('books')).toBe('/admin/sach');
+    expect(href('customers')).toBe('/admin/customers');
+    expect(href('orders')).toBe('/admin/orders');
+  });
+
+  it('visits card scrolls to the traffic chart and keeps the period', async () => {
+    const query = { ky: 'tuy-chon', tu: '2026-11-01', den: '2026-11-15' };
+    const { el } = await setup('OWNER', undefined, '/?ky=tuy-chon&tu=2026-11-01&den=2026-11-15');
+    const link = el.querySelector<HTMLAnchorElement>('a[data-tile=visits]')!;
+    const url = new URL(link.getAttribute('href')!, 'http://x');
+    expect(url.hash).toBe('#truy-cap');
+    expect(Object.fromEntries(url.searchParams)).toEqual(query);
+    const target = el.querySelector<HTMLElement>('#truy-cap')!;
+    expect(target.getAttribute('data-tile')).toBe('traffic');
+    target.scrollIntoView = vi.fn();
+    link.click();
+    expect(target.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('revenue card shows the compact total with the full amount for assistive tech', async () => {
+    const { el, text } = await setup('OWNER', () => of(dashboard({ revenue: metric(8_410_000, 6_200_000, 0) })));
+    const total = el.querySelector<HTMLAnchorElement>('[data-tile=revenue-chart] a.total')!;
+    expect(total.getAttribute('href')).toBe('/admin/orders');
+    expect(text('[data-tile=revenue-chart] .big')).toBe('8tr4');
+    expect(el.querySelector('[data-tile=revenue-chart] .big')!.getAttribute('title')).toBe('8.410.000đ');
+    expect(total.getAttribute('aria-label')).toContain('8.410.000đ');
+    expect(text('[data-tile=revenue-chart] .total')).toContain('▲ 36%');
+    expect(text('[data-tile=revenue-chart] .total')).toContain('so với 6tr2 kỳ trước');
+    expect(text('[data-tile=revenue-chart] .total')).toContain('Hôm nay 0đ');
+    expect(total.querySelector('app-revenue-chart')).toBeNull();
+    expect(el.querySelector('[data-tile=revenue-chart] app-revenue-chart')).not.toBeNull();
+  });
+
+  it('hides the comparison line when the previous revenue is zero', async () => {
     const { text } = await setup('OWNER', () => of(dashboard({ revenue: metric(100, 0, 0) })));
-    expect(text('[data-tile=revenue]')).toContain('—');
-    expect(text('[data-tile=revenue]')).not.toContain('%');
+    expect(text('[data-tile=revenue-chart] .delta')).toBe('—');
+    expect(text('[data-tile=revenue-chart] .total')).not.toContain('so với');
+    expect(text('[data-tile=revenue-chart] .total')).not.toContain('%');
+  });
+
+  it('lays out the chart rows in order without the old sparkline tile', async () => {
+    const { el } = await setup();
+    const ids = Array.from(el.querySelectorAll('.grid > [data-tile]')).map((c) => c.getAttribute('data-tile'));
+    expect(ids).toEqual(['revenue-chart', 'weekday', 'traffic', 'top-viewed', 'top-selling']);
+    expect(el.querySelector('[data-tile=revenue]')).toBeNull();
   });
 
   it('rounds the change per ruling R1', () => {
@@ -109,30 +164,36 @@ describe('DashboardPage', () => {
   it('shows an error with retry in every tile and retries', async () => {
     let fail = true;
     const { f, el, api } = await setup('OWNER', () => (fail ? throwError(() => new Error('x')) : of(dashboard())));
-    const tiles = ['revenue', 'customers', 'orders', 'revenue-chart', 'visits', 'weekday', 'top-selling', 'top-viewed'];
+    const tiles = ['visits', 'books', 'customers', 'orders', 'revenue-chart', 'weekday', 'traffic', 'top-selling', 'top-viewed'];
     for (const t of tiles) expect(el.querySelector(`[data-tile=${t}]`)!.textContent).toContain('Không tải được — Thử lại');
     fail = false;
-    el.querySelector<HTMLButtonElement>('[data-tile=revenue] button')!.click();
+    el.querySelector<HTMLButtonElement>('[data-tile=revenue-chart] button')!.click();
     f.detectChanges();
     await f.whenStable();
     f.detectChanges();
     expect(api.load).toHaveBeenCalledTimes(2);
-    expect(el.querySelector('[data-tile=revenue]')!.textContent).toContain('42.600.000đ');
+    expect(el.querySelector('[data-tile=revenue-chart] .big')!.textContent).toContain('42tr6');
+    expect(el.querySelector('a[data-tile=orders]')).not.toBeNull();
   });
 
   it('shows skeletons while loading', async () => {
     const { el } = await setup('OWNER', () => NEVER);
-    expect(el.querySelector('[data-tile=revenue] .skeleton')).not.toBeNull();
+    for (const t of ['visits', 'books', 'revenue-chart', 'traffic']) {
+      expect(el.querySelector(`[data-tile=${t}] .skeleton`)).not.toBeNull();
+    }
+    expect(el.querySelector('a[data-tile]')).toBeNull();
   });
 
   it('explains visits when counting has not started', async () => {
     const { text } = await setup('OWNER', () => of(dashboard({ countingSince: null })));
     expect(text('[data-tile=visits]')).toContain('Bắt đầu đếm từ khi triển khai');
+    expect(text('[data-tile=traffic]')).toContain('Bắt đầu đếm từ khi triển khai');
   });
 
   it('shows the counting start date when the period begins before it', async () => {
     const { text } = await setup('OWNER', () => of(dashboard({ countingSince: '2026-12-02' })));
     expect(text('[data-tile=visits]')).toContain('Đếm từ 02/12/2026');
+    expect(text('[data-tile=traffic]')).toContain('Đếm từ 02/12/2026');
     expect(text('[data-tile=top-viewed]')).toContain('Đếm từ 02/12/2026');
   });
 
@@ -148,6 +209,9 @@ describe('DashboardPage', () => {
     expect(rows[0].querySelector('a')!.getAttribute('href')).toBe('/admin/sach/77');
     expect(rows[1].querySelector('a')).toBeNull();
     expect(rows[1].textContent).toContain('Sách ngoài');
+    expect(rows[0].querySelector('.code')!.textContent).toBe('MM001');
+    expect(rows[0].querySelector('.qty')!.textContent).toBe('3 cuốn');
+    expect(rows[0].querySelector('.rev')!.textContent).toBe('150.000đ');
     expect(el.querySelector('[data-tile=top-viewed] a')!.getAttribute('href')).toBe('/admin/sach/78');
   });
 

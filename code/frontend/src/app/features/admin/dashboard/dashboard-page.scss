@@ -12,17 +12,53 @@ h2 { font: 700 0.95rem/1.3 var(--font-sans); color: #667085; margin: 0 0 10px; s
   a { color: inherit; text-decoration: none; &:hover { text-decoration: underline; } }
   b { color: #b54708; }
 }
-.grid {
-  display: grid; gap: 14px; grid-template-columns: 1fr;
+/* Spec §4.4: cards 4-up from 1200px, 2-up from 768px; chart rows 2/3 + 1/3 from 1200px, stacked below. */
+.cards {
+  display: grid; gap: 14px; margin-bottom: 14px; grid-template-columns: 1fr;
   @media (min-width: 768px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1200px) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.grid {
+  display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr);
   @media (min-width: 1200px) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    > .kpi, > .side { grid-column: span 2; }
-    > .revenue-chart { grid-column: span 4; }
-    > .top { grid-column: span 3; }
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    > .wide { grid-column: span 2; }
+    > .full { grid-column: 1 / -1; }
   }
 }
-.side { display: grid; gap: 14px; align-content: start; }
+/* Spec §4.1: card style A — fixed pale tone, same-tone border and icon chip. */
+.kpi {
+  position: relative; display: block; color: inherit; text-decoration: none;
+  --tone: #fff; --edge: #eaecf0; background: var(--tone); border-color: var(--edge);
+  &.visits { --tone: #eff6ff; --edge: #d1e9ff; }
+  &.books { --tone: #f4f3ff; --edge: #e4e1ff; }
+  &.customers { --tone: #f0fdf9; --edge: #ccfbef; }
+  &.orders { --tone: #fef6ee; --edge: #fdead7; }
+  h2 { padding-right: 44px; }
+  .delta.up, .delta.down, .delta.flat { background: #fff; }
+  .icon {
+    position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
+    width: 34px; height: 34px; border-radius: 10px; background: var(--edge); color: #1f2328;
+  }
+}
+a.kpi, a.total {
+  .go { position: absolute; right: 14px; top: 12px; color: #667085; font-size: 0.9rem; opacity: 0; transition: opacity 0.15s; }
+  &:hover { box-shadow: 0 4px 14px rgba(16, 24, 40, 0.08); .go { opacity: 1; } }
+  &:focus-visible { outline: 2px solid #257de0; outline-offset: 2px; .go { opacity: 1; } }
+}
+a.kpi { transition: box-shadow 0.15s, transform 0.15s; .go { top: auto; bottom: 12px; } }
+@media (prefers-reduced-motion: no-preference) { a.kpi:hover { transform: translateY(-2px); } }
+/* Spec §4.2: number column (~180px) beside the revenue chart; stacked when the card is narrow. */
+.revenue-chart { container-type: inline-size; display: flex; flex-direction: column; }
+.revenue { flex: 1; display: grid; gap: 16px; grid-template-columns: 180px minmax(0, 1fr); }
+@container (max-width: 600px) { .revenue { grid-template-columns: minmax(0, 1fr); } }
+.total {
+  position: relative; display: block; align-self: start; margin: -8px; padding: 8px; border-radius: 10px;
+  color: inherit; text-decoration: none; min-width: 0;
+  .big { font-size: 2rem; margin-top: 4px; }
+}
+.chart { display: flex; flex-direction: column; app-traffic-chart { flex: 1; } }
+#truy-cap { scroll-margin-top: 16px; &:focus { outline: none; } }
 .big { font: 800 1.8rem/1.2 var(--font-sans); margin: 0; overflow-wrap: anywhere; }
 .sub { margin: 6px 0 0; color: #667085; font-size: 0.85rem; }
 .delta { display: inline-block; padding: 1px 8px; margin-right: 6px; border-radius: 999px; font-weight: 650;
@@ -34,7 +70,20 @@ h2 { font: 700 0.95rem/1.3 var(--font-sans); color: #667085; margin: 0 0 10px; s
 .skeleton { height: 48px; border-radius: 10px; background: #f2f4f7; &.tall { height: 220px; } }
 .tile-error { color: #667085; button { border: 0; background: none; color: #257de0; font: inherit; cursor: pointer; text-decoration: underline; } }
 ol { list-style: none; margin: 0; padding: 0; }
-.row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eaecf0; color: inherit; text-decoration: none; &.no-cover { grid-template-columns: minmax(0, 1fr) auto; } }
+.row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eaecf0; color: inherit; text-decoration: none; }
+/* Spec §4.4: top sellers span the row, so code, outside tag, copies and full revenue get their own columns. */
+.sold {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  grid-template-areas: "cover title qty rev" "cover meta meta meta";
+  img, .cover { grid-area: cover; } .title { grid-area: title; } .qty { grid-area: qty; } .rev { grid-area: rev; }
+  .code, .tag { grid-area: meta; } /* a row has a code or the outside tag, never both */
+  @media (min-width: 768px) {
+    grid-template-columns: 32px minmax(0, 1fr) 110px 100px 80px 130px;
+    grid-template-areas: "cover title code tag qty rev";
+    .code { grid-area: code; } .tag { grid-area: tag; }
+  }
+}
+.cover.blank { background: none; }
 a.row:hover { background: #f9fafb; }
 li:first-child .row { border-top: 0; }
 img, .cover { width: 32px; height: 44px; border-radius: 4px; object-fit: cover; background: #f2f4f7; }
@@ -45,4 +94,3 @@ img, .cover { width: 32px; height: 44px; border-radius: 4px; object-fit: cover; 
 .badge { padding: 1px 8px; border-radius: 999px; background: #f2f4f7; color: #667085; font-size: 0.72rem; font-style: normal; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) { .skeleton { animation: pulse 1.4s ease-in-out infinite; } }
 @keyframes pulse { 50% { opacity: 0.55; } }
-.revenue-chart { display: flex; flex-direction: column; app-revenue-chart { flex: 1; } }

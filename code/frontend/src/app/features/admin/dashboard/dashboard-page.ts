@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { shopDay } from '../../../shared/date-presets/date-presets';
 import { vnd } from '../orders/order-values';
 import { Overview } from '../overview';
+import { shortMoney } from './chart-options';
 import { RevenueChart } from './revenue-chart';
 import { TrafficChart } from './traffic-chart';
 import { WeekdayChart } from './weekday-chart';
@@ -15,7 +16,16 @@ import { Dashboard, Metric } from './dashboard-models';
 import { PERIOD_OPTIONS, PeriodKey, periodFromQuery } from './dashboard-period';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: Dashboard };
+type CardId = 'visits' | 'books' | 'customers' | 'orders';
 const number = new Intl.NumberFormat('vi-VN');
+
+/** Spec §3–4.5: top row order, link targets and the action named in each link. */
+const CARDS: { id: CardId; title: string; link: string[]; action: string }[] = [
+  { id: 'visits', title: 'Lượt truy cập', link: [], action: 'xem biểu đồ' },
+  { id: 'books', title: 'Mã sách đang bán', link: ['/admin/sach'], action: 'xem danh sách sách' },
+  { id: 'customers', title: 'Khách', link: ['/admin/customers'], action: 'xem khách' },
+  { id: 'orders', title: 'Đơn hàng', link: ['/admin/orders'], action: 'xem đơn hàng' },
+];
 
 /** Ruling R1: whole-percent change; no base to compare with gives null (shown as "—"). */
 export function percentChange(m: Metric): number | null {
@@ -34,6 +44,7 @@ export class DashboardPage {
   private readonly router = inject(Router);
   readonly owner = inject(AuthService).user()?.role === 'OWNER';
   readonly options = PERIOD_OPTIONS;
+  readonly cards = CARDS;
   readonly today = shopDay();
   readonly period = toSignal(
     this.route.queryParamMap.pipe(map((q) => periodFromQuery(q))),
@@ -81,11 +92,48 @@ export class DashboardPage {
     return d.countingSince.split('-').reverse().join('/');
   }
 
+  /** Router anchor scrolling is off app-wide, so the visits card scrolls to the chart itself. */
+  scrollTo(id: string) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const calm = typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
+  }
+
+  /** Numbers, change and accessible name for one top-row card. */
+  card(c: (typeof CARDS)[number], d: Dashboard) {
+    const id = c.id;
+    const m: Metric = id === 'books' ? { value: d.books.added, previous: d.books.addedPrevious, today: 0 } : d[id];
+    const big = formatCount(id === 'books' ? d.books.selling : m.value);
+    const sub = id === 'books' ? '+' + formatCount(d.books.added) + ' mã mới trong kỳ' : '+' + formatCount(m.today) + ' hôm nay';
+    const delta = this.change(m);
+    const pending = id === 'visits' && d.countingSince === null;
+    const label = pending
+      ? `${c.title}: bắt đầu đếm từ khi triển khai — ${c.action}`
+      : `${c.title} ${big}, ${delta.words}, ${sub} — ${c.action}`;
+    return { big, sub, delta, pending, label };
+  }
+
+  /** Accessible name of the revenue total: full amounts, since the visible ones are shortened. */
+  revenueLabel(m: Metric) {
+    const delta = this.change(m);
+    const before = m.previous ? ` so với ${vnd(m.previous)} kỳ trước` : '';
+    return `Tổng doanh thu ${vnd(m.value)}, ${delta.words}${before}, hôm nay ${vnd(m.today)} — xem đơn hàng`;
+  }
+
   money = vnd;
-  count = (n: number) => number.format(n);
+  short = shortMoney;
+  count = formatCount;
   change(m: Metric) {
     const pct = percentChange(m);
-    if (pct === null) return { text: '—', tone: 'flat' };
-    return pct >= 0 ? { text: '▲ ' + pct + '%', tone: 'up' } : { text: '▼ ' + Math.abs(pct) + '%', tone: 'down' };
+    if (pct === null) return { text: '—', tone: 'flat', words: 'chưa có kỳ trước để so' };
+    return pct >= 0
+      ? { text: '▲ ' + pct + '%', tone: 'up', words: 'tăng ' + pct + '%' }
+      : { text: '▼ ' + Math.abs(pct) + '%', tone: 'down', words: 'giảm ' + Math.abs(pct) + '%' };
   }
+}
+
+function formatCount(n: number) {
+  return number.format(n);
 }
