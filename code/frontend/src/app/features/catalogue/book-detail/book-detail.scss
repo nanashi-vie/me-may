@@ -29,6 +29,9 @@ h2 { font-size: 1.1rem; margin-bottom: .3rem; }
 .detail-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem 1.5rem; align-items: start; margin: .35rem 0 .75rem; }
 .meta-col { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; min-width: 0; }
 .meta-col :is(.code, .meta-item) { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--muted); }
+.admin-code { display: inline-flex; align-items: center; gap: 3px; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.admin-code svg { color: var(--action, currentColor); }
+.admin-code:hover strong { text-decoration: underline; }
 .meta-col strong { color: var(--ink); }
 .meta-link { color: var(--red); font-weight: 700; text-decoration: none; &:is(:hover, :focus-visible) { text-decoration: underline; } }
 @media (max-width: 520px) { .detail-meta-grid { grid-template-columns: 1fr; } }
@@ -48,7 +51,14 @@ dl { display: grid; grid-template-columns: 1fr 2fr; gap: .6rem; font-size: .9rem
 dt { font-weight: 600; }
 dd { margin: 0; }
 .contact-actions { --heart-gap: 0; --heart-width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .9rem; }
-.contact-actions > button { min-height: 44px; font-weight: 700; }
+.contact-actions > button { min-height: 44px; font-weight: 700; transition: transform .15s ease, box-shadow .15s ease; }
+@media (hover: hover) {
+  .contact-actions > button:hover:not(:disabled) { box-shadow: 0 4px 10px rgb(0 0 0 / 12%); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .contact-actions > button:hover:not(:disabled) { transform: translateY(-2px); }
+}
+.contact-actions > button:active { transform: none; box-shadow: none; }
 .contact-extra { margin-top: .7rem; text-align: center; p { margin: 0; } }
 .community { font-size: .9rem; }
 .loading { min-height: 60vh; padding-top: 3rem; }

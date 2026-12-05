@@ -6039,3 +6039,22 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Tài liệu**: `product/DASHBOARD.md` gộp nốt tiêu chí kiểm tra làm mới (§8), ngoài phạm vi và phản mục tiêu (§2), sửa schema `book_copy_id`; `specs/DASHBOARD_REFRESH.md` và `DASHBOARD_REFRESH_PLAN.md` đã gộp và xóa, README về "Hiện không có spec/plan đang mở".
 - **Kiểm tra**: `npm test` (`code/frontend`) 91 file, 815 test đạt; `npm run build` đạt. Backend không đổi, không chạy lại.
 - **Git**: branch `claude/dashboard-refresh`, chưa push, chưa merge `dev`, chưa deploy.
+
+### 2026-12-04 — DEPS-AUDIT-01 — Dọn lỗ hổng dependency công cụ build frontend
+
+- **Yêu cầu**: log build Cloudflare (`main` 015c8d0) báo 17 lỗ hổng npm (12 moderate, 4 high, 1 critical); owner duyệt dọn trên branch riêng. Build dev lỗi trước đó ("installing tools or dependencies") không tái hiện: `npm ci` sạch với Node 24.22.1 + npm 10.9.3 thành công, build `main` cùng lockfile Ready → coi là lỗi tạm của Cloudflare.
+- **Phân loại**: `npm audit --omit=dev` = 0; cả 17 nằm trong devDependencies (`@angular/cli`, `wrangler`), không vào bundle. Critical là `cross-spawn` 7.0.6 (chèn lệnh khi spawn file batch trên Windows, qua `@angular/cli` → `@modelcontextprotocol/sdk`).
+- **Đã đổi** (`code/frontend/package.json`, `package-lock.json`): `npm audit fix` (không `--force`) nâng `cross-spawn` 7.1.0, `hono`/`@hono/node-server`, `ws`, `tar` 7.5.24, `glob`, `@angular/cli` 21.2.31 trong phạm vi semver; `wrangler` 4.152.0 → 4.171.0 (vẫn ghim chính xác). Giữ override `@modelcontextprotocol/sdk` 1.32.0: dải dependency của nó đã cho phép bản vá.
+- **Còn lại 11** (10 moderate, 1 high), đều trong `@angular/cli` → `pacote`: `tar` cần ≥ 8.0.2 nhưng `pacote` mới nhất (22.0.2) vẫn yêu cầu `tar ^7.4.3`; chuỗi `minimatch`/`glob`/`sigstore`/`tuf-js` tương tự. npm chỉ gợi ý hạ `@angular/cli` xuống 18 (phá vỡ Angular 21) → không áp dụng, không ép override major. Chỉ ảnh hưởng máy build khi CLI tải/giải nén gói; chờ Angular CLI cập nhật.
+- **Kiểm tra** (`code/frontend`): `npm test` 91 file đạt; `npm run build` và `npm run build:workers` đạt; `npx wrangler deploy --dry-run` với 4.171.0 đạt (bindings đúng). Backend không đổi, không chạy.
+- **Tiếp theo**: owner merge `dev` → `main`, xem log build Cloudflare còn 11 lỗ hổng như trên; chạy lại `npm audit` khi lên Angular CLI bản mới.
+- **Git**: branch `claude/deps-audit` từ `dev` @ 47437b3.
+
+### 2026-12-05 — PUBLIC-ADMIN-SHORTCUTS-01 — Lối tắt admin ở trang sách, hover nút Quan tâm, gỡ link Quản trị public
+
+- **Yêu cầu** (owner chốt qua buổi hỏi-đáp 05/12): (1) Mã sách ở `/sach/:slug` thành link ↗ sang `/admin/sach/{id}` (tab mới) chỉ cho trình duyệt có phiên admin còn hạn, OWNER và STAFF; khách thường không đổi gì, không có request thêm; (2) nút Quan tâm (component dùng chung) và nút Liên hệ cạnh nó nổi khi hover; (3) gỡ link "Quản trị" ở footer và cuối menu mobile, vào admin bằng `/admin`.
+- **Commit**: `1a95d6f` cờ `memay.admin.v1` trong `AuthService` (đặt khi nhận phiên, xóa khi `invalidateSession`) + link Mã sách trong `book-detail` (afterNextRender, chỉ gọi `/auth/me` khi có cờ; `Injector` lấy `AuthService` lười để khách thường không khởi tạo); `f407ab3` hover `translateY(-2px)` + bóng, gate `@media (hover: hover)` và `prefers-reduced-motion: no-preference`; `d3e77aa` gỡ link/hàm `isLoggedInAdmin`/`adminLink`/CSS `.sidebar-admin-*`, đổi 2 test thành kiểm không còn link `/admin`.
+- **Kiểm tra** (`code/frontend`): `npm test` 91 file đạt; `npm run build`, `npm run build:workers` đạt. Trình duyệt thật (dev 4213 + backend 18080, `me_may_dev`): khách thường ở `/sach/mm-000012` không gọi `/auth/me`, không có link `/admin`; HTML SSR (`curl`) không chứa `/admin` hay "Quản trị"; sau đăng nhập OWNER local, cờ = `1`, Mã sách là link `/admin/sach/12` `target=_blank`, aria-label đủ ý; hover Quan tâm/Liên hệ `translateY(-2px)` + bóng ở trang chi tiết và thẻ sách trang chủ. Lỗi 500 ảnh bìa `mm-000001` là dữ liệu local có sẵn, không liên quan. Chưa kiểm trên thiết bị cảm ứng thật.
+- **Tài liệu**: `DESIGN.md` (footer bỏ Quản trị; quy tắc lối vào admin và hover), PROGRESS.
+- **Lưu ý vận hành**: báo nhân viên lưu bookmark `memaybooks.com/admin`. Admin đăng nhập trước bản này chỉ thấy link Mã sách sau khi mở `/admin` một lần (để đặt cờ).
+- **Git**: branch `claude/public-admin-shortcuts` từ `dev` @ b3f25f9.

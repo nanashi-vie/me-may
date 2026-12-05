@@ -49,7 +49,8 @@ describe('Public theme switch', () => {
     expect(f.nativeElement.getAttribute('data-theme')).toBe('light');
     expect(localStorage.getItem('memay.theme.v1')).toBe('light');
     expect(f.nativeElement.querySelector('.header-links a[href^="/admin"]')).toBeNull();
-    expect(f.nativeElement.querySelector('footer a[href="/admin"]')).toBeTruthy();
+    expect(f.nativeElement.querySelector('a[href^="/admin"]')).toBeNull();
+    expect(f.nativeElement.textContent).not.toContain('Quản trị');
   });
 
   it('restores saved dark theme without putting theme attributes on document/admin', async () => {

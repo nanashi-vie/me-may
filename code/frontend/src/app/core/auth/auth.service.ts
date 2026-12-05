@@ -8,6 +8,21 @@ import { outageCode } from '../outage/backend-status';
 export interface CurrentAdmin { id: number; email: string; role: 'OWNER' | 'STAFF'; }
 export interface CsrfResponse { headerName: string; token: string; }
 
+/**
+ * Marks a browser that has had an admin session, so public pages ask /auth/me only there.
+ * Not a security boundary: the backend still checks every admin request.
+ */
+export const ADMIN_HINT_KEY = 'memay.admin.v1';
+export function hasAdminHint(): boolean {
+  try { return globalThis.localStorage?.getItem(ADMIN_HINT_KEY) === '1'; } catch { return false; }
+}
+function setAdminHint(on: boolean) {
+  try {
+    if (on) globalThis.localStorage?.setItem(ADMIN_HINT_KEY, '1');
+    else globalThis.localStorage?.removeItem(ADMIN_HINT_KEY);
+  } catch { /* storage may be blocked */ }
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -28,6 +43,7 @@ export class AuthService {
     this.clearCsrf();
     this.currentUser.set(null);
     this.sessionEpoch.update(value => value + 1);
+    setAdminHint(false);
   }
   private accept(user:CurrentAdmin) {
     const before=this.currentUser();
@@ -36,6 +52,7 @@ export class AuthService {
       this.sessionEpoch.update(value=>value+1);
     }
     this.currentUser.set(user);
+    setAdminHint(true);
   }
   private readonly options = { withCredentials: true, transferCache: false } as const;
 

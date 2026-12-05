@@ -47,7 +47,15 @@ import { WishlistStore } from './wishlist-store';
       text-align: center;
       gap: var(--heart-icon-gap, 0.35rem);
       white-space: nowrap;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
+    @media (hover: hover) {
+      .heart:hover:not(:disabled) { box-shadow: 0 4px 10px rgb(0 0 0 / 12%); }
+    }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      .heart:hover:not(:disabled) { transform: translateY(-2px); }
+    }
+    .heart:active { transform: none; box-shadow: none; }
     .heart[aria-pressed='true'] {
       color: var(--red);
       border-color: var(--red);

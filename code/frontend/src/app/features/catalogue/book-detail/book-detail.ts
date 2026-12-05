@@ -11,6 +11,8 @@ import {
   TransferState,
   makeStateKey,
   PLATFORM_ID,
+  Injector,
+  afterNextRender,
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -38,6 +40,7 @@ import {
 } from '../../admin/books/book-copy';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { ContentProtection } from '../../../shared/content-protection/content-protection';
+import { AuthService, hasAdminHint } from '../../../core/auth/auth.service';
 @Component({
   selector: 'app-book-detail',
   imports: [PublicSkeleton, RouterLink, PublicError, ContactDialog, WishlistButton, BookCarousel, Breadcrumb],
@@ -481,6 +484,8 @@ export class BookDetail {
   private readonly state = inject(TransferState);
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
   private readonly beacon = inject(MetricsBeacon);
+  /** True only in a browser with a live admin session; never rendered on the server. */
+  readonly admin = signal(false);
   private readonly stateKey = makeStateKey<PublicBook | null>('memay-detail-book');
   readonly error = signal(0);
   readonly config = signal<ContactConfig | null>(null);
@@ -518,6 +523,11 @@ export class BookDetail {
   }
   readonly readingNote = READING_NOTE;
   constructor() {
+    const injector = inject(Injector);
+    afterNextRender(() => {
+      if (!hasAdminHint()) return;
+      injector.get(AuthService).refresh().subscribe({ next: (u) => this.admin.set(!!u), error: () => this.admin.set(false) });
+    });
     const initial = this.state.get(this.stateKey, null);
     this.state.remove(this.stateKey);
     if (initial?.slug === this.route.snapshot.paramMap.get('slug')) this.accept(initial);
