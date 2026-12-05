@@ -6049,3 +6049,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): `npm test` 91 file đạt; `npm run build` và `npm run build:workers` đạt; `npx wrangler deploy --dry-run` với 4.171.0 đạt (bindings đúng). Backend không đổi, không chạy.
 - **Tiếp theo**: owner merge `dev` → `main`, xem log build Cloudflare còn 11 lỗ hổng như trên; chạy lại `npm audit` khi lên Angular CLI bản mới.
 - **Git**: branch `claude/deps-audit` từ `dev` @ 47437b3.
+
+### 2026-12-05 — PUBLIC-ADMIN-SHORTCUTS-01 — Lối tắt admin ở trang sách, hover nút Quan tâm, gỡ link Quản trị public
+
+- **Yêu cầu** (owner chốt qua buổi hỏi-đáp 05/12): (1) Mã sách ở `/sach/:slug` thành link ↗ sang `/admin/sach/{id}` (tab mới) chỉ cho trình duyệt có phiên admin còn hạn, OWNER và STAFF; khách thường không đổi gì, không có request thêm; (2) nút Quan tâm (component dùng chung) và nút Liên hệ cạnh nó nổi khi hover; (3) gỡ link "Quản trị" ở footer và cuối menu mobile, vào admin bằng `/admin`.
+- **Commit**: `1a95d6f` cờ `memay.admin.v1` trong `AuthService` (đặt khi nhận phiên, xóa khi `invalidateSession`) + link Mã sách trong `book-detail` (afterNextRender, chỉ gọi `/auth/me` khi có cờ; `Injector` lấy `AuthService` lười để khách thường không khởi tạo); `f407ab3` hover `translateY(-2px)` + bóng, gate `@media (hover: hover)` và `prefers-reduced-motion: no-preference`; `d3e77aa` gỡ link/hàm `isLoggedInAdmin`/`adminLink`/CSS `.sidebar-admin-*`, đổi 2 test thành kiểm không còn link `/admin`.
+- **Kiểm tra** (`code/frontend`): `npm test` 91 file đạt; `npm run build`, `npm run build:workers` đạt. Trình duyệt thật (dev 4213 + backend 18080, `me_may_dev`): khách thường ở `/sach/mm-000012` không gọi `/auth/me`, không có link `/admin`; HTML SSR (`curl`) không chứa `/admin` hay "Quản trị"; sau đăng nhập OWNER local, cờ = `1`, Mã sách là link `/admin/sach/12` `target=_blank`, aria-label đủ ý; hover Quan tâm/Liên hệ `translateY(-2px)` + bóng ở trang chi tiết và thẻ sách trang chủ. Lỗi 500 ảnh bìa `mm-000001` là dữ liệu local có sẵn, không liên quan. Chưa kiểm trên thiết bị cảm ứng thật.
+- **Tài liệu**: `DESIGN.md` (footer bỏ Quản trị; quy tắc lối vào admin và hover), PROGRESS.
+- **Lưu ý vận hành**: báo nhân viên lưu bookmark `memaybooks.com/admin`. Admin đăng nhập trước bản này chỉ thấy link Mã sách sau khi mở `/admin` một lần (để đặt cờ).
+- **Git**: branch `claude/public-admin-shortcuts` từ `dev` @ b3f25f9.
