@@ -29,6 +29,9 @@ h2 { font-size: 1.1rem; margin-bottom: .3rem; }
 .detail-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem 1.5rem; align-items: start; margin: .35rem 0 .75rem; }
 .meta-col { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; min-width: 0; }
 .meta-col :is(.code, .meta-item) { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--muted); }
+.admin-code { display: inline-flex; align-items: center; gap: 3px; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.admin-code svg { color: var(--action, currentColor); }
+.admin-code:hover strong { text-decoration: underline; }
 .meta-col strong { color: var(--ink); }
 .meta-link { color: var(--red); font-weight: 700; text-decoration: none; &:is(:hover, :focus-visible) { text-decoration: underline; } }
 @media (max-width: 520px) { .detail-meta-grid { grid-template-columns: 1fr; } }

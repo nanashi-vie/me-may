@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { AuthService } from './auth.service';
+import { ADMIN_HINT_KEY, AuthService, hasAdminHint } from './auth.service';
 
 describe('AuthService session boundary', () => {
   let auth: AuthService;
@@ -11,7 +11,7 @@ describe('AuthService session boundary', () => {
     auth = TestBed.inject(AuthService);
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => http.verify());
+  afterEach(() => { http.verify(); localStorage.removeItem(ADMIN_HINT_KEY); });
 
   it('gets CSRF before login, encodes the password, and stores only the returned user in memory', () => {
     auth.login('owner@test.local', 'a&b= c').subscribe();
@@ -55,5 +55,23 @@ describe('AuthService session boundary', () => {
     const values:any[]=[];auth.refresh().subscribe(v=>values.push(v));const old=http.expectOne('/api/v1/auth/me');
     auth.invalidateSession();old.flush({id:9,email:'old@test.local',role:'OWNER'});
     expect(auth.user()).toBeNull();expect(values).toEqual([null]);
+  });
+
+  it('remembers an admin browser after a session and forgets it on rejection or logout', () => {
+    expect(hasAdminHint()).toBe(false);
+    auth.refresh().subscribe();
+    http.expectOne('/api/v1/auth/me').flush({id: 2, email: 'staff@test.local', role: 'STAFF'});
+    expect(hasAdminHint()).toBe(true);
+    auth.refresh().subscribe();
+    http.expectOne('/api/v1/auth/me').flush({}, {status: 401, statusText: 'Unauthorized'});
+    expect(hasAdminHint()).toBe(false);
+    auth.login('owner@test.local', 'pw').subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({headerName: 'X-CSRF-TOKEN', token: 'c'});
+    http.expectOne('/api/v1/auth/login').flush({id: 1, email: 'owner@test.local', role: 'OWNER'});
+    expect(hasAdminHint()).toBe(true);
+    auth.logout().subscribe();
+    expect(hasAdminHint()).toBe(false);
+    http.expectOne('/api/v1/auth/csrf').flush({headerName: 'X-CSRF-TOKEN', token: 'c2'});
+    http.expectOne('/api/v1/auth/logout').flush(null);
   });
 });

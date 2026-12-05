@@ -9,6 +9,7 @@ import { PublicBook } from '../public.models';
 import { PageMetadata } from '../../../core/page-metadata';
 import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
 import { TransferState, makeStateKey } from '@angular/core';
+import { ADMIN_HINT_KEY, AuthService } from '../../../core/auth/auth.service';
 const a: PublicBook = {
   id: '1',
   bookCode: 'MM-000001',
@@ -31,6 +32,43 @@ const a: PublicBook = {
   variants: [{id:'default',name:null,available:true}],
   media: [],
 };
+describe('Admin shortcut on the book code', () => {
+  const api = { detail: () => of(a), contact: () => of({ hotlineUrl: null, groupUrl: null }) };
+  afterEach(() => localStorage.removeItem(ADMIN_HINT_KEY));
+  async function open(refresh: () => any) {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'sach/:slug', component: BookDetail }]),
+      { provide: PublicApi, useValue: api },
+      { provide: AuthService, useValue: { refresh } },
+    ] });
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach/mm-000001', BookDetail);
+    h.detectChanges();
+    return h.routeNativeElement as HTMLElement;
+  }
+  it('does not ask for a session or render a link in a browser without the admin hint', async () => {
+    const refresh = vi.fn(() => of(null));
+    const el = await open(refresh);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(el.querySelector('a[href^="/admin"]')).toBeNull();
+    expect(el.querySelector('.code strong')?.textContent).toBe('MM-000001');
+  });
+  it('links the code to the book editor in a new tab for a live admin session', async () => {
+    localStorage.setItem(ADMIN_HINT_KEY, '1');
+    const el = await open(vi.fn(() => of({ id: 2, email: 's@test.local', role: 'STAFF' })));
+    const link = el.querySelector<HTMLAnchorElement>('.code a.admin-code')!;
+    expect(link.getAttribute('href')).toBe('/admin/sach/1');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+    expect(link.getAttribute('aria-label')).toContain('MM-000001');
+  });
+  it('shows the plain code when the admin session has expired', async () => {
+    localStorage.setItem(ADMIN_HINT_KEY, '1');
+    const el = await open(vi.fn(() => of(null)));
+    expect(el.querySelector('a[href^="/admin"]')).toBeNull();
+  });
+});
+
 describe('Detail refresh and public origin', () => {
   it('counts a book view in the browser when a book is accepted',async()=>{
     const bookView=vi.fn();
