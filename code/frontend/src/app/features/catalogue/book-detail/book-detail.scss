@@ -51,7 +51,14 @@ dl { display: grid; grid-template-columns: 1fr 2fr; gap: .6rem; font-size: .9rem
 dt { font-weight: 600; }
 dd { margin: 0; }
 .contact-actions { --heart-gap: 0; --heart-width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .9rem; }
-.contact-actions > button { min-height: 44px; font-weight: 700; }
+.contact-actions > button { min-height: 44px; font-weight: 700; transition: transform .15s ease, box-shadow .15s ease; }
+@media (hover: hover) {
+  .contact-actions > button:hover:not(:disabled) { box-shadow: 0 4px 10px rgb(0 0 0 / 12%); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .contact-actions > button:hover:not(:disabled) { transform: translateY(-2px); }
+}
+.contact-actions > button:active { transform: none; box-shadow: none; }
 .contact-extra { margin-top: .7rem; text-align: center; p { margin: 0; } }
 .community { font-size: .9rem; }
 .loading { min-height: 60vh; padding-top: 3rem; }
