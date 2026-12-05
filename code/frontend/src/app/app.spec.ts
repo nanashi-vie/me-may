@@ -15,7 +15,7 @@ describe('public shell', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Mẹ Mây');
     expect(harness.routeNativeElement?.querySelector('a[href="/sach"]')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('button[role="switch"]')).not.toBeNull();
-    expect(harness.routeNativeElement?.querySelector('.sidebar-admin-link')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('a[href^="/admin"]')).toBeNull();
     expect(harness.routeNativeElement?.textContent).not.toContain('Thanh toán');
 
     const root = harness.routeNativeElement!;

@@ -20,7 +20,6 @@ import { WishlistStore } from '../../features/wishlist/wishlist-store';
 import { TaxonomyOption } from '../../features/admin/books/book.models';
 import { ThemeSwitch } from './theme-switch';
 import { SearchBar } from './search-bar';
-import { AuthService } from '../../core/auth/auth.service';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 
 export type UiLang = 'vi' | 'en-US';
@@ -50,9 +49,6 @@ const UI_LANGS: ReadonlyArray<UiLangOption> = [
 })
 export class PublicLayout {
   readonly wishlist = inject(WishlistStore);
-  readonly auth = inject(AuthService);
-  readonly isLoggedInAdmin = computed(() => !!this.auth.user());
-  readonly adminLink = computed(() => (this.isLoggedInAdmin() ? '/admin' : '/admin/dang-nhap'));
   readonly dark = signal(false);
   readonly q = signal('');
   readonly collections = signal<Collection[]>([]);

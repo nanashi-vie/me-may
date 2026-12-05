@@ -439,18 +439,6 @@
         (click)="closeSidebar()"
         >Liên hệ</a
       >
-      <a
-        [routerLink]="adminLink()"
-        class="sidebar-admin-link"
-        [class.logged-in]="isLoggedInAdmin()"
-        (click)="closeSidebar()"
-      >
-        <span class="sidebar-admin-gear" aria-hidden="true">⚙</span>
-        <span>Quản trị</span>
-        @if (isLoggedInAdmin()) {
-          <span class="sidebar-admin-badge">{{ auth.user()?.role }}</span>
-        }
-      </a>
     </nav>
   </div>
 </dialog>
@@ -463,7 +451,6 @@
       <nav class="footer-nav" aria-label="Thông tin tiệm">
         <a routerLink="/sach">Khám phá sách</a>
         <a routerLink="/lien-he">Liên hệ</a>
-        <a routerLink="/admin">Quản trị</a>
       </nav>
       <p class="footer-support">
         Email CSKH: <a href="mailto:support@memaybooks.com">support@memaybooks.com</a>
