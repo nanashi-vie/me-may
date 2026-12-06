@@ -6076,3 +6076,9 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chỉ tài liệu; chưa chạy test. Không đổi code.
 - **Tiếp theo**: owner duyệt spec (xem mục 12 câu hỏi mở) → viết plan triển khai → code trên `dev`.
 - **Git**: commit trên `dev`, chưa push.
+
+#### Duyệt spec và viết plan (06/12, FLASH-SALE-CAMPAIGNS-01)
+
+- Owner duyệt `specs/FLASH_SALE_CAMPAIGNS.md`. Viết `specs/FLASH_SALE_CAMPAIGNS_PLAN.md` (skill writing-plans): 10 task — V46 + test support; API admin đợt; public đợt chạy/`upcoming`/cache; tra mã dán; đơn hàng giá sale + nhãn; client/model frontend; màn dải thẻ; form đơn; trang Sắp mở + dải trang chủ; kiểm trình duyệt, gộp tài liệu, xóa spec/plan. Đã đối chiếu code: guard `canLeave()` có sẵn ở route `flash-sale`, công thức kg dùng lại `calculatedBookPrices().priceMinVnd`, đếm ngược dùng `countdown`/`PublicClock`, Zalo dùng `COMMUNITY_URL`.
+- **Kiểm tra**: chỉ tài liệu, chưa chạy test.
+- **Tiếp theo**: owner chọn cách thực thi (subagent-driven hoặc native) rồi làm Task 1 trên `dev`.

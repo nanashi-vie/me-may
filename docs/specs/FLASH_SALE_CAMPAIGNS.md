@@ -1,6 +1,6 @@
 # Flash Sale nhiều đợt, giá theo kg và "Sắp mở"
 
-**Trạng thái:** bản nháp 06/12/2026, **chờ owner duyệt**. Spec này thay các quy tắc sau
+**Trạng thái:** owner duyệt 06/12/2026; kế hoạch ở [FLASH_SALE_CAMPAIGNS_PLAN](FLASH_SALE_CAMPAIGNS_PLAN.md). Spec này thay các quy tắc sau
 khi được duyệt:
 
 - [Master plan — Flash Sale bổ sung M3](../context/MASTER_PLAN.md): bỏ "một campaign",

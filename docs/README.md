@@ -47,7 +47,8 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Đang mở:
 
-- [Flash Sale nhiều đợt, giá theo kg và "Sắp mở"](specs/FLASH_SALE_CAMPAIGNS.md) — nháp 06/12, chờ owner duyệt; thay quy tắc Flash Sale M3.
+- [Flash Sale nhiều đợt, giá theo kg và "Sắp mở"](specs/FLASH_SALE_CAMPAIGNS.md) — owner duyệt 06/12; thay quy tắc Flash Sale M3.
+- [Kế hoạch triển khai Flash Sale nhiều đợt](specs/FLASH_SALE_CAMPAIGNS_PLAN.md) — 10 task, chờ chọn cách thực thi.
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
