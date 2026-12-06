@@ -22,6 +22,9 @@ public class FlashSaleCampaignService {
             Long priceMinVnd, Long priceMaxVnd, String publication, String availability) {
     }
 
+    public record BookLookup(List<BookInfo> books, List<String> notFound) {
+    }
+
     public record CampaignItem(BookInfo book, long salePriceVnd, boolean priceOverridden) {
     }
 
@@ -40,6 +43,7 @@ public class FlashSaleCampaignService {
     }
 
     private static final int MAX_ITEMS = 200;
+    private static final int MAX_LOOKUP = 200;
     private static final long MAX_VND = 999999999999L;
     private static final DateTimeFormatter RANGE = DateTimeFormatter.ofPattern("HH:mm dd/MM")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -80,7 +84,7 @@ public class FlashSaleCampaignService {
                     Long.class, s.name(), Timestamp.from(s.startsAt()), Timestamp.from(s.endsAt()), w.pricePerKgVnd(),
                     actor.getId());
         } catch (DataIntegrityViolationException e) {
-            throw AdminApiException.field("startsAt", "Trùng thời gian với đợt khác");
+            throw overlap(e);
         }
         writeItems(id, rows);
         var after = detail(id);
@@ -112,7 +116,7 @@ public class FlashSaleCampaignService {
                     "update flash_sale_campaign set name=?,starts_at=?,ends_at=?,price_per_kg_vnd=?,version=version+1,updated_at=current_timestamp where id=?",
                     s.name(), Timestamp.from(s.startsAt()), Timestamp.from(s.endsAt()), w.pricePerKgVnd(), id);
         } catch (DataIntegrityViolationException e) {
-            throw AdminApiException.field("startsAt", "Trùng thời gian với đợt khác");
+            throw overlap(e);
         }
         jdbc.update("delete from flash_sale_campaign_item where campaign_id=?", id);
         writeItems(id, rows);
@@ -163,24 +167,55 @@ public class FlashSaleCampaignService {
                 r.getObject("price_per_kg_vnd", Long.class), r.getLong("version"));
     }
 
+    private static BookInfo bookInfo(java.sql.ResultSet r) throws java.sql.SQLException {
+        String bookId = r.getString("id");
+        return new BookInfo(bookId, r.getString("book_code"), r.getString("title"),
+                r.getBoolean("has_cover") ? "/api/v1/admin/books/" + bookId + "/media/FRONT/content" : null,
+                r.getObject("weight_g", Long.class), r.getObject("price_min_vnd", Long.class),
+                r.getObject("price_max_vnd", Long.class), r.getString("publication_status"),
+                r.getString("availability"));
+    }
+
+    private static final String BOOK_COLUMNS = """
+            b.id,b.book_code,b.title,b.weight_g,l.price_min_vnd,l.price_max_vnd,l.publication_status,b.availability,
+              exists(select 1 from book_media m where m.book_copy_id=b.id and m.role='FRONT' and m.state='ACTIVE') has_cover""";
+
+    @Transactional(readOnly = true)
+    public BookLookup books(List<String> codes) {
+        if (codes == null || codes.size() > MAX_LOOKUP)
+            throw AdminApiException.field("codes", "Tối đa " + MAX_LOOKUP + " mã mỗi lần");
+        var order = new LinkedHashMap<String, String>();
+        for (String c : codes)
+            if (c != null && !c.isBlank())
+                order.putIfAbsent(c.trim().toLowerCase(Locale.ROOT), c.trim().toUpperCase(Locale.ROOT));
+        var found = new HashMap<String, BookInfo>();
+        if (!order.isEmpty())
+            jdbc.query("select " + BOOK_COLUMNS
+                    + " from book_copy b left join listing l on l.book_copy_id=b.id where lower(b.book_code)=any(?) and b.deleted_at is null",
+                    (java.sql.ResultSet r) -> {
+                        var info = bookInfo(r);
+                        found.put(info.bookCode().toLowerCase(Locale.ROOT), info);
+                    }, (Object) order.keySet().toArray(new String[0]));
+        var books = new ArrayList<BookInfo>();
+        var notFound = new ArrayList<String>();
+        order.forEach((k, display) -> {
+            var info = found.get(k);
+            if (info != null)
+                books.add(info);
+            else
+                notFound.add(display);
+        });
+        return new BookLookup(books, notFound);
+    }
+
     private CampaignDetail detail(long id) {
         var summaries = jdbc.query(summarySql(" where c.id=?"), (r, n) -> summary(r), id);
         if (summaries.isEmpty())
             throw new AdminApiException(404, "not_found");
-        var items = jdbc.query("""
-                select b.id,b.book_code,b.title,b.weight_g,l.price_min_vnd,l.price_max_vnd,l.publication_status,b.availability,
-                  exists(select 1 from book_media m where m.book_copy_id=b.id and m.role='FRONT' and m.state='ACTIVE') has_cover,
-                  i.sale_price_vnd,i.price_overridden
-                from flash_sale_campaign_item i join listing l on l.id=i.listing_id join book_copy b on b.id=l.book_copy_id
-                where i.campaign_id=? order by i.position""", (r, n) -> {
-            String bookId = r.getString("id");
-            var book = new BookInfo(bookId, r.getString("book_code"), r.getString("title"),
-                    r.getBoolean("has_cover") ? "/api/v1/admin/books/" + bookId + "/media/FRONT/content" : null,
-                    r.getObject("weight_g", Long.class), r.getObject("price_min_vnd", Long.class),
-                    r.getObject("price_max_vnd", Long.class), r.getString("publication_status"),
-                    r.getString("availability"));
-            return new CampaignItem(book, r.getLong("sale_price_vnd"), r.getBoolean("price_overridden"));
-        }, id);
+        var items = jdbc.query("select " + BOOK_COLUMNS
+                + ",i.sale_price_vnd,i.price_overridden from flash_sale_campaign_item i join listing l on l.id=i.listing_id join book_copy b on b.id=l.book_copy_id where i.campaign_id=? order by i.position",
+                (r, n) -> new CampaignItem(bookInfo(r), r.getLong("sale_price_vnd"), r.getBoolean("price_overridden")),
+                id);
         return new CampaignDetail(summaries.getFirst(), items);
     }
 
@@ -242,6 +277,14 @@ public class FlashSaleCampaignService {
                 selfId, Timestamp.from(s), Timestamp.from(e));
         if (!hit.isEmpty())
             throw AdminApiException.field("startsAt", "Trùng thời gian với đợt " + hit.getFirst());
+    }
+
+    /** Only the exclusion constraint (23P01) means overlap; anything else is rethrown. */
+    private static RuntimeException overlap(DataIntegrityViolationException e) {
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof java.sql.SQLException sql && "23P01".equals(sql.getSQLState()))
+                return AdminApiException.field("startsAt", "Trùng thời gian với đợt khác");
+        return e;
     }
 
     private record Row(long listingId, long salePrice, boolean overridden) {

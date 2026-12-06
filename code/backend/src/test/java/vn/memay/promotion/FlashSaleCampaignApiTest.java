@@ -82,4 +82,15 @@ class FlashSaleCampaignApiTest extends CatalogueTestSupport {
  @Test void createWithPastStartRunsImmediately()throws Exception{
   var b=book();var r=post(body("Chạy ngay",in(-5),in(60),b.bookCode(),6000));assertThat(r.statusCode()).as(r.body()).isEqualTo(201);assertThat(tree(r).path("summary").path("state").asString()).isEqualTo("RUNNING");
  }
+ @Test void looksUpPastedCodesKeepingOrder()throws Exception{
+  var a=book();var b=book();String ca=a.bookCode(),cb=b.bookCode();
+  jdbc.update("update listing set publication_status='ARCHIVED' where book_copy_id=?",Long.parseLong(b.id()));jdbc.update("update book_copy set availability='SOLD' where id=?",Long.parseLong(b.id()));
+  var codes=List.of(" "+cb.toLowerCase(),ca,"MM-999999",ca.toLowerCase());
+  var r=api.send("POST",BASE+"/books",json(Map.of("codes",codes)),true);assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+  var t=tree(r);assertThat(t.path("books").size()).isEqualTo(2);assertThat(t.path("books").get(0).path("bookCode").asString()).isEqualTo(cb);assertThat(t.path("books").get(1).path("bookCode").asString()).isEqualTo(ca);
+  assertThat(t.path("books").get(0).path("availability").asString()).isEqualTo("SOLD");assertThat(t.path("books").get(1).path("weightG").asLong()).isEqualTo(450);
+  assertThat(t.path("notFound").size()).isEqualTo(1);assertThat(t.path("notFound").get(0).asString()).isEqualTo("MM-999999");
+  var many=new ArrayList<String>();for(int i=0;i<201;i++)many.add("MM-"+i);assertField(api.send("POST",BASE+"/books",json(Map.of("codes",many)),true),"codes");
+  api.login("staff@catalogue.test");assertThat(api.send("POST",BASE+"/books",json(Map.of("codes",codes)),true).statusCode()).isEqualTo(403);
+ }
 }

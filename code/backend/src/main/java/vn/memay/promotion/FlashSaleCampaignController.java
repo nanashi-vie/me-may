@@ -16,6 +16,9 @@ public class FlashSaleCampaignController {
     public record VersionBody(Long version) {
     }
 
+    public record CodesBody(List<String> codes) {
+    }
+
     private final FlashSaleCampaignService campaigns;
     private final AdminActorResolver actors;
     private final BookAccess access;
@@ -31,6 +34,12 @@ public class FlashSaleCampaignController {
     public List<CampaignSummary> list(Authentication a) {
         access.requireOwner(actors.current(a));
         return campaigns.list();
+    }
+
+    @PostMapping("/books")
+    public BookLookup books(Authentication a, @RequestBody CodesBody body) {
+        access.requireOwner(actors.current(a));
+        return campaigns.books(body.codes());
     }
 
     @GetMapping("/{id}")
