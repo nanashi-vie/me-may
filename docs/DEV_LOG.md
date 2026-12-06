@@ -6068,3 +6068,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: backend (root, PostgreSQL 17 tạm `memay-tmp-test` 127.0.0.1:55434, đã dừng; `me_may_test` local vẫn lệch checksum V21 — không sửa) `code/backend/mvnw -f code/backend/pom.xml -B -ntp verify` → 583 test, 0 lỗi, 3 skip, BUILD SUCCESS. `code/frontend`: `npm test` 91 file/820 test đạt; `npm run build` đạt (cảnh báo budget `book-detail.scss` có sẵn). Trình duyệt (backend 18080 trên `me_may_dev` — đã áp V45, `ng serve` 4213, OWNER local): tạo "Thử Xóa Local" (EMP-003) → Xóa hồ sơ → thông báo đúng, biến mất khỏi danh sách, DB `active=f, deleted_at` có giá trị; tìm `reopenf371129a` (mã lần giao ABORTED, chữ thường) ra đúng DH-000016. **Chưa kiểm**: ca chặn `open_shift` và nhãn "(đã xóa)" trên trình duyệt (chỉ integration test), Workers, môi trường thật.
 - **Tiếp theo**: owner push/merge `dev` → `main`; deploy backend (V45) trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md#tìm-đơn-theo-mã-vận-đơn-và-xóa-hồ-sơ-nhân-viên-0612-v45).
 - **Git**: commit trên `dev`, chưa push.
+
+### 2026-12-06 — FLASH-SALE-CAMPAIGNS-01 — Spec Flash Sale nhiều đợt (nháp)
+
+- **Yêu cầu**: owner brainstorm qua hỏi-đáp 06/12 rồi yêu cầu viết spec. Chốt: nhiều đợt không chồng giờ, trạng thái theo thời gian (bỏ ô Bật, không Nháp), quyền sửa/xóa theo trạng thái, admin một trang với dải thẻ đợt cuộn ngang + form bên dưới, tìm sách theo tên/mã và dán danh sách mã (tối đa 200), giá theo kg từ `weight_g` làm tròn lên 1.000đ (sửa tay được, có tính lại), đơn hàng điền sẵn giá sale + nhãn Flash Sale, `/flash-sale` "Sắp mở" (tên, giờ, đếm ngược, không lộ sách) hoặc "sẽ sớm quay lại", dải đếm ngược trang chủ trong 24 giờ, tự chuyển khi đếm về 0; bỏ dữ liệu Flash Sale thử.
+- **Tài liệu**: tạo `docs/specs/FLASH_SALE_CAMPAIGNS.md`, đăng ký ở README "Đang mở", PROGRESS. Spec ghi rõ thay master plan M3 (một campaign/50 mã/bật-tắt), DATA Flash Sale M3 và dòng ORDERS "không tự gán đơn giá" (riêng sách đang sale).
+- **Kiểm tra**: chỉ tài liệu; chưa chạy test. Không đổi code.
+- **Tiếp theo**: owner duyệt spec (xem mục 12 câu hỏi mở) → viết plan triển khai → code trên `dev`.
+- **Git**: commit trên `dev`, chưa push.
