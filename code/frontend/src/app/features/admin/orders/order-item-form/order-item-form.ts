@@ -217,7 +217,7 @@ export class OrderItemForm {
     this.model.bookCopyId = book.id;
     this.model.title = book.title;
     this.model.unitWeightGrams = book.weightG;
-    this.model.unitPriceVnd = null;
+    this.model.unitPriceVnd = book.salePriceVnd;
     this.showChosen(book);
   }
   /** Moves a manual line to the suggested book, keeping what was agreed with the customer. */

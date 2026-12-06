@@ -693,7 +693,9 @@
                     </td>
                     <td>
                       <strong>{{ item.titleSnapshot }}</strong
-                      ><small>{{
+                      >@if (item.flashSaleCampaignName) {
+                        <span class="flash-tag" [attr.title]="item.flashSaleCampaignName">Flash Sale</span>
+                      }<small>{{
                         item.sourceType === 'CATALOG'
                           ? 'Website · ' + item.bookCodeSnapshot
                           : item.categoryName
