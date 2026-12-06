@@ -87,7 +87,7 @@
         <label class="admin-field" [class.has-error]="fieldError('pricePerKgVnd')">
           <span class="field-label">Đơn giá/kg (đ) <small>(nếu có)</small></span>
           <input type="text" inputmode="numeric" appVndInput name="pricePerKg" [ngModel]="pricePerKg()"
-            (ngModelChange)="setPerKg($event)" />
+            (ngModelChange)="setPerKg($event)" (blur)="commitPerKg()" />
           <small class="helper-text">{{ fieldError('pricePerKgVnd') || 'Đổi đơn giá sẽ tính lại các dòng chưa sửa tay.' }}</small>
         </label>
       </div>

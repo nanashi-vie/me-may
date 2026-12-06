@@ -240,9 +240,19 @@ export class FlashSaleEditor {
     this.touch();
   }
 
+  /** While typing, an empty field keeps the override flags so the next value still reprices. */
   setPerKg(value: number | null) {
     this.pricePerKg.set(value);
-    this.rows.update(rows => repriceRows(rows, value));
+    if (value !== null) this.rows.update(rows => repriceRows(rows, value));
+    this.touch();
+  }
+
+  /** Field left empty (blur): every price becomes a manual price, values kept. */
+  commitPerKg() {
+    if (this.pricePerKg() !== null || this.readOnly()) return;
+    const rows = this.rows();
+    if (rows.every(r => r.priceOverridden)) return;
+    this.rows.set(repriceRows(rows, null));
     this.touch();
   }
 
@@ -289,16 +299,17 @@ export class FlashSaleEditor {
     const have = new Set(this.rows().map(r => r.book.bookCode.toUpperCase()));
     const existing = codes.filter(code => have.has(code.toUpperCase()));
     const wanted = codes.filter(code => !have.has(code.toUpperCase()));
-    let added = 0, notFound: string[] = [], full: string[] = [];
-    if (wanted.length) {
+    const room = Math.max(MAX_BOOKS - this.rows().length, 0);
+    const lookup = wanted.slice(0, room);
+    const full = wanted.slice(room);
+    let added = 0, notFound: string[] = [];
+    if (lookup.length) {
       this.busy.set(true);
       try {
-        const found = await this.api.books(wanted);
+        const found = await this.api.books(lookup);
         notFound = found.notFound;
-        const room = MAX_BOOKS - this.rows().length;
-        const books = found.books.filter(b => !have.has(b.bookCode.toUpperCase()));
-        full = books.slice(Math.max(room, 0)).map(b => b.bookCode);
-        const fresh = books.slice(0, Math.max(room, 0)).map(book => ({
+        const books = found.books.filter(b => !have.has(b.bookCode.toUpperCase())).slice(0, room);
+        const fresh = books.map(book => ({
           book, salePriceVnd: suggestedPrice(this.pricePerKg(), book.weightG), priceOverridden: false,
         }));
         added = fresh.length;
@@ -406,14 +417,16 @@ export class FlashSaleEditor {
     }
   }
 
+  /** Copies the saved campaign (unsaved edits are dropped after asking) into an unsaved new form. */
   copy() {
-    if (this.busy() || (this.dirty() && !this.canLeave())) return;
-    const source = {
-      name: `${this.name().trim()} (bản sao)`, pricePerKg: this.pricePerKg(),
-      rows: this.rows().map(r => ({ ...r, book: { ...r.book } })),
-    };
+    const source = this.detail();
+    if (!source || this.busy() || !this.canLeave()) return;
     this.setUrl(null);
-    this.fill(null, { ...source, startsAt: '', endsAt: '' });
+    this.fill(null, {
+      name: `${source.summary.name} (bản sao)`, startsAt: '', endsAt: '', pricePerKg: source.summary.pricePerKgVnd,
+      rows: source.items.map(i => ({ ...i, book: { ...i.book } })),
+    });
+    this.dirty.set(true);
     this.notice.set('Đã sao chép thành đợt mới. Chọn thời gian rồi lưu.');
   }
 

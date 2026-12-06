@@ -216,7 +216,7 @@ describe('Flash Sale campaign screen', () => {
     expect((input(el, 'startsAt') as HTMLInputElement).disabled).toBe(false);
     expect(el.querySelectorAll('tbody tr').length).toBe(1);
     expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
-    expect(c.canLeave()).toBe(true);
+    expect(c.dirty()).toBe(true);
   });
 
   it('showsRowErrorsAndBlocksSave', async () => {
@@ -271,5 +271,89 @@ describe('Flash Sale campaign screen', () => {
     expect(link.getAttribute('href')).toBe('/admin/sach/copy-MM-000005');
     expect(link.target).toBe('_blank');
     http.verify();
+  });
+  it('keepsKgRepricingWhenFieldIsRetyped', async () => {
+    const d = detail(summary(2, 'UPCOMING'), [book('MM-000001'), book('MM-000002')]);
+    d.items.forEach(i => (i.priceOverridden = false));
+    const { f, el } = await setup([d]);
+    const price = (i: number) => (input(el, 'price' + i) as HTMLInputElement).value;
+    const flagged = (i: number) => el.querySelectorAll('tbody tr')[i].textContent!.includes('Sửa tay');
+    type(el, 'pricePerKg', '80000');
+    await settle(f);
+    expect(price(0)).toBe('36.000');
+    type(el, 'price0', '30000');
+    await settle(f);
+    type(el, 'pricePerKg', '');
+    await settle(f);
+    type(el, 'pricePerKg', '100000');
+    await settle(f);
+    expect(price(0)).toBe('30.000');
+    expect(price(1)).toBe('45.000');
+    expect(flagged(0)).toBe(true);
+    expect(flagged(1)).toBe(false);
+    type(el, 'pricePerKg', '');
+    input(el, 'pricePerKg').dispatchEvent(new Event('blur'));
+    await settle(f);
+    expect(price(0)).toBe('30.000');
+    expect(price(1)).toBe('45.000');
+    type(el, 'pricePerKg', '80000');
+    await settle(f);
+    expect(price(0)).toBe('30.000');
+    expect(price(1)).toBe('45.000');
+    expect(flagged(1)).toBe(true);
+  });
+
+  it('copyCountsAsUnsavedWhenSwitchingCards', async () => {
+    const { f, el, api } = await setup([detail(summary(1, 'RUNNING')), detail(summary(2, 'UPCOMING'))]);
+    buttonByText(el, 'Sao chép thành đợt mới')!.click();
+    await settle(f);
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt 1 (bản sao)');
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    cards(el)[2].click();
+    await settle(f);
+    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect(api.get).not.toHaveBeenCalledWith(2);
+    expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('newCardFromCopyOpensEmptyForm', async () => {
+    const { f, el } = await setup([detail(summary(1, 'RUNNING'))]);
+    buttonByText(el, 'Sao chép thành đợt mới')!.click();
+    await settle(f);
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    cards(el)[0].click();
+    await settle(f);
+    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('');
+    expect(el.querySelectorAll('tbody tr').length).toBe(0);
+  });
+
+  it('copyAsksAndUsesSavedDataWhenSourceIsDirty', async () => {
+    const { f, el } = await setup([detail(summary(1, 'RUNNING'))]);
+    type(el, 'name', 'Tên chưa lưu');
+    f.detectChanges();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    buttonByText(el, 'Sao chép thành đợt mới')!.click();
+    await settle(f);
+    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Tên chưa lưu');
+    ask.mockReturnValue(true);
+    buttonByText(el, 'Sao chép thành đợt mới')!.click();
+    await settle(f);
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt 1 (bản sao)');
+  });
+
+  it('capsPastedCodesAt200', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'), [])]);
+    const codes = Array.from({ length: 201 }, (_, i) => 'MM-' + String(i + 1).padStart(6, '0'));
+    api.books.mockImplementation(async (list: string[]) => ({ books: list.map(code => book(code)), notFound: [] }));
+    type(el, 'codes', codes.join('\n'));
+    f.detectChanges();
+    buttonByText(el, 'Thêm')!.click();
+    await settle(f);
+    expect(api.books).toHaveBeenCalledTimes(1);
+    expect(api.books.mock.calls[0][0]).toEqual(codes.slice(0, 200));
+    expect(el.textContent).toContain('Đã thêm 200 cuốn; vượt quá 200 cuốn: MM-000201');
+    expect(el.textContent).toContain('200/200 cuốn');
   });
 });
