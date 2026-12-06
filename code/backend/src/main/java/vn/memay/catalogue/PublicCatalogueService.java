@@ -28,11 +28,11 @@ public class PublicCatalogueService {
         this.mediaReader = mediaReader;
     }
 
-    private static final String SALE = "(fs.enabled and current_timestamp>=fs.starts_at and current_timestamp<fs.ends_at and b.availability='AVAILABLE' and fi.sale_price_vnd<l.price_min_vnd)";
-    private static final String FROM = " from book_copy b join listing l on l.book_copy_id=b.id left join category c on c.id=l.category_id left join flash_sale fs on fs.id=1 left join flash_sale_item fi on fi.listing_id=l.id ";
+    private static final String SALE = "(fs.sale_price_vnd is not null and b.availability='AVAILABLE' and fs.sale_price_vnd<l.price_min_vnd)";
+    private static final String FROM = " from book_copy b join listing l on l.book_copy_id=b.id left join category c on c.id=l.category_id " + vn.memay.promotion.FlashSaleSql.RUNNING_JOIN;
     private static final String SELECT = "select b.id,b.book_code,b.title,b.publisher,b.author,b.binding,b.availability,b.weight_g,l.id listing_id,l.slug,"
             + "l.price_min_vnd,l.price_max_vnd,case when " + SALE
-            + " then fi.sale_price_vnd end sale_price_vnd,case when " + SALE
+            + " then fs.sale_price_vnd end sale_price_vnd,case when " + SALE
             + " then fs.ends_at end sale_ends_at,l.description,l.reading_level,l.reading_video_url,c.code category_code,"
             + "coalesce((select jsonb_agg(jsonb_build_object('code',f.code,'label',f.label) order by lf.position) from listing_feature lf join book_feature f on f.code=lf.feature_code where lf.listing_id=l.id),'[]'::jsonb)::text features";
 
@@ -191,7 +191,7 @@ public class PublicCatalogueService {
 
         String sql = "select b.id, b.book_code, l.slug, b.title, b.publisher, b.author, c.name category_label, "
                 + "l.price_min_vnd, l.price_max_vnd, "
-                + "case when " + SALE + " then fi.sale_price_vnd end sale_price_vnd, "
+                + "case when " + SALE + " then fs.sale_price_vnd end sale_price_vnd, "
                 + "case when " + SALE + " then fs.ends_at end sale_ends_at, "
                 + "b.availability "
                 + FROM

@@ -10,7 +10,10 @@ import vn.memay.catalogue.PublicCatalogueDtos.Book;
 
 @Service
 public class FlashSaleService {
-    public record PublicSale(Instant serverNow, Instant endsAt, List<Book> items) {
+    public record PublicSale(Instant serverNow, Instant endsAt, List<Book> items, Upcoming upcoming) {
+    }
+
+    public record Upcoming(String name, Instant startsAt) {
     }
 
     private final JdbcTemplate jdbc;
@@ -24,16 +27,17 @@ public class FlashSaleService {
     @Transactional(readOnly = true)
     public PublicSale active() {
         Instant now = jdbc.queryForObject("select current_timestamp", (r, n) -> r.getTimestamp(1).toInstant());
-        // Task 3 rewrites this to the campaign tables; still reads the old singleton row until then.
-        var c = jdbc.queryForObject("select enabled,starts_at,ends_at from flash_sale where id=1",
-                (r, n) -> new Object[] { r.getBoolean(1), r.getTimestamp(2) == null ? null : r.getTimestamp(2).toInstant(),
-                        r.getTimestamp(3) == null ? null : r.getTimestamp(3).toInstant() });
-        Instant startsAt = (Instant) c[1], endsAt = (Instant) c[2];
-        if (!(Boolean) c[0] || now.isBefore(startsAt) || !now.isBefore(endsAt))
-            return new PublicSale(now, null, List.of());
+        var running = jdbc.query("select id,ends_at from flash_sale_campaign where starts_at<=current_timestamp and ends_at>current_timestamp",
+                (r, n) -> new Object[] { r.getLong(1), r.getTimestamp(2).toInstant() }).stream().findFirst().orElse(null);
+        Instant endsAt = running == null ? null : (Instant) running[1];
+        var next = jdbc.query("select name,starts_at from flash_sale_campaign where starts_at>current_timestamp order by starts_at limit 1",
+                (r, n) -> new Upcoming(r.getString(1), r.getTimestamp(2).toInstant())).stream().findFirst().orElse(null);
+        Upcoming upcoming = next != null && (endsAt == null || next.startsAt().equals(endsAt)) ? next : null;
+        if (running == null)
+            return new PublicSale(now, null, List.of(), upcoming);
         var slugs = jdbc.queryForList(
-                "select l.slug from flash_sale_item f join listing l on l.id=f.listing_id join book_copy b on b.id=l.book_copy_id where l.publication_status='PUBLISHED' and b.availability='AVAILABLE' and f.sale_price_vnd<l.price_min_vnd order by b.id desc",
-                String.class);
-        return new PublicSale(now, endsAt, slugs.stream().map(catalogue::detail).toList());
+                "select l.slug from flash_sale_campaign_item ci join listing l on l.id=ci.listing_id join book_copy b on b.id=l.book_copy_id where ci.campaign_id=? and l.publication_status='PUBLISHED' and b.availability='AVAILABLE' and ci.sale_price_vnd<l.price_min_vnd order by ci.position",
+                String.class, running[0]);
+        return new PublicSale(now, endsAt, slugs.stream().map(catalogue::detail).toList(), upcoming);
     }
 }

@@ -60,7 +60,7 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
  }
 
  @Test void anonymousCachePolicyStopsBeforeTheNextSaleTransition() throws Exception {
-  jdbc.update("update flash_sale set enabled=true, starts_at=current_timestamp+interval '10 seconds', ends_at=current_timestamp+interval '1 hour' where id=1");
+  jdbc.update("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Soon',current_timestamp+interval '10 seconds',current_timestamp+interval '1 hour',(select min(id) from admin_user))");
   var response = anon.send("GET", "/api/v1/cache-policy", null, false);
   assertThat(response.statusCode()).isEqualTo(200);
   assertThat(response.headers().firstValue("cache-control").orElse("")).contains("no-store");
