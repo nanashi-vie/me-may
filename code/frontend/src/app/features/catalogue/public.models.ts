@@ -99,13 +99,6 @@ export interface FlashSale {
   items: PublicBook[];
   upcoming: { name: string; startsAt: string } | null;
 }
-export interface Campaign {
-  version: number;
-  enabled: boolean;
-  startsAt: string | null;
-  endsAt: string | null;
-  items: { bookCode: string; salePriceVnd: number }[];
-}
 export interface CatalogueFilter {
   q: string;
   category: string;

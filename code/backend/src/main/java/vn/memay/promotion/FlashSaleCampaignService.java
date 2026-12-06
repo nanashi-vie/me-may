@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
-/** Admin CRUD for Flash Sale campaigns (spec FLASH_SALE_CAMPAIGNS §3, §4, §10). */
+/** Admin CRUD for Flash Sale campaigns (docs/product/FLASH_SALE.md). */
 @Service
 public class FlashSaleCampaignService {
     public record BookInfo(String bookCopyId, String bookCode, String title, String coverUrl, Long weightG,

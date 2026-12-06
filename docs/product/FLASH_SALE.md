@@ -215,7 +215,7 @@ giữa, màn admin Flash Sale cũ báo lỗi tải (chấp nhận được, ch�
 - Frontend: thứ tự thẻ, chọn mặc định, `?dot=`, cảnh báo chưa lưu; công thức kg và "Tính lại"; dán mã; `/flash-sale` ba trạng thái;
   dải trang chủ 24 giờ; tự chuyển khi đếm về 0. Bằng chứng số liệu ở DEV_LOG checkpoint 06/12 (Flash Sale nhiều đợt).
 - Trình duyệt thật (kịch bản: đợt 80.000đ/kg ~20 cuốn dán mã, sửa tay một dòng, đổi đơn giá, `/flash-sale` sắp mở rồi qua giờ,
-  đơn với sách đang sale, 375px public, 1440/1280px admin): controller ghi kết quả vào DEV_LOG.
+  đơn với sách đang sale, 375px public, 1440/1280px admin): đã đạt 06/12/2026, kết quả ở DEV_LOG checkpoint FLASH-SALE-CAMPAIGNS-01.
 
 ## 11. Copy do agent chọn, chờ owner xác nhận
 
