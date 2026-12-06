@@ -108,3 +108,15 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    /api/v1/metrics/visit` và `book-views/{mã}` trả 204, mở lại cùng ngày không gửi thêm; bảng
    đếm tăng đúng một. Gọi bằng user agent bot trả 204 mà không tăng. Chưa kiểm trên Workers thật.
 5. Rollback code không đảo V44 (bảng và index thừa vô hại); số đếm chỉ có từ ngày deploy.
+
+## Tìm đơn theo mã vận đơn và xóa hồ sơ nhân viên (06/12, V45)
+
+1. Trước V45: backup DB. V45 chỉ thêm cột `employee_profile.deleted_at` và ràng buộc
+   `deleted_at IS NULL OR NOT active`; dữ liệu cũ không đổi. Kiểm Flyway đích đạt phiên bản 45.
+2. Deploy backend trước, frontend sau (frontend mới gọi `DELETE /attendance/employees/{id}`).
+3. Smoke OWNER: ô tìm `/admin/orders` nhập đúng một mã vận đơn J&T đã bàn giao → ra đúng đơn;
+   nhập thiếu một số → không ra theo mã. Tạo nhân viên thử, xóa từ menu hàng → biến mất khỏi
+   Hồ sơ nhân viên và Lịch làm việc; nhân viên đang trong ca bị chặn xóa.
+4. Rollback code không đảo V45 (cột thừa vô hại); hồ sơ đã xóa khi rollback sẽ hiện lại dạng
+   Ngừng hoạt động.
+

@@ -1,9 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 05/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 06/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `ORDER-TRACKING-SEARCH-01` + `EMPLOYEE-DELETE-01` (06/12, commit thẳng `dev` theo yêu cầu owner, chưa push, chưa deploy): ô tìm Đơn hàng khớp đúng toàn bộ mã vận đơn trên mọi lần giao; xóa mềm hồ sơ nhân viên (V45 `deleted_at`, chặn khi đang trong ca, xóa PIN, bỏ lịch tuần sau, báo cáo giữ tên kèm "(đã xóa)"). Deploy backend trước frontend. Flash Sale: owner gác brainstorm, chưa làm gì. [Đơn](product/ORDERS.md#41-tab-danh-sách-owner-chốt-2511-sửa-26112026) · [chấm công](product/ATTENDANCE.md#3-quản-lý-hồ-sơ-nhân-viên) · [rollout](runbooks/ROLLOUT_CHECKS.md#tìm-đơn-theo-mã-vận-đơn-và-xóa-hồ-sơ-nhân-viên-0612-v45)
 - `ADMIN-DASHBOARD-01` (03/12, đã xong trên branch `claude/admin-dashboard`, chờ review cuối và tích hợp `dev`, chưa push, chưa deploy): dashboard Tổng quan bento cho OWNER (doanh thu theo đơn Hoàn tất + ship, khách đã mua, đơn, biểu đồ Chart.js, top bán chạy/được xem, nhắc việc, tự đếm truy cập không lưu dữ liệu người xem). Migration V44; deploy backend trước frontend. Backend 576 test, frontend 807 test, build đạt, đã kiểm Chrome 1440px (chưa kiểm STAFF trên trình duyệt, <1200px, Workers). [Thiết kế](product/DASHBOARD.md) · [bằng chứng](verification/DASHBOARD_VERIFICATION.md) · [rollout](runbooks/ROLLOUT_CHECKS.md#dashboard-tổng-quan-và-số-đếm-0312-v44)
 
 - `PUBLIC-ADMIN-SHORTCUTS-01` (05/12, branch `claude/public-admin-shortcuts`): link Mã sách sang trang quản lý cho admin đã đăng nhập, nút Quan tâm/Liên hệ nổi khi hover, gỡ link Quản trị khỏi trang public (vào bằng `/admin`). [Design](product/DESIGN.md)

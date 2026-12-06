@@ -36,7 +36,7 @@ MVP không triển khai cơ chế ngăn chặn việc này. Khi cần tăng cư�
 
 Owner có thể:
 
-- Tạo, chỉnh sửa và ngừng hoạt động hồ sơ nhân viên.
+- Tạo, chỉnh sửa, ngừng hoạt động và xóa hồ sơ nhân viên.
 - Tạo hoặc đặt lại PIN.
 - Đăng ký lịch làm việc.
 - Sao chép lịch tuần trước.
@@ -78,6 +78,7 @@ Sau khi chấm công, giao diện tự quay về màn hình chọn nhân viên.
 - PIN được hash tại backend, không lưu bản rõ.
 - Owner có thể cấp lại PIN.
 - Nhân viên nghỉ việc không bị xóa lịch sử chấm công.
+- **Xóa hồ sơ** (owner chốt 06/12, V45): mục cuối menu hàng nhân viên, hộp xác nhận ghi tên. Xóa mềm (`deleted_at`, buộc `active=false`): ẩn khỏi danh sách, lịch tuần và chấm công; không có giao diện khôi phục. Xóa luôn PIN, gỡ `admin_user_id` (tài khoản admin giữ nguyên), bỏ lịch các tuần sau tuần hiện tại; lịch tuần này/trước, ca và ghi chú giữ nguyên. Bảng công/Excel kỳ có dữ liệu hiện tên kèm `(đã xóa)`. Đang trong ca thì chặn (`409 open_shift`, "Kết thúc ca trước khi xóa"). Ghi `audit_event` `EMPLOYEE`/`DELETE`. API `DELETE /api/v1/admin/attendance/employees/{id}` (204; hồ sơ đã xóa trả 404 cho sửa/PIN/xóa).
 - Thiết kế sẵn liên kết tài khoản tùy chọn cho tương lai, chưa cần triển khai tài khoản nhân viên.
 
 ## 4. Quản lý lịch đăng ký theo tuần
@@ -244,7 +245,7 @@ Lịch đăng ký không phải cơ chế giới hạn quyền chấm công.
 
 ### `employee_profile`
 
-Lưu thông tin nhân viên và trạng thái hoạt động.
+Lưu thông tin nhân viên, trạng thái hoạt động và `deleted_at` (xóa mềm, V45).
 
 ### `employee_pin_credential`
 

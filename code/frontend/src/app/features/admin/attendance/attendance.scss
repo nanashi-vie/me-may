@@ -117,6 +117,8 @@ dialog::backdrop { background: rgb(30 20 20 / 45%); }
   white-space: nowrap;
 }
 .employee-menu :is(a, button):is(:hover, :focus-visible) { background: var(--admin-primary-soft, #eff6ff); color: var(--admin-primary-hover, #1d4ed8); }
+.employee-menu .delete-employee { color: var(--admin-danger, #d92d20); }
+.employee-menu .delete-employee:is(:hover, :focus-visible) { background: var(--admin-danger-soft, #fef3f2); color: var(--admin-danger-hover, #b42318); }
 .employee-menu button:active:not(:disabled) { translate: none; box-shadow: none; }
 .profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem; }
 @media (max-width: 800px) {

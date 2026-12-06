@@ -72,6 +72,21 @@ export class Employees implements OnInit {
     this.resetting = employee;
   }
 
+  async remove(employee: Employee) {
+    this.menuEmployee.set(null);
+    if (this.busy() || !window.confirm(`Xóa hồ sơ ${employee.fullName}? Hồ sơ sẽ ẩn khỏi danh sách, lịch và chấm công; báo cáo cũ vẫn giữ giờ công.`)) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.notice.set('');
+    try {
+      await this.api.remove(employee.id);
+      this.employees.update((list) => list.filter((item) => item.id !== employee.id));
+      if (this.editing?.id === employee.id) this.select(null);
+      this.notice.set(`Đã xóa hồ sơ ${employee.fullName}.`);
+    } catch (error) { this.error.set(errorMessage(error)); }
+    finally { this.busy.set(false); }
+  }
+
   async save() {
     if (this.busy() || (!this.creating && !this.editing)) return;
     this.busy.set(true);

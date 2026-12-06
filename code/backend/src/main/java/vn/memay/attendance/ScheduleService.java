@@ -32,9 +32,9 @@ class ScheduleService {
                 select w.version, p.id, coalesce(s.day_mask, 0) mask
                 from (select cast(? as date) as monday) d
                 left join attendance_week w on w.week_start_date=d.monday
-                left join employee_profile p on p.active or
+                left join employee_profile p on p.deleted_at is null and (p.active or
                   (not ? and exists(select 1 from employee_weekly_schedule history
-                        where history.employee_id=p.id and history.week_start_date=d.monday))
+                        where history.employee_id=p.id and history.week_start_date=d.monday)))
                 left join employee_weekly_schedule s on s.week_start_date=d.monday and s.employee_id=p.id
                 order by p.id
                 """, rs -> {

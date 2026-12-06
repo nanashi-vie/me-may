@@ -274,6 +274,45 @@ class AttendanceIntegrationTest {
                 .isZero();
     }
 
+    @Test void deletingHidesEmployeeKeepsHistoryAndDropsFutureSchedule() throws Exception {
+        int id = employee();
+        for (String monday : java.util.List.of("2026-11-09", "2026-11-16")) {
+            assertThat(api("PUT", "/weeks/" + monday, """
+                    {"version":0,"rows":[{"employeeId":%d,"days":[true,false,false,false,false,false,false]}]}
+                    """.formatted(id)).statusCode()).isEqualTo(200);
+        }
+        assertThat(punch(JsonPath.read(verify(id, "012345").body(), "$.token"), "START", true).statusCode()).isEqualTo(200);
+        var open = api("DELETE", "/employees/" + id, null);
+        assertThat(open.statusCode()).isEqualTo(409);
+        assertThat(open.body()).contains("open_shift");
+        NOW.set(NOW.get().plusSeconds(3600));
+        assertThat(punch(JsonPath.read(verify(id, "012345").body(), "$.token"), "END", true).statusCode()).isEqualTo(200);
+
+        assertThat(api("DELETE", "/employees/" + id, null).statusCode()).isEqualTo(204);
+
+        assertThat(api("GET", "/employees", null).body()).doesNotContain("Nguyễn An");
+        assertThat(jdbc.queryForObject("select count(*) from employee_pin_credential where employee_id=?", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForList("select week_start_date::text from employee_weekly_schedule where employee_id=?", String.class, id))
+                .containsExactly("2026-11-09");
+        assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Integer.class, id)).isEqualTo(1);
+        assertThat(JsonPath.<java.util.List<?>>read(api("GET", "/weeks/2026-11-09", null).body(), "$.rows")).isEmpty();
+        var report = api("GET", "/report?period=WEEK&filter=ALL&date=2026-11-09", null).body();
+        assertThat(JsonPath.<String>read(report, "$.summary[0].name")).isEqualTo("Nguyễn An (đã xóa)");
+        assertThat(verify(id, "012345").statusCode()).isNotEqualTo(200);
+        assertThat(api("PUT", "/employees/" + id, """
+                {"fullName":"Nguyễn An","active":true,"version":1}
+                """).statusCode()).isEqualTo(404);
+        assertThat(api("DELETE", "/employees/" + id, null).statusCode()).isEqualTo(404);
+        assertThat(jdbc.queryForObject("select count(*) from audit_event where target_type='EMPLOYEE' and target_id=? and action='DELETE'",
+                Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test void staffCannotDeleteEmployee() throws Exception {
+        int id = employee();
+        assertThat(login("staff@test.local").statusCode()).isEqualTo(200);
+        assertThat(api("DELETE", "/employees/" + id, null).statusCode()).isEqualTo(403);
+    }
+
     @Test void crossMidnightShiftBelongsToStartDayEvenAcrossWeekAndMonth() throws Exception {
         int id = employee();
         NOW.set(java.time.Instant.parse("2026-05-31T15:00:00Z"));

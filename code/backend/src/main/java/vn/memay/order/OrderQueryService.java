@@ -78,6 +78,11 @@ public class OrderQueryService {
     appendItemMatch(sql,args,tokens);
     sql.append(')');
    }
+   String tracking=q.replaceAll("\\s+","").toUpperCase(Locale.ROOT);
+   if(tracking.matches("[A-Z0-9]{8,30}")){
+    sql.append(" or o.tracking_code=? or exists(select 1 from order_shipments s where s.order_id=o.id and s.tracking_code=?)");
+    Collections.addAll(args,tracking,tracking);
+   }
    sql.append(')');
   }
   LocalDate from=date(f.createdFrom(),"createdFrom"),to=date(f.createdTo(),"createdTo");if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("createdFrom","Ngày bắt đầu phải trước ngày kết thúc");

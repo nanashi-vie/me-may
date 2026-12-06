@@ -58,6 +58,7 @@ export function errorMessage(error: unknown) {
     case 'punch_expired': return 'Phiên chấm công đã hết hạn. Vui lòng chọn lại hồ sơ.';
     case 'shift_changed': return 'Trạng thái ca đã thay đổi. Vui lòng chọn lại hồ sơ.';
     case 'outside_schedule': return 'Hôm nay bạn chưa đăng ký lịch làm việc.';
+    case 'open_shift': return 'Nhân viên đang trong ca. Kết thúc ca trước khi xóa.';
     case 'inactive_employee': return 'Hồ sơ nhân viên đã ngừng hoạt động.';
     case 'past_week': return 'Lịch tuần đã qua chỉ được xem.';
     case 'employee_list_changed': return 'Danh sách nhân viên đã thay đổi. Vui lòng tải lại lịch.';
