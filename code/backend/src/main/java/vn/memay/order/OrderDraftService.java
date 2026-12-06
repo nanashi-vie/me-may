@@ -59,6 +59,7 @@ public class OrderDraftService {
    var candidate=match.catalog(book);listing=Long.parseLong(candidate.listingId());code=old==null?candidate.bookCode():old.bookCodeSnapshot();title=text(old==null?candidate.title():old.titleSnapshot(),"title",300,true);
    if(old==null&&weight==null)weight=candidate.weightG();
    if(candidate.salePriceVnd()!=null&&candidate.salePriceVnd()==price)campaign=Long.parseLong(candidate.flashSaleCampaignId());
+   if(old!=null&&price==old.unitPriceVnd())campaign=old.flashSaleCampaignId()==null?null:Long.parseLong(old.flashSaleCampaignId());
   }else{
    if(r.bookCopyId()!=null&&!r.bookCopyId().isBlank())throw AdminApiException.field("bookCopyId","Sách ngoài không tham chiếu catalogue");
    title=text(r.title(),"title",300,true);number(weight,"unitWeightGrams",1,MAX);var confirmation=r.matchConfirmation();

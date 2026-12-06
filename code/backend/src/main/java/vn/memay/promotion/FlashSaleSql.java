@@ -7,7 +7,7 @@ public final class FlashSaleSql {
             + "where ci.listing_id=l.id and c.starts_at<=current_timestamp and c.ends_at>current_timestamp) fs on true ";
 
     /** The campaign price applies: requires aliases {@code b} = book_copy, {@code l} = listing, {@code fs} = RUNNING_JOIN. */
-    public static final String SALE = "(fs.sale_price_vnd is not null and b.availability='AVAILABLE' and fs.sale_price_vnd<l.price_min_vnd)";
+    public static final String SALE = "(fs.sale_price_vnd is not null and l.publication_status='PUBLISHED' and b.availability='AVAILABLE' and fs.sale_price_vnd<l.price_min_vnd)";
 
     private FlashSaleSql() {
     }

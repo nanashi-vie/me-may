@@ -79,10 +79,16 @@ class OrderApiTest extends OrderTestSupport {
   var item=orders.require(id,false).items().get(0);assertThat(item.flashSaleCampaignId()).isEqualTo(Long.toString(camp));assertThat(item.flashSaleCampaignName()).isEqualTo("Sale Tháng 12");
   line(id,"PATCH","/"+item.id(),Map.of("unitPriceVnd",7000));item=orders.require(id,false).items().get(0);assertThat(item.flashSaleCampaignId()).isNull();assertThat(item.flashSaleCampaignName()).isNull();
   line(id,"PATCH","/"+item.id(),Map.of("unitPriceVnd",6000));item=orders.require(id,false).items().get(0);assertThat(item.flashSaleCampaignName()).isEqualTo("Sale Tháng 12");
-  jdbc.update("update flash_sale_campaign set starts_at=current_timestamp-interval '2 hours',ends_at=current_timestamp-interval '1 second'");
+  jdbc.update("update flash_sale_campaign set starts_at=current_timestamp-interval '2 hours',ends_at=current_timestamp-interval '1 second' where id=?",camp);
   var kept=tree(a.send("GET",BASE+"/"+id,null,false)).path("items").get(0);assertThat(kept.path("unitPriceVnd").asLong()).isEqualTo(6000);assertThat(kept.path("flashSaleCampaignName").asString()).isEqualTo("Sale Tháng 12");
+  line(id,"PATCH","/"+item.id(),Map.of("unitPriceVnd",6000,"unitWeightGrams",300));item=orders.require(id,false).items().get(0);assertThat(item.unitWeightGrams()).isEqualTo(300);assertThat(item.unitPriceVnd()).isEqualTo(6000);assertThat(item.flashSaleCampaignName()).isEqualTo("Sale Tháng 12");
   line(id,"POST","",Map.of("bookCopyId",b.id(),"unitPriceVnd",6000,"unitWeightGrams",250));
   assertThat(orders.require(id,false).items().stream().filter(i->i.flashSaleCampaignId()==null).count()).isEqualTo(1);
+ }
+ @Test void hiddenBookInRunningCampaignHasNoSalePrice()throws Exception{
+  var a=api();var b=ready();long listing=jdbc.queryForObject("select id from listing where book_copy_id=?",Long.class,Long.parseLong(b.id()));
+  sale(listing,6000,"-1 hour","1 hour");jdbc.update("update listing set publication_status='ARCHIVED' where id=?",listing);
+  var hit=tree(a.send("GET",BASE+"/catalog?q="+b.bookCode(),null,false)).path("items").get(0);assertThat(hit.path("salePriceVnd").isNull()).isTrue();
  }
  @Test void catalogShowsCurrentSaleReferenceButNeverAssignsSaleAsItemPrice()throws Exception{
   var a=api();var b=ready();long book=Long.parseLong(b.id());long listing=jdbc.queryForObject("select id from listing where book_copy_id=?",Long.class,book);
