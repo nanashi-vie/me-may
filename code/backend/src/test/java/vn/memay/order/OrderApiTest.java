@@ -69,9 +69,24 @@ class OrderApiTest extends OrderTestSupport {
   assertThat(a.send("DELETE",BASE+"/"+id+"/items/"+foreign,json(Map.of("version",0,"requestId",UUID.randomUUID())),true).statusCode()).isEqualTo(404);
   assertThat(a.send("POST",BASE,json(Map.of("customerId",Long.toString(customer()),"requestId",UUID.randomUUID())),false).statusCode()).isEqualTo(403);
  }
+ private long sale(long listing,long price,String starts,String ends){long c=jdbc.queryForObject("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Sale Tháng 12',current_timestamp+?::interval,current_timestamp+?::interval,(select min(id) from admin_user)) returning id",Long.class,starts,ends);jdbc.update("insert into flash_sale_campaign_item(campaign_id,listing_id,sale_price_vnd,position) values(?,?,?,0)",c,listing,price);return c;}
+ private tools.jackson.databind.JsonNode line(long id,String method,String path,Map<String,Object> extra)throws Exception{var body=new HashMap<String,Object>(extra);body.put("version",orders.require(id,false).version());body.put("requestId",UUID.randomUUID());body.put("sourceType","CATALOG");body.put("quantity",1);var res=api().send(method,BASE+"/"+id+"/items"+path,json(body),true);assertThat(res.statusCode()).isEqualTo(200);return tree(res);}
+ @Test void catalogItemRecordsRunningCampaignOnlyAtSalePrice()throws Exception{
+  var a=api();var b=ready();long listing=jdbc.queryForObject("select id from listing where book_copy_id=?",Long.class,Long.parseLong(b.id()));
+  jdbc.update("update listing set publication_status='PUBLISHED' where id=?",listing);long camp=sale(listing,6000,"-1 hour","1 hour");
+  var hit=tree(a.send("GET",BASE+"/catalog?q="+b.bookCode(),null,false)).path("items").get(0);assertThat(hit.path("salePriceVnd").asLong()).isEqualTo(6000);assertThat(hit.path("flashSaleCampaignId").asString()).isEqualTo(Long.toString(camp));
+  jdbc.update("update book_variant set stock=3 where book_copy_id=?",Long.parseLong(b.id()));long id=draft();line(id,"POST","",Map.of("bookCopyId",b.id(),"unitPriceVnd",6000,"unitWeightGrams",250));
+  var item=orders.require(id,false).items().get(0);assertThat(item.flashSaleCampaignId()).isEqualTo(Long.toString(camp));assertThat(item.flashSaleCampaignName()).isEqualTo("Sale Tháng 12");
+  line(id,"PATCH","/"+item.id(),Map.of("unitPriceVnd",7000));item=orders.require(id,false).items().get(0);assertThat(item.flashSaleCampaignId()).isNull();assertThat(item.flashSaleCampaignName()).isNull();
+  line(id,"PATCH","/"+item.id(),Map.of("unitPriceVnd",6000));item=orders.require(id,false).items().get(0);assertThat(item.flashSaleCampaignName()).isEqualTo("Sale Tháng 12");
+  jdbc.update("update flash_sale_campaign set starts_at=current_timestamp-interval '2 hours',ends_at=current_timestamp-interval '1 second'");
+  var kept=tree(a.send("GET",BASE+"/"+id,null,false)).path("items").get(0);assertThat(kept.path("unitPriceVnd").asLong()).isEqualTo(6000);assertThat(kept.path("flashSaleCampaignName").asString()).isEqualTo("Sale Tháng 12");
+  line(id,"POST","",Map.of("bookCopyId",b.id(),"unitPriceVnd",6000,"unitWeightGrams",250));
+  assertThat(orders.require(id,false).items().stream().filter(i->i.flashSaleCampaignId()==null).count()).isEqualTo(1);
+ }
  @Test void catalogShowsCurrentSaleReferenceButNeverAssignsSaleAsItemPrice()throws Exception{
   var a=api();var b=ready();long book=Long.parseLong(b.id());long listing=jdbc.queryForObject("select id from listing where book_copy_id=?",Long.class,book);
-  jdbc.update("update listing set publication_status='PUBLISHED' where id=?",listing);jdbc.update("update flash_sale set enabled=true,starts_at=current_timestamp-interval '1 hour',ends_at=current_timestamp+interval '1 hour'");jdbc.update("insert into flash_sale_item(listing_id,sale_price_vnd) values(?,7000)",listing);
+  jdbc.update("update listing set publication_status='PUBLISHED' where id=?",listing);sale(listing,7000,"-1 hour","1 hour");
   var result=tree(a.send("GET",BASE+"/catalog?q="+b.bookCode(),null,false));assertThat(result.path("items").get(0).path("salePriceVnd").asLong()).isEqualTo(7000);
   long id=draft();assertThat(a.send("POST",BASE+"/"+id+"/items",json(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"quantity",1)),true).statusCode()).isEqualTo(400);assertThat(orders.require(id,false).items()).isEmpty();
  }

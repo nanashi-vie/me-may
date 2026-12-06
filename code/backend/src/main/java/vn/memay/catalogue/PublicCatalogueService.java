@@ -28,7 +28,7 @@ public class PublicCatalogueService {
         this.mediaReader = mediaReader;
     }
 
-    private static final String SALE = "(fs.sale_price_vnd is not null and b.availability='AVAILABLE' and fs.sale_price_vnd<l.price_min_vnd)";
+    private static final String SALE = vn.memay.promotion.FlashSaleSql.SALE;
     private static final String FROM = " from book_copy b join listing l on l.book_copy_id=b.id left join category c on c.id=l.category_id " + vn.memay.promotion.FlashSaleSql.RUNNING_JOIN;
     private static final String SELECT = "select b.id,b.book_code,b.title,b.publisher,b.author,b.binding,b.availability,b.weight_g,l.id listing_id,l.slug,"
             + "l.price_min_vnd,l.price_max_vnd,case when " + SALE
