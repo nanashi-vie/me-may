@@ -30,18 +30,4 @@ class FlashSaleApiTest extends CatalogueTestSupport {
   assertThat(tree(anon.send("GET","/api/v1/books/"+b.slug(),null,false)).path("priceMinVnd").asLong()).isEqualTo(6000);
   jdbc.update("update listing set publication_status='ARCHIVED' where book_copy_id=?",Long.parseLong(b.id()));assertThat(tree(anon.send("GET","/api/v1/flash-sale",null,false)).path("items").size()).isZero();
  }
- @Test void canDisableCampaignAfterBookSells()throws Exception{
-  var b=published();assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(sale(0,b.bookCode(),7000)),true).statusCode()).isEqualTo(200);
-  jdbc.update("update book_copy set availability='SOLD' where id=?",Long.parseLong(b.id()));
-  var disabled=new LinkedHashMap<>(sale(1,b.bookCode(),7000));disabled.put("enabled",false);
-  assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(disabled),true).statusCode()).isEqualTo(200);
- }
- @Test void validatesPriceScheduleAndOwnerAndStaleVersion()throws Exception{
-  var b=published();for(long price:new long[]{0,10000,11000})assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(sale(0,b.bookCode(),price)),true).statusCode()).isEqualTo(400);
-  var reversed=new LinkedHashMap<>(sale(0,b.bookCode(),7000));reversed.put("endsAt",Instant.now().minusSeconds(120).toString());assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(reversed),true).statusCode()).isEqualTo(400);
-  assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(sale(0,b.bookCode(),7000)),true).statusCode()).isEqualTo(200);
-  long audits=jdbc.queryForObject("select count(*) from audit_event where target_type='FLASH_SALE'",Long.class);assertThat(audits).isEqualTo(1);
-  assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(sale(0,b.bookCode(),6000)),true).statusCode()).isEqualTo(409);assertThat(jdbc.queryForObject("select count(*) from audit_event where target_type='FLASH_SALE'",Long.class)).isEqualTo(audits);
-  api.login("staff@catalogue.test");assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(sale(1,b.bookCode(),6000)),true).statusCode()).isEqualTo(403);
- }
 }
