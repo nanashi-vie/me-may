@@ -38,11 +38,13 @@ export function repriceRows(rows: Row[], pricePerKg: number | null): Row[] {
     : { ...row, salePriceVnd: suggestedPrice(pricePerKg, row.book.weightG) });
 }
 
-export function rowError(row: Row, state: CampaignState): string | null {
+/** `kept`: the row was already saved in this running campaign, so sold or hidden books stay allowed. */
+export function rowError(row: Row, state: CampaignState, kept = false): string | null {
   if (state === 'ENDED') return null;
   const { book, salePriceVnd } = row;
-  if (book.publication !== 'PUBLISHED') return 'Sách đang ẩn';
-  if (book.availability !== 'AVAILABLE') return 'Sách đã hết hàng';
+  const exempt = kept && state === 'RUNNING';
+  if (!exempt && book.publication !== 'PUBLISHED') return 'Sách đang ẩn';
+  if (!exempt && book.availability !== 'AVAILABLE') return 'Sách đã hết hàng';
   if (book.priceMinVnd === null) return 'Chưa có giá tham khảo';
   if (salePriceVnd === null) return book.weightG === null ? 'Chưa có trọng lượng — nhập giá tay' : 'Nhập giá sale';
   if (salePriceVnd >= book.priceMinVnd) return 'Giá sale phải thấp hơn giá gốc';

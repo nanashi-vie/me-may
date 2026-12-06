@@ -6099,3 +6099,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - Danh mục đơn admin trả `salePriceVnd` 36000 kèm id đợt.
   - Dữ liệu local: đặt `weight_g` cho MM-000004 (450) và MM-000005 (300); đợt thử "Đợt thử local" nằm trong `me_may_dev`.
 - **Review cuối cả nhánh**: 0 Critical, 2 Important (đã sửa: dòng tài liệu quá dài, comment/model chết, ghi chú rollback). Minor hoãn: (a) "Kết thúc ngay" ghi ends_at có giây nên đợt mới bắt đầu cùng phút bị từ chối với thông báo khoảng giờ khó hiểu; (b) `/flash-sale` nạp từng sách qua catalogue::detail (~4 truy vấn/sách, tối đa 200 sách); (c) sách hết hàng trong đợt đang chạy chặn mọi sửa (hỏi owner: bỏ kiểm tồn cho dòng cũ khi đang chạy?); (d) audit FLASH_SALE cũ target 1 trùng target với đợt id 1; (e) câu báo cáo dán mã lệch khi mã không tìm thấy chiếm chỗ trong giới hạn 200; (f) chưa có test cho đường ràng buộc loại trừ DB (23P01).
+
+### 2026-12-06 — FLASH-SALE-CAMPAIGNS-02 — Sửa đợt đang chạy có sách đã bán; tải catalogue cùng lúc
+
+- **Yêu cầu owner**: chọn A — khi đợt đang chạy, sách đã có trong đợt không bị kiểm "còn hàng" lúc lưu (sách mới thêm vẫn phải công khai, còn hàng). Và tối ưu catalogue công khai: tải nhóm tuổi, ảnh, cỡ ảnh cho cả trang bằng truy vấn gộp thay vì 3 truy vấn mỗi cuốn.
+- **Đã làm**:
+  - A: `FlashSaleCampaignService.update` lấy listing đã lưu khi đợt RUNNING; `validateItems` bỏ kiểm công khai/còn hàng cho các dòng đó (vẫn kiểm giá). Frontend `rowError(row, state, kept)` theo mã sách đã lưu. Quy tắc ghi ở `product/FLASH_SALE.md` mục bảng dòng sách.
+  - Tải gộp: `PublicCatalogueService.books()` thay hàm dựng từng cuốn; nhóm tuổi, ảnh, cỡ ảnh mỗi loại một truy vấn cho cả trang (`MediaReadService.publicVariants(Collection)`). Áp cho danh sách, chi tiết, liên quan, wishlist, kệ trang chủ; `/flash-sale` dùng `bySlugs` (giữ thứ tự đợt). Trang 200 cuốn: ~800 → 4 truy vấn. Gợi ý tìm kiếm vẫn tải ảnh bìa từng cuốn (ít dòng, để nguyên).
+- **Kiểm tra**: backend `verify` 599 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm `127.0.0.1:55434`, như checkpoint trước); thêm test `runningCampaignKeepsSoldRowsButRejectsNewSoldBooks`. Frontend `npm test` 93 file, 852 test đạt (thêm 4 assert vào `rowError`). Chưa có test đếm số truy vấn; chưa kiểm trình duyệt (dữ liệu trả ra không đổi, test API catalogue hiện có đều đạt).
+- **Git**: commit trên `dev`, chưa push.

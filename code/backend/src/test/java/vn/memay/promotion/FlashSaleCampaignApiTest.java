@@ -65,6 +65,15 @@ class FlashSaleCampaignApiTest extends CatalogueTestSupport {
   assertThat(api.send("DELETE",BASE+"/"+id+"?version="+(v+1),null,true).statusCode()).isEqualTo(409);
   var end2=api.send("POST",BASE+"/"+id+"/end",json(Map.of("version",v+1)),true);assertThat(end2.statusCode()).as(end2.body()).isEqualTo(200);assertThat(tree(end2).path("summary").path("state").asString()).isEqualTo("ENDED");assertThat(audits("END")).isEqualTo(1);
  }
+ @Test void runningCampaignKeepsSoldRowsButRejectsNewSoldBooks()throws Exception{
+  var sold=book();var fresh=book();long id=insert("Đang chạy","-1 hour","1 hour",sold.bookCode());
+  jdbc.update("update book_copy set availability='SOLD' where id=?",Long.parseLong(sold.id()));
+  var cur=tree(api.send("GET",BASE+"/"+id,null,false)).path("summary");long v=cur.path("version").asLong();Instant start=Instant.parse(cur.path("startsAt").asString());
+  var extended=put(id,v,body("Gia hạn",start,in(180),sold.bookCode(),6000));assertThat(extended.statusCode()).as(extended.body()).isEqualTo(200);
+  assertThat(tree(extended).path("items").get(0).path("book").path("bookCode").asString()).isEqualTo(sold.bookCode());
+  jdbc.update("update book_copy set availability='SOLD' where id=?",Long.parseLong(fresh.id()));
+  assertField(put(id,v+1,body("Gia hạn",start,in(180),List.of(item(sold.bookCode(),6000),item(fresh.bookCode(),6000)))),"items[1].bookCode");
+ }
  @Test void endedCampaignIsReadOnlyAndUpcomingCanBeDeleted()throws Exception{
   var b=book();long ended=insert("Cũ","-3 hour","-2 hour",b.bookCode());
   assertThat(put(ended,0,body("X",in(-180),in(-120),b.bookCode(),5000)).statusCode()).isEqualTo(409);

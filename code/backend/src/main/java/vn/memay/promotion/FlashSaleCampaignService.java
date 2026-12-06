@@ -76,7 +76,7 @@ public class FlashSaleCampaignService {
         if (!s.endsAt().isAfter(now()))
             throw AdminApiException.field("endsAt", "Giờ kết thúc phải ở tương lai");
         checkOverlap(0, s.startsAt(), s.endsAt());
-        var rows = validateItems(w.items());
+        var rows = validateItems(w.items(), Set.of());
         long id;
         try {
             id = jdbc.queryForObject(
@@ -109,7 +109,11 @@ public class FlashSaleCampaignService {
         } else if (!s.startsAt().isAfter(now()))
             throw AdminApiException.field("startsAt", "Giờ bắt đầu phải ở tương lai");
         checkOverlap(id, s.startsAt(), s.endsAt());
-        var rows = validateItems(w.items());
+        // Rows already in a running campaign may have sold or been hidden since; keep them editable.
+        var kept = "RUNNING".equals(state)
+                ? new HashSet<>(jdbc.queryForList("select listing_id from flash_sale_campaign_item where campaign_id=?", Long.class, id))
+                : Set.<Long>of();
+        var rows = validateItems(w.items(), kept);
         var before = asWrite(detail(id));
         try {
             jdbc.update(
@@ -290,7 +294,7 @@ public class FlashSaleCampaignService {
     private record Row(long listingId, long salePrice, boolean overridden) {
     }
 
-    private List<Row> validateItems(List<ItemWrite> items) {
+    private List<Row> validateItems(List<ItemWrite> items, Set<Long> kept) {
         if (items == null || items.isEmpty() || items.size() > MAX_ITEMS)
             throw AdminApiException.field("items", "Chọn từ 1 đến " + MAX_ITEMS + " cuốn");
         var rows = new ArrayList<Row>();
@@ -311,12 +315,16 @@ public class FlashSaleCampaignService {
             if (found.isEmpty())
                 throw AdminApiException.field(at + "bookCode", "Không tìm thấy mã " + code);
             var row = found.getFirst();
-            if (!"PUBLISHED".equals(row.get("publication_status")) || !"AVAILABLE".equals(row.get("availability"))
-                    || row.get("price_min_vnd") == null)
+            long listingId = ((Number) row.get("id")).longValue();
+            boolean wasInCampaign = kept.contains(listingId);
+            if (!wasInCampaign && (!"PUBLISHED".equals(row.get("publication_status"))
+                    || !"AVAILABLE".equals(row.get("availability"))))
                 throw AdminApiException.field(at + "bookCode", "Sách " + code + " phải công khai và còn hàng");
+            if (row.get("price_min_vnd") == null)
+                throw AdminApiException.field(at + "bookCode", "Sách " + code + " chưa có giá tham khảo");
             if (item.salePriceVnd() >= ((Number) row.get("price_min_vnd")).longValue())
                 throw AdminApiException.field(at + "salePriceVnd", "Giá sale phải thấp hơn giá từ");
-            rows.add(new Row(((Number) row.get("id")).longValue(), item.salePriceVnd(),
+            rows.add(new Row(listingId, item.salePriceVnd(),
                     Boolean.TRUE.equals(item.priceOverridden())));
         }
         return rows;

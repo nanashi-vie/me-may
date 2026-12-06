@@ -121,6 +121,10 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 - **Lỗi ngay trên dòng** (chặn lưu): sách không công khai, đã hết hàng, chưa có giá tham
   khảo, giá sale ≥ giá từ, chưa có giá sale. Riêng đợt đã kết thúc không kiểm lại các lỗi
   này. [owner]
+- Đợt đang chạy: sách **đã lưu trong đợt** không bị kiểm "công khai, còn hàng" nữa (sách bán
+  trong lúc chạy không chặn gia hạn hay sửa giá, và vẫn ở lại lịch sử đợt). Sách mới thêm vẫn
+  phải công khai và còn hàng; giá sale vẫn phải thấp hơn giá từ. Trang công khai vẫn ẩn sách
+  hết hàng. [owner 06/12]
 - Backend kiểm lại toàn bộ khi lưu (không tin frontend); lỗi trả theo dòng
   (`items[i].salePriceVnd`, `items[i].bookCode`).
 

@@ -104,17 +104,12 @@ public class PublicCatalogueService {
             order = "(b.availability='AVAILABLE') desc," + order;
         args.add(20);
         args.add((long) page * 20);
-        var rows = jdbc.query(SELECT + FROM + where + " order by " + order + ",b.book_code desc limit ? offset ?",
-                this::book,
-                args.toArray());
+        var rows = books(SELECT + FROM + where + " order by " + order + ",b.book_code desc limit ? offset ?", args.toArray());
         return new BookDtos.Page<>(rows, page, 20, total, (int) ((total + 19) / 20));
     }
 
     public Book detail(String slug) {
-        List<Book> found = jdbc.query(
-                SELECT + FROM + " where l.slug=? and l.publication_status='PUBLISHED' and b.deleted_at is null",
-                this::book,
-                slug);
+        List<Book> found = books(SELECT + FROM + " where l.slug=? and l.publication_status='PUBLISHED' and b.deleted_at is null", slug);
         if (found.isEmpty())
             throw new AdminApiException(404, "not_found");
         return found.getFirst();
@@ -135,20 +130,14 @@ public class PublicCatalogueService {
 
         List<Book> samePublisher = List.of();
         if (publisher != null && !publisher.isBlank()) {
-            samePublisher = jdbc.query(
-                    SELECT + FROM
-                            + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and lower(trim(b.publisher)) = lower(trim(?)) order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10",
-                    this::book,
-                    currentId, publisher.trim());
+            samePublisher = books(SELECT + FROM
+                            + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and lower(trim(b.publisher)) = lower(trim(?)) order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10", currentId, publisher.trim());
         }
 
         List<Book> sameCategory = List.of();
         if (categoryId != null) {
-            sameCategory = jdbc.query(
-                    SELECT + FROM
-                            + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and l.category_id = ? order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10",
-                    this::book,
-                    currentId, categoryId);
+            sameCategory = books(SELECT + FROM
+                            + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and l.category_id = ? order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10", currentId, categoryId);
         }
 
         return new RelatedBooks(samePublisher, sameCategory);
@@ -167,10 +156,8 @@ public class PublicCatalogueService {
             }
         }
         var ordered = new LinkedHashSet<>(codes);
-        List<Book> books = jdbc.query(
-                SELECT + FROM + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.book_code in ("
-                        + String.join(",", Collections.nCopies(ordered.size(), "?")) + ")",
-                this::book, (Object[]) ordered.toArray());
+        List<Book> books = books(SELECT + FROM + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.book_code in ("
+                        + String.join(",", Collections.nCopies(ordered.size(), "?")) + ")", (Object[]) ordered.toArray());
         var byCode = new HashMap<String, Book>();
         for (Book book : books)
             byCode.put(book.bookCode(), book);
@@ -304,31 +291,75 @@ public class PublicCatalogueService {
         }
     }
 
-    private Book book(ResultSet r, int n) throws SQLException {
+    private static final String MEDIA_ORDER = "case role when 'FRONT' then 0 when 'BACK' then 1 when 'SPINE' then 2 when 'INSIDE_1' then 3 when 'INSIDE_2' then 4 when 'INSIDE_3' then 5 when 'INSIDE_4' then 6 else 7 end";
+
+    /** A book row still waiting for its ages and media, which {@link #books} loads for the whole page at once. */
+    private record Pending(long id, long listingId, String slug,
+            java.util.function.BiFunction<List<String>, List<Media>, Book> make) {
+    }
+
+    private Pending pending(ResultSet r, int n) throws SQLException {
         long id = r.getLong("id"), listing = r.getLong("listing_id");
-        String slug = r.getString("slug");
-        List<String> ages = jdbc.queryForList(
-                "select age_group from listing_age_group where listing_id=? order by age_group",
-                String.class, listing);
-        var rows = jdbc.query(
-                "select id,role,alt,serving_generation from book_media where book_copy_id=? and state='ACTIVE' order by case role when 'FRONT' then 0 when 'BACK' then 1 when 'SPINE' then 2 when 'INSIDE_1' then 3 when 'INSIDE_2' then 4 when 'INSIDE_3' then 5 when 'INSIDE_4' then 6 else 7 end",
-                (m, i) -> new MediaRow(m.getObject("id", UUID.class), m.getString("role"),
-                        m.getString("alt"), m.getObject("serving_generation", UUID.class)),
-                id);
-        var available = rows.stream().anyMatch(row -> row.generation() != null)
-                ? mediaReader.publicVariants(id)
-                : Map.<UUID, List<MediaReadService.Variant>>of();
-        var media = rows.stream().map(row -> row.describe(slug, available)).filter(Objects::nonNull).toList();
-        return new Book(Long.toString(id), r.getString("book_code"), slug, r.getString("title"),
-                r.getString("publisher"), r.getString("author"), ages, r.getString("category_code"),
-                r.getString("binding"), null, null,
-                r.getObject("price_min_vnd", Long.class), r.getObject("price_max_vnd", Long.class),
-                r.getObject("sale_price_vnd", Long.class),
-                r.getTimestamp("sale_ends_at") == null ? null : r.getTimestamp("sale_ends_at").toInstant(),
-                r.getObject("weight_g", Long.class), r.getString("description"), r.getString("reading_level"),
-                r.getString("reading_video_url"),
-                r.getString("availability"), media, List.of(), json.readValue(r.getString("features"),
-                        json.getTypeFactory().constructCollectionType(List.class, BookDtos.Feature.class)));
+        String slug = r.getString("slug"), bookCode = r.getString("book_code"), title = r.getString("title"),
+                publisher = r.getString("publisher"), author = r.getString("author"),
+                category = r.getString("category_code"), binding = r.getString("binding"),
+                description = r.getString("description"), level = r.getString("reading_level"),
+                video = r.getString("reading_video_url"), availability = r.getString("availability");
+        Long min = r.getObject("price_min_vnd", Long.class), max = r.getObject("price_max_vnd", Long.class),
+                sale = r.getObject("sale_price_vnd", Long.class), weight = r.getObject("weight_g", Long.class);
+        Instant saleEnds = r.getTimestamp("sale_ends_at") == null ? null : r.getTimestamp("sale_ends_at").toInstant();
+        List<BookDtos.Feature> features = json.readValue(r.getString("features"),
+                json.getTypeFactory().constructCollectionType(List.class, BookDtos.Feature.class));
+        return new Pending(id, listing, slug, (ages, media) -> new Book(Long.toString(id), bookCode, slug, title,
+                publisher, author, ages, category, binding, null, null, min, max, sale, saleEnds, weight,
+                description, level, video, availability, media, List.of(), features));
+    }
+
+    /** Runs a SELECT+FROM query and loads ages, media and image variants in three batched queries. */
+    private List<Book> books(String sql, Object... args) {
+        List<Pending> rows = jdbc.query(sql, this::pending, args);
+        if (rows.isEmpty())
+            return List.of();
+        var listings = rows.stream().map(Pending::listingId).distinct().toList();
+        var ids = rows.stream().map(Pending::id).distinct().toList();
+        Map<Long, List<String>> ages = new HashMap<>();
+        jdbc.query("select listing_id,age_group from listing_age_group where listing_id in (" + marks(listings.size())
+                + ") order by listing_id,age_group",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> ages
+                        .computeIfAbsent(r.getLong(1), k -> new ArrayList<>()).add(r.getString(2)),
+                listings.toArray());
+        Map<Long, List<MediaRow>> media = new HashMap<>();
+        jdbc.query("select book_copy_id,id,role,alt,serving_generation from book_media where book_copy_id in ("
+                + marks(ids.size()) + ") and state='ACTIVE' order by book_copy_id," + MEDIA_ORDER,
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> media
+                        .computeIfAbsent(r.getLong(1), k -> new ArrayList<>())
+                        .add(new MediaRow(r.getObject("id", UUID.class), r.getString("role"), r.getString("alt"),
+                                r.getObject("serving_generation", UUID.class))),
+                ids.toArray());
+        var withImages = media.entrySet().stream()
+                .filter(e -> e.getValue().stream().anyMatch(m -> m.generation() != null))
+                .map(Map.Entry::getKey).toList();
+        var available = withImages.isEmpty() ? Map.<UUID, List<MediaReadService.Variant>>of()
+                : mediaReader.publicVariants(withImages);
+        return rows.stream().map(p -> p.make().apply(ages.getOrDefault(p.listingId(), List.of()),
+                media.getOrDefault(p.id(), List.of()).stream().map(m -> m.describe(p.slug(), available))
+                        .filter(Objects::nonNull).toList()))
+                .toList();
+    }
+
+    private static String marks(int n) {
+        return String.join(",", Collections.nCopies(n, "?"));
+    }
+
+    /** Published books for the given slugs, in the given order; missing slugs are skipped. */
+    public List<Book> bySlugs(List<String> slugs) {
+        if (slugs.isEmpty())
+            return List.of();
+        var bySlug = new HashMap<String, Book>();
+        for (Book book : books(SELECT + FROM + " where l.publication_status='PUBLISHED' and b.deleted_at is null and l.slug in ("
+                + marks(slugs.size()) + ")", slugs.toArray()))
+            bySlug.put(book.slug(), book);
+        return slugs.stream().filter(bySlug::containsKey).map(bySlug::get).toList();
     }
 
     public List<Collection> collections() {
@@ -366,10 +397,7 @@ public class PublicCatalogueService {
                     " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
             args.add(collection);
         }
-        List<Book> pinned = jdbc.query(
-                SELECT + FROM + pinnedWhere + " order by hfi.position asc limit 10",
-                this::book,
-                (Object[]) args.toArray());
+        List<Book> pinned = books(SELECT + FROM + pinnedWhere + " order by hfi.position asc limit 10", (Object[]) args.toArray());
         List<Book> combined = new ArrayList<>(pinned);
         if (combined.size() < 10) {
             Set<String> seenIds = new HashSet<>();

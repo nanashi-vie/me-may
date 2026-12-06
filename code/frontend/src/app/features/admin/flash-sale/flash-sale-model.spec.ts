@@ -58,6 +58,10 @@ describe('flash sale model', () => {
     expect(rowError(row({ salePriceVnd: null }), 'RUNNING')).toBe('Nhập giá sale');
     expect(rowError(row({ salePriceVnd: 50000 }), 'RUNNING')).toBe('Giá sale phải thấp hơn giá gốc');
     expect(rowError(row({}, { publication: 'HIDDEN' }), 'ENDED')).toBeNull();
+    expect(rowError(row({}, { availability: 'SOLD' }), 'RUNNING', true)).toBeNull();
+    expect(rowError(row({}, { publication: 'HIDDEN' }), 'RUNNING', true)).toBeNull();
+    expect(rowError(row({}, { availability: 'SOLD' }), 'UPCOMING', true)).toBe('Sách đã hết hàng');
+    expect(rowError(row({ salePriceVnd: 50000 }), 'RUNNING', true)).toBe('Giá sale phải thấp hơn giá gốc');
   });
 
   it('computes discount percent', () => {

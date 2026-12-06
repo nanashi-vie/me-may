@@ -38,6 +38,6 @@ public class FlashSaleService {
         var slugs = jdbc.queryForList(
                 "select l.slug from flash_sale_campaign_item ci join listing l on l.id=ci.listing_id join book_copy b on b.id=l.book_copy_id where ci.campaign_id=? and l.publication_status='PUBLISHED' and b.availability='AVAILABLE' and ci.sale_price_vnd<l.price_min_vnd order by ci.position",
                 String.class, running[0]);
-        return new PublicSale(now, endsAt, slugs.stream().map(catalogue::detail).toList(), upcoming);
+        return new PublicSale(now, endsAt, catalogue.bySlugs(slugs), upcoming);
     }
 }

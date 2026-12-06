@@ -78,9 +78,10 @@ export class FlashSaleEditor {
   readonly readOnly = computed(() => this.state() === 'ENDED');
   readonly running = computed(() => this.state() === 'RUNNING');
   readonly isNew = computed(() => this.detail() === null);
+  private readonly savedCodes = computed(() => new Set(this.detail()?.items.map(i => i.book.bookCode) ?? []));
   readonly rowErrors = computed(() => this.rows().map((row, i) => {
     const fields = this.fieldErrors();
-    const local = rowError(row, this.state());
+    const local = rowError(row, this.state(), this.savedCodes().has(row.book.bookCode));
     const server = [...(fields[`items[${i}].bookCode`] ?? []), ...(fields[`items[${i}].salePriceVnd`] ?? [])];
     return [...new Set([local, ...server].filter((e): e is string => !!e))];
   }));
