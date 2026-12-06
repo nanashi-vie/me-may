@@ -1,21 +1,12 @@
-# Flash Sale nhiều đợt, giá theo kg và "Sắp mở"
+# Flash Sale nhiều đợt — hợp đồng sản phẩm (owner duyệt 06/12/2026)
 
-**Trạng thái:** owner duyệt 06/12/2026; kế hoạch ở [FLASH_SALE_CAMPAIGNS_PLAN](FLASH_SALE_CAMPAIGNS_PLAN.md). Spec này thay các quy tắc sau
-khi được duyệt:
+Thay quy tắc "một campaign, bật/tắt, tối đa 50 mã" của [master plan](../context/MASTER_PLAN.md#flash-sale-bổ-sung-m3-duyệt-23102026-nhiều-đợt-06122026). Bảng dữ liệu V46 ở
+[DATA](../context/DATA.md#flash-sale-m3-và-đợt-v46-06122026), đơn hàng ở [ORDERS](ORDERS.md), rollout ở
+[ROLLOUT_CHECKS](../runbooks/ROLLOUT_CHECKS.md#flash-sale-nhiều-đợt-0612-v46). Giữ nguyên quy tắc cũ ngoài
+tài liệu này: hiệu lực `[bắt đầu, kết thúc)` theo giờ database, chỉ sách PUBLISHED/AVAILABLE, giá sale thấp hơn giá từ,
+giá gốc là giá tham khảo hiện tại, giao diện đỏ cam ở trang chủ, không có số đã bán.
 
-- [Master plan — Flash Sale bổ sung M3](../context/MASTER_PLAN.md): bỏ "một campaign",
-  "bật/tắt" và "tối đa 50 mã".
-- [DATA — Flash Sale M3](../context/DATA.md#flash-sale-m3): bỏ bảng singleton
-  `flash_sale`/`flash_sale_item`.
-- [ORDERS](../product/ORDERS.md) dòng "giá/sale chỉ tham khảo, không tự gán đơn giá": riêng
-  sách đang trong đợt sale được điền sẵn giá sale (mục 8).
-
-Mục nào không nhắc ở đây thì giữ nguyên quy tắc cũ: hiệu lực `[bắt đầu, kết thúc)` theo giờ
-database, chỉ sách PUBLISHED/AVAILABLE, giá sale phải thấp hơn giá từ, giá gốc là giá tham
-khảo hiện tại, giao diện đỏ cam ở trang chủ, không có số đã bán.
-
-Ghi chú nguồn: **[owner]** = chủ tiệm chốt trong buổi hỏi-đáp 06/12; **[agent]** = lựa chọn
-của agent, owner có thể sửa khi đọc.
+Ghi chú nguồn: **[owner]** = chủ tiệm chốt 06/12; **[agent]** = lựa chọn của agent, owner có thể sửa.
 
 ## 1. Vì sao làm
 
@@ -34,11 +25,11 @@ sale thấy đợt tiếp theo khi nào mở.
 
 **Mục tiêu**
 - Nhiều đợt, trạng thái suy ra từ thời gian (mục 3, 4). [owner]
-- Trang admin một màn: dải thẻ đợt cuộn ngang + form bên dưới (mục 6). [owner]
-- Chọn sách bằng tìm tên/mã và dán danh sách mã; dòng sách có ảnh, tên, giá (mục 6.3). [owner]
-- Giá theo kg tự tính, sửa tay được (mục 7). [owner]
-- Đơn hàng điền sẵn giá sale và gắn nhãn Flash Sale (mục 8). [owner]
-- Trạng thái "Sắp mở" ở `/flash-sale` và dải đếm ngược ở trang chủ (mục 9). [owner]
+- Trang admin một màn: dải thẻ đợt cuộn ngang + form bên dưới (mục 5). [owner]
+- Chọn sách bằng tìm tên/mã và dán danh sách mã; dòng sách có ảnh, tên, giá (mục 5.3). [owner]
+- Giá theo kg tự tính, sửa tay được (mục 6). [owner]
+- Đơn hàng điền sẵn giá sale và gắn nhãn Flash Sale (mục 7). [owner]
+- Trạng thái "Sắp mở" ở `/flash-sale` và dải đếm ngược ở trang chủ (mục 8). [owner]
 
 **Ngoài phạm vi**
 - Thêm cả bộ sưu tập hoặc thể loại vào đợt (để sau). [owner]
@@ -88,36 +79,11 @@ Chỉ OWNER; STAFF nhận 403 như hiện nay. Mọi ghi có kiểm `version` (4
 Tạo mới với giờ bắt đầu đã qua: cho phép nếu giờ kết thúc ở tương lai và không trùng
 (đợt chạy ngay). [agent]
 
-## 5. Dữ liệu (V46)
-
-```
-flash_sale_campaign(
-  id BIGINT identity PK, name VARCHAR(100) NOT NULL,
-  starts_at TIMESTAMPTZ NOT NULL, ends_at TIMESTAMPTZ NOT NULL CHECK(starts_at<ends_at),
-  price_per_kg_vnd BIGINT NULL CHECK(1..999999999999),
-  version BIGINT NOT NULL DEFAULT 0, created_at, created_by → admin_user, updated_at,
-  EXCLUDE USING gist (tstzrange(starts_at, ends_at, '[)') WITH &&))
-flash_sale_campaign_item(
-  campaign_id → flash_sale_campaign ON DELETE CASCADE, listing_id → listing,
-  sale_price_vnd BIGINT NOT NULL CHECK(1..999999999999),
-  price_overridden BOOLEAN NOT NULL DEFAULT false, position INT NOT NULL,
-  PRIMARY KEY(campaign_id, listing_id))
-order_items + flash_sale_campaign_id BIGINT NULL → flash_sale_campaign
-```
-
-- Ràng buộc EXCLUDE trên kiểu range có sẵn trong PostgreSQL, không cần extension; service
-  vẫn kiểm trước để trả lỗi tiếng Việt. Đợt đã có dòng đơn tham chiếu không xóa được (chỉ đợt
-  sắp diễn ra mới xóa, nên thực tế không có dòng đơn). [agent]
-- Xóa bảng `flash_sale`, `flash_sale_item` cùng dữ liệu thử. [owner]
-- Purge sách khỏi thùng rác: xóa dòng của sách đó ở mọi đợt (giống hiện nay). Sách đã nằm
-  trong dòng đơn thì purge vốn đã bị chặn. [agent]
-- `price_overridden` = dòng đã sửa tay giá, dùng cho tính lại theo kg (mục 7).
-
-## 6. Trang admin `/admin/flash-sale`
+## 5. Trang admin `/admin/flash-sale`
 
 Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 
-### 6.1. Dải thẻ đợt
+### 5.1. Dải thẻ đợt
 
 - Dải thẻ cuộn ngang trên cùng (`overflow-x: auto`, `scroll-snap`, có nút ‹ › trên
   desktop và vuốt trên cảm ứng). Thẻ đầu là "+ Tạo đợt mới", sau đó Đang chạy → Sắp diễn ra
@@ -130,7 +96,7 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 - Có thay đổi chưa lưu mà bấm thẻ khác, rời trang hoặc tải lại → hỏi "Bỏ thay đổi chưa lưu?".
   [owner]
 
-### 6.2. Form đợt
+### 5.2. Form đợt
 
 - Tên, Bắt đầu, Kết thúc (`datetime-local`, giờ Việt Nam), Đơn giá/kg (VND, không bắt buộc).
 - Dòng trạng thái thời gian: "Bắt đầu sau 2 ngày 3 giờ" / "Còn 5 giờ 12 phút" / "Đã kết
@@ -140,7 +106,7 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
   và giá, thời gian để trống. [owner]
 - Đợt đã kết thúc: form chỉ đọc, chỉ còn nút Sao chép.
 
-### 6.3. Sách tham gia
+### 5.3. Sách tham gia
 
 - **Ô tìm** theo tên hoặc mã, gợi ý tối đa 10 sách gồm ảnh bìa, tên, mã, trọng lượng, giá
   gốc, nhãn Ẩn/Hết hàng. Chọn để thêm dòng. Dùng chung API tìm sách của đơn hàng
@@ -158,7 +124,7 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 - Backend kiểm lại toàn bộ khi lưu (không tin frontend); lỗi trả theo dòng
   (`items[i].salePriceVnd`, `items[i].bookCode`).
 
-## 7. Giá theo kg
+## 6. Giá theo kg
 
 - Có đơn giá/kg thì giá sale gợi ý của mỗi dòng = `ceil(đơn giá × trọng lượng_g / 1.000.000)
   × 1.000` đ (làm tròn lên 1.000đ), dùng BigInt như `book-pricing.ts`. Chỉ một giá, không
@@ -172,7 +138,7 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
   nguyên và thành giá nhập tay. [agent]
 - Server chỉ lưu và kiểm giá cuối cùng cùng cờ sửa tay; không tự tính lại theo kg. [agent]
 
-## 8. Đơn hàng
+## 7. Đơn hàng
 
 - `CatalogCandidate.salePriceVnd` lấy từ đợt **đang chạy** (thay bảng singleton), thêm
   `flashSaleCampaignId`. [agent]
@@ -184,9 +150,9 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 - Đợt bị sửa hoặc kết thúc sau đó không đổi đơn giá, nhãn của dòng đã lưu. [owner]
 - Xuất Excel đơn/sách đã bán: chưa thêm cột Flash Sale. [agent]
 
-## 9. Trang công khai
+## 8. Trang công khai
 
-### 9.1. API
+### 8.1. API
 
 `GET /api/v1/flash-sale` giữ các field cũ, thêm `upcoming`:
 
@@ -202,7 +168,7 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 - `/cache-policy` lấy mốc chuyển (bắt đầu/kết thúc) từ các đợt thay cho bảng cũ, để cache
   hết hạn đúng lúc đợt mở hoặc đóng. [agent]
 
-### 9.2. `/flash-sale`
+### 8.2. `/flash-sale`
 
 - **Đang chạy:** giữ nguyên trang hiện tại.
 - **Sắp mở** (có `upcoming`): khối nền kem như ảnh hiện tại. Tiêu đề "Sắp mở: {tên đợt}",
@@ -213,63 +179,60 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 - SSR render đúng trạng thái theo `serverNow`; trang vẫn được index; `<title>` giữ
   "Flash Sale". [agent]
 
-### 9.3. Trang chủ
+### 8.3. Trang chủ
 
 - Có đợt đang chạy: khối Flash Sale như hiện nay.
 - Không có đợt chạy, có đợt bắt đầu **trong vòng 24 giờ**: một dải mỏng nền đỏ cam
   "⚡ Flash Sale bắt đầu sau HH:MM:SS", bấm sang `/flash-sale`. Ngoài 24 giờ hoặc chưa có
   lịch: ẩn như hiện nay. [owner]
 
-### 9.4. Đếm ngược về 0
+### 8.4. Đếm ngược về 0
 
 `/flash-sale` và trang chủ tự gọi lại API khi đếm ngược tới 0 (bắt đầu hoặc kết thúc), có
 lùi 1–3 giây ngẫu nhiên tránh dồn request, rồi chuyển trạng thái, không cần tải lại trang.
 `prefers-reduced-motion`: đồng hồ vẫn chạy, không hiệu ứng nhảy số. [owner]
 
-## 10. API admin
+## 9. API admin
 
 | Method · path (`/api/v1/admin`) | Mô tả |
 |---|---|
 | `GET /flash-sales` | Danh sách tóm tắt mọi đợt: id, tên, giờ, trạng thái, số cuốn, đơn giá/kg, version |
-| `GET /flash-sales/{id}` | Chi tiết + dòng sách (thông tin sách như mục 6.3) |
+| `GET /flash-sales/{id}` | Chi tiết + dòng sách (thông tin sách như mục 5.3) |
 | `POST /flash-sales` | Tạo; 201 trả chi tiết |
 | `PUT /flash-sales/{id}` | Sửa toàn bộ, kèm `version`; ràng buộc mục 4 |
 | `POST /flash-sales/{id}/end` | Kết thúc ngay, kèm `version` |
 | `DELETE /flash-sales/{id}?version=` | Xóa đợt sắp diễn ra; 204 |
-| `POST /flash-sales/books` | Tra danh sách mã (mục 6.3) |
+| `POST /flash-sales/books` | Tra danh sách mã (mục 5.3) |
 
 Bỏ `GET/PUT /flash-sale` (singleton). Deploy backend trước, frontend ngay sau; trong khoảng
 giữa, màn admin Flash Sale cũ báo lỗi tải (chấp nhận được, chỉ OWNER dùng). [agent]
 
-## 11. Kiểm tra và nghiệm thu
+## 10. Nghiệm thu đã đạt (code trên `dev`, chưa deploy)
 
-**Backend (integration test)**
-- Tạo/sửa/kết thúc/xóa theo đúng bảng quyền mục 4; STAFF 403; lệch version 409; audit đủ.
-- Đợt chồng giờ bị chặn (cả hai đường: service và ràng buộc DB); đợt nối tiếp hợp lệ.
-- 201 cuốn, mã trùng, sách ẩn/hết/giá sale ≥ giá từ bị chặn với lỗi theo dòng.
-- Public chỉ thấy sách/giá của đợt đang chạy; `upcoming` không chứa sách/giá; ranh giới
-  `[bắt đầu, kết thúc)` đúng theo giờ database; `/cache-policy` hết hạn đúng mốc.
-- Đơn: sách trong đợt chạy có `salePriceVnd`, dòng lưu đúng giá sale có `flash_sale_campaign_id`,
-  giá khác thì null; đợt kết thúc sau đó không đổi dòng.
-- Migration V46 trên DB có dữ liệu V45: bảng cũ bị xóa, bảng mới rỗng.
+- Backend: tạo/sửa/kết thúc/xóa đúng bảng quyền mục 4, STAFF 403, version 409, audit; đợt chồng giờ bị chặn ở service và ràng buộc DB; 201 cuốn,
+  mã trùng, sách ẩn/hết/giá sale ≥ giá từ lỗi theo dòng; public chỉ thấy đợt đang chạy, `upcoming` không có sách/giá, ranh giới
+  `[bắt đầu, kết thúc)` và `/cache-policy` đúng mốc; đơn lưu `flash_sale_campaign_id` đúng điều kiện; V46 xóa bảng cũ.
+- Frontend: thứ tự thẻ, chọn mặc định, `?dot=`, cảnh báo chưa lưu; công thức kg và "Tính lại"; dán mã; `/flash-sale` ba trạng thái;
+  dải trang chủ 24 giờ; tự chuyển khi đếm về 0. Bằng chứng số liệu ở DEV_LOG checkpoint 06/12 (Flash Sale nhiều đợt).
+- Trình duyệt thật (kịch bản: đợt 80.000đ/kg ~20 cuốn dán mã, sửa tay một dòng, đổi đơn giá, `/flash-sale` sắp mở rồi qua giờ,
+  đơn với sách đang sale, 375px public, 1440/1280px admin): controller ghi kết quả vào DEV_LOG.
 
-**Frontend (spec)**
-- Thứ tự thẻ, chọn mặc định, `?dot=`, cảnh báo thay đổi chưa lưu.
-- Công thức kg (450 g × 80.000 = 36.000; làm tròn lên), tính lại bỏ qua dòng sửa tay,
-  "Tính lại", sách chưa có trọng lượng.
-- Dán mã: tách dòng/dấu phẩy, báo không tìm thấy và trùng.
-- `/flash-sale` ba trạng thái; trang chủ dải 24 giờ; tự chuyển khi đếm về 0.
+## 11. Copy do agent chọn, chờ owner xác nhận
 
-**Trình duyệt thật:** tạo đợt 80.000đ/kg với ~20 cuốn bằng dán mã, sửa tay 1 dòng, đổi đơn
-giá; xem `/flash-sale` lúc sắp mở rồi chờ qua giờ bắt đầu; tạo đơn với một cuốn đang sale;
-mobile 375px cho trang công khai, desktop 1440px và 1280px cho admin.
+Spec không quy định các chuỗi sau; agent viết khi code:
 
-## 12. Câu hỏi còn mở
+| Vị trí | Chuỗi |
+|---|---|
+| Form admin, tên rỗng / quá dài | "Nhập tên đợt." / "Tên đợt tối đa 100 ký tự." |
+| Thiếu giờ | "Nhập giờ bắt đầu." / "Nhập giờ kết thúc." |
+| Kết thúc ≤ bắt đầu | "Giờ kết thúc phải sau giờ bắt đầu." |
+| Chưa có sách | "Thêm ít nhất một cuốn sách." (bảng rỗng: "Chưa có sách trong đợt.") |
+| Lỗi tải/lưu/xóa/kết thúc | "Chưa lưu được. Kiểm tra dữ liệu và thử lại." và các câu "Chưa … được …. Thử lại." tương tự |
+| `/flash-sale` sắp mở | nhãn đồng hồ "Bắt đầu sau"; đơn vị "Ngày / Giờ / Phút / Giây" |
 
-Không chặn bắt đầu code, nhưng owner nên xem khi duyệt:
+## 12. Câu hỏi còn mở và việc để sau
 
-1. Tên đợt hiện ra trang công khai ở trạng thái Sắp mở (mục 9.2). Đặt tên nội bộ kiểu
-   "Test giá" sẽ lộ ra khách. Có cần ô "tên hiển thị" riêng không? [agent: không, chỉ nhắc]
-2. Đợt đang chạy bị xóa hết sách thì vẫn chạy nhưng `/flash-sale` không có sách. Đề xuất chặn
-   lưu đợt 0 cuốn (đã ghi ở mục 3: tối thiểu 1).
-3. % giảm chỉ hiện trong admin; trang công khai vẫn không hiện % (giữ quy tắc DATA).
+1. Tên đợt hiện ở trạng thái Sắp mở của trang công khai; tên nội bộ kiểu "Test giá" sẽ lộ. Chưa có ô "tên hiển thị" riêng. [agent: chỉ nhắc]
+2. % giảm chỉ hiện trong admin; trang công khai vẫn không hiện % trên đợt Sắp mở (giữ quy tắc DATA).
+3. Việc nhỏ hoãn sau review (xem DEV_LOG checkpoint 06/12): đợt đang chạy 0 sách hiển thị hợp lệ vẫn hiện "sẽ sớm quay lại";
+   không retry khi refetch trả cùng mốc; `reload()` từ form mới/sao chép nhảy về đợt mặc định; thẻ chọn chưa tự cuộn vào khung nhìn.

@@ -34,7 +34,7 @@ tên/thứ tự legacy. Keep/return cập nhật version/availability/audit/cach
 BookTrashService chặn trash khi ACTIVE, chặn purge mọi order reference;
 scheduled purge loại reference trước limit, không để một FK chặn cả batch.
 Auth/session/CSRF, CustomerForm, AdminHttp, VndInput và audit tái sử dụng.
-Admin lookup gồm sách Ẩn/hết hàng; giá/sale chỉ tham khảo, không tự gán đơn giá.
+Admin lookup gồm sách Ẩn/hết hàng; giá gốc chỉ tham khảo, không tự gán đơn giá. Riêng sách đang trong đợt Flash Sale chạy: ô đơn giá điền sẵn giá sale (sửa được), dòng lưu đúng giá sale ghi `flash_sale_campaign_id` và hiện nhãn "Flash Sale"; sửa khác giá sale thì bỏ nhãn; đợt đổi/kết thúc sau đó không đổi dòng đã lưu ([Flash Sale](FLASH_SALE.md#7-đơn-hàng)).
 Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE](CATALOGUE.md),
 [ARCHITECTURE](../context/ARCHITECTURE.md).
 

@@ -171,12 +171,12 @@ Không nối trực tiếp livestream claim, cọc 100.000đ/đơn, quy định 
 
 Public tiếp tục loại trừ giỏ hàng, đặt hàng, login khách, thu tiền/cọc và đặt giữ. Admin đã có [import sách](../product/BOOK_IMPORT.md) và [quản lý đơn, keep, tiền và J&T](../product/ORDERS.md). Các tích hợp thanh toán, phân tích doanh thu, Meta/Zalo API, Zalo Mini App, đồng bộ Excel, tự đăng comment, OCR/VLM/AI, gợi ý ML, chatbot, loyalty, review khách và quản lý tồn đa kênh nằm ngoài phạm vi duyệt.
 
-### Flash Sale bổ sung M3 (duyệt 23/10/2026, cập nhật UI 03/11/2026)
+### Flash Sale bổ sung M3 (duyệt 23/10/2026, nhiều đợt 06/12/2026)
 
 - Home có section Flash Sale ngay dưới banner, theo mẫu người dùng: nền đỏ cam `#ff625c` tràn toàn chiều ngang (`100vw`) kèm tia sét mờ hai bên, thanh tiêu đề trắng bo góc gồm `FLASH ⚡ SALE`, đếm ngược 3 ô đen bo góc (`HH : MM : SS`) và link `Xem tất cả ›` màu xanh đậm (`#1976d2`), cùng lưới thẻ sách trong `.wrap`. Chỉ hiện khi đợt đang có hiệu lực và có sách hợp lệ; không tạo sale/số đã bán giả.
-- Một campaign do OWNER quản lý: bật/tắt, bắt đầu/kết thúc theo giờ Việt Nam, tối đa50 mã sách và giá sale nguyên VND từng cuốn. Giá gốc là khoảng tham khảo hiện tại; giá sale phải thấp hơn giá từ. Hiển thị khoảng gốc gạch ngang, giá sale và badge `-XX%` tính theo `priceMaxVnd` (`Math.round((1 - salePriceVnd / priceMaxVnd) * 100)`) trên cả `BookCard` và trang chi tiết (`/sach/:slug`). Trên trang chi tiết, khi đang sale hiển thị thanh banner đỏ cam chứa pill trắng `FLASH ⚡ SALE` + 3 ô đếm ngược đen phía trên dòng giá.
+- **Thay 06/12/2026:** nhiều đợt do OWNER quản lý, không chồng giờ, trạng thái suy từ giờ (Sắp diễn ra/Đang chạy/Đã kết thúc; bỏ ô bật/tắt và Nháp), mỗi đợt 1–200 cuốn, giá sale nguyên VND từng cuốn, đơn giá/kg tùy chọn. Admin một trang dải thẻ đợt; đơn hàng điền sẵn giá sale; `/flash-sale` có trạng thái "Sắp mở" và trang chủ có dải đếm ngược 24 giờ. Chi tiết ở [Flash Sale nhiều đợt](../product/FLASH_SALE.md). Giá gốc là khoảng tham khảo hiện tại; giá sale phải thấp hơn giá từ. Hiển thị khoảng gốc gạch ngang, giá sale và badge `-XX%` tính theo `priceMaxVnd` (`Math.round((1 - salePriceVnd / priceMaxVnd) * 100)`) trên cả `BookCard` và trang chi tiết (`/sach/:slug`). Trên trang chi tiết, khi đang sale hiển thị thanh banner đỏ cam chứa pill trắng `FLASH ⚡ SALE` + 3 ô đếm ngược đen phía trên dòng giá.
 - Hiệu lực theo giờ database `[start,end)`, chỉ sách PUBLISHED/AVAILABLE; hết hạn, sold, ẩn hoặc giá gốc giảm xuống không còn giảm giá thì public dùng giá tham khảo. Catalogue sort/detail/nội dung hỏi dùng cùng giá hiệu lực.
-- Campaign có version/audit độc lập, không tạo order/quantity hoặc số bán; STAFF không sửa. Không có campaign trong dữ liệu tiệm cho đến khi OWNER chủ động cấu hình.
+- Mỗi đợt có version/audit độc lập (`FLASH_SALE`), không tạo order/quantity hoặc số bán; STAFF không sửa. Không có đợt nào trong dữ liệu tiệm cho đến khi OWNER chủ động tạo (V46 bỏ dữ liệu thử cũ).
 
 ### 3.1. Phân loại và trình độ đọc đã duyệt
 

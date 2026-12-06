@@ -120,3 +120,10 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 4. Rollback code không đảo V45 (cột thừa vô hại); hồ sơ đã xóa khi rollback sẽ hiện lại dạng
    Ngừng hoạt động.
 
+## Flash Sale nhiều đợt (06/12, V46)
+
+1. Trước V46: backup DB. V46 **xóa** `flash_sale`, `flash_sale_item` (dữ liệu thử, chủ ý), thêm `flash_sale_campaign`, `flash_sale_campaign_item` và cột `order_items.flash_sale_campaign_id`. Kiểm Flyway đích đạt phiên bản 46.
+2. Deploy backend trước, frontend/Worker ngay sau. Giữa hai bước, màn admin Flash Sale cũ báo lỗi tải (chấp nhận được, chỉ OWNER dùng); `GET /flash-sale` public vẫn chạy.
+3. Smoke OWNER: `/admin/flash-sale` hiện dải thẻ rỗng và form tạo mới. Tạo đợt (giờ gần), dán vài mã MM, đặt đơn giá/kg → giá gợi ý đúng (ví dụ 80.000đ/kg x 450 g = 36.000đ), sửa tay một dòng, lưu. Tạo đợt chồng giờ → lỗi "Trùng thời gian với đợt …". STAFF gọi API admin Flash Sale trả 403.
+4. Smoke public: trước giờ bắt đầu `/flash-sale` hiện "Sắp mở" không có sách/giá, trang chủ hiện dải đếm ngược nếu còn dưới 24 giờ; qua giờ bắt đầu trang tự chuyển sang đợt đang chạy; sau khi kết thúc giá về giá tham khảo. Tạo đơn nội bộ với sách đang sale → đơn giá điền sẵn giá sale và nhãn "Flash Sale" ở chi tiết đơn.
+5. Rollback code không đảo V46: bảng cũ đã mất (là dữ liệu thử), bảng/cột mới thừa vô hại; muốn quay lại singleton phải khôi phục từ backup trước V46.
