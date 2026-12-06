@@ -97,6 +97,7 @@ export interface FlashSale {
   serverNow: string;
   endsAt: string | null;
   items: PublicBook[];
+  upcoming: { name: string; startsAt: string } | null;
 }
 export interface Campaign {
   version: number;

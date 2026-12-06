@@ -97,6 +97,11 @@
       />
     </div>
   </section>
+} @else if (startsSoon() !== null) {
+  <a class="flash-strip" routerLink="/flash-sale">
+    <span aria-hidden="true">⚡</span> Flash Sale bắt đầu sau
+    <time class="countdown-boxes" [attr.datetime]="sale()!.upcoming!.startsAt">@for (part of countdownParts(startsSoon()!); track $index + ':' + part) {<span class="time-box">{{ part }}</span>@if (!$last) {<b class="time-sep" aria-hidden="true">:</b>}}</time>
+  </a>
 } @else if (saleError()) {
   <p class="sale-unavailable">
     Chưa kiểm tra được Flash Sale. <button class="text-button" (click)="loadSale()">Thử lại</button>

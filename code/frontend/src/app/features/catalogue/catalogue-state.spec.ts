@@ -1,6 +1,8 @@
 import { convertToParamMap } from '@angular/router';
 import {
   readFilters,
+  saleStartLabel,
+  countdownDayParts,
   filterParams,
   bookTitle,
   enquiryText,
@@ -84,5 +86,16 @@ describe('Public catalogue state', () => {
     expect(discountPercent({ ...book, salePriceVnd: null })).toBeNull();
     expect(discountPercent({ ...book, priceMaxVnd: 10000, salePriceVnd: 10000 })).toBeNull();
     expect(discountPercent(effectiveBook(book, Date.parse('2026-10-23T13:00:00Z')))).toBeNull();
+  });
+});
+
+describe('Flash Sale countdown helpers', () => {
+  it('formats the start line in Asia/Ho_Chi_Minh regardless of the browser zone', () => {
+    expect(saleStartLabel('2025-12-12T13:00:00Z')).toBe('Bắt đầu lúc 20:00, thứ Sáu 12/12');
+    expect(saleStartLabel('2025-12-13T17:30:00Z')).toBe('Bắt đầu lúc 00:30, Chủ nhật 14/12');
+  });
+  it('splits long countdowns into days, hours, minutes, seconds', () => {
+    expect(countdownDayParts(((2 * 24 + 3) * 3600 + 4 * 60 + 5) * 1000)).toEqual(['02', '03', '04', '05']);
+    expect(countdownDayParts(-1)).toEqual(['00', '00', '00', '00']);
   });
 });
