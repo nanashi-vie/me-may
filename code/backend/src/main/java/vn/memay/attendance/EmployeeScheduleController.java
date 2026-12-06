@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import vn.memay.common.AdminActorResolver;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -11,15 +13,17 @@ import org.springframework.web.bind.annotation.*;
 class EmployeeScheduleController {
     private final EmployeeService employees;
     private final ScheduleService schedules;
+    private final AdminActorResolver actors;
 
-    EmployeeScheduleController(EmployeeService employees, ScheduleService schedules) {
+    EmployeeScheduleController(EmployeeService employees, ScheduleService schedules, AdminActorResolver actors) {
         this.employees = employees;
         this.schedules = schedules;
+        this.actors = actors;
     }
 
     @GetMapping("/employees")
     List<EmployeeService.Employee> employees() {
-        return employees.list();
+        return employees.list().stream().filter(employee -> !employee.deleted()).toList();
     }
 
     @PostMapping("/employees")
@@ -31,6 +35,12 @@ class EmployeeScheduleController {
     @PutMapping("/employees/{id}")
     EmployeeService.Employee edit(@PathVariable long id, @Valid @RequestBody EmployeeService.Edit input) {
         return employees.edit(id, input);
+    }
+
+    @DeleteMapping("/employees/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable long id, Authentication authentication) {
+        employees.delete(id, actors.current(authentication));
     }
 
     @PutMapping("/employees/{id}/pin")

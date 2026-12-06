@@ -76,6 +76,10 @@ export class AttendanceApi {
     return this.mutate<Employee>('PUT', `/employees/${id}`, input);
   }
 
+  remove(id: number) {
+    return this.mutate<void>('DELETE', `/employees/${id}`, null);
+  }
+
   reset(id: number, pin: string) {
     return this.mutate<void>('PUT', `/employees/${id}/pin`, { pin });
   }
@@ -112,7 +116,7 @@ export class AttendanceApi {
     return firstValueFrom(this.http.get<T>('/attendance' + path, params));
   }
 
-  private mutate<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, body: unknown) {
+  private mutate<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: unknown) {
     return firstValueFrom(this.http.mutate<T>(method, '/attendance' + path, body));
   }
 

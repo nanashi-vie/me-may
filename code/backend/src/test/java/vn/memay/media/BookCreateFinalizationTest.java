@@ -106,7 +106,7 @@ class BookCreateFinalizationTest extends MediaTestSupport {
  @Test void staffWritesAndDraftRequestsAreRejected()throws Exception {
   var api=new AdminHttpClient(port);api.login("owner@catalogue.test");var b=ready();api.login("staff@catalogue.test");
   assertThat(api.send("GET","/api/v1/admin/books",null,false).statusCode()).isEqualTo(200);
-  for(String path:List.of("/books","/collections","/upload-sessions","/flash-sale"))assertThat(api.send("POST","/api/v1/admin"+path,"{}",true).statusCode()).isEqualTo(403);
+  for(String path:List.of("/books","/collections","/upload-sessions","/flash-sales"))assertThat(api.send("POST","/api/v1/admin"+path,"{}",true).statusCode()).isEqualTo(403);
   api.login("owner@catalogue.test");assertThat(api.send("PATCH","/api/v1/admin/books/"+b.id()+"/publication",json(Map.of("version",b.version(),"status","DRAFT")),true).statusCode()).isEqualTo(400);
  }
  @Test void rejectsMissingWeightRangesAndForeignOrDuplicateMediaWithoutConsumingSession()throws Exception {

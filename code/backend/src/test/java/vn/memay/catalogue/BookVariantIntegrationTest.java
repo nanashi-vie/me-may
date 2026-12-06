@@ -52,8 +52,8 @@ class BookVariantIntegrationTest extends CatalogueTestSupport {
     @Test void stockUpdatesAffectLookupFiltersAndSale() throws Exception {
         var api=new AdminHttpClient(port);api.login("owner@catalogue.test");var b=ready();
         jdbc.update("update listing set publication_status='PUBLISHED',published_at=current_timestamp where book_copy_id=?",Long.parseLong(b.id()));
-        var sale=Map.of("version",0,"enabled",true,"startsAt",java.time.Instant.now().minusSeconds(60).toString(),"endsAt",java.time.Instant.now().plusSeconds(3600).toString(),"items",List.of(Map.of("bookCode",b.bookCode(),"salePriceVnd",7000)));
-        assertThat(api.send("PUT","/api/v1/admin/flash-sale",json(sale),true).statusCode()).isEqualTo(200);
+        var sale=Map.of("name","Flash Sale","startsAt",java.time.Instant.now().minusSeconds(60).toString(),"endsAt",java.time.Instant.now().plusSeconds(3600).toString(),"items",List.of(Map.of("bookCode",b.bookCode(),"salePriceVnd",7000)));
+        assertThat(api.send("POST","/api/v1/admin/flash-sales",json(sale),true).statusCode()).isEqualTo(201);
         assertThat(tree(api.send("GET","/api/v1/flash-sale",null,false)).path("items").size()).isEqualTo(1);
         var current=queries.detail(Long.parseLong(b.id()),owner);
         var w=body(current,List.of(variant(b.variants().getFirst().id(),null,0)));

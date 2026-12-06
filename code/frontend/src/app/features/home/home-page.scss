@@ -249,3 +249,44 @@
   .flash-inner.wrap { width: 100%; }
   .flash-timer { font-size: .8rem; order: 3; width: 100%; }
 }
+/* Thin pre-sale strip: brand red-orange, dark ink for contrast (white on #ff625c is < 3:1). */
+.flash-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 1.5rem;
+  padding: 0.45rem 1rem;
+  background: #ff625c;
+  color: #141414;
+  font-weight: 700;
+  text-decoration: none;
+  .time-box {
+    min-width: 1.7rem;
+    height: 1.6rem;
+  }
+}
+.flash-strip:hover,
+.flash-strip:focus-visible {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flash-strip .time-box {
+    animation: tick-in 0.25s ease-out;
+  }
+}
+@keyframes tick-in {
+  from {
+    transform: translateY(-25%);
+    opacity: 0.4;
+  }
+}
+@media (max-width: 720px) {
+  .flash-strip {
+    margin-bottom: 10px;
+    font-size: 0.88rem;
+  }
+}

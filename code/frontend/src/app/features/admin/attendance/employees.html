@@ -30,6 +30,7 @@
                 @if (employee.active) {
                   <li><a [routerLink]="['/admin/nhan-vien', employee.id, 'cham-cong']">Chấm công</a></li>
                 }
+                <li><button type="button" class="delete-employee" (click)="remove(employee)">Xóa hồ sơ</button></li>
               </ul>
             }
           </li>

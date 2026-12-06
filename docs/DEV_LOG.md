@@ -6058,3 +6058,53 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Tài liệu**: `DESIGN.md` (footer bỏ Quản trị; quy tắc lối vào admin và hover), PROGRESS.
 - **Lưu ý vận hành**: báo nhân viên lưu bookmark `memaybooks.com/admin`. Admin đăng nhập trước bản này chỉ thấy link Mã sách sau khi mở `/admin` một lần (để đặt cờ).
 - **Git**: branch `claude/public-admin-shortcuts` từ `dev` @ b3f25f9.
+
+### 2026-12-06 — ORDER-TRACKING-SEARCH-01 + EMPLOYEE-DELETE-01 — Tìm đơn theo mã vận đơn, xóa hồ sơ nhân viên
+
+- **Yêu cầu** (owner chốt qua buổi hỏi-đáp 06/12, làm thẳng trên `dev`): (1) ô tìm Đơn hàng khớp mã vận đơn — **đúng toàn bộ mã** (J&T chuẩn 12 số), trên mọi lần giao kể cả mã cũ; giữ quy tắc nhập 8–30 chữ/số; (2) thêm **xóa hồ sơ nhân viên** dạng xóa mềm; (3) Flash Sale: owner gác brainstorm, không đổi gì.
+- **Quyết định xóa nhân viên**: chỉ OWNER; mục "Xóa hồ sơ" cuối menu hàng nhân viên + `window.confirm` có tên; ẩn khỏi danh sách, lịch tuần, chấm công; không giao diện khôi phục; xóa PIN, gỡ `admin_user_id`, bỏ lịch tuần sau tuần hiện tại (giữ tuần này/trước); đang trong ca → `409 open_shift`; báo cáo kỳ có dữ liệu hiện tên kèm "(đã xóa)"; audit `EMPLOYEE`/`DELETE`.
+- **Code**: `OrderQueryService.where` thêm `o.tracking_code=? or exists(order_shipments.tracking_code=?)` khi chuỗi (bỏ khoảng trắng, viết hoa) khớp `[A-Z0-9]{8,30}` — áp cả list và `/stats`. V45 `employee_profile.deleted_at` + CHECK `deleted_at IS NULL OR NOT active`. `EmployeeService.delete`, `get` bỏ hồ sơ đã xóa (404), `list` giữ cho báo cáo; `GET /employees` lọc bỏ; `ScheduleService.get` bỏ hồ sơ đã xóa; `AttendanceReportService` gắn "(đã xóa)". Frontend: placeholder thêm "mã vận đơn", `AttendanceApi.remove`, nút đỏ `.delete-employee`, thông báo `open_shift`.
+- **Test**: thêm `OrderListApiTest.searchesByExactTrackingCodeOfAnyShipmentAttempt`, `AttendanceIntegrationTest.deletingHidesEmployeeKeepsHistoryAndDropsFutureSchedule`/`staffCannotDeleteEmployee`, spec xóa trong `employees.spec.ts`, assert placeholder. `DriveBatchMigrationTest` so cột gốc của `employee_profile` thay `SELECT *` (vỡ vì cột mới).
+- **Kiểm tra**: backend (root, PostgreSQL 17 tạm `memay-tmp-test` 127.0.0.1:55434, đã dừng; `me_may_test` local vẫn lệch checksum V21 — không sửa) `code/backend/mvnw -f code/backend/pom.xml -B -ntp verify` → 583 test, 0 lỗi, 3 skip, BUILD SUCCESS. `code/frontend`: `npm test` 91 file/820 test đạt; `npm run build` đạt (cảnh báo budget `book-detail.scss` có sẵn). Trình duyệt (backend 18080 trên `me_may_dev` — đã áp V45, `ng serve` 4213, OWNER local): tạo "Thử Xóa Local" (EMP-003) → Xóa hồ sơ → thông báo đúng, biến mất khỏi danh sách, DB `active=f, deleted_at` có giá trị; tìm `reopenf371129a` (mã lần giao ABORTED, chữ thường) ra đúng DH-000016. **Chưa kiểm**: ca chặn `open_shift` và nhãn "(đã xóa)" trên trình duyệt (chỉ integration test), Workers, môi trường thật.
+- **Tiếp theo**: owner push/merge `dev` → `main`; deploy backend (V45) trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md#tìm-đơn-theo-mã-vận-đơn-và-xóa-hồ-sơ-nhân-viên-0612-v45).
+- **Git**: commit trên `dev`, chưa push.
+
+### 2026-12-06 — FLASH-SALE-CAMPAIGNS-01 — Spec Flash Sale nhiều đợt (nháp)
+
+- **Yêu cầu**: owner brainstorm qua hỏi-đáp 06/12 rồi yêu cầu viết spec. Chốt: nhiều đợt không chồng giờ, trạng thái theo thời gian (bỏ ô Bật, không Nháp), quyền sửa/xóa theo trạng thái, admin một trang với dải thẻ đợt cuộn ngang + form bên dưới, tìm sách theo tên/mã và dán danh sách mã (tối đa 200), giá theo kg từ `weight_g` làm tròn lên 1.000đ (sửa tay được, có tính lại), đơn hàng điền sẵn giá sale + nhãn Flash Sale, `/flash-sale` "Sắp mở" (tên, giờ, đếm ngược, không lộ sách) hoặc "sẽ sớm quay lại", dải đếm ngược trang chủ trong 24 giờ, tự chuyển khi đếm về 0; bỏ dữ liệu Flash Sale thử.
+- **Tài liệu**: tạo `docs/specs/FLASH_SALE_CAMPAIGNS.md`, đăng ký ở README "Đang mở", PROGRESS. Spec ghi rõ thay master plan M3 (một campaign/50 mã/bật-tắt), DATA Flash Sale M3 và dòng ORDERS "không tự gán đơn giá" (riêng sách đang sale).
+- **Kiểm tra**: chỉ tài liệu; chưa chạy test. Không đổi code.
+- **Tiếp theo**: owner duyệt spec (xem mục 12 câu hỏi mở) → viết plan triển khai → code trên `dev`.
+- **Git**: commit trên `dev`, chưa push.
+
+#### Duyệt spec và viết plan (06/12, FLASH-SALE-CAMPAIGNS-01)
+
+- Owner duyệt `specs/FLASH_SALE_CAMPAIGNS.md`. Viết `specs/FLASH_SALE_CAMPAIGNS_PLAN.md` (skill writing-plans): 10 task — V46 + test support; API admin đợt; public đợt chạy/`upcoming`/cache; tra mã dán; đơn hàng giá sale + nhãn; client/model frontend; màn dải thẻ; form đơn; trang Sắp mở + dải trang chủ; kiểm trình duyệt, gộp tài liệu, xóa spec/plan. Đã đối chiếu code: guard `canLeave()` có sẵn ở route `flash-sale`, công thức kg dùng lại `calculatedBookPrices().priceMinVnd`, đếm ngược dùng `countdown`/`PublicClock`, Zalo dùng `COMMUNITY_URL`.
+- **Kiểm tra**: chỉ tài liệu, chưa chạy test.
+- **Tiếp theo**: owner chọn cách thực thi (subagent-driven hoặc native) rồi làm Task 1 trên `dev`.
+
+### 2026-12-06 — FLASH-SALE-CAMPAIGNS-01 — Code xong, gộp tài liệu
+
+- **Phạm vi**: Flash Sale nhiều đợt theo spec đã duyệt (nay gộp vào `docs/product/FLASH_SALE.md`, DATA, MASTER_PLAN, ORDERS, DESIGN, ARCHITECTURE, ROLLOUT_CHECKS; spec và plan đã xóa khỏi `docs/specs/`).
+- **Commit trên `dev` (c771187..8e33eb6)**: T1 `c771187` V46 bảng đợt thay singleton; T2 `8880344` API admin đợt (lịch, quyền, audit); T3 `3f4c336` public lấy đợt đang chạy + `upcoming` + cache-policy; T4 `8cf91a4` tra mã dán; T5 `5e75464` + `7cd249c` giá sale và nhãn trong đơn (giữ nhãn khi giá không đổi); T6 `6629a89` client admin và model giá; T7 `fb824fb` + `e8aff4c` màn dải thẻ (giá kg ổn định, sao chép như chưa lưu, giới hạn mã dán); T8 `8ce3e4f` đơn điền sẵn giá sale + nhãn; T9 `8e33eb6` `/flash-sale` Sắp mở và dải Home; T10 gộp tài liệu (commit này).
+- **Quyết định**: tách hợp đồng sản phẩm sang file con `product/FLASH_SALE.md` vì DESIGN/ORDERS/MASTER_PLAN đã sát trần 400 dòng; các file kia chỉ giữ quy tắc ngắn và liên kết. Copy do agent chọn (thông báo kiểm tra form, "Bắt đầu sau", "Ngày/Giờ/Phút/Giây") ghi ở mục 11 của file đó, **chờ owner xác nhận**.
+- **Kiểm tra**: backend `verify` 597 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm, vì `me_may_test` local lệch checksum V21; chạy sau Task 5, Task 6–9 chỉ frontend, không chạy lại). Frontend `code/frontend`: `npm test` 93 file, 852 test đạt; `build` và `build:workers` đạt (báo cáo task). Giới hạn dòng markdown đã kiểm. Browser check: xem mục kiểm trình duyệt bên dưới.
+- **Việc nhỏ hoãn sau review**: `parseBookCodes` thiếu test rỗng/khoảng trắng; tra mã đi qua `AdminHttp.mutate` nên làm mất cache metadata công khai (giới hạn client chung); `reload()` từ form mới/sao chép nhảy về đợt mặc định; chưa kiểm khoảng cục bộ (kg 0, giá sale 0); `addCodes`/`removeRow` xóa lỗi field khác; màu thẻ trạng thái cứng; thẻ chọn chưa tự cuộn vào khung nhìn; `pick()` thiếu guard busy; mất assertion `valid()==false` ca không sale; tooltip nhãn Flash Sale không hiện trên cảm ứng; không retry khi refetch trả cùng mốc; đợt chạy 0 sách hiển thị hợp lệ vẫn hiện "sẽ sớm quay lại"; skeleton hydration nhấp nháy; `@keyframes tick-in` lặp.
+- **Tiếp theo**: controller ghi bằng chứng trình duyệt vào log này; owner xác nhận copy, push/merge `dev` → `main`; deploy theo [rollout V46](runbooks/ROLLOUT_CHECKS.md#flash-sale-nhiều-đợt-0612-v46).
+- **Git**: commit trên `dev`, chưa push.
+- **Kiểm trình duyệt (controller, 06/12/2026 21:30–21:38, local dev, backend 18080, frontend 4213)**: đạt.
+  - Admin: tạo đợt, dán mã sách, giá theo kg đúng ở 1440px; khóa đợt đang chạy đúng ở 1280px.
+  - `/flash-sale` ở 375px hiện "Sắp mở", tự chuyển sang đang chạy lúc 21:34 không cần tải lại.
+  - API public `upcoming` chỉ có name/startsAt, không có sách. Thẻ sách hiện giá sale và % giảm.
+  - Danh mục đơn admin trả `salePriceVnd` 36000 kèm id đợt.
+  - Dữ liệu local: đặt `weight_g` cho MM-000004 (450) và MM-000005 (300); đợt thử "Đợt thử local" nằm trong `me_may_dev`.
+- **Review cuối cả nhánh**: 0 Critical, 2 Important (đã sửa: dòng tài liệu quá dài, comment/model chết, ghi chú rollback). Minor hoãn: (a) "Kết thúc ngay" ghi ends_at có giây nên đợt mới bắt đầu cùng phút bị từ chối với thông báo khoảng giờ khó hiểu; (b) `/flash-sale` nạp từng sách qua catalogue::detail (~4 truy vấn/sách, tối đa 200 sách); (c) sách hết hàng trong đợt đang chạy chặn mọi sửa (hỏi owner: bỏ kiểm tồn cho dòng cũ khi đang chạy?); (d) audit FLASH_SALE cũ target 1 trùng target với đợt id 1; (e) câu báo cáo dán mã lệch khi mã không tìm thấy chiếm chỗ trong giới hạn 200; (f) chưa có test cho đường ràng buộc loại trừ DB (23P01).
+
+### 2026-12-06 — FLASH-SALE-CAMPAIGNS-02 — Sửa đợt đang chạy có sách đã bán; tải catalogue cùng lúc
+
+- **Yêu cầu owner**: chọn A — khi đợt đang chạy, sách đã có trong đợt không bị kiểm "còn hàng" lúc lưu (sách mới thêm vẫn phải công khai, còn hàng). Và tối ưu catalogue công khai: tải nhóm tuổi, ảnh, cỡ ảnh cho cả trang bằng truy vấn gộp thay vì 3 truy vấn mỗi cuốn.
+- **Đã làm**:
+  - A: `FlashSaleCampaignService.update` lấy listing đã lưu khi đợt RUNNING; `validateItems` bỏ kiểm công khai/còn hàng cho các dòng đó (vẫn kiểm giá). Frontend `rowError(row, state, kept)` theo mã sách đã lưu. Quy tắc ghi ở `product/FLASH_SALE.md` mục bảng dòng sách.
+  - Tải gộp: `PublicCatalogueService.books()` thay hàm dựng từng cuốn; nhóm tuổi, ảnh, cỡ ảnh mỗi loại một truy vấn cho cả trang (`MediaReadService.publicVariants(Collection)`). Áp cho danh sách, chi tiết, liên quan, wishlist, kệ trang chủ; `/flash-sale` dùng `bySlugs` (giữ thứ tự đợt). Trang 200 cuốn: ~800 → 4 truy vấn. Gợi ý tìm kiếm vẫn tải ảnh bìa từng cuốn (ít dòng, để nguyên).
+- **Kiểm tra**: backend `verify` 599 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm `127.0.0.1:55434`, như checkpoint trước); thêm test `runningCampaignKeepsSoldRowsButRejectsNewSoldBooks`. Frontend `npm test` 93 file, 852 test đạt (thêm 4 assert vào `rowError`). Chưa có test đếm số truy vấn; chưa kiểm trình duyệt (dữ liệu trả ra không đổi, test API catalogue hiện có đều đạt).
+- **Git**: commit trên `dev`, chưa push.

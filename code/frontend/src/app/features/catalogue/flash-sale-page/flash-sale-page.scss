@@ -34,3 +34,76 @@ h1 {
   }
 }
 
+.sale-state {
+  margin-top: 1rem;
+  h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.35rem;
+  }
+}
+.sale-start {
+  margin: 0;
+  font-weight: 600;
+}
+.day-countdown {
+  align-items: flex-start;
+}
+.time-unit {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  small {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted, #5f5a54);
+  }
+}
+.day-countdown .time-sep {
+  line-height: 1.8rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .day-countdown .time-box {
+    animation: tick-in 0.25s ease-out;
+  }
+}
+@keyframes tick-in {
+  from {
+    transform: translateY(-25%);
+    opacity: 0.4;
+  }
+}
+.sale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.25rem;
+}
+.zalo-follow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.zalo-follow:hover,
+.zalo-follow:focus-visible {
+  filter: brightness(1.08);
+}
+@media (max-width: 560px) {
+  .sale-heading {
+    padding: 1.25rem 1rem;
+  }
+  .sale-timer {
+    flex-wrap: wrap;
+  }
+  .zalo-follow {
+    width: 100%;
+    justify-content: center;
+  }
+}

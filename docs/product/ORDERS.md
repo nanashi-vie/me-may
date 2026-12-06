@@ -34,7 +34,7 @@ tên/thứ tự legacy. Keep/return cập nhật version/availability/audit/cach
 BookTrashService chặn trash khi ACTIVE, chặn purge mọi order reference;
 scheduled purge loại reference trước limit, không để một FK chặn cả batch.
 Auth/session/CSRF, CustomerForm, AdminHttp, VndInput và audit tái sử dụng.
-Admin lookup gồm sách Ẩn/hết hàng; giá/sale chỉ tham khảo, không tự gán đơn giá.
+Admin lookup gồm sách Ẩn/hết hàng; giá gốc chỉ tham khảo, không tự gán đơn giá. Riêng sách đang Flash Sale: điền sẵn giá sale và nhãn, xem [Flash Sale](FLASH_SALE.md#7-đơn-hàng).
 Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE](CATALOGUE.md),
 [ARCHITECTURE](../context/ARCHITECTURE.md).
 
@@ -91,7 +91,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   bấm mở dropdown chọn `Tạo đơn` (`createdFrom/To`) hoặc `Bàn giao`
   (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);
   khi bật hiện `[Hôm nay/Hôm qua · Tạo đơn/Bàn giao ✕]`, bấm `✕` tắt nhanh. Lọc nhanh không mở hàng
-  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp mã đơn, khách/SĐT, Zalo/TikTok/Threads (bỏ `@`), và sách trong đơn (`order_items` website & ngoài: tên lưu trong đơn, tên/mã trên website, lô hàng; bỏ dấu tiếng Việt, khớp mọi từ khóa trên cùng một dòng sách bất kỳ thứ tự) kèm dòng phụ `Khớp sách: Tên ×SL` dưới cột Khách hàng (tối đa 2 cuốn + `+N cuốn khác`).
+  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp mã đơn, khách/SĐT, Zalo/TikTok/Threads (bỏ `@`), mã vận đơn (06/12: đúng toàn bộ mã, bỏ khoảng trắng, không phân biệt hoa/thường, trên mọi lần giao kể cả lần thất bại/hủy và `orders.tracking_code` cũ), và sách trong đơn (`order_items` website & ngoài: tên lưu trong đơn, tên/mã trên website, lô hàng; bỏ dấu tiếng Việt, khớp mọi từ khóa trên cùng một dòng sách bất kỳ thứ tự) kèm dòng phụ `Khớp sách: Tên ×SL` dưới cột Khách hàng (tối đa 2 cuốn + `+N cuốn khác`).
 - Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo / Bàn giao (dưới ngày tạo hiện
   `Giao dd/MM/yyyy` khi có `completedAt`, nhấn đậm khi đang lọc bàn giao) · Số lượng sách · Tổng đơn
   (dưới tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)

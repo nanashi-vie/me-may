@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { HomePage } from './home-page';
 import { PublicApi } from '../catalogue/public-api';
 import { HomeData } from '../catalogue/public.models';
+import { PublicClock } from '../catalogue/public-clock';
+import { signal } from '@angular/core';
 
 describe('HomePage banner info boxes', () => {
   function setup() {
@@ -301,3 +303,99 @@ describe('HomePage banner info boxes', () => {
   });
 });
 
+
+describe('HomePage Flash Sale strip', () => {
+  const NOW = '2025-12-12T12:00:00Z';
+  function setupSale(sale: object) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PublicApi, useValue: { home: () => of({ shelves: [] }), sale: () => of(sale) } },
+        { provide: PublicClock, useValue: { now: signal(Date.parse(NOW)), align: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+  const inHours = (h: number) => new Date(Date.parse(NOW) + h * 3_600_000).toISOString();
+
+  it('shows a countdown strip linking to /flash-sale when the next campaign starts within 24 hours', () => {
+    const el = setupSale({
+      serverNow: NOW,
+      endsAt: null,
+      items: [],
+      upcoming: { name: 'Sale cuối tuần', startsAt: inHours(23) },
+    });
+    const strip = el.querySelector<HTMLAnchorElement>('a.flash-strip')!;
+    expect(strip.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '⚡ Flash Sale bắt đầu sau 23:00:00',
+    );
+    expect(strip.getAttribute('href')).toBe('/flash-sale');
+    expect(el.querySelector('.flash-section')).toBeNull();
+  });
+
+  it('re-fetches the sale once, 1–3 s after the strip countdown reaches zero', () => {
+    vi.useFakeTimers();
+    try {
+      const sale = vi.fn(() =>
+        of({ serverNow: NOW, endsAt: null, items: [], upcoming: { name: 'S', startsAt: inHours(1) } }),
+      );
+      const now = signal(Date.parse(NOW));
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: PublicApi, useValue: { home: () => of({ shelves: [] }), sale } },
+          { provide: PublicClock, useValue: { now, align: vi.fn() } },
+        ],
+      });
+      const fixture = TestBed.createComponent(HomePage);
+      fixture.detectChanges();
+      now.set(Date.parse(inHours(1)));
+      fixture.detectChanges();
+      vi.advanceTimersByTime(999);
+      expect(sale).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(2001);
+      expect(sale).toHaveBeenCalledTimes(2);
+      now.set(Date.parse(inHours(1)) + 5000);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(10_000);
+      expect(sale).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('hides the strip when the next campaign is more than 24 hours away', () => {
+    const el = setupSale({
+      serverNow: NOW,
+      endsAt: null,
+      items: [],
+      upcoming: { name: 'Sale cuối tuần', startsAt: inHours(25) },
+    });
+    expect(el.querySelector('.flash-strip')).toBeNull();
+    expect(el.querySelector('.flash-section')).toBeNull();
+  });
+
+  it('keeps the running block instead of the strip while a campaign runs', () => {
+    const el = setupSale({
+      serverNow: NOW,
+      endsAt: inHours(2),
+      items: [
+        {
+          id: '1', bookCode: 'MM-000001', slug: 'b', title: 'Book', publisher: null, author: null,
+          ageGroups: [], categoryCode: 'PICTURE_BOOK', binding: 'HARDCOVER', conditionGrade: null,
+          conditionNote: null, priceMinVnd: 50000, priceMaxVnd: 50000, salePriceVnd: 30000,
+          saleEndsAt: inHours(2), weightG: 200, description: null, readingLevel: null,
+          readingVideoUrl: null, availability: 'AVAILABLE', media: [], collectionSlugs: [],
+          features: [],
+        },
+      ],
+      upcoming: { name: 'Đợt sau', startsAt: inHours(2) },
+    });
+    expect(el.querySelector('.flash-section')).toBeTruthy();
+    expect(el.querySelector('.flash-strip')).toBeNull();
+  });
+});

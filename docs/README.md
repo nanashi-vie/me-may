@@ -25,6 +25,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Sửa hồ sơ khách, đơn keep, giao nhận, tiền và bill | [Khách hàng](product/CUSTOMERS.md), [đơn nội bộ](product/ORDERS.md) |
 | Sửa Nhận cọc/Hoàn tiền, ảnh bill chuyển khoản, COD | [Nhận tiền và ảnh bill](product/ORDER_PAYMENTS.md) |
 | Sửa trang chi tiết đơn, tab Xuất bill, cân kiện gợi ý, bill gửi khách | [Chi tiết đơn và bill](product/ORDER_BILL.md) |
+| Sửa Flash Sale: đợt, giá theo kg, `/flash-sale` Sắp mở, dải Home, giá sale trong đơn | [Flash Sale nhiều đợt](product/FLASH_SALE.md), [dữ liệu](context/DATA.md#flash-sale-m3-và-đợt-v46-06122026), [rollout V46](runbooks/ROLLOUT_CHECKS.md#flash-sale-nhiều-đợt-0612-v46) |
 | Sửa tab, số đếm, bộ lọc (Hôm nay/Hôm qua), tìm kiếm danh sách đơn | [Tab danh sách](product/ORDERS.md#41-tab-danh-sách-owner-chốt-2511-sửa-26112026) |
 | Sửa chọn khách, thêm sách, ngày bán/lô hàng, gợi ý/cảnh báo sách trùng trong đơn | [Sách trong đơn và chọn khách](product/ORDER_ITEMS.md) |
 | Sửa dashboard Tổng quan `/admin`: doanh thu, khách, đơn, biểu đồ, top sách, số đếm truy cập/xem | [Dashboard](product/DASHBOARD.md), [bằng chứng](verification/DASHBOARD_VERIFICATION.md), [rollout V44](runbooks/ROLLOUT_CHECKS.md#dashboard-tổng-quan-và-số-đếm-0312-v44) |
@@ -46,6 +47,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Hiện không có spec/plan đang mở.
+
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
 tiêu chí còn mở và bằng chứng về đúng nguồn. Git lưu phiên bản trước.

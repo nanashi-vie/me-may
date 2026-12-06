@@ -479,6 +479,7 @@ describe('OrderList', () => {
   it('searches social channels too', async () => {
     const t = await setup();
     expect(t.el.querySelector('input[type=search]')?.getAttribute('placeholder')).toContain('Zalo, TikTok, Threads');
+    expect(t.el.querySelector('input[type=search]')?.getAttribute('placeholder')).toContain('mã vận đơn');
   });
   it('opens the date row while a date is set', async () => {
     const t = await setup();

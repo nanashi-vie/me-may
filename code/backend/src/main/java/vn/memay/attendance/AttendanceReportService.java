@@ -39,7 +39,7 @@ class AttendanceReportService {
         LocalDate from = periodStart(period, date);
         LocalDate until = period == Period.WEEK ? from.plusWeeks(1) : from.plusMonths(1);
         List<Shift> shifts = jdbc.query("""
-                select s.*, p.full_name,
+                select s.*, p.full_name || case when p.deleted_at is null then '' else ' (đã xóa)' end full_name,
                     (select reason from attendance_audit_log a where a.session_id=s.id order by a.id desc limit 1) reason
                 from attendance_session s join employee_profile p on p.id=s.employee_id
                 where s.started_at>=? and s.started_at<? and (cast(? as bigint) is null or s.employee_id=?)
@@ -76,7 +76,7 @@ class AttendanceReportService {
             int worked = (int) sessions.stream().filter(shift -> shift.minutes() != null).map(Shift::day).distinct().count();
             long minutes = sessions.stream().map(Shift::minutes).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
             long review = sessions.stream().filter(shift -> shift.status() == AttendanceSession.Status.NEEDS_REVIEW).count();
-            summary.add(new Summary(employee.id(), employee.code(), employee.fullName(), registered, worked, minutes, review, note));
+            summary.add(new Summary(employee.id(), employee.code(), employee.deleted() ? employee.fullName() + " (đã xóa)" : employee.fullName(), registered, worked, minutes, review, note));
         }
         String periodNote = jdbc.query("""
                 select note_text from attendance_report_note where period=? and period_start=?

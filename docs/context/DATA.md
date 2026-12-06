@@ -194,11 +194,30 @@ Không coi đổi nội dung hoặc đổi schemaV1/V2/V3 là yêu cầu update 
 
 M0 đã được duyệt về phạm vi/UX; pilot thật vẫn chưa đạt cho tới khi các bước trên có bằng chứng. Bộ demo không phải ground truth nghiên cứu AI hoặc dữ liệu thương mại được phép xuất bản.
 
-## Flash Sale M3
+## Flash Sale M3 và đợt (V46, 06/12/2026)
 
-Khoảng giá tham khảo trên listing được giữ làm giá gốc; sale là một số nguyên thấp hơn giá từ, không hiển thị % giảm. `flash_sale` singleton lưu enabled/starts_at/ends_at/version; `flash_sale_item` gắn listing và sale_price_vnd. OWNER quản lý thủ công, audit và optimistic version; không import hoặc ghi số đã bán.
+Khoảng giá tham khảo trên listing được giữ làm giá gốc; sale là một số nguyên thấp hơn giá từ, không hiển thị % giảm công khai. OWNER quản lý thủ công, audit `FLASH_SALE` và optimistic version; không import hoặc ghi số đã bán. Quy tắc nghiệp vụ ở [Flash Sale nhiều đợt](../product/FLASH_SALE.md).
 
-Public tính giá theo giờ database: chỉ sale đang hiệu lực, PUBLISHED, AVAILABLE và giá sale thấp hơn giá từ. Hết hạn/sold/ẩn/giá không còn hợp lệ thì không trả nhãn giảm giá. Giá gốc lấy giá tham khảo hiện tại, không phải snapshot cố định lúc tạo campaign.
+V46 xóa `flash_sale`, `flash_sale_item` (dữ liệu thử) và thêm:
+
+```
+flash_sale_campaign(id BIGINT identity PK, name VARCHAR(100) NOT NULL,
+  starts_at/ends_at TIMESTAMPTZ NOT NULL CHECK(starts_at<ends_at),
+  price_per_kg_vnd BIGINT NULL CHECK(1..999999999999),
+  version BIGINT NOT NULL DEFAULT 0, created_at, created_by → admin_user, updated_at,
+  EXCLUDE USING gist (tstzrange(starts_at, ends_at, '[)') WITH &&))
+flash_sale_campaign_item(campaign_id → campaign ON DELETE CASCADE, listing_id → listing,
+  sale_price_vnd BIGINT NOT NULL CHECK(1..999999999999),
+  price_overridden BOOLEAN NOT NULL DEFAULT false, position INT NOT NULL,
+  PRIMARY KEY(campaign_id, listing_id))
+order_items + flash_sale_campaign_id BIGINT NULL → flash_sale_campaign
+```
+
+- Trạng thái suy ra từ giờ database lúc đọc, không có cột trạng thái. EXCLUDE trên kiểu range có sẵn của PostgreSQL (không cần extension) chặn đợt chồng giờ; service vẫn kiểm trước để trả lỗi tiếng Việt. Đợt kết thúc đúng lúc đợt sau bắt đầu là hợp lệ.
+- Đợt có dòng đơn tham chiếu không xóa được (chỉ đợt sắp diễn ra mới xóa, nên thực tế không có). Purge sách khỏi thùng rác xóa dòng sách đó ở mọi đợt; sách đã nằm trong dòng đơn thì purge vốn đã bị chặn.
+- `price_overridden` = dòng đã sửa tay giá (để tính lại theo kg). Server chỉ lưu và kiểm giá cuối cùng cùng cờ này; không tự tính lại theo kg. `flash_sale_campaign_id` trên dòng đơn chỉ ghi khi lúc lưu sách đang trong đợt chạy và đơn giá bằng giá sale.
+
+Public tính giá theo giờ database từ đợt đang chạy: chỉ PUBLISHED, AVAILABLE và giá sale thấp hơn giá từ. Hết hạn/sold/ẩn/giá không còn hợp lệ thì không trả nhãn giảm giá. Giá gốc lấy giá tham khảo hiện tại, không phải snapshot.
 
 ## Tồn gộp và tương thích biến thể — quyết định06/11/2026
 

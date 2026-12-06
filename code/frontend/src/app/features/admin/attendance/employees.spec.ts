@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { AttendanceApi } from './attendance-api';
 import { Employees } from './employees';
 
@@ -43,4 +44,42 @@ it('opens the create form only on request and exposes employee actions on hover'
   await fixture.whenStable();
   expect(root.querySelector<HTMLInputElement>('input[name="fullName"]')?.value).toBe('Nguyễn An');
   expect(root.querySelector('a[href="/admin/nhan-vien/7/lich"]')).toBeNull();
+});
+
+it('deletes an employee from the menu after confirmation and reports an open shift', async () => {
+  const an = { id: 7, code: 'EMP-007', fullName: 'Nguyễn An', phone: null, startedOn: null, active: true, version: 0 };
+  const binh = { ...an, id: 8, code: 'EMP-008', fullName: 'Trần Bình' };
+  const remove = vi.fn()
+    .mockRejectedValueOnce(new HttpErrorResponse({ status: 409, error: { error: 'open_shift' } }))
+    .mockResolvedValueOnce(undefined);
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), { provide: AttendanceApi, useValue: { employees: async () => [an, binh], remove } }],
+  });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  const fixture = TestBed.createComponent(Employees);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  const clickDelete = async () => {
+    root.querySelector<HTMLButtonElement>('.employee-trigger')?.click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('.delete-employee')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  await clickDelete();
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Nguyễn An'));
+  expect(remove).not.toHaveBeenCalled();
+
+  await clickDelete();
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('Kết thúc ca trước khi xóa');
+  expect(root.textContent).toContain('Nguyễn An');
+
+  await clickDelete();
+  expect(remove).toHaveBeenLastCalledWith(7);
+  expect(root.querySelector('[role="status"]')?.textContent).toContain('Đã xóa hồ sơ Nguyễn An.');
+  expect([...root.querySelectorAll('.employee-trigger strong')].map((el) => el.textContent)).toEqual(['Trần Bình']);
+  confirm.mockRestore();
 });

@@ -2,13 +2,44 @@
 <header class="sale-heading">
   <p class="eyebrow">Ưu đãi của tiệm</p>
   <h1>Flash Sale</h1>
-  @if (sale()?.endsAt) {
-    <p class="sale-timer">
-      <span>Kết thúc trong</span>
-      <time class="countdown-boxes" [attr.datetime]="sale()!.endsAt">@for (part of countdownParts(remaining()); track $index) {<span class="time-box">{{ part }}</span>@if (!$last) {<b class="time-sep" aria-hidden="true">:</b>}}</time>
-    </p>
+  @if (idle()) {
+    <section class="sale-state">
+      @if (sale()?.upcoming; as next) {
+        <h2>Sắp mở: {{ next.name }}</h2>
+        <p class="sale-start">
+          <time [attr.datetime]="next.startsAt">{{ saleStartLabel(next.startsAt) }}</time>
+        </p>
+        <div class="sale-timer">
+          <span>Bắt đầu sau</span>
+          <time class="countdown-boxes day-countdown" [attr.datetime]="next.startsAt">
+            @for (part of countdownDayParts(untilStart()); track $index + ':' + part) {
+              <span class="time-unit"
+                ><span class="time-box">{{ part }}</span
+                ><small>{{ dayUnits[$index] }}</small></span
+              >
+              @if (!$last) {<b class="time-sep" aria-hidden="true">:</b>}
+            }
+          </time>
+        </div>
+      } @else {
+        <h2>Flash Sale sẽ sớm quay lại</h2>
+      }
+      <div class="sale-actions">
+        <a class="zalo-follow" [href]="communityUrl" target="_blank" rel="noopener noreferrer"
+          >Theo dõi nhóm Zalo để nhận thông báo</a
+        >
+        <a routerLink="/sach">Khám phá tất cả sách →</a>
+      </div>
+    </section>
+  } @else {
+    @if (sale()?.endsAt) {
+      <p class="sale-timer">
+        <span>Kết thúc trong</span>
+        <time class="countdown-boxes" [attr.datetime]="sale()!.endsAt">@for (part of countdownParts(remaining()); track $index) {<span class="time-box">{{ part }}</span>@if (!$last) {<b class="time-sep" aria-hidden="true">:</b>}}</time>
+      </p>
+    }
+    <p>Giá áp dụng trong thời gian đợt sale, tiệm xác nhận tình trạng khi trao đổi.</p>
   }
-  <p>Giá áp dụng trong thời gian đợt sale, tiệm xác nhận tình trạng khi trao đổi.</p>
 </header>
 @if (loading()) {
   <app-public-skeleton layout="cards" label="Đang kiểm tra Flash Sale…" />
@@ -20,10 +51,4 @@
       <app-book-card [book]="b" [now]="clock.now()" />
     }
   </div>
-} @else {
-  <section class="empty">
-    <h2>Hiện chưa có Flash Sale</h2>
-    <a routerLink="/sach">Khám phá tất cả sách →</a>
-  </section>
 }
-

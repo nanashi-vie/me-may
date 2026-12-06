@@ -97,6 +97,9 @@ export interface OrderItem {
   soldOn: string;
   /** Stock lot an outside book came from, in the owner's own words; null for website books. */
   lotLabel: string | null;
+  /** Running campaign this line's price came from; null otherwise. */
+  flashSaleCampaignId: string | null;
+  flashSaleCampaignName: string | null;
   /** Category of an outside book; null for website books and old rows. */
   categoryCode: string | null;
   categoryName: string | null;
@@ -208,6 +211,7 @@ export interface CatalogCandidate {
   version: number;
   coverUrl: string | null;
   salePriceVnd: number | null;
+  flashSaleCampaignId: string | null;
   reservedQuantity: number;
   totalStock: number;
   /** Title equals the searched one after normalization; needs confirmation. */

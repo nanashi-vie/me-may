@@ -51,13 +51,15 @@ public class OrderDraftService {
   long price=number(r.unitPriceVnd(),"unitPriceVnd",0,MAX_PRICE),quantity=number(r.quantity(),"quantity",1,999999);Long weight=r.unitWeightGrams();
   boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=text(r.reason(),"reason",1000,reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
-  Long book=null,listing=null;String code=null,title,reason=null,evidence=null;
+  Long book=null,listing=null,campaign=null;String code=null,title,reason=null,evidence=null;
   if(source.equals("CATALOG")){
    book=id(r.bookCopyId()==null&&old!=null?old.bookCopyId():r.bookCopyId(),"bookCopyId");
    if(old!=null&&!book.toString().equals(old.bookCopyId()))throw AdminApiException.field("bookCopyId","Không đổi sách của dòng đã thêm");
    var locks=new ArrayList<>(inventory.desired(id).keySet());locks.add(book);stock.lockAll(locks);
    var candidate=match.catalog(book);listing=Long.parseLong(candidate.listingId());code=old==null?candidate.bookCode():old.bookCodeSnapshot();title=text(old==null?candidate.title():old.titleSnapshot(),"title",300,true);
    if(old==null&&weight==null)weight=candidate.weightG();
+   if(candidate.salePriceVnd()!=null&&candidate.salePriceVnd()==price)campaign=Long.parseLong(candidate.flashSaleCampaignId());
+   if(old!=null&&price==old.unitPriceVnd())campaign=old.flashSaleCampaignId()==null?null:Long.parseLong(old.flashSaleCampaignId());
   }else{
    if(r.bookCopyId()!=null&&!r.bookCopyId().isBlank())throw AdminApiException.field("bookCopyId","Sách ngoài không tham chiếu catalogue");
    title=text(r.title(),"title",300,true);number(weight,"unitWeightGrams",1,MAX);var confirmation=r.matchConfirmation();
@@ -80,8 +82,8 @@ public class OrderDraftService {
    category=db.jdbc.query("select id from category where code=?",(rs,n)->rs.getLong(1),catCode).stream().findFirst().orElseThrow(()->AdminApiException.field("categoryCode","Chọn thể loại trong danh sách"));
   }
   if(d.status()==Status.KEEPING&&weight==null)throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng trước khi giữ");
-  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,reason,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category);
-  else db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_override_reason=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=? where id=? and order_id=?",title,price,quantity,weight,reason,evidence,java.sql.Date.valueOf(soldOn),lot,category,itemId,id);
+  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,reason,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category,campaign);
+  else db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_override_reason=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=? where id=? and order_id=?",title,price,quantity,weight,reason,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,itemId,id);
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
  }

@@ -106,8 +106,7 @@ public class PublicCatalogueController {
     public java.util.Map<String, Object> cachePolicy() {
         java.time.Instant now = jdbc.queryForObject("select current_timestamp", (r, n) -> r.getTimestamp(1).toInstant());
         List<java.sql.Timestamp> transitions = jdbc.queryForList(
-                "select least(case when starts_at>current_timestamp then starts_at end, "
-                + "case when ends_at>current_timestamp then ends_at end) from flash_sale where enabled",
+                "select t from flash_sale_campaign, unnest(array[starts_at, ends_at]) t where t>current_timestamp order by t limit 1",
                 java.sql.Timestamp.class);
         java.time.Instant expires = now != null ? now.plusSeconds(30) : java.time.Instant.now().plusSeconds(30);
         for (java.sql.Timestamp transition : transitions)

@@ -375,6 +375,18 @@ describe('OrderDetail', () => {
     expect(el.querySelector('.item-scroll')).not.toBeNull();
     expect(el.querySelector('#order-detail-panel')!.classList).toContain('tab-sheet');
   });
+  it('labelsFlashSaleItems', async () => {
+    const { f, c } = await setup();
+    c.order.set(billable({ status: 'DRAFT', items: [
+      { ...book, flashSaleCampaignId: 'c1', flashSaleCampaignName: 'Sale 12.12' },
+      { ...book, id: '2', flashSaleCampaignId: null, flashSaleCampaignName: null },
+    ] }));
+    await settle(f);
+    const tags = (f.nativeElement as HTMLElement).querySelectorAll('.item-table .flash-tag');
+    expect(tags.length).toBe(1);
+    expect(text(tags[0])).toBe('Flash Sale');
+    expect(tags[0].getAttribute('title')).toBe('Sale 12.12');
+  });
   it('opens the bill tab from the header and from old links', async () => {
     const { f, c } = await setup();
     c.order.set(billable());

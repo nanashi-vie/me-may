@@ -395,4 +395,20 @@ class OrderListApiTest extends OrderTestSupport {
         assertThat(byCustomer.path("items").get(0).path("id").asString()).isEqualTo(String.valueOf(orderC));
         assertThat(byCustomer.path("items").get(0).path("matchedItems")).isEmpty();
     }
+
+    @Test void searchesByExactTrackingCodeOfAnyShipmentAttempt() throws Exception {
+        long failedThenShipped = order("COMPLETED"), legacy = order("COMPLETED"), other = order("COMPLETED");
+        jdbc.update("insert into order_shipments(order_id,attempt_no,state,shipping_snapshot,tracking_code) values(?,1,'FAILED','{}',?),(?,2,'HANDED_OVER','{}',?)",
+                failedThenShipped, "860000000001", failedThenShipped, "860000000002");
+        jdbc.update("update orders set tracking_code=? where id=?", "860000000002", failedThenShipped);
+        jdbc.update("update orders set tracking_code=? where id=?", "LEGACY12345", legacy);
+        jdbc.update("insert into order_shipments(order_id,attempt_no,state,shipping_snapshot,tracking_code) values(?,1,'HANDED_OVER','{}',?)",
+                other, "860000000099");
+
+        assertThat(listed("?q=860000000001")).containsExactly(failedThenShipped);
+        assertThat(listed("?q=%20860000000002%20")).containsExactly(failedThenShipped);
+        assertThat(listed("?q=legacy12345")).containsExactly(legacy);
+        assertThat(listed("?q=86000000000")).isEmpty();
+        assertThat(get("/stats?q=860000000099").path("completed").asInt(-1)).isEqualTo(1);
+    }
 }

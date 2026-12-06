@@ -26,16 +26,21 @@ public class MediaReadService {
     public record Variant(int size, String format, int width, int height) {}
 
     public Map<UUID, List<Variant>> publicVariants(long bookId) {
+        return publicVariants(List.of(bookId));
+    }
+
+    /** Variants keyed by generation id for several books in one query. */
+    public Map<UUID, List<Variant>> publicVariants(java.util.Collection<Long> bookIds) {
         var gateway = local.getIfAvailable();
-        if (gateway == null) return Map.of();
+        if (gateway == null || bookIds.isEmpty()) return Map.of();
         return jdbc.query("""
                 SELECT m.id, g.id AS generation, v.name, v.mime, v.width, v.height, v.bytes
                 FROM book_media m JOIN image_generation g ON g.id=m.serving_generation AND g.media_id=m.id
                 JOIN image_variant v ON v.generation_id=g.id
-                WHERE m.book_copy_id=? AND m.state='ACTIVE' AND g.published_at IS NOT NULL
+                WHERE m.book_copy_id IN (%s) AND m.state='ACTIVE' AND g.published_at IS NOT NULL
                   AND v.name IN ('320','480','640','1400') AND v.mime IN ('image/jpeg','image/webp')
                 ORDER BY v.name::int, v.mime
-                """, rows -> {
+                """.formatted(String.join(",", java.util.Collections.nCopies(bookIds.size(), "?"))), rows -> {
                     Map<UUID, List<Variant>> result = new HashMap<>();
                     while (rows.next()) {
                         UUID media = rows.getObject("id", UUID.class);
@@ -48,7 +53,7 @@ public class MediaReadService {
                                     .add(new Variant(size, format, rows.getInt("width"), rows.getInt("height")));
                     }
                     return result;
-                }, bookId);
+                }, bookIds.toArray());
     }
 
     public record Content(InputStream stream, long bytes) {}

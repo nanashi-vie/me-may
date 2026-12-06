@@ -168,6 +168,16 @@ button.small {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.flash-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fde8e4;
+  color: #b42318;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
 .customer-meta { margin: 4px 0 0; font-size: 0.9rem; }
 .money-lines {
   display: grid;

@@ -50,6 +50,7 @@ const book = {
   priceMinVnd: 70000,
   priceMaxVnd: 80000,
   salePriceVnd: null,
+  flashSaleCampaignId: null,
   stock: 3,
   publication: 'PUBLISHED',
   coverUrl: '/cover',
@@ -88,7 +89,15 @@ describe('OrderItemForm', () => {
     c.model.reason = 'Khách bỏ bớt';
     expect(c.valid()).toBe(true);
   });
-  it('catalog selection copies grams but never reference or sale price', () => {
+  it('prefillsSalePriceForBookOnSale', () => {
+    const { c } = setup();
+    c.open(order);
+    c.choose({ ...book, salePriceVnd: 6000 });
+    expect(c.model.unitPriceVnd).toBe(6000);
+    c.choose({ ...book, salePriceVnd: null });
+    expect(c.model.unitPriceVnd).toBeNull();
+  });
+  it('catalog selection copies grams but never reference price', () => {
     const { c } = setup();
     c.open(order);
     c.choose({
@@ -100,8 +109,7 @@ describe('OrderItemForm', () => {
       salePriceVnd: 60000,
     } as any);
     expect(c.model.unitWeightGrams).toBe(215);
-    expect(c.model.unitPriceVnd).toBeNull();
-    expect(c.valid()).toBe(false);
+    expect(c.model.unitPriceVnd).toBe(60000);
   });
   it('title change clears old manual confirmation before a new match result', () => {
     const { c } = setup();
