@@ -1,76 +1,275 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { FlashSaleEditor } from './flash-sale';
-import { AuthService } from '../../../core/auth/auth.service';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
-describe('Flash Sale editor', () => {
-  it('sends campaign version and keeps edits on conflict', async () => {
-    TestBed.configureTestingModule({
-      imports: [FlashSaleEditor],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AuthService, useValue: { user: signal({ role: 'OWNER' }), epoch:signal(0),csrf:()=>TestBed.inject(HttpClient).get('/api/v1/auth/csrf'), invalidateSession:()=>{} } },
-      ],
-    });
-    const fixture = TestBed.createComponent(FlashSaleEditor);
-    fixture.detectChanges();
-    const http = TestBed.inject(HttpTestingController);
-    http
-      .expectOne('/api/v1/admin/flash-sale')
-      .flush({ version: 3, enabled: false, startsAt: null, endsAt: null, items: [] });
-    const c = fixture.componentInstance;
-    c.enabled = true;
-    c.startsAt = '2026-10-24T08:00';
-    c.endsAt = '2026-10-24T09:00';
-    c.items = [{ bookCode: 'MM-000001', salePriceVnd: 7000 }];
-    c.dirty = true;
-    c.save();
-    http.expectOne('/api/v1/auth/csrf').flush({ headerName: 'X-CSRF-TOKEN', token: 'token' });
-    const req = http.expectOne('/api/v1/admin/flash-sale');
-    expect(req.request.body.version).toBe(3);
-    expect(req.request.body.startsAt).toBe('2026-10-24T01:00:00.000Z');
-    req.flush({ error: 'version_conflict' }, { status: 409, statusText: 'Conflict' });
-    expect(c.items[0].salePriceVnd).toBe(7000);
-    expect(c.dirty).toBe(true);
-    expect(c.error()).toContain('thay đổi');
-    http.verify();
-  });
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FlashSaleEditor } from './flash-sale';
+import { BookInfo, CampaignDetail, CampaignSummary, FlashSaleApi } from './flash-sale-api';
+import { AuthService } from '../../../core/auth/auth.service';
+
+const book = (code: string, over: Partial<BookInfo> = {}): BookInfo => ({
+  bookCopyId: 'copy-' + code, bookCode: code, title: 'Sách ' + code, coverUrl: null, weightG: 450,
+  priceMinVnd: 50000, priceMaxVnd: 60000, publication: 'PUBLISHED', availability: 'AVAILABLE', ...over,
+});
+const summary = (id: number, state: CampaignSummary['state'], over: Partial<CampaignSummary> = {}): CampaignSummary => ({
+  id, name: 'Đợt ' + id, state, bookCount: 1, pricePerKgVnd: null, version: 2,
+  ...(state === 'RUNNING'
+    ? { startsAt: '2026-12-01T01:00:00Z', endsAt: '2099-01-01T00:00:00Z' }
+    : state === 'UPCOMING'
+      ? { startsAt: '2099-02-01T01:00:00Z', endsAt: '2099-02-02T01:00:00Z' }
+      : { startsAt: '2020-01-01T01:00:00Z', endsAt: '2020-01-02T01:00:00Z' }),
+  ...over,
+});
+const detail = (s: CampaignSummary, books: BookInfo[] = [book('MM-000001')]): CampaignDetail => ({
+  summary: s, items: books.map(b => ({ book: b, salePriceVnd: 30000, priceOverridden: true })),
 });
 
-describe('Campaign save locks editing', () => {
-  it('disables inputs while waiting for successful save', () => {
-    TestBed.configureTestingModule({
-      imports: [FlashSaleEditor],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AuthService, useValue: { user: signal({ role: 'OWNER' }), epoch:signal(0),csrf:()=>TestBed.inject(HttpClient).get('/api/v1/auth/csrf'), invalidateSession:()=>{} } },
-      ],
-    });
-    const f = TestBed.createComponent(FlashSaleEditor);
+async function settle(f: ComponentFixture<FlashSaleEditor>) {
+  for (let i = 0; i < 4; i++) {
+    await f.whenStable();
     f.detectChanges();
+  }
+}
+
+async function setup(details: CampaignDetail[], dot?: number) {
+  const byId = new Map(details.map(d => [d.summary.id, d]));
+  const api = {
+    list: vi.fn(async () => details.map(d => d.summary)),
+    get: vi.fn(async (id: number) => structuredClone(byId.get(id)!)),
+    create: vi.fn(), update: vi.fn(), end: vi.fn(), remove: vi.fn(), books: vi.fn(),
+  };
+  TestBed.configureTestingModule({
+    imports: [FlashSaleEditor],
+    providers: [
+      provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      { provide: FlashSaleApi, useValue: api },
+      { provide: AuthService, useValue: {
+        user: signal({ role: 'OWNER' }), epoch: signal(0),
+        csrf: () => TestBed.inject(HttpClient).get('/api/v1/auth/csrf'), invalidateSession: () => {},
+      } },
+    ],
+  });
+  if (dot) await TestBed.inject(Router).navigateByUrl('/?dot=' + dot);
+  const f = TestBed.createComponent(FlashSaleEditor);
+  f.detectChanges();
+  await settle(f);
+  return { f, api, el: f.nativeElement as HTMLElement, c: f.componentInstance };
+}
+
+const buttonByText = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll('button')].find(b => b.textContent!.trim() === text);
+const input = (el: HTMLElement, name: string) =>
+  el.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLTextAreaElement;
+function type(el: HTMLElement, name: string, value: string) {
+  const target = input(el, name);
+  target.value = value;
+  target.dispatchEvent(new Event('input'));
+}
+const cards = (el: HTMLElement) =>
+  [...el.querySelectorAll('.campaign-strip [role="listitem"] button.campaign-card')] as HTMLButtonElement[];
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Flash Sale campaign screen', () => {
+  it('ordersCardsAndOpensRunningCampaign', async () => {
+    const { el, api } = await setup([
+      detail(summary(3, 'ENDED')), detail(summary(2, 'UPCOMING')), detail(summary(1, 'RUNNING')),
+    ]);
+    const list = cards(el);
+    expect(list[0].textContent).toContain('+ Tạo đợt mới');
+    expect(list.slice(1).map(c => c.querySelector('.state')!.textContent!.trim()))
+      .toEqual(['Đang chạy', 'Sắp diễn ra', 'Đã kết thúc']);
+    expect(list[1].getAttribute('aria-pressed')).toBe('true');
+    expect(list[2].getAttribute('aria-pressed')).toBe('false');
+    expect(api.get).toHaveBeenCalledWith(1);
+    expect(TestBed.inject(Router).url).toBe('/?dot=1');
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt 1');
+  });
+
+  it('opens the campaign named in the URL', async () => {
+    const { api } = await setup([detail(summary(1, 'RUNNING')), detail(summary(2, 'UPCOMING'))], 2);
+    expect(api.get).toHaveBeenCalledWith(2);
+    expect(api.get).not.toHaveBeenCalledWith(1);
+  });
+
+  it('asksBeforeSwitchingWithUnsavedChanges', async () => {
+    const { f, el, api, c } = await setup([detail(summary(1, 'RUNNING')), detail(summary(2, 'UPCOMING'))]);
+    type(el, 'name', 'Tên mới');
+    f.detectChanges();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    cards(el)[2].click();
+    await settle(f);
+    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect(api.get).not.toHaveBeenCalledWith(2);
+    expect(cards(el)[1].getAttribute('aria-pressed')).toBe('true');
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Tên mới');
+    expect(c.canLeave()).toBe(false);
+    ask.mockReturnValue(true);
+    cards(el)[2].click();
+    await settle(f);
+    expect(api.get).toHaveBeenCalledWith(2);
+    expect(cards(el)[2].getAttribute('aria-pressed')).toBe('true');
+    expect(TestBed.inject(Router).url).toBe('/?dot=2');
+  });
+
+  it('pastingCodesAddsRowsAndReportsMissing', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'))]);
+    api.books.mockResolvedValue({ books: [book('MM-000002')], notFound: ['MM-999999'] });
+    type(el, 'codes', 'MM-000002, mm-999999\nMM-000001');
+    f.detectChanges();
+    buttonByText(el, 'Thêm')!.click();
+    await settle(f);
+    expect(api.books).toHaveBeenCalledWith(['MM-000002', 'MM-999999']);
+    expect(el.textContent).toContain('Đã thêm 1 cuốn; không tìm thấy: MM-999999; đã có trong đợt: MM-000001');
+    expect(el.querySelectorAll('tbody tr').length).toBe(2);
+    expect(el.textContent).toContain('2/200 cuốn');
+  });
+
+  it('pricePerKgFillsAndRecalculates', async () => {
+    const s = summary(2, 'UPCOMING');
+    const d = detail(s, [book('MM-000001'), book('MM-000002')]);
+    d.items.forEach(i => (i.priceOverridden = false));
+    const { f, el } = await setup([d]);
+    type(el, 'pricePerKg', '80000');
+    await settle(f);
+    const price = (i: number) => (input(el, 'price' + i) as HTMLInputElement).value;
+    expect(price(0)).toBe('36.000');
+    expect(price(1)).toBe('36.000');
+    type(el, 'price0', '30000');
+    await settle(f);
+    expect(el.querySelectorAll('tbody tr')[0].textContent).toContain('Sửa tay');
+    expect(el.querySelectorAll('tbody tr')[1].textContent).not.toContain('Sửa tay');
+    type(el, 'pricePerKg', '100000');
+    await settle(f);
+    expect(price(0)).toBe('30.000');
+    expect(price(1)).toBe('45.000');
+    buttonByText(el, 'Tính lại')!.click();
+    await settle(f);
+    expect(price(0)).toBe('45.000');
+    expect(el.querySelectorAll('tbody tr')[0].textContent).not.toContain('Sửa tay');
+  });
+
+  it('runningCampaignLocksStartAndOffersEnd', async () => {
+    const s = summary(1, 'RUNNING');
+    const { f, el, api } = await setup([detail(s)]);
+    expect((input(el, 'startsAt') as HTMLInputElement).disabled).toBe(true);
+    expect((input(el, 'endsAt') as HTMLInputElement).disabled).toBe(false);
+    expect(buttonByText(el, 'Kết thúc ngay')).toBeTruthy();
+    expect(buttonByText(el, 'Xóa đợt')).toBeUndefined();
+    expect(el.textContent).toContain('Còn ');
+    api.update.mockResolvedValue(detail({ ...s, name: 'Đợt đổi tên', version: 3 }));
+    type(el, 'name', 'Đợt đổi tên');
+    f.detectChanges();
+    buttonByText(el, 'Lưu đợt')!.click();
+    await settle(f);
+    expect(api.update).toHaveBeenCalledTimes(1);
+    const [id, write] = api.update.mock.calls[0];
+    expect(id).toBe(1);
+    expect(write.startsAt).toBe('2026-12-01T01:00:00Z');
+    expect(write.endsAt).toBe('2099-01-01T00:00:00.000Z');
+    expect(write.version).toBe(2);
+    expect(write.items).toEqual([{ bookCode: 'MM-000001', salePriceVnd: 30000, priceOverridden: true }]);
+  });
+
+  it('endsRunningCampaignAfterConfirm', async () => {
+    const s = summary(1, 'RUNNING');
+    const { f, el, api } = await setup([detail(s)]);
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    api.end.mockResolvedValue(detail({ ...s, state: 'ENDED', version: 3 }));
+    buttonByText(el, 'Kết thúc ngay')!.click();
+    await settle(f);
+    expect(ask.mock.calls[0][0]).toContain('Đợt 1');
+    expect(api.end).toHaveBeenCalledWith(1, 2);
+    expect(buttonByText(el, 'Sao chép thành đợt mới')).toBeTruthy();
+    expect(buttonByText(el, 'Lưu đợt')).toBeUndefined();
+  });
+
+  it('upcomingCampaignCanBeDeleted', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'))]);
+    expect((input(el, 'startsAt') as HTMLInputElement).disabled).toBe(false);
+    expect(buttonByText(el, 'Kết thúc ngay')).toBeUndefined();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    api.remove.mockResolvedValue(undefined);
+    buttonByText(el, 'Xóa đợt')!.click();
+    await settle(f);
+    expect(ask.mock.calls[0][0]).toContain('Đợt 2');
+    expect(api.remove).toHaveBeenCalledWith(2, 2);
+    expect(cards(el).length).toBe(1);
+    expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('endedCampaignIsReadOnlyAndCopies', async () => {
+    const { f, el, c } = await setup([detail(summary(3, 'ENDED', { pricePerKgVnd: 80000 }))], 3);
+    const fields = [...el.querySelectorAll('form input, form textarea')] as HTMLInputElement[];
+    expect(fields.length).toBeGreaterThan(0);
+    expect(fields.every(i => i.matches(':disabled'))).toBe(true);
+    const actions = [...el.querySelectorAll('.form-actions button')].map(b => b.textContent!.trim());
+    expect(actions).toEqual(['Sao chép thành đợt mới']);
+    expect(el.textContent).toContain('Đã kết thúc 02/01 08:00');
+    buttonByText(el, 'Sao chép thành đợt mới')!.click();
+    await settle(f);
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt 3 (bản sao)');
+    expect((input(el, 'startsAt') as HTMLInputElement).value).toBe('');
+    expect((input(el, 'endsAt') as HTMLInputElement).value).toBe('');
+    expect((input(el, 'pricePerKg') as HTMLInputElement).value).toBe('80.000');
+    expect((input(el, 'startsAt') as HTMLInputElement).disabled).toBe(false);
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
+    expect(c.canLeave()).toBe(true);
+  });
+
+  it('showsRowErrorsAndBlocksSave', async () => {
+    const s = summary(2, 'UPCOMING');
+    const { f, el, api } = await setup([detail(s)]);
+    type(el, 'price0', '50000');
+    await settle(f);
+    expect(el.querySelector('tbody tr')!.textContent).toContain('Giá sale phải thấp hơn giá gốc');
+    buttonByText(el, 'Lưu đợt')!.click();
+    await settle(f);
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('attachesServerRowErrorsAndConflict', async () => {
+    const s = summary(2, 'UPCOMING');
+    const { f, el, api } = await setup([detail(s)]);
+    const { HttpErrorResponse } = await import('@angular/common/http');
+    api.update.mockRejectedValueOnce(new HttpErrorResponse({
+      status: 400, error: { error: 'validation_error', fieldErrors: { 'items[0].bookCode': ['Sách đang ẩn'] } },
+    }));
+    buttonByText(el, 'Lưu đợt')!.click();
+    await settle(f);
+    expect(el.querySelector('tbody tr')!.textContent).toContain('Sách đang ẩn');
+    api.update.mockRejectedValueOnce(new HttpErrorResponse({ status: 409, error: { error: 'version_conflict' } }));
+    buttonByText(el, 'Lưu đợt')!.click();
+    await settle(f);
+    expect(el.textContent).toContain('Dữ liệu đã thay đổi. Tải lại trước khi lưu.');
+  });
+
+  it('searchSuggestsBooksAndPicksOne', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'), [])]);
     const http = TestBed.inject(HttpTestingController);
-    http
-      .expectOne('/api/v1/admin/flash-sale')
-      .flush({ version: 0, enabled: false, startsAt: null, endsAt: null, items: [] });
-    f.detectChanges();
-    f.componentInstance.save();
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('input[name=enabled]').matches(':disabled')).toBe(true);
-    http.expectOne('/api/v1/auth/csrf').flush({ headerName: 'X-CSRF-TOKEN', token: 'token' });
-    http
-      .expectOne('/api/v1/admin/flash-sale')
-      .flush({ version: 1, enabled: false, startsAt: null, endsAt: null, items: [] });
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('input[name=enabled]').matches(':disabled')).toBe(false);
-    f.componentInstance.load();
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('input[name=enabled]').matches(':disabled')).toBe(true);
-    http
-      .expectOne('/api/v1/admin/flash-sale')
-      .flush({ version: 1, enabled: false, startsAt: null, endsAt: null, items: [] });
+    type(el, 'q', 'gấu');
+    await new Promise(r => setTimeout(r, 350));
+    http.expectOne(r => r.url === '/api/v1/admin/orders/catalog' && r.params.get('q') === 'gấu'
+      && r.params.get('size') === '10')
+      .flush({ items: [{
+        id: 'copy-MM-000005', listingId: 'l5', bookCode: 'MM-000005', title: 'Gấu con', weightG: 300,
+        priceMinVnd: 40000, priceMaxVnd: 40000, stock: 0, publication: 'HIDDEN', version: 0, coverUrl: null,
+        salePriceVnd: null, reservedQuantity: 0, totalStock: 1, exact: false,
+      }], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+    await settle(f);
+    const suggestion = el.querySelector('.suggestions')!;
+    expect(suggestion.textContent).toContain('Gấu con');
+    expect(suggestion.textContent).toContain('Ẩn');
+    expect(suggestion.textContent).toContain('Hết hàng');
+    api.books.mockResolvedValue({ books: [book('MM-000005', { title: 'Gấu con' })], notFound: [] });
+    (suggestion.querySelector('button') as HTMLButtonElement).click();
+    await settle(f);
+    expect(api.books).toHaveBeenCalledWith(['MM-000005']);
+    const link = el.querySelector('tbody tr a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/admin/sach/copy-MM-000005');
+    expect(link.target).toBe('_blank');
     http.verify();
   });
 });

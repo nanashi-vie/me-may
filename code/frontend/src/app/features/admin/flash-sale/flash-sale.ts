@@ -1,125 +1,446 @@
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AdminHttp } from '../../../core/auth/admin-http';
-import { AuthService } from '../../../core/auth/auth.service';
-import { Campaign } from '../../catalogue/public.models';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, debounceTime, of, Subject, switchMap } from 'rxjs';
+import { VndInput } from '../books/vnd-input';
+import { OrderApi } from '../orders/order-api';
+import { CatalogCandidate } from '../orders/order-models';
+import { CampaignDetail, CampaignSummary, CampaignWrite, FlashSaleApi } from './flash-sale-api';
+import {
+  CampaignState, defaultCampaignId, discountPercent, parseBookCodes, repriceRows, Row, rowError, sortCampaigns,
+  suggestedPrice,
+} from './flash-sale-model';
+
+const MAX_BOOKS = 200;
+const LEAVE_QUESTION = 'Bỏ thay đổi chưa lưu?';
+const HOUR = 3600000;
+const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+/** ISO instant → `yyyy-MM-ddTHH:mm` in Vietnam time (UTC+7) for datetime-local. */
+export function vietnamLocal(iso: string) {
+  return new Date(Date.parse(iso) + 7 * HOUR).toISOString().slice(0, 16);
+}
+/** datetime-local value typed in Vietnam time → ISO instant. */
+export function vietnamIso(local: string) {
+  return new Date(local + ':00+07:00').toISOString();
+}
+const dayMonth = (local: string) => `${local.slice(8, 10)}/${local.slice(5, 7)}`;
+const shortTime = (iso: string) => {
+  const local = vietnamLocal(iso);
+  return `${dayMonth(local)} ${local.slice(11, 16)}`;
+};
+function span(ms: number) {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  const days = Math.floor(minutes / 1440), hours = Math.floor((minutes % 1440) / 60), rest = minutes % 60;
+  if (days) return `${days} ngày ${hours} giờ`;
+  return hours ? `${hours} giờ ${rest} phút` : `${rest} phút`;
+}
+
 @Component({
   selector: 'app-flash-sale-editor',
-  imports: [FormsModule],
+  imports: [FormsModule, VndInput],
   templateUrl: './flash-sale.html',
   styleUrl: './flash-sale.scss',
 })
 export class FlashSaleEditor {
-  private readonly http = inject(AdminHttp);
-  readonly auth = inject(AuthService);
-  readonly campaign = signal<Campaign | null>(null);
+  private readonly api = inject(FlashSaleApi);
+  private readonly orders = inject(OrderApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly queries = new Subject<string>();
+
+  readonly campaigns = signal<CampaignSummary[]>([]);
+  readonly cards = computed(() => sortCampaigns(this.campaigns()));
+  readonly selectedId = signal<number | null>(null);
+  readonly detail = signal<CampaignDetail | null>(null);
+  readonly loaded = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
-  enabled = false;
-  startsAt = '';
-  endsAt = '';
-  items: Campaign['items'] = [];
-  dirty = false;
+  readonly fieldErrors = signal<Record<string, string[]>>({});
+  readonly dirty = signal(false);
+
+  readonly name = signal('');
+  readonly startsAt = signal('');
+  readonly endsAt = signal('');
+  readonly pricePerKg = signal<number | null>(null);
+  readonly rows = signal<Row[]>([]);
+  readonly codes = signal('');
+  readonly addReport = signal('');
+  readonly query = signal('');
+  readonly suggestions = signal<CatalogCandidate[]>([]);
+  readonly now = signal(Date.now());
+  private autoName = '';
+
+  readonly state = computed<CampaignState>(() => this.detail()?.summary.state ?? 'UPCOMING');
+  readonly readOnly = computed(() => this.state() === 'ENDED');
+  readonly running = computed(() => this.state() === 'RUNNING');
+  readonly isNew = computed(() => this.detail() === null);
+  readonly rowErrors = computed(() => this.rows().map((row, i) => {
+    const fields = this.fieldErrors();
+    const local = rowError(row, this.state());
+    const server = [...(fields[`items[${i}].bookCode`] ?? []), ...(fields[`items[${i}].salePriceVnd`] ?? [])];
+    return [...new Set([local, ...server].filter((e): e is string => !!e))];
+  }));
+  readonly timeStatus = computed(() => {
+    const start = this.startsAt(), end = this.endsAt();
+    if (!start || !end) return '';
+    const startMs = Date.parse(vietnamIso(start)), endMs = Date.parse(vietnamIso(end)), now = this.now();
+    if (!(startMs < endMs)) return '';
+    if (now < startMs) return `Bắt đầu sau ${span(startMs - now)}`;
+    if (now < endMs) return `Còn ${span(endMs - now)}`;
+    return `Đã kết thúc ${shortTime(vietnamIso(end))}`;
+  });
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    if (typeof window !== 'undefined') {
+      const timer = setInterval(() => this.now.set(Date.now()), 30000);
+      destroy.onDestroy(() => clearInterval(timer));
+    }
+    this.queries.pipe(
+      debounceTime(300),
+      switchMap(q => q ? this.orders.catalog(q, 0, 10).pipe(catchError(() => of(null))) : of(null)),
+      takeUntilDestroyed(destroy),
+    ).subscribe(page => this.suggestions.set(page?.items.slice(0, 10) ?? []));
+  }
+
   ngOnInit() {
-    this.load();
+    this.load(Number(this.route.snapshot.queryParamMap.get('dot')) || null);
   }
-  private local(iso: string | null) {
-    return iso ? new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 16) : '';
+
+  money(value: number | null) {
+    return value === null ? '—' : money.format(value) + 'đ';
   }
-  private accept(c: Campaign) {
-    this.campaign.set(c);
-    this.enabled = c.enabled;
-    this.startsAt = this.local(c.startsAt);
-    this.endsAt = this.local(c.endsAt);
-    this.items = c.items.map((i) => ({ ...i }));
-    this.dirty = false;
+  range(c: CampaignSummary) {
+    return `${shortTime(c.startsAt)} – ${shortTime(c.endsAt)}`;
   }
-  load() {
-    if (this.busy() || (this.dirty && !this.canLeave())) return;
+  stateLabel(state: CampaignState) {
+    return { RUNNING: 'Đang chạy', UPCOMING: 'Sắp diễn ra', ENDED: 'Đã kết thúc' }[state];
+  }
+  priceRange(row: Row) {
+    const { priceMinVnd: min, priceMaxVnd: max } = row.book;
+    return min === null ? '—' : max === null || max === min ? this.money(min) : `${this.money(min)}–${this.money(max)}`;
+  }
+  discount(row: Row) {
+    const { salePriceVnd: sale } = row, min = row.book.priceMinVnd;
+    return sale !== null && min !== null && sale < min ? `-${discountPercent(sale, min)}%` : '';
+  }
+  fieldError(key: string) {
+    return this.fieldErrors()[key]?.join(' ') ?? '';
+  }
+  nameSuggestion() {
+    return this.startsAt() ? `Flash Sale ${dayMonth(this.startsAt())}` : 'Flash Sale dd/MM';
+  }
+
+  private async load(wanted: number | null) {
     this.error.set('');
     this.busy.set(true);
-    this.http.get<Campaign>('/flash-sale').subscribe({
-      next: (c) => {
-        this.accept(c);
-        this.busy.set(false);
-      },
-      error: () => {
-        this.busy.set(false);
-        this.error.set('Chưa tải được Flash Sale. Kiểm tra phiên đăng nhập rồi thử lại.');
-      },
-    });
-  }
-  add() {
-    this.items = [...this.items, { bookCode: '', salePriceVnd: 1 }];
-    this.dirty = true;
-  }
-  remove(i: number) {
-    this.items = this.items.filter((_, n) => n !== i);
-    this.dirty = true;
-  }
-  save() {
-    if (this.busy() || !this.campaign() || this.auth.user()?.role !== 'OWNER') return;
-    this.error.set('');
-    this.notice.set('');
-    let start: string | null = null,
-      end: string | null = null;
     try {
-      start = this.startsAt ? new Date(this.startsAt + ':00+07:00').toISOString() : null;
-      end = this.endsAt ? new Date(this.endsAt + ':00+07:00').toISOString() : null;
-      if (
-        (start === null) !== (end === null) ||
-        (start && end && start >= end) ||
-        (this.enabled && (!start || !this.items.length)) ||
-        this.items.some(
-          (i) => !i.bookCode.trim() || !Number.isSafeInteger(i.salePriceVnd) || i.salePriceVnd < 1,
-        )
-      )
-        throw new Error();
+      const list = await this.api.list();
+      this.campaigns.set(list);
+      this.loaded.set(true);
+      this.busy.set(false);
+      await this.open(list.some(c => c.id === wanted) ? wanted : defaultCampaignId(list));
     } catch {
-      this.error.set('Kiểm tra thời gian và giá sale nguyên VND; đợt bật cần ít nhất một cuốn.');
+      this.busy.set(false);
+      this.error.set('Chưa tải được danh sách đợt. Kiểm tra phiên đăng nhập rồi thử lại.');
+    }
+  }
+
+  reload() {
+    if (this.busy() || !this.canLeave()) return;
+    this.dirty.set(false);
+    this.load(this.selectedId());
+  }
+
+  select(id: number | null) {
+    if (this.busy() || (id === this.selectedId() && !this.isNew())) return;
+    if (id === null && this.isNew() && !this.dirty()) return;
+    if (!this.canLeave()) return;
+    this.dirty.set(false);
+    this.open(id);
+  }
+
+  private async open(id: number | null) {
+    this.notice.set('');
+    this.error.set('');
+    this.setUrl(id);
+    if (id === null) {
+      this.fill(null, { name: '', startsAt: '', endsAt: '', pricePerKg: null, rows: [] });
       return;
     }
     this.busy.set(true);
-    this.http
-      .mutate<Campaign>('PUT', '/flash-sale', {
-        version: this.campaign()!.version,
-        enabled: this.enabled,
-        startsAt: start,
-        endsAt: end,
-        items: this.items.map((i) => ({ ...i, bookCode: i.bookCode.trim().toUpperCase() })),
-      })
-      .subscribe({
-        next: (c) => {
-          this.accept(c);
-          this.busy.set(false);
-          this.notice.set('Đã lưu Flash Sale.');
-        },
-        error: (e: HttpErrorResponse) => {
-          this.busy.set(false);
-          const fields = e.error?.fieldErrors as Record<string, string[]> | undefined;
-          this.error.set(
-            e.status === 409
-              ? 'Dữ liệu đã thay đổi. Nội dung đang sửa được giữ nguyên; tải lại để đối chiếu.'
-              : e.status === 401
-                ? 'Phiên hết hạn. Đăng nhập lại ở tab khác rồi lưu; nội dung đang sửa được giữ nguyên.'
-                : fields
-                  ? Object.values(fields).flat().join(' ')
-                  : 'Chưa lưu được. Kiểm tra dữ liệu và thử lại.',
-          );
-        },
-      });
+    try {
+      this.accept(await this.api.get(id));
+    } catch {
+      this.error.set('Chưa tải được đợt này. Thử tải lại.');
+    } finally {
+      this.busy.set(false);
+    }
   }
-  canLeave() {
-    return (
-      !this.dirty ||
-      typeof window === 'undefined' ||
-      window.confirm('Flash Sale có thay đổi chưa lưu. Bỏ thay đổi?')
+
+  private setUrl(id: number | null) {
+    this.router.navigate([], {
+      relativeTo: this.route, queryParams: { dot: id }, queryParamsHandling: 'merge', replaceUrl: true,
+    });
+  }
+
+  private fill(detail: CampaignDetail | null, v: {
+    name: string; startsAt: string; endsAt: string; pricePerKg: number | null; rows: Row[];
+  }) {
+    this.detail.set(detail);
+    this.selectedId.set(detail?.summary.id ?? null);
+    this.name.set(v.name);
+    this.startsAt.set(v.startsAt);
+    this.endsAt.set(v.endsAt);
+    this.pricePerKg.set(v.pricePerKg);
+    this.rows.set(v.rows);
+    this.autoName = '';
+    this.codes.set('');
+    this.addReport.set('');
+    this.query.set('');
+    this.suggestions.set([]);
+    this.fieldErrors.set({});
+    this.dirty.set(false);
+  }
+
+  private accept(detail: CampaignDetail) {
+    const s = detail.summary;
+    this.fill(detail, {
+      name: s.name, startsAt: vietnamLocal(s.startsAt), endsAt: vietnamLocal(s.endsAt),
+      pricePerKg: s.pricePerKgVnd, rows: detail.items.map(i => ({ ...i, book: { ...i.book } })),
+    });
+    this.campaigns.update(list => [...list.filter(c => c.id !== s.id), s]);
+  }
+
+  private touch() {
+    this.dirty.set(true);
+    this.notice.set('');
+  }
+
+  setName(value: string) {
+    this.name.set(value);
+    this.touch();
+  }
+
+  setStart(value: string) {
+    this.startsAt.set(value);
+    if (value && (!this.name().trim() || this.name() === this.autoName)) {
+      this.autoName = this.nameSuggestion();
+      this.name.set(this.autoName);
+    }
+    this.touch();
+  }
+
+  setEnd(value: string) {
+    this.endsAt.set(value);
+    this.touch();
+  }
+
+  setPerKg(value: number | null) {
+    this.pricePerKg.set(value);
+    this.rows.update(rows => repriceRows(rows, value));
+    this.touch();
+  }
+
+  setPrice(index: number, value: number | null) {
+    this.rows.update(rows => rows.map((row, i) => i !== index ? row : {
+      ...row, salePriceVnd: value,
+      priceOverridden: value !== suggestedPrice(this.pricePerKg(), row.book.weightG),
+    }));
+    this.touch();
+  }
+
+  recalculate(index: number) {
+    this.rows.update(rows => rows.map((row, i) => i !== index ? row : {
+      ...row, salePriceVnd: suggestedPrice(this.pricePerKg(), row.book.weightG), priceOverridden: false,
+    }));
+    this.touch();
+  }
+
+  removeRow(index: number) {
+    this.rows.update(rows => rows.filter((_, i) => i !== index));
+    this.fieldErrors.set({});
+    this.touch();
+  }
+
+  setQuery(value: string) {
+    this.query.set(value);
+    if (!value.trim()) this.suggestions.set([]);
+    this.queries.next(value.trim());
+  }
+
+  async pick(candidate: CatalogCandidate) {
+    this.query.set('');
+    this.suggestions.set([]);
+    await this.addCodes([candidate.bookCode]);
+  }
+
+  async addPasted() {
+    const codes = parseBookCodes(this.codes());
+    if (!codes.length || this.busy()) return;
+    if (await this.addCodes(codes)) this.codes.set('');
+  }
+
+  private async addCodes(codes: string[]) {
+    const have = new Set(this.rows().map(r => r.book.bookCode.toUpperCase()));
+    const existing = codes.filter(code => have.has(code.toUpperCase()));
+    const wanted = codes.filter(code => !have.has(code.toUpperCase()));
+    let added = 0, notFound: string[] = [], full: string[] = [];
+    if (wanted.length) {
+      this.busy.set(true);
+      try {
+        const found = await this.api.books(wanted);
+        notFound = found.notFound;
+        const room = MAX_BOOKS - this.rows().length;
+        const books = found.books.filter(b => !have.has(b.bookCode.toUpperCase()));
+        full = books.slice(Math.max(room, 0)).map(b => b.bookCode);
+        const fresh = books.slice(0, Math.max(room, 0)).map(book => ({
+          book, salePriceVnd: suggestedPrice(this.pricePerKg(), book.weightG), priceOverridden: false,
+        }));
+        added = fresh.length;
+        if (added) {
+          this.rows.update(rows => [...rows, ...fresh]);
+          this.fieldErrors.set({});
+          this.touch();
+        }
+      } catch {
+        this.addReport.set('Chưa tra được mã sách. Thử lại.');
+        return false;
+      } finally {
+        this.busy.set(false);
+      }
+    }
+    const parts = [`Đã thêm ${added} cuốn`];
+    if (notFound.length) parts.push(`không tìm thấy: ${notFound.join(', ')}`);
+    if (existing.length) parts.push(`đã có trong đợt: ${existing.join(', ')}`);
+    if (full.length) parts.push(`vượt quá ${MAX_BOOKS} cuốn: ${full.join(', ')}`);
+    this.addReport.set(parts.join('; '));
+    return true;
+  }
+
+  private validate(): Record<string, string[]> {
+    const errors: Record<string, string[]> = {};
+    const name = this.name().trim();
+    if (!name) errors['name'] = ['Nhập tên đợt.'];
+    else if (name.length > 100) errors['name'] = ['Tên đợt tối đa 100 ký tự.'];
+    if (!this.startsAt()) errors['startsAt'] = ['Nhập giờ bắt đầu.'];
+    if (!this.endsAt()) errors['endsAt'] = ['Nhập giờ kết thúc.'];
+    else if (this.startsAt() && this.startsAt() >= this.endsAt())
+      errors['endsAt'] = ['Giờ kết thúc phải sau giờ bắt đầu.'];
+    if (!this.rows().length) errors['items'] = ['Thêm ít nhất một cuốn sách.'];
+    return errors;
+  }
+
+  async save() {
+    if (this.busy() || this.readOnly()) return;
+    this.error.set('');
+    this.notice.set('');
+    const errors = this.validate();
+    this.fieldErrors.set(errors);
+    const rowsBad = this.rowErrors().some(e => e.length);
+    if (Object.keys(errors).length || rowsBad) {
+      this.error.set(rowsBad ? 'Sửa lỗi ở các dòng sách trước khi lưu.' : 'Kiểm tra các ô báo lỗi.');
+      return;
+    }
+    const current = this.detail();
+    const write: CampaignWrite = {
+      version: current?.summary.version ?? null,
+      name: this.name().trim(),
+      startsAt: this.running() ? current!.summary.startsAt : vietnamIso(this.startsAt()),
+      endsAt: vietnamIso(this.endsAt()),
+      pricePerKgVnd: this.pricePerKg(),
+      items: this.rows().map(r => ({
+        bookCode: r.book.bookCode, salePriceVnd: r.salePriceVnd, priceOverridden: r.priceOverridden,
+      })),
+    };
+    this.busy.set(true);
+    try {
+      const saved = current ? await this.api.update(current.summary.id, write) : await this.api.create(write);
+      this.accept(saved);
+      this.setUrl(saved.summary.id);
+      this.notice.set('Đã lưu đợt.');
+    } catch (e) {
+      this.fail(e, 'Chưa lưu được. Kiểm tra dữ liệu và thử lại.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async end() {
+    const current = this.detail();
+    if (!current || !this.running() || this.busy()) return;
+    const lost = this.dirty() ? ' Thay đổi chưa lưu sẽ bị bỏ.' : '';
+    if (!window.confirm(`Kết thúc ngay đợt "${current.summary.name}"? Khách sẽ không còn thấy giá sale.${lost}`)) return;
+    this.busy.set(true);
+    try {
+      this.accept(await this.api.end(current.summary.id, current.summary.version));
+      this.notice.set('Đã kết thúc đợt.');
+    } catch (e) {
+      this.fail(e, 'Chưa kết thúc được đợt. Thử lại.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async remove() {
+    const current = this.detail();
+    if (!current || this.state() !== 'UPCOMING' || this.busy()) return;
+    if (!window.confirm(`Xóa đợt "${current.summary.name}"? Không thể hoàn tác.`)) return;
+    this.busy.set(true);
+    try {
+      await this.api.remove(current.summary.id, current.summary.version);
+      const list = this.campaigns().filter(c => c.id !== current.summary.id);
+      this.campaigns.set(list);
+      this.dirty.set(false);
+      this.busy.set(false);
+      await this.open(defaultCampaignId(list));
+      this.notice.set('Đã xóa đợt.');
+    } catch (e) {
+      this.fail(e, 'Chưa xóa được đợt. Thử lại.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  copy() {
+    if (this.busy() || (this.dirty() && !this.canLeave())) return;
+    const source = {
+      name: `${this.name().trim()} (bản sao)`, pricePerKg: this.pricePerKg(),
+      rows: this.rows().map(r => ({ ...r, book: { ...r.book } })),
+    };
+    this.setUrl(null);
+    this.fill(null, { ...source, startsAt: '', endsAt: '' });
+    this.notice.set('Đã sao chép thành đợt mới. Chọn thời gian rồi lưu.');
+  }
+
+  private fail(e: unknown, fallback: string) {
+    const res = e instanceof HttpErrorResponse ? e : null;
+    const code = res?.error?.error;
+    const fields = res?.error?.fieldErrors as Record<string, string[]> | undefined;
+    if (fields && Object.keys(fields).length) this.fieldErrors.set(fields);
+    this.error.set(
+      res?.status === 409 && code === 'campaign_state'
+        ? 'Trạng thái đợt đã đổi (đã bắt đầu hoặc đã kết thúc). Tải lại để xem; nội dung đang sửa được giữ nguyên.'
+        : res?.status === 409
+          ? 'Dữ liệu đã thay đổi. Tải lại trước khi lưu.'
+          : res?.status === 401
+            ? 'Phiên hết hạn. Đăng nhập lại ở tab khác rồi lưu; nội dung đang sửa được giữ nguyên.'
+            : fields && Object.keys(fields).length
+              ? 'Chưa lưu được. Xem các ô báo lỗi.'
+              : fallback,
     );
   }
+
+  canLeave() {
+    return !this.dirty() || typeof window === 'undefined' || window.confirm(LEAVE_QUESTION);
+  }
+
   @HostListener('window:beforeunload', ['$event']) beforeUnload(e: BeforeUnloadEvent) {
-    if (this.dirty) {
+    if (this.dirty()) {
       e.preventDefault();
       e.returnValue = '';
     }

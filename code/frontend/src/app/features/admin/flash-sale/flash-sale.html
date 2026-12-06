@@ -1,77 +1,231 @@
-<p class="eyebrow">Ưu đãi có thời hạn</p>
-<h1>Flash Sale</h1>
-<p>
-  Giá gốc lấy từ giá tham khảo hiện tại. Chỉ áp dụng cho sách công khai và còn hàng; giá sale phải
-  thấp hơn giá gốc.
-</p>
-<p>Thời gian nhập theo Việt Nam (UTC+7). Không có số lượng đã bán.</p>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Ưu đãi có thời hạn</p>
+    <h1>Flash Sale</h1>
+    <p class="muted">
+      Mỗi đợt có giờ bắt đầu và kết thúc theo giờ Việt Nam (UTC+7); các đợt không chồng thời gian.
+      Giá sale phải thấp hơn giá gốc; chỉ áp cho sách công khai và còn hàng.
+    </p>
+  </div>
+  <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">Tải lại</button>
+</div>
+
 @if (error()) {
   <p class="error" role="alert">{{ error() }}</p>
 }
 @if (notice()) {
-  <p role="status">{{ notice() }}</p>
+  <p class="notice" role="status">{{ notice() }}</p>
 }
-<button class="secondary" (click)="load()" [disabled]="busy()">Tải lại dữ liệu</button>
-@if (campaign()) {
-  <form class="admin-card" (ngSubmit)="save()" (change)="dirty = true">
-    <fieldset [disabled]="busy()">
-      <label class="enabled"
-        ><input type="checkbox" name="enabled" [(ngModel)]="enabled" />Bật đợt Flash Sale</label
-      >
-      <div class="dates">
-        <label class="admin-field"
-          ><span class="field-label">Bắt đầu (giờ Việt Nam)</span><input
-            type="datetime-local"
-            name="start"
-            [(ngModel)]="startsAt" /></label
-        ><label class="admin-field"
-          ><span class="field-label">Kết thúc (giờ Việt Nam)</span><input type="datetime-local" name="end" [(ngModel)]="endsAt"
-        /></label>
+
+@if (loaded()) {
+  <div class="strip-wrap">
+    <button type="button" class="secondary strip-nav prev" aria-label="Cuộn dải đợt sang trái"
+      (click)="strip.scrollBy({ left: -strip.clientWidth * 0.8, behavior: 'smooth' })">‹</button>
+    <div class="campaign-strip" role="list" #strip>
+      <div role="listitem">
+        <button type="button" class="campaign-card new" [attr.aria-pressed]="isNew()" (click)="select(null)">
+          + Tạo đợt mới
+        </button>
       </div>
-      <h2>Sách tham gia</h2>
-      @for (item of items; track $index) {
-        <div class="sale-item">
-          <label class="admin-field"
-            ><span class="field-label">Mã sách</span><input
-              [name]="'code' + $index"
-              [(ngModel)]="item.bookCode"
-              maxlength="32"
-              placeholder="MM-000001" /></label
-          ><label class="admin-field"
-            ><span class="field-label">Giá sale (VND)</span><input
-              type="number"
-              [name]="'price' + $index"
-              [(ngModel)]="item.salePriceVnd"
-              min="1"
-              max="999999999999"
-              step="1" /></label
-          ><button
-            type="button"
-            class="secondary"
-            (click)="remove($index)"
-            [disabled]="busy()"
-            [attr.aria-label]="'Bỏ cuốn ' + item.bookCode"
-          >
-            Bỏ
+      @for (c of cards(); track c.id) {
+        <div role="listitem">
+          <button type="button" class="campaign-card" [attr.aria-pressed]="selectedId() === c.id"
+            (click)="select(c.id)">
+            <strong class="card-name">{{ c.name }}</strong>
+            <span class="card-time">{{ range(c) }}</span>
+            <span [class]="'state ' + c.state.toLowerCase()">{{ stateLabel(c.state) }}</span>
+            <span class="card-meta">
+              {{ c.bookCount }} cuốn
+              @if (c.pricePerKgVnd !== null) {
+                · {{ money(c.pricePerKgVnd) }}/kg
+              }
+            </span>
           </button>
         </div>
       }
-      <div class="actions">
-        <button
-          type="button"
-          class="secondary"
-          (click)="add()"
-          [disabled]="busy() || items.length >= 50"
-        >
-          Thêm mã sách</button
-        ><button type="submit" [disabled]="busy()">
-          {{ busy() ? 'Đang lưu…' : 'Lưu Flash Sale' }}
-        </button>
+    </div>
+    <button type="button" class="secondary strip-nav next" aria-label="Cuộn dải đợt sang phải"
+      (click)="strip.scrollBy({ left: strip.clientWidth * 0.8, behavior: 'smooth' })">›</button>
+  </div>
+
+  <form class="admin-card campaign-form" (ngSubmit)="save()">
+    <fieldset [disabled]="busy() || readOnly()">
+      <div class="form-title">
+        <h2>{{ isNew() ? 'Đợt mới' : name() || 'Đợt Flash Sale' }}</h2>
+        @if (!isNew()) {
+          <span [class]="'state ' + state().toLowerCase()">{{ stateLabel(state()) }}</span>
+        }
+        @if (timeStatus()) {
+          <span class="time-status">{{ timeStatus() }}</span>
+        }
       </div>
-      <small
-        >Phiên bản {{ campaign()!.version }} · Một đợt sale tại một thời điểm. Muốn tắt sale: bỏ
-        chọn Bật rồi lưu.</small
-      >
+
+      <div class="fields">
+        <label class="admin-field field-name" [class.has-error]="fieldError('name')">
+          <span class="field-label">Tên đợt</span>
+          <input name="name" maxlength="100" [placeholder]="nameSuggestion()" [ngModel]="name()"
+            (ngModelChange)="setName($event)" />
+          @if (fieldError('name')) {
+            <small class="helper-text">{{ fieldError('name') }}</small>
+          }
+        </label>
+        <label class="admin-field" [class.has-error]="fieldError('startsAt')">
+          <span class="field-label">Bắt đầu <small>(giờ Việt Nam)</small></span>
+          <input type="datetime-local" name="startsAt" [disabled]="running() || readOnly() || busy()"
+            [ngModel]="startsAt()" (ngModelChange)="setStart($event)" />
+          @if (fieldError('startsAt') || running()) {
+            <small class="helper-text">{{ fieldError('startsAt') || 'Đợt đang chạy, không đổi giờ bắt đầu.' }}</small>
+          }
+        </label>
+        <label class="admin-field" [class.has-error]="fieldError('endsAt')">
+          <span class="field-label">Kết thúc <small>(giờ Việt Nam)</small></span>
+          <input type="datetime-local" name="endsAt" [ngModel]="endsAt()" (ngModelChange)="setEnd($event)" />
+          @if (fieldError('endsAt')) {
+            <small class="helper-text">{{ fieldError('endsAt') }}</small>
+          }
+        </label>
+        <label class="admin-field" [class.has-error]="fieldError('pricePerKgVnd')">
+          <span class="field-label">Đơn giá/kg (đ) <small>(nếu có)</small></span>
+          <input type="text" inputmode="numeric" appVndInput name="pricePerKg" [ngModel]="pricePerKg()"
+            (ngModelChange)="setPerKg($event)" />
+          <small class="helper-text">{{ fieldError('pricePerKgVnd') || 'Đổi đơn giá sẽ tính lại các dòng chưa sửa tay.' }}</small>
+        </label>
+      </div>
+
+      <div class="books-head">
+        <h3>Sách tham gia</h3>
+        <span class="muted">{{ rows().length }}/200 cuốn</span>
+      </div>
+
+      @if (!readOnly()) {
+        <div class="add-books">
+          <div class="search">
+            <label class="admin-field">
+              <span class="field-label">Tìm sách theo tên hoặc mã</span>
+              <input type="search" name="q" autocomplete="off" [ngModel]="query()" (ngModelChange)="setQuery($event)"
+                (keydown.enter)="$event.preventDefault()" />
+            </label>
+            @if (suggestions().length) {
+              <ul class="suggestions">
+                @for (s of suggestions(); track s.id) {
+                  <li>
+                    <button type="button" class="suggestion" (click)="pick(s)">
+                      @if (s.coverUrl) {
+                        <img [src]="s.coverUrl" alt="" width="32" height="42" loading="lazy" />
+                      } @else {
+                        <span class="cover-blank"></span>
+                      }
+                      <span class="suggestion-text">
+                        <strong>{{ s.title }}</strong>
+                        <small>
+                          {{ s.bookCode }} · {{ s.weightG ?? '—' }} g ·
+                          {{ s.priceMinVnd === s.priceMaxVnd ? money(s.priceMinVnd) : money(s.priceMinVnd) + '–' + money(s.priceMaxVnd) }}
+                          @if (s.publication !== 'PUBLISHED') {
+                            <span class="tag">Ẩn</span>
+                          }
+                          @if (s.stock === 0) {
+                            <span class="tag danger">Hết hàng</span>
+                          }
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          <div class="paste">
+            <label class="admin-field">
+              <span class="field-label">Dán danh sách mã</span>
+              <textarea name="codes" rows="3" placeholder="MM-000001&#10;MM-000002" [ngModel]="codes()"
+                (ngModelChange)="codes.set($event)"></textarea>
+            </label>
+            <button type="button" class="secondary" (click)="addPasted()">Thêm</button>
+          </div>
+        </div>
+        @if (addReport()) {
+          <p class="add-report" role="status">{{ addReport() }}</p>
+        }
+      }
+      @if (fieldError('items')) {
+        <p class="error">{{ fieldError('items') }}</p>
+      }
+
+      @if (rows().length) {
+        <div class="table-wrap">
+          <table class="book-rows">
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Ảnh bìa</span></th>
+                <th scope="col">Tên sách</th>
+                <th scope="col">Mã</th>
+                <th scope="col" class="num">Trọng lượng</th>
+                <th scope="col" class="num">Giá gốc</th>
+                <th scope="col">Giá sale</th>
+                <th scope="col" class="num">Giảm</th>
+                <th scope="col"><span class="sr-only">Bỏ</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.book.bookCode; let i = $index) {
+                <tr [class.has-error]="rowErrors()[i].length">
+                  <td>
+                    @if (row.book.coverUrl) {
+                      <img [src]="row.book.coverUrl" alt="" width="36" height="48" loading="lazy" />
+                    } @else {
+                      <span class="cover-blank"></span>
+                    }
+                  </td>
+                  <td class="title">
+                    <a [href]="'/admin/sach/' + row.book.bookCopyId" target="_blank" rel="noopener">{{ row.book.title }}</a>
+                  </td>
+                  <td class="code">{{ row.book.bookCode }}</td>
+                  <td class="num">{{ row.book.weightG === null ? '—' : row.book.weightG + ' g' }}</td>
+                  <td class="num">{{ priceRange(row) }}</td>
+                  <td class="sale">
+                    <input type="text" inputmode="numeric" appVndInput [name]="'price' + i" [attr.name]="'price' + i"
+                      [attr.aria-label]="'Giá sale ' + row.book.bookCode" [ngModel]="row.salePriceVnd"
+                      (ngModelChange)="setPrice(i, $event)" />
+                    @if (row.priceOverridden && pricePerKg() !== null) {
+                      <span class="row-flag">Sửa tay</span>
+                      @if (!readOnly()) {
+                        <button type="button" class="secondary link-btn" (click)="recalculate(i)">Tính lại</button>
+                      }
+                    }
+                    @for (message of rowErrors()[i]; track message) {
+                      <small class="row-error">{{ message }}</small>
+                    }
+                  </td>
+                  <td class="num discount">{{ discount(row) }}</td>
+                  <td>
+                    @if (!readOnly()) {
+                      <button type="button" class="secondary" (click)="removeRow(i)"
+                        [attr.aria-label]="'Bỏ cuốn ' + row.book.bookCode">Bỏ</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted empty">Chưa có sách trong đợt.</p>
+      }
     </fieldset>
+
+    <div class="form-actions">
+      @if (!readOnly()) {
+        <button type="submit" [disabled]="busy()">{{ busy() ? 'Đang xử lý…' : 'Lưu đợt' }}</button>
+      }
+      @if (running()) {
+        <button type="button" class="danger" (click)="end()" [disabled]="busy()">Kết thúc ngay</button>
+      }
+      @if (!isNew() && state() === 'UPCOMING') {
+        <button type="button" class="danger" (click)="remove()" [disabled]="busy()">Xóa đợt</button>
+      }
+      @if (!isNew()) {
+        <button type="button" class="secondary" (click)="copy()" [disabled]="busy()">Sao chép thành đợt mới</button>
+      }
+    </div>
   </form>
 }
