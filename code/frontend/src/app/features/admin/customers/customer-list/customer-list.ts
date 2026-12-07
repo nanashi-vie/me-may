@@ -18,6 +18,7 @@ import { CustomerDetail, CustomerFilter, CustomerSummary, Page } from '../custom
 import { TrashIcon } from '../../../../shared/trash-icon/trash-icon';
 import { TrashDialog } from '../../trash/trash-dialog/trash-dialog';
 import { CustomerForm } from '../customer-form/customer-form';
+import { Toast } from '../../../../shared/toast/toast';
 
 @Component({
   selector: 'app-customer-list',
@@ -41,7 +42,7 @@ export class CustomerList {
   readonly page = signal<Page<CustomerSummary> | null>(null);
   readonly loading = signal(true);
   readonly error = signal('');
-  readonly toast = signal('');
+  private readonly toast = inject(Toast);
   readonly filter = signal<CustomerFilter>({ q: '', status: 'ACTIVE', page: 0, size: 20 });
   constructor() {
     combineLatest([
@@ -68,7 +69,6 @@ export class CustomerList {
           };
           this.filter.set(filter);
           if (!this.auth.user()) {
-            this.toast.set('');
             return of(null);
           }
           return this.api.list(filter).pipe(
@@ -114,7 +114,7 @@ export class CustomerList {
     this.editor()?.open();
   }
   onSaved(_customer: CustomerDetail) {
-    this.toast.set(this.creating ? 'Đã thêm khách hàng thành công' : 'Đã cập nhật khách hàng');
+    this.toast.show(this.creating ? 'Đã thêm khách hàng thành công' : 'Đã cập nhật khách hàng');
     if (this.creating) this.navigate({ q: '', status: 'ACTIVE', page: 0 });
     this.creating = false;
     this.refresh();
@@ -123,7 +123,7 @@ export class CustomerList {
     this.trash().open({ id, version, code: customerCode, name: fullName });
   }
   onTrashed(code: string) {
-    this.toast.set('Đã chuyển ' + code + ' vào Thùng rác.');
+    this.toast.show('Đã chuyển ' + code + ' vào Thùng rác.');
     this.refresh();
   }
   canLeave() {

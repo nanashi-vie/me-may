@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import { AuthService } from '../../../core/auth/auth.service';
 import { formatAdminPriceRange } from '../books/book-copy';
+import { Toast } from '../../../shared/toast/toast';
 
 export interface PinnedBookItem {
   id: string;
@@ -45,7 +46,7 @@ export class HomeFeaturedEditor implements OnInit {
   readonly config = signal<HomeFeaturedConfig | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
 
   priceLabel(book: PinnedBookItem): string {
     return formatAdminPriceRange(book.priceMinVnd, book.priceMaxVnd);
@@ -78,7 +79,6 @@ export class HomeFeaturedEditor implements OnInit {
     )
       return;
     this.error.set('');
-    this.notice.set('');
     this.busy.set(true);
     this.http.get<HomeFeaturedConfig>('/home-featured').subscribe({
       next: (c) => {
@@ -131,7 +131,6 @@ export class HomeFeaturedEditor implements OnInit {
     if (shelf.items.some((i) => i.bookCode === book.bookCode)) return;
     shelf.items = [...shelf.items, { ...book }];
     this.dirty = true;
-    this.notice.set('');
   }
 
   moveUp(shelf: HomeFeaturedShelf, index: number) {
@@ -142,7 +141,6 @@ export class HomeFeaturedEditor implements OnInit {
     next[index] = tmp;
     shelf.items = next;
     this.dirty = true;
-    this.notice.set('');
   }
 
   moveDown(shelf: HomeFeaturedShelf, index: number) {
@@ -153,19 +151,16 @@ export class HomeFeaturedEditor implements OnInit {
     next[index] = tmp;
     shelf.items = next;
     this.dirty = true;
-    this.notice.set('');
   }
 
   removeBook(shelf: HomeFeaturedShelf, index: number) {
     shelf.items = shelf.items.filter((_, i) => i !== index);
     this.dirty = true;
-    this.notice.set('');
   }
 
   save() {
     if (this.busy() || !this.config() || this.auth.user()?.role !== 'OWNER') return;
     this.error.set('');
-    this.notice.set('');
     this.busy.set(true);
     this.http
       .mutate<HomeFeaturedConfig>('PUT', '/home-featured', {
@@ -180,7 +175,7 @@ export class HomeFeaturedEditor implements OnInit {
           this.accept(c);
           this.busy.set(false);
           this.openDropdown.set(null);
-          this.notice.set('Đã lưu cấu hình hiển thị sách nổi bật trên trang chủ.');
+          this.toast.show('Đã lưu cấu hình hiển thị sách nổi bật trên trang chủ.');
         },
         error: (e: HttpErrorResponse) => {
           this.busy.set(false);

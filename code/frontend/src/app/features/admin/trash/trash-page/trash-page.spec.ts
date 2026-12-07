@@ -5,6 +5,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { TrashApi, TrashItem, TrashKind } from '../trash-api';
 import { TrashPage } from './trash-page';
+import { Toast } from '../../../../shared/toast/toast';
 
 const item = (id: string, code: string, expiresAt = '2099-01-01T00:00:00Z'): TrashItem =>
   ({ id, code, name: 'Tên ' + id, version: 2, deletedAt: '2098-12-25T00:00:00Z', expiresAt });
@@ -65,7 +66,7 @@ describe('TrashPage', () => {
     t.click(t.button('Khôi phục', rows[0]));
     expect(t.api.change).toHaveBeenCalledExactlyOnceWith('books', '7', 2, false);
     expect(t.api.list).toHaveBeenCalledTimes(2);
-    expect(t.root.querySelector('[role="status"]')?.textContent).toContain('Đã khôi phục MM-000007');
+    expect(TestBed.inject(Toast).message()).toContain('Đã khôi phục MM-000007');
   });
   it('purges only the selected records of the open tab after confirmation', () => {
     const t = setup('khach-hang');

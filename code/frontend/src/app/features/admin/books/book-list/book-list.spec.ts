@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { BookList } from './book-list';
 import { BookApi } from '../book-api';
 import { BookImportApi } from '../book-import-api';
+import { Toast } from '../../../../shared/toast/toast';
 describe('BookList', () => {
   it('jumps directly using applied admin filters and locks pagination during loading/mutation', () => {
     const { f, root, open, textClick, navigate } = setupFilters(new Map([['q', 'cat'], ['publication', 'ARCHIVED']]));
@@ -247,7 +248,7 @@ describe('BookList', () => {
       expect(t.rowButton('7')).toBeNull();
       expect(t.f.componentInstance.result()!.items[0]).toMatchObject({version:3,totalStock:0,availability:'SOLD'});
       expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 9');
-      expect(t.root.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hết hàng MM-000007');
+      expect(TestBed.inject(Toast).message()).toContain('Đã đánh dấu hết hàng MM-000007');
     });
     it('renders the cancel button before opening so the browser can autofocus it', () => {
       const t = setup();
@@ -291,7 +292,7 @@ describe('BookList', () => {
       expect(t.bulk()).toBeNull();
       expect(t.root.querySelectorAll('.sold-out-badge').length).toBe(3);
       expect(t.root.querySelector('.book-total')?.textContent?.trim()).toBe('3 mã sách · Tổng tồn kho: 6');
-      expect(t.root.querySelector('[role="status"]')?.textContent).toContain('2 cuốn');
+      expect(TestBed.inject(Toast).message()).toContain('2 cuốn');
     });
     it('keeps the dialog open with a clear version conflict and reloads the list', () => {
       const t = setup();

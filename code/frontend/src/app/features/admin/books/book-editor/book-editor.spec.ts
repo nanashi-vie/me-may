@@ -11,6 +11,7 @@ import { BookDetail } from '../book.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { testBook } from '../book-test-fixture';
 import { UploadItem } from '../book-upload-queue';
+import { Toast } from '../../../../shared/toast/toast';
 const saved = {
   ...testBook(),
   publication: 'PUBLISHED',
@@ -352,7 +353,7 @@ describe('BookEditor safe final saves', () => {
     vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
     await e.save();
     expect(create.mock.calls[0][0]).toMatchObject({publication:'ARCHIVED',uploadSessionId:'empty-session',media:[],confirmedActualCopy:false,write:{title:'Unfinished',weightG:null}});
-    expect(e.notice()).not.toContain('Đã xuất bản');
+    expect(TestBed.inject(Toast).message() ?? '').not.toContain('Đã xuất bản');
   });
   it('checks consumed session before retry and opens the confirmed record without another create',async()=>{
     create.mockReturnValue(throwError(()=>new HttpErrorResponse({status:0})));
@@ -360,7 +361,7 @@ describe('BookEditor safe final saves', () => {
     vi.spyOn(TestBed.inject(BookApi),'session').mockReturnValue(of({id:'session',state:'CONSUMED',bookId:saved.id,media:[],expiresAt:''}));
     vi.spyOn(TestBed.inject(BookApi),'get').mockReturnValue(of(saved));
     vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
-    await e.retryCreate();expect(create).toHaveBeenCalledTimes(1);expect(e.book()?.id).toBe(saved.id);expect(e.notice()).toContain('Đã xuất bản');
+    await e.retryCreate();expect(create).toHaveBeenCalledTimes(1);expect(e.book()?.id).toBe(saved.id);expect(TestBed.inject(Toast).message()).toContain('Đã xuất bản');
   });
   it('keeps dirty media metadata inside the aggregate update when publication fails',async()=>{
     const e=editor();e.accept({...saved,publication:'ARCHIVED',media:[{id:'front',role:'FRONT',alt:'Old',sourceRef:null,contentPath:'/a'},{id:'back',role:'BACK',alt:null,sourceRef:null,contentPath:'/b'}]});

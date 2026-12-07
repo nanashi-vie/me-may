@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { expect, it, vi } from 'vitest';
 import { AttendanceApi } from './attendance-api';
 import { Employees } from './employees';
+import { Toast } from '../../../shared/toast/toast';
 
 it('opens the create form only on request and exposes employee actions on hover', async () => {
   const employee = { id: 7, code: 'EMP-007', fullName: 'Nguyễn An', phone: null, startedOn: null, active: true, version: 0 };
@@ -79,7 +80,7 @@ it('deletes an employee from the menu after confirmation and reports an open shi
 
   await clickDelete();
   expect(remove).toHaveBeenLastCalledWith(7);
-  expect(root.querySelector('[role="status"]')?.textContent).toContain('Đã xóa hồ sơ Nguyễn An.');
+  expect(TestBed.inject(Toast).message()).toContain('Đã xóa hồ sơ Nguyễn An.');
   expect([...root.querySelectorAll('.employee-trigger strong')].map((el) => el.textContent)).toEqual(['Trần Bình']);
   confirm.mockRestore();
 });

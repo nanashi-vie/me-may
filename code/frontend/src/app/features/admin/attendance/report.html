@@ -2,7 +2,6 @@
   <h1>Bảng công</h1>
   <p class="muted">Giờ Việt Nam · Ca còn mở từ 20:30 được đánh dấu Cần kiểm tra. Xuất Excel để xem tổng giờ và chi tiết từng ca.</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-  @if (notice()) { <p class="success" role="status">{{ notice() }}</p> }
 
   <form class="panel controls" (ngSubmit)="load()">
     <label class="field"><span>Kỳ báo cáo</span>

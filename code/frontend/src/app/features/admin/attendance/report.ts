@@ -2,6 +2,7 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AttendanceApi, Employee, Report, ReportQuery } from './attendance-api';
 import { closingTime, displayDay, errorMessage, localInput, today } from './attendance-display';
+import { Toast } from '../../../shared/toast/toast';
 
 @Component({
   imports: [FormsModule],
@@ -14,7 +15,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
   readonly report = signal<Report | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   noteText = '';
   readonly day = displayDay;
   query: ReportQuery = { period: 'WEEK', date: today(), employeeId: null, filter: 'ALL' };
@@ -33,7 +34,6 @@ export class AttendanceReport implements OnInit, OnDestroy {
     if (this.busy() || this.noteDirty()) return;
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     const query = { ...this.query };
     try {
       const [report, employees] = await Promise.all([this.api.report(query), this.api.employees()]);
@@ -83,13 +83,12 @@ export class AttendanceReport implements OnInit, OnDestroy {
     if (!this.applied || !this.noteDirty() || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     const text = this.noteText.trim();
     try {
       await this.api.saveNote(this.applied, text);
       this.noteText = text;
       this.report.update((report) => report && { ...report, periodNote: text });
-      this.notice.set('Đã lưu ghi chú chung.');
+      this.toast.show('Đã lưu ghi chú chung.');
     } catch (error) { this.error.set(errorMessage(error)); }
     finally { this.busy.set(false); }
   }

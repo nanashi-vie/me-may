@@ -12,6 +12,7 @@ import {
   CampaignState, defaultCampaignId, discountPercent, parseBookCodes, repriceRows, Row, rowError, sortCampaigns,
   suggestedPrice,
 } from './flash-sale-model';
+import { Toast } from '../../../shared/toast/toast';
 
 const MAX_BOOKS = 200;
 const LEAVE_QUESTION = 'Bỏ thay đổi chưa lưu?';
@@ -58,7 +59,7 @@ export class FlashSaleEditor {
   readonly loaded = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   readonly fieldErrors = signal<Record<string, string[]>>({});
   readonly dirty = signal(false);
 
@@ -166,7 +167,6 @@ export class FlashSaleEditor {
   }
 
   private async open(id: number | null) {
-    this.notice.set('');
     this.error.set('');
     this.setUrl(id);
     if (id === null) {
@@ -219,7 +219,6 @@ export class FlashSaleEditor {
 
   private touch() {
     this.dirty.set(true);
-    this.notice.set('');
   }
 
   setName(value: string) {
@@ -350,7 +349,6 @@ export class FlashSaleEditor {
   async save() {
     if (this.busy() || this.readOnly()) return;
     this.error.set('');
-    this.notice.set('');
     const errors = this.validate();
     this.fieldErrors.set(errors);
     const rowsBad = this.rowErrors().some(e => e.length);
@@ -374,7 +372,7 @@ export class FlashSaleEditor {
       const saved = current ? await this.api.update(current.summary.id, write) : await this.api.create(write);
       this.accept(saved);
       this.setUrl(saved.summary.id);
-      this.notice.set('Đã lưu đợt.');
+      this.toast.show('Đã lưu đợt.');
     } catch (e) {
       this.fail(e, 'Chưa lưu được. Kiểm tra dữ liệu và thử lại.');
     } finally {
@@ -390,7 +388,7 @@ export class FlashSaleEditor {
     this.busy.set(true);
     try {
       this.accept(await this.api.end(current.summary.id, current.summary.version));
-      this.notice.set('Đã kết thúc đợt.');
+      this.toast.show('Đã kết thúc đợt.');
     } catch (e) {
       this.fail(e, 'Chưa kết thúc được đợt. Thử lại.');
     } finally {
@@ -410,7 +408,7 @@ export class FlashSaleEditor {
       this.dirty.set(false);
       this.busy.set(false);
       await this.open(defaultCampaignId(list));
-      this.notice.set('Đã xóa đợt.');
+      this.toast.show('Đã xóa đợt.');
     } catch (e) {
       this.fail(e, 'Chưa xóa được đợt. Thử lại.');
     } finally {
@@ -428,7 +426,7 @@ export class FlashSaleEditor {
       rows: source.items.map(i => ({ ...i, book: { ...i.book } })),
     });
     this.dirty.set(true);
-    this.notice.set('Đã sao chép thành đợt mới. Chọn thời gian rồi lưu.');
+    this.toast.show('Đã sao chép thành đợt mới. Chọn thời gian rồi lưu.');
   }
 
   private fail(e: unknown, fallback: string) {

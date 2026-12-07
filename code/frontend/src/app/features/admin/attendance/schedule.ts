@@ -2,6 +2,7 @@ import { Component, computed, HostListener, inject, OnInit, signal } from '@angu
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AttendanceApi, Employee, Week } from './attendance-api';
 import { addDays, displayDay, errorMessage, monday, today, weekdays } from './attendance-display';
+import { Toast } from '../../../shared/toast/toast';
 
 @Component({
   imports: [RouterLink],
@@ -17,7 +18,7 @@ export class Schedule implements OnInit {
   readonly employees = signal(new Map<number, Employee>());
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   readonly weekdays = weekdays;
   readonly day = displayDay;
   readonly date = addDays;
@@ -48,7 +49,6 @@ export class Schedule implements OnInit {
   async load(monday: string) {
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     try {
       const [week, employees] = await Promise.all([this.api.week(monday), this.api.employees()]);
       this.employees.set(new Map(employees.map((employee) => [employee.id, employee])));
@@ -61,7 +61,6 @@ export class Schedule implements OnInit {
   toggle(employeeId: number, day: number, checked: boolean) {
     const week = this.week();
     if (!week || !this.canEdit() || this.busy()) return;
-    this.notice.set('');
     this.week.set({ ...week, rows: week.rows.map((row) => row.employeeId !== employeeId ? row : {
       ...row, days: row.days.map((value, i) => i === day ? checked : value),
     }) });
@@ -78,14 +77,13 @@ export class Schedule implements OnInit {
 
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     try {
       const previous = await this.api.week(addDays(week.monday, -7));
       const source = new Map(previous.rows.map((row) => [row.employeeId, row.days]));
       this.week.set({ ...week, rows: week.rows.map((row) => this.employeeId !== null && row.employeeId !== this.employeeId ? row : ({
         employeeId: row.employeeId, days: source.get(row.employeeId) ?? row.days.map(() => false),
       })) });
-      this.notice.set('Đã sao chép lịch vào bảng. Bấm Lưu lịch để ghi thay đổi.');
+      this.toast.show('Đã sao chép lịch vào bảng. Bấm Lưu lịch để ghi thay đổi.');
     } catch (error) { this.error.set(errorMessage(error)); }
     finally { this.busy.set(false); }
   }
@@ -99,12 +97,11 @@ export class Schedule implements OnInit {
     if (!week || !this.canEdit() || !this.dirty() || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     try {
       const saved = await this.api.saveWeek(week);
       this.saved.set(saved);
       this.week.set(saved);
-      this.notice.set('Đã lưu lịch làm việc.');
+      this.toast.show('Đã lưu lịch làm việc.');
     } catch (error) { this.error.set(errorMessage(error)); }
     finally { this.busy.set(false); }
   }

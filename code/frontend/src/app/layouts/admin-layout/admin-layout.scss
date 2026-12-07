@@ -368,7 +368,15 @@
   flex: 1 1 auto;
 }
 
+app-toast-host {
+  --toast-left: 240px;
+}
+
 @media (max-width: 768px) {
+  app-toast-host {
+    --toast-left: 0;
+  }
+
   .admin-shell {
     grid-template-columns: 1fr;
   }

@@ -5,6 +5,7 @@ import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { HomeFeaturedEditor, HomeFeaturedConfig } from './home-featured';
 import { AuthService } from '../../../core/auth/auth.service';
+import { Toast } from '../../../shared/toast/toast';
 
 describe('HomeFeaturedEditor', () => {
   const sampleConfig: HomeFeaturedConfig = {
@@ -121,7 +122,7 @@ describe('HomeFeaturedEditor', () => {
     fixture.detectChanges();
 
     expect(component.dirty).toBe(false);
-    expect(component.notice()).toContain('Đã lưu');
+    expect(TestBed.inject(Toast).message()).toContain('Đã lưu');
     http.verify();
   });
 

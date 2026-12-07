@@ -14,7 +14,6 @@
   } @else { <h1>Lịch làm việc</h1> }
   <p class="muted">Đánh dấu ngày dự kiến làm việc của từng nhân viên theo tuần.</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-  @if (notice()) { <p class="success" role="status">{{ notice() }}</p> }
   @if (week(); as currentWeek) {
     <div class="panel">
       <h2>{{ day(currentWeek.monday) }} – {{ day(date(currentWeek.monday, 6)) }}</h2>
