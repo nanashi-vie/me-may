@@ -63,12 +63,8 @@ class AttendanceService {
 
     /** Checks the token and returns the grant slid to 5 minutes from now; every call with a live token extends it. */
     public Grant slide(Grant grant, UUID token) {
-        if (grant == null || !grant.token().equals(token)) throw new AdminApiException(403, "punch_expired");
-        activeEmployee(grant.employeeId());
         var now = time.now();
-        if (!now.isBefore(grant.expiresAt()) || pinRevision(grant.employeeId()) != grant.pinRevision()) {
-            throw new AdminApiException(403, "punch_expired");
-        }
+        requireLive(grant, token, now);
         return new Grant(grant.token(), grant.employeeId(), grant.pinRevision(), grant.lastId(), grant.lastVersion(),
                 grant.action(), now.plusMinutes(GRANT_MINUTES));
     }
@@ -80,14 +76,8 @@ class AttendanceService {
 
     @Transactional
     public Result punch(Grant grant, Punch input) {
-        if (grant == null || !grant.token().equals(input.token())) {
-            throw new AdminApiException(403, "punch_expired");
-        }
-        activeEmployee(grant.employeeId());
         var now = time.now();
-        if (!now.isBefore(grant.expiresAt()) || pinRevision(grant.employeeId()) != grant.pinRevision()) {
-            throw new AdminApiException(403, "punch_expired");
-        }
+        requireLive(grant, input.token(), now);
         if (grant.action() != input.action()) throw new AdminApiException(409, "shift_changed");
 
         var receipt = jdbc.query("""
@@ -126,6 +116,15 @@ class AttendanceService {
                     version=version+1, updated_at=current_timestamp where id=?
                 """, now, now, grant.token(), last.id());
         return new Result(input.action(), now, AttendanceSession.Status.COMPLETED);
+    }
+
+    /** The one gate for a punch grant: right token, active employee, not expired, PIN unchanged since verify. */
+    private void requireLive(Grant grant, UUID token, OffsetDateTime now) {
+        if (grant == null || !grant.token().equals(token)) throw new AdminApiException(403, "punch_expired");
+        activeEmployee(grant.employeeId());
+        if (!now.isBefore(grant.expiresAt()) || pinRevision(grant.employeeId()) != grant.pinRevision()) {
+            throw new AdminApiException(403, "punch_expired");
+        }
     }
 
     private EmployeeService.Employee activeEmployee(long employeeId) {

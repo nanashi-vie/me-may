@@ -177,6 +177,45 @@ class PunchSessionIntegrationTest {
         assertThat(JsonPath.<Integer>read(timesheet(tokenB, "2026-11-09").body(), "$.employeeId")).isEqualTo(b);
     }
 
+    @Test void keptGrantCannotRecordANewPunchAfterASuccessfulOne() throws Exception {
+        int id = employee("Nguyễn An", "012345");
+        String token = token(id, "012345");
+        assertThat(punch(token, true).statusCode()).isEqualTo(200);
+        var end = post("/punch", """
+                {"token":"%s","action":"END","acknowledgedOutsideSchedule":true}
+                """.formatted(token));
+        assertThat(end.statusCode()).isEqualTo(409);
+        assertThat(end.body()).contains("shift_changed");
+        assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=? and ended_at is not null",
+                Integer.class, id)).isZero();
+    }
+
+    @Test void employeeCardHidesOwnerOnlyEditDetails() throws Exception {
+        int id = employee("Nguyễn An", "012345");
+        assertThat(send("PUT", API + "/owner-pin", "application/json", """
+                {"password":"test-password-123","pin":"999999"}
+                """, csrf()).statusCode()).isEqualTo(204);
+        assertThat(post("/owner-pin/unlock", """
+                {"pin":"999999"}
+                """).statusCode()).isEqualTo(204);
+        var started = java.time.OffsetDateTime.parse("2026-11-09T06:00:00+07:00");
+        long shift = jdbc.queryForObject("""
+                insert into attendance_session(employee_id, started_at, ended_at, original_started_at, original_ended_at,
+                    is_out_of_schedule, start_request) values (?, ?, ?, ?, ?, true, ?) returning id
+                """, Long.class, id, started, started.plusHours(1), started, started.plusHours(1), java.util.UUID.randomUUID());
+        var edit = send("PUT", API + "/shifts/" + shift, "application/json", """
+                {"startedAt":"2026-11-09T06:00:00+07:00","endedAt":"2026-11-09T07:30:00+07:00","reason":"quen bam gio","version":0}
+                """, csrf());
+        assertThat(edit.statusCode()).as(edit.body()).isEqualTo(200);
+
+        String card = timesheet(token(id, "012345"), "2026-11-09").body();
+        assertThat(JsonPath.<Boolean>read(card, "$.days[0].shifts[0].edited")).isTrue();
+        assertThat(JsonPath.<Object>read(card, "$.days[0].shifts[0].lastEdit")).isNull();
+        assertThat(JsonPath.<Object>read(card, "$.days[0].shifts[0].outOfSchedule")).isNull();
+        assertThat(JsonPath.<Object>read(card, "$.days[0].shifts[0].version")).isNull();
+        assertThat(card).doesNotContain("quen bam gio");
+    }
+
     @Test void exitDropsTheGrantAndAcceptsFormCsrf() throws Exception {
         int id = employee("Nguyễn An", "012345");
         String token = token(id, "012345");
