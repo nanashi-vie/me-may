@@ -78,6 +78,27 @@ class MonthNoteIntegrationTest {
     }
 
     @Test
+    void emptyMonthRejectsOverlongTextWith400() throws Exception {
+        var http = new AdminHttpClient(port);
+        http.login("owner@test.local");
+        var response = http.send("PUT", URL, body("x".repeat(2001), 0), true);
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("text");
+    }
+
+    @Test
+    void lengthsAreCountedInCodePoints() throws Exception {
+        String legacy = "\uD83D\uDE00".repeat(100) + "z".repeat(2000);
+        jdbc.update("insert into attendance_month_note(month, note_text) values ('2026-12-01', ?)", legacy);
+        var http = new AdminHttpClient(port);
+        http.login("owner@test.local");
+        assertThat(http.send("PUT", URL, body(legacy, 1), true).statusCode()).isEqualTo(200);
+        jdbc.update("delete from attendance_month_note");
+        assertThat(http.send("PUT", URL, body("\uD83D\uDE00".repeat(2001), 0), true).statusCode()).isEqualTo(400);
+        assertThat(http.send("PUT", URL, body("\uD83D\uDE00".repeat(2000), 0), true).statusCode()).isEqualTo(200);
+    }
+
+    @Test
     void staffIsForbidden() throws Exception {
         var http = new AdminHttpClient(port);
         http.login("staff@test.local");

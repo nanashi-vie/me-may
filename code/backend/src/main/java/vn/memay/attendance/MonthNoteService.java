@@ -28,12 +28,15 @@ class MonthNoteService {
     public Note save(YearMonth month, Save input, String actorEmail) {
         var day = java.sql.Date.valueOf(month.atDay(1));
         String text = input.text().strip();
-        if (text.length() > 2000) {
+        int chars = text.codePointCount(0, text.length());
+        if (chars > 2000) {
             // Migrated legacy notes may exceed 2000; keep them editable as long as they do not grow.
-            Integer stored = jdbc.query("select length(note_text) from attendance_month_note where month=? and version=? for update",
-                    rs -> rs.next() ? rs.getInt(1) : null, day, input.version());
+            // Code points on both sides (Postgres length() counts code points, not UTF-16 units).
+            Integer stored = input.version() == 0 ? Integer.valueOf(0)
+                    : jdbc.query("select length(note_text) from attendance_month_note where month=? and version=? for update",
+                            rs -> rs.next() ? rs.getInt(1) : null, day, input.version());
             if (stored == null) throw new AdminApiException(409, "stale_note");
-            if (text.length() > stored) throw AdminApiException.field("text", "Tối đa 2000 ký tự");
+            if (chars > stored) throw AdminApiException.field("text", "Tối đa 2000 ký tự");
         }
         if (input.version() == 0) {
             if (text.isEmpty()) {
