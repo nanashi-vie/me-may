@@ -1,4 +1,4 @@
-import { HttpParams } from '@angular/common/http';
+import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AdminHttp } from '../../../core/auth/admin-http';
@@ -88,26 +88,26 @@ export interface WeekCard {
   week: { days: number; minutes: number; reviewCount: number };
   months: { month: string; days: number; minutes: number }[];
 }
-export interface Summary {
+export interface WeekSummaryRow {
   employeeId: number;
   code: string;
   name: string;
   registeredDays: number;
   workedDays: number;
+  minutes: number;
   reviewCount: number;
 }
-export interface Report {
-  serverTime: string;
-  from: string;
-  to: string;
-  summary: Summary[];
-  periodNote: string;
+/** One row per employee shown for the week: active ones, plus inactive or deleted ones with data. */
+export interface WeekSummary {
+  monday: string;
+  today: string;
+  rows: WeekSummaryRow[];
 }
-export interface ReportQuery {
-  period: 'WEEK' | 'MONTH';
-  date: string;
-  employeeId: number | null;
-  filter: 'ALL' | 'OPEN' | 'REVIEW' | 'OUTSIDE';
+export interface ShiftEdit {
+  startedAt: string;
+  endedAt: string | null;
+  reason: string;
+  version: number;
 }
 @Injectable({ providedIn: 'root' })
 export class AttendanceApi {
@@ -193,16 +193,38 @@ export class AttendanceApi {
     this.beacon('/punch/exit');
   }
 
-  report(query: ReportQuery) {
-    return this.get<Report>('/report', this.params(query));
+  /** Slides the owner unlock; 423 once it has lapsed. */
+  ownerCheck() {
+    return this.get<void>('/owner-pin/check');
   }
 
-  excel(query: ReportQuery) {
-    return firstValueFrom(this.http.download('/attendance/report.xlsx', this.params(query)));
+  weekSummary(monday: string) {
+    return this.get<WeekSummary>(`/timesheet/week/${monday}`);
   }
 
-  saveNote(query: ReportQuery, text: string) {
-    return this.mutate<void>('PUT', '/report/note', { period: query.period, date: query.date, text });
+  ownerCard(monday: string, employeeId: number) {
+    return this.get<WeekCard>(`/timesheet/week/${monday}/employees/${employeeId}`);
+  }
+
+  editShift(id: number, edit: ShiftEdit) {
+    return this.mutate<ShiftView>('PUT', `/shifts/${id}`, edit);
+  }
+
+  /** The error body of a blob request arrives as a Blob; it is parsed back so `errorCode` works. */
+  async excel(from: string, to: string) {
+    try {
+      return await firstValueFrom(this.http.download('/attendance/report.xlsx', new HttpParams().set('from', from).set('to', to)));
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) throw error;
+      let body: unknown = null;
+      try { body = JSON.parse(await error.error.text()); } catch { /* not JSON: keep the status only */ }
+      throw new HttpErrorResponse({ error: body, status: error.status, statusText: error.statusText, url: error.url ?? undefined });
+    }
+  }
+
+  /** Fetches the CSRF token now so a later unload beacon can send it without waiting. */
+  prepareBeacon() {
+    this.auth.csrf().subscribe({ error: () => undefined });
   }
 
   private beacon(path: string) {
@@ -212,17 +234,11 @@ export class AttendanceApi {
     });
   }
 
-  private get<T>(path: string, params?: HttpParams) {
-    return firstValueFrom(this.http.get<T>('/attendance' + path, params));
+  private get<T>(path: string) {
+    return firstValueFrom(this.http.get<T>('/attendance' + path));
   }
 
   private mutate<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: unknown) {
     return firstValueFrom(this.http.mutate<T>(method, '/attendance' + path, body));
-  }
-
-  private params(query: ReportQuery) {
-    let params = new HttpParams().set('period', query.period).set('date', query.date).set('filter', query.filter);
-    if (query.employeeId !== null) params = params.set('employeeId', query.employeeId);
-    return params;
   }
 }

@@ -1,0 +1,25 @@
+<dialog #dialog aria-labelledby="shift-edit-title" (cancel)="cancel($event)">
+  @if (shift(); as current) {
+    <form (ngSubmit)="save()">
+      <h2 id="shift-edit-title">Sửa ca</h2>
+      <p class="muted">Bắt đầu lúc {{ time(current.startedAt) }} · Giờ Việt Nam</p>
+      <div class="profile-fields">
+        <label class="field"><span>Giờ vào</span>
+          <input name="startedAt" type="datetime-local" step="1" required [(ngModel)]="startedAt" [disabled]="busy()">
+        </label>
+        <label class="field"><span>Giờ ra</span>
+          <input name="endedAt" type="datetime-local" step="1" [required]="!!current.endedAt" [(ngModel)]="endedAt" [disabled]="busy()">
+        </label>
+      </div>
+      @if (!current.endedAt) { <p class="muted">Ca đang mở: để trống giờ ra để giữ ca mở.</p> }
+      <label class="field"><span>Lý do</span>
+        <textarea name="reason" rows="3" maxlength="500" required [(ngModel)]="reason" [disabled]="busy()"></textarea>
+      </label>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <div class="controls">
+        <button type="button" (click)="close()" [disabled]="busy()">Hủy</button>
+        <button class="primary" [disabled]="busy()">Lưu</button>
+      </div>
+    </form>
+  }
+</dialog>

@@ -83,6 +83,13 @@ export function errorMessage(error: unknown) {
     case 'past_week': return 'Lịch tuần đã qua chỉ được xem.';
     case 'employee_list_changed': return 'Danh sách nhân viên đã thay đổi. Vui lòng tải lại lịch.';
     case 'version_conflict': return 'Dữ liệu đã thay đổi. Tải lại trước khi lưu.';
+    case 'shift_overlap': return 'Giờ ca bị chồng lên ca khác của nhân viên này.';
+    case 'stale_shift': return 'Ca vừa được sửa ở nơi khác. Tải lại tuần để xem bản mới.';
+    case 'cannot_reopen': return 'Không thể mở lại ca đã kết thúc.';
+    case 'invalid_shift_time': return 'Giờ ra phải sau giờ vào và không ở tương lai.';
+    case 'reason_required': return 'Nhập lý do sửa ca.';
+    case 'invalid_week': return 'Tuần không hợp lệ.';
+    case 'invalid_range': return 'Khoảng ngày không hợp lệ (tối đa 366 ngày).';
     case 'stale_note': return 'Ghi chú vừa được sửa ở nơi khác. Tải lại để xem bản mới nhất.';
     case 'validation_error': {
       const fields = (error as HttpErrorResponse).error.fieldErrors as Record<string, string[]> | undefined;
