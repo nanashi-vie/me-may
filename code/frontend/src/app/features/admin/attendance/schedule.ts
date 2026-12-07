@@ -1,18 +1,19 @@
 import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AttendanceApi, Employee, Week } from './attendance-api';
+import { AttendanceApi, Employee, MonthNote, Week } from './attendance-api';
 import { addDays, displayDay, errorMessage, monday, today, weekdays } from './attendance-display';
 import { Toast } from '../../../shared/toast/toast';
 
+export const NOTE_LIMIT = 2000;
+interface NoteBox { note: MonthNote; text: string; error: string; saving: boolean }
+const length = (text: string) => [...text].length;
+const noteChanged = (box: NoteBox) => box.text !== box.note.text;
+
 @Component({
-  imports: [RouterLink],
   templateUrl: './schedule.html',
   styleUrl: './attendance.scss',
 })
 export class Schedule implements OnInit {
   private readonly api = inject(AttendanceApi);
-  private readonly routeId = inject(ActivatedRoute, { optional: true })?.snapshot.paramMap.get('employeeId');
-  readonly employeeId = this.routeId ? Number(this.routeId) : null;
   private readonly saved = signal<Week | null>(null);
   readonly week = signal<Week | null>(null);
   readonly employees = signal(new Map<number, Employee>());
@@ -23,19 +24,20 @@ export class Schedule implements OnInit {
   readonly weekdays = weekdays;
   readonly day = displayDay;
   readonly date = addDays;
-  readonly visibleRows = computed(() => this.scope(this.week()?.rows ?? []));
-  readonly canEdit = computed(() => Boolean(this.week()?.editable && (this.employeeId === null || this.visibleRows().length)));
+  readonly notes = signal<NoteBox[]>([]);
+  readonly canEdit = computed(() => Boolean(this.week()?.editable));
   readonly dirty = computed(() => JSON.stringify(this.week()?.rows) !== JSON.stringify(this.saved()?.rows));
+  readonly notesDirty = computed(() => this.notes().some(noteChanged));
 
   ngOnInit() { void this.load(monday(today())); }
 
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent) {
-    if (this.dirty()) event.preventDefault();
+    if (this.dirty() || this.notesDirty()) event.preventDefault();
   }
 
   canLeave() {
-    return !this.dirty() || window.confirm('Lịch có thay đổi chưa lưu. Rời trang và bỏ thay đổi?');
+    return !(this.dirty() || this.notesDirty()) || window.confirm('Trang có thay đổi chưa lưu. Rời trang và bỏ thay đổi?');
   }
 
   async changeWeek(week: string) {
@@ -52,7 +54,11 @@ export class Schedule implements OnInit {
     this.error.set('');
     this.notice.set('');
     try {
-      const [week, employees] = await Promise.all([this.api.week(monday), this.api.employees()]);
+      const months = [...new Set([monday, addDays(monday, 6)].map((day) => day.slice(0, 7)))];
+      const [week, employees, notes] = await Promise.all([
+        this.api.week(monday), this.api.employees(), Promise.all(months.map((month) => this.api.monthNote(month))),
+      ]);
+      this.notes.set(notes.map((note) => ({ note, text: note.text, error: '', saving: false })));
       this.employees.set(new Map(employees.map((employee) => [employee.id, employee])));
       this.saved.set(week);
       this.week.set(week);
@@ -73,7 +79,7 @@ export class Schedule implements OnInit {
     const week = this.week();
     if (!week || !this.canEdit() || this.busy()) return;
     const hasSchedule = [week, this.saved()].some((value) =>
-      this.scope(value?.rows ?? []).some((row) => row.days.some(Boolean)));
+      (value?.rows ?? []).some((row) => row.days.some(Boolean)));
     if ((hasSchedule || this.dirty()) && !window.confirm(
       'Tuần đang mở đã có lịch hoặc có thay đổi chưa lưu. Thay các ô bằng lịch tuần trước?',
     )) return;
@@ -84,7 +90,7 @@ export class Schedule implements OnInit {
     try {
       const previous = await this.api.week(addDays(week.monday, -7));
       const source = new Map(previous.rows.map((row) => [row.employeeId, row.days]));
-      this.week.set({ ...week, rows: week.rows.map((row) => this.employeeId !== null && row.employeeId !== this.employeeId ? row : ({
+      this.week.set({ ...week, rows: week.rows.map((row) => ({
         employeeId: row.employeeId, days: source.get(row.employeeId) ?? row.days.map(() => false),
       })) });
       this.notice.set('Đã sao chép lịch vào bảng. Bấm Lưu lịch để ghi thay đổi.');
@@ -92,8 +98,31 @@ export class Schedule implements OnInit {
     finally { this.busy.set(false); }
   }
 
-  private scope(rows: Week['rows']) {
-    return this.employeeId === null ? rows : rows.filter((row) => row.employeeId === this.employeeId);
+  label(month: string) {
+    return `Ghi chú tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`;
+  }
+
+  noteOverLimit(box: NoteBox) { return length(box.note.text) > NOTE_LIMIT; }
+
+  noteChanged = noteChanged;
+
+  editNote(month: string, text: string) {
+    this.patchNote(month, { text, error: '' });
+  }
+
+  async saveNote(month: string) {
+    const box = this.notes().find((value) => value.note.month === month);
+    if (!box || !noteChanged(box) || box.saving) return;
+    this.patchNote(month, { saving: true, error: '' });
+    try {
+      const note = await this.api.saveMonthNote(month, box.text, box.note.version);
+      this.patchNote(month, { note, text: note.text, saving: false });
+      this.toast.show(`Đã lưu ${this.label(month).toLowerCase()}.`);
+    } catch (error) { this.patchNote(month, { saving: false, error: errorMessage(error) }); }
+  }
+
+  private patchNote(month: string, patch: Partial<NoteBox>) {
+    this.notes.update((boxes) => boxes.map((box) => box.note.month === month ? { ...box, ...patch } : box));
   }
 
   async save() {

@@ -83,6 +83,7 @@ export function errorMessage(error: unknown) {
     case 'past_week': return 'Lịch tuần đã qua chỉ được xem.';
     case 'employee_list_changed': return 'Danh sách nhân viên đã thay đổi. Vui lòng tải lại lịch.';
     case 'version_conflict': return 'Dữ liệu đã thay đổi. Tải lại trước khi lưu.';
+    case 'stale_note': return 'Ghi chú vừa được sửa ở nơi khác. Tải lại để xem bản mới nhất.';
     case 'validation_error': {
       const fields = (error as HttpErrorResponse).error.fieldErrors as Record<string, string[]> | undefined;
       return Object.values(fields ?? {}).flat()[0] ?? 'Vui lòng kiểm tra dữ liệu đã nhập.';

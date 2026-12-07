@@ -36,6 +36,11 @@ export interface Week {
   version: number;
   rows: ScheduleRow[];
 }
+export interface MonthNote {
+  month: string;
+  text: string;
+  version: number;
+}
 export type Status = 'READY' | 'WORKING' | 'NEEDS_REVIEW' | 'COMPLETED';
 export type PunchAction = 'START' | 'END';
 export interface Verified {
@@ -156,6 +161,14 @@ export class AttendanceApi {
 
   saveWeek(week: Week) {
     return this.mutate<Week>('PUT', `/weeks/${week.monday}`, { version: week.version, rows: week.rows });
+  }
+
+  monthNote(month: string) {
+    return this.get<MonthNote>(`/month-notes/${month}`);
+  }
+
+  saveMonthNote(month: string, text: string, version: number) {
+    return this.mutate<MonthNote>('PUT', `/month-notes/${month}`, { text, version });
   }
 
   verify(employeeId: number, pin: string) {

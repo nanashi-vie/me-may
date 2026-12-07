@@ -122,3 +122,6 @@ dialog::backdrop { background: rgb(30 20 20 / 45%); }
 @media (max-width: 800px) {
   .employee-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+.month-note { margin-top: 1rem; }
+.month-note label { display: block; margin-bottom: .35rem; font-weight: 600; }
