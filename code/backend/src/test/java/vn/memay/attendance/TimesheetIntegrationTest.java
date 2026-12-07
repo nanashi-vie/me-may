@@ -127,9 +127,11 @@ class TimesheetIntegrationTest {
         assertThat(owner.send("GET", BASE + "/timesheet/week/2026-11-30/employees/" + an, null, false).statusCode())
                 .isEqualTo(423);
         unlock();
-        assertThat(owner.send("GET", BASE + "/timesheet/week/2026-12-01", null, false).statusCode()).isEqualTo(400);
-        assertThat(owner.send("GET", BASE + "/timesheet/week/2026-12-01/employees/" + an, null, false).statusCode())
-                .isEqualTo(400);
+        for (String path : List.of("/timesheet/week/2026-12-01", "/timesheet/week/2026-12-01/employees/" + an)) {
+            var invalid = owner.send("GET", BASE + path, null, false);
+            assertThat(invalid.statusCode()).isEqualTo(400);
+            assertThat(AdminHttpClient.tree(invalid).path("error").asString()).isEqualTo("invalid_week");
+        }
 
         var card = get("/timesheet/week/2026-11-30/employees/" + an);
         assertThat(card.path("name").asString()).isEqualTo("An");

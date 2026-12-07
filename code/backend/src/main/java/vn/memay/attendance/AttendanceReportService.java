@@ -17,7 +17,7 @@ class AttendanceReportService {
 
     record Shift(long employeeId, String name, LocalDate day, OffsetDateTime startedAt,
                  OffsetDateTime endedAt, Long minutes, AttendanceSession.Status status, boolean outOfSchedule,
-                 String lastReason) {}
+                 String lastReason) implements AttendanceTotals.Counted {}
     record Summary(long employeeId, String code, String name, int registeredDays, int workedDays, long minutes,
                    long reviewCount) {}
     record Report(OffsetDateTime serverTime, LocalDate from, LocalDate to, List<Summary> summary, List<Shift> shifts) {}
@@ -45,9 +45,9 @@ class AttendanceReportService {
         var now = time.now();
         LocalDate until = to.plusDays(1);
         List<Shift> shifts = jdbc.query("""
-                select s.*, p.full_name || case when p.deleted_at is null then '' else ' (đã xóa)' end full_name,
-                    (select reason from attendance_audit_log a where a.session_id=s.id order by a.id desc limit 1) reason
+                select s.*, p.full_name || case when p.deleted_at is null then '' else ' (đã xóa)' end full_name, a.reason
                 from attendance_session s join employee_profile p on p.id=s.employee_id
+                """ + AttendanceTotals.LAST_EDIT_JOIN + """
                 where s.started_at>=? and s.started_at<?
                 order by s.started_at, s.id
                 """, (rs, row) -> {
@@ -66,10 +66,9 @@ class AttendanceReportService {
             var sessions = byEmployee.getOrDefault(employee.id(), List.of());
             int registered = planned.getOrDefault(employee.id(), 0);
             if (sessions.isEmpty() && !employee.active() && registered == 0) continue;
-            int worked = (int) sessions.stream().filter(shift -> shift.minutes() != null).map(Shift::day).distinct().count();
-            long minutes = sessions.stream().map(Shift::minutes).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
-            long review = sessions.stream().filter(shift -> shift.status() == AttendanceSession.Status.NEEDS_REVIEW).count();
-            summary.add(new Summary(employee.id(), employee.code(), employee.deleted() ? employee.fullName() + " (đã xóa)" : employee.fullName(), registered, worked, minutes, review));
+            var totals = AttendanceTotals.of(sessions);
+            summary.add(new Summary(employee.id(), employee.code(), employee.deleted() ? employee.fullName() + " (đã xóa)" : employee.fullName(),
+                    registered, totals.days(), totals.minutes(), totals.reviewCount()));
         }
         return new Report(now, from, to, summary, shifts);
     }

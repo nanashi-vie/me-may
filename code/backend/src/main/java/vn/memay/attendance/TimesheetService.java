@@ -16,7 +16,13 @@ class TimesheetService {
     record LastEdit(String reason, String actorEmail, OffsetDateTime recordedAt) {}
     /** {@code outOfSchedule}, {@code lastEdit} and {@code version} are owner-only and null in the employee view. */
     record ShiftView(long id, OffsetDateTime startedAt, OffsetDateTime endedAt, Long minutes,
-                     AttendanceSession.Status status, Boolean outOfSchedule, boolean edited, LastEdit lastEdit, Long version) {}
+                     AttendanceSession.Status status, Boolean outOfSchedule, boolean edited, LastEdit lastEdit, Long version)
+            implements AttendanceTotals.Counted {
+        /** The Vietnam day the shift starts on (startedAt is already in Vietnam time). */
+        @Override public LocalDate day() {
+            return startedAt.toLocalDate();
+        }
+    }
     record DayView(LocalDate date, boolean registered, List<ShiftView> shifts) {}
     record Totals(int days, long minutes, long reviewCount) {}
     record MonthTotal(String month, int days, long minutes) {}
@@ -28,9 +34,7 @@ class TimesheetService {
 
     private static final String SELECT = """
             select s.*, a.reason, a.actor_email, a.recorded_at as edited_at from attendance_session s
-            left join lateral (select reason, actor_email, recorded_at from attendance_audit_log l
-                where l.session_id=s.id order by l.id desc limit 1) a on true
-            """;
+            """ + AttendanceTotals.LAST_EDIT_JOIN;
 
     private final JdbcTemplate jdbc;
     private final ScheduleService schedules;
@@ -47,7 +51,7 @@ class TimesheetService {
     /** Same rows and definitions as the Excel summary, for one week, ordered by employee code. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WeekSummary weekSummary(LocalDate monday) {
-        ScheduleService.validateMonday(monday);
+        validateMonday(monday);
         var report = reports.report(monday, monday.plusDays(6));
         var rows = report.summary().stream()
                 .map(line -> new Row(line.employeeId(), line.code(), line.name(), line.registeredDays(),
@@ -58,7 +62,7 @@ class TimesheetService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WeekCard ownerCard(long employeeId, LocalDate monday) {
-        ScheduleService.validateMonday(monday);
+        validateMonday(monday);
         String name = jdbc.query("""
                 select full_name || case when deleted_at is null then '' else ' (đã xóa)' end from employee_profile where id=?
                 """, (rs, row) -> rs.getString(1), employeeId).stream().findFirst()
@@ -70,15 +74,15 @@ class TimesheetService {
         for (int i = 0; i < 7; i++) {
             var date = monday.plusDays(i);
             days.add(new DayView(date, ScheduleService.scheduled(mask, date),
-                    shifts.stream().filter(shift -> day(shift).equals(date)).toList()));
+                    shifts.stream().filter(shift -> shift.day().equals(date)).toList()));
         }
         List<MonthTotal> months = new ArrayList<>();
         for (var month : new LinkedHashSet<>(List.of(YearMonth.from(monday), YearMonth.from(monday.plusDays(6))))) {
-            var totals = totals(shifts(employeeId, month.atDay(1), month.plusMonths(1).atDay(1), now));
+            var totals = AttendanceTotals.of(shifts(employeeId, month.atDay(1), month.plusMonths(1).atDay(1), now));
             months.add(new MonthTotal(month.toString(), totals.days(), totals.minutes()));
         }
         return new WeekCard(employeeId, EmployeeService.code(employeeId), name, monday, AttendanceTime.day(now), days,
-                totals(shifts), months);
+                AttendanceTotals.of(shifts), months);
     }
 
     /** The owner card without the schedule flag, edit details and versions. */
@@ -105,16 +109,11 @@ class TimesheetService {
                 until.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime());
     }
 
-    /** Days and minutes count finished shifts only. */
-    private static Totals totals(List<ShiftView> shifts) {
-        int days = (int) shifts.stream().filter(shift -> shift.minutes() != null).map(TimesheetService::day).distinct().count();
-        long minutes = shifts.stream().map(ShiftView::minutes).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
-        long review = shifts.stream().filter(shift -> shift.status() == AttendanceSession.Status.NEEDS_REVIEW).count();
-        return new Totals(days, minutes, review);
-    }
-
-    private static LocalDate day(ShiftView shift) {
-        return shift.startedAt().toLocalDate();
+    /** Only a Monday in the supported years names a week. */
+    private static void validateMonday(LocalDate monday) {
+        if (monday.getDayOfWeek() != DayOfWeek.MONDAY || monday.getYear() < 1900 || monday.getYear() > 9998) {
+            throw new AdminApiException(400, "invalid_week");
+        }
     }
 
     private static ShiftView map(ResultSet rs, int row, OffsetDateTime now) throws SQLException {

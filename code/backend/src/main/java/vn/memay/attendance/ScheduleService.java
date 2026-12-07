@@ -97,7 +97,7 @@ class ScheduleService {
         return (mask & (1 << (day.getDayOfWeek().getValue() - 1))) != 0;
     }
 
-    static void validateMonday(LocalDate monday) {
+    private static void validateMonday(LocalDate monday) {
         if (monday.getDayOfWeek() != DayOfWeek.MONDAY || monday.getYear() < 1900 || monday.getYear() > 9998) {
             throw AdminApiException.field("monday", "Chọn ngày Thứ Hai hợp lệ.");
         }
