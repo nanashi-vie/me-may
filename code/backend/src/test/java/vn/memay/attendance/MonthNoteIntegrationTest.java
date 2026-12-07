@@ -66,6 +66,18 @@ class MonthNoteIntegrationTest {
     }
 
     @Test
+    void migratedLongNoteStaysEditableButCannotGrow() throws Exception {
+        jdbc.update("insert into attendance_month_note(month, note_text) values ('2026-12-01', ?)", "y".repeat(2500));
+        var http = new AdminHttpClient(port);
+        http.login("owner@test.local");
+        assertThat(http.send("PUT", URL, body("y".repeat(2600), 1), true).statusCode()).isEqualTo(400);
+        var ok = http.send("PUT", URL, body("y".repeat(2400), 1), true);
+        assertThat(ok.statusCode()).isEqualTo(200);
+        assertThat(AdminHttpClient.tree(ok).path("version").asLong()).isEqualTo(2);
+        assertThat(http.send("PUT", URL, body("y".repeat(2500), 2), true).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void staffIsForbidden() throws Exception {
         var http = new AdminHttpClient(port);
         http.login("staff@test.local");

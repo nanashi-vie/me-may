@@ -1,7 +1,6 @@
 package vn.memay.attendance;
 
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.time.YearMonth;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -11,7 +10,7 @@ import vn.memay.common.AdminApiException;
 @Service
 class MonthNoteService {
     record Note(String month, String text, long version) {}
-    record Save(@NotNull @Size(max = 2000) String text, long version) {}
+    record Save(@NotNull String text, long version) {}
 
     private final JdbcTemplate jdbc;
 
@@ -29,6 +28,13 @@ class MonthNoteService {
     public Note save(YearMonth month, Save input, String actorEmail) {
         var day = java.sql.Date.valueOf(month.atDay(1));
         String text = input.text().strip();
+        if (text.length() > 2000) {
+            // Migrated legacy notes may exceed 2000; keep them editable as long as they do not grow.
+            Integer stored = jdbc.query("select length(note_text) from attendance_month_note where month=? and version=? for update",
+                    rs -> rs.next() ? rs.getInt(1) : null, day, input.version());
+            if (stored == null) throw new AdminApiException(409, "stale_note");
+            if (text.length() > stored) throw AdminApiException.field("text", "Tối đa 2000 ký tự");
+        }
         if (input.version() == 0) {
             if (text.isEmpty()) {
                 if (get(month).version() != 0) throw new AdminApiException(409, "stale_note");
