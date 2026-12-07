@@ -130,6 +130,13 @@ class AttendanceIntegrationTest {
                 """).statusCode()).isEqualTo(204);
     }
 
+    private void unlockOwner() throws Exception {
+        if (jdbc.queryForObject("select count(*) from owner_pin_credential where pin_hash is not null", Integer.class) == 0) ownerPin();
+        assertThat(api("POST", "/owner-pin/unlock", """
+                {"pin":"999999"}
+                """).statusCode()).isEqualTo(204);
+    }
+
     private HttpResponse<String> verify(int id, String pin) throws Exception {
         return api("POST", "/punch/verify", """
                 {"employeeId":%d,"pin":"%s"}
@@ -207,14 +214,15 @@ class AttendanceIntegrationTest {
         assertThat(punch(JsonPath.read(verify(id, "012345").body(), "$.token"), "START", false).statusCode()).isEqualTo(200);
         NOW.set(java.time.Instant.parse("2026-11-09T13:30:00Z"));
 
-        String period = "?period=WEEK&date=2026-11-09";
-        var response = api("GET", "/report" + period, null);
+        String period = "?from=2026-11-09&to=2026-11-15";
+        unlockOwner();
+        var response = api("GET", "/timesheet/week/2026-11-09", null);
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(JsonPath.<String>read(response.body(), "$.summary[0].name")).isEqualTo("Nguyễn An");
-        assertThat(JsonPath.<Integer>read(response.body(), "$.summary[0].registeredDays")).isEqualTo(1);
-        assertThat(JsonPath.<Integer>read(response.body(), "$.summary[0].workedDays")).isEqualTo(1);
-        assertThat(response.body()).doesNotContain("\"minutes\"", "\"shifts\"", "\"startedAt\"", "\"endedAt\"");
-        assertThat(JsonPath.<Integer>read(response.body(), "$.summary[0].reviewCount")).isEqualTo(1);
+        assertThat(JsonPath.<String>read(response.body(), "$.rows[0].name")).isEqualTo("Nguyễn An");
+        assertThat(JsonPath.<Integer>read(response.body(), "$.rows[0].registeredDays")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(response.body(), "$.rows[0].workedDays")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(response.body(), "$.rows[0].minutes")).isEqualTo(60);
+        assertThat(JsonPath.<Integer>read(response.body(), "$.rows[0].reviewCount")).isEqualTo(1);
 
         long session = jdbc.queryForObject("select id from attendance_session where employee_id=? and ended_at is not null",
                 Long.class, id);
@@ -308,8 +316,9 @@ class AttendanceIntegrationTest {
                 .containsExactly("2026-11-09");
         assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Integer.class, id)).isEqualTo(1);
         assertThat(JsonPath.<java.util.List<?>>read(api("GET", "/weeks/2026-11-09", null).body(), "$.rows")).isEmpty();
-        var report = api("GET", "/report?period=WEEK&filter=ALL&date=2026-11-09", null).body();
-        assertThat(JsonPath.<String>read(report, "$.summary[0].name")).isEqualTo("Nguyễn An (đã xóa)");
+        unlockOwner();
+        var report = api("GET", "/timesheet/week/2026-11-09", null).body();
+        assertThat(JsonPath.<String>read(report, "$.rows[0].name")).isEqualTo("Nguyễn An (đã xóa)");
         assertThat(verify(id, "012345").statusCode()).isNotEqualTo(200);
         assertThat(api("PUT", "/employees/" + id, """
                 {"fullName":"Nguyễn An","active":true,"version":1,"ownerPin":"999999"}
@@ -333,48 +342,22 @@ class AttendanceIntegrationTest {
         NOW.set(NOW.get().plusSeconds(4 * 3600));
         assertThat(punch(JsonPath.read(verify(id, "012345").body(), "$.token"), "END", true).statusCode())
                 .isEqualTo(200);
-        for (String period : java.util.List.of("MONTH", "WEEK")) {
-            String report = "/report?period=" + period + "&filter=OUTSIDE&employeeId=" + id;
-            var prior = api("GET", report + "&date=2026-05-31", null).body();
-            assertThat(JsonPath.<Integer>read(prior, "$.summary[0].workedDays")).isEqualTo(1);
-            try (var workbook = downloadReport("?period=" + period + "&filter=OUTSIDE&employeeId=" + id + "&date=2026-05-31")) {
-                assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(4).getNumericCellValue()).isEqualTo(4);
-                assertThat(workbook.getSheet("Chi tiết").getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate())
-                        .isEqualTo(java.time.LocalDate.of(2026, 5, 31));
-            }
-            var next = api("GET", report + "&date=2026-06-01", null).body();
-            assertThat(JsonPath.<java.util.List<?>>read(next, "$.summary")).isEmpty();
+        unlockOwner();
+        var card = api("GET", "/timesheet/week/2026-05-25/employees/" + id, null).body();
+        assertThat(JsonPath.<String>read(card, "$.days[6].date")).isEqualTo("2026-05-31");
+        assertThat(JsonPath.<Integer>read(card, "$.days[6].shifts[0].minutes")).isEqualTo(240);
+        assertThat(JsonPath.<Integer>read(card, "$.months[0].minutes")).isEqualTo(240);
+        var next = api("GET", "/timesheet/week/2026-06-01", null).body();
+        assertThat(JsonPath.<Integer>read(next, "$.rows[0].workedDays")).isZero();
+        try (var workbook = downloadReport("?from=2026-05-31&to=2026-05-31")) {
+            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(4).getNumericCellValue()).isEqualTo(4);
+            assertThat(workbook.getSheet("Chi tiết").getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(java.time.LocalDate.of(2026, 5, 31));
         }
-    }
-    @Test void savesSharedNotesSeparatelyForWeekAndMonthAndExportsThem() throws Exception {
-        int id = employee();
-        String notePath = "/report/note";
-        jdbc.update("insert into attendance_period_note(period, period_start, employee_id, note_text) values ('WEEK', ?, ?, ?)",
-                java.time.LocalDate.of(2026, 11, 9), id, "Ghi chú riêng cũ");
-        assertThat(api("PUT", notePath, """
-                {"period":"WEEK","date":"2026-11-11","text":"09/11 quên bấm kết thúc"}
-                """).statusCode()).isEqualTo(204);
-        assertThat(api("PUT", notePath, """
-                {"period":"MONTH","date":"2026-11-15","text":"Đối chiếu sổ tháng"}
-                """).statusCode()).isEqualTo(204);
-
-        String week = "?period=WEEK&date=2026-11-09";
-        String month = "?period=MONTH&date=2026-11-01";
-        assertThat(api("GET", "/report" + week, null).body()).contains("09/11 quên bấm kết thúc");
-        assertThat(api("GET", "/report" + month, null).body()).contains("Đối chiếu sổ tháng");
-        assertThat(api("GET", "/report" + week, null).body()).doesNotContain("Ghi chú riêng cũ", "\"minutes\"", "\"shifts\"");
-        try (var workbook = downloadReport(week)) {
-            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(6).getStringCellValue()).isEqualTo("Ghi chú riêng cũ");
-            assertThat(workbook.getSheet("Tổng hợp").getRow(2).getCell(1).getStringCellValue())
-                    .isEqualTo("09/11 quên bấm kết thúc");
+        try (var workbook = downloadReport("?from=2026-06-01&to=2026-06-30")) {
+            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(3).getNumericCellValue()).isZero();
             assertThat(workbook.getSheet("Chi tiết").getPhysicalNumberOfRows()).isEqualTo(1);
         }
-        assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Long.class, id)).isZero();
-        assertThat(api("PUT", notePath, """
-                {"period":"WEEK","date":"2026-11-09","text":""}
-                """).statusCode()).isEqualTo(204);
-        assertThat(JsonPath.<String>read(api("GET", "/report" + week, null).body(), "$.periodNote")).isEmpty();
-        assertThat(api("GET", "/report/notes/" + id + week, null).statusCode()).isEqualTo(404);
     }
 
     private org.apache.poi.xssf.usermodel.XSSFWorkbook downloadReport(String query) throws Exception {
