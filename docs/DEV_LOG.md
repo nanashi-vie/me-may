@@ -6116,3 +6116,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Đã sửa**: `FlashSaleCampaignService.validateItems` tra mọi mã bằng một truy vấn `lower(book_code)=any(?)`, `writeItems` dùng `batchUpdate`. Lưu đợt 200 cuốn: ~400 → vài truy vấn; thứ tự lỗi theo dòng giữ nguyên. Thêm test `savesManyBooksInGivenOrderAndPointsErrorsAtTheRightRow`.
 - **Kiểm tra**: backend `verify` 600 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm, vì `me_may_test` local lệch checksum V21). Không đổi frontend.
 - **Git**: commit trên `dev`, chưa push.
+
+### 2026-12-07 — LOCAL-TESTDB-01 — Sửa `me_may_test` lệch checksum V21
+
+- **Triệu chứng**: integration test dừng ở Flyway validate: "Migration checksum mismatch for migration version 21". Các checkpoint từ PERF-ADMIN-01 phải chạy trên PostgreSQL 17 tạm.
+- **Nguyên nhân gốc**: sáng 09/11 commit `3be348d` thêm `V21__unified_book_photos.sql` và test đã áp nó vào `me_may_test` (10:02). Tối 09/11, `db88702` dùng V21 cho `attendance`, ảnh chuyển sang `V24__unified_book_photos.sql`. `me_may_dev` đã migrate theo thứ tự mới; `me_may_test` vẫn ghi V21 = unified book photos, dừng ở V21, không có bảng chấm công/V22–V46. Lỗi nằm ở schema chứ không chỉ checksum, nên `flyway repair` không đúng cách sửa.
+- **Sửa**: chỉ trên `me_may_test` (container `my-postgres`): `DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC`, DB owner vẫn `me_may_app`. Không đụng `me_may_dev`, không đổi code/migration.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp verify` (root) → BUILD SUCCESS, 599 test, 0 lỗi, 3 skip (live media). `me_may_test` có 46 migration thành công; checksum V21/V24/V46 trùng `me_may_dev`. Checkpoint trước ghi 600 test: chưa đối chiếu, có thể do khác cách đếm.
+- **Phòng lặp**: khi đổi số một migration đã chạy local, reset `me_may_test` bằng các lệnh trên. Lệnh nằm ở [LOCAL](runbooks/LOCAL.md).
+- **Git**: tài liệu trên `dev`, chưa push.
+
+### 2026-12-07 — ATTENDANCE-02-C01 — Brainstorm/grill tối ưu Nhân viên, Chấm công, Bảng công; viết spec
+
+- **Yêu cầu owner**: bỏ lịch cá nhân; ô PIN không bị trình duyệt hỏi lưu mật khẩu; trang Chấm công bỏ lịch tháng, thay bằng công của nhân viên, bỏ giới hạn 30 giây; Bảng công chỉ dành cho chủ, khóa bằng PIN chủ, tab theo nhân viên; ghi chú tháng chuyển sang trang Lịch; Excel theo tháng công 11→10; thông báo thành công nổi cho mọi trang admin; phiên admin 60 phút.
+- **Đã làm**: grill 38 câu, owner chốt từng câu. Viết [spec](specs/EMPLOYEE_TIMESHEET.md) và đăng ký trong `docs/README.md`. Builder check bằng subagent: 5 câu hỏi và 3 chỗ lệch code, agent tự quyết và ghi vào spec (định nghĩa ngày làm giữ như cũ, tuần vắt tháng có hai dòng tổng, không mở lại ca đã đóng, danh sách nhân viên Excel giữ như cũ, khóa/thoát hủy quyền trên server, sửa ca là code mới, bộ đếm sai mật khẩu riêng).
+- **Kiểm tra**: chưa có code nên chưa chạy test.
+- **Tiếp theo**: owner duyệt spec → `writing-plans` → triển khai trên `dev` hoặc branch `claude/` từ `dev`. Migration dự kiến V47.
+- **Git**: owner duyệt spec 07/12; spec, chỉ mục, log commit trên `dev`, chưa push.
