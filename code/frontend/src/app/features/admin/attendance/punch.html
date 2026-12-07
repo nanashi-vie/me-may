@@ -55,8 +55,8 @@
       <p class="muted">{{ profile.code }} · Nhập PIN để chấm công.</p>
       <div class="controls">
         <label class="field"><span>PIN (6 chữ số)</span>
-          <input name="pin" type="password" inputmode="numeric" autocomplete="off" required
-            pattern="[0-9]{6}" maxlength="6" [(ngModel)]="pin">
+          <input name="pin" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" class="pin-input"
+            required [(ngModel)]="pin">
         </label>
         <button class="primary" [disabled]="busy()">Tiếp tục</button>
       </div>

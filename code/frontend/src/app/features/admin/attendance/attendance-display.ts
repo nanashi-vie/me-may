@@ -41,6 +41,11 @@ export function closingTime(value: string) {
   return Date.parse(day + 'T20:30:00+07:00');
 }
 
+/** HH:mm in Vietnam time. */
+export function clockTime(value: string) {
+  return localInput(value).slice(11, 16);
+}
+
 export function displayTime(value: string | null) {
   if (!value) return '—';
   const [day, time] = localInput(value).split('T');
@@ -55,6 +60,11 @@ export function errorMessage(error: unknown) {
   switch (errorCode(error)) {
     case 'incorrect_pin': return 'PIN không đúng. Vui lòng thử lại.';
     case 'pin_locked': return 'Đã nhập sai PIN nhiều lần. Vui lòng thử lại sau 5 phút.';
+    case 'owner_pin_missing': return 'Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên.';
+    case 'owner_locked': return 'Cần nhập PIN chủ tiệm để tiếp tục.';
+    case 'pin_proof_required': return 'Nhập PIN cũ hoặc PIN chủ tiệm.';
+    case 'incorrect_password': return 'Mật khẩu tài khoản không đúng.';
+    case 'password_locked': return 'Nhập sai mật khẩu quá nhiều lần. Thử lại sau 5 phút.';
     case 'punch_expired': return 'Phiên chấm công đã hết hạn. Vui lòng chọn lại hồ sơ.';
     case 'shift_changed': return 'Trạng thái ca đã thay đổi. Vui lòng chọn lại hồ sơ.';
     case 'outside_schedule': return 'Hôm nay bạn chưa đăng ký lịch làm việc.';

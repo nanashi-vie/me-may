@@ -2,6 +2,7 @@ import { HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AdminHttp } from '../../../core/auth/admin-http';
+import { AuthService } from '../../../core/auth/auth.service';
 
 export interface EmployeeFields {
   fullName: string;
@@ -13,6 +14,16 @@ export interface Employee extends EmployeeFields {
   code: string;
   active: boolean;
   version: number;
+  openShiftStartedAt: string | null;
+}
+export interface OwnerPinStatus {
+  set: boolean;
+  unlocked: boolean;
+}
+/** Proof for an employee PIN reset: send exactly one, the employee's old PIN or the owner PIN. */
+export interface PinProof {
+  oldPin?: string;
+  ownerPin?: string;
 }
 export interface ScheduleRow {
   employeeId: number;
@@ -63,6 +74,7 @@ export interface ReportQuery {
 @Injectable({ providedIn: 'root' })
 export class AttendanceApi {
   private readonly http = inject(AdminHttp);
+  private readonly auth = inject(AuthService);
 
   employees() {
     return this.get<Employee[]>('/employees');
@@ -72,16 +84,40 @@ export class AttendanceApi {
     return this.mutate<Employee>('POST', '/employees', input);
   }
 
-  edit(id: number, input: EmployeeFields & { active: boolean; version: number }) {
+  edit(id: number, input: EmployeeFields & { active: boolean; version: number; ownerPin: string }) {
     return this.mutate<Employee>('PUT', `/employees/${id}`, input);
   }
 
-  remove(id: number) {
-    return this.mutate<void>('DELETE', `/employees/${id}`, null);
+  remove(id: number, ownerPin: string) {
+    return this.mutate<void>('DELETE', `/employees/${id}`, { ownerPin });
   }
 
-  reset(id: number, pin: string) {
-    return this.mutate<void>('PUT', `/employees/${id}/pin`, { pin });
+  reset(id: number, pin: string, proof: PinProof) {
+    return this.mutate<void>('PUT', `/employees/${id}/pin`, { pin, ...proof });
+  }
+
+  ownerPin() {
+    return this.get<OwnerPinStatus>('/owner-pin');
+  }
+
+  setOwnerPin(password: string, pin: string) {
+    return this.mutate<void>('PUT', '/owner-pin', { password, pin });
+  }
+
+  unlockOwner(pin: string) {
+    return this.mutate<void>('POST', '/owner-pin/unlock', { pin });
+  }
+
+  lockOwner() {
+    return this.mutate<void>('POST', '/owner-pin/lock', null);
+  }
+
+  /** Locks the owner area while the page unloads; the CSRF token travels as a form field. */
+  lockOwnerBeacon() {
+    this.auth.csrf().subscribe({
+      next: (csrf) => navigator.sendBeacon('/api/v1/admin/attendance/owner-pin/lock', new URLSearchParams({ _csrf: csrf.token })),
+      error: () => undefined,
+    });
   }
 
   week(monday: string) {
