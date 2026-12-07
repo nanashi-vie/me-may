@@ -6108,3 +6108,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - Tải gộp: `PublicCatalogueService.books()` thay hàm dựng từng cuốn; nhóm tuổi, ảnh, cỡ ảnh mỗi loại một truy vấn cho cả trang (`MediaReadService.publicVariants(Collection)`). Áp cho danh sách, chi tiết, liên quan, wishlist, kệ trang chủ; `/flash-sale` dùng `bySlugs` (giữ thứ tự đợt). Trang 200 cuốn: ~800 → 4 truy vấn. Gợi ý tìm kiếm vẫn tải ảnh bìa từng cuốn (ít dòng, để nguyên).
 - **Kiểm tra**: backend `verify` 599 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm `127.0.0.1:55434`, như checkpoint trước); thêm test `runningCampaignKeepsSoldRowsButRejectsNewSoldBooks`. Frontend `npm test` 93 file, 852 test đạt (thêm 4 assert vào `rowError`). Chưa có test đếm số truy vấn; chưa kiểm trình duyệt (dữ liệu trả ra không đổi, test API catalogue hiện có đều đạt).
 - **Git**: commit trên `dev`, chưa push.
+
+### 2026-12-07 — PERF-ADMIN-01 — Rà soát truy vấn admin; gom truy vấn khi lưu đợt Flash Sale
+
+- **Rà soát (đo)**: backend local với log SQL (JdbcTemplate + Hibernate), đếm truy vấn mỗi request trên `me_may_dev`. Mọi API đọc admin có số truy vấn cố định, không tăng theo số dòng: danh sách sách/đơn/khách 5/7/7, chi tiết đơn 15, chi tiết sách 13, lịch sử sách 17, báo cáo chấm công 9, xuất Excel 5, tổng quan 47 (không đổi theo khoảng ngày). Dữ liệu local nhỏ nhưng số truy vấn không đổi khi số dòng khác nhau.
+- **Còn N+1 ở thao tác ghi (đọc code, chưa sửa)**: "Hết hàng" hàng loạt ~8–10 truy vấn/cuốn; xác nhận nhập Excel tạo/sửa từng cuốn qua quy trình nhập tay (~10–20/cuốn, giữ để dùng chung kiểm tra); giữ hàng trong đơn vài truy vấn/cuốn; lưu kệ trang chủ 1/mã (≤10/kệ).
+- **Đã sửa**: `FlashSaleCampaignService.validateItems` tra mọi mã bằng một truy vấn `lower(book_code)=any(?)`, `writeItems` dùng `batchUpdate`. Lưu đợt 200 cuốn: ~400 → vài truy vấn; thứ tự lỗi theo dòng giữ nguyên. Thêm test `savesManyBooksInGivenOrderAndPointsErrorsAtTheRightRow`.
+- **Kiểm tra**: backend `verify` 600 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm, vì `me_may_test` local lệch checksum V21). Không đổi frontend.
+- **Git**: commit trên `dev`, chưa push.

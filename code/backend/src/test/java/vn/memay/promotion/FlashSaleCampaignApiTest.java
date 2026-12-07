@@ -37,6 +37,15 @@ class FlashSaleCampaignApiTest extends CatalogueTestSupport {
   assertThat(d.path("book").path("coverUrl").asString()).isEqualTo("/api/v1/admin/books/"+b.id()+"/media/FRONT/content");
   assertThat(audits("CREATE")).isEqualTo(1);
  }
+ @Test void savesManyBooksInGivenOrderAndPointsErrorsAtTheRightRow()throws Exception{
+  var a=book();var b=book();var c=book();
+  var r=post(body("Nhiều cuốn",in(60),in(180),List.of(item(c.bookCode().toLowerCase(),6000),item(a.bookCode(),5000),item(b.bookCode(),4000))));
+  assertThat(r.statusCode()).as(r.body()).isEqualTo(201);var items=tree(r).path("items");
+  assertThat(items.size()).isEqualTo(3);
+  assertThat(items.get(0).path("book").path("bookCode").asString()).isEqualTo(c.bookCode());assertThat(items.get(0).path("salePriceVnd").asLong()).isEqualTo(6000);
+  assertThat(items.get(1).path("book").path("bookCode").asString()).isEqualTo(a.bookCode());assertThat(items.get(2).path("book").path("bookCode").asString()).isEqualTo(b.bookCode());
+  assertField(post(body("Thiếu",in(300),in(400),List.of(item(a.bookCode(),5000),item("MM-999999999",5000),item(b.bookCode(),4000)))),"items[1].bookCode");
+ }
  @Test void rejectsOverlapWithNamedMessageButAllowsBackToBack()throws Exception{
   var b=book();Instant t=in(60);
   assertThat(post(body("Đợt A",t,t.plus(2,ChronoUnit.HOURS),b.bookCode(),6000)).statusCode()).isEqualTo(201);
