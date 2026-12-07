@@ -19,7 +19,6 @@ export class Employees implements OnInit {
   readonly employees = signal<Employee[]>([]);
   readonly error = signal('');
   private readonly toast = inject(Toast);
-  private readonly navigationNotice = this.router.currentNavigation()?.extras.state?.['attendanceNotice'];
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deletion');
   readonly busy = signal(false);
   readonly menuEmployee = signal<number | null>(null);
@@ -35,7 +34,6 @@ export class Employees implements OnInit {
   deleteOwnerPin = '';
 
   ngOnInit() {
-    if (typeof this.navigationNotice === 'string' && this.navigationNotice) this.toast.show(this.navigationNotice);
     void this.load();
   }
 

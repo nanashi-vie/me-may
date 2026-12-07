@@ -46,6 +46,16 @@ export function clockTime(value: string) {
   return localInput(value).slice(11, 16);
 }
 
+/** HH:mm:ss in Vietnam time. */
+export function clockSeconds(value: string) {
+  return localInput(value).slice(11, 19);
+}
+
+/** Whole minutes as H:MM. */
+export function hours(minutes: number) {
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
 export function displayTime(value: string | null) {
   if (!value) return '—';
   const [day, time] = localInput(value).split('T');
@@ -79,29 +89,4 @@ export function errorMessage(error: unknown) {
     }
     default: return 'Không thể thực hiện yêu cầu. Vui lòng thử lại.';
   }
-}
-
-export interface MonthCell {
-  day: string;
-  label: number;
-  state: 'today' | 'registered' | 'unregistered' | 'outside';
-  registered: boolean | null;
-  description: string;
-}
-
-/** Month grid (Monday first) for the month of `today`; only the loaded week carries registration state. */
-export function monthGrid(today: string, weekMonday: string, days: boolean[]): (MonthCell | null)[] {
-  const [year, month] = today.split('-').map(Number);
-  const first = `${year}-${String(month).padStart(2, '0')}-01`;
-  const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const cells: (MonthCell | null)[] = Array((new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7).fill(null);
-  for (let label = 1; label <= length; label++) {
-    const day = addDays(first, label - 1);
-    const offset = Math.round((Date.parse(day) - Date.parse(weekMonday)) / 86_400_000);
-    const registered = offset >= 0 && offset < 7 ? days[offset] : null;
-    const state = day === today ? 'today' : registered === null ? 'outside' : registered ? 'registered' : 'unregistered';
-    const note = registered === null ? '' : registered ? ' · Đã đăng ký' : ' · Chưa đăng ký';
-    cells.push({ day, label, state, registered, description: `${displayDay(day)}${day === today ? ' · Hôm nay' : ''}${note}` });
-  }
-  return cells;
 }

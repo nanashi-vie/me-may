@@ -50,6 +50,39 @@ export interface Verified {
   startedAt: string | null;
   expiresAt: string;
 }
+export interface LastEdit {
+  reason: string;
+  actorEmail: string;
+  recordedAt: string;
+}
+/** `outOfSchedule`, `lastEdit` and `version` are owner-only; the employee card carries null. */
+export interface ShiftView {
+  id: number;
+  startedAt: string;
+  endedAt: string | null;
+  minutes: number | null;
+  status: Status;
+  outOfSchedule: boolean | null;
+  edited: boolean;
+  lastEdit: LastEdit | null;
+  version: number | null;
+}
+export interface TimesheetDay {
+  date: string;
+  registered: boolean;
+  shifts: ShiftView[];
+}
+/** Monday–Sunday timesheet of one employee; `months` totals each calendar month the week touches. */
+export interface WeekCard {
+  employeeId: number;
+  code: string;
+  name: string;
+  monday: string;
+  today: string;
+  days: TimesheetDay[];
+  week: { days: number; minutes: number; reviewCount: number };
+  months: { month: string; days: number; minutes: number }[];
+}
 export interface Summary {
   employeeId: number;
   code: string;
@@ -114,10 +147,7 @@ export class AttendanceApi {
 
   /** Locks the owner area while the page unloads; the CSRF token travels as a form field. */
   lockOwnerBeacon() {
-    this.auth.csrf().subscribe({
-      next: (csrf) => navigator.sendBeacon('/api/v1/admin/attendance/owner-pin/lock', new URLSearchParams({ _csrf: csrf.token })),
-      error: () => undefined,
-    });
+    this.beacon('/owner-pin/lock');
   }
 
   week(monday: string) {
@@ -136,6 +166,20 @@ export class AttendanceApi {
     return this.mutate<{ recordedAt: string }>('POST', '/punch', { token, action, acknowledgedOutsideSchedule });
   }
 
+  /** The verified employee's own week; also slides the punch grant. */
+  timesheet(token: string, monday: string) {
+    return this.mutate<WeekCard>('POST', '/punch/timesheet', { token, monday });
+  }
+
+  exitPunch() {
+    return this.mutate<void>('POST', '/punch/exit', null);
+  }
+
+  /** Ends the punch grant while the page unloads; the CSRF token travels as a form field. */
+  exitPunchBeacon() {
+    this.beacon('/punch/exit');
+  }
+
   report(query: ReportQuery) {
     return this.get<Report>('/report', this.params(query));
   }
@@ -146,6 +190,13 @@ export class AttendanceApi {
 
   saveNote(query: ReportQuery, text: string) {
     return this.mutate<void>('PUT', '/report/note', { period: query.period, date: query.date, text });
+  }
+
+  private beacon(path: string) {
+    this.auth.csrf().subscribe({
+      next: (csrf) => navigator.sendBeacon('/api/v1/admin/attendance' + path, new URLSearchParams({ _csrf: csrf.token })),
+      error: () => undefined,
+    });
   }
 
   private get<T>(path: string, params?: HttpParams) {

@@ -39,3 +39,20 @@ it('locks the owner area by beacon with the CSRF token as a form field', () => {
   expect(url).toBe('/api/v1/admin/attendance/owner-pin/lock');
   expect(body.toString()).toBe('_csrf=csrf-token');
 });
+
+it('ends the punch grant by beacon with the CSRF token as a form field', () => {
+  const sendBeacon = vi.fn(() => true);
+  vi.stubGlobal('navigator', { ...navigator, sendBeacon });
+  setup().api.exitPunchBeacon();
+  const [url, body] = sendBeacon.mock.calls[0] as unknown as [string, URLSearchParams];
+  expect(url).toBe('/api/v1/admin/attendance/punch/exit');
+  expect(body.toString()).toBe('_csrf=csrf-token');
+});
+
+it('loads the punch timesheet with the grant token', async () => {
+  const { api, mutate } = setup();
+  await api.timesheet('grant', '2026-11-09');
+  expect(mutate).toHaveBeenLastCalledWith('POST', '/attendance/punch/timesheet', { token: 'grant', monday: '2026-11-09' });
+  await api.exitPunch();
+  expect(mutate).toHaveBeenLastCalledWith('POST', '/attendance/punch/exit', null);
+});
