@@ -87,12 +87,18 @@ class EmployeeService {
         return get(id, false);
     }
 
+    /** noRollbackFor contract: no AdminApiException may be thrown after a business write. */
     @Transactional(noRollbackFor = AdminApiException.class)
     public void reset(long id, Pin input, AdminUser actor) {
         if ((input.oldPin() == null) == (input.ownerPin() == null)) throw new AdminApiException(400, "pin_proof_required");
-        get(id, true);
-        if (input.ownerPin() != null) ownerPins.checkPin(actor, input.ownerPin());
-        else checkPin(id, input.oldPin());
+        // Lock order: owner PIN before the profile (as edit/delete); employee PIN after the profile (as punch verify).
+        if (input.ownerPin() != null) {
+            ownerPins.checkPin(actor, input.ownerPin());
+            get(id, true);
+        } else {
+            get(id, true);
+            checkPin(id, input.oldPin());
+        }
         jdbc.update("""
                 update employee_pin_credential set pin_hash=?, revision=revision+1, changed_at=current_timestamp,
                 failures=0, blocked_until=null where employee_id=?
@@ -100,11 +106,15 @@ class EmployeeService {
     }
 
     /** Soft delete: hidden everywhere but past reports; PIN, admin link and schedules after this week go. */
+    /** noRollbackFor contract: no AdminApiException may be thrown after a business write. */
     @Transactional(noRollbackFor = AdminApiException.class)
     public void delete(long id, Delete input, AdminUser actor) {
         ownerPins.checkPin(actor, input.ownerPin());
         var current = get(id, true);
-        if (current.openShiftStartedAt() != null) {
+        // Separate statement after the row lock: the joined openShiftStartedAt comes from the snapshot taken
+        // before waiting for the lock and can miss a START that committed meanwhile.
+        if (Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from attendance_session where employee_id=? and ended_at is null)", Boolean.class, id))) {
             throw new AdminApiException(409, "open_shift");
         }
         var now = time.now();
