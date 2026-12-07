@@ -2,6 +2,7 @@ package vn.memay.attendance;
 
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -13,11 +14,13 @@ import org.springframework.web.bind.annotation.*;
 class EmployeeScheduleController {
     private final EmployeeService employees;
     private final ScheduleService schedules;
+    private final MonthNoteService monthNotes;
     private final AdminActorResolver actors;
 
-    EmployeeScheduleController(EmployeeService employees, ScheduleService schedules, AdminActorResolver actors) {
+    EmployeeScheduleController(EmployeeService employees, ScheduleService schedules, MonthNoteService monthNotes, AdminActorResolver actors) {
         this.employees = employees;
         this.schedules = schedules;
+        this.monthNotes = monthNotes;
         this.actors = actors;
     }
 
@@ -57,5 +60,16 @@ class EmployeeScheduleController {
     @PutMapping("/weeks/{monday}")
     ScheduleService.Week saveWeek(@PathVariable LocalDate monday, @Valid @RequestBody ScheduleService.Save input) {
         return schedules.save(monday, input);
+    }
+
+    @GetMapping("/month-notes/{month}")
+    MonthNoteService.Note monthNote(@PathVariable YearMonth month) {
+        return monthNotes.get(month);
+    }
+
+    @PutMapping("/month-notes/{month}")
+    MonthNoteService.Note saveMonthNote(@PathVariable YearMonth month, @Valid @RequestBody MonthNoteService.Save input,
+            Authentication authentication) {
+        return monthNotes.save(month, input, actors.current(authentication).getEmail());
     }
 }

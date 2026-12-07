@@ -51,7 +51,7 @@ class AttendanceIntegrationTest {
     void setup() {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isEqualTo("me_may_test");
         NOW.set(OPENING);
-        for (String table : new String[]{"attendance_report_note", "attendance_period_note", "attendance_audit_log", "attendance_session", "employee_weekly_schedule",
+        for (String table : new String[]{"attendance_month_note", "owner_pin_credential", "attendance_report_note", "attendance_period_note", "attendance_audit_log", "attendance_session", "employee_weekly_schedule",
                 "attendance_week", "employee_pin_credential", "employee_profile"}) {
             if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, table))) {
                 jdbc.execute("delete from " + table);
