@@ -189,10 +189,13 @@ class PunchSessionIntegrationTest {
         assertThat(timesheet(token, "2026-11-09").statusCode()).isEqualTo(403);
     }
 
-    @Test void successfulPunchRemovesTheGrant() throws Exception {
+    @Test void successfulPunchKeepsTheGrantSoRetriesAreIdempotent() throws Exception {
         int id = employee("Nguyễn An", "012345");
         String token = token(id, "012345");
         assertThat(punch(token, true).statusCode()).isEqualTo(200);
-        assertThat(timesheet(token, "2026-11-09").statusCode()).isEqualTo(403);
+        assertThat(punch(token, true).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Integer.class, id))
+                .isEqualTo(1);
+        assertThat(timesheet(token, "2026-11-09").statusCode()).isEqualTo(200);
     }
 }

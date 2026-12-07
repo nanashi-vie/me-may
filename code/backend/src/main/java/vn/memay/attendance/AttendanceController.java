@@ -36,9 +36,7 @@ class AttendanceController {
     @PostMapping
     AttendanceService.Result punch(@Valid @RequestBody AttendanceService.Punch input, HttpSession session) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            var result = attendance.punch(slide(session, input.token()), input);
-            session.removeAttribute(GRANT);
-            return result;
+            return attendance.punch(slide(session, input.token()), input);
         }
     }
 

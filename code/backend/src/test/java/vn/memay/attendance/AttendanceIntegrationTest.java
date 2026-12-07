@@ -158,7 +158,7 @@ class AttendanceIntegrationTest {
         String start = JsonPath.read(verify(id, "012345").body(), "$.token");
         assertThat(punch(start, "START", false).statusCode()).isEqualTo(409);
         assertThat(punch(start, "START", true).statusCode()).isEqualTo(200);
-        assertThat(punch(start, "START", true).statusCode()).isEqualTo(403); // the grant ends with the punch
+        assertThat(punch(start, "START", true).statusCode()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Integer.class, id))
                 .isEqualTo(1);
 
