@@ -118,6 +118,57 @@ it('returns to the PIN field and ends the grant after 5 idle minutes; navigation
   expect(api.exitPunchBeacon).not.toHaveBeenCalled();
 });
 
+it('slides the server grant on clicks and keys, at most once a minute', async () => {
+  const { api, fixture, unlock } = await setup();
+  await unlock();
+  expect(api.timesheet).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(240_000);
+  document.dispatchEvent(new Event('pointerdown'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.timesheet).toHaveBeenCalledTimes(2);
+  expect(api.timesheet).toHaveBeenLastCalledWith('fixture', '2026-11-09');
+  await vi.advanceTimersByTimeAsync(59_000);
+  document.dispatchEvent(new Event('keydown'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.timesheet).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1_000);
+  document.dispatchEvent(new Event('keydown'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.timesheet).toHaveBeenCalledTimes(3);
+  fixture.destroy();
+});
+
+it('keeps the shown week when loading another week fails', async () => {
+  const { api, fixture, element, unlock } = await setup();
+  await unlock();
+  api.timesheet.mockRejectedValueOnce(new HttpErrorResponse({ status: 500, error: {} }));
+  element.querySelector<HTMLButtonElement>('[aria-label="Tuần sau"]')!.click();
+  await vi.advanceTimersByTimeAsync(0);
+  fixture.detectChanges();
+  expect(fixture.componentInstance.weekMonday()).toBe('2026-11-09');
+  expect(element.textContent).toContain('T2 09/11');
+  element.querySelector<HTMLButtonElement>('[aria-label="Tuần sau"]')!.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.timesheet).toHaveBeenLastCalledWith('fixture', '2026-11-16');
+  fixture.destroy();
+});
+
+it('ignores a superseded week response', async () => {
+  const { api, fixture, element, unlock } = await setup();
+  await unlock();
+  let release!: (card: WeekCard) => void;
+  api.timesheet.mockImplementationOnce(() => new Promise<WeekCard>((resolve) => { release = resolve; }));
+  element.querySelector<HTMLButtonElement>('[aria-label="Tuần sau"]')!.click();
+  element.querySelector<HTMLButtonElement>('[aria-label="Tuần sau"]')!.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.timesheet).toHaveBeenLastCalledWith('fixture', '2026-11-23');
+  release(weekCard('2026-11-16'));
+  await vi.advanceTimersByTimeAsync(0);
+  fixture.detectChanges();
+  expect(fixture.componentInstance.weekMonday()).toBe('2026-11-23');
+  fixture.destroy();
+});
+
 it('goes back to the PIN field with the message when the grant expired', async () => {
   const { api, fixture, element, unlock } = await setup();
   await unlock();

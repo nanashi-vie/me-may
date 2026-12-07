@@ -31,3 +31,17 @@ it('stops listening once stopped', () => {
   vi.advanceTimersByTime(600_000);
   expect(onIdle).not.toHaveBeenCalled();
 });
+
+it('reports document activity only while running', () => {
+  const onActivity = vi.fn();
+  const timer = new IdleTimer(300_000, vi.fn(), onActivity);
+  timer.start();
+  timer.touch();
+  expect(onActivity).not.toHaveBeenCalled();
+  document.dispatchEvent(new Event('pointerdown'));
+  document.dispatchEvent(new Event('keydown'));
+  expect(onActivity).toHaveBeenCalledTimes(2);
+  timer.stop();
+  document.dispatchEvent(new Event('keydown'));
+  expect(onActivity).toHaveBeenCalledTimes(2);
+});

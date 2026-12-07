@@ -8,6 +8,8 @@ import { IdleTimer } from './idle-timer';
 import { WeekCardView } from './week-card';
 
 const IDLE_MS = 300_000;
+/** Activity refreshes the server grant at most this often. */
+const REFRESH_MS = 60_000;
 
 @Component({
   imports: [FormsModule, RouterLink, WeekCardView],
@@ -24,7 +26,7 @@ export class Punch implements OnInit, OnDestroy {
   readonly employee = signal<Employee | null>(null);
   readonly verified = signal<Verified | null>(null);
   readonly card = signal<WeekCard | null>(null);
-  readonly weekMonday = signal('');
+  readonly weekMonday = computed(() => this.card()?.monday ?? this.verified()?.monday ?? '');
   readonly error = signal('');
   readonly notice = signal('');
   readonly busy = signal(false);
@@ -41,7 +43,15 @@ export class Punch implements OnInit, OnDestroy {
   private readonly idle = new IdleTimer(IDLE_MS, () => {
     this.endGrant();
     this.notice.set('Đã thoát hồ sơ chấm công sau 5 phút không thao tác.');
+  }, () => {
+    if (Date.now() - this.refreshedAt >= REFRESH_MS) void this.showWeek(this.weekMonday());
   });
+  /** When the server grant was last slid by a call with the token. */
+  private refreshedAt = 0;
+  /** Only the latest week request may update the page. */
+  private weekRequest = 0;
+  /** Monday of the latest week request, so quick ‹ › presses add up before it loads. */
+  private requestedMonday = '';
   /** Token of the grant the server still holds for this page; null once it is ended or expired. */
   private grant: string | null = null;
   private cutoff: ReturnType<typeof setTimeout> | undefined;
@@ -82,6 +92,7 @@ export class Punch implements OnInit, OnDestroy {
       const view = await this.api.verify(this.employeeId, this.pin);
       if (this.destroyed) return;
       this.grant = view.token;
+      this.refreshedAt = Date.now();
       this.referenceTime = performance.now();
       this.verified.set(view);
       this.needsOutsideConfirmation.set(view.outsideSchedule);
@@ -100,24 +111,30 @@ export class Punch implements OnInit, OnDestroy {
     }
   }
 
-  /** Shows the week starting `monday`; any call refreshes the idle timer and the server grant. */
+  /**
+   * Shows the week starting `monday` once it loads; every call slides the server grant and the idle timer.
+   * Responses of superseded requests are ignored.
+   */
   async showWeek(monday: string) {
     const token = this.verified()?.token;
     if (!token) return;
+    const request = ++this.weekRequest;
+    this.requestedMonday = monday;
     this.idle.touch();
-    this.weekMonday.set(monday);
+    this.refreshedAt = Date.now();
     try {
       const card = await this.api.timesheet(token, monday);
-      if (this.verified()?.token === token && this.weekMonday() === monday) this.card.set(card);
+      if (request === this.weekRequest && this.verified()?.token === token) this.card.set(card);
     } catch (error) {
-      if (this.destroyed || this.verified()?.token !== token) return;
+      if (this.destroyed || request !== this.weekRequest || this.verified()?.token !== token) return;
+      this.requestedMonday = this.weekMonday();
       if (errorCode(error) === 'punch_expired') this.expire();
       this.error.set(errorMessage(error));
     }
   }
 
   moveWeek(weeks: number) {
-    void this.showWeek(addDays(this.weekMonday(), weeks * 7));
+    void this.showWeek(addDays(this.requestedMonday || this.weekMonday(), weeks * 7));
   }
 
   thisWeek() {
@@ -147,6 +164,7 @@ export class Punch implements OnInit, OnDestroy {
     if (!this.destroyed) this.cancel();
     this.verified.set(null);
     this.card.set(null);
+    this.requestedMonday = '';
     this.pin = '';
     this.error.set('');
     this.needsOutsideConfirmation.set(false);

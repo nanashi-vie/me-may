@@ -1,11 +1,18 @@
 const ACTIVITY = ['pointerdown', 'keydown'] as const;
 
-/** Calls `onIdle` once after `ms` without a pointer or key press on the document, or a `touch()`. */
+/**
+ * Calls `onIdle` once after `ms` without a pointer or key press on the document, or a `touch()`.
+ * `onActivity` runs on each such press while the timer is running.
+ */
 export class IdleTimer {
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private readonly reset = () => this.touch();
+  private readonly reset = () => {
+    if (this.timer === undefined) return;
+    this.touch();
+    this.onActivity?.();
+  };
 
-  constructor(private readonly ms: number, private readonly onIdle: () => void) {}
+  constructor(private readonly ms: number, private readonly onIdle: () => void, private readonly onActivity?: () => void) {}
 
   start() {
     this.stop();
