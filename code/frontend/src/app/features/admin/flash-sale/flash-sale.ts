@@ -59,6 +59,7 @@ export class FlashSaleEditor {
   readonly loaded = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly notice = signal('');
   private readonly toast = inject(Toast);
   readonly fieldErrors = signal<Record<string, string[]>>({});
   readonly dirty = signal(false);
@@ -167,6 +168,7 @@ export class FlashSaleEditor {
   }
 
   private async open(id: number | null) {
+    this.notice.set('');
     this.error.set('');
     this.setUrl(id);
     if (id === null) {
@@ -219,6 +221,7 @@ export class FlashSaleEditor {
 
   private touch() {
     this.dirty.set(true);
+    this.notice.set('');
   }
 
   setName(value: string) {
@@ -349,6 +352,7 @@ export class FlashSaleEditor {
   async save() {
     if (this.busy() || this.readOnly()) return;
     this.error.set('');
+    this.notice.set('');
     const errors = this.validate();
     this.fieldErrors.set(errors);
     const rowsBad = this.rowErrors().some(e => e.length);
@@ -426,7 +430,7 @@ export class FlashSaleEditor {
       rows: source.items.map(i => ({ ...i, book: { ...i.book } })),
     });
     this.dirty.set(true);
-    this.toast.show('Đã sao chép thành đợt mới. Chọn thời gian rồi lưu.');
+    this.notice.set('Đã sao chép thành đợt mới. Chọn thời gian rồi lưu.');
   }
 
   private fail(e: unknown, fallback: string) {

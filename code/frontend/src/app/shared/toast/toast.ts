@@ -24,9 +24,10 @@ export class Toast {
 
 @Component({
   selector: 'app-toast-host',
+  host: { role: 'status', 'aria-live': 'polite' },
   template: `
     @if (toast.message(); as text) {
-      <div class="toast" role="status">
+      <div class="toast">
         <span class="toast-icon" aria-hidden="true">✓</span>
         <span class="toast-text">{{ text }}</span>
         <button type="button" class="toast-close" aria-label="Đóng thông báo" (click)="toast.dismiss()">×</button>

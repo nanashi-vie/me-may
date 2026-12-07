@@ -10,17 +10,19 @@ function host() {
   fixture.detectChanges();
   const text = () => {
     fixture.detectChanges();
-    return fixture.nativeElement.querySelector('[role="status"]')?.textContent ?? null;
+    return fixture.nativeElement.querySelector('.toast')?.textContent ?? null;
   };
   return { fixture, text };
 }
 
 it('shows the message then hides it after 5000 ms', () => {
   const toast = TestBed.inject(Toast);
-  const { text } = host();
+  const { fixture, text } = host();
   expect(text()).toBeNull();
+  expect(fixture.nativeElement.getAttribute('role')).toBe('status');
   toast.show('Đã lưu.');
   expect(text()).toContain('Đã lưu.');
+  expect(fixture.nativeElement.textContent).toContain('Đã lưu.');
   vi.advanceTimersByTime(4999);
   expect(toast.message()).toBe('Đã lưu.');
   vi.advanceTimersByTime(1);

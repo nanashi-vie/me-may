@@ -47,6 +47,7 @@ export class CustomerDetailPage {
           this.loading.set(true);
           this.busy.set(false);
           if (!this.auth.user()) {
+            this.toast.dismiss();
             return of(null);
           }
           return this.api.detail(params.get('id') || '').pipe(

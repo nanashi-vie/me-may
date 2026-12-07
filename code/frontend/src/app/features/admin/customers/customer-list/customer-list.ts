@@ -69,6 +69,7 @@ export class CustomerList {
           };
           this.filter.set(filter);
           if (!this.auth.user()) {
+            this.toast.dismiss();
             return of(null);
           }
           return this.api.list(filter).pipe(
