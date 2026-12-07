@@ -163,6 +163,16 @@ class OwnerPinIntegrationTest {
     }
 
     @Test
+    void passwordLongerThanBcryptLimitIsRejectedAsInvalid() throws Exception {
+        var owner = owner();
+        var tooLong = setPin(owner, "ă".repeat(37), "123456");
+        assertError(tooLong, 400, "validation_error");
+        assertThat(JsonPath.<java.util.List<?>>read(tooLong.body(), "$.fieldErrors.password")).isNotEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from owner_pin_credential where password_failures > 0", Integer.class)).isZero();
+        assertError(setPin(owner, "a".repeat(72), "123456"), 422, "incorrect_password");
+    }
+
+    @Test
     void unlockExpiresAfterFiveIdleMinutesAndSlides() throws Exception {
         var owner = owner();
         assertThat(setPin(owner, "test-password-123", "123456").statusCode()).isEqualTo(204);

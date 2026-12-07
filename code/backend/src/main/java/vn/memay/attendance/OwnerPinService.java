@@ -7,8 +7,11 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HttpSessionMutexListener;
+import org.springframework.web.util.WebUtils;
 import vn.memay.audit.AuditService;
 import vn.memay.auth.AdminUser;
 import vn.memay.common.AdminApiException;
@@ -22,6 +25,9 @@ class OwnerPinService {
 
     record Status(boolean set, boolean unlocked) {}
     record SetPin(@NotBlank String password, @NotNull @Pattern(regexp = "[0-9]{6}") String pin) {}
+    record UnlockPin(@NotNull @Pattern(regexp = "[0-9]{6}") String pin) {}
+    /** BCrypt only reads 72 bytes and Spring's encoder rejects longer input. */
+    private static final int MAX_PASSWORD_BYTES = 72;
     record Unlock(long adminUserId, long revision, OffsetDateTime expiresAt) implements Serializable {}
     private record Credential(String hash, long revision, int failures, OffsetDateTime blockedUntil,
                               int passwordFailures, OffsetDateTime passwordBlockedUntil) {
@@ -40,6 +46,12 @@ class OwnerPinService {
         this.audit = audit;
     }
 
+    /** Gives every session a stable mutex so unlock, lock and the sliding refresh cannot interleave. */
+    @Bean
+    static HttpSessionMutexListener ownerPinSessionMutexListener() {
+        return new HttpSessionMutexListener();
+    }
+
     Status status(AdminUser owner, HttpSession session) {
         var credential = credential(owner, false);
         boolean set = credential != null && credential.set();
@@ -49,6 +61,9 @@ class OwnerPinService {
     /** Sets, changes or resets the PIN with the account password; every earlier unlock stops working. */
     @Transactional(noRollbackFor = AdminApiException.class)
     public void set(AdminUser owner, SetPin input, HttpSession session) {
+        if (input.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw AdminApiException.field("password", "Giá trị bắt buộc hoặc không hợp lệ");
+        }
         jdbc.update("insert into owner_pin_credential(admin_user_id) values (?) on conflict do nothing", owner.getId());
         var credential = credential(owner, true);
         var now = time.now();
@@ -73,24 +88,30 @@ class OwnerPinService {
 
     @Transactional(noRollbackFor = AdminApiException.class)
     public void unlock(AdminUser owner, String pin, HttpSession session) {
-        session.removeAttribute(UNLOCK);
-        long revision = verify(owner, pin);
-        session.setAttribute(UNLOCK, new Unlock(owner.getId(), revision, time.now().plusMinutes(IDLE_MINUTES)));
+        synchronized (WebUtils.getSessionMutex(session)) {
+            session.removeAttribute(UNLOCK);
+            long revision = verify(owner, pin);
+            session.setAttribute(UNLOCK, new Unlock(owner.getId(), revision, time.now().plusMinutes(IDLE_MINUTES)));
+        }
     }
 
     void lock(HttpSession session) {
-        session.removeAttribute(UNLOCK);
+        synchronized (WebUtils.getSessionMutex(session)) {
+            session.removeAttribute(UNLOCK);
+        }
     }
 
     /** Guard for owner-locked APIs: 423 unless unlocked; each allowed call extends the unlock by 5 minutes. */
     void requireUnlocked(AdminUser owner, HttpSession session) {
         var credential = credential(owner, false);
         if (credential == null || !credential.set()) throw new AdminApiException(423, "owner_pin_missing");
-        if (!valid(owner, credential, session)) {
-            session.removeAttribute(UNLOCK);
-            throw new AdminApiException(423, "owner_locked");
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (!valid(owner, credential, session)) {
+                session.removeAttribute(UNLOCK);
+                throw new AdminApiException(423, "owner_locked");
+            }
+            session.setAttribute(UNLOCK, new Unlock(owner.getId(), credential.revision(), time.now().plusMinutes(IDLE_MINUTES)));
         }
-        session.setAttribute(UNLOCK, new Unlock(owner.getId(), credential.revision(), time.now().plusMinutes(IDLE_MINUTES)));
     }
 
     /** Checks the owner PIN for a single action, sharing the wrong-PIN counter, without unlocking. */

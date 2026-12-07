@@ -28,6 +28,10 @@ class AttendanceIntegrationTest {
         props.add("spring.datasource.url", () -> vn.memay.support.PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")));
     }
 
+    private static final String OWNER_PIN = """
+            {"ownerPin":"999999"}
+            """;
+
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
     private HttpClient client;
@@ -118,6 +122,12 @@ class AttendanceIntegrationTest {
                 """);
         assertThat(response.statusCode()).isEqualTo(201);
         return JsonPath.read(response.body(), "$.id");
+    }
+
+    private void ownerPin() throws Exception {
+        assertThat(api("PUT", "/owner-pin", """
+                {"password":"test-password-123","pin":"999999"}
+                """).statusCode()).isEqualTo(204);
     }
 
     private HttpResponse<String> verify(int id, String pin) throws Exception {
@@ -260,14 +270,15 @@ class AttendanceIntegrationTest {
 
     @Test void pinResetAndDeactivationInvalidatePreviouslyVerifiedGrants() throws Exception {
         int id = employee();
+        ownerPin();
         String previous = JsonPath.read(verify(id, "012345").body(), "$.token");
         assertThat(api("PUT", "/employees/" + id + "/pin", """
-                {"pin":"654321"}
+                {"pin":"654321","oldPin":"012345"}
                 """).statusCode()).isEqualTo(204);
         assertThat(punch(previous, "START", true).statusCode()).isEqualTo(403);
         String current = JsonPath.read(verify(id, "654321").body(), "$.token");
         assertThat(api("PUT", "/employees/" + id, """
-                {"fullName":"Nguyễn An","active":false,"version":0}
+                {"fullName":"Nguyễn An","active":false,"version":0,"ownerPin":"999999"}
                 """).statusCode()).isEqualTo(200);
         assertThat(punch(current, "START", true).statusCode()).isEqualTo(409);
         assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Integer.class, id))
@@ -276,19 +287,20 @@ class AttendanceIntegrationTest {
 
     @Test void deletingHidesEmployeeKeepsHistoryAndDropsFutureSchedule() throws Exception {
         int id = employee();
+        ownerPin();
         for (String monday : java.util.List.of("2026-11-09", "2026-11-16")) {
             assertThat(api("PUT", "/weeks/" + monday, """
                     {"version":0,"rows":[{"employeeId":%d,"days":[true,false,false,false,false,false,false]}]}
                     """.formatted(id)).statusCode()).isEqualTo(200);
         }
         assertThat(punch(JsonPath.read(verify(id, "012345").body(), "$.token"), "START", true).statusCode()).isEqualTo(200);
-        var open = api("DELETE", "/employees/" + id, null);
+        var open = api("DELETE", "/employees/" + id, OWNER_PIN);
         assertThat(open.statusCode()).isEqualTo(409);
         assertThat(open.body()).contains("open_shift");
         NOW.set(NOW.get().plusSeconds(3600));
         assertThat(punch(JsonPath.read(verify(id, "012345").body(), "$.token"), "END", true).statusCode()).isEqualTo(200);
 
-        assertThat(api("DELETE", "/employees/" + id, null).statusCode()).isEqualTo(204);
+        assertThat(api("DELETE", "/employees/" + id, OWNER_PIN).statusCode()).isEqualTo(204);
 
         assertThat(api("GET", "/employees", null).body()).doesNotContain("Nguyễn An");
         assertThat(jdbc.queryForObject("select count(*) from employee_pin_credential where employee_id=?", Integer.class, id)).isZero();
@@ -300,9 +312,9 @@ class AttendanceIntegrationTest {
         assertThat(JsonPath.<String>read(report, "$.summary[0].name")).isEqualTo("Nguyễn An (đã xóa)");
         assertThat(verify(id, "012345").statusCode()).isNotEqualTo(200);
         assertThat(api("PUT", "/employees/" + id, """
-                {"fullName":"Nguyễn An","active":true,"version":1}
+                {"fullName":"Nguyễn An","active":true,"version":1,"ownerPin":"999999"}
                 """).statusCode()).isEqualTo(404);
-        assertThat(api("DELETE", "/employees/" + id, null).statusCode()).isEqualTo(404);
+        assertThat(api("DELETE", "/employees/" + id, OWNER_PIN).statusCode()).isEqualTo(404);
         assertThat(jdbc.queryForObject("select count(*) from audit_event where target_type='EMPLOYEE' and target_id=? and action='DELETE'",
                 Integer.class, id)).isEqualTo(1);
     }
@@ -310,7 +322,7 @@ class AttendanceIntegrationTest {
     @Test void staffCannotDeleteEmployee() throws Exception {
         int id = employee();
         assertThat(login("staff@test.local").statusCode()).isEqualTo(200);
-        assertThat(api("DELETE", "/employees/" + id, null).statusCode()).isEqualTo(403);
+        assertThat(api("DELETE", "/employees/" + id, OWNER_PIN).statusCode()).isEqualTo(403);
     }
 
     @Test void crossMidnightShiftBelongsToStartDayEvenAcrossWeekAndMonth() throws Exception {

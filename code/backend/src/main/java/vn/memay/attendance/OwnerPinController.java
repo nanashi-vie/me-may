@@ -31,7 +31,7 @@ class OwnerPinController {
 
     @PostMapping("/unlock")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void unlock(@Valid @RequestBody EmployeeService.Pin input, Authentication authentication, HttpSession session) {
+    void unlock(@Valid @RequestBody OwnerPinService.UnlockPin input, Authentication authentication, HttpSession session) {
         pins.unlock(actors.current(authentication), input.pin(), session);
     }
 

@@ -6,7 +6,6 @@ import java.time.*;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.memay.common.AdminApiException;
@@ -23,51 +22,32 @@ class AttendanceService {
                     OffsetDateTime startedAt, OffsetDateTime expiresAt) {}
     record Verification(Grant grant, Verified view) {}
     record Result(Action action, OffsetDateTime recordedAt, AttendanceSession.Status status) {}
-    private record Credential(String hash, long revision, int failures, OffsetDateTime blockedUntil) {}
-    private static final int PIN_LIMIT = 5;
 
     private final JdbcTemplate jdbc;
     private final EmployeeService employees;
     private final ScheduleService schedules;
     private final AttendanceTime time;
-    private final PasswordEncoder passwords;
 
     AttendanceService(JdbcTemplate jdbc, EmployeeService employees, ScheduleService schedules,
-                      AttendanceTime time, PasswordEncoder passwords) {
+                      AttendanceTime time) {
         this.jdbc = jdbc;
         this.employees = employees;
         this.schedules = schedules;
         this.time = time;
-        this.passwords = passwords;
     }
 
     @Transactional(noRollbackFor = AdminApiException.class)
     public Verification verify(Verify input) {
         var employee = activeEmployee(input.employeeId());
-        var credential = credential(employee.id());
-        var now = time.now();
-        boolean wasBlocked = credential.blockedUntil() != null;
-        if (wasBlocked && now.isBefore(credential.blockedUntil())) {
-            throw new AdminApiException(429, "pin_locked");
-        }
-        if (!passwords.matches(input.pin(), credential.hash())) {
-            int failures = (wasBlocked ? 0 : credential.failures()) + 1;
-            boolean blocked = failures >= PIN_LIMIT;
-            jdbc.update("update employee_pin_credential set failures=?, blocked_until=? where employee_id=?",
-                    failures, blocked ? now.plusMinutes(5) : null, employee.id());
-            throw new AdminApiException(blocked ? 429 : 422, blocked ? "pin_locked" : "incorrect_pin");
-        }
-        if (credential.failures() > 0) {
-            jdbc.update("update employee_pin_credential set failures=0, blocked_until=null where employee_id=?", employee.id());
-        }
+        long pinRevision = employees.checkPin(employee.id(), input.pin());
 
-        now = time.now();
+        var now = time.now();
         LocalDate day = AttendanceTime.day(now);
         int mask = schedules.mask(employee.id(), day);
         var last = latest(employee.id());
         var status = last == null ? AttendanceSession.Status.READY : last.status(now);
         boolean working = last != null && last.endedAt() == null;
-        var grant = new Grant(UUID.randomUUID(), employee.id(), credential.revision(),
+        var grant = new Grant(UUID.randomUUID(), employee.id(), pinRevision,
                 last == null ? null : last.id(), last == null ? null : last.version(),
                 working ? Action.END : Action.START, now.plusSeconds(30));
         var view = new Verified(grant.token(), employee.fullName(), AttendanceTime.monday(day), day,
@@ -83,7 +63,7 @@ class AttendanceService {
         }
         activeEmployee(grant.employeeId());
         var now = time.now();
-        if (!now.isBefore(grant.expiresAt()) || credential(grant.employeeId()).revision() != grant.pinRevision()) {
+        if (!now.isBefore(grant.expiresAt()) || pinRevision(grant.employeeId()) != grant.pinRevision()) {
             throw new AdminApiException(403, "punch_expired");
         }
         if (grant.action() != input.action()) throw new AdminApiException(409, "shift_changed");
@@ -132,11 +112,8 @@ class AttendanceService {
         return employee;
     }
 
-    private Credential credential(long employeeId) {
-        return jdbc.queryForObject("""
-                select pin_hash, revision, failures, blocked_until from employee_pin_credential where employee_id=?
-                """, (rs, row) -> new Credential(rs.getString(1), rs.getLong(2), rs.getInt(3),
-                rs.getObject(4, OffsetDateTime.class)), employeeId);
+    private long pinRevision(long employeeId) {
+        return jdbc.queryForObject("select revision from employee_pin_credential where employee_id=?", Long.class, employeeId);
     }
 
     private AttendanceSession latest(long employeeId) {

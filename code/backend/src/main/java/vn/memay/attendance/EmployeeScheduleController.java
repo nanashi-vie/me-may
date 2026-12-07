@@ -36,20 +36,21 @@ class EmployeeScheduleController {
     }
 
     @PutMapping("/employees/{id}")
-    EmployeeService.Employee edit(@PathVariable long id, @Valid @RequestBody EmployeeService.Edit input) {
-        return employees.edit(id, input);
+    EmployeeService.Employee edit(@PathVariable long id, @Valid @RequestBody EmployeeService.Edit input,
+            Authentication authentication) {
+        return employees.edit(id, input, actors.current(authentication));
     }
 
     @DeleteMapping("/employees/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable long id, Authentication authentication) {
-        employees.delete(id, actors.current(authentication));
+    void delete(@PathVariable long id, @Valid @RequestBody EmployeeService.Delete input, Authentication authentication) {
+        employees.delete(id, input, actors.current(authentication));
     }
 
     @PutMapping("/employees/{id}/pin")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reset(@PathVariable long id, @Valid @RequestBody EmployeeService.Pin input) {
-        employees.reset(id, input);
+    void reset(@PathVariable long id, @Valid @RequestBody EmployeeService.Pin input, Authentication authentication) {
+        employees.reset(id, input, actors.current(authentication));
     }
 
     @GetMapping("/weeks/{monday}")
