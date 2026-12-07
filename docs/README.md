@@ -48,7 +48,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Đang mở:
 
-- `ATTENDANCE-02`: [Nhân viên, Chấm công và Bảng công đợt 2](specs/EMPLOYEE_TIMESHEET.md) — thay một phần [chấm công](product/ATTENDANCE.md); đọc cả hai khi làm phần nhân viên.
+- `ATTENDANCE-02`: [Nhân viên, Chấm công và Bảng công đợt 2](specs/EMPLOYEE_TIMESHEET.md) — thay một phần [chấm công](product/ATTENDANCE.md); đọc cả hai khi làm phần nhân viên. Kế hoạch: [plan](specs/EMPLOYEE_TIMESHEET_PLAN.md).
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,

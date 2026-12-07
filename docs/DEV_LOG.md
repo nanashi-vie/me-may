@@ -6133,3 +6133,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chưa có code nên chưa chạy test.
 - **Tiếp theo**: owner duyệt spec → `writing-plans` → triển khai trên `dev` hoặc branch `claude/` từ `dev`. Migration dự kiến V47.
 - **Git**: owner duyệt spec 07/12; spec, chỉ mục, log commit trên `dev`, chưa push.
+- **Plan**: [EMPLOYEE_TIMESHEET_PLAN](specs/EMPLOYEE_TIMESHEET_PLAN.md), 11 task (5 backend, 5 frontend, 1 tài liệu/kiểm thực tế); chờ owner chọn cách thực thi.
