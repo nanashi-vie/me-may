@@ -20,18 +20,23 @@ class AttendanceService {
     record Verified(UUID token, String fullName, LocalDate monday, LocalDate today, List<Boolean> days,
                     boolean outsideSchedule, AttendanceSession.Status status, OffsetDateTime serverTime,
                     OffsetDateTime startedAt, OffsetDateTime expiresAt) {}
+    record Timesheet(@NotNull UUID token, @NotNull LocalDate monday) {}
     record Verification(Grant grant, Verified view) {}
     record Result(Action action, OffsetDateTime recordedAt, AttendanceSession.Status status) {}
 
+    static final long GRANT_MINUTES = 5;
+
     private final JdbcTemplate jdbc;
     private final EmployeeService employees;
+    private final TimesheetService timesheets;
     private final ScheduleService schedules;
     private final AttendanceTime time;
 
-    AttendanceService(JdbcTemplate jdbc, EmployeeService employees, ScheduleService schedules,
-                      AttendanceTime time) {
+    AttendanceService(JdbcTemplate jdbc, EmployeeService employees, TimesheetService timesheets,
+                      ScheduleService schedules, AttendanceTime time) {
         this.jdbc = jdbc;
         this.employees = employees;
+        this.timesheets = timesheets;
         this.schedules = schedules;
         this.time = time;
     }
@@ -49,11 +54,28 @@ class AttendanceService {
         boolean working = last != null && last.endedAt() == null;
         var grant = new Grant(UUID.randomUUID(), employee.id(), pinRevision,
                 last == null ? null : last.id(), last == null ? null : last.version(),
-                working ? Action.END : Action.START, now.plusSeconds(30));
+                working ? Action.END : Action.START, now.plusMinutes(GRANT_MINUTES));
         var view = new Verified(grant.token(), employee.fullName(), AttendanceTime.monday(day), day,
                 ScheduleService.days(mask), !ScheduleService.scheduled(mask, day), status, now,
                 working ? last.startedAt() : null, grant.expiresAt());
         return new Verification(grant, view);
+    }
+
+    /** Checks the token and returns the grant slid to 5 minutes from now; every call with a live token extends it. */
+    public Grant slide(Grant grant, UUID token) {
+        if (grant == null || !grant.token().equals(token)) throw new AdminApiException(403, "punch_expired");
+        activeEmployee(grant.employeeId());
+        var now = time.now();
+        if (!now.isBefore(grant.expiresAt()) || pinRevision(grant.employeeId()) != grant.pinRevision()) {
+            throw new AdminApiException(403, "punch_expired");
+        }
+        return new Grant(grant.token(), grant.employeeId(), grant.pinRevision(), grant.lastId(), grant.lastVersion(),
+                grant.action(), now.plusMinutes(GRANT_MINUTES));
+    }
+
+    /** The grant's own employee week, as the employee may see it. */
+    public TimesheetService.WeekCard timesheet(Grant slid, LocalDate monday) {
+        return timesheets.employeeCard(slid.employeeId(), monday);
     }
 
     @Transactional

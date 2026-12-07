@@ -158,7 +158,7 @@ class AttendanceIntegrationTest {
         String start = JsonPath.read(verify(id, "012345").body(), "$.token");
         assertThat(punch(start, "START", false).statusCode()).isEqualTo(409);
         assertThat(punch(start, "START", true).statusCode()).isEqualTo(200);
-        assertThat(punch(start, "START", true).statusCode()).isEqualTo(200);
+        assertThat(punch(start, "START", true).statusCode()).isEqualTo(403); // the grant ends with the punch
         assertThat(jdbc.queryForObject("select count(*) from attendance_session where employee_id=?", Integer.class, id))
                 .isEqualTo(1);
 
@@ -178,7 +178,7 @@ class AttendanceIntegrationTest {
     @Test void pinVerificationExpiresAndWrongAttemptsAreLimited() throws Exception {
         int id = employee();
         var valid = verify(id, "012345");
-        NOW.set(NOW.get().plusSeconds(30));
+        NOW.set(NOW.get().plusSeconds(5 * 60));
         assertThat(punch(JsonPath.read(valid.body(), "$.token"), "START", true).statusCode()).isEqualTo(403);
         for (int i = 0; i < 4; i++) assertThat(verify(id, "999999").statusCode()).isEqualTo(422);
         assertThat(verify(id, "999999").statusCode()).isEqualTo(429);
