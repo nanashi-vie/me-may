@@ -14,4 +14,11 @@ class SecurityConfigurationTest {
         assertThat(value.value()).isEqualTo("${memay.security.bcrypt-strength:12}");
         assertThat(new SecurityConfiguration().passwordEncoder(12).encode("sample-secret")).startsWith("$2a$12$");
     }
+
+    @Test
+    void adminSessionIdlesOutAfterSixtyMinutes() {
+        var yaml = new org.springframework.beans.factory.config.YamlPropertiesFactoryBean();
+        yaml.setResources(new org.springframework.core.io.ClassPathResource("application.yml"));
+        assertThat(yaml.getObject().getProperty("server.servlet.session.timeout")).isEqualTo("60m");
+    }
 }
