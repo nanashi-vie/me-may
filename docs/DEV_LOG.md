@@ -6182,5 +6182,5 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Review cuối** (subagent opus): không Critical; đã sửa 2 Important + 2 Minor nâng hạng (xem `ORDER_VERIFICATION`). Minor để sau ghi ở bằng chứng.
 - **Chưa chạy**: mở-lưu-nhập lại bằng Excel/Numbers thật; luồng sửa trên trình duyệt (phủ bằng test API); production.
 - **Ghi chú môi trường**: giữa phiên checkout chính bị chuyển sang `claude/customer-bill-sync-social`; công việc làm ở worktree `.claude/worktrees/order-reconcile` (có symlink `.env`, `node_modules` của frontend và image-worker, đều bị Git bỏ qua).
-- **Tiếp theo**: owner thử Excel thật, review, tích hợp `claude/order-reconcile` vào `dev`; deploy backend trước frontend theo rollout.
-- **Git**: branch `claude/order-reconcile` từ `dev` (`34958d2`), chưa merge, chưa push.
+- **Tiếp theo**: owner thử Excel thật, review, user merge `dev` qua `main`; deploy backend trước frontend theo rollout.
+- **Git**: branch `claude/order-reconcile` từ `dev` (`34958d2`); user yêu cầu merge vào `dev` → fast-forward (dev không đổi từ lúc tách, cây trùng cây đã chạy test) và push `origin/dev`. Chưa merge `main`, chưa deploy.
