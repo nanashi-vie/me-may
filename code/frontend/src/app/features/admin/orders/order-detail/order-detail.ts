@@ -67,6 +67,7 @@ import {
   toggleOrderItemCheck,
   writeOrderChecks,
 } from './order-item-checks';
+import { Toast } from '../../../../shared/toast/toast';
 type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
 const tabOf = (q: string | null | undefined): Tab => (q === 'bill' || q === 'total' ? 'bill' : 'detail');
@@ -141,7 +142,7 @@ export class OrderDetailPage {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly fieldErrors = signal<Record<string, string[]>>({});
-  readonly toast = signal('');
+  private readonly toast = inject(Toast);
   readonly pending = signal<Pending | null>(null);
   readonly paymentConflict = signal(false);
   /** The receipt stays outside `pending` (which is JSON-cloned) so a retry resends the same file. */
@@ -527,7 +528,6 @@ export class OrderDetailPage {
     this.busy.set(false);
     this.error.set('');
     this.fieldErrors.set({});
-    this.toast.set('');
     this.itemForm()?.close();
     this.allNotes.set(false);
     this.reloadBill = true;
@@ -720,7 +720,7 @@ export class OrderDetailPage {
           this.checkingBooks.set(false);
         }
         if (p.kind === 'command' || p.kind === 'update') this.reloadBill = true;
-        this.toast.set('Đã lưu thao tác.');
+        this.toast.show('Đã lưu thao tác.');
         if (p.kind === 'create') {
           this.selectedCustomer.set(null);
           void this.router.navigate(['/admin/orders', r.id]);

@@ -49,6 +49,7 @@ import { keepEnd, vnd } from '../order-values';
 import { ORDER_TABS, OrderSub, OrderTab, orderQuery, parseOrderQuery, tabOf } from './order-groups';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
+import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
   selector: 'app-order-list',
@@ -144,7 +145,7 @@ export class OrderList {
   readonly filterOpen = signal(false);
   readonly loading = signal(true);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   readonly statusLabel = statusLabel;
   readonly warningLabels = WARNING_LABELS;
   readonly money = vnd;
@@ -409,7 +410,7 @@ export class OrderList {
     this.trash().open({ id, version, code: orderCode, name: customerNameSnapshot, blocked });
   }
   onTrashed(code: string) {
-    this.notice.set('Đã chuyển ' + code + ' vào Thùng rác.');
+    this.toast.show('Đã chuyển ' + code + ' vào Thùng rác.');
     this.refresh();
   }
   toggleExport() {

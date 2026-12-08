@@ -172,6 +172,7 @@
     @if (error()) {
       <p class="error admin-layout-error" role="alert">{{ error() }}</p>
     }
+    <app-toast-host />
     <main class="admin-content"><router-outlet /></main>
   </div>
 </div>

@@ -6,7 +6,6 @@ import java.time.*;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.memay.common.AdminApiException;
@@ -21,71 +20,64 @@ class AttendanceService {
     record Verified(UUID token, String fullName, LocalDate monday, LocalDate today, List<Boolean> days,
                     boolean outsideSchedule, AttendanceSession.Status status, OffsetDateTime serverTime,
                     OffsetDateTime startedAt, OffsetDateTime expiresAt) {}
+    record Timesheet(@NotNull UUID token, @NotNull LocalDate monday) {}
     record Verification(Grant grant, Verified view) {}
     record Result(Action action, OffsetDateTime recordedAt, AttendanceSession.Status status) {}
-    private record Credential(String hash, long revision, int failures, OffsetDateTime blockedUntil) {}
-    private static final int PIN_LIMIT = 5;
+
+    static final long GRANT_MINUTES = 5;
 
     private final JdbcTemplate jdbc;
     private final EmployeeService employees;
+    private final TimesheetService timesheets;
     private final ScheduleService schedules;
     private final AttendanceTime time;
-    private final PasswordEncoder passwords;
 
-    AttendanceService(JdbcTemplate jdbc, EmployeeService employees, ScheduleService schedules,
-                      AttendanceTime time, PasswordEncoder passwords) {
+    AttendanceService(JdbcTemplate jdbc, EmployeeService employees, TimesheetService timesheets,
+                      ScheduleService schedules, AttendanceTime time) {
         this.jdbc = jdbc;
         this.employees = employees;
+        this.timesheets = timesheets;
         this.schedules = schedules;
         this.time = time;
-        this.passwords = passwords;
     }
 
     @Transactional(noRollbackFor = AdminApiException.class)
     public Verification verify(Verify input) {
         var employee = activeEmployee(input.employeeId());
-        var credential = credential(employee.id());
-        var now = time.now();
-        boolean wasBlocked = credential.blockedUntil() != null;
-        if (wasBlocked && now.isBefore(credential.blockedUntil())) {
-            throw new AdminApiException(429, "pin_locked");
-        }
-        if (!passwords.matches(input.pin(), credential.hash())) {
-            int failures = (wasBlocked ? 0 : credential.failures()) + 1;
-            boolean blocked = failures >= PIN_LIMIT;
-            jdbc.update("update employee_pin_credential set failures=?, blocked_until=? where employee_id=?",
-                    failures, blocked ? now.plusMinutes(5) : null, employee.id());
-            throw new AdminApiException(blocked ? 429 : 422, blocked ? "pin_locked" : "incorrect_pin");
-        }
-        if (credential.failures() > 0) {
-            jdbc.update("update employee_pin_credential set failures=0, blocked_until=null where employee_id=?", employee.id());
-        }
+        long pinRevision = employees.checkPin(employee.id(), input.pin());
 
-        now = time.now();
+        var now = time.now();
         LocalDate day = AttendanceTime.day(now);
         int mask = schedules.mask(employee.id(), day);
         var last = latest(employee.id());
         var status = last == null ? AttendanceSession.Status.READY : last.status(now);
         boolean working = last != null && last.endedAt() == null;
-        var grant = new Grant(UUID.randomUUID(), employee.id(), credential.revision(),
+        var grant = new Grant(UUID.randomUUID(), employee.id(), pinRevision,
                 last == null ? null : last.id(), last == null ? null : last.version(),
-                working ? Action.END : Action.START, now.plusSeconds(30));
+                working ? Action.END : Action.START, now.plusMinutes(GRANT_MINUTES));
         var view = new Verified(grant.token(), employee.fullName(), AttendanceTime.monday(day), day,
                 ScheduleService.days(mask), !ScheduleService.scheduled(mask, day), status, now,
                 working ? last.startedAt() : null, grant.expiresAt());
         return new Verification(grant, view);
     }
 
+    /** Checks the token and returns the grant slid to 5 minutes from now; every call with a live token extends it. */
+    public Grant slide(Grant grant, UUID token) {
+        var now = time.now();
+        requireLive(grant, token, now);
+        return new Grant(grant.token(), grant.employeeId(), grant.pinRevision(), grant.lastId(), grant.lastVersion(),
+                grant.action(), now.plusMinutes(GRANT_MINUTES));
+    }
+
+    /** The grant's own employee week, as the employee may see it. */
+    public TimesheetService.WeekCard timesheet(Grant slid, LocalDate monday) {
+        return timesheets.employeeCard(slid.employeeId(), monday);
+    }
+
     @Transactional
     public Result punch(Grant grant, Punch input) {
-        if (grant == null || !grant.token().equals(input.token())) {
-            throw new AdminApiException(403, "punch_expired");
-        }
-        activeEmployee(grant.employeeId());
         var now = time.now();
-        if (!now.isBefore(grant.expiresAt()) || credential(grant.employeeId()).revision() != grant.pinRevision()) {
-            throw new AdminApiException(403, "punch_expired");
-        }
+        requireLive(grant, input.token(), now);
         if (grant.action() != input.action()) throw new AdminApiException(409, "shift_changed");
 
         var receipt = jdbc.query("""
@@ -126,17 +118,23 @@ class AttendanceService {
         return new Result(input.action(), now, AttendanceSession.Status.COMPLETED);
     }
 
+    /** The one gate for a punch grant: right token, active employee, not expired, PIN unchanged since verify. */
+    private void requireLive(Grant grant, UUID token, OffsetDateTime now) {
+        if (grant == null || !grant.token().equals(token)) throw new AdminApiException(403, "punch_expired");
+        activeEmployee(grant.employeeId());
+        if (!now.isBefore(grant.expiresAt()) || pinRevision(grant.employeeId()) != grant.pinRevision()) {
+            throw new AdminApiException(403, "punch_expired");
+        }
+    }
+
     private EmployeeService.Employee activeEmployee(long employeeId) {
         var employee = employees.get(employeeId, true);
         if (!employee.active()) throw new AdminApiException(409, "inactive_employee");
         return employee;
     }
 
-    private Credential credential(long employeeId) {
-        return jdbc.queryForObject("""
-                select pin_hash, revision, failures, blocked_until from employee_pin_credential where employee_id=?
-                """, (rs, row) -> new Credential(rs.getString(1), rs.getLong(2), rs.getInt(3),
-                rs.getObject(4, OffsetDateTime.class)), employeeId);
+    private long pinRevision(long employeeId) {
+        return jdbc.queryForObject("select revision from employee_pin_credential where employee_id=?", Long.class, employeeId);
     }
 
     private AttendanceSession latest(long employeeId) {

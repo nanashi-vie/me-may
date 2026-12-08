@@ -8,6 +8,7 @@ import { CustomerApi } from '../customer-api';
 import { CustomerDetail } from '../customer-models';
 import { CustomerOrderHistory } from '../../orders/customer-order-history/customer-order-history';
 import { CustomerForm } from '../customer-form/customer-form';
+import { Toast } from '../../../../shared/toast/toast';
 @Component({
   selector: 'app-customer-detail',
   imports: [DatePipe, RouterLink, CustomerForm, CustomerOrderHistory],
@@ -26,7 +27,7 @@ export class CustomerDetailPage {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly toast = signal('');
+  private readonly toast = inject(Toast);
   readonly backQuery = this.route.snapshot.queryParams;
   readonly socialFields = [
     { key: 'zaloName', label: 'Tên Zalo' },
@@ -46,7 +47,7 @@ export class CustomerDetailPage {
           this.loading.set(true);
           this.busy.set(false);
           if (!this.auth.user()) {
-            this.toast.set('');
+            this.toast.dismiss();
             return of(null);
           }
           return this.api.detail(params.get('id') || '').pipe(
@@ -73,7 +74,7 @@ export class CustomerDetailPage {
   }
   onSaved(customer: CustomerDetail) {
     this.customer.set(customer);
-    this.toast.set('Đã cập nhật khách hàng');
+    this.toast.show('Đã cập nhật khách hàng');
   }
   changeCustomerStatus() {
     const c = this.customer();
@@ -96,7 +97,7 @@ export class CustomerDetailPage {
           if (epoch !== this.auth.epoch()) return;
           this.busy.set(false);
           this.customer.set(customer);
-          this.toast.set(
+          this.toast.show(
             customer.status === 'ACTIVE' ? 'Đã khôi phục khách hàng' : 'Đã lưu trữ khách hàng',
           );
         },

@@ -1,31 +1,41 @@
-import { Component, HostListener, inject, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AttendanceApi, Employee } from './attendance-api';
-import { errorMessage } from './attendance-display';
+import { clockTime, closingTime, errorMessage } from './attendance-display';
+import { OwnerPin } from './owner-pin';
+import { Toast } from '../../../shared/toast/toast';
 
-const empty = { fullName: '', phone: '', startedOn: '', pin: '', active: true };
+const empty = { fullName: '', phone: '', startedOn: '', pin: '', active: true, ownerPin: '' };
 
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, OwnerPin],
   templateUrl: './employees.html',
   styleUrl: './attendance.scss',
 })
 export class Employees implements OnInit {
   private readonly api = inject(AttendanceApi);
+  private readonly router = inject(Router);
   readonly employees = signal<Employee[]>([]);
   readonly error = signal('');
-  private readonly navigationNotice = inject(Router).currentNavigation()?.extras.state?.['attendanceNotice'];
-  readonly notice = signal(typeof this.navigationNotice === 'string' ? this.navigationNotice : '');
+  private readonly toast = inject(Toast);
+  private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deletion');
   readonly busy = signal(false);
   readonly menuEmployee = signal<number | null>(null);
+  readonly deleting = signal<Employee | null>(null);
+  readonly deleteError = signal('');
   creating = false;
   editing: Employee | null = null;
   resetting: Employee | null = null;
   form = { ...empty };
   newPin = '';
+  proofPin = '';
+  resetWithOwnerPin = false;
+  deleteOwnerPin = '';
 
-  ngOnInit() { void this.load(); }
+  ngOnInit() {
+    void this.load();
+  }
 
   async load() {
     this.busy.set(true);
@@ -35,22 +45,31 @@ export class Employees implements OnInit {
     finally { this.busy.set(false); }
   }
 
+  /** Open shift line: "Đang làm từ 08:35", or "Cần kiểm tra · từ 08:35" once 20:30 of its start day has passed. */
+  shiftStatus(employee: Employee) {
+    const startedAt = employee.openShiftStartedAt;
+    if (!startedAt) return null;
+    const review = Date.now() >= closingTime(startedAt);
+    return { review, text: review ? `Cần kiểm tra · từ ${clockTime(startedAt)}` : `Đang làm từ ${clockTime(startedAt)}` };
+  }
+
   add() {
     this.select(null);
     this.creating = true;
   }
 
-  openMenu(id: number) {
-    if (!this.busy()) this.menuEmployee.set(id);
+  open(employee: Employee) {
+    if (employee.active) void this.router.navigate(['/admin/nhan-vien', employee.id, 'cham-cong']);
+    else this.select(employee);
   }
 
-  closeMenu(id: number) {
-    if (this.menuEmployee() === id) this.menuEmployee.set(null);
+  toggleMenu(id: number) {
+    if (!this.busy()) this.menuEmployee.update((current) => current === id ? null : id);
   }
 
   @HostListener('document:click', ['$event.target'])
   closeOutsideMenu(target: EventTarget | null) {
-    if (target instanceof Element && !target.closest('.employee-row')) this.menuEmployee.set(null);
+    if (target instanceof Element && !target.closest('.employee-actions')) this.menuEmployee.set(null);
   }
 
   select(employee: Employee | null) {
@@ -59,12 +78,13 @@ export class Employees implements OnInit {
     this.editing = employee;
     this.resetting = null;
     this.newPin = '';
+    this.proofPin = '';
+    this.resetWithOwnerPin = false;
     this.form = employee ? {
       fullName: employee.fullName, phone: employee.phone ?? '',
-      startedOn: employee.startedOn ?? '', active: employee.active, pin: '',
+      startedOn: employee.startedOn ?? '', active: employee.active, pin: '', ownerPin: '',
     } : { ...empty };
     this.error.set('');
-    this.notice.set('');
   }
 
   reset(employee: Employee) {
@@ -72,18 +92,39 @@ export class Employees implements OnInit {
     this.resetting = employee;
   }
 
-  async remove(employee: Employee) {
+  useOwnerPinForReset() {
+    this.resetWithOwnerPin = true;
+    this.proofPin = '';
+  }
+
+  confirmRemove(employee: Employee) {
     this.menuEmployee.set(null);
-    if (this.busy() || !window.confirm(`Xóa hồ sơ ${employee.fullName}? Hồ sơ sẽ ẩn khỏi danh sách, lịch và chấm công; báo cáo cũ vẫn giữ giờ công.`)) return;
+    if (this.busy()) return;
+    this.deleteOwnerPin = '';
+    this.deleteError.set('');
+    this.deleting.set(employee);
+    this.deleteDialog().nativeElement.showModal();
+  }
+
+  cancelRemove() {
+    const dialog = this.deleteDialog().nativeElement;
+    if (dialog.open) dialog.close();
+    this.deleting.set(null);
+    this.deleteOwnerPin = '';
+  }
+
+  async remove() {
+    const employee = this.deleting();
+    if (this.busy() || !employee) return;
     this.busy.set(true);
-    this.error.set('');
-    this.notice.set('');
+    this.deleteError.set('');
     try {
-      await this.api.remove(employee.id);
+      await this.api.remove(employee.id, this.deleteOwnerPin);
+      this.cancelRemove();
       this.employees.update((list) => list.filter((item) => item.id !== employee.id));
       if (this.editing?.id === employee.id) this.select(null);
-      this.notice.set(`Đã xóa hồ sơ ${employee.fullName}.`);
-    } catch (error) { this.error.set(errorMessage(error)); }
+      this.toast.show(`Đã xóa hồ sơ ${employee.fullName}.`);
+    } catch (error) { this.deleteError.set(errorMessage(error)); }
     finally { this.busy.set(false); }
   }
 
@@ -91,22 +132,22 @@ export class Employees implements OnInit {
     if (this.busy() || (!this.creating && !this.editing)) return;
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
     try {
-      const { fullName, phone, startedOn, active, pin } = this.form;
+      const { fullName, phone, startedOn, active, pin, ownerPin } = this.form;
       const fields = { fullName, phone: phone || null, startedOn: startedOn || null };
       if (this.resetting) {
-        await this.api.reset(this.resetting.id, this.newPin);
+        const proof = this.resetWithOwnerPin ? { ownerPin: this.proofPin } : { oldPin: this.proofPin };
+        await this.api.reset(this.resetting.id, this.newPin, proof);
         this.select(this.resetting);
-        this.notice.set('Đã đặt lại PIN.');
+        this.toast.show('Đã đặt lại PIN.');
       } else {
         const saved = this.editing
-          ? await this.api.edit(this.editing.id, { ...fields, active, version: this.editing.version })
+          ? await this.api.edit(this.editing.id, { ...fields, active, version: this.editing.version, ownerPin })
           : await this.api.create({ ...fields, pin });
         this.employees.update((list) => list.some((item) => item.id === saved.id)
           ? list.map((item) => item.id === saved.id ? saved : item) : [...list, saved]);
         this.select(saved);
-        this.notice.set(`Đã lưu hồ sơ ${saved.fullName}.`);
+        this.toast.show(`Đã lưu hồ sơ ${saved.fullName}.`);
       }
     } catch (error) { this.error.set(errorMessage(error)); }
     finally { this.busy.set(false); }

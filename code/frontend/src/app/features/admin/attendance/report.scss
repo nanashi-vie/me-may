@@ -1,0 +1,16 @@
+@use '../page-sheet' as sheet;
+
+/* Bảng công: browser-style tabs as on Đơn hàng, over one white card. */
+.report-tabs-row { display: flex; align-items: flex-end; gap: .75rem; margin-top: 1.25rem; }
+.report-tabs { @include sheet.strip; flex: 1; min-width: 0; }
+.report-tabs a { @include sheet.tab; }
+.report-tabs a.active { @include sheet.open; margin-bottom: -1px; }
+.report-tabs a:focus-visible { outline: 2px solid var(--admin-primary, #2563eb); outline-offset: -2px; }
+.report-tabs-row > button { flex: none; margin-bottom: .35rem; }
+.report-card { @include sheet.card; padding: 1.25rem; }
+.report-card.first-open { border-top-left-radius: 0; }
+.week-nav { align-items: center; margin-top: 0; }
+.clickable-row { cursor: pointer; }
+.clickable-row:hover { background: #f9fafb; }
+.report-export { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #eaecf0; }
+.report-export button[aria-pressed='true'] { border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); }

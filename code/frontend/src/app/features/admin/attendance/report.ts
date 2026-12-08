@@ -1,112 +1,286 @@
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { AttendanceApi, Employee, Report, ReportQuery } from './attendance-api';
-import { closingTime, displayDay, errorMessage, localInput, today } from './attendance-display';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Toast } from '../../../shared/toast/toast';
+import { AttendanceApi, ShiftView, WeekCard, WeekSummary } from './attendance-api';
+import { addDays, displayDay, errorCode, errorMessage, hours, monday, today as deviceToday } from './attendance-display';
+import { IdleTimer } from './idle-timer';
+import { defaultPayMonth, PayMonth, payMonths } from './pay-month';
+import { ShiftEditDialog } from './shift-edit-dialog';
+import { WeekCardView } from './week-card';
 
+const IDLE_MS = 300_000;
+/** Activity slides the server unlock at most this often. */
+const CHECK_MS = 60_000;
+const PAGE = '/admin/cham-cong/bao-cao';
+
+type Tab = 'all' | number;
+/** loading: owner PIN status unknown; missing: no owner PIN yet; locked: PIN form; open: unlocked. */
+type Access = 'loading' | 'missing' | 'locked' | 'open';
+
+function isMonday(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return !isNaN(date.getTime()) && date.toISOString().startsWith(value) && date.getUTCDay() === 1;
+}
+
+function isLocked(error: unknown) {
+  const code = errorCode(error);
+  return code === 'owner_locked' || code === 'owner_pin_missing';
+}
+
+/** dd-mm-yyyy for the export file name. */
+function fileDay(day: string) {
+  return day.split('-').reverse().join('-');
+}
+
+/** Owner-only weekly timesheet: locked by the owner PIN, one tab for everyone and one per employee. */
 @Component({
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink, WeekCardView, ShiftEditDialog],
   templateUrl: './report.html',
-  styleUrl: './attendance.scss',
+  styleUrls: ['./attendance.scss', './report.scss'],
+  host: { '(window:pagehide)': 'leavePage()' },
 })
 export class AttendanceReport implements OnInit, OnDestroy {
   private readonly api = inject(AttendanceApi);
-  readonly employees = signal<Employee[]>([]);
-  readonly report = signal<Report | null>(null);
+  private readonly toast = inject(Toast);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly editor = viewChild(ShiftEditDialog);
+  readonly page = PAGE;
+  readonly access = signal<Access>('loading');
+  readonly week = signal(monday(deviceToday()));
+  readonly tab = signal<Tab>('all');
+  readonly summary = signal<WeekSummary | null>(null);
+  readonly card = signal<WeekCard | null>(null);
   readonly busy = signal(false);
+  readonly exporting = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
-  noteText = '';
-  readonly day = displayDay;
-  query: ReportQuery = { period: 'WEEK', date: today(), employeeId: null, filter: 'ALL' };
-  private applied: ReportQuery | null = null;
-  private refresh: ReturnType<typeof setTimeout> | undefined;
+  readonly exportError = signal('');
+  /** The Vietnam date: the server's when a summary has loaded, else this device's. */
+  readonly today = computed(() => this.summary()?.today ?? deviceToday());
+  readonly thisMonday = computed(() => monday(this.today()));
+  readonly payMonths = computed(() => payMonths(this.today()));
+  readonly weekLabel = computed(() => `${displayDay(this.week()).slice(0, 5)}–${displayDay(addDays(this.week(), 6)).slice(0, 5)}`);
+  /** Data shown only when it matches the week and tab in the address. */
+  readonly shownSummary = computed(() => {
+    const summary = this.summary();
+    return summary?.monday === this.week() ? summary : null;
+  });
+  readonly shownCard = computed(() => {
+    const card = this.card();
+    return card && card.monday === this.week() && card.employeeId === this.tab() ? card : null;
+  });
+  readonly hours = hours;
+  pin = '';
+  from = '';
+  to = '';
+  // The server unlock lapses by itself once nobody slides it, so idling locks only this page.
+  private readonly idle = new IdleTimer(IDLE_MS, () => {
+    this.toLocked('Đã khóa Bảng công sau 5 phút không thao tác.');
+  }, () => this.slide());
+  /** When a call last slid the server unlock. */
+  private checkedAt = 0;
+  /** The one check waiting for the throttle window to end. */
+  private trailing: ReturnType<typeof setTimeout> | undefined;
+  /** Only the latest load may update the page. */
+  private request = 0;
   private destroyed = false;
 
-  ngOnInit() { void this.load(); }
+  ngOnInit() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const week = params.get('week');
+      const tab = Number(params.get('tab'));
+      this.week.set(isMonday(week) ? week : monday(this.today()));
+      this.tab.set(Number.isInteger(tab) && tab > 0 ? tab : 'all');
+      if (this.access() === 'open') void this.load();
+    });
+    void this.start();
+  }
 
   ngOnDestroy() {
     this.destroyed = true;
-    clearTimeout(this.refresh);
+    this.idle.stop();
+    clearTimeout(this.trailing);
+    if (this.access() === 'open') this.api.lockOwner().catch(() => undefined);
+  }
+
+  /** The tab or window is going away: lock on the server by beacon. */
+  leavePage() {
+    if (this.access() !== 'open') return;
+    this.api.lockOwnerBeacon();
+    this.toLocked();
+  }
+
+  private async start() {
+    try {
+      const status = await this.api.ownerPin();
+      if (this.destroyed) return;
+      if (!status.set) this.access.set('missing');
+      else if (status.unlocked) this.open();
+      else this.access.set('locked');
+    } catch (error) {
+      this.access.set('locked');
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  async unlock() {
+    if (this.busy()) return;
+    if (!/^[0-9]{6}$/.test(this.pin)) {
+      this.error.set('Nhập PIN chủ tiệm gồm 6 chữ số.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    this.notice.set('');
+    try {
+      await this.api.unlockOwner(this.pin);
+      if (!this.destroyed) this.open();
+    } catch (error) {
+      if (errorCode(error) === 'owner_pin_missing') this.access.set('missing');
+      this.error.set(errorMessage(error));
+    } finally {
+      this.pin = '';
+      this.busy.set(false);
+    }
+  }
+
+  /** Locks on the server and returns to the PIN form. */
+  lock() {
+    if (this.access() !== 'open') return;
+    this.api.lockOwner().catch(() => undefined);
+    this.toLocked();
+  }
+
+  private open() {
+    this.access.set('open');
+    this.checkedAt = Date.now();
+    this.idle.start();
+    this.api.prepareBeacon();
+    void this.load();
+  }
+
+  /**
+   * Activity keeps the server unlock as long as the idle timer: check now, or once when the
+   * one-minute throttle ends, so the server window never ends before the client's.
+   */
+  private slide() {
+    const wait = CHECK_MS - (Date.now() - this.checkedAt);
+    if (wait <= 0) this.check();
+    else this.trailing ??= setTimeout(() => {
+      this.trailing = undefined;
+      this.check();
+    }, wait);
+  }
+
+  private check() {
+    this.checkedAt = Date.now();
+    this.api.ownerCheck().catch((error) => { if (isLocked(error)) this.toLocked(errorMessage(error)); });
+  }
+
+  /** The server unlock is gone (or about to be): show only the PIN form. */
+  toLocked(message = '') {
+    this.request++;
+    this.idle.stop();
+    clearTimeout(this.trailing);
+    this.trailing = undefined;
+    this.editor()?.close();
+    this.access.set('locked');
+    this.summary.set(null);
+    this.card.set(null);
+    this.busy.set(false);
+    this.error.set('');
+    this.notice.set(message);
   }
 
   async load() {
-    if (this.busy() || this.noteDirty()) return;
+    const request = ++this.request;
+    const week = this.week();
+    const tab = this.tab();
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
-    const query = { ...this.query };
     try {
-      const [report, employees] = await Promise.all([this.api.report(query), this.api.employees()]);
-      this.employees.set(employees);
-      this.applied = query;
-      this.setReport(report);
-    } catch (error) { this.error.set(errorMessage(error)); }
-    finally { this.busy.set(false); }
-  }
-
-  private setReport(report: Report) {
-    if (this.destroyed) return;
-    const dirty = this.noteDirty();
-    this.report.set(report);
-    if (!dirty) this.noteText = report.periodNote;
-    clearTimeout(this.refresh);
-    const day = localInput(report.serverTime).slice(0, 10);
-    const closing = closingTime(report.serverTime);
-    const delay = closing - Date.parse(report.serverTime);
-    if (delay > 0 && day >= report.from && day <= report.to) {
-      this.refresh = setTimeout(() => void this.refreshAtClosing(), delay + 250);
+      const [summary, card] = await Promise.all([
+        this.api.weekSummary(week),
+        tab === 'all' ? Promise.resolve(null) : this.api.ownerCard(week, tab),
+      ]);
+      if (request !== this.request || this.destroyed) return;
+      this.checkedAt = Date.now();
+      this.summary.set(summary);
+      this.card.set(card);
+      if (!this.from) this.pick(this.payMonths().find((month) => month.key === defaultPayMonth(summary.today))!);
+    } catch (error) {
+      if (request !== this.request || this.destroyed) return;
+      if (isLocked(error)) this.toLocked(errorMessage(error));
+      else this.error.set(errorMessage(error));
+    } finally {
+      if (request === this.request) this.busy.set(false);
     }
   }
 
-  private async refreshAtClosing() {
-    if (!this.applied || this.destroyed) return;
-    if (this.busy()) {
-      this.refresh = setTimeout(() => void this.refreshAtClosing(), 1000);
-      return;
-    }
-    const query = this.applied;
-    try {
-      const report = await this.api.report(query);
-      if (query === this.applied) this.setReport(report);
-    } catch (error) { if (query === this.applied) this.error.set(errorMessage(error)); }
+  query(week: string, tab: Tab) {
+    return { week, tab };
   }
 
-  noteDirty() {
-    return this.noteText !== (this.report()?.periodNote ?? '');
+  go(week: string, tab: Tab = this.tab()) {
+    void this.router.navigate([PAGE], { queryParams: this.query(week, tab) });
   }
 
-  resetNote() {
-    this.noteText = this.report()?.periodNote ?? '';
+  moveWeek(weeks: number) {
+    this.go(addDays(this.week(), weeks * 7));
   }
 
-  async saveNote() {
-    if (!this.applied || !this.noteDirty() || this.busy()) return;
-    this.busy.set(true);
-    this.error.set('');
-    this.notice.set('');
-    const text = this.noteText.trim();
-    try {
-      await this.api.saveNote(this.applied, text);
-      this.noteText = text;
-      this.report.update((report) => report && { ...report, periodNote: text });
-      this.notice.set('Đã lưu ghi chú chung.');
-    } catch (error) { this.error.set(errorMessage(error)); }
-    finally { this.busy.set(false); }
+  /** Row click anywhere outside the name link, which navigates by itself. */
+  openRow(event: MouseEvent, employeeId: number) {
+    if (!(event.target as HTMLElement).closest('a')) this.go(this.week(), employeeId);
+  }
+
+  openEdit(shift: ShiftView) {
+    this.editor()?.open(shift);
+  }
+
+  edited() {
+    this.toast.show('Đã sửa ca.');
+    void this.load();
+  }
+
+  pick(month: PayMonth) {
+    this.from = month.from;
+    this.to = month.to;
+    this.exportError.set('');
+  }
+
+  picked(month: PayMonth) {
+    return this.from === month.from && this.to === month.to;
   }
 
   async download() {
-    if (!this.applied || this.busy() || this.noteDirty()) return;
-    this.busy.set(true);
-    this.error.set('');
+    if (this.exporting()) return;
+    if (!this.from || !this.to || this.from > this.to) {
+      this.exportError.set('Chọn ngày bắt đầu không sau ngày kết thúc.');
+      return;
+    }
+    const from = this.from;
+    const to = this.to;
+    this.exporting.set(true);
+    this.exportError.set('');
     try {
-      const blob = await this.api.excel(this.applied);
+      const blob = await this.api.excel(from, to);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `bang-cong-${this.report()?.from ?? this.applied.date}.xlsx`;
+      link.download = `bang-cong_${fileDay(from)}_${fileDay(to)}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) { this.error.set(errorMessage(error)); }
-    finally { this.busy.set(false); }
+    } catch (error) {
+      if (isLocked(error)) this.toLocked(errorMessage(error));
+      else this.exportError.set(errorMessage(error));
+    } finally {
+      this.exporting.set(false);
+    }
   }
 }

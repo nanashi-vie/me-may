@@ -2,12 +2,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { PageMetadata } from '../../core/page-metadata';
 import { TrashIcon } from '../../shared/trash-icon/trash-icon';
+import { ToastHost } from '../../shared/toast/toast';
 import { AdminNavIcon } from './admin-nav-icon';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })

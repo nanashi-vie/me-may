@@ -162,7 +162,6 @@
 @if (error()) {
   <p role="alert" class="error">{{ error() }}</p>
 }
-@if (notice()) { <p role="status">{{ notice() }}</p> }
 @if (photoDownloadNotice()) { <p role="status">{{ photoDownloadNotice() }}</p> }
 @if (photoDownloadError()) { <p role="alert">{{ photoDownloadError() }}</p> }
 @if (loading()) {

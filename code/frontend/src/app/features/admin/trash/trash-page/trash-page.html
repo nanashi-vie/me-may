@@ -7,7 +7,6 @@
   }
 </nav>
 <p class="muted">Mục trong Thùng rác bị xóa vĩnh viễn sau 7 ngày. {{ tab().note }}</p>
-@if (notice()) { <p role="status" class="trash-notice">{{ notice() }}</p> }
 @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
 @if (loadError()) {
   <p role="alert" class="error">Chưa tải được Thùng rác. <button type="button" class="secondary" (click)="reload()">Thử lại</button></p>

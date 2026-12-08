@@ -1,0 +1,30 @@
+<section class="panel" aria-labelledby="owner-pin-title">
+  <h2 id="owner-pin-title">PIN chủ tiệm</h2>
+  @if (status(); as current) {
+    <p>Trạng thái: <strong>{{ current.set ? 'Đã đặt' : 'Chưa đặt' }}</strong></p>
+    @if (!editing()) {
+      <button type="button" (click)="open()">{{ current.set ? 'Đổi PIN' : 'Đặt PIN' }}</button>
+    }
+  }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (editing()) {
+    <form (ngSubmit)="save()">
+      <p class="muted">Nhập mật khẩu tài khoản chủ tiệm để đặt PIN mới. Không cần PIN cũ.</p>
+      <div class="profile-fields">
+        <label class="field"><span>Mật khẩu tài khoản</span>
+          <input name="password" type="password" autocomplete="current-password" required [(ngModel)]="form.password">
+        </label>
+        <label class="field"><span>PIN mới (6 chữ số)</span>
+          <input name="pin" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" class="pin-input" required [(ngModel)]="form.pin">
+        </label>
+        <label class="field"><span>Nhập lại PIN mới</span>
+          <input name="confirmPin" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" class="pin-input" required [(ngModel)]="form.confirmPin">
+        </label>
+      </div>
+      <div class="controls">
+        <button class="primary" [disabled]="busy()">Lưu PIN</button>
+        <button type="button" (click)="close()" [disabled]="busy()">Hủy</button>
+      </div>
+    </form>
+  }
+</section>

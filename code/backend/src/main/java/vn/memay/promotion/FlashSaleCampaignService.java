@@ -297,6 +297,13 @@ public class FlashSaleCampaignService {
     private List<Row> validateItems(List<ItemWrite> items, Set<Long> kept) {
         if (items == null || items.isEmpty() || items.size() > MAX_ITEMS)
             throw AdminApiException.field("items", "Chọn từ 1 đến " + MAX_ITEMS + " cuốn");
+        var codes = items.stream().filter(i -> i != null && i.bookCode() != null && !i.bookCode().isBlank())
+                .map(i -> i.bookCode().trim().toLowerCase(Locale.ROOT)).distinct().toArray(String[]::new);
+        var books = new HashMap<String, Map<String, Object>>();
+        for (var found : jdbc.queryForList(
+                "select lower(b.book_code) code,l.id,l.price_min_vnd,l.publication_status,b.availability from listing l join book_copy b on b.id=l.book_copy_id where lower(b.book_code)=any(?) and b.deleted_at is null",
+                (Object) codes))
+            books.putIfAbsent((String) found.get("code"), found);
         var rows = new ArrayList<Row>();
         var seen = new HashSet<String>();
         for (int i = 0; i < items.size(); i++) {
@@ -309,12 +316,9 @@ public class FlashSaleCampaignService {
                 throw AdminApiException.field(at + "bookCode", "Mã " + code + " bị trùng");
             if (item.salePriceVnd() == null || item.salePriceVnd() < 1 || item.salePriceVnd() > MAX_VND)
                 throw AdminApiException.field(at + "salePriceVnd", "Giá sale không hợp lệ");
-            var found = jdbc.queryForList(
-                    "select l.id,l.price_min_vnd,l.publication_status,b.availability from listing l join book_copy b on b.id=l.book_copy_id where lower(b.book_code)=lower(?) and b.deleted_at is null",
-                    code);
-            if (found.isEmpty())
+            var row = books.get(code.toLowerCase(Locale.ROOT));
+            if (row == null)
                 throw AdminApiException.field(at + "bookCode", "Không tìm thấy mã " + code);
-            var row = found.getFirst();
             long listingId = ((Number) row.get("id")).longValue();
             boolean wasInCampaign = kept.contains(listingId);
             if (!wasInCampaign && (!"PUBLISHED".equals(row.get("publication_status"))
@@ -331,9 +335,11 @@ public class FlashSaleCampaignService {
     }
 
     private void writeItems(long id, List<Row> rows) {
+        var args = new ArrayList<Object[]>();
         for (int i = 0; i < rows.size(); i++)
-            jdbc.update(
-                    "insert into flash_sale_campaign_item(campaign_id,listing_id,sale_price_vnd,price_overridden,position) values (?,?,?,?,?)",
-                    id, rows.get(i).listingId(), rows.get(i).salePrice(), rows.get(i).overridden(), i);
+            args.add(new Object[] { id, rows.get(i).listingId(), rows.get(i).salePrice(), rows.get(i).overridden(), i });
+        jdbc.batchUpdate(
+                "insert into flash_sale_campaign_item(campaign_id,listing_id,sale_price_vnd,price_overridden,position) values (?,?,?,?,?)",
+                args);
     }
 }

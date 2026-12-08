@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Toast } from '../../../../shared/toast/toast';
 import { Pagination } from '../../../../shared/pagination/pagination';
 import { TrashApi, TrashItem, TrashKind, TrashPageResult, TrashSelection } from '../trash-api';
 
@@ -43,7 +44,7 @@ export class TrashPage {
   readonly busy = signal(false);
   readonly loadError = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly purgeTarget = signal<{ items: readonly TrashSelection[]; all: boolean } | null>(null);
   private sequence = 0;
@@ -59,7 +60,6 @@ export class TrashPage {
         this.result.set(null);
         this.busy.set(false);
         this.error.set('');
-        this.notice.set('');
         this.load();
       });
   }
@@ -172,12 +172,11 @@ export class TrashPage {
   private start() {
     this.busy.set(true);
     this.error.set('');
-    this.notice.set('');
   }
   private finish(visit: number, notice: string) {
     if (visit !== this.visit) return;
     this.busy.set(false);
-    this.notice.set(notice);
+    this.toast.show(notice);
     this.reload();
   }
   private fail(visit: number, { status, error }: HttpErrorResponse) {

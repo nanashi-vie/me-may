@@ -6108,3 +6108,55 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - Tải gộp: `PublicCatalogueService.books()` thay hàm dựng từng cuốn; nhóm tuổi, ảnh, cỡ ảnh mỗi loại một truy vấn cho cả trang (`MediaReadService.publicVariants(Collection)`). Áp cho danh sách, chi tiết, liên quan, wishlist, kệ trang chủ; `/flash-sale` dùng `bySlugs` (giữ thứ tự đợt). Trang 200 cuốn: ~800 → 4 truy vấn. Gợi ý tìm kiếm vẫn tải ảnh bìa từng cuốn (ít dòng, để nguyên).
 - **Kiểm tra**: backend `verify` 599 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm `127.0.0.1:55434`, như checkpoint trước); thêm test `runningCampaignKeepsSoldRowsButRejectsNewSoldBooks`. Frontend `npm test` 93 file, 852 test đạt (thêm 4 assert vào `rowError`). Chưa có test đếm số truy vấn; chưa kiểm trình duyệt (dữ liệu trả ra không đổi, test API catalogue hiện có đều đạt).
 - **Git**: commit trên `dev`, chưa push.
+
+### 2026-12-07 — PERF-ADMIN-01 — Rà soát truy vấn admin; gom truy vấn khi lưu đợt Flash Sale
+
+- **Rà soát (đo)**: backend local với log SQL (JdbcTemplate + Hibernate), đếm truy vấn mỗi request trên `me_may_dev`. Mọi API đọc admin có số truy vấn cố định, không tăng theo số dòng: danh sách sách/đơn/khách 5/7/7, chi tiết đơn 15, chi tiết sách 13, lịch sử sách 17, báo cáo chấm công 9, xuất Excel 5, tổng quan 47 (không đổi theo khoảng ngày). Dữ liệu local nhỏ nhưng số truy vấn không đổi khi số dòng khác nhau.
+- **Còn N+1 ở thao tác ghi (đọc code, chưa sửa)**: "Hết hàng" hàng loạt ~8–10 truy vấn/cuốn; xác nhận nhập Excel tạo/sửa từng cuốn qua quy trình nhập tay (~10–20/cuốn, giữ để dùng chung kiểm tra); giữ hàng trong đơn vài truy vấn/cuốn; lưu kệ trang chủ 1/mã (≤10/kệ).
+- **Đã sửa**: `FlashSaleCampaignService.validateItems` tra mọi mã bằng một truy vấn `lower(book_code)=any(?)`, `writeItems` dùng `batchUpdate`. Lưu đợt 200 cuốn: ~400 → vài truy vấn; thứ tự lỗi theo dòng giữ nguyên. Thêm test `savesManyBooksInGivenOrderAndPointsErrorsAtTheRightRow`.
+- **Kiểm tra**: backend `verify` 600 test, 0 lỗi, 3 skip (PostgreSQL 17 tạm, vì `me_may_test` local lệch checksum V21). Không đổi frontend.
+- **Git**: commit trên `dev`, chưa push.
+
+### 2026-12-07 — LOCAL-TESTDB-01 — Sửa `me_may_test` lệch checksum V21
+
+- **Triệu chứng**: integration test dừng ở Flyway validate: "Migration checksum mismatch for migration version 21". Các checkpoint từ PERF-ADMIN-01 phải chạy trên PostgreSQL 17 tạm.
+- **Nguyên nhân gốc**: sáng 09/11 commit `3be348d` thêm `V21__unified_book_photos.sql` và test đã áp nó vào `me_may_test` (10:02). Tối 09/11, `db88702` dùng V21 cho `attendance`, ảnh chuyển sang `V24__unified_book_photos.sql`. `me_may_dev` đã migrate theo thứ tự mới; `me_may_test` vẫn ghi V21 = unified book photos, dừng ở V21, không có bảng chấm công/V22–V46. Lỗi nằm ở schema chứ không chỉ checksum, nên `flyway repair` không đúng cách sửa.
+- **Sửa**: chỉ trên `me_may_test` (container `my-postgres`): `DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC`, DB owner vẫn `me_may_app`. Không đụng `me_may_dev`, không đổi code/migration.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp verify` (root) → BUILD SUCCESS, 599 test, 0 lỗi, 3 skip (live media). `me_may_test` có 46 migration thành công; checksum V21/V24/V46 trùng `me_may_dev`. Checkpoint trước ghi 600 test: chưa đối chiếu, có thể do khác cách đếm.
+- **Phòng lặp**: khi đổi số một migration đã chạy local, reset `me_may_test` bằng các lệnh trên. Lệnh nằm ở [LOCAL](runbooks/LOCAL.md).
+- **Git**: tài liệu trên `dev`, chưa push.
+
+### 2026-12-07 — ATTENDANCE-02-C01 — Brainstorm/grill tối ưu Nhân viên, Chấm công, Bảng công; viết spec
+
+- **Yêu cầu owner**: bỏ lịch cá nhân; ô PIN không bị trình duyệt hỏi lưu mật khẩu; trang Chấm công bỏ lịch tháng, thay bằng công của nhân viên, bỏ giới hạn 30 giây; Bảng công chỉ dành cho chủ, khóa bằng PIN chủ, tab theo nhân viên; ghi chú tháng chuyển sang trang Lịch; Excel theo tháng công 11→10; thông báo thành công nổi cho mọi trang admin; phiên admin 60 phút.
+- **Đã làm**: grill 38 câu, owner chốt từng câu. Viết spec `specs/EMPLOYEE_TIMESHEET.md` (đã xóa sau khi gộp) và đăng ký trong `docs/README.md`. Builder check bằng subagent: 5 câu hỏi và 3 chỗ lệch code, agent tự quyết và ghi vào spec (định nghĩa ngày làm giữ như cũ, tuần vắt tháng có hai dòng tổng, không mở lại ca đã đóng, danh sách nhân viên Excel giữ như cũ, khóa/thoát hủy quyền trên server, sửa ca là code mới, bộ đếm sai mật khẩu riêng).
+- **Kiểm tra**: chưa có code nên chưa chạy test.
+- **Tiếp theo**: owner duyệt spec → `writing-plans` → triển khai trên `dev` hoặc branch `claude/` từ `dev`. Migration dự kiến V47.
+- **Git**: owner duyệt spec 07/12; spec, chỉ mục, log commit trên `dev`, chưa push.
+- **Plan**: `specs/EMPLOYEE_TIMESHEET_PLAN.md` (đã xóa), 11 task (5 backend, 5 frontend, 1 tài liệu/kiểm thực tế); chờ owner chọn cách thực thi.
+
+### 2026-12-07 — ATTENDANCE-02-C02 — Code xong trên branch; gộp spec vào tài liệu sản phẩm; kiểm toàn bộ
+
+- **Phạm vi**: Task 1–10 của plan (backend V47, PIN chủ, hồ sơ, chấm công, Bảng công/Excel, thông báo nổi, ghi chú tháng) trên branch `claude/attendance-02`, 19 commit `2b3828a..a032c4c`; Task 11 phần tài liệu và kiểm thực thi.
+- **Tài liệu đã đổi**: [chấm công](product/ATTENDANCE.md) viết lại các mục 2–3, 4.1, 5, 6, 7, 7a (PIN chủ), 8, 9, 12 theo hành vi hiện tại (371 dòng); [DATA](context/DATA.md) thêm hai bảng V47; [ROLLOUT_CHECKS](runbooks/ROLLOUT_CHECKS.md) thêm mục ATTENDANCE-02 (V47); [LOCAL](runbooks/LOCAL.md) ghi `spring.test.context.cache.maxSize=8`; PROGRESS cập nhật.
+- **Quyết định đáng chú ý khi làm**: (a) Grant chấm công **giữ sau khi chấm thành công** để thử lại cùng yêu cầu vẫn idempotent (spec ban đầu để hết hạn); frontend vẫn tự thoát về danh sách và gọi `/punch/exit`. (b) Cột "Lý do sửa" ở sheet Chi tiết của Excel được giữ như dữ liệu audit, chỉ bỏ các ghi chú. (c) Test context cache giới hạn 8 để suite không dùng hết kết nối PostgreSQL local. (d) Frontend gia hạn Grant tối đa một lần mỗi 60 giây khi có thao tác. (e) Mật khẩu tài khoản dài hơn 72 byte UTF-8 trả 400 ở form PIN chủ; mở khóa PIN chủ đồng bộ theo mutex của session.
+- **Kiểm tra** (root `/Users/daoquanghung/Projects/me-may`, trên `me_may_test`): `bash code/backend/run-local.sh -B -ntp verify` → BUILD SUCCESS, 635 test, 0 lỗi, 0 fail, 3 skip (live media). `code/frontend`: `npm test` → 100 file, 899 test đạt; `npm run build` → thành công, một cảnh báo ngân sách `book-detail.scss` vượt 292 byte (có từ trước, không thuộc đợt này). Kiểm trình duyệt thật (1280px+): **chưa chạy** trong checkpoint này, controller làm riêng. Chưa kiểm trên Workers/môi trường đích.
+- **Còn lại**: kiểm trình duyệt thật theo tiêu chí mục 9 ATTENDANCE; review cuối nhánh; sau đó gỡ spec `specs/EMPLOYEE_TIMESHEET.md` (đã xóa sau khi gộp) và plan khỏi `docs/README.md`, xóa hai file; owner tự merge `dev`→`main`; deploy theo rollout V47 (backup, backend rồi frontend, chủ đặt PIN chủ ngay).
+- **Git**: branch `claude/attendance-02`, chưa push, chưa merge `dev`.
+
+### 2026-12-08 — ATTENDANCE-02-C03 — Kiểm trình duyệt thật, review cuối nhánh, sửa một đợt, gỡ spec/plan
+
+- **Kiểm trình duyệt thật** (Chromium của app, 1440×900, backend local cổng 18080 trên `me_may_dev` đã áp V47, frontend 4214, đăng nhập OWNER local): danh sách hồ sơ có trạng thái "Đang làm từ HH:mm" và menu ⋯; đặt PIN chủ (ô che bằng CSS, `type="text"`, thông báo nổi, "Đã đặt"); Bảng công khóa → nhập PIN chủ → tab Tất cả, tháng công mặc định "Tháng này · 11/11 – 10/12"; tab nhân viên có thẻ tuần ("Cần kiểm tra", "Ngoài lịch"), sửa ca đóng ca mở lúc 21:00 → 3:46 kèm ✎ và thông báo; bấm Khóa → API trả 423; Lịch tuần 28/12–03/01 có hai ô ghi chú, lưu ghi chú → thông báo, version 1; đặt lại PIN nhân viên bằng PIN chủ → "Đã đặt lại PIN"; trang Chấm công nhân viên: nhập PIN → thẻ tuần (không còn lịch tháng), ‹ › đổi tuần (tuần vắt tháng có hai dòng tổng), Bắt đầu ca → hộp xác nhận → thông báo "Đã ghi nhận bắt đầu ca…", quay về danh sách, dòng hiện "Đang làm từ 08:48".
+- **Chưa kiểm được**: lời nhắc "Save password" của trình duyệt (pane không hiển thị) — owner thử một lần trên máy Chromium của tiệm; tải file Excel; thoát khi rảnh 5 phút; beacon khi đóng tab; phiên 60 phút; Workers/môi trường đích.
+- **Review cuối nhánh** (opus): "With fixes", 0 Critical, 2 Important, 8 Minor. Sửa một đợt (commit `7043fcc`): làm mới quyền trên server thêm một lần cuối khi bị giới hạn 60 giây (trang Chấm công và Bảng công); chi tiết ✎ hiện cả khi focus bàn phím; tab Bảng công rảnh chỉ khóa giao diện, không gọi khóa server; giữ nguyên giây khi không sửa ô giờ; ghi chú tháng không ghi đè chữ đang gõ khi lưu; bỏ Javadoc trùng; tài liệu: mã lỗi PIN/mật khẩu, chỉ sửa ca mới nhất mới hủy quyền chấm, ca của nhân viên đã xóa vẫn sửa được, cửa sổ deploy. Review lại phần sửa: đạt.
+- **Quyết định**: không sửa M5 (ô mật khẩu tài khoản ở form PIN chủ có thể được Chrome đề nghị lưu) vì đó là mật khẩu thật, dùng hiếm; lời phàn nàn là ở PIN nhân viên.
+- **Tài liệu**: gộp xong, xóa `specs/EMPLOYEE_TIMESHEET.md` và `specs/EMPLOYEE_TIMESHEET_PLAN.md`, gỡ khỏi `docs/README.md`; link cũ trong log đổi thành tên file.
+- **Kiểm tra**: frontend `npm test` 100 file, 904 test đạt, `npm run build` đạt (do subagent sửa chạy). Backend `bash code/backend/run-local.sh -B -ntp verify` (root, `me_may_test`) → BUILD SUCCESS, 635 test, 0 lỗi, 3 skip (live media).
+- **Git**: owner đồng ý, đã merge `claude/attendance-02` vào `dev` (08/12), chưa push. Tiếp theo: owner merge `dev`→`main`; deploy theo rollout V47.
+
+### 2026-12-08 — CI-DASHBOARD-TIMING-01 — CI backend-test đỏ ở `DashboardServiceTest.longestRangeIsFast`
+
+- **Triệu chứng**: GitHub Actions run #130 (push `dev` sau ATTENDANCE-02) đỏ: `longestRangeIsFast` đo 2387 ms > 2000 ms; job `test` chỉ là cổng báo lại kết quả này. Owner chạy lại một lần vẫn đỏ.
+- **Nguyên nhân gốc**: test chèn 3000 đơn + 6000 dòng sách rồi truy vấn ngay. Trên database CI mới tinh, bảng chưa có thống kê nên planner tưởng `orders` ~1 dòng và quét tuần tự `order_items` cho mỗi đơn trong subquery lateral (412 ms/truy vấn, hai truy vấn doanh thu). Sau `ANALYZE`, planner dùng index `order_item_parent`: 7 ms. Tái hiện bằng `postgres:17` mới, chạy giống CI (`flyway:migrate test`): 825–885 ms; local `me_may_test` (PostgreSQL 18, đã có thống kê) chỉ 28 ms nên không thấy. Code dashboard không đổi; production có thống kê nên không ảnh hưởng.
+- **Sửa**: test gọi `analyze orders, order_items` sau khi chèn hàng loạt. Không đổi code chính.
+- **Kiểm tra**: `postgres:17` tạm cổng 55435 (đã xóa container), `./mvnw -B -ntp clean flyway:migrate test` với biến môi trường như CI → 635 test, 0 lỗi, 3 skip; phép đo còn 25 ms. Chưa thấy kết quả trên GitHub Actions (chờ push).

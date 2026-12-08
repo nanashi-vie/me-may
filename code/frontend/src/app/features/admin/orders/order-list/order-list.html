@@ -185,9 +185,6 @@
         }
       </div>
     }
-    @if (notice()) {
-      <p role="status">{{ notice() }}</p>
-    }
     @if (error()) {
       <p class="error" role="alert">
         {{ error() }} <button type="button" class="secondary" (click)="refresh()">Thử lại</button>

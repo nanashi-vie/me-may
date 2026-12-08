@@ -2,6 +2,7 @@ package vn.memay.attendance;
 
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -13,11 +14,13 @@ import org.springframework.web.bind.annotation.*;
 class EmployeeScheduleController {
     private final EmployeeService employees;
     private final ScheduleService schedules;
+    private final MonthNoteService monthNotes;
     private final AdminActorResolver actors;
 
-    EmployeeScheduleController(EmployeeService employees, ScheduleService schedules, AdminActorResolver actors) {
+    EmployeeScheduleController(EmployeeService employees, ScheduleService schedules, MonthNoteService monthNotes, AdminActorResolver actors) {
         this.employees = employees;
         this.schedules = schedules;
+        this.monthNotes = monthNotes;
         this.actors = actors;
     }
 
@@ -33,20 +36,21 @@ class EmployeeScheduleController {
     }
 
     @PutMapping("/employees/{id}")
-    EmployeeService.Employee edit(@PathVariable long id, @Valid @RequestBody EmployeeService.Edit input) {
-        return employees.edit(id, input);
+    EmployeeService.Employee edit(@PathVariable long id, @Valid @RequestBody EmployeeService.Edit input,
+            Authentication authentication) {
+        return employees.edit(id, input, actors.current(authentication));
     }
 
     @DeleteMapping("/employees/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable long id, Authentication authentication) {
-        employees.delete(id, actors.current(authentication));
+    void delete(@PathVariable long id, @Valid @RequestBody EmployeeService.Delete input, Authentication authentication) {
+        employees.delete(id, input, actors.current(authentication));
     }
 
     @PutMapping("/employees/{id}/pin")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reset(@PathVariable long id, @Valid @RequestBody EmployeeService.Pin input) {
-        employees.reset(id, input);
+    void reset(@PathVariable long id, @Valid @RequestBody EmployeeService.Pin input, Authentication authentication) {
+        employees.reset(id, input, actors.current(authentication));
     }
 
     @GetMapping("/weeks/{monday}")
@@ -57,5 +61,16 @@ class EmployeeScheduleController {
     @PutMapping("/weeks/{monday}")
     ScheduleService.Week saveWeek(@PathVariable LocalDate monday, @Valid @RequestBody ScheduleService.Save input) {
         return schedules.save(monday, input);
+    }
+
+    @GetMapping("/month-notes/{month}")
+    MonthNoteService.Note monthNote(@PathVariable YearMonth month) {
+        return monthNotes.get(month);
+    }
+
+    @PutMapping("/month-notes/{month}")
+    MonthNoteService.Note saveMonthNote(@PathVariable YearMonth month, @Valid @RequestBody MonthNoteService.Save input,
+            Authentication authentication) {
+        return monthNotes.save(month, input, actors.current(authentication).getEmail());
     }
 }

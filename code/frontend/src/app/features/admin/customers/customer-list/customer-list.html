@@ -27,9 +27,6 @@
       </select></label
     >
   </div>
-  @if (toast()) {
-    <p class="notice" role="status">{{ toast() }}</p>
-  }
   @if (error()) {
     <div class="error" role="alert">
       {{ error() }} <button class="secondary" (click)="refresh()">Tải lại</button>

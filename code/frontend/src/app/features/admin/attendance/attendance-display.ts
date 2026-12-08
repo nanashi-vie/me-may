@@ -41,6 +41,21 @@ export function closingTime(value: string) {
   return Date.parse(day + 'T20:30:00+07:00');
 }
 
+/** HH:mm in Vietnam time. */
+export function clockTime(value: string) {
+  return localInput(value).slice(11, 16);
+}
+
+/** HH:mm:ss in Vietnam time. */
+export function clockSeconds(value: string) {
+  return localInput(value).slice(11, 19);
+}
+
+/** Whole minutes as H:MM. */
+export function hours(minutes: number) {
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
 export function displayTime(value: string | null) {
   if (!value) return '—';
   const [day, time] = localInput(value).split('T');
@@ -55,6 +70,11 @@ export function errorMessage(error: unknown) {
   switch (errorCode(error)) {
     case 'incorrect_pin': return 'PIN không đúng. Vui lòng thử lại.';
     case 'pin_locked': return 'Đã nhập sai PIN nhiều lần. Vui lòng thử lại sau 5 phút.';
+    case 'owner_pin_missing': return 'Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên.';
+    case 'owner_locked': return 'Cần nhập PIN chủ tiệm để tiếp tục.';
+    case 'pin_proof_required': return 'Nhập PIN cũ hoặc PIN chủ tiệm.';
+    case 'incorrect_password': return 'Mật khẩu tài khoản không đúng.';
+    case 'password_locked': return 'Nhập sai mật khẩu quá nhiều lần. Thử lại sau 5 phút.';
     case 'punch_expired': return 'Phiên chấm công đã hết hạn. Vui lòng chọn lại hồ sơ.';
     case 'shift_changed': return 'Trạng thái ca đã thay đổi. Vui lòng chọn lại hồ sơ.';
     case 'outside_schedule': return 'Hôm nay bạn chưa đăng ký lịch làm việc.';
@@ -63,35 +83,18 @@ export function errorMessage(error: unknown) {
     case 'past_week': return 'Lịch tuần đã qua chỉ được xem.';
     case 'employee_list_changed': return 'Danh sách nhân viên đã thay đổi. Vui lòng tải lại lịch.';
     case 'version_conflict': return 'Dữ liệu đã thay đổi. Tải lại trước khi lưu.';
+    case 'shift_overlap': return 'Giờ ca bị chồng lên ca khác của nhân viên này.';
+    case 'stale_shift': return 'Ca vừa được sửa ở nơi khác. Tải lại tuần để xem bản mới.';
+    case 'cannot_reopen': return 'Không thể mở lại ca đã kết thúc.';
+    case 'invalid_shift_time': return 'Giờ ra phải sau giờ vào và không ở tương lai.';
+    case 'reason_required': return 'Nhập lý do sửa ca.';
+    case 'invalid_week': return 'Tuần không hợp lệ.';
+    case 'invalid_range': return 'Khoảng ngày không hợp lệ (tối đa 366 ngày).';
+    case 'stale_note': return 'Ghi chú vừa được sửa ở nơi khác. Tải lại để xem bản mới nhất.';
     case 'validation_error': {
       const fields = (error as HttpErrorResponse).error.fieldErrors as Record<string, string[]> | undefined;
       return Object.values(fields ?? {}).flat()[0] ?? 'Vui lòng kiểm tra dữ liệu đã nhập.';
     }
     default: return 'Không thể thực hiện yêu cầu. Vui lòng thử lại.';
   }
-}
-
-export interface MonthCell {
-  day: string;
-  label: number;
-  state: 'today' | 'registered' | 'unregistered' | 'outside';
-  registered: boolean | null;
-  description: string;
-}
-
-/** Month grid (Monday first) for the month of `today`; only the loaded week carries registration state. */
-export function monthGrid(today: string, weekMonday: string, days: boolean[]): (MonthCell | null)[] {
-  const [year, month] = today.split('-').map(Number);
-  const first = `${year}-${String(month).padStart(2, '0')}-01`;
-  const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const cells: (MonthCell | null)[] = Array((new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7).fill(null);
-  for (let label = 1; label <= length; label++) {
-    const day = addDays(first, label - 1);
-    const offset = Math.round((Date.parse(day) - Date.parse(weekMonday)) / 86_400_000);
-    const registered = offset >= 0 && offset < 7 ? days[offset] : null;
-    const state = day === today ? 'today' : registered === null ? 'outside' : registered ? 'registered' : 'unregistered';
-    const note = registered === null ? '' : registered ? ' · Đã đăng ký' : ' · Chưa đăng ký';
-    cells.push({ day, label, state, registered, description: `${displayDay(day)}${day === today ? ' · Hôm nay' : ''}${note}` });
-  }
-  return cells;
 }

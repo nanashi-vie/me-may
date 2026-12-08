@@ -30,6 +30,7 @@ import { BookMediaPanel } from '../book-media-panel/book-media-panel';
 import { BookStatusActions } from '../book-status-actions/book-status-actions';
 import { BookAuditPanel } from '../book-audit-panel/book-audit-panel';
 import { MEDIA_LABELS, PRICE_NOTE, READING_NOTE } from '../book-copy';
+import { Toast } from '../../../../shared/toast/toast';
 @Component({
   selector: 'app-book-editor',
   providers: [BookUploadQueue],
@@ -39,6 +40,7 @@ import { MEDIA_LABELS, PRICE_NOTE, READING_NOTE } from '../book-copy';
 })
 export class BookEditor {
   readonly api = inject(BookApi);
+  private readonly toast = inject(Toast);
   private readonly handoff=inject(BookDetailHandoff);
   private metadataRequests=new Subscription();
   private loadSequence=0;
@@ -307,7 +309,7 @@ export class BookEditor {
         if (this.book()?.id!==current || this.loading()) return;
         const next=result.items.find(item => item.id !== current);
         if (next) void this.router.navigate(['/admin/sach',next.id],{queryParamsHandling:'preserve'});
-        else this.notice.set(missing ? 'Đã lưu. Hàng chờ đã hết.' : 'Đã xuất bản sách. Hàng chờ đã hết.');
+        else this.toast.show(missing ? 'Đã lưu. Hàng chờ đã hết.' : 'Đã xuất bản sách. Hàng chờ đã hết.');
       },
       error: () => this.notice.set('Đã lưu. Chưa tải được cuốn tiếp theo.'),
     });
@@ -506,7 +508,7 @@ export class BookEditor {
           next: (saved) => {
             this.busy.set(false);
             this.accept(saved);
-            this.notice.set(publish && saved.publication==='PUBLISHED'?'Đã lưu và xuất bản sách.':'Đã lưu thay đổi.');
+            this.toast.show(publish && saved.publication==='PUBLISHED'?'Đã lưu và xuất bản sách.':'Đã lưu thay đổi.');
             if (goBack) this.returnToList(saved.id);
             else if (openNext) this.openNextBook(!publish);
             if (!goBack) this.loadQueue();
@@ -539,7 +541,7 @@ export class BookEditor {
       const metadata=this.photos.metadataAssignments();
       const metadataMatches=metadata.every(m=>current.media.some(photo=>photo.id===m.mediaId && photo.alt===m.alt && photo.sourceRef===m.sourceRef));
       if(JSON.stringify(toBookWrite(form))===JSON.stringify(toBookWrite(this.form)) && JSON.stringify(media.map(m=>mediaAssignment(m.mediaId,m.role)))===JSON.stringify(actual) && metadataMatches && (!pending.publish || current.publication==='PUBLISHED')) {
-        this.accept(current);this.notice.set(current.publication==='PUBLISHED'?'Đã xác nhận lưu sách đang xuất bản.':'Đã xác nhận lưu thay đổi.');
+        this.accept(current);this.toast.show(current.publication==='PUBLISHED'?'Đã xác nhận lưu sách đang xuất bản.':'Đã xác nhận lưu thay đổi.');
         if (pending.goBack) this.returnToList(current.id);
         else if (pending.openNext && !pending.publish) this.openNextBook(true);
         if (!pending.goBack) this.loadQueue();
@@ -572,7 +574,7 @@ export class BookEditor {
       this.error.set('Phiên đăng nhập đã thay đổi. Kiểm tra sách đã lưu trước khi tiếp tục.');return;
     }
     this.handoff.put(saved);this.photos.markConsumed();this.accept(saved);
-    this.notice.set(saved.publication==='PUBLISHED'?'Đã xuất bản sách.':'Đã lưu thay đổi. Sách chưa công khai.');
+    this.toast.show(saved.publication==='PUBLISHED'?'Đã xuất bản sách.':'Đã lưu thay đổi. Sách chưa công khai.');
     void this.router.navigate(['/admin/sach', saved.id]);
   }
   private sendCreate() {

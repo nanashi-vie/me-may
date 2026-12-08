@@ -21,7 +21,7 @@ class AttendanceWorkbookTest {
                 1500L, AttendanceSession.Status.COMPLETED, false, null);
         var open = new AttendanceReportService.Shift(3, "Châu", day, start, null,
                 null, AttendanceSession.Status.WORKING, false, null);
-        var report = new AttendanceReportService.Report(start, day, day, List.of(), List.of(completed, longShift, open), "");
+        var report = new AttendanceReportService.Report(start, day, day, List.of(), List.of(completed, longShift, open));
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(AttendanceWorkbook.write(report)))) {
             var detail = workbook.getSheet("Chi tiết");
             var display = new DataFormatter(Locale.ROOT);

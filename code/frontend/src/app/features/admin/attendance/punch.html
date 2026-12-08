@@ -12,6 +12,7 @@
   </div>
   <p class="muted">Giờ tiệm 08:30–20:30 · Giờ Việt Nam</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="muted" role="status">{{ notice() }}</p> }
   @if (verified(); as profile) {
     <div class="panel">
       <h2>{{ profile.fullName }}</h2>
@@ -22,27 +23,13 @@
       @if (needsOutsideConfirmation()) {
         <p class="warning">Hôm nay bạn chưa đăng ký lịch làm việc.</p>
       }
-      <div class="month" role="group" [attr.aria-label]="'Lịch làm việc ' + monthTitle()">
-        <h3>{{ monthTitle() }}</h3>
-        <ol class="month-grid">
-          @for (label of weekdayShort; track label) { <li class="month-head" aria-hidden="true">{{ label }}</li> }
-          @for (cell of month(); track $index) {
-            @if (cell) {
-              <li class="month-day" [class]="cell.state" [attr.aria-label]="cell.description"
-                [attr.aria-current]="cell.state === 'today' ? 'date' : null">
-                {{ cell.label }}
-                @if (cell.registered) { <span class="tick" aria-hidden="true">✓</span> }
-              </li>
-            } @else { <li aria-hidden="true"></li> }
-          }
-        </ol>
-        <p class="legend muted">
-          <span><i class="swatch today"></i>Hôm nay</span>
-          <span><i class="swatch registered"></i>Đã đăng ký</span>
-          <span><i class="swatch unregistered"></i>Chưa đăng ký</span>
-          <span><i class="swatch outside"></i>Ngoài tuần này</span>
-        </p>
+      <div class="controls">
+        <button type="button" aria-label="Tuần trước" title="Tuần trước" (click)="moveWeek(-1)">‹</button>
+        <button type="button" [disabled]="weekMonday() === profile.monday" (click)="thisWeek()">Tuần này</button>
+        <button type="button" aria-label="Tuần sau" title="Tuần sau" (click)="moveWeek(1)">›</button>
       </div>
+      @if (card(); as week) { <app-week-card [card]="week" /> }
+      @else { <p role="status" class="muted">Đang tải bảng công…</p> }
       <div class="controls shift-actions">
         <button type="button" class="primary shift" [disabled]="working() || busy()" (click)="open('START')">Bắt đầu ca</button>
         <button type="button" class="shift" [disabled]="!working() || busy()" (click)="open('END')">Kết thúc ca</button>
@@ -55,8 +42,8 @@
       <p class="muted">{{ profile.code }} · Nhập PIN để chấm công.</p>
       <div class="controls">
         <label class="field"><span>PIN (6 chữ số)</span>
-          <input name="pin" type="password" inputmode="numeric" autocomplete="off" required
-            pattern="[0-9]{6}" maxlength="6" [(ngModel)]="pin">
+          <input name="pin" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" class="pin-input"
+            required [(ngModel)]="pin">
         </label>
         <button class="primary" [disabled]="busy()">Tiếp tục</button>
       </div>
