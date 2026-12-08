@@ -6196,3 +6196,18 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Việc còn mở**: chờ owner duyệt `docs/specs/TOPICS.md` và chốt 3 điểm nhỏ ở mục 8 (nhãn tiêu đề khối Trang chủ, số ô/hàng desktop, hiển thị chủ đề 0 sách trên dropdown nav) trước khi viết plan triển khai.
 - **Tiếp theo**: sau khi owner duyệt spec, dùng `writing-plans` lập kế hoạch triển khai chi tiết và kiểm chứng trên nhánh `claude/customer-bill-sync-social`.
 - **Git**: tiếp tục làm việc trên branch `claude/customer-bill-sync-social` (tạo từ `dev` `34958d2`, chưa merge `dev`/`main`, chưa push).
+
+## 2026-12-08 — TOPICS-01-C02 — Chốt spec Mục Chủ đề theo phản hồi owner
+
+- **Mục tiêu & phạm vi**: cập nhật `docs/specs/TOPICS.md` theo 5 điểm chủ tiệm vừa chốt; chưa viết plan triển khai chi tiết và chưa sửa code ứng dụng.
+- **Thay đổi chính**: cập nhật `docs/specs/TOPICS.md`, `docs/README.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Quyết định chính**:
+  1. Tiêu đề khối Fahasa trên Trang chủ: `"Khám phá sách theo chủ đề"`.
+  2. Desktop mặc định hiển thị 8 ô mỗi hàng, cuộn ngang có nút mũi tên trái/phải khi > 8 chủ đề.
+  3. Thanh nav (`Chủ đề ▾` desktop và nhóm mobile) tự ẩn chủ đề chưa có sách `PUBLISHED` nào; ẩn mục `Chủ đề` nếu không có chủ đề hợp lệ.
+  4. Tên từng chủ đề trong khối Fahasa và `<h1>` `/chu-de/:slug` **in đậm, căn giữa**; tiêu đề kệ `TOPIC:<slug>` trên Trang chủ **in đậm, in hoa, căn giữa** kèm mũi tên cuộn ngang theo mẫu tham chiếu `DORAEMON`.
+  5. Bổ sung **Xóa chủ đề** cho `OWNER` (phòng tạo nhầm, `STAFF` `403`, hộp thoại báo số sách đang gắn và nhấn mạnh không xóa sách); backend dọn `topic` (`listing_topic` cascade) và `home_featured_item` (`TOPIC:<slug>`), đồng thời đồng bộ `home_featured_item.shelf_key` khi đổi `slug`.
+- **Kiểm tra đã chạy**: đếm dòng `wc -l` các file markdown (≤ 400 dòng) và `git diff --check` trước khi commit.
+- **Chưa chạy**: test backend/frontend/trình duyệt (chưa thay đổi code ứng dụng).
+- **Tiếp theo**: chờ chủ tiệm xác nhận để chuyển sang `writing-plans` và triển khai trên nhánh hiện tại.
+- **Git**: làm việc trên branch `claude/customer-bill-sync-social` (tạo từ `dev` `34958d2`, chưa merge `dev`/`main`, chưa push).

@@ -47,7 +47,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
-- [Spec Mục Chủ đề (`TOPICS-01`, nháp chờ duyệt)](specs/TOPICS.md) — thêm danh mục Chủ đề sách (`V49`), khối Fahasa trên Trang chủ, nav/filter/SEO và quản trị `/admin/chu-de`.
+- [Spec Mục Chủ đề (`TOPICS-01`, đã chốt spec)](specs/TOPICS.md) — thêm danh mục `"Khám phá sách theo chủ đề"` (`V49`), khối Fahasa 8 ô desktop cuộn ngang có mũi tên trên Trang chủ, nav ẩn chủ đề rỗng, xóa chủ đề cho OWNER, lọc/SEO và `/admin/chu-de`.
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,

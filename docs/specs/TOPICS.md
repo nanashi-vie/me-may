@@ -1,6 +1,6 @@
-# Spec `TOPICS-01`: Mục Chủ đề (`Chủ đề sách`)
+# Spec `TOPICS-01`: Mục Chủ đề (`"Khám phá sách theo chủ đề"`)
 
-Trạng thái: **Nháp chờ duyệt** · Ngày tạo: 08/12/2026 · Branch phát triển: tiếp nối `claude/customer-bill-sync-social` (tích hợp về `dev` sau khi duyệt).
+Trạng thái: **Đã chốt spec** · Ngày cập nhật: 08/12/2026 · Branch phát triển: tiếp nối `claude/customer-bill-sync-social` (tích hợp về `dev` sau khi triển khai).
 
 ---
 
@@ -18,7 +18,7 @@ Trạng thái: **Nháp chờ duyệt** · Ngày tạo: 08/12/2026 · Branch phá
 ### Trong phạm vi
 1. Schema & Flyway migration **`V49__topics.sql`** (`topic`, `listing_topic`, khóa ngoại, index) và cập nhật `BookTrashService.purge(...)`.
 2. Trang quản trị **`/admin/chu-de`** (CRUD cho `OWNER`, `STAFF` chỉ xem, gán/gỡ hàng loạt tối đa 200 mã `MM-…`), chọn chủ đề trên form sách, lọc `Chủ đề` (gồm `"Chưa có chủ đề"`) ở `/admin/sach`, nâng Excel V5 lên **25 cột** (`chu_de`, tương thích ngược file 24 cột) và mở scope `TOPIC:<slug>` ở `/admin/sach-noi-bat`.
-3. Trải nghiệm Public: menu `Chủ đề ▾` (desktop) + nhóm `Chủ đề` (mobile sidebar), khối Fahasa **`"Chủ đề sách"`** ngay dưới Flash Sale trên `/`, kệ carousel `TOPIC:<slug>` khi bật `featured_on_home`, trang `/chu-de/:slug` (SEO/OG/canonical/404), lọc đa chủ đề `?topic=` & tìm kiếm/gợi ý trên `/sach`, chip chủ đề trên `/sach/:slug`.
+3. Trải nghiệm Public: menu `Chủ đề ▾` (desktop) + nhóm `Chủ đề` (mobile sidebar, ẩn chủ đề chưa có sách xuất bản), khối Fahasa **`"Khám phá sách theo chủ đề"`** ngay dưới Flash Sale trên `/` (mặc định 8 ô/hàng trên desktop, cuộn ngang có mũi tên), kệ carousel `TOPIC:<slug>` khi bật `featured_on_home` (tiêu đề in đậm, in hoa, căn giữa), trang `/chu-de/:slug` (SEO/OG/canonical/404), lọc đa chủ đề `?topic=` & tìm kiếm/gợi ý trên `/sach`, chip chủ đề trên `/sach/:slug`.
 4. Cache invalidation (`PublicCacheInvalidation`) và HTML SSR/Cloudflare Workers.
 
 ### Ngoài phạm vi
@@ -61,27 +61,28 @@ Trạng thái: **Nháp chờ duyệt** · Ngày tạo: 08/12/2026 · Branch phá
 ## 4. Trải nghiệm Public (Mobile-first & SSR)
 
 ### 4.1 Thanh điều hướng (`PublicLayout`)
-- **Desktop**: thêm mục `Chủ đề ▾` ngang hàng `Bộ sưu tập ▾` (`openMenu` mở rộng `'books' | 'collections' | 'topics'`), liệt kê chủ đề `active = true` theo `sort_order, name, id`, click đi tới `/chu-de/:slug`.
-- **Mobile sidebar (`#mobile-sidebar`)**: thêm nhóm xổ `Chủ đề` tương đồng với `Bộ sưu tập`, tự đóng drawer khi chọn mục.
+- **Desktop**: thêm mục `Chủ đề ▾` ngang hàng `Bộ sưu tập ▾` (`openMenu` mở rộng `'books' | 'collections' | 'topics'`), **ẩn chủ đề chưa có sách xuất bản** (chỉ liệt kê chủ đề `active = true` có ≥ 1 sách `listing.publication_status = 'PUBLISHED'` chưa xóa mềm), sắp theo `sort_order, name, id`, click đi tới `/chu-de/:slug`. Nếu không có chủ đề hợp lệ nào thì ẩn luôn mục `Chủ đề ▾`.
+- **Mobile sidebar (`#mobile-sidebar`)**: thêm nhóm xổ `Chủ đề` cùng quy tắc ẩn chủ đề chưa có sách xuất bản như desktop, tự đóng drawer khi chọn mục.
 
-### 4.2 Khối `"Chủ đề sách"` kiểu Fahasa trên Trang chủ (`/`)
-- **Vị trí**: đặt **ngay bên dưới khối Flash Sale** (`.flash-section`); khi không có Flash Sale đang hoạt động thì đặt ngay dưới `.banner-info-boxes` (4 ô tiện ích) và **trước `Sách mới đăng`**.
-- **Giao diện từng ô**:
-  - Khung card gọn nền trắng/kem nhạt: ảnh bìa sách tỉ lệ `3:4` (`object-fit: cover`, bo góc nhẹ) + tên chủ đề căn giữa bên dưới (tối đa 2 dòng, `line-clamp: 2`). Toàn bộ ô là thẻ `<a routerLink="/chu-de/:slug">`.
-  - Mobile: dải cuộn ngang mượt (`overflow-x: auto`, lộ nhẹ mép ô kế tiếp để gợi ý vuốt). Desktop: lưới đều gọn mắt (6–8 ô/hàng, có thể cuộn hoặc hiển thị gọn 1–2 hàng tùy số chủ đề `active`).
-- **Quy tắc ẩn ô thiếu ảnh**: chủ đề `active = true` nhưng **không tìm được ảnh bìa `FRONT` từ bất kỳ sách `PUBLISHED` (chưa xóa mềm) nào thuộc chủ đề** thì **ẩn khỏi khối `"Chủ đề sách"`** trên Trang chủ để tránh ô trống/placeholder.
+### 4.2 Khối `"Khám phá sách theo chủ đề"` kiểu Fahasa trên Trang chủ (`/`)
+- **Vị trí**: đặt **ngay bên dưới khối Flash Sale** (`.flash-section`); khi không có Flash Sale đang hoạt động thì đặt ngay dưới `.banner-info-boxes` (4 ô tiện ích) và **trước `Sách mới đăng`**. Tiêu đề khối: **`"Khám phá sách theo chủ đề"`**.
+- **Giao diện & cuộn ngang**:
+  - Khung card gọn nền trắng/kem nhạt: ảnh bìa sách tỉ lệ `3:4` (`object-fit: cover`, bo góc nhẹ) + tên chủ đề bên dưới **IN ĐẬM (`font-weight: 700`) và căn giữa** (tối đa 2 dòng, `line-clamp: 2`). Toàn bộ ô là thẻ `<a routerLink="/chu-de/:slug">`.
+  - Desktop: mặc định hiển thị **8 ô mỗi hàng**, **cuộn ngang có nút mũi tên trái/phải** khi có > 8 chủ đề. Mobile: dải cuộn ngang mượt chạm tay (`overflow-x: auto`, lộ nhẹ mép ô kế tiếp để gợi ý vuốt).
+- **Quy tắc ẩn ô thiếu ảnh**: chủ đề `active = true` nhưng **không tìm được ảnh bìa `FRONT` (`book_media.state = 'ACTIVE'`) từ bất kỳ sách `PUBLISHED` (chưa xóa mềm) nào thuộc chủ đề** thì **ẩn khỏi khối `"Khám phá sách theo chủ đề"`** trên Trang chủ để tránh ô trống/placeholder.
 - **Quy tắc 4 tầng chọn ảnh bìa đại diện (`coverUrl`)**:
-  1. Nếu `cover_book_copy_id` khác NULL, bản sao đó còn gắn chủ đề, `listing.status = 'PUBLISHED'`, chưa xóa mềm (`deleted_at IS NULL`) và có `book_media` `role = 'FRONT'` hợp lệ: dùng ảnh `FRONT` đó.
-  2. Ngược lại, lấy ảnh `FRONT` của sách đầu tiên đang được **ghim** trên kệ `TOPIC:<slug>` (còn `PUBLISHED`, chưa xóa mềm, có ảnh `FRONT`).
-  3. Ngược lại, lấy ảnh `FRONT` của sách `PUBLISHED` **còn hàng (`AVAILABLE`) mới nhất** thuộc chủ đề (`published_at DESC NULLS LAST, id DESC`).
-  4. Fallback cuối: lấy ảnh `FRONT` của sách `PUBLISHED` mới nhất thuộc chủ đề (bất kể `AVAILABLE` hay `SOLD_OUT`). Không có → ẩn khỏi khối `"Chủ đề sách"`.
+  1. Nếu `cover_book_copy_id` khác NULL, bản sao đó còn gắn chủ đề, `listing.publication_status = 'PUBLISHED'`, chưa xóa mềm (`deleted_at IS NULL`) và có `book_media` `role = 'FRONT'` và `state = 'ACTIVE'`: dùng ảnh `FRONT` đó.
+  2. Ngược lại, lấy ảnh `FRONT` (`state = 'ACTIVE'`) của sách đầu tiên đang được **ghim** trong `home_featured_item` trên kệ `TOPIC:<slug>` (còn `PUBLISHED`, chưa xóa mềm, có ảnh `FRONT`).
+  3. Ngược lại, lấy ảnh `FRONT` (`state = 'ACTIVE'`) của sách `PUBLISHED` **còn hàng (`AVAILABLE`) mới nhất** thuộc chủ đề (`published_at DESC NULLS LAST, id DESC`).
+  4. Fallback cuối: lấy ảnh `FRONT` (`state = 'ACTIVE'`) của sách `PUBLISHED` mới nhất thuộc chủ đề (bất kể `AVAILABLE` hay `SOLD_OUT`). Không có → ẩn khỏi khối `"Khám phá sách theo chủ đề"`.
 
 ### 4.3 Kệ carousel `TOPIC:<slug>` trên Trang chủ
 - Các chủ đề có đồng thời `active = true` và `featured_on_home = true` được xuất hiện thành kệ carousel tối đa **10 sách** (`TOPIC:<slug>`), ưu tiên sách ghim + `AVAILABLE` mới nhất giống cơ chế `HomeFeaturedService`.
+- **Tiêu đề kệ chủ đề trên Trang chủ**: trình bày **IN ĐẬM (`font-weight: 700`), IN HOA (`text-transform: uppercase`), căn giữa** giống mẫu tham chiếu (`DORAEMON`), phía dưới là dải sách cuộn ngang có nút mũi tên trái/phải và liên kết `Xem thêm >>` / `Xem tất cả →` dẫn tới `/chu-de/:slug`.
 - Thứ tự mặc định trong `shelves`: sau `NEWEST`, `CATEGORY:BOARD_BOOK`, `CATEGORY:PICTURE_BOOK`, **trước các kệ `COLLECTION:<slug>`**.
 
 ### 4.4 Trang `/chu-de/:slug`
-- Hiển thị `<h1>` tên chủ đề, đoạn mô tả ngắn (`description`, nếu có), tổng số đầu sách khớp, bộ lọc **Độ tuổi**, sắp xếp (`Mới nhất`, `Giá tăng dần`, `Giá giảm dần`), phân trang 20 sách/trang.
+- Hiển thị `<h1>` tên chủ đề **IN ĐẬM và căn giữa**, đoạn mô tả ngắn (`description`, nếu có), tổng số đầu sách khớp, bộ lọc **Độ tuổi**, sắp xếp (`Mới nhất`, `Giá tăng dần`, `Giá giảm dần`), phân trang 20 sách/trang.
 - **SEO & 404**: `<title>` `<Tên chủ đề> | Mẹ Mây`, `meta description` ưu tiên `description` (fallback theo mẫu chuẩn của `/bo-suu-tap/:slug`), `canonical` `/chu-de/:slug`, thẻ OpenGraph. Nếu `slug` không tồn tại hoặc `active = false`, hiển thị trạng thái không tìm thấy (và status 404 đồng bộ hành vi SSR `/bo-suu-tap/:slug`).
 
 ### 4.5 Lọc, tìm kiếm `/sach` & chi tiết `/sach/:slug`
@@ -104,9 +105,14 @@ Trạng thái: **Nháp chờ duyệt** · Ngày tạo: 08/12/2026 · Branch phá
 | `/admin/sach` | Lọc theo Chủ đề (gồm `"Chưa có chủ đề"`) | Có | Có |
 | `/admin/sach-noi-bat` | Xem & ghim sách cho kệ `TOPIC:<slug>` | Theo quyền kệ hiện hành | Theo quyền kệ hiện hành |
 
-### 5.1 Trang `/admin/chu-de` & Gán/gỡ hàng loạt
+### 5.1 Trang `/admin/chu-de`, Xóa chủ đề & Gán/gỡ hàng loạt
 - Giao diện desktop-first đặt cùng nhóm quản lý sách (`Bộ sưu tập`, `Sách nổi bật`).
 - Biểu mẫu tạo/sửa chủ đề: `name`, `slug` (tự gợi ý khi gõ tên), `description` (≤ 500), `sortOrder`, `active`, `featuredOnHome`, và chọn `coverBookCode` (ô tìm/chọn sách thuộc chủ đề hoặc nhập mã `MM-…`, có preview ảnh bìa nhỏ).
+- **Xóa chủ đề (`OWNER`, phòng trường hợp tạo nhầm)**:
+  - Nút **Xóa chủ đề** chỉ hiển thị cho `OWNER` (`STAFF` bị ẩn và backend trả `403`).
+  - Hộp thoại xác nhận hiển thị tên chủ đề và số đầu sách đang gắn (nếu > 0), nêu rõ **chỉ gỡ liên kết chủ đề khỏi sách, không xóa sách**.
+  - Backend `DELETE /api/v1/admin/topics/{id}`: xóa dòng `topic` (`ON DELETE CASCADE` tự xóa `listing_topic`), đồng thời `DELETE FROM home_featured_item WHERE shelf_key = 'TOPIC:' || slug`, ghi audit log (`TOPIC`, `DELETE`) và gọi `PublicCacheInvalidation`.
+- **Đổi `slug` trên `PUT /api/v1/admin/topics/{id}`**: cập nhật đồng bộ `home_featured_item.shelf_key` từ `'TOPIC:' || oldSlug` sang `'TOPIC:' || newSlug` để không mất sách đã ghim hoặc để lại dòng mồ côi.
 - **Gán / gỡ hàng loạt sách** trong trang/drawer quản lý từng chủ đề:
   - Hỗ trợ tìm theo tên/mã hoặc **dán danh sách mã `MM-…`** (phân tách bằng dấu phẩy, chấm phẩy, xuống dòng hoặc khoảng trắng), giới hạn tối đa **200 mã/request** (vượt quá trả `400`).
   - Hỗ trợ 2 chế độ: `ADD` (thêm vào chủ đề, idempotent nếu đã có) và `REMOVE` (gỡ khỏi chủ đề).
@@ -146,9 +152,9 @@ Trạng thái: **Nháp chờ duyệt** · Ngày tạo: 08/12/2026 · Branch phá
 
 ### Tiêu chí nghiệm thu chính
 1. Migration `V49__topics.sql` chạy sạch trên PostgreSQL; `BookTrashService.purge(...)` xóa sạch liên kết `listing_topic` và không vướng FK `cover_book_copy_id`.
-2. Trên `/`, khối `"Chủ đề sách"` nằm ngay dưới Flash Sale (hoặc dưới 4 ô tiện ích khi không có Flash Sale), dùng ảnh bìa `FRONT` theo đúng 4 tầng ưu tiên và ẩn chủ đề chưa có ảnh bìa hợp lệ; kệ `TOPIC:<slug>` chỉ hiện khi bật `featured_on_home`.
-3. Desktop nav `Chủ đề ▾`, mobile sidebar, `/chu-de/:slug` (20 sách/trang, lọc tuổi, sort, SEO/OG, 404 khi inactive/không tồn tại), `/sach?topic=...` (OR nội bộ, AND bộ lọc khác), `q` & `/suggest` và chip trên `/sach/:slug` hoạt động đồng nhất cả CSR lẫn SSR/Workers.
-4. Phân quyền backend: `STAFF` nhận `403` khi gọi tạo/sửa/xóa/gán hàng loạt ở `/admin/chu-de`, nhưng vẫn gắn/bỏ chủ đề khi sửa sách và lọc `"Chưa có chủ đề"` ở `/admin/sach`.
+2. Trên `/`, khối **`"Khám phá sách theo chủ đề"`** nằm ngay dưới Flash Sale (hoặc dưới 4 ô tiện ích khi không có Flash Sale), hiển thị mặc định 8 ô/hàng trên desktop kèm mũi tên cuộn ngang, tên từng chủ đề **in đậm và căn giữa**, dùng ảnh bìa `FRONT` theo đúng 4 tầng ưu tiên và ẩn chủ đề chưa có ảnh bìa hợp lệ; kệ `TOPIC:<slug>` chỉ hiện khi bật `featured_on_home` với tiêu đề **in đậm, in hoa, căn giữa** và mũi tên cuộn ngang.
+3. Desktop nav `Chủ đề ▾` và mobile sidebar ẩn chủ đề chưa có sách `PUBLISHED`; `/chu-de/:slug` (tiêu đề in đậm căn giữa, 20 sách/trang, lọc tuổi, sort, SEO/OG, 404 khi inactive/không tồn tại), `/sach?topic=...` (OR nội bộ, AND bộ lọc khác), `q` & `/suggest` và chip trên `/sach/:slug` hoạt động đồng nhất cả CSR lẫn SSR/Workers.
+4. Phân quyền & CRUD backend: `STAFF` nhận `403` khi gọi tạo/sửa/xóa/gán hàng loạt ở `/admin/chu-de`, nhưng vẫn gắn/bỏ chủ đề khi sửa sách và lọc `"Chưa có chủ đề"` ở `/admin/sach`. `OWNER` xóa chủ đề dọn sạch `listing_topic` và `home_featured_item` mà không xóa sách; đổi `slug` cập nhật đồng bộ `home_featured_item.shelf_key`.
 5. Excel V5 xuất 25 cột có `chu_de`; import đọc chuẩn cả 25 cột và file 24 cột legacy, báo lỗi rõ khi `chu_de` không tồn tại; gán/gỡ hàng loạt > 200 mã bị từ chối với `400`.
 
 ### Kế hoạch rollout (`V49`)
@@ -158,8 +164,10 @@ Trạng thái: **Nháp chờ duyệt** · Ngày tạo: 08/12/2026 · Branch phá
 
 ---
 
-## 8. Điểm nhỏ chốt trước khi lập kế hoạch chi tiết (`writing-plans`)
+## 8. Tóm tắt các điểm đã chốt (08/12/2026)
 
-- **Tiêu đề khối Trang chủ**: dùng `"Chủ đề sách"` (khớp tinh thần gọn của tiệm) hay `"Khám phá theo chủ đề"`?
-- **Hiển thị desktop cho khối `"Chủ đề sách"`**: mặc định 6 hay 8 ô mỗi hàng trên desktop, và nếu có trên 8 chủ đề thì hiển thị nhiều hàng hay cuộn ngang kèm mũi tên giống Fahasa?
-- **Menu điều hướng `Chủ đề ▾`**: hiển thị tất cả chủ đề `active = true` hay tự ẩn chủ đề chưa có sách `PUBLISHED` nào (giống khối Trang chủ)?
+1. **Tiêu đề khối Trang chủ**: `"Khám phá sách theo chủ đề"`.
+2. **Bố cục desktop khối Trang chủ**: mặc định **8 ô mỗi hàng**, **cuộn ngang có nút mũi tên trái/phải** khi vượt quá 8 chủ đề.
+3. **Menu điều hướng (`Chủ đề ▾`)**: **ẩn chủ đề chưa có sách `PUBLISHED` nào** (tương đồng quy tắc lọc rỗng ở khối Trang chủ).
+4. **Kiểu chữ tiêu đề chủ đề**: tên từng chủ đề trong khối Fahasa (và `<h1>` `/chu-de/:slug`) **in đậm, căn giữa**; tiêu đề kệ carousel `TOPIC:<slug>` **in đậm, in hoa, căn giữa** kèm mũi tên cuộn ngang theo mẫu `DORAEMON`.
+5. **Xóa chủ đề (`OWNER`)**: hỗ trợ xóa chủ đề tạo nhầm với hộp thoại xác nhận, dọn sạch `listing_topic` và `home_featured_item` mà không xóa sách; khi đổi `slug` cập nhật đồng bộ `home_featured_item.shelf_key`.
