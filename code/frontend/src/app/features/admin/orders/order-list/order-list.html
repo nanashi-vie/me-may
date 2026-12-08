@@ -24,30 +24,69 @@
               id="sales-export"
               class="sales-export"
               role="dialog"
-              aria-label="Xuất Excel sách đã bán"
+              aria-label="Xuất Excel đơn hàng"
               (submit)="$event.preventDefault(); downloadSalesExport()"
             >
-              <p class="hint">Sách đã bán theo ngày bán.</p>
-              <label
-                ><span>Từ ngày</span
-                ><input #exportFromInput type="date" [value]="exportFrom()" (input)="exportFrom.set($any($event.target).value)"
-              /></label>
-              <label
-                ><span>Đến ngày</span
-                ><input type="date" [value]="exportTo()" (input)="exportTo.set($any($event.target).value)"
-              /></label>
+              <p class="hint">Lọc theo Ngày bán (mặc định là ngày thêm sách vào đơn)</p>
+              <div class="export-presets" role="group" aria-label="Chọn nhanh ngày bán">
+                @for (p of exportPresets; track p.key) {
+                  <button type="button" [attr.aria-pressed]="exportPreset() === p.key" (click)="pickExportPreset(p.key)">
+                    {{ p.label }}
+                  </button>
+                }
+              </div>
+              @if (exportPreset() !== 'all') {
+                <div class="export-dates">
+                  <label
+                    ><span>Từ ngày</span
+                    ><input #exportFromInput type="date" [value]="exportFrom()" (input)="typeExportDate('from', $any($event.target).value)"
+                  /></label>
+                  <label
+                    ><span>Đến ngày</span
+                    ><input type="date" [value]="exportTo()" (input)="typeExportDate('to', $any($event.target).value)"
+                  /></label>
+                </div>
+              }
+              @if (filter().customerId) {
+                <fieldset class="export-choices">
+                  <legend>Khách</legend>
+                  <label
+                    ><input type="radio" name="export-customer" [checked]="!exportOnlyCustomer()" (change)="exportOnlyCustomer.set(false)" />
+                    Tất cả khách</label
+                  >
+                  <label
+                    ><input type="radio" name="export-customer" [checked]="exportOnlyCustomer()" (change)="exportOnlyCustomer.set(true)" />
+                    Đang lọc: {{ customerName() }}</label
+                  >
+                </fieldset>
+              }
+              <fieldset class="export-choices">
+                <legend>Đơn</legend>
+                @for (s of exportStatusOptions; track s.value) {
+                  <label
+                    ><input
+                      type="checkbox"
+                      [checked]="exportStatuses().includes(s.value)"
+                      (change)="toggleExportStatus(s.value, $any($event.target).checked)"
+                    />
+                    {{ s.label }}</label
+                  >
+                }
+              </fieldset>
+              <p class="hint">Sách của đơn Nháp và Đang keep sửa được trong file rồi Nhập lại.</p>
               @if (exportError()) {
                 <p class="error" role="alert">{{ exportError() }}</p>
               }
               <div class="actions">
                 <button type="button" class="secondary" (click)="closeExport()">Hủy</button>
-                <button type="submit" class="primary" [disabled]="exportBusy()">
+                <button type="submit" class="primary" [disabled]="exportBusy() || !exportStatuses().length">
                   {{ exportBusy() ? 'Đang tải…' : 'Tải file' }}
                 </button>
               </div>
             </form>
           }
         </div>
+        <a class="secondary button" routerLink="/admin/orders/nhap-doi-chieu">Nhập lại</a>
         <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
       </div>
     }

@@ -59,7 +59,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
   const api = {
     list: vi.fn((): Observable<any> => of(page('DH-000001'))),
     stats: vi.fn((): Observable<any> => of(stats)),
-    salesExport: vi.fn((): Observable<any> => NEVER),
+    excelExport: vi.fn((_q?: unknown): Observable<any> => NEVER),
   };
   TestBed.configureTestingModule({
     imports: [OrderList],
@@ -992,22 +992,22 @@ describe('OrderList sold-books Excel export', () => {
     await set(t, 'Từ ngày', '');
     t.button('Tải file').click();
     await t.settle();
-    expect(t.api.salesExport).not.toHaveBeenCalled();
+    expect(t.api.excelExport).not.toHaveBeenCalled();
     expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Chọn đủ Từ ngày và Đến ngày');
     await set(t, 'Từ ngày', '2026-11-01');
     await set(t, 'Đến ngày', '');
     t.button('Tải file').click();
     await t.settle();
-    expect(t.api.salesExport).not.toHaveBeenCalled();
+    expect(t.api.excelExport).not.toHaveBeenCalled();
     expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Chọn đủ Từ ngày và Đến ngày');
   });
 
   it.each([
     ['attachment; filename="me-may-sach-da-ban-20261101-20261130.xlsx"', 'me-may-sach-da-ban-20261101-20261130.xlsx'],
-    [null, 'me-may-sach-da-ban.xlsx'],
+    [null, 'me-may-don-hang.xlsx'],
   ])('downloads the file using Content-Disposition %s', async (header, name) => {
     const t = await setup();
-    t.api.salesExport.mockReturnValue(
+    t.api.excelExport.mockReturnValue(
       of(new HttpResponse({ body: new Blob(['x']), headers: new HttpHeaders(header ? { 'Content-Disposition': header } : {}) })),
     );
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
@@ -1020,7 +1020,7 @@ describe('OrderList sold-books Excel export', () => {
       await set(t, 'Đến ngày', '2026-11-30');
       t.button('Tải file').click();
       await t.settle();
-      expect(t.api.salesExport).toHaveBeenCalledWith('2026-11-01', '2026-11-30');
+      expect(t.api.excelExport).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30', statuses: ['DRAFT', 'KEEPING', 'READY_TO_SHIP', 'COMPLETED'] });
       expect(click).toHaveBeenCalledOnce();
       expect(t.el.querySelector('.sales-export')).toBeNull();
       expect(document.activeElement).toBe(t.button('Xuất Excel'));
@@ -1037,7 +1037,7 @@ describe('OrderList sold-books Excel export', () => {
     await set(t, 'Đến ngày', '2026-11-01');
     t.button('Tải file').click();
     await t.settle();
-    expect(t.api.salesExport).not.toHaveBeenCalled();
+    expect(t.api.excelExport).not.toHaveBeenCalled();
     expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Từ ngày phải trước hoặc bằng Đến ngày');
   });
 
@@ -1049,7 +1049,7 @@ describe('OrderList sold-books Excel export', () => {
     ['500', 500, null, 'Không xuất được file. Vui lòng thử lại.'],
   ])('shows the right alert for %s', async (_n, status, body, message) => {
     const t = await setup();
-    t.api.salesExport.mockReturnValue(fail(status, body));
+    t.api.excelExport.mockReturnValue(fail(status, body));
     await open(t);
     t.button('Tải file').click();
     await t.settle();
@@ -1062,10 +1062,10 @@ describe('OrderList sold-books Excel export', () => {
     await open(t);
     t.button('Tải file').click();
     await t.settle();
-    expect(t.api.salesExport).toHaveBeenCalledOnce();
+    expect(t.api.excelExport).toHaveBeenCalledOnce();
     expect(t.button('Đang tải').disabled).toBe(true);
     t.button('Đang tải').click();
-    expect(t.api.salesExport).toHaveBeenCalledOnce();
+    expect(t.api.excelExport).toHaveBeenCalledOnce();
   });
 
   it('closes on Escape during a download and returns focus to the button', async () => {
@@ -1079,6 +1079,105 @@ describe('OrderList sold-books Excel export', () => {
     expect(t.el.querySelector('.sales-export')).toBeNull();
     expect(document.activeElement).toBe(t.button('Xuất Excel'));
     t.el.remove();
+  });
+});
+describe('OrderList Excel export choices', () => {
+  const today = shopDay();
+  const open = async (t: Awaited<ReturnType<typeof setup>>) => {
+    t.button('Xuất Excel').click();
+    await t.settle();
+  };
+  const form = (t: Awaited<ReturnType<typeof setup>>) => t.el.querySelector('.sales-export') as HTMLElement;
+  const field = (t: Awaited<ReturnType<typeof setup>>, label: string) =>
+    Array.from(form(t).querySelectorAll('label'))
+      .find((l) => (l.textContent ?? '').includes(label))
+      ?.querySelector('input') as HTMLInputElement | undefined;
+  const chip = (t: Awaited<ReturnType<typeof setup>>, label: string) =>
+    Array.from(form(t).querySelectorAll<HTMLButtonElement>('.export-presets button')).find((b) => t.text(b) === label)!;
+  const days = (n: number) => {
+    const d = new Date(today + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const submit = async (t: Awaited<ReturnType<typeof setup>>) => {
+    t.api.excelExport.mockReturnValue(of(new HttpResponse({ body: new Blob(['x']) })));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    t.button('Tải file').click();
+    await t.settle();
+    click.mockRestore();
+  };
+
+  it('explains the date and the re-import, defaults to today and all four statuses', async () => {
+    const t = await setup();
+    await open(t);
+    expect(t.text(form(t))).toContain('Lọc theo Ngày bán (mặc định là ngày thêm sách vào đơn)');
+    expect(t.text(form(t))).toContain('Sách của đơn Nháp và Đang keep sửa được trong file rồi Nhập lại.');
+    expect(chip(t, 'Hôm nay').getAttribute('aria-pressed')).toBe('true');
+    for (const s of ['Nháp', 'Đang keep', 'Đóng gói', 'Hoàn tất']) expect(field(t, s)!.checked).toBe(true);
+    expect(field(t, 'Đang lọc')).toBeUndefined();
+    await submit(t);
+    expect(t.api.excelExport).toHaveBeenCalledWith({ from: today, to: today, statuses: ['DRAFT', 'KEEPING', 'READY_TO_SHIP', 'COMPLETED'] });
+  });
+
+  it('fills the range from Hôm qua and 7 ngày; typing a date clears the chip', async () => {
+    const t = await setup();
+    await open(t);
+    chip(t, 'Hôm qua').click();
+    await t.settle();
+    expect([field(t, 'Từ ngày')!.value, field(t, 'Đến ngày')!.value]).toEqual([days(1), days(1)]);
+    chip(t, '7 ngày').click();
+    await t.settle();
+    expect([field(t, 'Từ ngày')!.value, field(t, 'Đến ngày')!.value]).toEqual([days(6), today]);
+    expect(chip(t, '7 ngày').getAttribute('aria-pressed')).toBe('true');
+    const from = field(t, 'Từ ngày')!;
+    from.value = '2026-11-02';
+    from.dispatchEvent(new Event('input'));
+    await t.settle();
+    expect(form(t).querySelector('.export-presets [aria-pressed="true"]')).toBeNull();
+  });
+
+  it('Tất cả hides the dates and sends all', async () => {
+    const t = await setup();
+    await open(t);
+    chip(t, 'Tất cả').click();
+    await t.settle();
+    expect(field(t, 'Từ ngày')).toBeUndefined();
+    await submit(t);
+    expect(t.api.excelExport).toHaveBeenCalledWith({ all: true, statuses: ['DRAFT', 'KEEPING', 'READY_TO_SHIP', 'COMPLETED'] });
+  });
+
+  it('offers the filtered customer, chosen by default, and can export everyone', async () => {
+    const t = await setup('OWNER', { customerId: '3' });
+    await open(t);
+    expect(t.text(form(t))).toContain('Đang lọc: Synthetic reader');
+    expect(field(t, 'Đang lọc')!.checked).toBe(true);
+    await submit(t);
+    expect(t.api.excelExport).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: '3' }));
+    await open(t);
+    field(t, 'Tất cả khách')!.click();
+    await t.settle();
+    await submit(t);
+    expect(t.api.excelExport.mock.lastCall![0]).not.toHaveProperty('customerId');
+  });
+
+  it('sends only the ticked statuses and blocks download with none', async () => {
+    const t = await setup();
+    await open(t);
+    field(t, 'Đóng gói')!.click();
+    field(t, 'Hoàn tất')!.click();
+    await t.settle();
+    await submit(t);
+    expect(t.api.excelExport).toHaveBeenCalledWith(expect.objectContaining({ statuses: ['DRAFT', 'KEEPING'] }));
+    await open(t);
+    field(t, 'Nháp')!.click();
+    field(t, 'Đang keep')!.click();
+    await t.settle();
+    expect(t.button('Tải file').disabled).toBe(true);
+  });
+
+  it('links to the re-import page', async () => {
+    const t = await setup();
+    expect(t.el.querySelector('[href="/admin/orders/nhap-doi-chieu"]')?.textContent).toContain('Nhập lại');
   });
 });
 function f(t: { f: { detectChanges(): void } }) {

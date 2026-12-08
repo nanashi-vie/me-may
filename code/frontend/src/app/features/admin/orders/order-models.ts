@@ -332,3 +332,12 @@ export const defaultOrderFilter = (): OrderFilter => ({
   page: 0,
   size: 20,
 });
+
+/** Query of the order Excel export: a sale-date range or all dates, optional customer, statuses to include. */
+export type ExcelExportQuery = {
+  from?: string;
+  to?: string;
+  all?: boolean;
+  customerId?: string;
+  statuses: Extract<OrderStatus, 'DRAFT' | 'KEEPING' | 'READY_TO_SHIP' | 'COMPLETED'>[];
+};
