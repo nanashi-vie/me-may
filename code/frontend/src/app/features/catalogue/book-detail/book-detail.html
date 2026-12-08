@@ -256,6 +256,14 @@
           }
         </dl>
       }
+      @if (b.topics?.length) {
+        <div class="book-topics" aria-label="Chủ đề sách">
+          <span class="topics-label">Chủ đề:</span>
+          @for (t of b.topics!; track t.slug) {
+            <a class="topic-chip" [routerLink]="['/chu-de', t.slug]">{{ t.name }}</a>
+          }
+        </div>
+      }
       @if (b.description) {
         <p class="description" data-protect-copy [attr.data-source-url]="origin + '/sach/' + b.slug">{{ b.description }}</p>
       }

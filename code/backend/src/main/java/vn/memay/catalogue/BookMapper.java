@@ -37,6 +37,9 @@ public class BookMapper {
                 var cols = jdbc.queryForList(
                                 "select collection_id::text from listing_collection where listing_id=? order by collection_id",
                                 String.class, l.id);
+                var topics = jdbc.queryForList(
+                                "select topic_id::text from listing_topic where listing_id=? order by topic_id",
+                                String.class, l.id);
                 var mediaRows = media.findByBookCopyIdAndState(b.id, MediaDtos.MediaState.ACTIVE);
                 Map<UUID, MediaSourceInfo> sources = mediaRows.stream().anyMatch(m -> "LOCAL".equals(m.provider))
                                 ? loadLocalSources(b.id)
@@ -62,7 +65,7 @@ public class BookMapper {
                                 l.readingLevel, l.readingVideoUrl, cols, l.publicationStatus, b.availability,
                                 l.publishedAt,
                                 b.createdAt, b.updatedAt, images, stock,
-                                stock.stream().mapToLong(VariantView::stock).sum(), b.unitPricePerKgVnd, features.read(l.id), b.storageBoxNumber);
+                                stock.stream().mapToLong(VariantView::stock).sum(), b.unitPricePerKgVnd, features.read(l.id), b.storageBoxNumber, topics);
         }
 
         public BookDetail published(BookDetail d,java.time.Instant publishedAt) {
@@ -70,7 +73,7 @@ public class BookMapper {
                         d.author(),d.language(),d.binding(),d.conditionGrade(),d.conditionNote(),d.priceMinVnd(),
                         d.priceMaxVnd(),d.weightG(),d.description(),d.categoryCode(),d.ageGroups(),d.readingLevel(),
                         d.readingVideoUrl(),d.collectionIds(),Publication.PUBLISHED,d.availability(),publishedAt,
-                        d.createdAt(),d.updatedAt(),d.media(),d.variants(),d.totalStock(),d.unitPricePerKgVnd(),d.features(),d.storageBoxNumber());
+                        d.createdAt(),d.updatedAt(),d.media(),d.variants(),d.totalStock(),d.unitPricePerKgVnd(),d.features(),d.storageBoxNumber(),d.topicIds());
         }
 
         public BookWrite write(BookDetail d) {

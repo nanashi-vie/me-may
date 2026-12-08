@@ -17,7 +17,8 @@ class BookImportV5ReaderTest {
                 List.of(new Option("AGE_0_3","0–3",0),new Option("AGE_4_6","4–6",1)),
                 List.of(new Option("HARDCOVER","Hardcover",0)),List.of(new Option("A1","Movers · A1",0)),
                 List.of(new Option("POP_UP","Pop-up",0),new Option("SOUND","Âm thanh",1))),
-                List.of(new CollectionOption("moi-ve","Mới về"),new CollectionOption("sach-hay","Sách hay")));
+                List.of(new CollectionOption("moi-ve","Mới về"),new CollectionOption("sach-hay","Sách hay")),
+                List.of(new CollectionOption("the-thao","Thể thao"),new CollectionOption("cong-chua","Công chúa")));
     }
     static CellRow row(int number,Map<String,String> values,String... numeric) {
         var cells=new LinkedHashMap<String,String>();
@@ -35,13 +36,13 @@ class BookImportV5ReaderTest {
         var values=new HashMap<String,String>();
         values.put("don_gia_kg","80000.0");values.put("isbn","1234567890.0");values.put("mo_ta_sach","a\r\nb");
         values.put("the_loai"," Picture Book ");values.put("do_tuoi","4-6; 0–3");values.put("tinh_trang","độ mới cao");
-        values.put("dac_diem"," Âm thanh ; Pop-up ");values.put("bo_suu_tap","Sách hay;moi-ve");values.put("trinh_do_doc","Movers · A1");
+        values.put("dac_diem"," Âm thanh ; Pop-up ");values.put("bo_suu_tap","Sách hay;moi-ve");values.put("chu_de","Thể thao;cong-chua");values.put("trinh_do_doc","Movers · A1");
         var read=reader.read(List.of(row(2,values,"isbn")),options());
         assertThat(read.issues()).isEmpty();
         var cells=read.rows().getFirst().cells();
         assertThat(cells).containsEntry("don_gia_kg","80000").containsEntry("isbn","1234567890").containsEntry("mo_ta_sach","a\nb")
                 .containsEntry("the_loai","PICTURE_BOOK").containsEntry("do_tuoi","AGE_0_3;AGE_4_6").containsEntry("tinh_trang","HIGH_FRESHNESS")
-                .containsEntry("dac_diem","SOUND;POP_UP").containsEntry("bo_suu_tap","moi-ve;sach-hay").containsEntry("trinh_do_doc","A1");
+                .containsEntry("dac_diem","SOUND;POP_UP").containsEntry("bo_suu_tap","moi-ve;sach-hay").containsEntry("chu_de","cong-chua;the-thao").containsEntry("trinh_do_doc","A1");
         assertThat(cells.keySet()).containsExactlyElementsOf(BookImportSchema.V5_EDITABLE);
         var text=reader.read(List.of(row(2,Map.of("isbn","123456789.0"))),options());
         assertThat(text.rows().getFirst().cells()).containsEntry("isbn","123456789.0");

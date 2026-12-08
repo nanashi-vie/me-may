@@ -14,6 +14,15 @@ export function categoryLabel(code: string, list: TaxonomyOption<CategoryCode>[]
 export function readFilters(p: ParamMap): CatalogueFilter {
   const category = (p.get('category') || '') in CATEGORY_LABELS ? p.get('category')! : '';
   const page = Number(p.get('page') || 1);
+  const topic = [
+    ...new Set(
+      p
+        .getAll('topic')
+        .flatMap((v) => v.split(','))
+        .map((v) => v.trim().toLowerCase())
+        .filter((v) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v)),
+    ),
+  ];
   return {
     q: (p.get('q') || '').trim().slice(0, 200),
     category,
@@ -22,6 +31,7 @@ export function readFilters(p: ParamMap): CatalogueFilter {
         ? p.get('binding')!
         : '',
     age: [...new Set(p.getAll('age').filter((a) => a in AGE_LABELS))],
+    topic,
     sort: ['price_asc', 'price_desc'].includes(p.get('sort') || '') ? p.get('sort')! : 'newest',
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
   };
@@ -32,6 +42,7 @@ export function filterParams(f: CatalogueFilter): Params {
     ...(f.category ? { category: f.category } : {}),
     ...(f.category && f.category !== 'BOARD_BOOK' && f.binding ? { binding: f.binding } : {}),
     ...(f.age.length ? { age: f.age } : {}),
+    ...(f.topic?.length ? { topic: f.topic } : {}),
     ...(f.sort !== 'newest' ? { sort: f.sort } : {}),
     ...(f.page > 1 ? { page: f.page } : {}),
   };

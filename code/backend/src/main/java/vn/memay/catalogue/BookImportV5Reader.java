@@ -35,7 +35,10 @@ public class BookImportV5Reader {
             if(row.numericColumns().contains("isbn") && !isbn.isEmpty() && isbn.length()!=10 && isbn.length()!=13)
                 issue(issues,row,"isbn","numeric_cell","ISBN đang ở dạng số nên mất số 0 đầu. Định dạng ô là Text rồi nhập lại.");
             var cells=new LinkedHashMap<String,String>();
-            for(String column:BookImportSchema.V5_EDITABLE)cells.put(column,canonical(column,clean(row,column),maps));
+            for(String column:BookImportSchema.V5_EDITABLE) {
+                if("chu_de".equals(column) && !row.cells().containsKey("chu_de")) continue;
+                cells.put(column,canonical(column,clean(row,column),maps));
+            }
             var v5=new V5Row(row.sheet(),row.row(),code,version,cells);out.add(v5);
             if(code!=null && CODE.matcher(code).matches())byCode.computeIfAbsent(code,k->new ArrayList<>()).add(v5);
         }
@@ -60,6 +63,7 @@ public class BookImportV5Reader {
             case "do_tuoi"->maps.ages(value);
             case "dac_diem"->maps.features(value);
             case "bo_suu_tap"->maps.collections(value);
+            case "chu_de"->maps.topics(value);
             default->value;
         };
     }
@@ -71,7 +75,7 @@ public class BookImportV5Reader {
     /** Case-insensitive label/code lookups built from the options (the same labels the export writes). */
     private static final class Maps {
         final Map<String,Map<String,String>> single=new HashMap<>();
-        final Map<String,String> ages=new HashMap<>(),features=new HashMap<>(),collections=new HashMap<>();
+        final Map<String,String> ages=new HashMap<>(),features=new HashMap<>(),collections=new HashMap<>(),topics=new HashMap<>();
         Maps(ImportOptions options) {
             var t=options.taxonomy();
             fill(single("the_loai"),t.categories());fill(single("kieu_bia"),t.bindings());fill(single("trinh_do_doc"),t.readingLevels());
@@ -80,6 +84,7 @@ public class BookImportV5Reader {
             condition.put(BookImportV5Export.CONDITION_HIGH.toLowerCase(Locale.ROOT),"HIGH_FRESHNESS");
             condition.put(BookImportV5Export.CONDITION_MINOR.toLowerCase(Locale.ROOT),"MINOR_FLAWS");
             for(var c:options.collections()) {collections.put(c.name().toLowerCase(Locale.ROOT),c.slug());collections.put(c.slug().toLowerCase(Locale.ROOT),c.slug());}
+            for(var tp:options.topics()) {topics.put(tp.name().toLowerCase(Locale.ROOT),tp.slug());topics.put(tp.slug().toLowerCase(Locale.ROOT),tp.slug());}
         }
         Map<String,String> single(String column) { return single.computeIfAbsent(column,k->new HashMap<>()); }
         static void fill(Map<String,String> map,List<Option> options) {
@@ -107,6 +112,9 @@ public class BookImportV5Reader {
         String features(String value) { return String.join(";",items(value,features,null)); }
         String collections(String value) {
             var list=items(value,collections,null);Collections.sort(list);return String.join(";",list);
+        }
+        String topics(String value) {
+            var list=items(value,topics,null);Collections.sort(list);return String.join(";",list);
         }
     }
 }

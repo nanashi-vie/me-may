@@ -24,7 +24,7 @@ class BookImportTemplateTest {
             var sheet=book.getSheet("Sach");var headers=new ArrayList<String>();sheet.getRow(0).forEach(c->headers.add(c.getStringCellValue()));
             assertThat(headers).isEqualTo(BookImportSchema.V5_HEADERS);
             assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(1);assertThat(sheet.getPaneInformation().isFreezePane()).isTrue();
-            assertThat(sheet.getColumnStyle(15).getWrapText()).isTrue();
+            assertThat(sheet.getColumnStyle(BookImportSchema.V5_HEADERS.indexOf("mo_ta_sach")).getWrapText()).isTrue();
             assertThat(sheet.getDataValidations()).hasSize(3);
             assertThat(Arrays.asList(sheet.getDataValidations().get(0).getValidationConstraint().getExplicitListValues())).containsExactlyElementsOf(categories);
             assertThat(sheet.getDataValidations().get(1).getValidationConstraint().getExplicitListValues()).containsExactly("Paperback","Hardcover");

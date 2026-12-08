@@ -15,7 +15,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter } from 'rxjs';
 import { PublicApi } from '../../features/catalogue/public-api';
 import { DEFAULT_CATEGORIES } from '../../features/catalogue/catalogue-state';
-import { CategoryCode, Collection, Taxonomy } from '../../features/catalogue/public.models';
+import { CategoryCode, Collection, Taxonomy, TopicSummary } from '../../features/catalogue/public.models';
 import { WishlistStore } from '../../features/wishlist/wishlist-store';
 import { TaxonomyOption } from '../../features/admin/books/book.models';
 import { ThemeSwitch } from './theme-switch';
@@ -52,12 +52,13 @@ export class PublicLayout {
   readonly dark = signal(false);
   readonly q = signal('');
   readonly collections = signal<Collection[]>([]);
+  readonly topics = signal<TopicSummary[]>([]);
   readonly taxonomy = signal<Taxonomy | null>(null);
   readonly categories = computed<TaxonomyOption<CategoryCode>[]>(() => {
     const list = this.taxonomy()?.categories;
     return list?.length ? list : DEFAULT_CATEGORIES;
   });
-  readonly openMenu = signal<'books' | 'collections' | null>(null);
+  readonly openMenu = signal<'books' | 'collections' | 'topics' | null>(null);
   readonly langs = UI_LANGS;
   readonly currentLang = signal<UiLang>('vi');
   readonly currentLangOption = computed(
@@ -67,6 +68,7 @@ export class PublicLayout {
   readonly sidebarOpen = signal(false);
   readonly sidebarBooksOpen = signal(false);
   readonly sidebarCollectionsOpen = signal(false);
+  readonly sidebarTopicsOpen = signal(false);
   readonly currentPath = signal('/');
   readonly currentCategory = signal('');
   readonly isBookDetail = computed(() => /^\/sach\/[^/]+$/.test(this.currentPath()));
@@ -86,6 +88,7 @@ export class PublicLayout {
     inject(DestroyRef).onDestroy(() => this.meta.updateTag({ name: 'theme-color', content: '#ffffff' }));
     const api = inject(PublicApi);
     api.collections().subscribe({ next: (c) => this.collections.set(c), error: () => {} });
+    api.topics().subscribe({ next: (t) => this.topics.set(t), error: () => {} });
     api.taxonomy().subscribe({ next: (t) => this.taxonomy.set(t), error: () => {} });
     const beacon = inject(MetricsBeacon);
     afterNextRender(() => {
@@ -162,7 +165,7 @@ export class PublicLayout {
     this.q.set((tree.queryParams['q'] as string) || '');
   }
 
-  isActive(section: 'home' | 'books' | 'sale' | 'collection' | 'contact' | 'wishlist'): boolean {
+  isActive(section: 'home' | 'books' | 'sale' | 'collection' | 'topic' | 'contact' | 'wishlist'): boolean {
     const p = this.currentPath();
     switch (section) {
       case 'home':
@@ -173,6 +176,8 @@ export class PublicLayout {
         return p === '/flash-sale';
       case 'collection':
         return p.startsWith('/bo-suu-tap/');
+      case 'topic':
+        return p.startsWith('/chu-de/');
       case 'contact':
         return p === '/lien-he';
       case 'wishlist':
@@ -184,23 +189,23 @@ export class PublicLayout {
     this.pointerDown = true;
   }
 
-  onDropdownFocusIn(menu: 'books' | 'collections') {
+  onDropdownFocusIn(menu: 'books' | 'collections' | 'topics') {
     if (!this.pointerDown) this.openMenu.set(menu);
   }
 
-  onDropdownFocusOut(event: FocusEvent, menu: 'books' | 'collections') {
+  onDropdownFocusOut(event: FocusEvent, menu: 'books' | 'collections' | 'topics') {
     const container = event.currentTarget as HTMLElement | null;
     const next = event.relatedTarget as Node | null;
     if (container && next && container.contains(next)) return;
     if (this.openMenu() === menu) this.openMenu.set(null);
   }
 
-  toggleDropdown(menu: 'books' | 'collections') {
+  toggleDropdown(menu: 'books' | 'collections' | 'topics') {
     this.pointerDown = false;
     this.openMenu.set(this.openMenu() === menu ? null : menu);
   }
 
-  closeDropdown(menu: 'books' | 'collections', trigger: HTMLElement) {
+  closeDropdown(menu: 'books' | 'collections' | 'topics', trigger: HTMLElement) {
     if (this.openMenu() === menu) {
       this.pointerDown = true;
       trigger.focus();

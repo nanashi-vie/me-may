@@ -92,6 +92,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'chu-de',
+        title: 'Chủ đề | Mẹ Mây',
+        canDeactivate: [pendingBookChanges],
+        loadComponent: () =>
+          import('./features/admin/topics/topic-list/topic-list').then((m) => m.TopicList),
+      },
+      {
         path: 'sach',
         title: 'Quản lý sách | Mẹ Mây',
         loadComponent: () =>
@@ -159,6 +166,12 @@ export const routes: Routes = [
       },
       {
         path: 'bo-suu-tap/:slug',
+        loadComponent: () =>
+          import('./features/catalogue/catalogue-page/catalogue-page').then((m) => m.CataloguePage),
+      },
+      {
+        path: 'chu-de/:slug',
+        data: { mode: 'topic' },
         loadComponent: () =>
           import('./features/catalogue/catalogue-page/catalogue-page').then((m) => m.CataloguePage),
       },

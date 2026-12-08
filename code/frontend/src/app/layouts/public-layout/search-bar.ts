@@ -16,7 +16,7 @@ import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap,
 import { formatPrice, formatPriceRange } from '../../features/admin/books/book-copy';
 import { publicPicture } from '../../features/catalogue/catalogue-state';
 import { PublicApi } from '../../features/catalogue/public-api';
-import { BookSuggestion, SearchSuggestions } from '../../features/catalogue/public.models';
+import { BookSuggestion, SearchSuggestions, TopicChip } from '../../features/catalogue/public.models';
 
 export const SEARCH_HISTORY_KEY = 'memay.searchHistory.v1';
 export const SEARCH_HISTORY_LIMIT = 8;
@@ -43,6 +43,7 @@ export function splitHighlight(text: string, query: string): HighlightSegment[] 
 
 type NavItem =
   | { kind: 'history'; value: string }
+  | { kind: 'topic'; topic: TopicChip }
   | { kind: 'keyword'; value: string }
   | { kind: 'book'; book: BookSuggestion }
   | { kind: 'all'; value: string };
@@ -78,6 +79,7 @@ export class SearchBar {
     if (this.showSuggestions()) {
       const s = this.suggestions();
       const items: NavItem[] = [
+        ...(s.topics ?? []).map((topic) => ({ kind: 'topic' as const, topic })),
         ...s.keywords.map((value) => ({ kind: 'keyword' as const, value })),
         ...s.books.map((book) => ({ kind: 'book' as const, book })),
         { kind: 'all', value: this.trimmedQuery() },
@@ -88,7 +90,10 @@ export class SearchBar {
   });
 
   readonly hasAnySuggestion = computed(
-    () => this.suggestions().keywords.length > 0 || this.suggestions().books.length > 0,
+    () =>
+      (this.suggestions().topics?.length ?? 0) > 0 ||
+      this.suggestions().keywords.length > 0 ||
+      this.suggestions().books.length > 0,
   );
 
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -190,7 +195,8 @@ export class SearchBar {
       const selected = items[this.activeIndex()];
       if (selected) {
         event.preventDefault();
-        if (selected.kind === 'book') this.selectBook(selected.book);
+        if (selected.kind === 'topic') this.selectTopic(selected.topic);
+        else if (selected.kind === 'book') this.selectBook(selected.book);
         else this.submitQuery(selected.value);
       }
     }
@@ -218,6 +224,14 @@ export class SearchBar {
     this.close();
     this.inputRef()?.nativeElement.blur();
     void this.router.navigate(['/sach', book.slug]);
+  }
+
+  selectTopic(topic: TopicChip) {
+    const term = this.trimmedQuery();
+    if (term) this.saveHistory(term);
+    this.close();
+    this.inputRef()?.nativeElement.blur();
+    void this.router.navigate(['/chu-de', topic.slug]);
   }
 
   removeHistoryItem(term: string, event: Event) {
@@ -259,16 +273,24 @@ export class SearchBar {
     return true;
   }
 
-  keywordNavIndex(idx: number): number {
+  topicNavIndex(idx: number): number {
     return idx;
   }
 
+  keywordNavIndex(idx: number): number {
+    return (this.suggestions().topics?.length ?? 0) + idx;
+  }
+
   bookNavIndex(idx: number): number {
-    return this.suggestions().keywords.length + idx;
+    return (this.suggestions().topics?.length ?? 0) + this.suggestions().keywords.length + idx;
   }
 
   allNavIndex(): number {
-    return this.suggestions().keywords.length + this.suggestions().books.length;
+    return (
+      (this.suggestions().topics?.length ?? 0) +
+      this.suggestions().keywords.length +
+      this.suggestions().books.length
+    );
   }
 
   onDocumentPointerDown(event: Event) {

@@ -116,7 +116,8 @@ public class BookTrashService {
                         state=case when state='ACTIVE' then 'DELETE_PENDING' else state end
                     where book_copy_id=?
                     """, id);
-            for (String table : List.of("flash_sale_campaign_item", "listing_feature", "listing_age_group", "listing_collection")) {
+            for (String table : List.of("flash_sale_campaign_item", "listing_feature", "listing_age_group",
+                    "listing_collection", "listing_topic")) {
                 jdbc.update("delete from " + table + " where listing_id in (select id from listing where book_copy_id=?)", id);
             }
             jdbc.update("delete from book_variant where book_copy_id=?", id);

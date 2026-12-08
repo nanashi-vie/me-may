@@ -834,4 +834,29 @@ describe('Content protection', () => {
     document.dispatchEvent(ctrlC);
     expect(ctrlC.defaultPrevented).toBe(false);
   });
+
+  it('renders clickable topic chips linking to /chu-de/:slug when topics are present', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'sach/:slug', component: BookDetail },
+          { path: 'chu-de/:slug', component: BookDetail },
+        ]),
+        {
+          provide: PublicApi,
+          useValue: {
+            detail: () => of({ ...a, topics: [{ id: '1', slug: 'the-thao', name: 'Thể thao' }] }),
+            contact: () => of({ hotlineUrl: null, groupUrl: null }),
+          },
+        },
+      ],
+    });
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach/mm-000001', BookDetail);
+    h.detectChanges();
+    const chip = h.routeNativeElement!.querySelector<HTMLAnchorElement>('.book-topics a.topic-chip')!;
+    expect(chip).toBeTruthy();
+    expect(chip.textContent?.trim()).toBe('Thể thao');
+    expect(chip.getAttribute('href')).toBe('/chu-de/the-thao');
+  });
 });

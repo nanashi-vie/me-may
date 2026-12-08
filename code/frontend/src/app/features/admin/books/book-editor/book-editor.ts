@@ -25,6 +25,7 @@ import { BookApi } from '../book-api';
 import { BookDetail, Taxonomy, AgeGroup, AdminApiError, CategoryCode, Binding, BookWrite, ReadingLevel } from '../book.models';
 import { buildBookForm, toBookWrite } from '../book-form';
 import { CollectionApi, CollectionDto } from '../../collections/collection-api';
+import { TopicApi, TopicDto } from '../../topics/topic-api';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { BookMediaPanel } from '../book-media-panel/book-media-panel';
 import { BookStatusActions } from '../book-status-actions/book-status-actions';
@@ -46,6 +47,7 @@ export class BookEditor {
   private loadSequence=0;
   readonly auth = inject(AuthService);
   private readonly collectionApi = inject(CollectionApi);
+  private readonly topicApi = inject(TopicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -63,6 +65,7 @@ export class BookEditor {
     readingLevels: [],
   });
   readonly collections = signal<CollectionDto[]>([]);
+  readonly topics = signal<TopicDto[]>([]);
   readonly storageBoxes = signal<number[]>([]);
   readonly addingBox = signal(false);
   readonly boxBusy = signal(false);
@@ -223,6 +226,10 @@ export class BookEditor {
     const existing = this.book()?.collectionIds ?? [];
     return this.collections().filter((c) => c.active || existing.includes(c.id));
   }
+  availableTopics() {
+    const existing = this.book()?.topicIds ?? [];
+    return this.topics().filter((t) => t.active || existing.includes(t.id));
+  }
   constructor() {
     this.loadStorageBoxes();
     this.form.controls.title.valueChanges.pipe(
@@ -320,6 +327,8 @@ export class BookEditor {
       .subscribe({next:t=>this.taxonomy.set(t),error:e=>this.fail(e)}));
     this.metadataRequests.add((refresh?this.collectionApi.refresh():this.collectionApi.list()).pipe(takeUntilDestroyed(this.destroy))
       .subscribe({next:c=>this.collections.set(c),error:e=>this.fail(e)}));
+    this.metadataRequests.add((refresh?this.topicApi.refresh():this.topicApi.list()).pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({next:t=>this.topics.set(t),error:e=>this.fail(e)}));
   }
   load(id: string) {
     const sequence=++this.loadSequence;
@@ -353,6 +362,7 @@ export class BookEditor {
     this.form.controls.stock.setValidators([Validators.required,Validators.min(0),Validators.max(limit),
       c=>Number.isSafeInteger(c.value)?null:{integer:true}]);
     this.form.reset({...b, featureCodes:(b.features??[]).map(f=>f.code), stock:b.totalStock,
+      topicIds: b.topicIds ?? [],
       storageBoxNumber: b.storageBoxNumber ?? null,
       internalNote:b.internalNote !== undefined ? b.internalNote : b.conditionNote ?? null,
       unitPricePerKgVnd:b.unitPricePerKgVnd ?? null},{emitEvent:false});
@@ -399,6 +409,11 @@ export class BookEditor {
   toggleCollection(id: string, checked: boolean) {
     const values = this.form.controls.collectionIds;
     values.setValue(checked ? [...values.value, id] : values.value.filter((c) => c !== id));
+    values.markAsDirty();
+  }
+  toggleTopic(id: string, checked: boolean) {
+    const values = this.form.controls.topicIds;
+    values.setValue(checked ? [...values.value, id] : values.value.filter((t) => t !== id));
     values.markAsDirty();
   }
   publicationLabel() {

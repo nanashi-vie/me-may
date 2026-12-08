@@ -15,18 +15,22 @@ public final class BookImportSchema {
     public static final List<String> V4_HEADERS=List.of("ten_sach","nha_xuat_ban","tac_gia","the_loai","kieu_bia","trong_luong_g","mo_ta_sach","don_gia_kg");
     public static final int V5_MAX_ROWS=2000;
     public static int maxRows(int version) { return version>=5?V5_MAX_ROWS:version>=2?100:MAX_ROWS; }
-    public static final List<String> V5_HEADERS=List.of("ma_sach","phien_ban","trang_thai","ten_sach","isbn","nha_xuat_ban","tac_gia",
+    public static final List<String> V5_LEGACY_HEADERS=List.of("ma_sach","phien_ban","trang_thai","ten_sach","isbn","nha_xuat_ban","tac_gia",
             "ngon_ngu","the_loai","kieu_bia","dac_diem","do_tuoi","trinh_do_doc","link_video","bo_suu_tap","mo_ta_sach",
+            "trong_luong_g","don_gia_kg","gia_tu","gia_den","ton_kho","tinh_trang","ghi_chu_noi_bo","thung");
+    public static final List<String> V5_HEADERS=List.of("ma_sach","phien_ban","trang_thai","ten_sach","isbn","nha_xuat_ban","tac_gia",
+            "ngon_ngu","the_loai","kieu_bia","dac_diem","do_tuoi","trinh_do_doc","link_video","bo_suu_tap","chu_de","mo_ta_sach",
             "trong_luong_g","don_gia_kg","gia_tu","gia_den","ton_kho","tinh_trang","ghi_chu_noi_bo","thung");
     public static final List<String> V5_EDITABLE=V5_HEADERS.subList(3,V5_HEADERS.size());
     public static int version(List<String> headers) {
         var set=new HashSet<>(headers);
-        if(headers.size()==24 && set.size()==24 && set.equals(new HashSet<>(V5_HEADERS)))return 5;
+        if(headers.size()==25 && set.size()==25 && set.equals(new HashSet<>(V5_HEADERS)))return 5;
+        if(headers.size()==24 && set.size()==24 && set.equals(new HashSet<>(V5_LEGACY_HEADERS)))return 5;
         if(headers.size()==20 && set.size()==20 && set.equals(new HashSet<>(HEADERS)))return 1;
         if(headers.size()==16 && set.size()==16 && set.equals(new HashSet<>(V2_HEADERS)))return 2;
         if(headers.size()==7 && set.size()==7 && set.equals(new HashSet<>(V3_HEADERS)))return 3;
         if(headers.size()==8 && set.size()==8 && set.equals(new HashSet<>(V4_HEADERS)))return 4;
-        throw BookImportException.file(422,"headers","File cần đúng 24 cột V5 (hoặc 8 cột V4, 7 cột V3, 16 cột V2, 20 cột V1), không cột lạ, thiếu hoặc trùng.");
+        throw BookImportException.file(422,"headers","File cần đúng 25 cột V5 (hoặc bản V5 cũ 24 cột, V4 8 cột, V3 7 cột, V2 16 cột, V1 20 cột), không cột lạ, thiếu hoặc trùng.");
     }
     public static List<String> canonicalHeaders(List<String> input) {
         var trimmed=input.stream().map(String::trim).toList();
@@ -56,6 +60,7 @@ public final class BookImportSchema {
             Map.entry("priceMaxVnd","gia_den"),Map.entry("weightG","trong_luong_g"),Map.entry("conditionGrade","tinh_trang"),
             Map.entry("conditionNote","mo_ta_tinh_trang"),Map.entry("ageGroups","do_tuoi"),Map.entry("description","mo_ta_sach"),
             Map.entry("readingLevel","trinh_do_doc"),Map.entry("readingVideoUrl","link_video"),Map.entry("collectionIds","bo_suu_tap"),
+            Map.entry("topicIds","chu_de"),
             Map.entry("variants","bien_the"));
     public static final Set<String> CATEGORIES=Set.of("BOARD_BOOK","PICTURE_BOOK","ENCYCLOPEDIA_SCIENCE","HISTORY","CHAPTER","STORY_COLLECTION","READING_PRACTICE","COOKING_CRAFT_ACTIVITY","BIBLE");
 }

@@ -1,6 +1,6 @@
 # Spec `TOPICS-01`: Mục Chủ đề (`"Khám phá sách theo chủ đề"`)
 
-Trạng thái: **Đã chốt spec** · Ngày cập nhật: 08/12/2026 · Branch phát triển: tiếp nối `claude/customer-bill-sync-social` (tích hợp về `dev` sau khi triển khai).
+Trạng thái: **Đã triển khai trên nhánh `claude/customer-bill-sync-social` (chờ kiểm chứng live & owner nghiệm thu)** · Ngày cập nhật: 08/12/2026 · Branch phát triển: tiếp nối `claude/customer-bill-sync-social` (tích hợp về `dev` sau khi nghiệm thu).
 
 ---
 

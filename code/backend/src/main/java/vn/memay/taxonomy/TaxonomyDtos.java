@@ -9,7 +9,11 @@ public final class TaxonomyDtos {
         }
 
         public record Taxonomy(List<Option> categories, List<Option> ageGroups, List<Option> bindings,
-                        List<Option> readingLevels, List<Option> features) {
+                        List<Option> readingLevels, List<Option> features, List<Option> topics) {
+                public Taxonomy(List<Option> categories, List<Option> ageGroups, List<Option> bindings,
+                                List<Option> readingLevels, List<Option> features) {
+                        this(categories, ageGroups, bindings, readingLevels, features, List.of());
+                }
         }
 
         public record CollectionDto(String id, String name, String slug, int sortOrder, boolean active, long version,

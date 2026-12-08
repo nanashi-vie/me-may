@@ -41,6 +41,7 @@ export interface BookWrite {
   readingLevel: ReadingLevel | null;
   readingVideoUrl: string | null;
   collectionIds: string[];
+  topicIds?: string[];
 }
 export interface MediaView {
   id: string;
@@ -88,6 +89,7 @@ export interface BookSummary {
 export type StockUpdate = Pick<BookSummary, 'id' | 'version' | 'totalStock' | 'availability' | 'updatedAt'>;
 export interface BookFilter {
   storageBoxNumber?: number;
+  topic?: string;
   missingOnly?: boolean;
   category?: string;
   binding?: string;
@@ -148,6 +150,7 @@ export interface TaxonomyOption<T extends string = string> {
 }
 export interface Taxonomy {
   features?: TaxonomyOption[];
+  topics?: TaxonomyOption[];
   categories: TaxonomyOption<CategoryCode>[];
   ageGroups: TaxonomyOption<AgeGroup>[];
   bindings: TaxonomyOption<Binding>[];

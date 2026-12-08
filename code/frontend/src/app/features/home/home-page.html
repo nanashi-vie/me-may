@@ -107,27 +107,40 @@
     Chưa kiểm tra được Flash Sale. <button class="text-button" (click)="loadSale()">Thử lại</button>
   </p>
 }
+<app-topic-strip [topics]="data()?.topicStrip ?? []" />
 @if (loading()) {
   <app-public-skeleton layout="cards" label="Đang mở kệ sách của tiệm…" />
 } @else if (error()) {
   <app-public-error (retry)="load()" />
 } @else if (data()?.shelves?.length) {
   @for (s of data()!.shelves; track s.href) {
-    <section class="shelf">
-      <header>
-        <h2>{{ s.title }}</h2>
-        <a
-          [routerLink]="s.href.split('?')[0]"
-          [queryParams]="s.href.includes('?') ? { category: s.href.split('=')[1] } : {}"
-          >Xem tất cả →</a
-        >
-      </header>
+    @let isTopicShelf = s.href.startsWith('/chu-de/');
+    <section class="shelf" [class.shelf--topic]="isTopicShelf">
+      @if (isTopicShelf) {
+        <header class="topic-shelf-head">
+          <h2>{{ s.title }}</h2>
+        </header>
+      } @else {
+        <header>
+          <h2>{{ s.title }}</h2>
+          <a
+            [routerLink]="s.href.split('?')[0]"
+            [queryParams]="s.href.includes('?') ? { category: s.href.split('=')[1] } : {}"
+            >Xem tất cả →</a
+          >
+        </header>
+      }
       <app-book-carousel
         class="flat-cards"
         [label]="s.title"
         [books]="s.books.slice(0, 10)"
         [now]="clock.now()"
       />
+      @if (isTopicShelf) {
+        <div class="topic-shelf-more">
+          <a [routerLink]="s.href">Xem thêm »</a>
+        </div>
+      }
     </section>
   }
 } @else {

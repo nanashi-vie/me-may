@@ -10,14 +10,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { BookApi } from '../book-api';
 import { BookImportApi } from '../book-import-api';
+import { TopicApi, TopicDto } from '../../topics/topic-api';
 import { Availability, Binding, BookFilter, BookPage, BookSummary, CategoryCode, Publication } from '../book.models';
 import { CATEGORY_LABELS, MEDIA_LABELS, PUBLICATION_LABELS } from '../book-copy';
 import { Toast } from '../../../../shared/toast/toast';
-type FilterGroup = 'publication' | 'availability' | 'category' | 'storageBoxNumber' | 'missingOnly';
+type FilterGroup = 'publication' | 'availability' | 'category' | 'topic' | 'storageBoxNumber' | 'missingOnly';
 function createFilters() { return new FormGroup({
     q: new FormControl('', { nonNullable: true }),
     publication: new FormControl('', { nonNullable: true }),
     availability: new FormControl('', { nonNullable: true }),
+    topic: new FormControl('', { nonNullable: true }),
     storageBoxNumber: new FormControl('', { nonNullable: true }),
     category: new FormControl('', { nonNullable: true }),
     binding: new FormControl('', { nonNullable: true }),
@@ -43,6 +45,7 @@ export class BookList {
       + '. Vẫn được xuất bản; cần bổ sung nguồn để khôi phục ảnh.' : '';
   }
   private readonly api = inject(BookApi);
+  private readonly topicApi = inject(TopicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
@@ -59,6 +62,8 @@ export class BookList {
   private returnScroll = 0;
   readonly storageBoxes = signal<number[]>([]);
   readonly storageBoxesError = signal(false);
+  readonly topics = signal<TopicDto[]>([]);
+  readonly topicsError = signal(false);
   readonly filters = createFilters();
   readonly draftFilters = createFilters();
   readonly filterPanelOpen = signal(false);
@@ -66,6 +71,7 @@ export class BookList {
   readonly filterGroups: {key: FilterGroup; label: string}[] = [
     {key:'publication',label:'Xuất bản'}, {key:'availability',label:'Khả dụng'},
     {key:'category',label:'Thể loại & Kiểu bìa'},
+    {key:'topic',label:'Chủ đề'},
     {key:'storageBoxNumber',label:'Nơi lưu trữ'}, {key:'missingOnly',label:'Thiếu thông tin'},
   ];
   readonly result = signal<BookPage | null>(null);
@@ -91,6 +97,10 @@ export class BookList {
       next: boxes => this.storageBoxes.set(boxes),
       error: () => this.storageBoxesError.set(true),
     });
+    this.topicApi.list().pipe(takeUntilDestroyed()).subscribe({
+      next: rows => this.topics.set(rows),
+      error: () => this.topicsError.set(true),
+    });
     const state = this.router.currentNavigation?.()?.extras.state;
     this.focusId = typeof state?.['savedBookId'] === 'string' ? state['savedBookId'] : undefined;
     this.returnScroll = typeof state?.['returnScroll'] === 'number' ? state['returnScroll'] : 0;
@@ -100,9 +110,14 @@ export class BookList {
         availability = p.get('availability');
       const rawBox = p.get('storageBoxNumber') ?? '';
       const storageBoxNumber = /^\d+$/.test(rawBox) && Number(rawBox) <= 2147483647 ? rawBox : '';
+      const rawTopic = (p.get('topic') ?? '').trim();
+      const topic = rawTopic.toUpperCase() === 'NONE'
+        ? 'NONE'
+        : (/^\d+$/.test(rawTopic) && Number(rawTopic) > 0 ? rawTopic : '');
       this.closeFilters();
       this.filters.setValue({
         storageBoxNumber,
+        topic,
         q: p.get('q') ?? '',
         publication,
         availability: availability ?? '',
@@ -113,6 +128,7 @@ export class BookList {
       });
       this.filter = {
         ...(storageBoxNumber !== '' ? {storageBoxNumber: Number(storageBoxNumber)} : {}),
+        ...(topic !== '' ? {topic} : {}),
         ...(this.focusId ? {focusId: this.focusId} : {}),
         ...(this.filters.controls.category.value ? {category: this.filters.controls.category.value} : {}),
         ...(this.filters.controls.binding.value ? {binding: this.filters.controls.binding.value} : {}),
@@ -444,6 +460,11 @@ export class BookList {
       case 'publication': return [{value:'',label:'Tất cả'}, {value:'PUBLISHED',label:'Công khai'},
         {value:'ARCHIVED',label:'Ẩn'}, {value:'UNPUBLISHED',label:'Chưa xuất bản'}];
       case 'availability': return [{value:'',label:'Tất cả'}, {value:'AVAILABLE',label:'Còn hàng'}, {value:'SOLD',label:'Hết hàng'}];
+      case 'topic': return [
+        {value:'',label:'Tất cả'},
+        {value:'NONE',label:'Chưa có chủ đề'},
+        ...this.topics().map(t=>({value:t.id,label:t.active ? t.name : `${t.name} (Ẩn)`})),
+      ];
       case 'storageBoxNumber': return [{value:'',label:'Tất cả'}, {value:'0',label:'Chưa phân thùng'},
         ...this.storageBoxes().map(n=>({value:String(n),label:`Thùng ${n}`}))];
       case 'missingOnly': return [{value:'',label:'Tất cả'}, {value:'true',label:'Thiếu thông tin'}];
@@ -477,7 +498,8 @@ export class BookList {
     }
     const selected = this.selectedValue(group, draft);
     return this.optionsFor(group).find(o=>o.value === selected)?.label
-      ?? (group === 'storageBoxNumber' && selected ? `Thùng ${selected}` : 'Tất cả');
+      ?? (group === 'storageBoxNumber' && selected ? `Thùng ${selected}`
+        : group === 'topic' && selected ? (selected === 'NONE' ? 'Chưa có chủ đề' : `#${selected}`) : 'Tất cả');
   }
 
   appliedChips() {

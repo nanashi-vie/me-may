@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { BookList } from './book-list';
 import { BookApi } from '../book-api';
 import { BookImportApi } from '../book-import-api';
+import { TopicApi } from '../../topics/topic-api';
 import { Toast } from '../../../../shared/toast/toast';
 describe('BookList', () => {
   it('jumps directly using applied admin filters and locks pagination during loading/mutation', () => {
@@ -28,6 +29,7 @@ describe('BookList', () => {
     TestBed.configureTestingModule({providers:[provideRouter([]),
       {provide:AuthService,useValue:{user:()=>({role:'STAFF'})}},
       {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+      {provide:TopicApi,useValue:{list:()=>of([])}},
       {provide:BookApi,useValue:{storageBoxes:()=>of([]),list:()=>of({items:[item],page:0,totalPages:1})}}]});
     const f=TestBed.createComponent(BookList);f.detectChanges();
     const row=f.nativeElement.querySelector('#admin-book-7') as HTMLElement;
@@ -49,6 +51,7 @@ describe('BookList', () => {
       provideRouter([]),
       {provide: AuthService, useValue: {user: () => ({role: 'OWNER'}), epoch: () => 0}},
       {provide: ActivatedRoute, useValue: {queryParamMap: of(new Map())}},
+      {provide: TopicApi, useValue: {list: () => of([])}},
       {provide: BookApi, useValue: { storageBoxes: () => of([]),downloadPhotos, list: () => of({items, page: 0, totalPages: 1})}},
     ]});
     const fixture = TestBed.createComponent(BookList);
@@ -91,7 +94,7 @@ describe('BookList', () => {
     }
   });
   it('identifies an imported book without a price',()=>{
-    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},{provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},{provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},{provide:TopicApi,useValue:{list:()=>of([])}},
       {provide:BookApi,useValue:{ storageBoxes: () => of([]), list:()=>of({items:[{id:'7',bookCode:'MM-000007',title:'Imported',priceMinVnd:null,priceMaxVnd:null,publication:'ARCHIVED',publishedAt:null,totalStock:1,version:0,updatedAt:'2026-11-06T00:00:00Z'}],page:0,size:20,totalElements:1,totalPages:1})}}]});
     const f=TestBed.createComponent(BookList);f.detectChanges();expect(f.nativeElement.textContent).toContain('Chưa nhập giá');
     expect(f.nativeElement.textContent).not.toContain('0 đ');
@@ -101,6 +104,7 @@ describe('BookList', () => {
     const item={id:'7',bookCode:'MM-000007',title:'Imported',publication:'ARCHIVED',version:2};
     TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},
       {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+      {provide:TopicApi,useValue:{list:()=>of([])}},
       {provide:BookApi,useValue:{ storageBoxes: () => of([]), changeTrash,list:()=>of({items:[item],page:0,size:20,totalElements:1,totalPages:1})}}]});
     const f=TestBed.createComponent(BookList);f.detectChanges();
     const root=f.nativeElement as HTMLElement;
@@ -119,6 +123,7 @@ describe('BookList', () => {
     const item={id:'7',bookCode:'MM-000007',title:'Imported',publication:'ARCHIVED',version:2,totalStock:0};
     TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},
       {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+      {provide:TopicApi,useValue:{list:()=>of([])}},
       {provide:BookApi,useValue:{ storageBoxes: () => of([]), bulkTrash,list:()=>of({items:[item],page:0,size:20,totalElements:1,totalPages:1})}}]});
     const f=TestBed.createComponent(BookList);f.detectChanges();
     const root=f.nativeElement as HTMLElement;
@@ -151,6 +156,7 @@ describe('BookList', () => {
             ),
           },
         },
+        { provide: TopicApi, useValue: { list: () => of([]) } },
         { provide: BookApi, useValue: { storageBoxes: () => of([]), list } },
       ],
     });
@@ -164,7 +170,7 @@ describe('BookList', () => {
     });
   });
   it('lets STAFF inspect books without offering create or draft controls',()=>{
-    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'STAFF'})}},{provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},{provide:BookApi,useValue:{ storageBoxes: () => of([]), list:()=>of({items:[],page:0,size:20,totalElements:0,totalPages:0})}}]});
+    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'STAFF'})}},{provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},{provide:TopicApi,useValue:{list:()=>of([])}},{provide:BookApi,useValue:{ storageBoxes: () => of([]), list:()=>of({items:[],page:0,size:20,totalElements:0,totalPages:0})}}]});
     const f=TestBed.createComponent(BookList);f.detectChanges();expect(f.nativeElement.querySelector('a[href="/admin/sach/moi"]')).toBeNull();expect(f.nativeElement.querySelector('option[value="DRAFT"]')).toBeNull();
   });
   it('shows bulk toolbar only when selected, toggled via header select-all checkbox', () => {
@@ -174,6 +180,7 @@ describe('BookList', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user: () => ({ role: 'OWNER' }) } },
         { provide: ActivatedRoute, useValue: { queryParamMap: of(new Map()) } },
+        { provide: TopicApi, useValue: { list: () => of([]) } },
         { provide: BookApi, useValue: { storageBoxes: () => of([]), list: () => of({ items: [item], page: 0, size: 20, totalElements: 1, totalPages: 1 }) } },
       ],
     });
@@ -211,6 +218,7 @@ describe('BookList', () => {
       TestBed.configureTestingModule({providers:[provideRouter([]),
         {provide:AuthService,useValue:{user:()=>({role})}},
         {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+        {provide:TopicApi,useValue:{list:()=>of([])}},
         {provide:BookApi,useValue:{storageBoxes:()=>of([]),list,markSoldOut}}]});
       const f = TestBed.createComponent(BookList); f.detectChanges();
       const root = f.nativeElement as HTMLElement;
@@ -334,6 +342,9 @@ describe('BookList', () => {
     TestBed.configureTestingModule({providers:[provideRouter([]),
       {provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},
       {provide:ActivatedRoute,useValue:{queryParamMap}},
+      {provide:TopicApi,useValue:{list:()=>of([
+        {id:'11',name:'Thể thao',slug:'the-thao',description:null,coverBookCopyId:null,coverBookCode:null,coverBookTitle:null,coverUrl:null,sortOrder:0,active:true,featuredOnHome:false,bookCount:2,publishedBookCount:2,version:0,createdAt:'',updatedAt:''}
+      ])}},
       {provide:BookApi,useValue:{storageBoxes:()=>of([2,7]),list}}]});
     const navigate=vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
     const f=TestBed.createComponent(BookList);
@@ -397,6 +408,7 @@ describe('BookList', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({imports:[BookList],providers:[
       provideRouter([]),
+      {provide:TopicApi,useValue:{list:()=>of([])}},
       {provide:BookApi,useValue:{
         list:()=>of({items:[{id:'7',bookCode:'MM-000007',title:'Book Seven',publication:'PUBLISHED',availability:'AVAILABLE',totalStock:2,priceMinVnd:10000,priceMaxVnd:15000,storageBoxNumber:null,updatedAt:'2026-10-01T00:00:00Z'}],page:0,size:20,totalElements:1,totalPages:1}),
         storageBoxes:()=>of([]),
@@ -421,6 +433,7 @@ describe('BookList', () => {
       TestBed.configureTestingModule({providers: [provideRouter([]),
         {provide: AuthService, useValue: {user: () => ({role}), epoch: () => 0}},
         {provide: ActivatedRoute, useValue: {queryParamMap: of(new Map())}},
+        {provide: TopicApi, useValue: {list: () => of([])}},
         {provide: BookImportApi, useValue: {exportAll}},
         {provide: BookApi, useValue: {storageBoxes: () => of([]), list: () => of({items: [], page: 0, size: 20, totalElements: 0, totalPages: 1})}}]});
       const f = TestBed.createComponent(BookList); f.detectChanges();
@@ -460,6 +473,7 @@ describe('BookList', () => {
     TestBed.configureTestingModule({providers:[provideRouter([]),
       {provide:AuthService,useValue:{user:()=>({role:'STAFF'})}},
       {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+      {provide:TopicApi,useValue:{list:()=>of([])}},
       {provide:BookApi,useValue:{storageBoxes:()=>of([]),list:()=>response}}]});
     const f = TestBed.createComponent(BookList); f.detectChanges();
     response.next({items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, totalStock: 0});
@@ -471,5 +485,26 @@ describe('BookList', () => {
     const text = f.nativeElement.querySelector('.book-total')?.textContent?.trim();
     expect(text).toBe('2 mã sách');
     expect(text).not.toContain('Tổng tồn kho');
+  });
+
+  it('supports filtering by topic NONE (Chưa có chủ đề) and specific topic ID', () => {
+    const { f, root, open, click, textClick, navigate, queryParamMap } = setupFilters();
+    open();
+    click('[data-filter-group="topic"]');
+    textClick('Chưa có chủ đề');
+    textClick('Áp dụng');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ topic: 'NONE', page: 0 }),
+    }));
+    open();
+    click('[data-filter-group="topic"]');
+    textClick('Thể thao');
+    textClick('Áp dụng');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ topic: '11', page: 0 }),
+    }));
+    queryParamMap.next(new Map([['topic', '11']]));
+    f.detectChanges();
+    expect(root.querySelector('.applied-filters')?.textContent).toContain('Chủ đề: Thể thao');
   });
 });

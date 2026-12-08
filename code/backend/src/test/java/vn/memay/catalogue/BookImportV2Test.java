@@ -133,7 +133,7 @@ class BookImportV2Test {
         var options=new ImportOptions(new vn.memay.taxonomy.TaxonomyDtos.Taxonomy(List.of(),List.of(),List.of(),List.of(),List.of()),List.of());
         var bytes=new BookImportTemplate().render("xlsx",options);
         try(var book=new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
-            assertThat(book.getSheet("Sach").getRow(0).getLastCellNum()).isEqualTo((short)24);
+            assertThat(book.getSheet("Sach").getRow(0).getLastCellNum()).isEqualTo((short)BookImportSchema.V5_HEADERS.size());
         }
         assertThat(parser.parse("a.xlsx",bytes)).isEmpty();
     }

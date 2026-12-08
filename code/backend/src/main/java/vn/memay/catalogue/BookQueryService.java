@@ -114,6 +114,23 @@ public class BookQueryService {
                 args.add(box);
             }
         }
+        String topic = BookValidation.trim(filter.topic());
+        if (topic != null) {
+            if ("NONE".equalsIgnoreCase(topic)) {
+                where.append(" and not exists(select 1 from listing_topic lt where lt.listing_id=l.id)");
+            } else {
+                long topicId;
+                try {
+                    topicId = Long.parseLong(topic);
+                } catch (RuntimeException e) {
+                    throw AdminApiException.field("topic", "Chủ đề không hợp lệ");
+                }
+                if (topicId < 1)
+                    throw AdminApiException.field("topic", "Chủ đề không hợp lệ");
+                where.append(" and exists(select 1 from listing_topic lt where lt.listing_id=l.id and lt.topic_id=?)");
+                args.add(topicId);
+            }
+        }
         boolean missingOnly = Boolean.TRUE.equals(filter.missingOnly());
         if (missingOnly) where.append(" and cardinality(").append(MISSING_FIELDS).append(")>0");
         long[] totals = jdbc.queryForObject(

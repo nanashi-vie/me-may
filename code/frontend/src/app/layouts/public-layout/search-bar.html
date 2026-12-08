@@ -192,6 +192,33 @@
         }
 
         @if (showSuggestions()) {
+          @if (suggestions().topics?.length) {
+            <div class="panel-section-label">Chủ đề phù hợp</div>
+            <ul class="panel-list topic-list">
+              @for (tp of suggestions().topics!; track tp.slug; let i = $index) {
+                <li
+                  class="panel-row topic-row"
+                  role="option"
+                  [class.active]="activeIndex() === topicNavIndex(i)"
+                  [attr.aria-selected]="activeIndex() === topicNavIndex(i)"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="selectTopic(tp)"
+                >
+                  <span class="row-text">
+                    @for (part of highlight(tp.name, trimmedQuery()); track $index) {
+                      @if (part.match) {
+                        <strong class="match-bold">{{ part.text }}</strong>
+                      } @else {
+                        <span>{{ part.text }}</span>
+                      }
+                    }
+                  </span>
+                  <span class="topic-badge">Chủ đề</span>
+                </li>
+              }
+            </ul>
+          }
+
           @if (suggestions().keywords.length > 0) {
             <ul class="panel-list keyword-list">
               @for (kw of suggestions().keywords; track kw; let i = $index) {
