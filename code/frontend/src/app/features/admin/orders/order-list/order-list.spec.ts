@@ -1080,6 +1080,24 @@ describe('OrderList sold-books Excel export', () => {
     expect(document.activeElement).toBe(t.button('Xuất Excel'));
     t.el.remove();
   });
+  it('renders Facebook and Instagram customer channel labels', async () => {
+    const t = await setup();
+    const base = page('DH-000001').items[0];
+    t.api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [
+          { ...base, id: '1', customerChannel: { type: 'FACEBOOK', value: 'Hương Thi' } },
+          { ...base, id: '2', customerChannel: { type: 'INSTAGRAM', value: '@huong.ig' } },
+        ],
+      }),
+    );
+    t.c.refresh();
+    await t.settle();
+    const rows = Array.from(t.el.querySelectorAll('tbody tr')) as HTMLElement[];
+    expect(rows[0].textContent).toContain('Facebook: Hương Thi');
+    expect(rows[1].textContent).toContain('Instagram: @huong.ig');
+  });
 });
 function f(t: { f: { detectChanges(): void } }) {
   t.f.detectChanges();

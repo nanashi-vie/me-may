@@ -66,25 +66,35 @@ class OrderDetailFieldsApiTest extends OrderTestSupport {
         assertThat(detail(open).path("cancelledAt").isNull()).isTrue();
     }
 
-    private long withChannels(String tiktok, String threads, String zalo) {
+    private long withChannels(String tiktok, String threads, String zalo, String facebook, String instagram) {
         long id = draft();
-        jdbc.update("update customer set tiktok_id=?,threads_id=?,zalo_name=? where id=(select customer_id from orders where id=?)", tiktok, threads, zalo, id);
+        jdbc.update("update customer set tiktok_id=?,threads_id=?,zalo_name=?,facebook_name=?,instagram_id=? where id=(select customer_id from orders where id=?)", tiktok, threads, zalo, facebook, instagram, id);
         return id;
     }
 
     @Test void channelFollowsListPriority() throws Exception {
-        long all = withChannels("tt.reader", "th.reader", "Zalo Reader"), zaloOnly = withChannels(" ", "", "Zalo Mẹ Bin"),
-                none = withChannels(null, null, null);
+        long all = withChannels("tt.reader", "th.reader", "Zalo Reader", "FB Reader", "IG Reader"),
+                zaloOnly = withChannels(" ", "", "Zalo Mẹ Bin", "FB", "IG"),
+                fbOnly = withChannels(null, null, " ", "Hương Thi", "@huong.ig"),
+                igOnly = withChannels(null, null, null, "", "@huong.ig"),
+                none = withChannels(null, null, null, null, null);
         assertThat(detail(all).path("customerChannel").path("type").asString()).isEqualTo("TIKTOK");
         assertThat(detail(all).path("customerChannel").path("value").asString()).isEqualTo("tt.reader");
         assertThat(detail(zaloOnly).path("customerChannel").path("type").asString()).isEqualTo("ZALO");
+        assertThat(detail(fbOnly).path("customerChannel").path("type").asString()).isEqualTo("FACEBOOK");
+        assertThat(detail(fbOnly).path("customerChannel").path("value").asString()).isEqualTo("Hương Thi");
+        assertThat(detail(igOnly).path("customerChannel").path("type").asString()).isEqualTo("INSTAGRAM");
+        assertThat(detail(igOnly).path("customerChannel").path("value").asString()).isEqualTo("@huong.ig");
         assertThat(detail(none).path("customerChannel").isNull()).isTrue();
     }
 
-    @Test void onlyTheDetailReadLooksUpTheChannel() throws Exception {
-        long id = withChannels("tt.reader", null, null);
+    @Test void onlyTheDetailReadLooksUpTheChannelAndLiveProfile() throws Exception {
+        long id = withChannels("tt.reader", null, null, "FB", null);
         assertThat(orders.require(id, false).customerChannel()).isNull();
+        assertThat(orders.require(id, false).customerProfile()).isNull();
         assertThat(orders.require(id, true).customerChannel()).isNull();
-        assertThat(detail(id).path("customerChannel").path("value").asString()).isEqualTo("tt.reader");
+        var d = detail(id);
+        assertThat(d.path("customerChannel").path("value").asString()).isEqualTo("tt.reader");
+        assertThat(d.path("customerProfile").path("fullName").asString()).isEqualTo("Synthetic customer");
     }
 }

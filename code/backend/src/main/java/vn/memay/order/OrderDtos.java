@@ -1,4 +1,5 @@
 package vn.memay.order;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.*;
 public final class OrderDtos {
@@ -17,7 +18,11 @@ public final class OrderDtos {
   Group(String condition,String order){this.condition=condition;this.order=order;}
  }
  public record MutationMeta(Long version,UUID requestId){}
- public record MutationResult(String id,String orderCode,long version,Status status){}
+ public record DuplicateCustomerMatch(String id,String customerCode,String fullName){}
+ public record MutationResult(String id,String orderCode,long version,Status status,@JsonInclude(JsonInclude.Include.NON_EMPTY) List<DuplicateCustomerMatch> duplicatePhoneMatches){
+  public MutationResult{duplicatePhoneMatches=duplicatePhoneMatches==null?List.of():List.copyOf(duplicatePhoneMatches);}
+  public MutationResult(String id,String orderCode,long version,Status status){this(id,orderCode,version,status,List.of());}
+ }
  public record ItemValue(Long unitPriceVnd,long quantity,Long unitWeightGrams){}
  public record PaymentValue(PaymentType type,long amount,boolean voided){}
  public record Totals(long subtotal,long goodsTotal,Long orderTotal,long paidAmount,Long balance,Long totalBookWeightGrams,boolean provisional,String paymentStatus){}
@@ -30,11 +35,20 @@ public final class OrderDtos {
   public PaymentValue value(){return new PaymentValue(transactionType,amount,voidedAt!=null);}
  }
  public record Shipment(String id,int attemptNo,String state,Map<String,Object> shippingSnapshot,String trackingCode,Instant handedOverAt,Instant failedAt,String failureReason,Instant createdAt){}
+ public record CustomerProfile(String fullName,String phone,String defaultAddress){}
  public record OrderDetail(String id,String orderCode,String customerId,String customerCodeSnapshot,String customerNameSnapshot,String customerPhoneSnapshot,
   Status status,String fulfillmentType,long version,Instant createdAt,Instant updatedAt,Instant keepStartedAt,Instant keepUntil,int keepExtensionCount,
   long requiredDepositVnd,long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,
   boolean parcelWeightOverridden,boolean parcelWeightNeedsReview,long codAmount,boolean codNeedsReview,Long declaredValue,String shippingPaymentType,String customerPaymentMode,String trackingCode,String shippingProvider,
-  List<OrderItem> items,List<OrderPayment> payments,List<Shipment> shipments,List<ActionNote> notes,List<OrderReturn> returns,Totals totals,long totalQuantity,Instant serverNow,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel){}
+  List<OrderItem> items,List<OrderPayment> payments,List<Shipment> shipments,List<ActionNote> notes,List<OrderReturn> returns,Totals totals,long totalQuantity,Instant serverNow,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,CustomerProfile customerProfile){
+  public OrderDetail(String id,String orderCode,String customerId,String customerCodeSnapshot,String customerNameSnapshot,String customerPhoneSnapshot,
+   Status status,String fulfillmentType,long version,Instant createdAt,Instant updatedAt,Instant keepStartedAt,Instant keepUntil,int keepExtensionCount,
+   long requiredDepositVnd,long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,
+   boolean parcelWeightOverridden,boolean parcelWeightNeedsReview,long codAmount,boolean codNeedsReview,Long declaredValue,String shippingPaymentType,String customerPaymentMode,String trackingCode,String shippingProvider,
+   List<OrderItem> items,List<OrderPayment> payments,List<Shipment> shipments,List<ActionNote> notes,List<OrderReturn> returns,Totals totals,long totalQuantity,Instant serverNow,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel){
+   this(id,orderCode,customerId,customerCodeSnapshot,customerNameSnapshot,customerPhoneSnapshot,status,fulfillmentType,version,createdAt,updatedAt,keepStartedAt,keepUntil,keepExtensionCount,requiredDepositVnd,discountAmount,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,parcelWeightNeedsReview,codAmount,codNeedsReview,declaredValue,shippingPaymentType,customerPaymentMode,trackingCode,shippingProvider,items,payments,shipments,notes,returns,totals,totalQuantity,serverNow,completedAt,cancelledAt,customerChannel,null);
+  }
+ }
  public record MatchedItem(String title,long quantity,String bookCode,String lotLabel){}
  public record OrderSummary(String id,String orderCode,String customerId,String customerNameSnapshot,String customerPhoneSnapshot,Status status,String fulfillmentType,
   Instant createdAt,Instant keepUntil,long totalQuantity,Totals totals,long version,String keepWarning,boolean trashable,boolean returned,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,Long shippingFee,String shippingProvider,List<MatchedItem> matchedItems){
@@ -43,7 +57,7 @@ public final class OrderDtos {
    this(id,orderCode,customerId,customerNameSnapshot,customerPhoneSnapshot,status,fulfillmentType,createdAt,keepUntil,totalQuantity,totals,version,keepWarning,trashable,returned,completedAt,cancelledAt,customerChannel,shippingFee,shippingProvider,List.of());
   }
  }
- /** One contact handle for the list, TikTok first, then Threads, then Zalo; read from the live profile. */
+ /** One contact handle for the list, TikTok, Threads, Zalo, Facebook, then Instagram; read from the live profile. */
  public record CustomerChannel(String type,String value){}
  public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group,String sort){
   public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,keepWarning,page,size,group,null);}
@@ -57,7 +71,10 @@ public final class OrderDtos {
  public record MatchResult(String normalizedTitle,String fingerprint,List<CatalogCandidate> items){}
  public record MatchConfirmation(String normalizedTitle,String fingerprint,String reason){}
  public record CreateRequest(String customerId,String fulfillmentType,UUID requestId){public MutationMeta meta(){return new MutationMeta(null,requestId);}}
- public record UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,Long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ public record UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,Long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean syncCustomerProfile){
+  public UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,Long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden){this(version,requestId,customerId,fulfillmentType,discountAmount,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,null);}
+  public MutationMeta meta(){return new MutationMeta(version,requestId);}
+ }
  public record ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode){
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,soldOn,lotLabel,null);}
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,null,null,null,null);}
@@ -75,8 +92,9 @@ public final class OrderDtos {
  public record PaymentRequest(Long version,UUID requestId,PaymentType transactionType,Long amount,String note,Boolean actualConfirmed){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
 
  /** shippingProvider JNT, SPX or PICKUP; null keeps the order's carrier. */
- public record ShippingRequest(Long version,UUID requestId,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean parcelWeightConfirmed,Long codAmount,Boolean codConfirmed,String shippingPaymentType,String customerPaymentMode,String trackingCode,Long additionalShippingFee,String reason,String shippingProvider){
-  public ShippingRequest(Long version,UUID requestId,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean parcelWeightConfirmed,Long codAmount,Boolean codConfirmed,String shippingPaymentType,String customerPaymentMode,String trackingCode,Long additionalShippingFee,String reason){this(version,requestId,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,parcelWeightConfirmed,codAmount,codConfirmed,shippingPaymentType,customerPaymentMode,trackingCode,additionalShippingFee,reason,null);}
+ public record ShippingRequest(Long version,UUID requestId,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean parcelWeightConfirmed,Long codAmount,Boolean codConfirmed,String shippingPaymentType,String customerPaymentMode,String trackingCode,Long additionalShippingFee,String reason,String shippingProvider,Boolean syncCustomerProfile){
+  public ShippingRequest(Long version,UUID requestId,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean parcelWeightConfirmed,Long codAmount,Boolean codConfirmed,String shippingPaymentType,String customerPaymentMode,String trackingCode,Long additionalShippingFee,String reason,String shippingProvider){this(version,requestId,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,parcelWeightConfirmed,codAmount,codConfirmed,shippingPaymentType,customerPaymentMode,trackingCode,additionalShippingFee,reason,shippingProvider,null);}
+  public ShippingRequest(Long version,UUID requestId,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean parcelWeightConfirmed,Long codAmount,Boolean codConfirmed,String shippingPaymentType,String customerPaymentMode,String trackingCode,Long additionalShippingFee,String reason){this(version,requestId,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,parcelWeightConfirmed,codAmount,codConfirmed,shippingPaymentType,customerPaymentMode,trackingCode,additionalShippingFee,reason,null,null);}
   public MutationMeta meta(){return new MutationMeta(version,requestId);}
  }
  /** shippingProvider may switch between JNT and SPX at handover; null keeps the order's carrier. */

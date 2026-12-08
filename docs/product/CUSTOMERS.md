@@ -19,10 +19,9 @@ Quy ước hiện hành theo [ARCHITECTURE](../context/ARCHITECTURE.md) và
 
 ### Quyết định owner đã chốt
 
-- Mỗi nền tảng một field riêng: `zalo_name`, `tiktok_id`, `threads_id`.
-- Cả ba chỉ lưu username/tên nhận diện do admin nhập, không lưu đường dẫn.
-- Nhãn UI: **Tên Zalo**, **Tên TikTok**, **Tên Threads**, theo chỉnh sửa
-  trực tiếp của owner trước khi duyệt; không dùng “Username X”.
+- Mỗi nền tảng một field riêng: `zalo_name`, `tiktok_id`, `threads_id`, `facebook_name`, `instagram_id`.
+- Năm trường chỉ lưu username/tên nhận diện do admin nhập, không lưu đường dẫn.
+- Nhãn UI: **Tên Zalo**, **Tên TikTok**, **Tên Threads**, **Tên Facebook**, **Tên Instagram**; không dùng “Username X”.
 - OWNER được ghi; STAFF chỉ xem danh sách, chi tiết và tìm kiếm.
 
 ### Các hướng đã cân nhắc
@@ -48,7 +47,7 @@ actor/thao tác/customerId/version/thời điểm, không sao chép PII vào aud
 | CUS-02 | Thêm khách thủ công |
 | CUS-03 | Chi tiết hồ sơ |
 | CUS-04 | Chỉnh sửa hồ sơ |
-| CUS-05 | Tìm theo mã/tên/SĐT/Zalo/TikTok/Threads |
+| CUS-05 | Tìm theo mã/tên/SĐT/Zalo/TikTok/Threads/Facebook/Instagram |
 | CUS-06 | Cảnh báo và xác nhận trùng SĐT |
 | CUS-07 | Lưu trữ và khôi phục |
 | CUS-08 | Phân trang/lọc ở backend |
@@ -81,6 +80,8 @@ Xóa khách Đã lưu trữ không có đơn chỉ qua [Thùng rác](TRASH.md) (
 | zalo_name | zaloName | VARCHAR(150), NULL; username/tên nhận diện |
 | tiktok_id | tiktokId | VARCHAR(100), NULL; username |
 | threads_id | threadsId | VARCHAR(100), NULL; username |
+| facebook_name | facebookName | VARCHAR(150), NULL; username/tên nhận diện (V48) |
+| instagram_id | instagramId | VARCHAR(100), NULL; username (V48) |
 | note | note | TEXT, NULL; tối đa1000 ký tự |
 | status | status | VARCHAR(20), NOT NULL DEFAULT ACTIVE; CHECK enum |
 | version | version | BIGINT NOT NULL DEFAULT0; không âm |
@@ -112,13 +113,13 @@ Số migration kế tiếp phải xác minh khi triển khai, không cố địn
 Backend là nguồn xác thực cuối cùng; frontend áp dụng cùng quy tắc.
 Trim đầu/cuối mọi văn bản; optional rỗng thành NULL; không cắt dữ liệu quá dài.
 Tên chỉ khoảng trắng hoặc vượt150 ký tự trả400 tại field.
-Địa chỉ/note/ba username đều tùy chọn, giới hạn theo bảng dữ liệu.
+Địa chỉ/note/năm kênh mạng xã hội đều tùy chọn, giới hạn theo bảng dữ liệu.
 
-Tên Zalo/Tên TikTok/Tên Threads là text thuần, cho phép có hoặc không có `@`;
+Tên Zalo/TikTok/Threads/Facebook/Instagram là text thuần, cho phép có hoặc không có `@`;
 giữ nguyên chữ hoa/thường và dấu `@` khi lưu. Không tự xây link, không gọi
 nền tảng để kiểm username, không ép Zalo dùng regex handle của TikTok.
 Từ chối giá trị dạng URL (`http://`, `https://`, `www.` hoặc tên miền/link
-trang cá nhân của Zalo/TikTok/Threads); báo “Chỉ nhập tên tài khoản, không nhập
+trang cá nhân Zalo/TikTok/Threads/Facebook/Instagram); báo “Chỉ nhập tên tài khoản, không nhập
 đường dẫn”. Builder chọn bộ kiểm tra nhất quán FE/BE, không cấm tên có dấu/chấm.
 
 SĐT tùy chọn, chỉ hỗ trợ di động Việt Nam trong MVP: nhận10 chữ số bắt đầu
@@ -132,17 +133,17 @@ Không OTP, không xác minh số có người sử dụng thực tế, không d
 Route `/admin/customers`; mục **Khách hàng** trong sidebar cho OWNER/STAFF.
 Tiêu đề **Khách hàng**, nút OWNER **+ Thêm khách mới**.
 Toolbar: một ô tìm kiếm; trạng thái Đang hoạt động/Đã lưu trữ/Tất cả,
-mặc định ACTIVE. Bảng (đổi15/11): Khách hàng (tên + mã KH), Zalo, TikTok,
-Threads, Số điện thoại, Tổng số đơn hàng và Thao tác (OWNER, chỉ có [xóa](TRASH.md));
+mặc định ACTIVE. Bảng: Khách hàng (tên + mã KH), **Kênh liên hệ** (gom tối đa năm
+kênh đang có dạng `Zalo: …`, `Facebook: …`, trống hết hiện `—`), Số điện thoại, Tổng số đơn hàng và Thao tác (OWNER, chỉ có [xóa](TRASH.md));
 bấm cả dòng mở chi tiết (28/11, như danh sách đơn: Ctrl/Cmd+click tab mới, bôi chữ không mở,
 Tab + Enter "Mở khách KH-…", nút xóa không mở dòng; tên không còn là link), OWNER
 sửa/lưu trữ/khôi phục tại đó; STAFF chỉ xem. Bố cục chung với đơn: tiêu đề và ô tìm ngoài, bảng
 (card trắng kiểu bảng đơn) trên tấm xám; chi tiết khách là hai card trắng (hồ sơ, lịch sử đơn).
-Ba tên tài khoản lấy từ API danh sách, field rỗng hiện —; không gọi từng hồ sơ.
+Năm tên tài khoản lấy từ API danh sách; không gọi từng hồ sơ.
 Cột tổng đơn chỉ OWNER: orderCount thật theo [ORDERS](ORDERS.md#13-api-quyền-audit-và-bảo-mật),
 0 khi chưa có đơn được tính; STAFF ẩn cột và API trả null, không query order.
 
-Tìm chuỗi con trên mã/tên/SĐT/ba username; không phân biệt hoa/thường,
+Tìm chuỗi con trên mã/tên/SĐT/năm username; không phân biệt hoa/thường,
 trim và gom khoảng trắng thừa ở truy vấn. Không hứa tìm không dấu.
 Nhánh tìm phone chuẩn hóa khi query là số phù hợp; cho phép tìm một phần số.
 Username tìm với/không có một dấu `@` đầu cho cùng kết quả, không đổi giá trị lưu.
@@ -168,7 +169,7 @@ Giữ thiết kế admin hiện tại, desktop-first, responsive; không thêm U
 | Nhóm | Nhãn theo thứ tự | Bắt buộc |
 |---|---|---|
 | Chính | Tên khách hàng; Số điện thoại; Địa chỉ nhận hàng | Chỉ Tên khách hàng |
-| Bổ sung | Tên Zalo; Tên TikTok; Tên Threads; Ghi chú nội bộ | Không |
+| Bổ sung | Tên Zalo; Tên TikTok; Tên Threads; Tên Facebook; Tên Instagram; Ghi chú nội bộ | Không |
 
 Footer **Hủy** / **Lưu khách hàng** (sửa: **Lưu thay đổi**).
 Loading khi lấy hồ sơ/gửi; khóa submit đồng bộ ngay khi gửi để double-click,
@@ -180,9 +181,7 @@ API lỗi giữ nguyên form, lỗi validation cạnh field và lỗi chung rõ 
 Tạo thành công: backend sinh mã, đóng modal, toast “Đã thêm khách hàng thành công”,
 về ACTIVE/page0/q rỗng/sort mặc định để thấy khách mới; không reset khi lỗi.
 Sửa: điền sẵn, toast và cập nhật snapshot/version mới, giữ trạng thái list.
-Sửa SĐT/địa chỉ (02/12): đơn Nháp/Đang keep của khách đang trống SĐT người nhận/địa chỉ/SĐT
-snapshot được điền theo hồ sơ mới (tăng version đơn); ô đã nhập riêng cho đơn và đơn đã chốt giữ nguyên.
-Chỉ sửa bảy field nghiệp vụ; không sửa ID/mã/ngày/người tạo hoặc status qua PUT.
+Sửa Tên/SĐT/địa chỉ (08/12): cập nhật đơn **Nháp/Đang keep/Đang đóng gói** (gồm cả `shipping_snapshot` lần giao `PLANNED`) khi ô người nhận trống hoặc trùng giá trị hồ sơ trước khi sửa; ô đã nhập riêng khác hồ sơ cũ và đơn Hoàn tất/Đã hủy/Đã hoàn đơn giữ nguyên; xóa trắng SĐT/địa chỉ ở hồ sơ không xóa mất giá trị bắt buộc của đơn Đang đóng gói. Chỉ sửa chín field nghiệp vụ; không sửa ID/mã/ngày/người tạo hoặc status qua PUT.
 Hồ sơ archived vẫn xem/sửa được bởi OWNER; khôi phục là hành động riêng.
 
 Đóng modal/Hủy/Escape hoặc rời trang khi dirty hỏi:
@@ -191,7 +190,7 @@ Modal có tên truy cập, label/error liên kết, focus trap/return focus,
 thao tác keyboard, vùng thông báo và loading phù hợp screen reader.
 
 Route chi tiết `/admin/customers/:id`: mã, tên, SĐT, địa chỉ, Tên Zalo,
-Tên TikTok, Tên Threads, ghi chú, trạng thái, thời gian tạo/cập nhật.
+Tên TikTok, Tên Threads, Tên Facebook, Tên Instagram, ghi chú, trạng thái, thời gian tạo/cập nhật.
 OWNER có Chỉnh sửa/Lưu trữ/Khôi phục; mọi người có Quay về danh sách.
 OWNER xem lịch sử thật qua order list customerId/paging20 và có Tạo đơn chọn sẵn ID.
 Chỉ hiện chưa có đơn khi API trả rỗng; lỗi có Retry. STAFF ẩn section/không gọi API order.
@@ -243,12 +242,12 @@ Base `/api/v1/admin/customers`; session/cookie/CSRF hiện hành, API no-store.
 | PUT | /{id} | OWNER; CustomerWrite + version + xác nhận trùng; 200 detail |
 | PATCH | /{id}/status | OWNER; {status,version}; 200 detail |
 
-CustomerWrite chỉ fullName/phone/defaultAddress/zaloName/tiktokId/threadsId/note.
-Ví dụ username: zaloName="Lan Nguyễn", tiktokId="@lanbooks", threadsId="@lanbooks".
+CustomerWrite gồm fullName/phone/defaultAddress/zaloName/tiktokId/threadsId/facebookName/instagramId/note.
+Ví dụ username: zaloName="Lan Nguyễn", tiktokId="@lanbooks", threadsId="@lanbooks", facebookName="Hương Thi".
 Create bỏ optional coi NULL; PUT thay đủ field, optional bỏ/rỗng thành NULL.
-Detail gồm id/customerCode, bảy field, status/version/createdBy/createdAt/updatedAt.
+Detail gồm id/customerCode, chín field, status/version/createdBy/createdAt/updatedAt.
 Summary gồm id/customerCode/fullName/phone/defaultAddress/zaloName/tiktokId/
-threadsId/status/version/createdAt/orderCount; không trả note. Count OWNER, STAFF null.
+threadsId/facebookName/instagramId/status/version/createdAt/orderCount; không trả note. Count OWNER, STAFF null.
 DuplicateSummary chỉ id/customerCode/fullName/phone/status.
 Page = {items,page,size,totalElements,totalPages}; BIGINT ID JSON string.
 

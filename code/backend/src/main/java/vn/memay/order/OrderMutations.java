@@ -6,6 +6,7 @@ import vn.memay.audit.AuditService;
 import vn.memay.common.AdminApiException;
 import java.util.*;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import static vn.memay.order.OrderDtos.*;
@@ -17,13 +18,25 @@ public class OrderMutations {
  public void requireOwner(AdminUser actor,boolean lock){
   if(actor==null||actor.getId()==null||db.jdbc.queryForList("select id from admin_user where id=? and active=true and role='OWNER'"+(lock?" for share":""),Long.class,actor.getId()).isEmpty())throw new AdminApiException(403,"forbidden");
  }
+ private static final Set<String> CUSTOMER_SYNC_OPS=Set.of("BILL_SAVE","FINALIZE","SHIPPING_UPDATE","UPDATE");
+ public record WriteResult(long orderId,List<DuplicateCustomerMatch> duplicatePhoneMatches){
+  public WriteResult(long orderId){this(orderId,List.of());}
+ }
  @Transactional
  public MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,LongSupplier write){
+  return runWithWarnings(actor,operation,orderId,meta,payload,()->new WriteResult(write.getAsLong()));
+ }
+ @Transactional
+ public MutationResult runWithWarnings(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Supplier<WriteResult> write){
   requireOwner(actor);
   if(meta==null||meta.requestId()==null||orderId!=null&&(meta.version()==null||meta.version()<0))throw new AdminApiException(400,"invalid_request");
   Object fields=db.json.convertValue(payload,Object.class);
-  if (payload instanceof OrderDtos.ShippingRequest request && request.customerPaymentMode()==null && fields instanceof Map<?,?> map)
-   map.remove("customerPaymentMode"); // Retain fingerprints of pre-V37 requests.
+  if (payload instanceof OrderDtos.ShippingRequest request && fields instanceof Map<?,?> map){
+   if(request.customerPaymentMode()==null)map.remove("customerPaymentMode"); // Retain fingerprints of pre-V37 requests.
+   if(request.syncCustomerProfile()==null)map.remove("syncCustomerProfile"); // Retain fingerprints of pre-V48 requests.
+  }
+  if (payload instanceof OrderDtos.UpdateRequest request && request.syncCustomerProfile()==null && fields instanceof Map<?,?> map)
+   map.remove("syncCustomerProfile");
   if (payload instanceof OrderDtos.ItemRequest && fields instanceof Map<?,?> map){ // Retain fingerprints of pre-V41 requests.
    if(map.get("soldOn")==null)map.remove("soldOn");if(map.get("lotLabel")==null)map.remove("lotLabel");if(map.get("categoryCode")==null)map.remove("categoryCode");
   }
@@ -32,9 +45,15 @@ public class OrderMutations {
   var receipt=db.jdbc.queryForMap("select fingerprint,result_json::text as result from order_mutation_receipt where actor_id=? and operation=? and request_id=? for update",actor.getId(),operation,meta.requestId());
   if(!fingerprint.equals(receipt.get("fingerprint")))throw new AdminApiException(409,"idempotency_conflict");
   if(receipt.get("result")!=null)return db.json.readValue(receipt.get("result").toString(),MutationResult.class);
+  // Lock customer before orders to match CustomerService.update lock order and prevent deadlocks.
+  if(orderId!=null&&CUSTOMER_SYNC_OPS.contains(operation)){
+   var custIds=db.jdbc.queryForList("select customer_id from orders where id=? and deleted_at is null",Long.class,orderId);
+   if(!custIds.isEmpty()&&custIds.getFirst()!=null)db.jdbc.queryForList("select id from customer where id=? and deleted_at is null for update",Long.class,custIds.getFirst());
+  }
   var before=orderId==null?null:db.require(orderId,true);
   if(before!=null&&before.version()!=meta.version())throw AdminApiException.conflict(before.version());
-  long changedId=write.getAsLong();
+  var outcome=write.get();
+  long changedId=outcome.orderId();
   if(orderId!=null&&changedId!=orderId)throw new IllegalStateException("Command changed wrong order");
   if(orderId!=null)db.jdbc.update("update orders set version=version+1,updated_at=? where id=?",java.sql.Timestamp.from(db.clock.instant()),orderId);
   var after=db.require(changedId,false);var old=snapshot(before);var fresh=snapshot(after);
@@ -44,7 +63,7 @@ public class OrderMutations {
    if(!Objects.equals(a,b))fresh.put(field+"Changed",true);
   }
   audit.recordOrder(actor,changedId,operation,old,fresh,after.version());
-  var result=new MutationResult(after.id(),after.orderCode(),after.version(),after.status());
+  var result=new MutationResult(after.id(),after.orderCode(),after.version(),after.status(),outcome.duplicatePhoneMatches());
   db.jdbc.update("update order_mutation_receipt set order_id=?,result_json=cast(? as jsonb) where actor_id=? and operation=? and request_id=?",changedId,db.json.writeValueAsString(result),actor.getId(),operation,meta.requestId());
   return result;
  }

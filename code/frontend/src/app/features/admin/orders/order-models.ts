@@ -75,8 +75,8 @@ export interface OrderSummary {
   totals: Totals;
   version: number;
   keepWarning: string;
-  /** One contact handle from the live customer profile: TikTok, then Threads, then Zalo. */
-  customerChannel?: { type: 'TIKTOK' | 'THREADS' | 'ZALO'; value: string } | null;
+  /** One contact handle from the live customer profile: TikTok, Threads, Zalo, Facebook, then Instagram. */
+  customerChannel?: { type: 'TIKTOK' | 'THREADS' | 'ZALO' | 'FACEBOOK' | 'INSTAGRAM'; value: string } | null;
   shippingFee?: number | null;
   shippingProvider?: string | null;
   matchedItems?: MatchedOrderItem[];
@@ -169,7 +169,13 @@ export interface OrderReturn {
   createdBy: string;
   createdAt: string;
 }
+export interface CustomerProfile {
+  fullName: string;
+  phone: string | null;
+  defaultAddress: string | null;
+}
 export interface OrderDetail extends Omit<OrderSummary, 'keepWarning'> {
+  customerProfile?: CustomerProfile | null;
   updatedAt: string;
   keepStartedAt: string | null;
   keepExtensionCount: number;
@@ -234,11 +240,17 @@ export interface MutationMeta {
 export interface ReasonRequest extends MutationMeta {
   reason: string | null;
 }
+export interface DuplicateCustomerMatch {
+  id: string;
+  customerCode: string;
+  fullName: string;
+}
 export interface MutationResult {
   id: string;
   orderCode: string;
   version: number;
   status: OrderStatus;
+  duplicatePhoneMatches?: DuplicateCustomerMatch[];
 }
 export interface ItemWrite extends MutationMeta {
   sourceType: 'CATALOG' | 'MANUAL';
@@ -314,7 +326,13 @@ export const CARRIER_LABELS: Record<Carrier, string> = {
 /** The order's carrier; older orders without one, or saved as "J&T", ship with J&T. */
 export const carrierOf = (value: string | null | undefined): Carrier =>
   value === 'SPX' || value === 'PICKUP' ? value : 'JNT';
-export const CHANNEL_LABELS = { TIKTOK: 'TikTok', THREADS: 'Threads', ZALO: 'Zalo' } as const;
+export const CHANNEL_LABELS = {
+  TIKTOK: 'TikTok',
+  THREADS: 'Threads',
+  ZALO: 'Zalo',
+  FACEBOOK: 'Facebook',
+  INSTAGRAM: 'Instagram',
+} as const;
 export const WARNING_LABELS: Record<string, string> = {
   SOON: 'Sắp hết hạn',
   DUE: 'Đến hạn hôm nay',

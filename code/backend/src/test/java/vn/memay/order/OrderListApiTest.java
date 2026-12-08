@@ -80,9 +80,9 @@ class OrderListApiTest extends OrderTestSupport {
         assertThat(api.send("GET", BASE + "?status=UNSUCCESSFUL", null, false).statusCode()).isEqualTo(400);
     }
 
-    private long withChannels(String tiktok, String threads, String zalo) {
+    private long withChannels(String tiktok, String threads, String zalo, String facebook, String instagram) {
         long id = draft();
-        jdbc.update("update customer set tiktok_id=?,threads_id=?,zalo_name=? where id=(select customer_id from orders where id=?)", tiktok, threads, zalo, id);
+        jdbc.update("update customer set tiktok_id=?,threads_id=?,zalo_name=?,facebook_name=?,instagram_id=? where id=(select customer_id from orders where id=?)", tiktok, threads, zalo, facebook, instagram, id);
         return id;
     }
 
@@ -91,18 +91,28 @@ class OrderListApiTest extends OrderTestSupport {
         throw new AssertionError("missing " + id);
     }
 
-    @Test void customerChannelPrefersTiktokThenThreadsThenZalo() throws Exception {
-        long all = withChannels("tt.reader", "th.reader", "Zalo Reader"), noTiktok = withChannels("  ", "th.only", "Zalo Only"),
-                zaloOnly = withChannels(null, null, "Zalo Mẹ Bin"), none = withChannels(null, "", null);
+    @Test void customerChannelPrefersTiktokThenThreadsThenZaloThenFacebookThenInstagram() throws Exception {
+        long all = withChannels("tt.reader", "th.reader", "Zalo Reader", "FB Reader", "IG Reader"),
+                noTiktok = withChannels("  ", "th.only", "Zalo Only", "FB", "IG"),
+                zaloOnly = withChannels(null, null, "Zalo Mẹ Bin", "FB", "IG"),
+                fbOnly = withChannels(null, null, " ", "Hương Thi FB", "@huong.ig"),
+                igOnly = withChannels(null, null, null, "", "@huong.ig"),
+                none = withChannels(null, "", null, null, " ");
         assertThat(summary(all).path("customerChannel").path("type").asString()).isEqualTo("TIKTOK");
         assertThat(summary(all).path("customerChannel").path("value").asString()).isEqualTo("tt.reader");
         assertThat(summary(noTiktok).path("customerChannel").path("type").asString()).isEqualTo("THREADS");
         assertThat(summary(zaloOnly).path("customerChannel").path("value").asString()).isEqualTo("Zalo Mẹ Bin");
+        assertThat(summary(fbOnly).path("customerChannel").path("type").asString()).isEqualTo("FACEBOOK");
+        assertThat(summary(fbOnly).path("customerChannel").path("value").asString()).isEqualTo("Hương Thi FB");
+        assertThat(summary(igOnly).path("customerChannel").path("type").asString()).isEqualTo("INSTAGRAM");
+        assertThat(summary(igOnly).path("customerChannel").path("value").asString()).isEqualTo("@huong.ig");
         assertThat(summary(none).path("customerChannel").isNull()).isTrue();
+        assertThat(listed("?q=H%C6%B0%C6%A1ng%20Thi")).containsExactly(fbOnly);
+        assertThat(listed("?q=huong.ig")).containsExactlyInAnyOrder(fbOnly, igOnly);
     }
 
     @Test void channelFollowsCurrentProfile() throws Exception {
-        long id = withChannels(null, null, "Old");
+        long id = withChannels(null, null, "Old", null, null);
         jdbc.update("update customer set tiktok_id='new.handle' where id=(select customer_id from orders where id=?)", id);
         assertThat(summary(id).path("customerChannel").path("value").asString()).isEqualTo("new.handle");
     }

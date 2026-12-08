@@ -19,6 +19,8 @@ describe('Customer API', () => {
       zaloName: null,
       tiktokId: null,
       threadsId: '@lan',
+      facebookName: null,
+      instagramId: null,
       note: null,
     };
     api.update('4', 3, body).subscribe({ error: (e) => (error = e) });
@@ -54,6 +56,8 @@ describe('Customer API', () => {
         zaloName: null,
         tiktokId: null,
         threadsId: null,
+        facebookName: null,
+        instagramId: null,
         note: null,
       })
       .subscribe({ error: () => {} });

@@ -142,3 +142,13 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Lịch làm việc: ghi chú tháng hiện đúng tháng, tuần vắt tháng hiện hai ô; nội dung ghi chú cũ đã chuyển sang đúng tháng.
 5. Rollback code không đảo V47 (bảng thừa vô hại, ghi chú cũ còn nguyên); jar cũ vẫn chạy được trên schema V47 nhưng mất PIN chủ và ghi chú tháng mới.
 
+## Đồng bộ khách hàng – Xuất bill và kênh Facebook/Instagram (08/12, V48)
+
+1. Trước V48: backup DB. V48 chỉ thêm `customer.facebook_name VARCHAR(150)` và `customer.instagram_id VARCHAR(100)` (nullable); dữ liệu cũ giữ nguyên. Kiểm Flyway đích đạt phiên bản 48.
+2. Deploy backend trước, frontend sau (frontend mới đọc/gửi `facebookName`, `instagramId`, `customerProfile`, `syncCustomerProfile`, `duplicatePhoneMatches`).
+3. Smoke OWNER:
+   - Khách hàng: mở form sửa khách có Tên Facebook & Tên Instagram, lưu, thấy hiển thị ở chi tiết và cột "Kênh liên hệ" trên danh sách; tìm theo tên Facebook/Instagram ở cả Khách hàng và Đơn hàng.
+   - Đồng bộ Bill → Khách: tạo khách chỉ có tên + tạo đơn Nháp → nhập SĐT & địa chỉ ở tab Xuất bill → bấm Lưu bill → sang hồ sơ khách kiểm tra SĐT/địa chỉ đã tự điền. Sửa SĐT/địa chỉ khác với hồ sơ cũ → mặc định tắt checkbox; khi tick "Cập nhật thông tin người nhận vào hồ sơ khách hàng" rồi lưu → hồ sơ khách và đơn đang mở khác cùng cập nhật (nếu SĐT trùng khách khác, hiện banner nhắc không chặn).
+   - Đồng bộ Khách → Đơn: sửa Tên/SĐT/địa chỉ ở hồ sơ Khách hàng → đơn Nháp, Đang keep, Đang đóng gói (gồm card Giao hàng) cập nhật theo; đơn Hoàn tất và đơn đã sửa riêng người nhận giữ nguyên.
+4. Rollback code không đảo V48 (cột mới nullable vô hại); jar cũ bỏ qua 2 cột mới.
+

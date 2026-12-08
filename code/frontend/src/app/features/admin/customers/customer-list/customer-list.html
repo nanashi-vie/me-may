@@ -17,7 +17,7 @@
         type="search"
         [value]="filter().q"
         (input)="search($any($event.target).value)"
-        placeholder="Tìm tên, mã KH, SĐT, Zalo, TikTok, Threads…" /></label
+        placeholder="Tìm tên, mã KH, SĐT, Zalo, TikTok, Threads, Facebook, Instagram…" /></label
     ><label class="status-filter"
       ><span class="sr-only">Lọc trạng thái</span
       ><select [value]="filter().status" (change)="changeStatus($any($event.target).value)">
@@ -41,9 +41,7 @@
           <thead>
             <tr>
               <th scope="col">Khách hàng</th>
-              <th scope="col">Zalo</th>
-              <th scope="col">TikTok</th>
-              <th scope="col">Threads</th>
+              <th scope="col">Kênh liên hệ</th>
               <th scope="col">Số điện thoại</th>
               @if(owner()){<th scope="col">Tổng số đơn hàng</th><th scope="col" class="actions-cell">Thao tác</th>}
             </tr>
@@ -64,9 +62,16 @@
                   }
                   <small class="customer-code">{{ customer.customerCode }}</small>
                 </td>
-                <td class="social-account">{{ customer.zaloName || '—' }}</td>
-                <td class="social-account">{{ customer.tiktokId || '—' }}</td>
-                <td class="social-account">{{ customer.threadsId || '—' }}</td>
+                <td class="social-channels">
+                  @let list = channels(customer);
+                  @if (list.length) {
+                    @for (ch of list; track ch.label) {
+                      <span class="social-line"><span class="social-label">{{ ch.label }}:</span> {{ ch.value }}</span>
+                    }
+                  } @else {
+                    —
+                  }
+                </td>
                 <td class="phone">{{ customer.phone || '—' }}</td>
                 @if(owner()){
                   <td class="order-count">{{customer.orderCount??'—'}}</td>

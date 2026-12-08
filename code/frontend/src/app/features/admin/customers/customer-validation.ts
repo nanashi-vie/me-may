@@ -6,10 +6,12 @@ const limits: Record<keyof CustomerWrite, number> = {
   zaloName: 150,
   tiktokId: 100,
   threadsId: 100,
+  facebookName: 150,
+  instagramId: 100,
   note: 1000,
 };
 const link =
-  /^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|www\.|(?:[a-z0-9-]+\.)*(?:zalo\.me|zalo\.com|tiktok\.com|threads\.net|threads\.com)(?:[/:?#]|$))/i;
+  /^(?:[a-z][a-z0-9+.-]*:\/\/|\/\/|www\.|(?:[a-z0-9-]+\.)*(?:zalo\.me|zalo\.com|tiktok\.com|threads\.net|threads\.com|facebook\.com|fb\.com|fb\.me|instagram\.com|instagr\.am)(?:[/:?#]|$))/i;
 export function normalizePhone(value: string | null): string | null {
   let phone = value?.replace(/[\s.\-]/g, '') || null;
   if (phone?.startsWith('+84')) phone = '0' + phone.slice(3);
@@ -23,6 +25,8 @@ export function normalizeCustomer(body: CustomerWrite): CustomerWrite {
     'zaloName',
     'tiktokId',
     'threadsId',
+    'facebookName',
+    'instagramId',
     'note',
   ] as const)
     result[key] = body[key]?.trim() || null;
@@ -38,7 +42,7 @@ export function validateCustomer(body: CustomerWrite): Record<string, string[]> 
   if (!w.fullName) errors['fullName'] = ['Vui lòng nhập tên khách hàng'];
   if (w.phone && !/^0[35789][0-9]{8}$/.test(w.phone))
     errors['phone'] = ['Số di động Việt Nam không hợp lệ'];
-  for (const key of ['zaloName', 'tiktokId', 'threadsId'] as const)
+  for (const key of ['zaloName', 'tiktokId', 'threadsId', 'facebookName', 'instagramId'] as const)
     if (w[key] && link.test(w[key])) errors[key] = ['Chỉ nhập tên tài khoản, không nhập đường dẫn'];
   return errors;
 }

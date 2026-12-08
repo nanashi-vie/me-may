@@ -25,6 +25,8 @@ describe('Customer route reuse', () => {
           zaloName: null,
           tiktokId: null,
           threadsId: null,
+          facebookName: null,
+          instagramId: null,
           note: 'Saved',
           status: 'ACTIVE',
           version: 0,
