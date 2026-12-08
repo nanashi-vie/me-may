@@ -6134,3 +6134,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Tiếp theo**: owner duyệt spec → `writing-plans` → triển khai trên `dev` hoặc branch `claude/` từ `dev`. Migration dự kiến V47.
 - **Git**: owner duyệt spec 07/12; spec, chỉ mục, log commit trên `dev`, chưa push.
 - **Plan**: [EMPLOYEE_TIMESHEET_PLAN](specs/EMPLOYEE_TIMESHEET_PLAN.md), 11 task (5 backend, 5 frontend, 1 tài liệu/kiểm thực tế); chờ owner chọn cách thực thi.
+
+### 2026-12-07 — ATTENDANCE-02-C02 — Code xong trên branch; gộp spec vào tài liệu sản phẩm; kiểm toàn bộ
+
+- **Phạm vi**: Task 1–10 của plan (backend V47, PIN chủ, hồ sơ, chấm công, Bảng công/Excel, thông báo nổi, ghi chú tháng) trên branch `claude/attendance-02`, 19 commit `2b3828a..a032c4c`; Task 11 phần tài liệu và kiểm thực thi.
+- **Tài liệu đã đổi**: [chấm công](product/ATTENDANCE.md) viết lại các mục 2–3, 4.1, 5, 6, 7, 7a (PIN chủ), 8, 9, 12 theo hành vi hiện tại (371 dòng); [DATA](context/DATA.md) thêm hai bảng V47; [ROLLOUT_CHECKS](runbooks/ROLLOUT_CHECKS.md) thêm mục ATTENDANCE-02 (V47); [LOCAL](runbooks/LOCAL.md) ghi `spring.test.context.cache.maxSize=8`; PROGRESS cập nhật.
+- **Quyết định đáng chú ý khi làm**: (a) Grant chấm công **giữ sau khi chấm thành công** để thử lại cùng yêu cầu vẫn idempotent (spec ban đầu để hết hạn); frontend vẫn tự thoát về danh sách và gọi `/punch/exit`. (b) Cột "Lý do sửa" ở sheet Chi tiết của Excel được giữ như dữ liệu audit, chỉ bỏ các ghi chú. (c) Test context cache giới hạn 8 để suite không dùng hết kết nối PostgreSQL local. (d) Frontend gia hạn Grant tối đa một lần mỗi 60 giây khi có thao tác. (e) Mật khẩu tài khoản dài hơn 72 byte UTF-8 trả 400 ở form PIN chủ; mở khóa PIN chủ đồng bộ theo mutex của session.
+- **Kiểm tra** (root `/Users/daoquanghung/Projects/me-may`, trên `me_may_test`): `bash code/backend/run-local.sh -B -ntp verify` → BUILD SUCCESS, 635 test, 0 lỗi, 0 fail, 3 skip (live media). `code/frontend`: `npm test` → 100 file, 899 test đạt; `npm run build` → thành công, một cảnh báo ngân sách `book-detail.scss` vượt 292 byte (có từ trước, không thuộc đợt này). Kiểm trình duyệt thật (1280px+): **chưa chạy** trong checkpoint này, controller làm riêng. Chưa kiểm trên Workers/môi trường đích.
+- **Còn lại**: kiểm trình duyệt thật theo tiêu chí mục 9 ATTENDANCE; review cuối nhánh; sau đó gỡ [spec](specs/EMPLOYEE_TIMESHEET.md) và plan khỏi `docs/README.md`, xóa hai file; owner tự merge `dev`→`main`; deploy theo rollout V47 (backup, backend rồi frontend, chủ đặt PIN chủ ngay).
+- **Git**: branch `claude/attendance-02`, chưa push, chưa merge `dev`.
