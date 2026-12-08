@@ -6179,3 +6179,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - **Chưa chạy**: kiểm tra trình duyệt thật (Chrome) và chưa kiểm trên Workers/môi trường production.
 - **Tiếp theo**: owner kiểm thử trực quan/trình duyệt local nếu muốn, review và tích hợp nhánh `claude/customer-bill-sync-social` vào `dev`, rồi merge `main` và deploy **backend (V48) trước frontend** theo [Rollout V48](runbooks/ROLLOUT_CHECKS.md#đồng-bộ-khách-hàng--xuất-bill-và-kênh-facebookinstagram-0812-v48).
 - **Git**: branch `claude/customer-bill-sync-social` tạo từ `dev` (`34958d2`), chưa merge `dev`/`main`, chưa push.
+
+## 2026-12-08 — TOPICS-01 — Brainstorm và viết spec Mục Chủ đề (nháp)
+
+- **Mục tiêu & phạm vi**: chốt yêu cầu qua `/grill-me` và lập tài liệu spec nháp `docs/specs/TOPICS.md` cho tính năng **Chủ đề sách** (`topic` / `listing_topic`), tách độc lập với `Bộ sưu tập` (`collection`, sẽ chuyển thành Combo ở milestone riêng), chưa viết plan hay sửa code ứng dụng.
+- **Thay đổi chính**:
+  - Tạo mới `docs/specs/TOPICS.md` (schema `V49__topics.sql`, `BookTrashService.purge`, thanh điều hướng `Chủ đề ▾`, khối Fahasa `"Chủ đề sách"` dưới Flash Sale với quy tắc 4 tầng chọn ảnh bìa `FRONT` + ẩn chủ đề chưa có bìa, kệ carousel `TOPIC:<slug>`, `/chu-de/:slug`, lọc đa chủ đề `?topic=` & suggest, chip `/sach/:slug`, `/admin/chu-de` CRUD OWNER + gán/gỡ hàng loạt ≤ 200 mã, lọc `"Chưa có chủ đề"` ở `/admin/sach`, Excel V5 25 cột tương thích ngược 24 cột, `PublicCacheInvalidation` & SSR).
+  - Cập nhật `docs/README.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Quyết định chính**:
+  - Tạo bảng mới `topic` + `listing_topic` (migration dự kiến **V49** do `V48` đã nằm trên nhánh hiện tại) thay vì dùng chung `collection`, bảo đảm Combo sau này không xung đột dữ liệu.
+  - Khối Trang chủ đặt ngay dưới Flash Sale (hoặc dưới `.banner-info-boxes` khi không có Flash Sale), dùng ảnh bìa `FRONT` thật của sách theo 4 tầng (`cover_book_copy_id` → sách ghim trên `TOPIC:<slug>` → `AVAILABLE` mới nhất → `PUBLISHED` mới nhất); ẩn chủ đề chưa có ảnh bìa hợp lệ.
+  - Không thay đổi code ứng dụng, chỉ bàn giao spec để owner duyệt trước khi gọi `writing-plans`.
+- **Kiểm tra đã chạy**:
+  - Đếm dòng tài liệu (`wc -l docs/specs/TOPICS.md docs/README.md docs/PROGRESS.md`) và `git diff --check` (xác nhận ngay trước commit).
+  - **Chưa chạy**: test backend/frontend/trình duyệt (không có thay đổi code).
+- **Việc còn mở**: chờ owner duyệt `docs/specs/TOPICS.md` và chốt 3 điểm nhỏ ở mục 8 (nhãn tiêu đề khối Trang chủ, số ô/hàng desktop, hiển thị chủ đề 0 sách trên dropdown nav) trước khi viết plan triển khai.
+- **Tiếp theo**: sau khi owner duyệt spec, dùng `writing-plans` lập kế hoạch triển khai chi tiết và kiểm chứng trên nhánh `claude/customer-bill-sync-social`.
+- **Git**: tiếp tục làm việc trên branch `claude/customer-bill-sync-social` (tạo từ `dev` `34958d2`, chưa merge `dev`/`main`, chưa push).

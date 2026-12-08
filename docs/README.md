@@ -46,7 +46,8 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 
 ## Duy trì tài liệu
 
-Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Hiện không có spec/plan đang mở.
+Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
+- [Spec Mục Chủ đề (`TOPICS-01`, nháp chờ duyệt)](specs/TOPICS.md) — thêm danh mục Chủ đề sách (`V49`), khối Fahasa trên Trang chủ, nav/filter/SEO và quản trị `/admin/chu-de`.
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
