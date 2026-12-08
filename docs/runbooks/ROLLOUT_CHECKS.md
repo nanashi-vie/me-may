@@ -127,3 +127,18 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 3. Smoke OWNER: `/admin/flash-sale` hiện dải thẻ rỗng và form tạo mới. Tạo đợt (giờ gần), dán vài mã MM, đặt đơn giá/kg → giá gợi ý đúng (ví dụ 80.000đ/kg x 450 g = 36.000đ), sửa tay một dòng, lưu. Tạo đợt chồng giờ → lỗi "Trùng thời gian với đợt …". STAFF gọi API admin Flash Sale trả 403.
 4. Smoke public: trước giờ bắt đầu `/flash-sale` hiện "Sắp mở" không có sách/giá, trang chủ hiện dải đếm ngược nếu còn dưới 24 giờ; qua giờ bắt đầu trang tự chuyển sang đợt đang chạy; sau khi kết thúc giá về giá tham khảo. Tạo đơn nội bộ với sách đang sale → đơn giá điền sẵn giá sale và nhãn "Flash Sale" ở chi tiết đơn.
 5. Rollback: không quay lại jar cũ được (V46 xóa bảng cũ, Flyway validate cũng lỗi); rollback = khôi phục DB từ backup trước deploy, rồi chạy jar cũ. Thứ tự deploy: backend (V46) trước, frontend sau.
+
+## ATTENDANCE-02 (V47, 07/12)
+
+1. Trước V47: backup DB. V47 thêm `owner_pin_credential`, `attendance_month_note` và chuyển ghi chú tuần/tháng/nhân viên cũ vào ghi chú tháng; hai bảng ghi chú cũ giữ nguyên. Kiểm Flyway đích đạt phiên bản 47. Cấu hình phiên admin 60 phút (`server.servlet.session.timeout`).
+2. Deploy backend trước, frontend/Worker ngay sau (frontend cũ gọi `GET /report`, `PUT /report/note` đã gỡ sẽ lỗi trong khoảng giữa; sửa, xóa hồ sơ và đặt lại PIN của frontend cũ cũng lỗi `400 validation_error` vì thiếu `ownerPin`).
+3. **Chủ đặt PIN chủ ngay sau deploy** (Hồ sơ nhân viên → PIN chủ tiệm, cần mật khẩu tài khoản). Trước đó Bảng công, sửa/xóa hồ sơ và đặt lại PIN bằng PIN chủ bị chặn.
+4. Smoke OWNER:
+   - Nhập PIN ở mọi ô PIN: trình duyệt không hỏi lưu mật khẩu.
+   - Bấm tên nhân viên đang hoạt động → vào Chấm công; thẻ công tuần đúng; chấm công xong hiện thông báo nổi và về danh sách; 5 phút không thao tác → về ô PIN.
+   - Dòng nhân viên hiện "Đang làm từ …" khi có ca mở. Sửa/xóa hồ sơ cần PIN chủ; đặt lại PIN cần PIN cũ hoặc PIN chủ.
+   - Bảng công: chưa mở khóa không có dữ liệu (API trả `423 owner_locked`); mở khóa một lần cho mọi tab; sửa ca có lý do ghi dấu ✎; Khóa/rời trang khóa lại.
+   - Excel tháng công (ví dụ 11/11–10/12): tên file `bang-cong_DD-MM-YYYY_DD-MM-YYYY.xlsx`, không có ghi chú.
+   - Lịch làm việc: ghi chú tháng hiện đúng tháng, tuần vắt tháng hiện hai ô; nội dung ghi chú cũ đã chuyển sang đúng tháng.
+5. Rollback code không đảo V47 (bảng thừa vô hại, ghi chú cũ còn nguyên); jar cũ vẫn chạy được trên schema V47 nhưng mất PIN chủ và ghi chú tháng mới.
+

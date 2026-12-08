@@ -36,28 +36,20 @@ MVP không triển khai cơ chế ngăn chặn việc này. Khi cần tăng cư�
 
 Owner có thể:
 
-- Tạo, chỉnh sửa, ngừng hoạt động và xóa hồ sơ nhân viên.
-- Tạo hoặc đặt lại PIN.
-- Đăng ký lịch làm việc.
-- Sao chép lịch tuần trước.
-- Xem bảng tổng hợp và ghi chú chung cho kỳ tuần hoặc tháng.
-- Xuất báo cáo Excel.
+- Tạo, chỉnh sửa, ngừng hoạt động và xóa hồ sơ nhân viên (sửa/xóa cần PIN chủ).
+- Tạo hoặc đặt lại PIN nhân viên; đặt PIN chủ tiệm (mục 7).
+- Đăng ký lịch làm việc chung và ghi chú tháng.
+- Xem, sửa ca và xuất Excel ở **Bảng công** sau khi mở khóa bằng PIN chủ.
 
 ### 2.3. Nhân viên chấm công
 
-Quy trình sử dụng thông thường:
-
 1. Mở **Nhân viên → Hồ sơ nhân viên** trong `/admin`.
-2. Chọn hồ sơ cá nhân và bấm **Chấm công**.
-3. Nhập PIN.
-4. Xem lịch làm việc đã đăng ký.
-5. Bấm **Bắt đầu ca** hoặc **Kết thúc ca**.
-6. Xác nhận thao tác trong popup.
-7. Xem thông báo chấm công thành công.
+2. Bấm tên mình (nhân viên đang hoạt động) để vào thẳng trang Chấm công.
+3. Nhập PIN, xem thẻ công tuần của chính mình.
+4. Bấm **Bắt đầu ca** hoặc **Kết thúc ca**, xác nhận trong popup.
+5. Xem thông báo nổi thành công; giao diện tự về danh sách.
 
-PIN được dùng để xác định nhân viên thực hiện chấm công, không được coi là một lớp phân quyền quản trị.
-
-Sau khi chấm công, giao diện tự quay về màn hình chọn nhân viên.
+PIN xác định nhân viên chấm công, không phải lớp phân quyền quản trị.
 
 ## 3. Quản lý hồ sơ nhân viên
 
@@ -72,39 +64,38 @@ Sau khi chấm công, giao diện tự quay về màn hình chọn nhân viên.
 | Ngày bắt đầu | Không | |
 | Trạng thái | Có | ACTIVE / INACTIVE |
 
-- Mỗi nhân viên có một hồ sơ độc lập. Danh sách ở cột trái 40%. Khung bên phải 60% trên desktop chỉ mở khi bấm Thêm nhân viên hoặc chọn Thông tin hồ sơ.
-- Mục cha **Nhân viên** chứa **Hồ sơ nhân viên**, **Lịch làm việc** và **Bảng công**. Rê chuột, bấm hoặc dùng bàn phím trên hàng nhân viên để mở menu Thông tin hồ sơ, Lịch làm việc và Chấm công của người đó.
+- Danh sách ở cột trái 40%. Khung bên phải 60% trên desktop mở khi bấm Thêm nhân viên hoặc chọn Thông tin hồ sơ.
+- Mục cha **Nhân viên** chứa **Hồ sơ nhân viên**, **Lịch làm việc** và **Bảng công**.
+- Bấm tên nhân viên **đang hoạt động** vào thẳng `/admin/nhan-vien/:id/cham-cong`; nhân viên ngừng hoạt động mở Thông tin hồ sơ. Nút **⋯** cuối dòng có Thông tin hồ sơ và Xóa hồ sơ. Không còn lịch làm việc cá nhân.
+- Mỗi dòng hiện trạng thái ca: "Đang làm từ 08:35", hoặc "Cần kiểm tra · từ 08:35" khi ca mở từ 20:30 ngày bắt đầu; không trong ca thì để trống. Cập nhật khi tải trang/bấm Tải lại, không polling. API danh sách trả `openShiftStartedAt` (null nếu không có ca mở).
 - Họ tên dùng trên giao diện, bảng công và Excel. Tên hiển thị đã lưu được giữ để tương thích dữ liệu.
-- PIN được hash tại backend, không lưu bản rõ.
-- Owner có thể cấp lại PIN.
-- Nhân viên nghỉ việc không bị xóa lịch sử chấm công.
-- **Xóa hồ sơ** (owner chốt 06/12, V45): mục cuối menu hàng nhân viên, hộp xác nhận ghi tên. Xóa mềm (`deleted_at`, buộc `active=false`): ẩn khỏi danh sách, lịch tuần và chấm công; không có giao diện khôi phục. Xóa luôn PIN, gỡ `admin_user_id` (tài khoản admin giữ nguyên), bỏ lịch các tuần sau tuần hiện tại; lịch tuần này/trước, ca và ghi chú giữ nguyên. Bảng công/Excel kỳ có dữ liệu hiện tên kèm `(đã xóa)`. Đang trong ca thì chặn (`409 open_shift`, "Kết thúc ca trước khi xóa"). Ghi `audit_event` `EMPLOYEE`/`DELETE`. API `DELETE /api/v1/admin/attendance/employees/{id}` (204; hồ sơ đã xóa trả 404 cho sửa/PIN/xóa).
-- Thiết kế sẵn liên kết tài khoản tùy chọn cho tương lai, chưa cần triển khai tài khoản nhân viên.
+- PIN được hash BCrypt tại backend, không lưu bản rõ. Nhân viên nghỉ việc không bị xóa lịch sử chấm công.
+
+| Thao tác | Yêu cầu |
+|---|---|
+| Thêm nhân viên | Không cần PIN |
+| Sửa thông tin (gồm chuyển ACTIVE/INACTIVE) | PIN chủ |
+| Xóa hồ sơ | PIN chủ |
+| Đặt lại PIN nhân viên | PIN cũ của nhân viên đó, hoặc PIN chủ qua link "Quên PIN cũ? Dùng PIN chủ" |
+
+PIN được nhập trong chính form/hộp xác nhận (`ownerPin`, `oldPin`) và backend kiểm trong cùng transaction với thao tác; gửi thiếu hoặc gửi cả hai bằng chứng khi đặt lại PIN đều trả `pin_proof_required`. Chưa đặt PIN chủ thì sửa/xóa/đặt lại PIN và mở khóa trả `423 owner_pin_missing` (trước khi kiểm PIN). Sai PIN dùng chung bộ đếm khóa của PIN đó (5 lần, khóa 5 phút).
+
+**Xóa hồ sơ** (owner chốt 06/12, V45): mục cuối menu hàng, hộp xác nhận ghi tên. Xóa mềm (`deleted_at`, buộc `active=false`): ẩn khỏi danh sách, lịch tuần và chấm công. Xóa luôn PIN, gỡ `admin_user_id` (tài khoản admin giữ nguyên), bỏ lịch các tuần sau tuần hiện tại; lịch tuần này/trước và ca giữ nguyên. Bảng công/Excel kỳ có dữ liệu hiện tên kèm `(đã xóa)`. Đang trong ca thì chặn (`409 open_shift`, "Kết thúc ca trước khi xóa"). Ghi `audit_event` `EMPLOYEE`/`DELETE`. API `DELETE /api/v1/admin/attendance/employees/{id}` (204; hồ sơ đã xóa trả 404 cho sửa/PIN/xóa).
+
+Thiết kế sẵn liên kết tài khoản tùy chọn cho tương lai, chưa triển khai tài khoản nhân viên.
 
 ## 4. Quản lý lịch đăng ký theo tuần
 
 ### 4.1. Giao diện
 
-Lịch tổng hợp dùng `/admin/cham-cong/lich`. Lịch cá nhân dùng `/admin/nhan-vien/:employeeId/lich` và chỉ sửa lịch của hồ sơ đó.
+Lịch tổng hợp dùng `/admin/cham-cong/lich` (không còn lịch cá nhân `/admin/nhan-vien/:employeeId/lich`). Hiển thị dạng bảng:
 
-Hiển thị dạng bảng:
+- Hàng: nhân viên đang hoạt động. Cột: Thứ Hai đến Chủ nhật theo múi giờ Việt Nam.
+- Ô checkbox: có hoặc không đăng ký làm việc. Không nhập giờ dự kiến.
 
-- Hàng: Danh sách nhân viên đang hoạt động.
-- Cột: Thứ Hai đến Chủ nhật.
-- Ô checkbox: Có hoặc không đăng ký làm việc.
-- Tuần được tính từ thứ Hai đến Chủ nhật theo múi giờ Việt Nam.
-- Không nhập giờ bắt đầu hoặc giờ kết thúc dự kiến.
+Chức năng: chuyển tuần trước/sau, về tuần hiện tại, tick/bỏ tick, lưu lịch, sao chép lịch tuần trước, báo thay đổi chưa lưu. Lịch lưu theo từng tuần thực tế, không phải cấu hình lặp vĩnh viễn.
 
-Các chức năng:
-
-1. Chuyển tuần trước / tuần sau.
-2. Quay về tuần hiện tại.
-3. Tick hoặc bỏ tick ngày đăng ký.
-4. Lưu lịch.
-5. Sao chép lịch tuần trước.
-6. Hiển thị trạng thái có thay đổi chưa lưu.
-
-Lịch được lưu theo từng tuần thực tế, không phải cấu hình lặp vĩnh viễn.
+**Ghi chú tháng** nằm dưới bảng lịch: một ghi chú chung cho cả tiệm mỗi tháng dương lịch. Tuần nằm trọn một tháng hiện một ô; tuần vắt hai tháng hiện hai ô. Sửa được cả tuần đã qua; có nút **Lưu ghi chú** riêng, không khóa PIN. Lưu rỗng là xóa. API `GET/PUT /api/v1/admin/attendance/month-notes/{yyyy-MM}` kiểm `version` (sai trả `409 stale_note`). Dữ liệu mới tối đa 2000 ký tự (tính theo code point); ghi chú dài hơn do chuyển từ dữ liệu cũ vẫn hiện và sửa được nếu bản lưu không dài hơn bản đang có.
 
 ### 4.2. Sao chép lịch tuần trước
 
@@ -152,32 +143,18 @@ Sao chép sang tuần 16/11–22/11:
 
 ## 5. Giao diện chấm công nhân viên
 
-Đường dẫn chấm công cá nhân là `/admin/nhan-vien/:employeeId/cham-cong`. URL chấm công cũ đưa về danh sách hồ sơ.
-
-Giao diện được tối ưu cho thao tác nhanh trên máy tính của chủ tiệm.
+Đường dẫn `/admin/nhan-vien/:employeeId/cham-cong`. URL chấm công cũ đưa về danh sách hồ sơ. Tối ưu cho thao tác nhanh trên máy tính của chủ tiệm.
 
 Luồng:
 
-1. Mở danh sách **Hồ sơ nhân viên**.
-2. Chọn hồ sơ và bấm **Chấm công**.
-3. Nhập PIN 6 chữ số.
-4. Backend kiểm tra PIN.
-5. Xác thực thành công.
-6. Hiển thị:
-   - Họ tên nhân viên.
-   - Lịch tháng hiện tại, cột thứ Hai đến Chủ nhật. Chỉ tuần đang tải có dữ liệu đăng ký; ngày ngoài tuần hiển thị mờ.
-   - Đánh dấu ngày hiện tại.
-   - Trạng thái ca hiện tại.
-   - Nút **Bắt đầu ca**.
-   - Nút **Kết thúc ca**.
-7. Khi bấm nút ca, hiển thị hộp thoại xác nhận.
-8. Chỉ ghi nhận khi nhân viên xác nhận.
-9. Hiển thị thông báo thành công.
-10. Tự quay về màn hình chọn hồ sơ sau khi hoàn tất.
+1. Nhập PIN 6 chữ số; backend kiểm PIN.
+2. Hiển thị họ tên, **thẻ công tuần** của chính nhân viên (mục 5.6), trạng thái ca hiện tại, nút **Bắt đầu ca** và **Kết thúc ca** (chỉ nút phù hợp trạng thái mới hoạt động).
+3. Bấm nút ca → hộp xác nhận; chỉ ghi nhận khi xác nhận.
+4. Hiện thông báo nổi thành công (mục 9) và tự quay về danh sách hồ sơ.
 
-Chỉ nút phù hợp với trạng thái ca hiện tại mới hoạt động.
+**Ô PIN** (nhân viên, chủ, PIN cũ, PIN mới): `type="text"`, `inputmode="numeric"`, `autocomplete="off"`, `pattern="[0-9]{6}"`, `maxlength="6"`, CSS `-webkit-text-security: disc` để trình duyệt không hỏi "Save password"; không dùng `type="password"`. Máy tiệm là Chromium; Firefox có thể hiện số. Chỉ ô mật khẩu tài khoản (mục 7) giữ `type="password"`.
 
-Backend kiểm PIN và cấp quyền xác nhận ca trong 30 giây, gắn với phiên OWNER và đúng hồ sơ.
+**Quyền xác nhận (Grant)**: backend kiểm PIN rồi cấp mã gắn với phiên OWNER và đúng hồ sơ, hạn trượt **5 phút**. Mỗi lần gọi API bằng mã (xác thực lại, xem công `POST /punch/timesheet`, chấm công) gia hạn thêm 5 phút. Mã **được giữ sau khi chấm công thành công** để thử lại cùng yêu cầu vẫn idempotent. Hết hạn trả `403 punch_expired` và giao diện về ô PIN. Frontend gia hạn mã khi có thao tác (click/phím/chuyển tuần), tối đa một lần mỗi 60 giây; thao tác bị giãn cách thì gia hạn một lần ngay khi hết 60 giây để hạn server không sớm hơn hạn trên màn hình; 5 phút không thao tác thì về ô PIN. Thoát hồ sơ, rời trang hoặc đóng tab gọi `POST /punch/exit` (kể cả `sendBeacon` lúc `pagehide`) để hủy mã trên server. Đặt lại PIN, ngừng hoạt động hoặc sửa ca gần nhất của nhân viên đó (chỉ ca mới nhất) làm mã cũ hết hiệu lực. Thoát hồ sơ không đăng xuất OWNER.
 
 ### 5.1. Bắt đầu ca
 
@@ -225,9 +202,27 @@ Lịch đăng ký không phải cơ chế giới hạn quyền chấm công.
 
 ### 5.5. Tự động thoát hồ sơ
 
-- Sau khi thao tác thành công, quay về màn hình chọn nhân viên.
-- Giao diện thoát hồ sơ khi hết hạn xác thực sau 30 giây.
-- Thoát hồ sơ chấm công không đăng xuất tài khoản OWNER khỏi `/admin`.
+- Sau chấm công thành công, quay về màn hình chọn nhân viên.
+- Hết 5 phút không thao tác thì về ô PIN (xem Grant ở mục 5).
+
+### 5.6. Thẻ công tuần (dùng chung)
+
+Một component cho trang Chấm công (chỉ đọc) và tab nhân viên của Bảng công (có nút Sửa). Tuần thứ Hai–Chủ nhật theo giờ Việt Nam, ca gán theo ngày bắt đầu.
+
+```
+Tao · EMP-001          Tuần: 4 ngày · 31:20 giờ · 1 ca cần kiểm tra
+Thứ        Đăng ký  Vào     Ra      Số giờ  Trạng thái
+T2 01/12   ✓        08:31   17:02   8:31    Hoàn tất ✎    [Sửa]
+T3 02/12   ✓        08:40   —       —       Cần kiểm tra  [Sửa]
+T4 03/12   —        09:00   12:00   3:00    Ngoài lịch    [Sửa]
+T5 04/12   ✓        (không có ca)
+```
+
+- Mỗi ngày ít nhất một dòng; nhiều ca thì nhiều dòng. Ngày không có ca hiện "(không có ca)" nếu có đăng ký, ngược lại dòng mờ.
+- Trạng thái: Hoàn tất, Đang làm, Cần kiểm tra. "Ngoài lịch" là nhãn phụ theo `is_out_of_schedule`, chỉ hiện ở bản của chủ.
+- Số giờ dạng `H:MM`, phần nguyên phút như Excel. Tổng chỉ cộng ca đã kết thúc. "Ngày làm" là số ngày có ít nhất một ca đã kết thúc, dùng chung cho thẻ nhân viên, tab Tất cả và Excel.
+- Dưới thẻ có nút ‹ › chọn tuần, "Tuần này" và dòng tổng tháng dương lịch chứa tuần đang xem ("Tháng 12: 18 ngày · 140:30 giờ"); tuần vắt hai tháng hiện hai dòng.
+- ✎ = ca có bản ghi `attendance_audit_log`. Nhân viên chỉ thấy biểu tượng, không thấy lý do. Bản của chủ hiện lý do và người/giờ sửa gần nhất khi rê chuột hoặc focus. API thẻ của nhân viên chỉ trả dữ liệu của hồ sơ gắn với Grant, không trả lý do và không trả cờ ngoài lịch.
 
 ## 6. Quy tắc dữ liệu
 
@@ -237,8 +232,8 @@ Lịch đăng ký không phải cơ chế giới hạn quyền chấm công.
 - Không cho phép kết thúc ca chưa bắt đầu.
 - Ca chưa kết thúc phải hiển thị trạng thái riêng.
 - Không tự tính giờ làm vô hạn khi nhân viên quên kết thúc ca.
-- Owner ghi chú trên web và chỉnh giờ trên bản Excel đã tải khi cần. Ghi chú độc lập với dữ liệu chấm công.
-- Giữ các sự kiện chấm công gốc và lịch sử điều chỉnh đã có.
+- Chủ sửa giờ ca ngay trên Bảng công (mục 8); mỗi lần sửa ghi `attendance_audit_log`. Ghi chú tháng độc lập với dữ liệu chấm công.
+- Giữ các sự kiện chấm công gốc và lịch sử điều chỉnh.
 - Giới hạn số lần nhập PIN sai để tránh dò mã.
 
 ## 7. Cấu trúc dữ liệu
@@ -275,59 +270,65 @@ Lưu một ca làm thực tế:
 
 Giữ lịch sử điều chỉnh giờ công đã có.
 
-### `attendance_period_note`
+### `attendance_period_note`, `attendance_report_note`
 
-Giữ ghi chú theo từng nhân viên từ phiên bản V22 để xuất lại khi có dữ liệu lịch sử.
+Ghi chú theo nhân viên (V22) và ghi chú chung theo kỳ (V23) của bản cũ. V47 chuyển nội dung sang `attendance_month_note`; hai bảng được giữ nguyên nhưng không còn đọc hay ghi.
 
-### `attendance_report_note`
+### `owner_pin_credential` (V47)
 
-Lưu một ghi chú chung cho mỗi kỳ tuần/tháng, độc lập với bộ lọc nhân viên và loại ca. Nội dung tối đa 500 ký tự. Để trống khi lưu sẽ xóa ghi chú chung của kỳ đó.
+Một dòng cho mỗi tài khoản OWNER: `pin_hash` (BCrypt, null = chưa đặt), số lần sai PIN và `blocked_until`, số lần sai mật khẩu và `password_blocked_until` (bộ đếm riêng), `revision` (tăng khi đổi PIN để mọi mở khóa cũ hết hiệu lực), `updated_at`. Dòng được tạo khi cần đếm sai mật khẩu dù chưa có PIN.
+
+### `attendance_month_note` (V47)
+
+Khóa `month` (ngày 01), `note_text`, `version`, `updated_at`, `updated_by`. Migration nối ghi chú cũ cách nhau dòng trống, theo thứ tự: ghi chú tháng (nguyên văn), rồi ghi chú tuần (vào tháng chứa thứ Hai, tiền tố `Tuần dd/mm–dd/mm: `), rồi ghi chú theo nhân viên (vào tháng của kỳ, tiền tố tên nhân viên); trong mỗi nhóm xếp theo ngày.
 
 Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống phân quyền Kiosk riêng trong MVP.
 
+## 7a. PIN chủ tiệm
+
+- Mỗi tài khoản OWNER có một PIN 6 số, quản ở mục **PIN chủ tiệm** trong Hồ sơ nhân viên (trạng thái "Đã đặt"/"Chưa đặt"). API `GET/PUT /api/v1/admin/attendance/owner-pin`.
+- Đặt, đổi hoặc quên PIN đều qua **một** form: mật khẩu tài khoản OWNER hiện tại + PIN mới + nhập lại. Không cần PIN cũ. Sai mật khẩu trả `422 incorrect_password`; 5 lần sai khóa form 5 phút (`429 password_locked`) (bộ đếm riêng với sai PIN). Mật khẩu dài hơn 72 byte UTF-8 trả `400`.
+- Sai PIN chủ (ở Bảng công hay thao tác hồ sơ) dùng chung bộ đếm: 5 lần khóa 5 phút (`429 pin_locked`). Đổi PIN tăng `revision`, xóa khóa và làm mọi mở khóa cũ hết hiệu lực. Đặt/đổi PIN ghi `audit_event` (không ghi PIN).
+- **Mở khóa**: `POST /owner-pin/unlock` lưu cờ mở khóa trong `HttpSession` (gắn `revision`), hạn trượt 5 phút, thao tác trên mutex của session. `POST /owner-pin/lock` xóa cờ (nhận `_csrf` dạng form để dùng `sendBeacon`); `GET /owner-pin/check` cho frontend biết còn mở khóa không.
+- PIN chủ và PIN nhân viên chỉ chặn người dùng chung máy, không thay quyền OWNER ở backend; mọi API vẫn yêu cầu OWNER + CSRF. Không log PIN/mật khẩu, không trả hash.
+
 ## 8. Bảng công và xuất Excel
 
-Đường dẫn: `/admin/cham-cong/bao-cao`
+Đường dẫn: `/admin/cham-cong/bao-cao`, chỉ chủ.
 
-Owner có thể:
+- Khóa bằng PIN chủ. Trước khi mở, vùng bảng hiện ô nhập PIN chủ; chưa có PIN chủ thì hiện "Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên." kèm link. Mở một lần cho mọi tab; tự khóa sau 5 phút không thao tác, khi rời trang hoặc bấm **Khóa** (đóng/tải lại tab gọi `sendBeacon` lúc `pagehide`). Mọi API của trang trả `423 owner_locked` khi chưa mở khóa.
+- Bố cục tab giống Đơn hàng: **Tất cả** + một tab mỗi nhân viên (đang hoạt động, hoặc ngừng/xóa nhưng có ca hay lịch trong tuần đang xem; tên kèm "(đã xóa)"). Tab chọn giữ trong `?tab=<employeeId>`, tuần trong `?week=` (thứ Hai; ngày khác trả `invalid_week`). Mọi tab có ‹ Tuần 01/12–07/12 › và "Tuần này".
+- **Tab Tất cả**: mỗi nhân viên một dòng (Mã, Nhân viên, Ngày đăng ký, Ngày làm, Tổng giờ, Ca cần kiểm tra); bấm dòng mở tab nhân viên. Khu **Xuất Excel** chỉ ở tab này. API `GET /timesheet/week/{monday}`.
+- **Tab nhân viên**: thẻ công tuần (mục 5.6) có nút **Sửa** mỗi ca. API `GET /timesheet/week/{monday}/employees/{id}`.
 
-- Xem theo tuần hoặc tháng.
-- Lọc theo nhân viên.
-- Xem số ngày đăng ký, số ngày có công và số ca cần kiểm tra.
-- Lọc theo ca chưa kết thúc hoặc ngoài lịch đăng ký.
-- Nhập ghi chú chung cho kỳ đang xem. Nội dung có thể ghi ngày cụ thể để chủ tiệm đối chiếu khi chỉnh Excel.
-- Xuất `.xlsx`.
+**Sửa ca** (`PUT /shifts/{id}`, hộp thoại): giờ vào bắt buộc; giờ ra bắt buộc với ca đã kết thúc, ca đang mở để trống thì vẫn mở hoặc nhập để đóng. **Lý do bắt buộc** (tối đa 500 ký tự). Không mở lại ca đã kết thúc, không thêm hay xóa ca. Ràng buộc: ra sau vào, không ở tương lai, không chồng ca khác của nhân viên, tối đa một ca mở. Kiểm `version` của ca. Mã lỗi: `reason_required`, `invalid_shift_time`, `cannot_reopen`, `shift_overlap`, `stale_shift` (409). Ghi một dòng `attendance_audit_log` (giờ cũ/mới, lý do, email người sửa) và, khi sửa ca gần nhất, làm Grant đang hoạt động của nhân viên đó hết hiệu lực. Cờ ngoài lịch giữ nguyên giá trị lúc chấm. Ca của nhân viên đã xóa vẫn sửa được trong tháng lương (chủ ý, để chủ chỉnh công người đã nghỉ).
 
-Web chỉ trả bảng tổng hợp. Tổng giờ và chi tiết ca nằm trong file Excel.
+**Xuất Excel**: khu xuất có `Từ`, `Đến` và ba nút nhanh theo **tháng công** (ngày 11 tháng trước đến hết ngày 10; hằng số `PAY_MONTH_END_DAY=10`). "Tháng này" là tháng công chứa hôm nay; mở trang vào ngày 01–10 chọn sẵn Tháng này, ngày 11–31 chọn Tháng trước.
 
-**Sheet 1 — Tổng hợp**
+```
+Hôm nay 10/12: [Tháng này · 11/11 – 10/12] [Tháng trước · 11/10 – 10/11] [Tháng trước nữa · 11/09 – 10/10]
+Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 10/12] [Tháng trước nữa · 11/10 – 10/11]
+```
 
-Mã nhân viên, tên, số ngày đăng ký, số ngày làm thực tế, tổng giờ hợp lệ, số ca cần kiểm tra. Ghi chú chung nằm cuối sheet. Chỉ hiện cột ghi chú theo nhân viên khi kỳ có dữ liệu cũ.
+- `GET /api/v1/admin/attendance/report.xlsx?from=&to=` cần mở khóa. Từ ≤ đến, tối đa 366 ngày (`400 invalid_range`). Tên file `bang-cong_DD-MM-YYYY_DD-MM-YYYY.xlsx`. Danh sách nhân viên: mọi người đang hoạt động, cộng người ngừng/xóa có lịch hoặc ca trong khoảng.
+- Hai sheet: **Tổng hợp** (mã, tên, số ngày đăng ký, số ngày làm thực tế, tổng giờ hợp lệ, số ca cần kiểm tra) và **Chi tiết** (ngày, nhân viên, giờ bắt đầu/kết thúc, tổng phút, trạng thái, ngoài lịch, "Lý do sửa"). Không còn ghi chú; cột "Lý do sửa" là dữ liệu audit giữ lại.
+- Một ngày nhiều ca vẫn là một ngày làm. Tổng giờ là tổng các ca hợp lệ. API cũ `GET /report` và `PUT /report/note` đã bị gỡ.
 
-**Sheet 2 — Chi tiết**
+## 9. Thông báo nổi và tiêu chí nghiệm thu
 
-Ngày, nhân viên, giờ bắt đầu, giờ kết thúc, tổng số phút, trạng thái, ngoài lịch hay không, ghi chú chỉnh sửa.
+**Thông báo thành công** (toàn admin): service và component dùng chung (`shared/toast`) ở layout admin. Dải nhỏ nền xanh lá đậm, chữ trắng, biểu tượng ✓, giữa phía trên vùng nội dung (không che sidebar), tự ẩn sau 5 giây, có nút ×, `role="status"`; thông báo mới thay thông báo cũ; tôn trọng `prefers-reduced-motion`. Áp cho mọi thông báo thành công của trang admin; lỗi, "Đang tải…" và "Có thay đổi chưa lưu" giữ nguyên vị trí.
 
-Một ngày có nhiều ca vẫn chỉ được tính là một ngày làm thực tế. Tổng giờ là tổng các ca hợp lệ.
+**Tiêu chí nghiệm thu:**
 
-## 9. Tiêu chí nghiệm thu
-
-- Owner tạo được hồ sơ nhân viên và cấp PIN.
-- Bảng đăng ký hiển thị đầy đủ nhân viên và bảy thứ.
-- Có thể lưu lịch cho từng tuần.
-- Sao chép tuần trước giữ đúng nhân viên và thứ làm việc.
-- Lịch đã sao chép có thể chỉnh sửa trước khi lưu.
-- Không tự ghi đè lịch đã tồn tại mà không cảnh báo.
-- Nhân viên sử dụng trực tiếp phiên `/admin` đã đăng nhập OWNER.
-- Không cần tạo tài khoản nhân viên hoặc đăng nhập lại OWNER cho mỗi lượt chấm công.
-- PIN đúng mới có thể ghi nhận công vào hồ sơ đã chọn qua luồng chấm công.
-- Hai nút bắt đầu/kết thúc ca đều yêu cầu xác nhận.
-- Giờ làm được ghi nhận tại server.
-- Hỗ trợ nhiều ca/ngày.
-- Cảnh báo khi chấm công ngoài lịch.
-- Sau khi chấm công, tự thoát hồ sơ nhưng giữ nguyên phiên OWNER.
-- Owner nhập một ghi chú chung theo kỳ. API tổng hợp không trả tổng giờ hoặc chi tiết ca.
-- Xuất Excel tổng hợp và chi tiết chính xác.
+- Owner tạo hồ sơ, cấp PIN; bảng đăng ký đủ nhân viên và bảy thứ; lưu và sao chép lịch tuần đúng, không ghi đè mà không cảnh báo.
+- Nhân viên dùng phiên OWNER có sẵn; không cần tài khoản nhân viên. PIN đúng mới ghi công được vào hồ sơ đã chọn; hai nút bắt đầu/kết thúc đều xác nhận; giờ ghi tại server; hỗ trợ nhiều ca/ngày; cảnh báo ngoài lịch.
+- Mọi ô PIN không hiện hộp "Save password" (Chrome/Arc macOS). Trang Chấm công không tự thoát trước 5 phút không thao tác; hết hạn về ô PIN và server từ chối mã hết hạn. Thẻ công tuần đúng ca/giờ/tổng, không lộ lý do sửa.
+- Danh sách hồ sơ hiện đúng trạng thái ca; sửa/xóa hồ sơ thiếu hoặc sai PIN chủ bị từ chối; đặt lại PIN cần PIN cũ hoặc PIN chủ; 5 lần sai khóa 5 phút.
+- Bảng công không trả dữ liệu khi chưa mở khóa (kể cả gọi API trực tiếp); mở một lần cho mọi tab; khóa lại sau 5 phút/rời trang/bấm Khóa; đổi PIN chủ làm mất mở khóa cũ.
+- Sửa ca ghi audit; từ chối chồng ca, tương lai, thiếu lý do, version cũ.
+- Nút tháng công đúng ở ngày 01, 10, 11, 31 và qua năm; Excel đúng khoảng, không có ghi chú.
+- Ghi chú tháng hiện đúng tháng (tuần vắt tháng hai ô); dữ liệu cũ được chuyển đủ.
+- Thông báo thành công hiện dạng nổi trên mọi trang admin; phiên admin hết sau 60 phút không thao tác.
 
 ## 10. Không triển khai trong MVP
 
@@ -361,13 +362,10 @@ Một ngày có nhiều ca vẫn chỉ được tính là một ngày làm thự
 
 ## 12. Triển khai và kiểm tra
 
-- Flyway V21 tạo dữ liệu chấm công tách khỏi catalogue. V22 lưu ghi chú theo nhân viên của bản cũ. V23 thêm ghi chú chung. API dưới `/api/v1/admin/attendance` yêu cầu OWNER. Thao tác ghi dùng CSRF hiện hành.
-- PIN 6 chữ số hash BCrypt. Sau 5 lần sai, khóa thử PIN của hồ sơ đó trong 5 phút. Quyền xác nhận ca gắn với phiên OWNER và hồ sơ, có hiệu lực 30 giây. Đặt lại PIN hoặc ngừng hoạt động làm quyền cũ hết hiệu lực.
-- Chỉ một ca mở mỗi nhân viên. Lịch và hồ sơ dùng phiên bản để từ chối dữ liệu cũ. Ghi chú theo kỳ không thay đổi mốc chấm công.
-- Bảng công và Excel dùng chung phép tính. Số phút của mỗi ca hoàn tất lấy phần nguyên của thời lượng thực tế. Ca mở có số phút trống. Cờ Cần kiểm tra áp dụng khi ca vẫn mở từ 20:30 ngày bắt đầu và hết khi ca được đóng.
-- Sheet Chi tiết dùng ngày dd/mm/yyyy, giờ HH:mm:ss và thời lượng HH:mm dưới dạng số Excel. Thời lượng trên 24 giờ giữ nguyên tổng giờ.
-- Khi nghiệm thu local, dùng PostgreSQL kiểm thử riêng. Chạy `mvn -Dtest=AttendanceIntegrationTest test` từ `code/backend` với cấu hình DB test và `npm test` từ `code/frontend`. Rollout V21–V23 cần kiểm tra riêng trên môi trường đích.
+- Flyway V21 tạo dữ liệu chấm công tách khỏi catalogue; V22/V23 ghi chú cũ; V45 xóa mềm hồ sơ; **V47** (`V47__attendance_owner_pin_month_notes.sql`) thêm `owner_pin_credential` và `attendance_month_note`, chuyển ghi chú cũ. API dưới `/api/v1/admin/attendance` yêu cầu OWNER; thao tác ghi dùng CSRF hiện hành.
+- PIN 6 chữ số hash BCrypt. Sau 5 lần sai, khóa thử PIN đó 5 phút. Grant 5 phút trượt (mục 5), mở khóa PIN chủ 5 phút trượt (mục 7a). Phiên admin hết sau 60 phút không thao tác (`server.servlet.session.timeout=60m`).
+- Chỉ một ca mở mỗi nhân viên. Lịch, hồ sơ, ca và ghi chú tháng dùng phiên bản để từ chối dữ liệu cũ. Ghi chú tháng không đổi mốc chấm công.
+- Bảng công và Excel dùng chung phép tính. Số phút ca hoàn tất lấy phần nguyên của thời lượng thực tế; ca mở có số phút trống. Sheet Chi tiết dùng ngày dd/mm/yyyy, giờ HH:mm:ss và thời lượng HH:mm dưới dạng số Excel; thời lượng trên 24 giờ giữ nguyên tổng giờ.
+- Kiểm local: `bash code/backend/run-local.sh -B -ntp verify` (root) và `npm test`, `npm run build` ở `code/frontend`. Rollout V47 và thứ tự deploy ở [ROLLOUT_CHECKS](../runbooks/ROLLOUT_CHECKS.md#attendance-02-v47-0712).
 
-Bằng chứng S063-C03–C08 và S064-C01 trong [DEV_LOG](../DEV_LOG.md) ghi các lượt kiểm local.
-Sau khi đổi lịch tháng và nút chấm công, S064-C01 chỉ xem preview tĩnh.
-Còn kiểm trên máy tại tiệm với phiên OWNER, PIN và backend của môi trường đích.
+Bằng chứng kiểm: checkpoint `ATTENDANCE-02-C02` trong [DEV_LOG](../DEV_LOG.md). Còn kiểm trên máy tại tiệm với phiên OWNER, PIN và backend của môi trường đích.

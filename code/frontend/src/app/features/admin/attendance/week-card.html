@@ -1,0 +1,56 @@
+@let view = card();
+<div class="week-card">
+  <div class="week-card-head">
+    <strong>{{ view.name }} · {{ view.code }}</strong>
+    <span>Tuần: {{ view.week.days }} ngày · {{ hours(view.week.minutes) }} giờ@if (view.week.reviewCount > 0) { · {{ view.week.reviewCount }} ca cần kiểm tra}</span>
+  </div>
+  @for (month of view.months; track month.month) {
+    <p class="muted week-card-month">{{ monthLabel(month.month) }}: {{ month.days }} ngày · {{ hours(month.minutes) }} giờ</p>
+  }
+  <div class="table-wrap">
+    <table class="week-table">
+      <thead>
+        <tr>
+          <th scope="col">Thứ</th><th scope="col">Đăng ký</th><th scope="col">Vào</th><th scope="col">Ra</th>
+          <th scope="col">Số giờ</th><th scope="col">Trạng thái</th>
+          @if (editable()) { <th scope="col"><span class="sr-only">Sửa ca</span></th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (day of view.days; track day.date; let index = $index) {
+          @for (shift of day.shifts; track shift.id; let first = $first) {
+            <tr [class.today]="day.date === view.today">
+              @if (first) {
+                <th scope="row" class="nowrap" [attr.rowspan]="day.shifts.length">{{ dayLabel(day.date, index) }}</th>
+                <td [attr.rowspan]="day.shifts.length">{{ day.registered ? '✓' : '—' }}</td>
+              }
+              <td>{{ clock(shift.startedAt) }}</td>
+              <td>{{ shift.endedAt ? clock(shift.endedAt) : '—' }}</td>
+              <td>{{ shift.minutes === null ? '—' : hours(shift.minutes) }}</td>
+              <td>
+                <span [class.warning]="shift.status === 'NEEDS_REVIEW'">{{ statusLabel[shift.status] }}</span>
+                @if (shift.outOfSchedule) { <span class="tag">Ngoài lịch</span> }
+                @if (shift.edited) {
+                  @if (shift.lastEdit; as last) {
+                    <span class="edited" tabindex="0" [attr.title]="editNote(last)"><span aria-hidden="true">✎</span><span class="sr-only">{{ editNote(last) }}</span></span>
+                  } @else {
+                    <span class="edited"><span aria-hidden="true">✎</span><span class="sr-only">Đã sửa</span></span>
+                  }
+                }
+              </td>
+              @if (editable()) {
+                <td><button type="button" class="link-button" (click)="edit.emit(shift)">Sửa</button></td>
+              }
+            </tr>
+          } @empty {
+            <tr [class.dim]="!day.registered" [class.today]="day.date === view.today">
+              <th scope="row" class="nowrap">{{ dayLabel(day.date, index) }}</th>
+              <td>{{ day.registered ? '✓' : '—' }}</td>
+              <td [attr.colspan]="editable() ? 5 : 4">{{ day.registered ? '(không có ca)' : '' }}</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

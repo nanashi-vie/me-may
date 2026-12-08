@@ -57,6 +57,8 @@ public final class PgTestData {
     IF to_regclass('home_featured_config') IS NOT NULL THEN
      UPDATE home_featured_config SET version = 0;
     END IF;
+    IF to_regclass('owner_pin_credential') IS NOT NULL THEN DELETE FROM owner_pin_credential; END IF;
+    IF to_regclass('attendance_month_note') IS NOT NULL THEN DELETE FROM attendance_month_note; END IF;
     DELETE FROM admin_user;
    END $$;
    """);

@@ -1,22 +1,34 @@
 import { Component, computed, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AttendanceApi, Employee, PunchAction, Verified } from './attendance-api';
-import { addDays, closingTime, displayDay, displayTime, errorCode, errorMessage, monthGrid, statusLabel, weekdayShort } from './attendance-display';
+import { Toast } from '../../../shared/toast/toast';
+import { AttendanceApi, Employee, PunchAction, Verified, WeekCard } from './attendance-api';
+import { addDays, clockSeconds, closingTime, displayTime, errorCode, errorMessage, statusLabel } from './attendance-display';
+import { IdleTimer } from './idle-timer';
+import { WeekCardView } from './week-card';
+
+const IDLE_MS = 300_000;
+/** Activity refreshes the server grant at most this often. */
+const REFRESH_MS = 60_000;
 
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, WeekCardView],
   templateUrl: './punch.html',
   styleUrl: './attendance.scss',
+  host: { '(window:pagehide)': 'leavePage()' },
 })
 export class Punch implements OnInit, OnDestroy {
   private readonly api = inject(AttendanceApi);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toast);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
   private readonly employeeId = Number(inject(ActivatedRoute).snapshot.paramMap.get('employeeId'));
   readonly employee = signal<Employee | null>(null);
   readonly verified = signal<Verified | null>(null);
+  readonly card = signal<WeekCard | null>(null);
+  readonly weekMonday = computed(() => this.card()?.monday ?? this.verified()?.monday ?? '');
   readonly error = signal('');
+  readonly notice = signal('');
   readonly busy = signal(false);
   readonly pending = signal<PunchAction | null>(null);
   readonly confirmationTime = signal('');
@@ -26,21 +38,23 @@ export class Punch implements OnInit, OnDestroy {
     return status === 'WORKING' || status === 'NEEDS_REVIEW';
   });
   readonly statusLabel = statusLabel;
-  readonly weekdayShort = weekdayShort;
-  readonly month = computed(() => {
-    const view = this.verified();
-    return view ? monthGrid(view.today, view.monday, view.days) : [];
-  });
-  readonly monthTitle = computed(() => {
-    const [year, month] = (this.verified()?.today ?? '').split('-');
-    return `Tháng ${Number(month)}/${year}`;
-  });
-  readonly date = addDays;
-  readonly day = displayDay;
   readonly time = displayTime;
   pin = '';
-  private expires: ReturnType<typeof setTimeout> | undefined;
+  private readonly idle = new IdleTimer(IDLE_MS, () => {
+    this.endGrant();
+    this.notice.set('Đã thoát hồ sơ chấm công sau 5 phút không thao tác.');
+  }, () => this.slide());
+  /** When the server grant was last slid by a call with the token. */
+  private refreshedAt = 0;
+  /** Only the latest week request may update the page. */
+  private weekRequest = 0;
+  /** Monday of the latest week request, so quick ‹ › presses add up before it loads. */
+  private requestedMonday = '';
+  /** Token of the grant the server still holds for this page; null once it is ended or expired. */
+  private grant: string | null = null;
   private cutoff: ReturnType<typeof setTimeout> | undefined;
+  /** The one refresh waiting for the throttle window to end. */
+  private trailing: ReturnType<typeof setTimeout> | undefined;
   private destroyed = false;
   private referenceTime = 0;
 
@@ -48,8 +62,14 @@ export class Punch implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
-    clearTimeout(this.expires);
-    clearTimeout(this.cutoff);
+    this.leavePage();
+  }
+
+  /** The page is going away: end the grant by beacon and forget the profile. */
+  leavePage() {
+    if (this.grant) this.api.exitPunchBeacon();
+    this.grant = null;
+    this.clear();
   }
 
   async load() {
@@ -67,29 +87,73 @@ export class Punch implements OnInit, OnDestroy {
     if (this.busy() || !this.employee() || !/^[0-9]{6}$/.test(this.pin)) return;
     this.busy.set(true);
     this.error.set('');
+    this.notice.set('');
     try {
       const view = await this.api.verify(this.employeeId, this.pin);
       if (this.destroyed) return;
+      this.grant = view.token;
+      this.refreshedAt = Date.now();
       this.referenceTime = performance.now();
       this.verified.set(view);
       this.needsOutsideConfirmation.set(view.outsideSchedule);
       if (view.status === 'WORKING' && view.startedAt) {
-        const closing = closingTime(view.startedAt);
-        if (closing < Date.parse(view.expiresAt)) {
-          this.cutoff = setTimeout(() => {
-            this.verified.update((current) => current?.token === view.token
-              ? { ...current, status: 'NEEDS_REVIEW' } : current);
-          }, Math.max(0, closing - Date.parse(view.serverTime)));
-        }
+        this.cutoff = setTimeout(() => {
+          this.verified.update((current) => current?.token === view.token
+            ? { ...current, status: 'NEEDS_REVIEW' } : current);
+        }, Math.max(0, closingTime(view.startedAt) - Date.parse(view.serverTime)));
       }
-      this.expires = setTimeout(() => {
-        this.exit('Đã thoát hồ sơ chấm công sau 30 giây.');
-      }, Date.parse(view.expiresAt) - Date.parse(view.serverTime));
+      this.idle.start();
+      void this.showWeek(view.monday);
     } catch (error) { this.error.set(errorMessage(error)); }
     finally {
       this.pin = '';
       this.busy.set(false);
     }
+  }
+
+  /**
+   * Shows the week starting `monday` once it loads; every call slides the server grant and the idle timer.
+   * Responses of superseded requests are ignored.
+   */
+  async showWeek(monday: string, silent = false) {
+    const token = this.verified()?.token;
+    if (!token) return;
+    const request = ++this.weekRequest;
+    this.requestedMonday = monday;
+    if (!silent) this.idle.touch();
+    this.refreshedAt = Date.now();
+    try {
+      const card = await this.api.timesheet(token, monday);
+      if (request === this.weekRequest && this.verified()?.token === token) this.card.set(card);
+    } catch (error) {
+      if (this.destroyed || request !== this.weekRequest || this.verified()?.token !== token) return;
+      this.requestedMonday = this.weekMonday();
+      const expired = errorCode(error) === 'punch_expired';
+      if (expired) this.expire();
+      if (!silent || expired) this.error.set(errorMessage(error));
+    }
+  }
+
+  /**
+   * Activity keeps the server grant as long as the idle timer: refresh now, or once when the
+   * one-minute throttle ends, so the server window never ends before the client's.
+   */
+  private slide() {
+    const wait = REFRESH_MS - (Date.now() - this.refreshedAt);
+    if (wait <= 0) void this.showWeek(this.requestedMonday || this.weekMonday(), true);
+    else this.trailing ??= setTimeout(() => {
+      this.trailing = undefined;
+      void this.showWeek(this.requestedMonday || this.weekMonday(), true);
+    }, wait);
+  }
+
+  moveWeek(weeks: number) {
+    void this.showWeek(addDays(this.requestedMonday || this.weekMonday(), weeks * 7));
+  }
+
+  thisWeek() {
+    const view = this.verified();
+    if (view) void this.showWeek(view.monday);
   }
 
   open(action: PunchAction) {
@@ -107,19 +171,37 @@ export class Punch implements OnInit, OnDestroy {
     if (dialog.open) dialog.close();
   }
 
+  /** Back to the PIN field; the server grant is left as is. */
   clear() {
-    clearTimeout(this.expires);
+    this.idle.stop();
     clearTimeout(this.cutoff);
-    this.cancel();
+    clearTimeout(this.trailing);
+    this.trailing = undefined;
+    if (!this.destroyed) this.cancel();
     this.verified.set(null);
+    this.card.set(null);
+    this.requestedMonday = '';
     this.pin = '';
     this.error.set('');
     this.needsOutsideConfirmation.set(false);
   }
 
-  exit(notice?: string) {
+  /** The server already dropped the grant. */
+  private expire() {
+    this.grant = null;
     this.clear();
-    void this.router.navigate(['/admin/nhan-vien'], { state: { attendanceNotice: notice } });
+  }
+
+  /** Ends the server grant (errors ignored) and returns to the PIN field. */
+  private endGrant() {
+    if (this.grant) this.api.exitPunch().catch(() => undefined);
+    this.grant = null;
+    this.clear();
+  }
+
+  exit() {
+    this.endGrant();
+    void this.router.navigate(['/admin/nhan-vien']);
   }
 
   async confirm() {
@@ -133,11 +215,13 @@ export class Punch implements OnInit, OnDestroy {
     try {
       const result = await this.api.punch(view.token, action, acknowledged);
       if (this.destroyed) return;
-      this.exit(`Đã ghi nhận ${action === 'START' ? 'bắt đầu' : 'kết thúc'} ca lúc ${displayTime(result.recordedAt)}.`);
+      this.toast.show(`Đã ghi nhận ${action === 'START' ? 'bắt đầu' : 'kết thúc'} ca lúc ${clockSeconds(result.recordedAt)}.`);
+      this.exit();
     } catch (error) {
       if (this.destroyed) return;
       const code = errorCode(error);
-      if (code === 'punch_expired' || code === 'shift_changed' || code === 'inactive_employee') this.clear();
+      if (code === 'punch_expired') this.expire();
+      if (code === 'shift_changed' || code === 'inactive_employee') this.endGrant();
       if (code === 'outside_schedule') this.needsOutsideConfirmation.set(true);
       this.error.set(errorMessage(error));
     } finally { this.busy.set(false); }

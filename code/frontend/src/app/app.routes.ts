@@ -45,13 +45,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/attendance/report').then((m) => m.AttendanceReport),
       },
       {
-        path: 'nhan-vien/:employeeId/lich',
-        title: 'Lịch làm việc cá nhân | Mẹ Mây',
-        canActivate: [requireOwner],
-        canDeactivate: [pendingBookChanges],
-        loadComponent: () => import('./features/admin/attendance/schedule').then((m) => m.Schedule),
-      },
-      {
         path: 'nhan-vien/:employeeId/cham-cong',
         title: 'Chấm công | Mẹ Mây',
         canActivate: [requireOwner],

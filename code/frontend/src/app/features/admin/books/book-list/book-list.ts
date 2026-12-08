@@ -12,6 +12,7 @@ import { BookApi } from '../book-api';
 import { BookImportApi } from '../book-import-api';
 import { Availability, Binding, BookFilter, BookPage, BookSummary, CategoryCode, Publication } from '../book.models';
 import { CATEGORY_LABELS, MEDIA_LABELS, PUBLICATION_LABELS } from '../book-copy';
+import { Toast } from '../../../../shared/toast/toast';
 type FilterGroup = 'publication' | 'availability' | 'category' | 'storageBoxNumber' | 'missingOnly';
 function createFilters() { return new FormGroup({
     q: new FormControl('', { nonNullable: true }),
@@ -53,7 +54,7 @@ export class BookList {
     { code: 'HARDCOVER', label: 'Hardcover' },
   ];
   readonly bindingCategory = signal<CategoryCode | null>(null);
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   private focusId?: string;
   private returnScroll = 0;
   readonly storageBoxes = signal<number[]>([]);
@@ -200,7 +201,7 @@ export class BookList {
     this.focusId = undefined;
     this.filter.focusId = undefined;
     const found = result.items.some(book => book.id === id);
-    this.notice.set(found ? 'Đã lưu thay đổi.' : 'Đã lưu thay đổi. Cuốn vừa lưu đã rời kết quả lọc.');
+    this.toast.show(found ? 'Đã lưu thay đổi.' : 'Đã lưu thay đổi. Cuốn vừa lưu đã rời kết quả lọc.');
     if (result.page !== this.filter.page) {
       void this.router.navigate([], {relativeTo: this.route, queryParams: {page: result.page},
         queryParamsHandling: 'merge', replaceUrl: true}).then(() => this.scrollToSaved(id, found));
@@ -367,7 +368,6 @@ export class BookList {
     if (this.mutationBusy() || !books.length) return;
     this.mutationBusy.set(true);
     this.error.set('');
-    this.notice.set('');
     this.api.markSoldOut(books.map(({id,version})=>({id,version}))).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: updates=>{
         const changed=new Map(updates.map(update=>[update.id,update]));
@@ -389,7 +389,7 @@ export class BookList {
         });
         this.mutationBusy.set(false);
         this.selected.set(new Set());
-        this.notice.set('Đã đánh dấu hết hàng '+(books.length===1 ? books[0].bookCode : books.length+' cuốn')+'.');
+        this.toast.show('Đã đánh dấu hết hàng '+(books.length===1 ? books[0].bookCode : books.length+' cuốn')+'.');
         dialog.close();
         if (books.length===1) this.document.querySelector<HTMLElement>(`#admin-book-${books[0].id} a`)?.focus({preventScroll:true});
       },

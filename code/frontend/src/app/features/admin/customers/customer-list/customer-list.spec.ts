@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { CustomerList } from './customer-list';
 import { CustomerApi } from '../customer-api';
 import { AuthService, CurrentAdmin } from '../../../../core/auth/auth.service';
+import { Toast } from '../../../../shared/toast/toast';
 const row = {
   id: '1',
   customerCode: 'KH-000001',
@@ -88,7 +89,7 @@ describe('CustomerList', () => {
     const calls = api.list.mock.calls.length;
     c.onTrashed('KH-000001');
     expect(api.list).toHaveBeenCalledTimes(calls + 1);
-    expect(c.toast()).toContain('KH-000001');
+    expect(TestBed.inject(Toast).message()).toContain('KH-000001');
   });
   it('hides the actions column from STAFF', async () => {
     const { f, api } = setup('STAFF');
@@ -118,7 +119,7 @@ describe('CustomerList', () => {
       createdBy: '1',
       updatedAt: row.createdAt,
     });
-    expect(c.toast()).toContain('cập nhật');
+    expect(TestBed.inject(Toast).message()).toContain('cập nhật');
   });
   it('ignores outdated results and clears profile data on session changes', async () => {
     const { f, c, api, query, user, epoch } = setup();

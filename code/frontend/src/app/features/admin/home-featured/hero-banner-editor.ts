@@ -14,6 +14,7 @@ import { Subscription, timer, exhaustMap, filter, take, timeout } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import { AuthService } from '../../../core/auth/auth.service';
+import { Toast } from '../../../shared/toast/toast';
 
 interface BannerConfig {
   version: number;
@@ -52,7 +53,7 @@ export class HeroBannerEditor implements OnInit {
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  private readonly toast = inject(Toast);
   readonly pending = computed(() => this.rows().some((r) => r.pending));
   readonly canSave = computed(
     () =>
@@ -132,7 +133,6 @@ export class HeroBannerEditor implements OnInit {
   }
   changed() {
     this.dirty.set(true);
-    this.notice.set('');
   }
   select(file: File | undefined, row?: BannerDraft) {
     if (
@@ -285,7 +285,6 @@ export class HeroBannerEditor implements OnInit {
     if (!this.canSave() || this.auth.user()?.role !== 'OWNER') return;
     this.saving.set(true);
     this.error.set('');
-    this.notice.set('');
     const epoch = this.auth.epoch();
     this.http
       .mutate<BannerConfig>('PUT', '/hero-banners', {
@@ -298,7 +297,7 @@ export class HeroBannerEditor implements OnInit {
           if (epoch === this.auth.epoch()) {
             this.accept(c);
             this.saving.set(false);
-            this.notice.set('Đã lưu banner trang chủ.');
+            this.toast.show('Đã lưu banner trang chủ.');
           }
         },
         error: (e) => {

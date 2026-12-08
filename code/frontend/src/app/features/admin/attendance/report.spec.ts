@@ -1,40 +1,238 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { expect, it, vi } from 'vitest';
-import { AttendanceApi, Report } from './attendance-api';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, expect, it, vi } from 'vitest';
+import { Toast } from '../../../shared/toast/toast';
+import { OwnerPinStatus, WeekCard, WeekSummary } from './attendance-api';
+import { AttendanceApi } from './attendance-api';
+import { monday, today } from './attendance-display';
 import { AttendanceReport } from './report';
 
-it('renders a single summary table and offers Excel for details', async () => {
-  const report: Report = {
-    serverTime: '2026-11-09T21:00:00+07:00',
-    from: '2026-11-09',
-    to: '2026-11-15',
-    periodNote: '09/11 quên bấm kết thúc',
-    summary: [{ employeeId: 1, code: 'EMP-001', name: 'Nguyễn An', registeredDays: 5, workedDays: 2, reviewCount: 1 }],
+const MONDAY = '2026-12-14';
+const URL_ALL = `/admin/cham-cong/bao-cao?week=${MONDAY}&tab=all`;
+
+function summary(week: string): WeekSummary {
+  return {
+    monday: week, today: '2026-12-15',
+    rows: [
+      { employeeId: 1, code: 'EMP-001', name: 'Nguyễn An', registeredDays: 5, workedDays: 4, minutes: 1880, reviewCount: 1 },
+      { employeeId: 2, code: 'EMP-002', name: 'Trần Bình (đã xóa)', registeredDays: 0, workedDays: 1, minutes: 180, reviewCount: 0 },
+    ],
   };
-  const saveNote = vi.fn(async () => undefined);
+}
+
+function card(week: string, employeeId: number): WeekCard {
+  return {
+    employeeId, code: 'EMP-001', name: 'Nguyễn An', monday: week, today: '2026-12-15',
+    days: Array.from({ length: 7 }, (_, i) => ({
+      date: `2026-12-${14 + i}`, registered: i === 0,
+      shifts: i === 0 ? [{
+        id: 9, startedAt: '2026-12-14T01:30:00Z', endedAt: '2026-12-14T10:00:00Z', minutes: 510, status: 'COMPLETED' as const,
+        outOfSchedule: false, edited: false, lastEdit: null, version: 2,
+      }] : [],
+    })),
+    week: { days: 1, minutes: 510, reviewCount: 0 }, months: [{ month: '2026-12', days: 1, minutes: 510 }],
+  };
+}
+
+const locked = () => new HttpErrorResponse({ status: 423, error: { error: 'owner_locked' } });
+
+afterEach(() => vi.useRealTimers());
+
+async function setup(status: OwnerPinStatus = { set: true, unlocked: false }, url = URL_ALL) {
+  const api = {
+    ownerPin: vi.fn(async () => status),
+    unlockOwner: vi.fn(async () => undefined),
+    lockOwner: vi.fn(async () => undefined),
+    lockOwnerBeacon: vi.fn(),
+    ownerCheck: vi.fn(async () => undefined),
+    prepareBeacon: vi.fn(),
+    weekSummary: vi.fn(async (week: string) => summary(week)),
+    ownerCard: vi.fn(async (week: string, id: number) => card(week, id)),
+    editShift: vi.fn(),
+    excel: vi.fn(async () => new Blob(['x'])),
+  };
   TestBed.configureTestingModule({
-    providers: [{ provide: AttendanceApi, useValue: { employees: async () => [], report: async () => report, saveNote } }],
+    providers: [
+      provideRouter([
+        { path: 'admin/cham-cong/bao-cao', component: AttendanceReport },
+        { path: 'admin/nhan-vien', children: [] },
+      ]),
+      { provide: AttendanceApi, useValue: api },
+    ],
   });
-  const fixture = TestBed.createComponent(AttendanceReport);
-  const component = fixture.componentInstance;
-  fixture.detectChanges();
-  await vi.waitFor(() => expect(component.busy()).toBe(false));
-  fixture.detectChanges();
+  const harness = await RouterTestingHarness.create();
+  const component = await harness.navigateByUrl(url, AttendanceReport);
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      // Under fake timers, let the change-detection scheduler (timeout or animation frame) run.
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(20);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+  };
+  await settle();
+  const root = () => harness.routeNativeElement as HTMLElement;
+  const unlock = async () => {
+    component.pin = '123456';
+    await component.unlock();
+    await settle();
+  };
+  const router = TestBed.inject(Router);
+  return { api, harness, component, settle, root, unlock, router };
+}
 
-  const root: HTMLElement = fixture.nativeElement;
-  expect(root.querySelectorAll('table')).toHaveLength(1);
-  const columns = [...root.querySelectorAll('thead th')].map((cell) => cell.textContent);
-  expect(columns).not.toContain('Tổng giờ');
-  expect(columns).toContain('Ca cần kiểm tra');
-  expect(root.querySelector('tbody')?.textContent).toContain('Nguyễn An');
-  expect(root.textContent).toContain('Xuất bảng đang xem (.xlsx)');
+it('points to the owner PIN setup when no owner PIN exists', async () => {
+  const { root } = await setup({ set: false, unlocked: false });
+  expect(root().textContent).toContain('Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên.');
+  expect(root().querySelector('a')?.getAttribute('href')).toBe('/admin/nhan-vien');
+  expect(root().querySelector('input')).toBeNull();
+});
 
-  component.query.period = 'MONTH';
-  await fixture.whenStable();
-  const editors = root.querySelectorAll<HTMLTextAreaElement>('textarea');
-  expect(editors).toHaveLength(1);
-  expect(editors[0].value).toBe('09/11 quên bấm kết thúc');
-  component.noteText = '09/11 đối chiếu sổ tiệm';
-  await component.saveNote();
-  expect(saveNote).toHaveBeenCalledWith(expect.objectContaining({ period: 'WEEK' }), '09/11 đối chiếu sổ tiệm');
+it('shows only the owner PIN form while locked, then the Tất cả tab after unlocking', async () => {
+  const { api, root, unlock } = await setup();
+  const pin = root().querySelector<HTMLInputElement>('input.pin-input')!;
+  expect(pin.type).toBe('text');
+  expect(pin.getAttribute('inputmode')).toBe('numeric');
+  expect(pin.getAttribute('autocomplete')).toBe('off');
+  expect(pin.getAttribute('maxlength')).toBe('6');
+  expect(root().querySelectorAll('input')).toHaveLength(1);
+  expect(root().querySelector('table, nav')).toBeNull();
+  expect(api.weekSummary).not.toHaveBeenCalled();
+
+  await unlock();
+  expect(api.unlockOwner).toHaveBeenCalledWith('123456');
+  expect(api.prepareBeacon).toHaveBeenCalled();
+  expect(api.weekSummary).toHaveBeenCalledWith(MONDAY);
+  expect(root().querySelector('input.pin-input')).toBeNull();
+  const tabs = [...root().querySelectorAll('nav a')].map((tab) => tab.textContent?.trim());
+  expect(tabs).toEqual(['Tất cả', 'Nguyễn An', 'Trần Bình (đã xóa)']);
+  const columns = [...root().querySelectorAll('thead th')].map((cell) => cell.textContent);
+  expect(columns).toEqual(['Mã', 'Nhân viên', 'Ngày đăng ký', 'Ngày làm', 'Tổng giờ', 'Ca cần kiểm tra']);
+  expect(root().querySelector('tbody tr')?.textContent).toContain('31:20');
+  expect(root().textContent).toContain('Tuần 14/12–20/12');
+});
+
+it('opens an employee tab from a row with an editable week card, and saves edits with a toast', async () => {
+  const { api, root, unlock, settle, router, component } = await setup();
+  await unlock();
+  root().querySelector<HTMLElement>('tbody tr td')!.click();
+  await settle();
+  expect(router.url).toBe(`/admin/cham-cong/bao-cao?week=${MONDAY}&tab=1`);
+  expect(api.ownerCard).toHaveBeenCalledWith(MONDAY, 1);
+  expect(root().querySelector('app-week-card')).not.toBeNull();
+  expect([...root().querySelectorAll('app-week-card button')].map((button) => button.textContent)).toContain('Sửa');
+  expect(root().textContent).not.toContain('Xuất Excel');
+
+  const show = vi.spyOn(TestBed.inject(Toast), 'show');
+  component.edited();
+  await settle();
+  expect(show).toHaveBeenCalledWith('Đã sửa ca.');
+  expect(api.ownerCard).toHaveBeenCalledTimes(2);
+});
+
+it('moves between weeks and falls back to this week for a bad week', async () => {
+  const { api, root, unlock, settle, router } = await setup({ set: true, unlocked: true }, '/admin/cham-cong/bao-cao?week=2026-12-16&tab=all');
+  expect(api.unlockOwner).not.toHaveBeenCalled();
+  expect(api.weekSummary).toHaveBeenCalledWith(monday(today()));
+  await unlock();
+  await router.navigateByUrl(URL_ALL);
+  await settle();
+  root().querySelector<HTMLButtonElement>('button[aria-label="Tuần sau"]')!.click();
+  await settle();
+  expect(router.url).toBe('/admin/cham-cong/bao-cao?week=2026-12-21&tab=all');
+  expect(api.weekSummary).toHaveBeenLastCalledWith('2026-12-21');
+});
+
+it('locks with the Khóa button and on any 423', async () => {
+  const { api, root, unlock, settle } = await setup();
+  await unlock();
+  [...root().querySelectorAll('button')].find((button) => button.textContent === 'Khóa')!.click();
+  await settle();
+  expect(api.lockOwner).toHaveBeenCalled();
+  expect(root().querySelector('input.pin-input')).not.toBeNull();
+  expect(root().querySelector('table')).toBeNull();
+
+  api.weekSummary.mockRejectedValueOnce(locked());
+  await unlock();
+  expect(root().querySelector('input.pin-input')).not.toBeNull();
+  expect(root().textContent).toContain('Cần nhập PIN chủ tiệm để tiếp tục.');
+});
+
+it('locks after 5 idle minutes and slides the unlock on activity at most once a minute', async () => {
+  vi.useFakeTimers();
+  const { api, root, unlock, settle } = await setup();
+  await unlock();
+  document.dispatchEvent(new Event('keydown'));
+  expect(api.ownerCheck).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(61_000);
+  document.dispatchEvent(new Event('keydown'));
+  document.dispatchEvent(new Event('pointerdown'));
+  expect(api.ownerCheck).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(300_000);
+  await settle();
+  expect(api.lockOwner).not.toHaveBeenCalled();
+  expect(root().querySelector('input.pin-input')).not.toBeNull();
+  expect(root().textContent).toContain('Đã khóa Bảng công sau 5 phút không thao tác.');
+});
+
+it('slides the unlock once when the throttle ends, so the server never lapses before the client', async () => {
+  vi.useFakeTimers();
+  const { api, unlock } = await setup();
+  await unlock();
+  await vi.advanceTimersByTimeAsync(59_000);
+  document.dispatchEvent(new Event('keydown'));
+  document.dispatchEvent(new Event('pointerdown'));
+  expect(api.ownerCheck).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(api.ownerCheck).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(api.ownerCheck).toHaveBeenCalledTimes(1);
+});
+
+it('returns to the PIN form when the activity check finds the unlock gone', async () => {
+  vi.useFakeTimers();
+  const { api, root, unlock, settle } = await setup();
+  await unlock();
+  api.ownerCheck.mockRejectedValueOnce(locked());
+  await vi.advanceTimersByTimeAsync(61_000);
+  document.dispatchEvent(new Event('pointerdown'));
+  await settle();
+  expect(root().querySelector('input.pin-input')).not.toBeNull();
+});
+
+it('locks by beacon on pagehide and by API when leaving the route', async () => {
+  const first = await setup();
+  await first.unlock();
+  window.dispatchEvent(new Event('pagehide'));
+  await first.settle();
+  expect(first.api.lockOwnerBeacon).toHaveBeenCalledTimes(1);
+  expect(first.root().querySelector('input.pin-input')).not.toBeNull();
+
+  await first.unlock();
+  await first.router.navigateByUrl('/admin/nhan-vien');
+  expect(first.api.lockOwner).toHaveBeenCalledTimes(1);
+});
+
+it('exports Excel by pay month from the Tất cả tab only', async () => {
+  const { api, root, unlock, settle, component } = await setup();
+  await unlock();
+  const presets = [...root().querySelectorAll('[aria-label="Tháng công"] button')].map((button) => button.textContent);
+  expect(presets).toEqual(['Tháng này · 11/12 – 10/01', 'Tháng trước · 11/11 – 10/12', 'Tháng trước nữa · 11/10 – 10/11']);
+  expect(component.from).toBe('2026-11-11');
+  expect(component.to).toBe('2026-12-10');
+  expect(root().querySelectorAll('input[type="date"]')).toHaveLength(2);
+
+  const create = vi.fn(() => 'blob:report');
+  const revoke = vi.fn();
+  Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  root().querySelector<HTMLButtonElement>('[aria-label="Tháng công"] button')!.click();
+  await settle();
+  [...root().querySelectorAll('button')].find((button) => button.textContent === 'Xuất Excel')!.click();
+  await settle();
+  expect(api.excel).toHaveBeenCalledWith('2026-12-11', '2027-01-10');
+  expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('bang-cong_11-12-2026_10-01-2027.xlsx');
+  click.mockRestore();
 });

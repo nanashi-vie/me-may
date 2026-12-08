@@ -9,6 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ORDER_TABS, tabOf } from './order-groups';
 import { vi } from 'vitest';
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { Toast } from '../../../../shared/toast/toast';
 const stats = {
   keeping: 12,
   soon: 3,
@@ -206,7 +207,7 @@ describe('OrderList', () => {
     expect(api.list).toHaveBeenCalledTimes(calls + 1);
     await f.whenStable();
     f.detectChanges();
-    expect(f.nativeElement.querySelector('[role="status"]').textContent).toContain('DH-000001');
+    expect(TestBed.inject(Toast).message()).toContain('DH-000001');
   });
   async function show(patch: object) {
     const t = await setup();

@@ -311,6 +311,19 @@ hay mã thiết bị. Thêm index một phần `order_completed_revenue` trên `
 cho đơn COMPLETED chưa xóa. Rollback không ảnh hưởng dữ liệu cũ. Contract:
 [DASHBOARD](../product/DASHBOARD.md#6-backend).
 
+## Chấm công — PIN chủ và ghi chú tháng (V47, 07/12/2026)
+
+V47 thêm hai bảng, chuyển ghi chú cũ vào bảng mới và giữ `attendance_report_note`, `attendance_period_note` nguyên vẹn (không đọc nữa):
+
+```
+owner_pin_credential(admin_user_id PK → admin_user, pin_hash NULL (BCrypt, null = chưa đặt),
+  failures, blocked_until, password_failures, password_blocked_until,
+  revision BIGINT (tăng khi đổi PIN), updated_at)
+attendance_month_note(month DATE PK (ngày 01), note_text TEXT, version BIGINT, updated_at, updated_by)
+```
+
+Ghi chú tháng tối đa 2000 ký tự cho dữ liệu mới; bản ghép từ dữ liệu cũ có thể dài hơn. Contract: [ATTENDANCE](../product/ATTENDANCE.md#7-cấu-trúc-dữ-liệu).
+
 ## Tham chiếu vị trí lưu trữ
 
 V20 thêm danh mục số thùng duy nhất và khóa ngoại tùy chọn trên BookCopy.

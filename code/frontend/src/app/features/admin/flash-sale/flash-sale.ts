@@ -12,6 +12,7 @@ import {
   CampaignState, defaultCampaignId, discountPercent, parseBookCodes, repriceRows, Row, rowError, sortCampaigns,
   suggestedPrice,
 } from './flash-sale-model';
+import { Toast } from '../../../shared/toast/toast';
 
 const MAX_BOOKS = 200;
 const LEAVE_QUESTION = 'Bỏ thay đổi chưa lưu?';
@@ -59,6 +60,7 @@ export class FlashSaleEditor {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  private readonly toast = inject(Toast);
   readonly fieldErrors = signal<Record<string, string[]>>({});
   readonly dirty = signal(false);
 
@@ -374,7 +376,7 @@ export class FlashSaleEditor {
       const saved = current ? await this.api.update(current.summary.id, write) : await this.api.create(write);
       this.accept(saved);
       this.setUrl(saved.summary.id);
-      this.notice.set('Đã lưu đợt.');
+      this.toast.show('Đã lưu đợt.');
     } catch (e) {
       this.fail(e, 'Chưa lưu được. Kiểm tra dữ liệu và thử lại.');
     } finally {
@@ -390,7 +392,7 @@ export class FlashSaleEditor {
     this.busy.set(true);
     try {
       this.accept(await this.api.end(current.summary.id, current.summary.version));
-      this.notice.set('Đã kết thúc đợt.');
+      this.toast.show('Đã kết thúc đợt.');
     } catch (e) {
       this.fail(e, 'Chưa kết thúc được đợt. Thử lại.');
     } finally {
@@ -410,7 +412,7 @@ export class FlashSaleEditor {
       this.dirty.set(false);
       this.busy.set(false);
       await this.open(defaultCampaignId(list));
-      this.notice.set('Đã xóa đợt.');
+      this.toast.show('Đã xóa đợt.');
     } catch (e) {
       this.fail(e, 'Chưa xóa được đợt. Thử lại.');
     } finally {

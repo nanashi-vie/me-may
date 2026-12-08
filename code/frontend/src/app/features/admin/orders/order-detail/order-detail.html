@@ -29,9 +29,6 @@
 @if (busy()) {
   <p role="status">Đang lưu…</p>
 }
-@if (toast()) {
-  <p role="status" class="notice">{{ toast() }}</p>
-}
 @if (loading()) {
   <p class="empty" role="status">Đang tải đơn…</p>
 }

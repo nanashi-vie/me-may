@@ -12,9 +12,6 @@
 @if (loading()) {
   <p class="empty" role="status">Đang tải hồ sơ…</p>
 }
-@if (toast()) {
-  <p class="notice" role="status">{{ toast() }}</p>
-}
 @if (error()) {
   <p class="error" role="alert">
     {{ error() }} <button type="button" class="secondary" (click)="refresh()">Tải lại</button>

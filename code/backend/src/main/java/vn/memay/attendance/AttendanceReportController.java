@@ -1,51 +1,39 @@
 package vn.memay.attendance;
 
-import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.util.List;
+import java.time.format.DateTimeFormatter;
 import org.springframework.http.*;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import vn.memay.common.AdminActorResolver;
 
 @RestController
 @RequestMapping("/api/v1/admin/attendance")
 class AttendanceReportController {
-    record WebSummary(long employeeId, String code, String name, int registeredDays, int workedDays, long reviewCount) {}
-    record WebReport(OffsetDateTime serverTime, LocalDate from, LocalDate to, List<WebSummary> summary, String periodNote) {}
+    private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     private final AttendanceReportService reports;
+    private final OwnerPinService ownerPins;
+    private final AdminActorResolver actors;
 
-    AttendanceReportController(AttendanceReportService reports) {
+    AttendanceReportController(AttendanceReportService reports, OwnerPinService ownerPins, AdminActorResolver actors) {
         this.reports = reports;
+        this.ownerPins = ownerPins;
+        this.actors = actors;
     }
 
-    @GetMapping("/report")
-    WebReport report(@RequestParam(defaultValue = "WEEK") AttendanceReportService.Period period,
-            @RequestParam(required = false) LocalDate date, @RequestParam(required = false) Long employeeId,
-            @RequestParam(defaultValue = "ALL") AttendanceReportService.Filter filter) {
-        var report = reports.report(period, date, employeeId, filter);
-        var rows = report.summary().stream()
-                .map(row -> new WebSummary(row.employeeId(), row.code(), row.name(), row.registeredDays(),
-                        row.workedDays(), row.reviewCount()))
-                .toList();
-        return new WebReport(report.serverTime(), report.from(), report.to(), rows, report.periodNote());
-    }
-
+    /** {@code from} and {@code to} are inclusive Vietnam dates. */
     @GetMapping("/report.xlsx")
-    ResponseEntity<byte[]> excel(@RequestParam(defaultValue = "WEEK") AttendanceReportService.Period period,
-            @RequestParam(required = false) LocalDate date, @RequestParam(required = false) Long employeeId,
-            @RequestParam(defaultValue = "ALL") AttendanceReportService.Filter filter) throws IOException {
-        var report = reports.report(period, date, employeeId, filter);
+    ResponseEntity<byte[]> excel(@RequestParam LocalDate from, @RequestParam LocalDate to,
+            Authentication authentication, HttpSession session) throws IOException {
+        ownerPins.requireUnlocked(actors.current(authentication), session);
+        var report = reports.report(from, to);
+        String filename = "bang-cong_" + FILE_DATE.format(report.from()) + "_" + FILE_DATE.format(report.to()) + ".xlsx";
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bang-cong-" + report.from() + ".xlsx\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(AttendanceWorkbook.write(report));
-    }
-
-    @PutMapping("/report/note")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void saveNote(@Valid @RequestBody AttendanceReportService.SaveNote input) {
-        reports.saveNote(input);
     }
 }
