@@ -1178,6 +1178,23 @@ describe('OrderList Excel export choices', () => {
     expect(t.api.excelExport.mock.lastCall![0]).not.toHaveProperty('customerId');
   });
 
+  it('offers the customer when a search finds only that customer', async () => {
+    const t = await setup('OWNER', { q: 'synthetic' });
+    await open(t);
+    expect(t.text(form(t))).toContain('Đang lọc: Synthetic reader');
+    await submit(t);
+    expect(t.api.excelExport).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: '3' }));
+  });
+
+  it('offers no customer when the search finds several customers', async () => {
+    const t = await setup('OWNER', { q: 'reader' });
+    const item = page('DH-000001').items[0];
+    t.api.list.mockReturnValue(of({ ...page('DH-000001'), items: [item, { ...item, id: '2', customerId: '4' }], totalElements: 2 }));
+    await t.go({ q: 'readers' });
+    await open(t);
+    expect(field(t, 'Đang lọc')).toBeUndefined();
+  });
+
   it('sends only the ticked statuses and blocks download with none', async () => {
     const t = await setup();
     await open(t);

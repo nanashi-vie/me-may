@@ -29,6 +29,14 @@
   gap: 4px;
   font-size: 0.85rem;
 }
+.sales-export .export-dates label {
+  min-width: 0;
+}
+.sales-export .export-dates input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 .sales-export .export-presets {
   display: flex;
   flex-wrap: wrap;

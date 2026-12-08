@@ -6263,3 +6263,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - **Chưa chạy**: kiểm tra trình duyệt thật (Chrome) và kiểm tra SSR/HTML trực tiếp trên Cloudflare Workers / môi trường production.
 - **Việc còn mở & bước tiếp theo**: sau khi owner kiểm thử trình duyệt (nếu cần), owner tự `git push origin dev`, merge `main` và deploy **backend (V48 + V49) trước frontend/Worker** theo `docs/runbooks/ROLLOUT_CHECKS.md`.
 - **Git**: chuẩn bị hoàn tất merge commit trên `dev`; chưa `push origin dev`, chưa merge `main`, giữ nguyên nhánh `claude/customer-bill-sync-social`.
+
+### 2026-12-08 — ORDER-RECONCILE-01-C03 — Sửa nhanh hộp Xuất Excel
+
+- **Phạm vi**: user báo trên production (1) hai ô ngày tràn khỏi hộp Xuất Excel, (2) tìm "tên khách" trong ô tìm không hiện lựa chọn Khách. Làm trực tiếp trên `dev` ở checkout chính; trước đó đã xóa worktree và branch `claude/order-reconcile` (đã nằm trong `dev`).
+- **Nguyên nhân/sửa**: (1) input date có độ rộng mặc định lớn hơn cột lưới 140px → `width:100%; min-width:0` trong `order-export.scss`. (2) lựa chọn chỉ dựa `customerId` của bộ lọc khách; ô tìm là `q`. Thêm `exportCustomerId`: bộ lọc khách, hoặc khi có `q` và mọi kết quả (toàn bộ, không chỉ trang hiện tại) cùng một khách. Tìm ra nhiều khách thì không hiện.
+- **Kiểm tra**: 2 test mới ở `order-list.spec.ts` (đỏ trước, xanh sau); `npm test` → 103 file, 938 test đạt; `npm run build` đạt (cảnh báo budget có sẵn `book-detail.scss`, `search-bar.scss`).
+- **Chưa chạy**: xem lại giao diện trên trình duyệt (đăng nhập local bị chặn trong phiên).
+- **Git**: commit trên `dev` local; chưa push (dev local còn merge commit của user chưa push).
