@@ -56,7 +56,7 @@ const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
   selector: 'app-order-list',
   imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu],
   templateUrl: './order-list.html',
-  styleUrls: ['../orders.scss', './order-list.scss'],
+  styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })
 export class OrderList {
   private readonly api = inject(OrderApi);
