@@ -1,0 +1,95 @@
+:host {
+  display: grid;
+  gap: 16px;
+  max-width: 920px;
+}
+.import-step,
+.import-issues {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e8e6e1;
+  border-radius: 12px;
+  background: #fff;
+}
+.import-step > button {
+  justify-self: start;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+.import-issues ul,
+.order-changes ul {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.import-issues li {
+  color: #b91c1c;
+}
+.summary {
+  font-weight: 600;
+}
+.notice {
+  color: var(--muted);
+}
+.order-changes {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #e8e6e1;
+}
+.order-changes h3 {
+  font-size: 1rem;
+}
+.order-line,
+.unchanged {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-left: 3px solid #d1d5db;
+  border-radius: 6px;
+  background: #f9fafb;
+}
+.change .kind {
+  min-width: 64px;
+  font-weight: 600;
+}
+.change.remove {
+  border-left-color: #dc2626;
+  background: #fee2e2;
+  color: #991b1b;
+}
+.change.update {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
+.change.add {
+  border-left-color: #16a34a;
+  background: #f0fdf4;
+}
+.warning {
+  flex-basis: 100%;
+  color: #b45309;
+}
+.remove-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+}
+.remove-confirm .actions {
+  display: flex;
+  gap: 8px;
+}

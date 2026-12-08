@@ -1,0 +1,79 @@
+/* Xuất Excel popover of the order list. */
+.sales-export-wrap {
+  position: relative;
+}
+.sales-export {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 12px;
+  width: 320px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.sales-export p {
+  margin: 0;
+}
+.sales-export .hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.sales-export label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.sales-export .export-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sales-export .export-presets button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.sales-export .export-presets button[aria-pressed='true'] {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.sales-export .export-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sales-export .export-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.85rem;
+}
+.sales-export .export-choices legend {
+  width: 100%;
+  margin-bottom: 2px;
+  color: var(--muted);
+}
+.sales-export .export-choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sales-export .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

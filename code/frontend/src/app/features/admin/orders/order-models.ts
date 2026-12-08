@@ -332,3 +332,60 @@ export const defaultOrderFilter = (): OrderFilter => ({
   page: 0,
   size: 20,
 });
+
+/** Query of the order Excel export: a sale-date range or all dates, optional customer, statuses to include. */
+export type ExcelExportQuery = {
+  from?: string;
+  to?: string;
+  all?: boolean;
+  customerId?: string;
+  statuses: Extract<OrderStatus, 'DRAFT' | 'KEEPING' | 'READY_TO_SHIP' | 'COMPLETED'>[];
+};
+
+/** One row-level problem in an imported file (same shape as the book import). */
+export type ReconcileIssue = { sheet: string | null; row: number | null; column: string; code: string; message: string };
+export type ReconcileChange = {
+  kind: 'ADD' | 'UPDATE' | 'REMOVE';
+  row: number | null;
+  itemId: number | null;
+  sourceType: 'CATALOG' | 'MANUAL';
+  bookCopyId: string | null;
+  bookCode: string | null;
+  title: string | null;
+  lot: string | null;
+  categoryCode: string | null;
+  soldOn: string | null;
+  weight: number | null;
+  quantity: number;
+  unitPrice: number;
+  beforeQuantity: number | null;
+  beforePrice: number | null;
+  warnings: string[];
+};
+export type ReconcileOrderPlan = {
+  orderId: number;
+  orderCode: string;
+  customerCode: string | null;
+  customerName: string | null;
+  customerChannel: string | null;
+  status: OrderStatus;
+  changes: ReconcileChange[];
+  unchanged: number;
+};
+/** Check result of an edited order Excel file; fingerprint is null while it cannot be imported. */
+export type ReconcilePreview = {
+  exportId: string;
+  exportedAt: string;
+  orders: ReconcileOrderPlan[];
+  issues: ReconcileIssue[];
+  totalIssues: number;
+  alreadyImported: boolean;
+  fingerprint: string | null;
+};
+export type ReconcileResult = {
+  orders: number;
+  added: number;
+  updated: number;
+  removed: number;
+  links: { id: string; orderCode: string }[];
+};

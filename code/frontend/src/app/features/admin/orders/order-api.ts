@@ -3,6 +3,9 @@ import { HttpParams } from '@angular/common/http';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import {
   CatalogCandidate,
+  ExcelExportQuery,
+  ReconcilePreview,
+  ReconcileResult,
   ItemWrite,
   JntQuote,
   JntQuoteQuery,
@@ -26,12 +29,26 @@ export class OrderApi {
   stats(f: OrderFilter) {
     return this.http.get<OrderStats>('/orders/stats', this.params(f));
   }
-  /** Sold books as an Excel file, by sale date (yyyy-MM-dd, both ends included). */
-  salesExport(from: string, to: string) {
-    return this.http.downloadResponse(
-      '/orders/sales-export',
-      new HttpParams().set('from', from).set('to', to),
-    );
+  /** Order lines as an Excel file by sale date (yyyy-MM-dd, both ends included) or all dates. */
+  excelExport(q: ExcelExportQuery) {
+    let p = new HttpParams().set('statuses', q.statuses.join(','));
+    if (q.all) p = p.set('all', 'true');
+    else p = p.set('from', q.from ?? '').set('to', q.to ?? '');
+    if (q.customerId) p = p.set('customerId', q.customerId);
+    return this.http.downloadResponse('/orders/sales-export', p);
+  }
+  /** Checks an edited order Excel file; writes nothing. */
+  reconcilePreview(file: File) {
+    const body = new FormData();
+    body.set('file', file);
+    return this.http.mutate<ReconcilePreview>('POST', '/orders/reconcile-import/preview', body);
+  }
+  /** Applies the checked file; fingerprint must come from the latest preview of the same file. */
+  reconcileConfirm(file: File, fingerprint: string) {
+    const body = new FormData();
+    body.set('file', file);
+    body.set('fingerprint', fingerprint);
+    return this.http.mutate<ReconcileResult>('POST', '/orders/reconcile-import/confirm', body);
   }
   detail(id: string) {
     return this.http.get<OrderDetail>(this.path(id));

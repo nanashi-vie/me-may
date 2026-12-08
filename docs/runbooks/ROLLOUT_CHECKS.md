@@ -142,3 +142,10 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Lịch làm việc: ghi chú tháng hiện đúng tháng, tuần vắt tháng hiện hai ô; nội dung ghi chú cũ đã chuyển sang đúng tháng.
 5. Rollback code không đảo V47 (bảng thừa vô hại, ghi chú cũ còn nguyên); jar cũ vẫn chạy được trên schema V47 nhưng mất PIN chủ và ghi chú tháng mới.
 
+## Xuất Excel đơn hàng và nhập đối chiếu (08/12, không migration)
+
+1. Deploy backend trước frontend (frontend cũ gọi `sales-export?from&to` vẫn chạy: thiếu `statuses` = cả 4 trạng thái).
+2. Smoke OWNER: Xuất Excel → chip Hôm nay/Hôm qua/7 ngày/Tất cả, bỏ tích Đóng gói/Hoàn tất; file có cột Nguồn khách.
+3. Mở file bằng Excel thật, lưu, Nhập lại → "File không có thay đổi". Sửa SL một dòng Nháp → màn kiểm hiện đúng một
+   dòng Sửa; hủy hoặc xác nhận trên đơn thử. Nhập lại cùng file → "File này đã được nhập".
+4. Rollback: chỉ code; ghi chú `RECONCILE_IMPORT` còn lại vô hại.

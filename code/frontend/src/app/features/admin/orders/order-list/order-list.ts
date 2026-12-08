@@ -33,6 +33,7 @@ import { TrashDialog } from '../../trash/trash-dialog/trash-dialog';
 import { OrderApi } from '../order-api';
 import {
   defaultOrderFilter,
+  ExcelExportQuery,
   OrderDateField,
   OrderFilter,
   OrderGroup,
@@ -55,7 +56,7 @@ const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
   selector: 'app-order-list',
   imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu],
   templateUrl: './order-list.html',
-  styleUrls: ['../orders.scss', './order-list.scss'],
+  styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })
 export class OrderList {
   private readonly api = inject(OrderApi);
@@ -155,6 +156,22 @@ export class OrderList {
   readonly exportTo = signal(shopDay());
   readonly exportBusy = signal(false);
   readonly exportError = signal('');
+  /** Quick ranges of the export box; null once a date is typed. */
+  readonly exportPresets = [
+    { key: 'today', label: 'Hôm nay' },
+    { key: 'yesterday', label: 'Hôm qua' },
+    { key: 'week', label: '7 ngày' },
+    { key: 'all', label: 'Tất cả' },
+  ] as const;
+  readonly exportPreset = signal<(typeof this.exportPresets)[number]['key'] | null>('today');
+  readonly exportStatusOptions = [
+    { value: 'DRAFT', label: 'Nháp' },
+    { value: 'KEEPING', label: 'Đang keep' },
+    { value: 'READY_TO_SHIP', label: 'Đóng gói' },
+    { value: 'COMPLETED', label: 'Hoàn tất' },
+  ] as const;
+  readonly exportStatuses = signal<ExcelExportQuery['statuses']>(['DRAFT', 'KEEPING', 'READY_TO_SHIP', 'COMPLETED']);
+  readonly exportOnlyCustomer = signal(true);
   constructor() {
     let seenEpoch = this.auth.epoch();
     combineLatest([
@@ -413,10 +430,32 @@ export class OrderList {
     this.toast.show('Đã chuyển ' + code + ' vào Thùng rác.');
     this.refresh();
   }
+  pickExportPreset(key: (typeof this.exportPresets)[number]['key']) {
+    this.exportPreset.set(key);
+    if (key === 'all') return;
+    const today = shopDay();
+    const range =
+      key === 'week'
+        ? { from: presetRange({ key: 'today', label: '', daysAgo: 6 }).from, to: today }
+        : presetRange(DATE_PRESETS.find((p) => p.key === key)!);
+    this.exportFrom.set(range.from);
+    this.exportTo.set(range.to);
+  }
+  typeExportDate(which: 'from' | 'to', value: string) {
+    (which === 'from' ? this.exportFrom : this.exportTo).set(value);
+    this.exportPreset.set(null);
+  }
+  toggleExportStatus(value: ExcelExportQuery['statuses'][number], on: boolean) {
+    const order = this.exportStatusOptions.map((o) => o.value);
+    this.exportStatuses.update((list) =>
+      order.filter((s) => (s === value ? on : list.includes(s))),
+    );
+  }
   toggleExport() {
     if (this.exportOpen()) this.closeExport();
     else {
       this.exportError.set('');
+      this.exportOnlyCustomer.set(true);
       this.exportOpen.set(true);
       afterNextRender(() => this.exportFromInput()?.nativeElement.focus(), { injector: this.injector });
     }
@@ -433,21 +472,26 @@ export class OrderList {
   }
   downloadSalesExport() {
     if (this.exportBusy() || !this.owner()) return;
+    const all = this.exportPreset() === 'all';
     const from = this.exportFrom(),
       to = this.exportTo();
-    if (!from || !to) {
+    if (!all && (!from || !to)) {
       this.exportError.set('Chọn đủ Từ ngày và Đến ngày');
       return;
     }
-    if (from > to) {
+    if (!all && from > to) {
       this.exportError.set('Từ ngày phải trước hoặc bằng Đến ngày');
       return;
     }
+    if (!this.exportStatuses().length) return;
+    const query: ExcelExportQuery = all ? { all: true, statuses: this.exportStatuses() } : { from, to, statuses: this.exportStatuses() };
+    const customerId = this.filter().customerId;
+    if (customerId && this.exportOnlyCustomer()) query.customerId = customerId;
     const epoch = this.auth.epoch();
     this.exportBusy.set(true);
     this.exportError.set('');
     this.api
-      .salesExport(from, to)
+      .excelExport(query)
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.exportBusy.set(false)),
@@ -463,7 +507,7 @@ export class OrderList {
           const url = URL.createObjectURL(response.body);
           const link = this.document.createElement('a');
           link.href = url;
-          link.download = name ?? 'me-may-sach-da-ban.xlsx';
+          link.download = name ?? 'me-may-don-hang.xlsx';
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 0);
           this.closeExport();

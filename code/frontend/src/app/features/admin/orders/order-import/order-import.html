@@ -1,0 +1,103 @@
+<div class="admin-title-row">
+  <a class="admin-back-btn" routerLink="/admin/orders" aria-label="Quay lại danh sách đơn" title="Quay lại danh sách đơn">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
+  </a>
+  <h1>Nhập lại đơn hàng</h1>
+</div>
+<p>Dùng file từ nút Xuất Excel ở danh sách đơn. Sửa Số lượng, Giá bán, thêm dòng mới hoặc xóa dòng của đơn Nháp và Đang keep, rồi kiểm tra file trước khi nhập.</p>
+@if (!owner()) {
+  <p class="error" role="alert">Chỉ chủ tiệm được nhập lại đơn hàng.</p>
+} @else {
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <section class="import-step" aria-labelledby="order-import-file">
+    <h2 id="order-import-file">1. Kiểm tra file</h2>
+    <app-file-upload
+      accept=".xlsx"
+      ariaLabel="File Excel đơn hàng"
+      prompt="Chọn file Excel hoặc kéo thả vào đây"
+      hint="File .xlsx xuất từ web · tối đa 10 MB"
+      [fileName]="file()?.name ?? ''"
+      [disabled]="busy()"
+      (filesSelected)="filesSelected($event)"
+      (cleared)="select(null)"
+    />
+    <button type="button" class="primary" (click)="check()" [disabled]="!file() || busy()">Kiểm tra file</button>
+    @if (busy()) {
+      <p role="status">Đang xử lý…</p>
+    }
+  </section>
+
+  @if (issues().length) {
+    <section class="import-issues" aria-labelledby="order-import-issues">
+      <h2 id="order-import-issues">Lỗi cần sửa trong file</h2>
+      <ul>
+        @for (i of issues(); track $index) {
+          <li>{{ issueText(i) }}</li>
+        }
+      </ul>
+      @if ((preview()?.totalIssues ?? 0) > issues().length) {
+        <p>Còn {{ preview()!.totalIssues - issues().length }} lỗi khác.</p>
+      }
+    </section>
+  }
+
+  @if (preview(); as p) {
+    <section class="import-step" aria-labelledby="order-import-review">
+      <h2 id="order-import-review">2. Xem thay đổi</h2>
+      @if (p.alreadyImported) {
+        <p class="notice" role="status">File này đã được nhập. Xuất lại nếu cần sửa tiếp.</p>
+      } @else if (noChange()) {
+        <p class="notice" role="status">File không có thay đổi.</p>
+      }
+      @if (p.orders.length) {
+        <p class="summary">
+          Tổng: {{ counts().orders }} đơn · {{ counts().remove }} xóa · {{ counts().update }} sửa · {{ counts().add }} thêm (file xuất {{ exportedAt() }})
+        </p>
+        @for (o of p.orders; track o.orderId) {
+          <article class="order-changes">
+            <h3>{{ heading(o) }}</h3>
+            <p class="order-line">{{ o.orderCode }} · {{ statusLabels[o.status] ?? o.status }}</p>
+            <ul>
+              @for (c of o.changes; track $index) {
+                <li class="change" [class.remove]="c.kind === 'REMOVE'" [class.update]="c.kind === 'UPDATE'" [class.add]="c.kind === 'ADD'">
+                  <span class="kind">{{ c.kind === 'REMOVE' ? '− Xóa' : c.kind === 'UPDATE' ? '~ Sửa' : '+ Thêm' }}</span>
+                  <span>{{ describe(c) }}</span>
+                  @for (w of c.warnings; track $index) {
+                    <small class="warning">{{ w }}</small>
+                  }
+                </li>
+              }
+            </ul>
+            @if (o.unchanged) {
+              <p class="unchanged">Không đổi: {{ o.unchanged }} dòng</p>
+            }
+          </article>
+        }
+      }
+      <button type="button" class="primary" (click)="confirm()" [disabled]="!canConfirm()">Xác nhận nhập</button>
+      @if (askRemove()) {
+        <div class="remove-confirm" role="alertdialog" aria-labelledby="order-import-remove">
+          <p id="order-import-remove">Sẽ xóa {{ counts().removedBooks }} cuốn khỏi {{ counts().removedOrders }} đơn. Kiểm tra lại các dòng Xóa trước khi nhập.</p>
+          <div class="actions">
+            <button type="button" class="secondary" (click)="askRemove.set(false)">Hủy</button>
+            <button type="button" class="danger" (click)="send()">Xóa và nhập</button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (result(); as r) {
+    <section class="import-step" aria-labelledby="order-import-done">
+      <h2 id="order-import-done">Đã nhập</h2>
+      <p role="status">Đã nhập: {{ r.orders }} đơn · {{ r.added }} thêm · {{ r.updated }} sửa · {{ r.removed }} xóa</p>
+      <ul>
+        @for (l of r.links; track l.id) {
+          <li><a [routerLink]="['/admin/orders', l.id]">{{ l.orderCode }}</a></li>
+        }
+      </ul>
+    </section>
+  }
+}
