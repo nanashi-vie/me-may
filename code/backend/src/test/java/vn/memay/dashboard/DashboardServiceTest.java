@@ -349,6 +349,8 @@ class DashboardServiceTest extends OrderTestSupport {
                 + "from generate_series(1,3000) g", customer, owner.getId());
         jdbc.update("insert into order_items(order_id,source_type,title_snapshot,unit_price_vnd,quantity,created_by) "
                 + "select o.id,'MANUAL','Sach ' || (o.id % 200),50000,1 + o.id % 3,? from orders o, generate_series(1,2) k", owner.getId());
+        // Bulk rows right after insert have no planner stats on a fresh CI database; production tables do.
+        jdbc.execute("analyze orders, order_items");
         var start = LocalDate.parse("2025-12-03");
         dashboard.load(start, TO, owner);
         long t0 = System.nanoTime();

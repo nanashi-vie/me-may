@@ -6153,3 +6153,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Tài liệu**: gộp xong, xóa `specs/EMPLOYEE_TIMESHEET.md` và `specs/EMPLOYEE_TIMESHEET_PLAN.md`, gỡ khỏi `docs/README.md`; link cũ trong log đổi thành tên file.
 - **Kiểm tra**: frontend `npm test` 100 file, 904 test đạt, `npm run build` đạt (do subagent sửa chạy). Backend `bash code/backend/run-local.sh -B -ntp verify` (root, `me_may_test`) → BUILD SUCCESS, 635 test, 0 lỗi, 3 skip (live media).
 - **Git**: owner đồng ý, đã merge `claude/attendance-02` vào `dev` (08/12), chưa push. Tiếp theo: owner merge `dev`→`main`; deploy theo rollout V47.
+
+### 2026-12-08 — CI-DASHBOARD-TIMING-01 — CI backend-test đỏ ở `DashboardServiceTest.longestRangeIsFast`
+
+- **Triệu chứng**: GitHub Actions run #130 (push `dev` sau ATTENDANCE-02) đỏ: `longestRangeIsFast` đo 2387 ms > 2000 ms; job `test` chỉ là cổng báo lại kết quả này. Owner chạy lại một lần vẫn đỏ.
+- **Nguyên nhân gốc**: test chèn 3000 đơn + 6000 dòng sách rồi truy vấn ngay. Trên database CI mới tinh, bảng chưa có thống kê nên planner tưởng `orders` ~1 dòng và quét tuần tự `order_items` cho mỗi đơn trong subquery lateral (412 ms/truy vấn, hai truy vấn doanh thu). Sau `ANALYZE`, planner dùng index `order_item_parent`: 7 ms. Tái hiện bằng `postgres:17` mới, chạy giống CI (`flyway:migrate test`): 825–885 ms; local `me_may_test` (PostgreSQL 18, đã có thống kê) chỉ 28 ms nên không thấy. Code dashboard không đổi; production có thống kê nên không ảnh hưởng.
+- **Sửa**: test gọi `analyze orders, order_items` sau khi chèn hàng loạt. Không đổi code chính.
+- **Kiểm tra**: `postgres:17` tạm cổng 55435 (đã xóa container), `./mvnw -B -ntp clean flyway:migrate test` với biến môi trường như CI → 635 test, 0 lỗi, 3 skip; phép đo còn 25 ms. Chưa thấy kết quả trên GitHub Actions (chờ push).
