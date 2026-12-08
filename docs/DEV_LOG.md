@@ -6152,4 +6152,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Quyết định**: không sửa M5 (ô mật khẩu tài khoản ở form PIN chủ có thể được Chrome đề nghị lưu) vì đó là mật khẩu thật, dùng hiếm; lời phàn nàn là ở PIN nhân viên.
 - **Tài liệu**: gộp xong, xóa `specs/EMPLOYEE_TIMESHEET.md` và `specs/EMPLOYEE_TIMESHEET_PLAN.md`, gỡ khỏi `docs/README.md`; link cũ trong log đổi thành tên file.
 - **Kiểm tra**: frontend `npm test` 100 file, 904 test đạt, `npm run build` đạt (do subagent sửa chạy). Backend `bash code/backend/run-local.sh -B -ntp verify` (root, `me_may_test`) → BUILD SUCCESS, 635 test, 0 lỗi, 3 skip (live media).
-- **Git**: branch `claude/attendance-02`, chưa push, chưa merge `dev`. Tiếp theo: owner đồng ý thì merge vào `dev`; owner merge `dev`→`main`; deploy theo rollout V47.
+- **Git**: owner đồng ý, đã merge `claude/attendance-02` vào `dev` (08/12), chưa push. Tiếp theo: owner merge `dev`→`main`; deploy theo rollout V47.
