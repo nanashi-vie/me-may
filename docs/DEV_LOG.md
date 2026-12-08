@@ -6160,3 +6160,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Nguyên nhân gốc**: test chèn 3000 đơn + 6000 dòng sách rồi truy vấn ngay. Trên database CI mới tinh, bảng chưa có thống kê nên planner tưởng `orders` ~1 dòng và quét tuần tự `order_items` cho mỗi đơn trong subquery lateral (412 ms/truy vấn, hai truy vấn doanh thu). Sau `ANALYZE`, planner dùng index `order_item_parent`: 7 ms. Tái hiện bằng `postgres:17` mới, chạy giống CI (`flyway:migrate test`): 825–885 ms; local `me_may_test` (PostgreSQL 18, đã có thống kê) chỉ 28 ms nên không thấy. Code dashboard không đổi; production có thống kê nên không ảnh hưởng.
 - **Sửa**: test gọi `analyze orders, order_items` sau khi chèn hàng loạt. Không đổi code chính.
 - **Kiểm tra**: `postgres:17` tạm cổng 55435 (đã xóa container), `./mvnw -B -ntp clean flyway:migrate test` với biến môi trường như CI → 635 test, 0 lỗi, 3 skip; phép đo còn 25 ms. Chưa thấy kết quả trên GitHub Actions (chờ push).
+
+### 2026-12-08 — ORDER-RECONCILE-01 — Brainstorm xuất/nhập đối chiếu đơn đang mở
+
+- **Yêu cầu**: ban đầu là import đơn từ Excel tay; user sửa lại: chủ xuất đơn từ web ra Excel để tự đối chiếu, có thay đổi thì nhập ngược lại.
+- **Owner chốt**: chỉ đơn Nháp và Đang keep (bỏ Đang đóng gói, chủ tự đối chiếu tay); chỉ sách và giá từng cuốn, không tiền đơn; xuất và nhập chung một format kế thừa file sách đã bán, thêm cột Nguồn khách theo nhãn kênh ưu tiên; xóa dòng trong file = xóa sách khỏi đơn, màn kiểm file phải hiện rõ thay đổi so với lúc xuất; hướng A (file mang sheet gốc ẩn, không migration).
+- **Phát hiện**: `OrderDraftService` chỉ cho sửa dòng ở DRAFT/KEEPING; KEEPING bắt buộc lý do khi xóa/giảm và trọng lượng; sách ngoài luôn cần trọng lượng.
+- **File**: thêm `docs/specs/ORDER_RECONCILE.md`, đăng ký ở `docs/README.md`, cập nhật `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ tài liệu; `wc -l` ≤ 400. Chưa chạy test (không có code).
+- **Cập nhật cùng ngày**: owner muốn Xuất Excel cũ xuất được cả Nháp, hộp chọn dễ hiểu (chip ngày, khách đang lọc); chốt **gộp** hai cách xuất thành một file thay file sách đã bán 8 cột. Hệ quả: chỉ xét dòng có trong sheet gốc (thay so cả đơn); dòng Đóng gói/Hoàn tất chỉ xem; chống nhập lại bằng mã lần xuất ghi trong ghi chú đơn. Spec viết lại.
+- **Tiếp theo**: owner duyệt spec (kèm các quyết định Claude đề xuất ở cuối spec) → viết plan → triển khai trên branch phụ từ `dev`.
+- **Owner duyệt spec** (08/12). Viết `docs/specs/ORDER_RECONCILE_PLAN.md` (8 task: tách XlsxGuard, export mới, reader, planner, confirm, hộp xuất, trang nhập, gộp tài liệu). Chốt nhập ≤ 2000 dòng (biên XML 150000 node của bộ kiểm file), cập nhật spec §9. Chống trùng dùng `order_action_notes` (`RECONCILE_IMPORT`, `request_id`=mã lần xuất, có UNIQUE sẵn).
+- **Git**: checkout chính bị chuyển sang `claude/customer-bill-sync-social` (phiên khác, còn thay đổi chưa commit) trong lúc làm; chuyển công việc sang worktree `.claude/worktrees/order-reconcile`, branch `claude/order-reconcile` từ `dev` (`34958d2`).

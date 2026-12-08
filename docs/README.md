@@ -46,7 +46,9 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 
 ## Duy trì tài liệu
 
-Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Hiện không có spec/plan đang mở.
+Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này. Đang mở:
+[Xuất Excel đơn hàng và nhập đối chiếu](specs/ORDER_RECONCILE.md) (owner duyệt 08/12) và
+[kế hoạch](specs/ORDER_RECONCILE_PLAN.md) (chờ owner duyệt, chưa code).
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
