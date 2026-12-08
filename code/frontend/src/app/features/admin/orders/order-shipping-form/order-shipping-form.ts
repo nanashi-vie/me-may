@@ -4,6 +4,7 @@ import { VndInput } from '../../books/vnd-input';
 import { OrderBill } from '../order-bill/order-bill';
 import { OrderApi } from '../order-api';
 import { Carrier, CARRIER_LABELS, carrierOf, CustomerPaymentMode, JntQuote, OrderDetail, ShippingPaymentType } from '../order-models';
+import { normalizePhone } from '../../customers/customer-validation';
 import { integer, vnd } from '../order-values';
 export interface ShippingDraft {
   shippingProvider: Carrier;
@@ -21,6 +22,7 @@ export interface ShippingDraft {
   trackingCode: string | null;
   additionalShippingFee: number | null;
   reason: string | null;
+  syncCustomerProfile?: boolean;
 }
 /** Completed or returned: the bill can be read but not changed. */
 const finished = (o: OrderDetail) =>
@@ -84,6 +86,7 @@ export class OrderShippingForm implements OnDestroy {
     trackingCode: null,
     additionalShippingFee: 0,
     reason: null,
+    syncCustomerProfile: false,
   };
   /** Fills the form from the saved order; the mode follows the order's state. */
   load(order: OrderDetail) {
@@ -116,6 +119,7 @@ export class OrderShippingForm implements OnDestroy {
       trackingCode: order.trackingCode,
       additionalShippingFee: 0,
       reason: null,
+      syncCustomerProfile: false,
     };
     this.error.set('');
     this.conflict.set(false);
@@ -336,8 +340,30 @@ export class OrderShippingForm implements OnDestroy {
       .filter(([gap]) => gap)
       .map(([, name]) => name as string);
   }
+  autoFillProfileHint(): string {
+    const p = this.order?.customerProfile;
+    if (!p || this.readOnly()) return '';
+    const fillPhone = !(p.phone?.trim()) && !!this.model.recipientPhone.trim();
+    const fillAddr = !this.pickup() && !(p.defaultAddress?.trim()) && !!this.model.shippingAddress.trim();
+    if (fillPhone && fillAddr) return 'SĐT và địa chỉ sẽ tự lưu vào hồ sơ khách hàng.';
+    if (fillPhone) return 'SĐT sẽ tự lưu vào hồ sơ khách hàng.';
+    if (fillAddr) return 'Địa chỉ sẽ tự lưu vào hồ sơ khách hàng.';
+    return '';
+  }
+  profileDiffers(): boolean {
+    const p = this.order?.customerProfile;
+    if (!p || this.readOnly()) return false;
+    const name = this.model.recipientName.trim();
+    const phone = normalizePhone(this.model.recipientPhone);
+    const addr = this.model.shippingAddress.trim();
+    const nameDiff = !!name && name !== p.fullName.trim();
+    const phoneDiff = !!(p.phone?.trim()) && !!phone && phone !== p.phone.trim();
+    const addrDiff = !this.pickup() && !!(p.defaultAddress?.trim()) && !!addr && addr !== p.defaultAddress.trim();
+    return nameDiff || phoneDiff || addrDiff;
+  }
   saveDraft() {
     if (this.mode !== 'finalize' || !this.draftValid() || this.locked()) return;
+    const sync = this.profileDiffers() && !!this.model.syncCustomerProfile;
     this.draftSaved.emit({
       ...this.model,
       codConfirmed: true,
@@ -348,6 +374,7 @@ export class OrderShippingForm implements OnDestroy {
       shippingAddress: this.model.shippingAddress.trim(),
       shippingFee: this.model.shippingFee,
       additionalShippingFee: null,
+      syncCustomerProfile: sync ? true : undefined,
       ...(this.pickup()
         ? {
             shippingFee: 0,
@@ -361,6 +388,7 @@ export class OrderShippingForm implements OnDestroy {
   }
   submit() {
     if (!this.valid() || this.locked()) return;
+    const sync = this.profileDiffers() && !!this.model.syncCustomerProfile;
     this.saved.emit({
       ...this.model,
       codConfirmed: true,
@@ -370,6 +398,7 @@ export class OrderShippingForm implements OnDestroy {
       shippingAddress: this.model.shippingAddress.trim(),
       shippingFee: this.model.shippingFee,
       additionalShippingFee: null,
+      syncCustomerProfile: sync ? true : undefined,
       ...(this.pickup()
         ? { shippingFee: 0, codAmount: 0, parcelWeightGrams: null, customerPaymentMode: null }
         : {}),

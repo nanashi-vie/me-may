@@ -55,9 +55,16 @@ describe('Public catalogue state', () => {
       category: 'BOARD_BOOK',
       binding: '',
       age: ['AGE_4_6'],
+      topic: [],
       sort: 'newest',
       page: 1,
     });
+    expect(
+      readFilters(convertToParamMap({ topic: ['the-thao,cong-chua', 'the-thao', 'BAD!'] })).topic,
+    ).toEqual(['the-thao', 'cong-chua']);
+    expect(
+      filterParams({ ...readFilters(convertToParamMap({})), topic: ['the-thao', 'khung-long'] }),
+    ).toEqual({ topic: ['the-thao', 'khung-long'] });
     expect(readFilters(convertToParamMap({ page: '2.5', category: 'INVALID' })).page).toBe(1);
     expect(
       filterParams({ ...readFilters(convertToParamMap({})), q: 'MM-000001', page: 2 }),

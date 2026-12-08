@@ -54,8 +54,9 @@ public class PublicCatalogueController {
     public BookDtos.Page<Book> books(@RequestParam(required = false) String q,
             @RequestParam(required = false) String category, @RequestParam(required = false) String binding,
             @RequestParam(name = "age", required = false) List<String> ages,
+            @RequestParam(name = "topic", required = false) List<String> topics,
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
-        return catalogue.list(q, category, binding, ages, sort, page, null);
+        return catalogue.list(q, category, binding, ages, sort, page, null, topics);
     }
 
     @GetMapping("/books/{slug}")
@@ -90,6 +91,20 @@ public class PublicCatalogueController {
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
         return new CollectionPage(catalogue.collection(slug),
                 catalogue.list(q, category, binding, ages, sort, page, slug));
+    }
+
+    @GetMapping("/topics")
+    public List<TopicSummary> topics() {
+        return catalogue.topics();
+    }
+
+    @GetMapping("/topics/{slug}")
+    public TopicPage topic(@PathVariable String slug, @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category, @RequestParam(required = false) String binding,
+            @RequestParam(name = "age", required = false) List<String> ages,
+            @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
+        return new TopicPage(catalogue.topic(slug),
+                catalogue.list(q, category, binding, ages, sort, page, null, List.of(slug)));
     }
 
     @GetMapping("/taxonomy")

@@ -33,6 +33,7 @@ import {
   CustomerWrite,
   DuplicateSummary,
   Page,
+  SOCIAL_FIELDS,
   emptyCustomer,
 } from '../customer-models';
 import { normalizeCustomer, normalizePhone, validateCustomer } from '../customer-validation';
@@ -76,13 +77,11 @@ export class CustomerForm {
     zaloName: '',
     tiktokId: '',
     threadsId: '',
+    facebookName: '',
+    instagramId: '',
     note: '',
   });
-  readonly socialFields = [
-    { key: 'zaloName', label: 'Tên Zalo', max: 150 },
-    { key: 'tiktokId', label: 'Tên TikTok', max: 100 },
-    { key: 'threadsId', label: 'Tên Threads', max: 100 },
-  ] as const;
+  readonly socialFields = SOCIAL_FIELDS;
   constructor() {
     effect(() => {
       const epoch = this.auth.epoch(),

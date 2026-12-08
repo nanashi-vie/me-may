@@ -25,6 +25,7 @@ export interface HomeFeaturedShelf {
   href: string;
   categoryCode: string | null;
   collectionSlug: string | null;
+  topicSlug?: string | null;
   items: PinnedBookItem[];
 }
 

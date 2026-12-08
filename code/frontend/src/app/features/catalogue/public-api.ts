@@ -14,6 +14,8 @@ import {
   RelatedBooks,
   SearchSuggestions,
   Taxonomy,
+  TopicPage,
+  TopicSummary,
 } from './public.models';
 export const PUBLIC_API_ORIGIN = new InjectionToken<string>('Public backend origin', {
   providedIn: 'root',
@@ -39,7 +41,7 @@ export class PublicApi {
 
   invalidateMetadata() {
     this.metadata.clear();
-    for (const path of ['/taxonomy', '/collections', '/contact'])
+    for (const path of ['/taxonomy', '/collections', '/topics', '/contact'])
       this.state.remove(makeStateKey('memay-public:' + path));
   }
 
@@ -97,16 +99,22 @@ export class PublicApi {
   books(
     f: CatalogueFilter,
     collection?: string,
-  ): Observable<Page<PublicBook> | { collection: Collection; books: Page<PublicBook> }> {
+    topic?: string,
+  ): Observable<Page<PublicBook> | { collection: Collection; books: Page<PublicBook> } | TopicPage> {
     let params = new HttpParams().set('sort', f.sort).set('page', f.page - 1);
     for (const k of ['q', 'category', 'binding'] as const) if (f[k]) params = params.set(k, f[k]);
     for (const age of f.age) params = params.append('age', age);
-    return collection
-      ? this.get<{ collection: Collection; books: Page<PublicBook> }>(
-          '/collections/' + encodeURIComponent(collection),
-          params, true,
-        )
-      : this.get<Page<PublicBook>>('/books', params, true);
+    if (topic) {
+      return this.get<TopicPage>('/topics/' + encodeURIComponent(topic), params, true);
+    }
+    if (collection) {
+      return this.get<{ collection: Collection; books: Page<PublicBook> }>(
+        '/collections/' + encodeURIComponent(collection),
+        params, true,
+      );
+    }
+    for (const t of f.topic ?? []) params = params.append('topic', t);
+    return this.get<Page<PublicBook>>('/books', params, true);
   }
   detail(slug: string) {
     return this.get<PublicBook>('/books/' + encodeURIComponent(slug));
@@ -132,6 +140,9 @@ export class PublicApi {
   }
   collections() {
     return this.shared<Collection[]>('/collections');
+  }
+  topics() {
+    return this.shared<TopicSummary[]>('/topics');
   }
   contact() {
     return this.shared<ContactConfig>('/contact');

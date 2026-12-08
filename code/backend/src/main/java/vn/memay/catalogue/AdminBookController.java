@@ -51,8 +51,9 @@ public class AdminBookController {
             @RequestParam(defaultValue = "20") int size,@RequestParam(required=false) Boolean unpublishedOnly,
             @RequestParam(required=false) Boolean missingOnly, @RequestParam(required=false) String category,
             @RequestParam(required=false) String binding, @RequestParam(required=false) Long focusId,
-            @RequestParam(required=false) Integer storageBoxNumber) {
-        return queries.list(actors.current(a), new BookFilter(q, publication, availability, page, size, unpublishedOnly, missingOnly, category, binding, focusId, storageBoxNumber));
+            @RequestParam(required=false) Integer storageBoxNumber,
+            @RequestParam(required=false) String topic) {
+        return queries.list(actors.current(a), new BookFilter(q, publication, availability, page, size, unpublishedOnly, missingOnly, category, binding, focusId, storageBoxNumber, topic));
     }
 
     @PostMapping

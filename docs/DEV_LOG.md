@@ -6184,3 +6184,82 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Ghi chú môi trường**: giữa phiên checkout chính bị chuyển sang `claude/customer-bill-sync-social`; công việc làm ở worktree `.claude/worktrees/order-reconcile` (có symlink `.env`, `node_modules` của frontend và image-worker, đều bị Git bỏ qua).
 - **Tiếp theo**: owner thử Excel thật, review, user merge `dev` qua `main`; deploy backend trước frontend theo rollout.
 - **Git**: branch `claude/order-reconcile` từ `dev` (`34958d2`); user yêu cầu merge vào `dev` → fast-forward (dev không đổi từ lúc tách, cây trùng cây đã chạy test) và push `origin/dev`. Chưa merge `main`, chưa deploy.
+
+### 2026-12-08 — CUSTOMER-BILL-SYNC-01 — Đồng bộ 2 chiều Khách hàng ↔ Xuất bill; thêm Tên Facebook & Tên Instagram
+
+- **Yêu cầu & quyết định** (owner chốt qua `/grill-me`, yêu cầu làm trên nhánh mới từ `dev`):
+  1. **Bill / Sửa thông tin đơn → Hồ sơ khách**: khi `Lưu bill`, `Chuyển sang đóng gói`, sửa bill ở `Đang đóng gói` hoặc `⋮ → Sửa thông tin đơn`, tự động điền SĐT/địa chỉ còn trống vào hồ sơ khách (`PICKUP` không động địa chỉ mặc định); nếu hồ sơ đã có sẵn Tên/SĐT/Địa chỉ khác với giá trị đang nhập thì hiện checkbox mặc định tắt `"Cập nhật thông tin người nhận vào hồ sơ khách hàng"` (`syncCustomerProfile=true`). Khi đồng bộ SĐT về hồ sơ bị trùng với khách khác, không chặn thao tác mà trả `duplicatePhoneMatches` trong `MutationResult` để chi tiết đơn hiện banner nhắc (đóng được) kèm link tới hồ sơ trùng.
+  2. **Hồ sơ khách → Đơn đang mở**: cập nhật từ hồ sơ khách lan sang `Nháp`, `Đang keep` và `Đang đóng gói` (gồm cả `order_shipments.shipping_snapshot` trên lần giao `PLANNED`), không đụng `Hoàn tất`/`Đã hủy`/`Đã hoàn đơn`; luôn đồng bộ `customer_name_snapshot`/`customer_phone_snapshot`, và chỉ đổi `recipient_name`/`recipient_phone`/`shipping_address` khi đang trống hoặc khớp giá trị cũ trước khi sửa (giữ nguyên giá trị đã sửa riêng cho người nhận khác; xóa trắng SĐT/địa chỉ trên hồ sơ không xóa giá trị bắt buộc của `Đang đóng gói`).
+  3. **Facebook & Instagram**: thêm `customer.facebook_name VARCHAR(150)` và `customer.instagram_id VARCHAR(100)` qua migration `V48__customer_facebook_instagram.sql` (chặn thêm URL `facebook.com`, `fb.com`, `fb.me`, `instagram.com`, `instagr.am`); bảng `/admin/customers` gộp 5 kênh vào một cột `"Kênh liên hệ"`; tìm kiếm ở Khách hàng và Đơn hàng khớp cả 5 kênh (bỏ `@`); chip kênh trên đơn ưu tiên `TikTok → Threads → Zalo → Facebook → Instagram`.
+- **Thay đổi chính**:
+  - Migration: `code/backend/src/main/resources/db/migration/V48__customer_facebook_instagram.sql`.
+  - Backend: `CustomerDtos.java`, `CustomerValidation.java`, `CustomerRepository.java`, `CustomerService.java`, `OrderDtos.java`, `OrderController.java`, `OrderMutations.java` (khóa `customer` trước `orders` ở các command đồng bộ để tránh deadlock; giữ fingerprint cũ khi `syncCustomerProfile` null), `OrderRepository.java`, `OrderQueryService.java`, `OrderShippingService.java`, `OrderDraftService.java`; test `CustomerValidationTest`, `CustomerIntegrationTest`, `CustomerMigrationTest`, `CustomerOrderSyncTest`, `OrderDetailFieldsApiTest`, `OrderListApiTest`.
+  - Frontend: `customer-models.ts`, `customer-validation.ts`, `customer-form.ts`, `customer-detail.ts`, `customer-list.ts/.html`, `customer-pages.scss`, `order-models.ts`, `order-list.html`, `order-shipping-form.ts/.html/.scss`, `order-detail.ts/.html`, `order-delivery.scss`; các file `.spec.ts` tương ứng.
+  - Tài liệu: `docs/product/CUSTOMERS.md`, `docs/product/ORDER_BILL.md`, `docs/product/ORDERS.md`, `docs/runbooks/ROLLOUT_CHECKS.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy**:
+  - Backend (`code/backend` qua root `bash code/backend/run-local.sh -B -ntp clean verify` trên `me_may_test`): `Tests run: 637, Failures: 0, Errors: 0, Skipped: 3` (live media skip), `BUILD SUCCESS` (`01:25 min`). (Lần chạy `verify` không `clean` trước đó gặp nhiễu do `target/classes` bị ghi lại lúc đang chạy; `clean verify` sạch hoàn toàn.)
+  - Frontend (`code/frontend`): `npm --prefix code/frontend test -- --watch=false` → `100 passed (100)` file, `908 passed (908)` test; `npm --prefix code/frontend run build` và `build:workers` đều thành công (chỉ còn cảnh báo budget có sẵn của `book-detail.scss` +292 bytes; đã chuyển `.duplicate-phone-warning` sang `order-delivery.scss` để hết cảnh báo `order-detail.scss`).
+  - Tài liệu & diff: `wc -l` 5 file markdown cập nhật đều ≤ 400 dòng (`ORDERS.md` 399), `git diff --check` đạt.
+  - **Chưa chạy**: kiểm tra trình duyệt thật (Chrome) và chưa kiểm trên Workers/môi trường production.
+- **Tiếp theo**: owner kiểm thử trực quan/trình duyệt local nếu muốn, review và tích hợp nhánh `claude/customer-bill-sync-social` vào `dev`, rồi merge `main` và deploy **backend (V48) trước frontend** theo [Rollout V48](runbooks/ROLLOUT_CHECKS.md#đồng-bộ-khách-hàng--xuất-bill-và-kênh-facebookinstagram-0812-v48).
+- **Git**: branch `claude/customer-bill-sync-social` tạo từ `dev` (`34958d2`), chưa merge `dev`/`main`, chưa push.
+
+## 2026-12-08 — TOPICS-01 — Brainstorm và viết spec Mục Chủ đề (nháp)
+
+- **Mục tiêu & phạm vi**: chốt yêu cầu qua `/grill-me` và lập tài liệu spec nháp `docs/specs/TOPICS.md` cho tính năng **Chủ đề sách** (`topic` / `listing_topic`), tách độc lập với `Bộ sưu tập` (`collection`, sẽ chuyển thành Combo ở milestone riêng), chưa viết plan hay sửa code ứng dụng.
+- **Thay đổi chính**:
+  - Tạo mới `docs/specs/TOPICS.md` (schema `V49__topics.sql`, `BookTrashService.purge`, thanh điều hướng `Chủ đề ▾`, khối Fahasa `"Chủ đề sách"` dưới Flash Sale với quy tắc 4 tầng chọn ảnh bìa `FRONT` + ẩn chủ đề chưa có bìa, kệ carousel `TOPIC:<slug>`, `/chu-de/:slug`, lọc đa chủ đề `?topic=` & suggest, chip `/sach/:slug`, `/admin/chu-de` CRUD OWNER + gán/gỡ hàng loạt ≤ 200 mã, lọc `"Chưa có chủ đề"` ở `/admin/sach`, Excel V5 25 cột tương thích ngược 24 cột, `PublicCacheInvalidation` & SSR).
+  - Cập nhật `docs/README.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Quyết định chính**:
+  - Tạo bảng mới `topic` + `listing_topic` (migration dự kiến **V49** do `V48` đã nằm trên nhánh hiện tại) thay vì dùng chung `collection`, bảo đảm Combo sau này không xung đột dữ liệu.
+  - Khối Trang chủ đặt ngay dưới Flash Sale (hoặc dưới `.banner-info-boxes` khi không có Flash Sale), dùng ảnh bìa `FRONT` thật của sách theo 4 tầng (`cover_book_copy_id` → sách ghim trên `TOPIC:<slug>` → `AVAILABLE` mới nhất → `PUBLISHED` mới nhất); ẩn chủ đề chưa có ảnh bìa hợp lệ.
+  - Không thay đổi code ứng dụng, chỉ bàn giao spec để owner duyệt trước khi gọi `writing-plans`.
+- **Kiểm tra đã chạy**:
+  - Đếm dòng tài liệu (`wc -l docs/specs/TOPICS.md docs/README.md docs/PROGRESS.md`) và `git diff --check` (xác nhận ngay trước commit).
+  - **Chưa chạy**: test backend/frontend/trình duyệt (không có thay đổi code).
+- **Việc còn mở**: chờ owner duyệt `docs/specs/TOPICS.md` và chốt 3 điểm nhỏ ở mục 8 (nhãn tiêu đề khối Trang chủ, số ô/hàng desktop, hiển thị chủ đề 0 sách trên dropdown nav) trước khi viết plan triển khai.
+- **Tiếp theo**: sau khi owner duyệt spec, dùng `writing-plans` lập kế hoạch triển khai chi tiết và kiểm chứng trên nhánh `claude/customer-bill-sync-social`.
+- **Git**: tiếp tục làm việc trên branch `claude/customer-bill-sync-social` (tạo từ `dev` `34958d2`, chưa merge `dev`/`main`, chưa push).
+
+## 2026-12-08 — TOPICS-01-C02 — Chốt spec Mục Chủ đề theo phản hồi owner
+
+- **Mục tiêu & phạm vi**: cập nhật `docs/specs/TOPICS.md` theo 5 điểm chủ tiệm vừa chốt; chưa viết plan triển khai chi tiết và chưa sửa code ứng dụng.
+- **Thay đổi chính**: cập nhật `docs/specs/TOPICS.md`, `docs/README.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Quyết định chính**:
+  1. Tiêu đề khối Fahasa trên Trang chủ: `"Khám phá sách theo chủ đề"`.
+  2. Desktop mặc định hiển thị 8 ô mỗi hàng, cuộn ngang có nút mũi tên trái/phải khi > 8 chủ đề.
+  3. Thanh nav (`Chủ đề ▾` desktop và nhóm mobile) tự ẩn chủ đề chưa có sách `PUBLISHED` nào; ẩn mục `Chủ đề` nếu không có chủ đề hợp lệ.
+  4. Tên từng chủ đề trong khối Fahasa và `<h1>` `/chu-de/:slug` **in đậm, căn giữa**; tiêu đề kệ `TOPIC:<slug>` trên Trang chủ **in đậm, in hoa, căn giữa** kèm mũi tên cuộn ngang theo mẫu tham chiếu `DORAEMON`.
+  5. Bổ sung **Xóa chủ đề** cho `OWNER` (phòng tạo nhầm, `STAFF` `403`, hộp thoại báo số sách đang gắn và nhấn mạnh không xóa sách); backend dọn `topic` (`listing_topic` cascade) và `home_featured_item` (`TOPIC:<slug>`), đồng thời đồng bộ `home_featured_item.shelf_key` khi đổi `slug`.
+- **Kiểm tra đã chạy**: đếm dòng `wc -l` các file markdown (≤ 400 dòng) và `git diff --check` trước khi commit.
+- **Chưa chạy**: test backend/frontend/trình duyệt (chưa thay đổi code ứng dụng).
+- **Tiếp theo**: chờ chủ tiệm xác nhận để chuyển sang `writing-plans` và triển khai trên nhánh hiện tại.
+- **Git**: làm việc trên branch `claude/customer-bill-sync-social` (tạo từ `dev` `34958d2`, chưa merge `dev`/`main`, chưa push).
+
+## 2026-12-08 — TOPICS-01-C03 — Triển khai Mục Chủ đề (V49)
+
+- **Ngày & mục tiêu** (08/12/2026, Asia/Ho_Chi_Minh): triển khai trọn vẹn `TOPICS-01` theo spec `docs/specs/TOPICS.md` trên nhánh `claude/customer-bill-sync-social`.
+- **Phạm vi & thay đổi chính**:
+  - Migration & Trash/Audit/Security: `V49__topics.sql` (`topic`, `listing_topic` & index), `BookTrashService.java` dọn `listing_topic` khi purge, `AuditService.java` bổ sung field topic, `SecurityConfiguration.java` mở `permitAll()` cho `/api/v1/topics`, `/api/v1/topics/**`.
+  - Backend Taxonomy, Books, Home & Excel V5: thêm `Topic.java`, `TopicRepository.java`, `TopicDtos.java`, `TopicService.java`, `AdminTopicController.java` (CRUD OWNER, `STAFF` `403` khi ghi, auto slug tiếng Việt, đồng bộ `home_featured_item.shelf_key` khi đổi slug, **Xóa chủ đề** dọn `listing_topic` & `home_featured_item` giữ nguyên sách, gán/gỡ hàng loạt ≤ 200 mã `MM-…`); cập nhật `TaxonomyDtos/Service`, `BookEntryInput`, `BookDtos`, `BookMapper`, `BookCommandService`, `AdminBookController`, `BookQueryService` (gồm lọc `topicIds` & `NONE` `"Chưa có chủ đề"`), `HomeFeaturedService` (`TOPIC:<slug>`), `PublicCatalogueDtos/Service/Controller` (`/topics`, `/topics/{slug}`, `topicStrip` ảnh `FRONT` 4 tầng, `/sach?topic=`, `/suggest`, chip `/sach/:slug` nạp gộp), và `BookImportSchema/XlsxReader/Dtos/V5Snapshot/V5Reader/V5Plan/Template` (V5 25 cột có `chu_de`, giữ tương thích ngược 24 cột). Test backend mới/cập nhật: `PgTestData.java`, `TopicApiIntegrationTest.java`, `TopicExcelV5IntegrationTest.java`, `BookImportV5ReaderTest.java`, `BookImportTemplateTest.java`, `BookImportV2Test.java`.
+  - Frontend Public & Admin: thêm `topic-strip/` (`"Khám phá sách theo chủ đề"` 8 ô/hàng desktop cuộn ngang mũi tên, tên in đậm căn giữa) và `features/admin/topics/`; cập nhật `public-layout` (nav `Chủ đề ▾` & mobile sidebar ẩn chủ đề 0 sách), `home-page` (strip dưới Flash Sale & kệ `TOPIC:<slug>` tiêu đề in đậm in hoa căn giữa), `catalogue-page` (`/chu-de/:slug` & lọc đa chủ đề), `search-bar` (gợi ý chủ đề), `book-detail` (chip chủ đề), `app.routes.ts`; cập nhật `admin-layout`, `book-form/editor/list/import` và `home-featured`.
+  - Tài liệu: `docs/runbooks/ROLLOUT_CHECKS.md` (thêm mục Rollout V49), `docs/specs/TOPICS.md`, `docs/README.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (thực hiện từ root `/Users/daoquanghung/Projects/me-may`):
+  - Backend: `bash code/backend/run-local.sh -B -ntp clean verify` (trên `me_may_test`, Flyway tới V49) → `Tests run: 641, Failures: 0, Errors: 0, Skipped: 3` (skip live media), `BUILD SUCCESS` (`01:50 min`).
+  - Frontend: `npm --prefix code/frontend test -- --watch=false` → `102 passed (102)` file, `920 passed (920)` test; `npm --prefix code/frontend run build` và `npm --prefix code/frontend run build:workers` đều `EXIT 0` (chỉ có budget warning nhỏ ở `search-bar.scss` 6.17 kB và `book-detail.scss` 6.69 kB).
+  - **Chưa chạy**: kiểm tra trình duyệt thật (Chrome desktop/mobile cho khối Fahasa 8 ô, kệ `TOPIC:<slug>`, `/chu-de/:slug`, `/admin/chu-de`) và kiểm tra SSR/HTML trực tiếp trên Cloudflare Workers / môi trường deploy.
+- **Việc còn mở & bước tiếp theo**:
+  - Sau commit trên `claude/customer-bill-sync-social`, chờ owner kiểm thử trình duyệt (nếu cần), tích hợp nhánh vào `dev`, rồi merge `main` và deploy **backend (V48 + V49) trước frontend/Worker** theo [Rollout V48–V49](runbooks/ROLLOUT_CHECKS.md#mục-chủ-đề--khám-phá-sách-theo-chủ-đề-0812-v49).
+- **Git**: chuẩn bị commit trên branch `claude/customer-bill-sync-social` (tạo từ `dev` `34958d2`); không merge `dev`/`main`, không push.
+
+## 2026-12-08 — MERGE-TO-DEV-01 — Merge `claude/customer-bill-sync-social` (`V48` + `V49`) vào `dev`
+
+- **Ngày & mục tiêu** (08/12/2026 23:05+07:00, Asia/Ho_Chi_Minh): theo yêu cầu của owner, merge nhánh `claude/customer-bill-sync-social` (chứa `CUSTOMER-BILL-SYNC-01` V48 và `TOPICS-01` V49) vào nhánh `dev` local (trên nền `e76fde2` đã có `ORDER-RECONCILE-01`).
+- **Phạm vi & giải quyết xung đột**: toàn bộ code tự merge sạch; giữ nguyên song song các mục của `dev` và nhánh phụ trong 3 file xung đột (`docs/PROGRESS.md`, `docs/DEV_LOG.md`, `docs/runbooks/ROLLOUT_CHECKS.md`), đồng thời cập nhật trạng thái trong `docs/specs/TOPICS.md`.
+- **Kiểm tra sau merge trên `dev`** (chạy tại root `/Users/daoquanghung/Projects/me-may`):
+  - Backend: `bash code/backend/run-local.sh -B -ntp clean verify` (`me_may_test`, Flyway V49) → `Tests run: 684, Failures: 0, Errors: 0, Skipped: 3` (live media skip), `BUILD SUCCESS` (`01:40 min`).
+  - Frontend: `npm --prefix code/frontend test -- --watch=false` → `103 passed (103)` file, `936 passed (936)` test; `npm --prefix code/frontend run build` và `npm --prefix code/frontend run build:workers` đều `EXIT 0`.
+  - Tài liệu & diff: `wc -l` các file markdown quản lý (`TOPICS.md` 173, `README.md` 59, `PROGRESS.md` 123, `ROLLOUT_CHECKS.md` 174 — đều `≤ 400` dòng) và `git diff --check` đạt.
+  - **Chưa chạy**: kiểm tra trình duyệt thật (Chrome) và kiểm tra SSR/HTML trực tiếp trên Cloudflare Workers / môi trường production.
+- **Việc còn mở & bước tiếp theo**: sau khi owner kiểm thử trình duyệt (nếu cần), owner tự `git push origin dev`, merge `main` và deploy **backend (V48 + V49) trước frontend/Worker** theo `docs/runbooks/ROLLOUT_CHECKS.md`.
+- **Git**: chuẩn bị hoàn tất merge commit trên `dev`; chưa `push origin dev`, chưa merge `main`, giữ nguyên nhánh `claude/customer-bill-sync-social`.

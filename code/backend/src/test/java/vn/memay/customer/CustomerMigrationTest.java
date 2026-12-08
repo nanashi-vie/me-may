@@ -20,6 +20,13 @@ class CustomerMigrationTest {
    assertThat(jdbc.queryForObject("insert into customer(id,full_name) values(1000000,'Large') returning customer_code",String.class)).isEqualTo("KH-1000000");
    assertThatThrownBy(()->jdbc.update("insert into customer(full_name,status) values('Bad','BAD')")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
    assertThatThrownBy(()->jdbc.update("insert into customer(full_name,version) values('Bad',-1)")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+   cfg.target("47").load().migrate();
+   var before48=jdbc.queryForList("select id,full_name,phone from customer order by id");
+   cfg.target("48").load().migrate();
+   assertThat(jdbc.queryForList("select id,full_name,phone from customer order by id")).isEqualTo(before48);
+   var withSocial=jdbc.queryForMap("insert into customer(full_name,facebook_name,instagram_id) values('FB User','Hương Thi','@huong.ig') returning facebook_name,instagram_id");
+   assertThat(withSocial.get("facebook_name")).isEqualTo("Hương Thi");
+   assertThat(withSocial.get("instagram_id")).isEqualTo("@huong.ig");
   }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
  }
 }

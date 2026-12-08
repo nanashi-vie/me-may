@@ -2,6 +2,7 @@ package vn.memay.order;
 import org.springframework.stereotype.Service;
 import vn.memay.auth.AdminUser;
 import vn.memay.catalogue.BookStockService;
+import vn.memay.customer.CustomerService;
 import vn.memay.customer.CustomerValidation;
 import vn.memay.common.AdminApiException;
 import java.util.*;
@@ -10,15 +11,16 @@ import static vn.memay.order.OrderDtos.*;
 import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderDraftService {
- private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;
- public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;}
+ private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;private final CustomerService customers;
+ public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match,CustomerService customers){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;this.customers=customers;}
  public MutationResult create(CreateRequest r,AdminUser actor){return mutations.run(actor,"CREATE",null,r.meta(),r,()->{
   var c=customer(id(r.customerId(),"customerId"));String type=type(r.fulfillmentType(),"IMMEDIATE");
   return db.jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,fulfillment_type,recipient_name,recipient_phone,shipping_address,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,?,?) returning id",Long.class,c.get("id"),c.get("customer_code"),c.get("full_name"),c.get("phone"),type,c.get("full_name"),c.get("phone"),c.get("default_address"),actor.getId(),Timestamp.from(db.clock.instant()),Timestamp.from(db.clock.instant()));
  });}
- public MutationResult update(long id,UpdateRequest r,AdminUser actor){return mutations.run(actor,"UPDATE",id,r.meta(),r,()->{
+ public MutationResult update(long id,UpdateRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"UPDATE",id,r.meta(),r,()->{
   var old=db.require(id,false);editable(old);long customerId=r.customerId()==null?Long.parseLong(old.customerId()):id(r.customerId(),"customerId");
-  if(customerId!=Long.parseLong(old.customerId())){
+  boolean switched=customerId!=Long.parseLong(old.customerId());
+  if(switched){
    transition(old.status()==Status.DRAFT&&old.payments().isEmpty());var c=customer(customerId);
    db.jdbc.update("update orders set customer_id=?,customer_code_snapshot=?,customer_name_snapshot=?,customer_phone_snapshot=? where id=?",customerId,c.get("customer_code"),c.get("full_name"),c.get("phone"),id);
   }
@@ -28,8 +30,17 @@ public class OrderDraftService {
   if(r.shippingFee()!=null)number(r.shippingFee(),"shippingFee",0,MAX);
   boolean overridden=r.parcelWeightOverridden()==null&&r.parcelWeightGrams()==null?old.parcelWeightOverridden():Boolean.TRUE.equals(r.parcelWeightOverridden());
   Long weight=r.parcelWeightOverridden()==null&&r.parcelWeightGrams()==null?old.parcelWeightGrams():overridden?number(r.parcelWeightGrams(),"parcelWeightGrams",1,MAX):null;
-  db.jdbc.update("update orders set fulfillment_type=?,discount_amount=?,recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=?,parcel_weight_grams=?,parcel_weight_overridden=?,parcel_weight_needs_review=false where id=?",type,discount,text(r.recipientName(),"recipientName",150,false),CustomerValidation.normalizePhone(r.recipientPhone()),text(r.shippingAddress(),"shippingAddress",500,false),r.shippingFee(),weight,overridden,id);
-  refresh(id,false,discount!=old.discountAmount()||!Objects.equals(r.shippingFee(),old.shippingFee()));return id;
+  String recName=text(r.recipientName(),"recipientName",150,false);
+  String recPhone=CustomerValidation.normalizePhone(r.recipientPhone());
+  String recAddress=text(r.shippingAddress(),"shippingAddress",500,false);
+  db.jdbc.update("update orders set fulfillment_type=?,discount_amount=?,recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=?,parcel_weight_grams=?,parcel_weight_overridden=?,parcel_weight_needs_review=false where id=?",type,discount,recName,recPhone,recAddress,r.shippingFee(),weight,overridden,id);
+  refresh(id,false,discount!=old.discountAmount()||!Objects.equals(r.shippingFee(),old.shippingFee()));
+  List<DuplicateCustomerMatch> matches=List.of();
+  if(!switched||Boolean.TRUE.equals(r.syncCustomerProfile())){
+   matches=customers.syncFromOrder(customerId,id,recName,recPhone,recAddress,"PICKUP".equals(old.shippingProvider()),Boolean.TRUE.equals(r.syncCustomerProfile()),actor)
+    .stream().map(m->new DuplicateCustomerMatch(m.id(),m.customerCode(),m.fullName())).toList();
+  }
+  return new OrderMutations.WriteResult(id,matches);
  });}
  public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_ADD",id,r.meta(),r,()->{writeItem(id,null,r,actor);return id;});}
  public MutationResult updateItem(long id,long itemId,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_UPDATE",id,r.meta(),Arrays.asList(itemId,r),()->{writeItem(id,itemId,r,actor);return id;});}

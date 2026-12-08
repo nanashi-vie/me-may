@@ -20,7 +20,7 @@ describe('Public theme switch', () => {
     TestBed.configureTestingModule({ providers: [
       { provide: MetricsBeacon, useValue: { visit } },
       provideRouter([]),
-      { provide: PublicApi, useValue: { collections: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const f = TestBed.createComponent(PublicLayout);
@@ -85,7 +85,7 @@ describe('Public theme switch', () => {
   it('syncs theme-color meta tag to brand red and restores white on destroy', async () => {
     const meta = TestBed.configureTestingModule({ providers: [
       provideRouter([]),
-      { provide: PublicApi, useValue: { collections: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] }).inject(Meta);
     const f = TestBed.createComponent(PublicLayout);
@@ -110,7 +110,7 @@ describe('Public theme switch', () => {
           ],
         },
       ]),
-      { provide: PublicApi, useValue: { collections: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const wishlist = TestBed.inject(WishlistStore);
@@ -159,5 +159,26 @@ describe('Public theme switch', () => {
     harness.detectChanges();
     expect(nav()).toBeTruthy();
     expect(items()[3].classList.contains('active')).toBe(true);
+  });
+
+  it('hides Chủ đề nav when topics is empty and shows /chu-de links when topics exist', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([]),
+      { provide: PublicApi, useValue: {
+        collections: () => of([]),
+        topics: () => of([
+          { id: '1', slug: 'the-thao', name: 'Thể thao', description: null, bookCount: 3, cover: null },
+        ]),
+        taxonomy: () => of(null),
+      } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] });
+    const f = TestBed.createComponent(PublicLayout);
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    const links = Array.from((f.nativeElement as HTMLElement).querySelectorAll('#nav-topics-menu a'))
+      .map((a) => ({ text: a.textContent?.trim(), href: a.getAttribute('href') }));
+    expect(links).toEqual([{ text: 'Thể thao', href: '/chu-de/the-thao' }]);
   });
 });

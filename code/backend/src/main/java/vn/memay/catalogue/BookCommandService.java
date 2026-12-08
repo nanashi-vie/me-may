@@ -122,8 +122,10 @@ public class BookCommandService {
         Integer box = options != null && options.storageBoxSupplied() ? options.storageBoxNumber() : null;
         storageBoxes.requireExisting(box);
         var featureCodes = options != null && options.featuresSupplied() ? features.validate(options.featureCodes(), List.of()) : List.<String>of();
+        var topicIds = options != null && options.topicsSupplied() ? validateTopics(options.topicIds(), Set.of()) : List.<Long>of();
         var aggregate = createAggregate(actor, input, unitPrice, false, box);
         if (!featureCodes.isEmpty()) features.save(aggregate.listing().id, featureCodes);
+        if (!topicIds.isEmpty()) saveTopics(aggregate.listing().id, topicIds);
         var result = mapper.detail(aggregate.book(), aggregate.listing());
         var snapshot = audit.snapshot(result);
         snapshot.put("source", "IMPORT");
@@ -156,6 +158,8 @@ public class BookCommandService {
             fingerprintInput=java.util.Arrays.asList(fingerprintInput,publication,options.featuresSupplied()?options.featureCodes():null);
         if (options.storageBoxNumber() != null)
             fingerprintInput = List.of(fingerprintInput, "storageBoxNumber", options.storageBoxNumber());
+        if (options.topicsSupplied())
+            fingerprintInput = List.of(fingerprintInput, "topicIds", options.topicIds());
         final Object normalizedFingerprint=fingerprintInput;
         String fingerprint = timings.measure("fingerprint", () -> {
             try {
@@ -192,8 +196,10 @@ public class BookCommandService {
             throw AdminApiException.field("title","Nhập tên sách hoặc ít nhất một ảnh");
         storageBoxes.requireExisting(options.storageBoxNumber());
         var codes=features.validate(options.featureCodes(),List.of());
+        var topicIds = options.topicsSupplied() ? validateTopics(options.topicIds(), Set.of()) : List.<Long>of();
         var aggregate = createAggregate(actor, w, options.unitPrice(),target==Publication.ARCHIVED,options.storageBoxNumber());
         features.save(aggregate.listing().id,codes);
+        if (!topicIds.isEmpty()) saveTopics(aggregate.listing().id, topicIds);
         var b = aggregate.book();
         var l = aggregate.listing();
         long id = b.id;
@@ -280,6 +286,12 @@ public class BookCommandService {
             return null;
         });
         var codes=options.featuresSupplied()?features.validate(options.featureCodes(),before.features()):before.features().stream().map(Feature::code).toList();
+        var previousTopics = new HashSet<>(before.topicIds());
+        var topicIds = options.topicsSupplied()
+                ? validateTopics(options.topicIds(), previousTopics)
+                : before.topicIds().stream().map(Long::parseLong).toList();
+        var topicStrings = topicIds.stream().map(Object::toString).toList();
+        boolean topicsChanged = options.topicsSupplied() && !topicStrings.equals(before.topicIds());
         boolean metadataChanged=metadataChanged(before,mediaMetadata);
         boolean featureChanged=!codes.equals(before.features().stream().map(Feature::code).toList());
         boolean publishing=publishAfterSave && l.publicationStatus==Publication.ARCHIVED;
@@ -288,7 +300,7 @@ public class BookCommandService {
         boolean mediaChanged = reordered != null && (reordered.size() != before.media().size() ||
                 reordered.stream().anyMatch(a -> before.media().stream().noneMatch(m ->
                         a.mediaId().toString().equals(m.id()) && a.role().canonical()==m.role())));
-        if (mapper.write(before).equals(w) && !mediaChanged && !featureChanged && !metadataChanged && !publishing && Objects.equals(unitPrice,b.unitPricePerKgVnd)
+        if (mapper.write(before).equals(w) && !mediaChanged && !featureChanged && !topicsChanged && !metadataChanged && !publishing && Objects.equals(unitPrice,b.unitPricePerKgVnd)
                 && Objects.equals(storageBox,b.storageBoxNumber))
             return before;
         apply(b, l, w);
@@ -298,6 +310,7 @@ public class BookCommandService {
         mappings(l, w);
         variants.save(id, w.variants());
         if(featureChanged) features.save(l.id,codes);
+        if(topicsChanged) saveTopics(l.id, topicIds);
         if(metadataChanged) {
             var active=images.findByBookCopyIdAndState(id,MediaDtos.MediaState.ACTIVE);
             for(var metadata:mediaMetadata) {
@@ -407,5 +420,30 @@ public class BookCommandService {
         jdbc.update("delete from listing_collection where listing_id=?", l.id);
         for (String value : w.collectionIds())
             jdbc.update("insert into listing_collection values (?,?)", l.id, Long.parseLong(value));
+    }
+
+    private List<Long> validateTopics(List<String> rawTopicIds, Set<String> previous) {
+        if (rawTopicIds == null || rawTopicIds.isEmpty())
+            return List.of();
+        var ids = new LinkedHashSet<Long>();
+        for (String value : rawTopicIds) {
+            long id;
+            try {
+                id = Long.parseLong(value);
+            } catch (RuntimeException e) {
+                throw AdminApiException.field("topicIds", "ID chủ đề không hợp lệ");
+            }
+            var active = jdbc.queryForList("select active from topic where id=?", Boolean.class, id);
+            if (active.isEmpty() || (!Boolean.TRUE.equals(active.getFirst()) && !previous.contains(Long.toString(id))))
+                throw AdminApiException.field("topicIds", "Chủ đề không hoạt động");
+            ids.add(id);
+        }
+        return ids.stream().sorted().toList();
+    }
+
+    private void saveTopics(long listingId, List<Long> topicIds) {
+        jdbc.update("delete from listing_topic where listing_id=?", listingId);
+        for (Long topicId : topicIds)
+            jdbc.update("insert into listing_topic(listing_id, topic_id) values (?, ?)", listingId, topicId);
     }
 }

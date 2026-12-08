@@ -40,6 +40,8 @@ export class CataloguePage {
   readonly page = signal<Page<PublicBook> | null>(null);
   readonly title = signal('Tất cả sách');
   readonly isCollection = signal(false);
+  readonly isTopic = signal(false);
+  readonly topicDescription = signal<string | null>(null);
   readonly taxonomy = signal<Taxonomy | null>(null);
   readonly categories = computed<TaxonomyOption<CategoryCode>[]>(() => {
     const list = this.taxonomy()?.categories;
@@ -49,8 +51,16 @@ export class CataloguePage {
     const list = this.taxonomy()?.ageGroups;
     return list?.length ? list : DEFAULT_AGE_GROUPS;
   });
+  readonly topics = computed<TaxonomyOption[]>(() => this.taxonomy()?.topics ?? []);
   readonly applied = signal<CatalogueFilter>(readFilters(this.route.snapshot.queryParamMap));
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    if (this.isTopic()) {
+      return [
+        { label: 'Trang chủ', link: '/' },
+        { label: 'Tất cả sách', link: '/sach' },
+        { label: this.title() },
+      ];
+    }
     if (this.isCollection()) {
       return [
         { label: 'Trang chủ', link: '/' },
@@ -99,25 +109,35 @@ export class CataloguePage {
       .pipe(
         tap(([params, p]) => {
           const f = readFilters(p);
-          this.isCollection.set(!!params.get('slug'));
+          const slug = params.get('slug') || undefined;
+          const topicMode = this.route.snapshot.data['mode'] === 'topic';
+          this.isTopic.set(Boolean(topicMode && slug));
+          this.isCollection.set(Boolean(!topicMode && slug));
           this.applied.set(f);
-          this.draft = { ...f, age: [...f.age] };
-          if (!params.get('slug')) {
+          this.draft = { ...f, age: [...f.age], topic: [...(f.topic ?? [])] };
+          if (!slug) {
+            this.topicDescription.set(null);
             this.title.set(f.category ? categoryLabel(f.category, this.categories()) : 'Tất cả sách');
           }
           this.loading.set(true);
           this.error.set(0);
         }),
-        switchMap(([p]) =>
-          this.api
-            .books(readFilters(this.route.snapshot.queryParamMap), p.get('slug') || undefined)
+        switchMap(([p]) => {
+          const slug = p.get('slug') || undefined;
+          const topicMode = this.route.snapshot.data['mode'] === 'topic';
+          return this.api
+            .books(
+              readFilters(this.route.snapshot.queryParamMap),
+              !topicMode ? slug : undefined,
+              topicMode ? slug : undefined,
+            )
             .pipe(
               map((data) => ({ data, error: 0 })),
               catchError((e: HttpErrorResponse) =>
                 of({ data: null, error: e.status === 404 ? 404 : 503 }),
               ),
-            ),
-        ),
+            );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe(({ data, error }) => {
@@ -129,17 +149,25 @@ export class CataloguePage {
           return;
         }
         const result = data!;
-        if ('books' in result) {
+        let description = 'Sách ngoại văn đã qua sử dụng, ảnh thật và tình trạng rõ ràng.';
+        if ('topic' in result) {
+          this.title.set(result.topic.name);
+          this.topicDescription.set(result.topic.description);
+          if (result.topic.description) description = result.topic.description;
+          this.page.set(result.books);
+        } else if ('collection' in result) {
+          this.topicDescription.set(null);
           this.title.set(result.collection.name);
           this.page.set(result.books);
         } else {
+          this.topicDescription.set(null);
           const cat = this.applied().category;
           this.title.set(cat ? categoryLabel(cat, this.categories()) : 'Tất cả sách');
           this.page.set(result);
         }
         this.meta.set(
           this.title() + ' | Mẹ Mây',
-          'Sách ngoại văn đã qua sử dụng, ảnh thật và tình trạng rõ ràng.',
+          description,
           this.router.url,
         );
       });
@@ -158,6 +186,13 @@ export class CataloguePage {
     this.draft.age = (event.target as HTMLInputElement).checked
       ? [...this.draft.age, code]
       : this.draft.age.filter((a) => a !== code);
+  }
+
+  toggleTopic(slug: string, event: Event) {
+    const current = this.draft.topic ?? [];
+    this.draft.topic = (event.target as HTMLInputElement).checked
+      ? [...current, slug]
+      : current.filter((t) => t !== slug);
   }
 
   changeSort(sort: string) {

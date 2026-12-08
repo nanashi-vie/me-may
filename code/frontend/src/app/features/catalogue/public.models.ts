@@ -28,8 +28,14 @@ export interface PublicBookMedia {
   cacheKey?: string;
   imageVariants?: PublicImageVariant[];
 }
+export interface TopicChip {
+  id: string;
+  slug: string;
+  name: string;
+}
 export interface PublicBook {
   features?: { code: string; label: string }[];
+  topics?: TopicChip[];
   variants: PublicVariant[];
   id: string;
   bookCode: string;
@@ -68,6 +74,7 @@ export interface BookSuggestion {
 export interface SearchSuggestions {
   keywords: string[];
   books: BookSuggestion[];
+  topics?: TopicChip[];
 }
 export interface RelatedBooks {
   samePublisherBooks: PublicBook[];
@@ -76,6 +83,18 @@ export interface RelatedBooks {
 export interface Collection {
   slug: string;
   name: string;
+}
+export interface TopicSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  bookCount: number;
+  cover: PublicBookMedia | null;
+}
+export interface TopicPage {
+  topic: TopicSummary;
+  books: Page<PublicBook>;
 }
 export interface HeroBanner {
   id: string;
@@ -87,6 +106,7 @@ export interface HeroBanner {
 }
 export interface HomeData {
   banners?: HeroBanner[];
+  topicStrip?: TopicSummary[];
   shelves: { title: string; href: string; books: PublicBook[] }[];
 }
 export interface ContactConfig {
@@ -104,6 +124,7 @@ export interface CatalogueFilter {
   category: string;
   binding: string;
   age: string[];
+  topic?: string[];
   sort: string;
   page: number;
 }

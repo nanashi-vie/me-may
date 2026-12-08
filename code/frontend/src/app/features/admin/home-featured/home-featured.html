@@ -36,6 +36,8 @@
             <span class="shelf-meta">
               @if (shelf.categoryCode) {
                 Thể loại: {{ shelf.categoryCode }}
+              } @else if (shelf.topicSlug) {
+                Chủ đề: /chu-de/{{ shelf.topicSlug }}
               } @else if (shelf.collectionSlug) {
                 Bộ sưu tập: /bo-suu-tap/{{ shelf.collectionSlug }}
               } @else {

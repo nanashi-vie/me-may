@@ -5,7 +5,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Subject, catchError, combineLatest, of, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CustomerApi } from '../customer-api';
-import { CustomerDetail } from '../customer-models';
+import { CustomerDetail, SOCIAL_FIELDS } from '../customer-models';
 import { CustomerOrderHistory } from '../../orders/customer-order-history/customer-order-history';
 import { CustomerForm } from '../customer-form/customer-form';
 import { Toast } from '../../../../shared/toast/toast';
@@ -29,11 +29,7 @@ export class CustomerDetailPage {
   readonly error = signal('');
   private readonly toast = inject(Toast);
   readonly backQuery = this.route.snapshot.queryParams;
-  readonly socialFields = [
-    { key: 'zaloName', label: 'Tên Zalo' },
-    { key: 'tiktokId', label: 'Tên TikTok' },
-    { key: 'threadsId', label: 'Tên Threads' },
-  ] as const;
+  readonly socialFields = SOCIAL_FIELDS;
   constructor() {
     combineLatest([
       this.route.paramMap,

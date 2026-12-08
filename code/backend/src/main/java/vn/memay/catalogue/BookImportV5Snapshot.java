@@ -39,12 +39,14 @@ public class BookImportV5Snapshot {
         var ages=grouped("select listing_id,age_group from listing_age_group where listing_id=any(?)",listings);
         var features=grouped("select listing_id,feature_code from listing_feature where listing_id=any(?) order by position",listings);
         var collections=grouped("select lc.listing_id,c.slug from listing_collection lc join collection c on c.id=lc.collection_id where lc.listing_id=any(?)",listings);
+        var topics=grouped("select lt.listing_id,t.slug from listing_topic lt join topic t on t.id=lt.topic_id where lt.listing_id=any(?)",listings);
         var out=new ArrayList<Current>();
         for(var row:rows) {
             var cells=row.cells;
             cells.put("dac_diem",String.join(";",features.getOrDefault(row.listingId,List.of())));
             cells.put("do_tuoi",String.join(";",ages.getOrDefault(row.listingId,List.of()).stream().sorted(Comparator.comparingInt(AGE_ORDER::indexOf)).toList()));
             cells.put("bo_suu_tap",String.join(";",collections.getOrDefault(row.listingId,List.of()).stream().sorted().toList()));
+            cells.put("chu_de",String.join(";",topics.getOrDefault(row.listingId,List.of()).stream().sorted().toList()));
             out.add(new Current(row.id,row.code,row.version,row.publication,row.publishedAt,row.deleted,ordered(cells)));
         }
         return out;

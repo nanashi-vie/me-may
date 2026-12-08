@@ -14,7 +14,7 @@ import {
 } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CustomerApi } from '../customer-api';
-import { CustomerDetail, CustomerFilter, CustomerSummary, Page } from '../customer-models';
+import { CustomerDetail, CustomerFilter, CustomerSummary, Page, SOCIAL_FIELDS } from '../customer-models';
 import { TrashIcon } from '../../../../shared/trash-icon/trash-icon';
 import { TrashDialog } from '../../trash/trash-dialog/trash-dialog';
 import { CustomerForm } from '../customer-form/customer-form';
@@ -126,6 +126,12 @@ export class CustomerList {
   onTrashed(code: string) {
     this.toast.show('Đã chuyển ' + code + ' vào Thùng rác.');
     this.refresh();
+  }
+  channels(c: CustomerSummary): { label: string; value: string }[] {
+    return SOCIAL_FIELDS.flatMap((f) => {
+      const value = c[f.key]?.trim();
+      return value ? [{ label: f.shortLabel, value }] : [];
+    });
   }
   canLeave() {
     const editor = this.editor();

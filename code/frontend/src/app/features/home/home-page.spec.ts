@@ -398,4 +398,56 @@ describe('HomePage Flash Sale strip', () => {
     expect(el.querySelector('.flash-section')).toBeTruthy();
     expect(el.querySelector('.flash-strip')).toBeNull();
   });
+
+  it('renders TopicStrip directly below Flash Sale and styles TOPIC shelves with centered uppercase title', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: PublicApi,
+          useValue: {
+            home: () =>
+              of({
+                topicStrip: [
+                  {
+                    id: '1',
+                    slug: 'the-thao',
+                    name: 'Thể thao',
+                    description: null,
+                    bookCount: 2,
+                    cover: { role: 'FRONT', alt: 'Sport', contentPath: '/api/v1/books/a/media/FRONT' },
+                  },
+                ],
+                shelves: [
+                  {
+                    title: 'Thể thao',
+                    href: '/chu-de/the-thao',
+                    books: [
+                      {
+                        id: '1', bookCode: 'MM-000001', slug: 'a', title: 'Soccer', publisher: null, author: null,
+                        ageGroups: [], categoryCode: 'PICTURE_BOOK', binding: 'HARDCOVER', conditionGrade: null,
+                        conditionNote: null, priceMinVnd: 50000, priceMaxVnd: 50000, salePriceVnd: null,
+                        saleEndsAt: null, weightG: 200, description: null, readingLevel: null,
+                        readingVideoUrl: null, availability: 'AVAILABLE', media: [], variants: [],
+                      },
+                    ],
+                  },
+                ],
+              }),
+            sale: () => of({ serverNow: NOW, endsAt: null, items: [], upcoming: null }),
+          },
+        },
+        { provide: PublicClock, useValue: { now: signal(Date.parse(NOW)), align: vi.fn() } },
+      ],
+    });
+    const f = TestBed.createComponent(HomePage);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('app-topic-strip h2')?.textContent?.trim()).toBe('Khám phá sách theo chủ đề');
+    const topicShelf = el.querySelector('section.shelf.shelf--topic')!;
+    expect(topicShelf).toBeTruthy();
+    expect(topicShelf.querySelector('h2')?.textContent?.trim()).toBe('Thể thao');
+    expect(topicShelf.querySelector('.topic-shelf-more a')?.getAttribute('href')).toBe('/chu-de/the-thao');
+  });
 });

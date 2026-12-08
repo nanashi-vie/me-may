@@ -14,11 +14,30 @@ public final class PublicCatalogueDtos {
     public record Variant(String id, String name, boolean available) {
     }
 
+    public record TopicChip(String id, String slug, String name) {
+    }
+
+    public record TopicSummary(String id, String slug, String name, String description, long bookCount, Media cover) {
+    }
+
+    public record TopicPage(TopicSummary topic, BookDtos.Page<Book> books) {
+    }
+
     public record Book(String id, String bookCode, String slug, String title, String publisher, String author,
             List<String> ageGroups, String categoryCode, String binding, String conditionGrade, String conditionNote,
             Long priceMinVnd, Long priceMaxVnd, Long salePriceVnd, Instant saleEndsAt, Long weightG, String description,
             String readingLevel,
-            String readingVideoUrl, String availability, List<Media> media, List<Variant> variants, List<BookDtos.Feature> features) {
+            String readingVideoUrl, String availability, List<Media> media, List<Variant> variants,
+            List<BookDtos.Feature> features, List<TopicChip> topics) {
+        public Book(String id, String bookCode, String slug, String title, String publisher, String author,
+                List<String> ageGroups, String categoryCode, String binding, String conditionGrade, String conditionNote,
+                Long priceMinVnd, Long priceMaxVnd, Long salePriceVnd, Instant saleEndsAt, Long weightG, String description,
+                String readingLevel, String readingVideoUrl, String availability, List<Media> media,
+                List<Variant> variants, List<BookDtos.Feature> features) {
+            this(id, bookCode, slug, title, publisher, author, ageGroups, categoryCode, binding, conditionGrade,
+                    conditionNote, priceMinVnd, priceMaxVnd, salePriceVnd, saleEndsAt, weightG, description,
+                    readingLevel, readingVideoUrl, availability, media, variants, features, List.of());
+        }
     }
 
     public record Collection(String slug, String name) {
@@ -30,7 +49,10 @@ public final class PublicCatalogueDtos {
     public record Shelf(String title, String href, List<Book> books) {
     }
 
-    public record Home(List<Shelf> shelves, List<HeroBannerService.Banner> banners) {
+    public record Home(List<Shelf> shelves, List<HeroBannerService.Banner> banners, List<TopicSummary> topicStrip) {
+        public Home(List<Shelf> shelves, List<HeroBannerService.Banner> banners) {
+            this(shelves, banners, List.of());
+        }
     }
 
     public record Contact(String hotlineUrl, String groupUrl) {
@@ -44,6 +66,9 @@ public final class PublicCatalogueDtos {
             String availability, Media cover) {
     }
 
-    public record SearchSuggestions(List<String> keywords, List<BookSuggestion> books) {
+    public record SearchSuggestions(List<String> keywords, List<BookSuggestion> books, List<TopicChip> topics) {
+        public SearchSuggestions(List<String> keywords, List<BookSuggestion> books) {
+            this(keywords, books, List.of());
+        }
     }
 }

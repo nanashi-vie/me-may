@@ -21,6 +21,8 @@ const customer = {
   zaloName: 'Lan Nguyễn',
   tiktokId: '@lan',
   threadsId: '@lan.books',
+  facebookName: 'Lan FB',
+  instagramId: '@lan.ig',
   note: '<script>alert(1)</script>',
 };
 describe('CustomerDetailPage', () => {
@@ -61,6 +63,10 @@ describe('CustomerDetailPage', () => {
       'Tên Zalo',
       'Tên TikTok',
       'Tên Threads',
+      'Tên Facebook',
+      'Tên Instagram',
+      'Lan FB',
+      '@lan.ig',
       '@lan.books',
       'Khách hàng chưa có đơn hàng.',
       '<script>alert(1)</script>',

@@ -84,7 +84,23 @@ public final class BookDtos {
                         String readingLevel, String readingVideoUrl, List<String> collectionIds,
                         Publication publication,
                         Availability availability, Instant publishedAt, Instant createdAt, Instant updatedAt,
-                        List<MediaView> media, List<VariantView> variants, long totalStock, Long unitPricePerKgVnd, List<Feature> features, Integer storageBoxNumber) {
+                        List<MediaView> media, List<VariantView> variants, long totalStock, Long unitPricePerKgVnd,
+                        List<Feature> features, Integer storageBoxNumber, List<String> topicIds) {
+                public BookDetail(String id, String bookCode, String slug, long version, String title, String isbn,
+                                String publisher, String author, String language, String binding, String conditionGrade,
+                                String conditionNote, Long priceMinVnd, Long priceMaxVnd, Long weightG, String description,
+                                String categoryCode, List<String> ageGroups,
+                                String readingLevel, String readingVideoUrl, List<String> collectionIds,
+                                Publication publication,
+                                Availability availability, Instant publishedAt, Instant createdAt, Instant updatedAt,
+                                List<MediaView> media, List<VariantView> variants, long totalStock, Long unitPricePerKgVnd,
+                                List<Feature> features, Integer storageBoxNumber) {
+                        this(id, bookCode, slug, version, title, isbn, publisher, author, language, binding,
+                                conditionGrade, conditionNote, priceMinVnd, priceMaxVnd, weightG, description,
+                                categoryCode, ageGroups, readingLevel, readingVideoUrl, collectionIds, publication,
+                                availability, publishedAt, createdAt, updatedAt, media, variants, totalStock,
+                                unitPricePerKgVnd, features, storageBoxNumber, List.of());
+                }
                 @com.fasterxml.jackson.annotation.JsonProperty("internalNote")
                 public String internalNote() { return conditionNote; }
                 @com.fasterxml.jackson.annotation.JsonProperty("stock")
@@ -99,12 +115,15 @@ public final class BookDtos {
                         long totalStock, Instant publishedAt, List<String> missingFields, Integer storageBoxNumber, List<String> unverifiedSourceRoles) {
         }
 
-        public record BookFilter(String q, Publication publication, Availability availability, int page, int size, Boolean unpublishedOnly, Boolean missingOnly, String category, String binding, Long focusId, Integer storageBoxNumber) {
+        public record BookFilter(String q, Publication publication, Availability availability, int page, int size, Boolean unpublishedOnly, Boolean missingOnly, String category, String binding, Long focusId, Integer storageBoxNumber, String topic) {
+                public BookFilter(String q, Publication publication, Availability availability, int page, int size, Boolean unpublishedOnly, Boolean missingOnly, String category, String binding, Long focusId, Integer storageBoxNumber) {
+                        this(q, publication, availability, page, size, unpublishedOnly, missingOnly, category, binding, focusId, storageBoxNumber, null);
+                }
                 public BookFilter(String q, Publication publication, Availability availability, int page, int size, Boolean unpublishedOnly, Boolean missingOnly, String category, String binding, Long focusId) {
-                        this(q, publication, availability, page, size, unpublishedOnly, missingOnly, category, binding, focusId, null);
+                        this(q, publication, availability, page, size, unpublishedOnly, missingOnly, category, binding, focusId, null, null);
                 }
                 public BookFilter(String q,Publication publication,Availability availability,int page,int size,Boolean unpublishedOnly) {
-                        this(q,publication,availability,page,size,unpublishedOnly,null,null,null,null);
+                        this(q,publication,availability,page,size,unpublishedOnly,null,null,null,null,null,null);
                 }
                 public BookFilter(String q,Publication publication,Availability availability,int page,int size) {
                         this(q,publication,availability,page,size,null);

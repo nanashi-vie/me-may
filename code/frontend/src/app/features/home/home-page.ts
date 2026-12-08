@@ -25,6 +25,7 @@ import {
   saleRefreshDelay,
 } from '../catalogue/catalogue-state';
 import { BookCarousel } from '../catalogue/book-carousel/book-carousel';
+import { TopicStrip } from './topic-strip/topic-strip';
 import { PublicError } from '../catalogue/public-error';
 import { PageMetadata } from '../../core/page-metadata';
 import { HowToBuyDialog } from './how-to-buy-dialog/how-to-buy-dialog';
@@ -38,6 +39,7 @@ import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dial
     PublicSkeleton,
     RouterLink,
     BookCarousel,
+    TopicStrip,
     PublicError,
     HowToBuyDialog,
     ShippingPromoDialog,

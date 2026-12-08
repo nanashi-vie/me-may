@@ -16,6 +16,8 @@ const detail: CustomerDetail = {
   zaloName: null,
   tiktokId: null,
   threadsId: null,
+  facebookName: null,
+  instagramId: null,
   note: null,
   status: 'ACTIVE',
   version: 0,
@@ -56,7 +58,8 @@ describe('CustomerForm', () => {
     c.open();
     f.detectChanges();
     const text = f.nativeElement.textContent;
-    for (const label of ['Tên Zalo', 'Tên TikTok', 'Tên Threads']) expect(text).toContain(label);
+    for (const label of ['Tên Zalo', 'Tên TikTok', 'Tên Threads', 'Tên Facebook', 'Tên Instagram'])
+      expect(text).toContain(label);
     c.form.controls.fullName.setValue('Lan');
     c.form.markAsDirty();
     const saved = vi.fn();

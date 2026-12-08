@@ -2,6 +2,7 @@ package vn.memay.order;
 import org.springframework.stereotype.Service;
 import vn.memay.auth.AdminUser;
 import vn.memay.catalogue.BookStockService;
+import vn.memay.customer.CustomerService;
 import vn.memay.customer.CustomerValidation;
 import vn.memay.common.AdminApiException;
 import java.sql.Timestamp;
@@ -10,15 +11,21 @@ import static vn.memay.order.OrderDtos.*;
 import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderShippingService {
- private final OrderRepository db;private final OrderMutations mutations;private final OrderInventory inventory;private final BookStockService stock;
- public OrderShippingService(OrderRepository db,OrderMutations mutations,OrderInventory inventory,BookStockService stock){this.db=db;this.mutations=mutations;this.inventory=inventory;this.stock=stock;}
- public MutationResult finalizeOrder(long id,ShippingRequest r,AdminUser actor){return mutations.run(actor,"FINALIZE",id,r.meta(),r,()->{
+ private final OrderRepository db;private final OrderMutations mutations;private final OrderInventory inventory;private final BookStockService stock;private final CustomerService customers;
+ public OrderShippingService(OrderRepository db,OrderMutations mutations,OrderInventory inventory,BookStockService stock,CustomerService customers){this.db=db;this.mutations=mutations;this.inventory=inventory;this.stock=stock;this.customers=customers;}
+ private record AppliedRecipient(String name,String phone,String address,String provider){}
+ private List<DuplicateCustomerMatch> syncCustomer(String customerId,long orderId,String name,String phone,String address,boolean pickup,Boolean overwrite,AdminUser actor){
+  return customers.syncFromOrder(Long.parseLong(customerId),orderId,name,phone,address,pickup,Boolean.TRUE.equals(overwrite),actor)
+   .stream().map(m->new DuplicateCustomerMatch(m.id(),m.customerCode(),m.fullName())).toList();
+ }
+ public MutationResult finalizeOrder(long id,ShippingRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"FINALIZE",id,r.meta(),r,()->{
   var d=db.require(id,false);transition((d.status()==Status.DRAFT||d.status()==Status.KEEPING)&&!OrderKeepService.everShipped(d));OrderKeepService.requireItems(d);
-  apply(id,d,r);if(d.status()==Status.DRAFT)inventory.sync(id,actor);else inventory.verify(id,"ACTIVE");
-  db.jdbc.update("update orders set status='READY_TO_SHIP' where id=?",id);newPlan(id,0);return id;
+  var applied=apply(id,d,r);if(d.status()==Status.DRAFT)inventory.sync(id,actor);else inventory.verify(id,"ACTIVE");
+  db.jdbc.update("update orders set status='READY_TO_SHIP' where id=?",id);newPlan(id,0);
+  return new OrderMutations.WriteResult(id,syncCustomer(d.customerId(),id,applied.name(),applied.phone(),applied.address(),PICKUP.equals(applied.provider()),r.syncCustomerProfile(),actor));
  });}
  /** Saves customer bill fields while keeping the order in DRAFT or KEEPING (no stock reservation or shipment plan yet). */
- public MutationResult saveBill(long id,ShippingRequest r,AdminUser actor){return mutations.run(actor,"BILL_SAVE",id,r.meta(),r,()->{
+ public MutationResult saveBill(long id,ShippingRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"BILL_SAVE",id,r.meta(),r,()->{
   var d=db.require(id,false);transition((d.status()==Status.DRAFT||d.status()==Status.KEEPING)&&!OrderKeepService.everShipped(d));
   if(d.items().isEmpty())throw AdminApiException.field("items","Thêm ít nhất một cuốn");
   String provider=carrier(r.shippingProvider(),d.shippingProvider());
@@ -27,7 +34,7 @@ public class OrderShippingService {
   String address=text(r.shippingAddress(),"shippingAddress",500,false);
   if(PICKUP.equals(provider)){
    db.jdbc.update("update orders set recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=0,parcel_weight_grams=null,parcel_weight_overridden=false,parcel_weight_needs_review=false,cod_amount=0,cod_needs_review=false,customer_payment_mode=null,shipping_provider=?,tracking_code=null where id=?",name,phone,address,provider,id);
-   return id;
+   return new OrderMutations.WriteResult(id,syncCustomer(d.customerId(),id,name,phone,address,true,r.syncCustomerProfile(),actor));
   }
   if(r.additionalShippingFee()!=null&&r.additionalShippingFee()!=0)throw AdminApiException.field("additionalShippingFee","Không còn phí gửi lại");
   Long fee=r.shippingFee()==null?null:number(r.shippingFee(),"shippingFee",0,MAX);
@@ -40,9 +47,9 @@ public class OrderShippingService {
   String payment=r.shippingPaymentType()==null?d.shippingPaymentType():r.shippingPaymentType();
   if(!Set.of("PP_CASH","CC_CASH","PP_PM").contains(payment))throw AdminApiException.field("shippingPaymentType","Chọn phương thức trả phí");
   db.jdbc.update("update orders set recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=?,parcel_weight_grams=?,parcel_weight_overridden=?,parcel_weight_needs_review=false,cod_amount=?,cod_needs_review=false,shipping_payment_type=?,customer_payment_mode=?,shipping_provider=? where id=?",name,phone,address,fee,weight,overridden,cod,payment,mode,provider,id);
-  return id;
+  return new OrderMutations.WriteResult(id,syncCustomer(d.customerId(),id,name,phone,address,false,r.syncCustomerProfile(),actor));
  });}
- public MutationResult updateShipping(long id,ShippingRequest r,AdminUser actor){return mutations.run(actor,"SHIPPING_UPDATE",id,r.meta(),r,()->{
+ public MutationResult updateShipping(long id,ShippingRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"SHIPPING_UPDATE",id,r.meta(),r,()->{
   var d=db.require(id,false);
   if(d.status()==Status.COMPLETED){
    if(r.recipientName()!=null||r.recipientPhone()!=null||r.shippingAddress()!=null||r.shippingFee()!=null||r.parcelWeightGrams()!=null||r.parcelWeightOverridden()!=null||r.parcelWeightConfirmed()!=null||r.codAmount()!=null||r.codConfirmed()!=null||r.shippingPaymentType()!=null||r.customerPaymentMode()!=null||r.additionalShippingFee()!=null)throw AdminApiException.field("shipping","Sau bàn giao chỉ sửa mã vận đơn");
@@ -50,10 +57,12 @@ public class OrderShippingService {
    String provider=carrier(r.shippingProvider(),d.shippingProvider());if(PICKUP.equals(provider))throw AdminApiException.field("shippingProvider","Chỉ đổi giữa J&T và Shopee Express");
    String reason=text(r.reason(),"reason",1000,true),code=tracking(r.trackingCode());var current=latestHanded(d);uniqueTracking(d,code,current.id());
    db.jdbc.update("update order_shipments set tracking_code=?,shipping_snapshot=jsonb_set(shipping_snapshot,'{shippingProvider}',to_jsonb(?::text)) where id=?",code,provider,Long.parseLong(current.id()));db.jdbc.update("update orders set tracking_code=?,shipping_provider=? where id=?",code,provider,id);db.note(id,"TRACKING_CORRECTED",reason,r.meta(),actor);
+   return new OrderMutations.WriteResult(id);
   }else{
-   transition(d.status()==Status.READY_TO_SHIP);var current=planned(d);apply(id,d,r);
+   transition(d.status()==Status.READY_TO_SHIP);var current=planned(d);var applied=apply(id,d,r);
    updatePlan(id,current.id(),OrderRepository.nullableLong(current.shippingSnapshot(),"additionalShippingFee"));
-  }return id;
+   return new OrderMutations.WriteResult(id,syncCustomer(d.customerId(),id,applied.name(),applied.phone(),applied.address(),PICKUP.equals(applied.provider()),r.syncCustomerProfile(),actor));
+  }
  });}
  public MutationResult ship(long id,ShipRequest r,AdminUser actor){return mutations.run(actor,"SHIP",id,r.meta(),r,()->{
   var d=db.require(id,false);transition(d.status()==Status.READY_TO_SHIP);OrderKeepService.requireItems(d);var current=planned(d);
@@ -94,7 +103,7 @@ public class OrderShippingService {
   var shipment=latestHanded(d);db.jdbc.update("update order_shipments set state='FAILED',failed_at=?,failed_by=?,failure_reason=? where id=? and state='HANDED_OVER'",now(),actor.getId(),reason,Long.parseLong(shipment.id()));
   db.jdbc.update("update orders set status='CANCELLED',cancelled_at=?,cancelled_by=?,cancellation_reason=? where id=?",now(),actor.getId(),reason,id);db.note(id,"RETURN",reason,r.meta(),actor);return id;
  });}
- private void apply(long id,OrderDetail d,ShippingRequest r){
+ private AppliedRecipient apply(long id,OrderDetail d,ShippingRequest r){
   OrderKeepService.requireItems(d);String name=text(r.recipientName()==null?d.recipientName():r.recipientName(),"recipientName",150,true);
   String phone=phone(r.recipientPhone()==null?d.recipientPhone():r.recipientPhone());String provider=carrier(r.shippingProvider(),d.shippingProvider());
   String tracking=r.trackingCode()==null||r.trackingCode().equals(d.trackingCode())?d.trackingCode():r.trackingCode().isBlank()?null:tracking(r.trackingCode());
@@ -102,7 +111,7 @@ public class OrderShippingService {
    // The customer collects at the shop: no address, parcel, shipping fee or COD.
    String address=text(r.shippingAddress()==null?d.shippingAddress():r.shippingAddress(),"shippingAddress",500,false);
    db.jdbc.update("update orders set recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=0,parcel_weight_grams=null,parcel_weight_overridden=false,parcel_weight_needs_review=false,cod_amount=0,cod_needs_review=false,declared_value=?,customer_payment_mode=null,shipping_provider=?,tracking_code=null where id=?",name,phone,address,d.totals().goodsTotal(),provider,id);
-   return;
+   return new AppliedRecipient(name,phone,address,provider);
   }
   String address=text(r.shippingAddress()==null?d.shippingAddress():r.shippingAddress(),"shippingAddress",500,true);
   Long fee;
@@ -118,6 +127,7 @@ public class OrderShippingService {
   validateMonthly(mode,cod,add(d.totals().goodsTotal(),fee,"shippingFee"),d.totals().paidAmount());
   String payment=r.shippingPaymentType()==null?d.shippingPaymentType():r.shippingPaymentType();if(!Set.of("PP_CASH","CC_CASH","PP_PM").contains(payment))throw AdminApiException.field("shippingPaymentType","Chọn phương thức trả phí");
   db.jdbc.update("update orders set recipient_name=?,recipient_phone=?,shipping_address=?,shipping_fee=?,parcel_weight_grams=?,parcel_weight_overridden=?,parcel_weight_needs_review=false,cod_amount=?,cod_needs_review=false,declared_value=?,shipping_payment_type=?,customer_payment_mode=?,shipping_provider=?,tracking_code=? where id=?",name,phone,address,fee,weight,true,cod,d.totals().goodsTotal(),payment,mode,provider,tracking,id);
+  return new AppliedRecipient(name,phone,address,provider);
  }
  private static void validateMonthly(String mode,long cod,long total,long received){
   if ("MONTHLY".equals(mode) && (cod!=0 || received<total))

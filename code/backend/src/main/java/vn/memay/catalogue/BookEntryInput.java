@@ -15,8 +15,15 @@ public class BookEntryInput {
     public BookEntryInput(ObjectMapper json) { this.json=json; }
     public record Options(boolean noteSupplied,String note,boolean gradeSupplied,
                           boolean unitSupplied,Long unitPrice,boolean stockSupplied,Long stock,boolean variantsSupplied,boolean featuresSupplied,java.util.List<String> featureCodes,
-                          boolean storageBoxSupplied, Integer storageBoxNumber) {
-        public static Options legacy() { return new Options(true,null,true,false,null,false,null,true,false,java.util.List.of(),false,null); }
+                          boolean storageBoxSupplied, Integer storageBoxNumber,
+                          boolean topicsSupplied, java.util.List<String> topicIds) {
+        public Options(boolean noteSupplied,String note,boolean gradeSupplied,
+                       boolean unitSupplied,Long unitPrice,boolean stockSupplied,Long stock,boolean variantsSupplied,boolean featuresSupplied,java.util.List<String> featureCodes,
+                       boolean storageBoxSupplied, Integer storageBoxNumber) {
+            this(noteSupplied, note, gradeSupplied, unitSupplied, unitPrice, stockSupplied, stock, variantsSupplied,
+                    featuresSupplied, featureCodes, storageBoxSupplied, storageBoxNumber, false, java.util.List.of());
+        }
+        public static Options legacy() { return new Options(true,null,true,false,null,false,null,true,false,java.util.List.of(),false,null,false,java.util.List.of()); }
     }
     public record Create(BookCreate body,Options options,BookDtos.Publication publication) {}
     public record Update(BookUpdate body,Options options,boolean publishAfterSave,boolean confirmedActualCopy,java.util.List<BookDtos.MediaMetadata> mediaMetadata) {}
@@ -90,7 +97,19 @@ public class BookEntryInput {
         }
         var box = node.remove("storageBoxNumber");
         Integer number = box == null || box.isNull() ? null : BookStorageBoxes.positiveNumber(box);
-        return new Options(note||oldNote,value,node.has("conditionGrade"),unit,price,stock,quantity,variants,features,codes,box != null,number);
+        boolean topicsSupplied = node.has("topicIds");
+        var topicIds = new java.util.ArrayList<String>();
+        if (topicsSupplied) {
+            var input = node.remove("topicIds");
+            if (!input.isArray() || input.size() > 100)
+                throw AdminApiException.field("topicIds", "Chọn tối đa 100 chủ đề");
+            for (var item : input) {
+                if (!item.isString())
+                    throw AdminApiException.field("topicIds", "ID chủ đề không hợp lệ");
+                topicIds.add(item.asString());
+            }
+        }
+        return new Options(note||oldNote,value,node.has("conditionGrade"),unit,price,stock,quantity,variants,features,codes,box != null,number,topicsSupplied,java.util.List.copyOf(topicIds));
     }
     private String text(JsonNode node,String field) {
         if(node.isNull()) return null;

@@ -44,5 +44,9 @@ public final class BookImportDtos {
     public record ResolvedImport(List<ImportGroup> groups) {}
     public record CommitResult(ImportReceipt receipt,boolean created) {}
     public record CollectionOption(String slug,String name) {}
-    public record ImportOptions(vn.memay.taxonomy.TaxonomyDtos.Taxonomy taxonomy,List<CollectionOption> collections) {}
+    public record ImportOptions(vn.memay.taxonomy.TaxonomyDtos.Taxonomy taxonomy,List<CollectionOption> collections,List<CollectionOption> topics) {
+        public ImportOptions(vn.memay.taxonomy.TaxonomyDtos.Taxonomy taxonomy,List<CollectionOption> collections) {
+            this(taxonomy,collections,List.of());
+        }
+    }
 }

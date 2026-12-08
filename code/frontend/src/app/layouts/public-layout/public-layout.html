@@ -304,6 +304,45 @@
       }
     </div>
   </div>
+  @if (topics().length > 0) {
+    <div
+      class="nav-dropdown"
+      [class.open]="openMenu() === 'topics'"
+      (pointerdown)="onDropdownPointerDown()"
+      (mouseenter)="openMenu.set('topics')"
+      (mouseleave)="openMenu.set(null)"
+      (focusin)="onDropdownFocusIn('topics')"
+      (focusout)="onDropdownFocusOut($event, 'topics')"
+      (keydown.escape)="closeDropdown('topics', topicsTrigger)"
+    >
+      <button
+        #topicsTrigger
+        type="button"
+        class="nav-button"
+        [class.active]="isActive('topic')"
+        [attr.aria-expanded]="openMenu() === 'topics'"
+        aria-controls="nav-topics-menu"
+        (click)="toggleDropdown('topics')"
+      >
+        Chủ đề <span aria-hidden="true">▾</span>
+      </button>
+      <div
+        id="nav-topics-menu"
+        class="dropdown-panel"
+        [hidden]="openMenu() !== 'topics'"
+      >
+        @for (t of topics(); track t.slug) {
+          <a
+            [routerLink]="['/chu-de', t.slug]"
+            [class.active]="currentPath() === '/chu-de/' + t.slug"
+            [attr.aria-current]="currentPath() === '/chu-de/' + t.slug ? 'page' : null"
+            (click)="openMenu.set(null)"
+            >{{ t.name }}</a
+          >
+        }
+      </div>
+    </div>
+  }
   <a
     routerLink="/lien-he"
     [class.active]="isActive('contact')"
@@ -432,6 +471,47 @@
           </div>
         }
       </div>
+      @if (topics().length > 0) {
+        <div class="sidebar-group">
+          <div class="sidebar-row">
+            <button
+              type="button"
+              class="sidebar-label-btn"
+              [class.active]="isActive('topic')"
+              [attr.aria-expanded]="sidebarTopicsOpen()"
+              aria-controls="sidebar-topics-sub"
+              (click)="sidebarTopicsOpen.set(!sidebarTopicsOpen())"
+            >
+              Chủ đề
+            </button>
+            <button
+              type="button"
+              class="sidebar-expand"
+              aria-label="Mở danh sách chủ đề"
+              aria-controls="sidebar-topics-sub"
+              [attr.aria-expanded]="sidebarTopicsOpen()"
+              (click)="sidebarTopicsOpen.set(!sidebarTopicsOpen())"
+            >
+              ›
+            </button>
+          </div>
+          @if (sidebarTopicsOpen()) {
+            <div id="sidebar-topics-sub" class="sidebar-sub">
+              @for (t of topics(); track t.slug) {
+                <a
+                  [routerLink]="['/chu-de', t.slug]"
+                  [class.active]="currentPath() === '/chu-de/' + t.slug"
+                  [attr.aria-current]="
+                    currentPath() === '/chu-de/' + t.slug ? 'page' : null
+                  "
+                  (click)="closeSidebar()"
+                  >{{ t.name }}</a
+                >
+              }
+            </div>
+          }
+        </div>
+      }
       <a
         routerLink="/lien-he"
         [class.active]="isActive('contact')"

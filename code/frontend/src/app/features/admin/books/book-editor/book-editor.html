@@ -325,6 +325,20 @@
         <p class="muted">Chưa có bộ sưu tập để chọn.</p>
       }
     </fieldset>
+    <fieldset class="choices">
+      <legend>Chủ đề</legend>
+      @for (t of availableTopics(); track t.id) {
+        <label
+          ><input
+            type="checkbox"
+            [checked]="form.controls.topicIds.value.includes(t.id)"
+            (change)="toggleTopic(t.id, $any($event.target).checked)"
+          />{{ t.name }} {{ t.active ? '' : '(Ẩn)' }}</label
+        >
+      } @empty {
+        <p class="muted">Chưa có chủ đề để chọn.</p>
+      }
+    </fieldset>
   </fieldset>
   @for (entry of fieldErrors(); track entry.key) {
     <p class="error">{{ entry.key }}: {{ entry.message }}</p>

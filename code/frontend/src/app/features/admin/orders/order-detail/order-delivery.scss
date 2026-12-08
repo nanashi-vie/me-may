@@ -10,3 +10,14 @@
 .facts .jnt-copy dd { display: flex; align-items: baseline; gap: 8px; }
 .copied { margin: 8px 0 0; color: #24723f; font-size: 0.82rem; }
 .copied:empty { display: none; }
+.duplicate-phone-warning {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  ul {
+    margin: 6px 0 0;
+    padding-left: 20px;
+  }
+}

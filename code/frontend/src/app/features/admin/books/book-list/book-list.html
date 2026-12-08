@@ -138,6 +138,9 @@
               @if (activeGroup() === 'storageBoxNumber' && storageBoxesError()) {
                 <p role="alert">Chưa tải được danh sách thùng. Đóng và tải lại trang để thử lại.</p>
               }
+              @if (activeGroup() === 'topic' && topicsError()) {
+                <p role="alert">Chưa tải được danh sách chủ đề. Đóng và tải lại trang để thử lại.</p>
+              }
             }
           </div>
         </div>
