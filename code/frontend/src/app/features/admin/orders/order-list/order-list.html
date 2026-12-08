@@ -162,19 +162,6 @@
     @if (datesReversed()) {
       <p class="error" role="alert" id="order-date-error">Từ ngày phải trước hoặc bằng Đến ngày.</p>
     }
-    @if (filter().customerId) {
-      <p class="customer-filter">
-        <span>Đang xem đơn của {{ customerName() }}</span>
-        <button
-          type="button"
-          class="secondary"
-          aria-label="Bỏ lọc theo khách"
-          (click)="clearCustomer()"
-        >
-          ✕
-        </button>
-      </p>
-    }
     </div>
     <nav class="order-tabs" aria-label="Nhóm đơn hàng">
       @for (t of tabs; track t.group) {

@@ -128,7 +128,7 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 
 - **Hộp Xuất Excel** (`/admin/orders`): ghi "Lọc theo Ngày bán (mặc định là ngày thêm sách vào
   đơn)"; chip Hôm nay / Hôm qua / 7 ngày / Tất cả (Tất cả bỏ giới hạn ngày, còn lại tối đa 366
-  ngày, 400 `range`); Từ/Đến sửa tay bỏ chip. Khi danh sách đang lọc một khách (bộ lọc khách, hoặc ô tìm mà mọi kết quả cùng một khách): chọn "Tất cả
+  ngày, 400 `range`); Từ/Đến sửa tay bỏ chip. Khi ô tìm cho ra đơn của đúng một khách: chọn "Tất cả
   khách" hoặc "Đang lọc: <tên>" (mặc định khách đang lọc). Ô tích Nháp, Đang keep, Đóng gói, Hoàn
   tất (mặc định cả 4; bỏ hết thì tắt Tải). Tab/từ khóa/ngày tạo của danh sách không áp.
 - **API** `GET /api/v1/admin/orders/sales-export?from&to | all=true&customerId&statuses=DRAFT,…`;

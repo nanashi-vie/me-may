@@ -134,10 +134,8 @@ export class OrderList {
   readonly customerName = computed(
     () => this.page()?.items[0]?.customerNameSnapshot || 'một khách',
   );
-  /** Customer the export can narrow to: the customer filter, or a search whose every result is one customer. */
+  /** Customer the export can narrow to: a search whose every result is one customer. */
   readonly exportCustomerId = computed(() => {
-    const id = this.filter().customerId;
-    if (id) return id;
     const p = this.page();
     if (!this.filter().q || !p?.items.length || p.totalElements !== p.items.length) return undefined;
     const ids = new Set(p.items.map((o) => o.customerId));
@@ -342,15 +340,10 @@ export class OrderList {
       ...(s ? { [s.key]: s.value } : {}),
     });
   }
-  clearCustomer() {
-    this.focusFilters();
-    this.navigate({ customerId: undefined, page: 0 });
-  }
   clearFilters() {
     this.focusFilters();
     this.dateField.set('CREATED');
     this.navigate({
-      customerId: undefined,
       createdFrom: '',
       createdTo: '',
       completedFrom: '',

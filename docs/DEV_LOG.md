@@ -6271,3 +6271,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: 2 test mới ở `order-list.spec.ts` (đỏ trước, xanh sau); `npm test` → 103 file, 938 test đạt; `npm run build` đạt (cảnh báo budget có sẵn `book-detail.scss`, `search-bar.scss`).
 - **Chưa chạy**: xem lại giao diện trên trình duyệt (đăng nhập local bị chặn trong phiên).
 - **Git**: commit trên `dev` local; chưa push (dev local còn merge commit của user chưa push).
+
+### 2026-12-08 — ORDER-RECONCILE-01-C04 — Bỏ lọc `customerId` trên danh sách đơn
+
+- **Phạm vi**: user chọn bỏ dứt điểm đường lọc khách chết. Link "Xem tất cả đơn keep" ở màn tạo đơn (từ `dc9b202`, 17/11) chỉ hiện khi khách có hơn 20 đơn keep, mà mỗi khách chỉ có 1 đơn keep, nên không bao giờ hiện; đây là đường duy nhất đặt `customerId` trên URL danh sách đơn.
+- **Thay đổi**: bỏ link ở `order-detail.html`; `order-groups.ts` không đọc `customerId` từ URL; bỏ dòng "Đang xem đơn của … ✕", `clearCustomer` và style `.customer-filter`; lựa chọn Khách khi Xuất Excel chỉ dựa ô tìm cho ra một khách. Giữ thông báo "Khách có N đơn đang keep" + link từng đơn ở màn tạo đơn, và tham số API `customerId` (màn tạo đơn, lịch sử đơn của khách, xuất Excel vẫn dùng).
+- **Kiểm tra**: test mới `ignores a customerId in the address`, `ignores an old customerId link…` đỏ trước, xanh sau; `npm test` → 103 file, 929 test đạt; `npm run build` đạt (cảnh báo budget có sẵn).
+- **Chưa chạy**: xem giao diện trên trình duyệt. **Git**: commit trên `dev` local, chưa push.

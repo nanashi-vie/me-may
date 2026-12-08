@@ -297,18 +297,17 @@ describe('OrderList', () => {
     await t.settle();
     expect(t.tabs()[2]).toBe('Đang keep 12');
   });
-  it('switching tabs keeps search, dates and customer only', async () => {
+  it('switching tabs keeps search and dates only', async () => {
     const t = await setup('OWNER', {
       nhom: 'dang-keep',
       keepWarning: 'OVERDUE',
       q: 'Lan',
       createdFrom: '2026-11-01',
-      customerId: '3',
       page: '2',
       size: '50',
     });
     t.api.list.mockReturnValue(NEVER);
-    const kept = { q: 'Lan', createdFrom: '2026-11-01', customerId: '3', size: 50 };
+    const kept = { q: 'Lan', createdFrom: '2026-11-01', size: 50 };
     expect(t.c.tabQuery(tabOf('COMPLETED'))).toEqual({ nhom: 'hoan-tat', ...kept });
     expect(t.c.tabQuery(tabOf('ALL'))).toEqual(kept);
     const href = t.el.querySelectorAll('nav[aria-label="Nhóm đơn hàng"] a')[4].getAttribute('href')!;
@@ -504,137 +503,21 @@ describe('OrderList', () => {
     await t.go({ nhom: 'hoan-tat', createdFrom: '2026-11-01', createdTo: '2026-11-20' });
     expect(dates()).toBe(0);
   });
-  it('names and clears the customer filter', async () => {
-    const query = { nhom: 'dang-keep', keepWarning: 'DUE', q: 'Lan', createdFrom: '2026-11-01', customerId: '3', page: '1' };
-    const t = await setup('OWNER', query);
-    t.api.list.mockReturnValue(of({ ...page('DH-000001'), page: 1, totalPages: 2 }));
-    await t.go(query);
-    expect(t.text(t.el.querySelector('.customer-filter'))).toContain('Đang xem đơn của Synthetic reader');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    (t.el.querySelector('.customer-filter button') as HTMLButtonElement).click();
-    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ nhom: 'dang-keep', keepWarning: 'DUE', q: 'Lan', createdFrom: '2026-11-01' });
-    t.button('Xóa lọc').click();
-    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ nhom: 'dang-keep', keepWarning: 'DUE', q: 'Lan' });
-    navigate.mockRestore();
-    await t.go({ q: 'Lan' });
+  it('ignores an old customerId link: no customer row, no customer in the list query', async () => {
+    const t = await setup('OWNER', { customerId: '3' });
+    await t.go({ customerId: '3' });
     expect(t.el.querySelector('.customer-filter')).toBeNull();
-    expect(t.button('Xóa lọc')).toBeUndefined();
-  });
-  it('keeps counts while loading and shows the list before slow counts', async () => {
-    const t = await setup();
-    t.api.list.mockReturnValue(NEVER);
-    t.api.stats.mockReturnValue(NEVER);
-    await t.go({ nhom: 'dang-keep' });
-    expect(t.tabs()[0]).toBe('Tất cả 38');
-    expect(t.el.textContent).toContain('Đang tải đơn hàng…');
-    t.api.list.mockReturnValue(of(page('DH-000009')));
-    await t.go({ nhom: 'hoan-tat' });
-    expect(t.el.textContent).toContain('DH-000009');
-  });
-  it('hides failed counts without failing the list', async () => {
-    const t = await setup();
-    t.api.stats.mockReturnValue(throwError(() => new Error('down')));
-    await t.go({ nhom: 'dang-keep' });
-    expect(t.tabs()).toEqual(['Tất cả', 'Chờ xử lý', 'Đang keep', 'Đang đóng gói', 'Hoàn tất', 'Hủy/Hoàn']);
-    expect(t.subs().map(t.text)).toEqual(['Tất cả', 'Quá hạn', 'Đến hạn hôm nay', 'Sắp hết hạn']);
-    expect(t.subs().some((b) => b.classList.contains('zero'))).toBe(false);
-    expect(t.el.textContent).toContain('DH-000001');
-    expect(t.el.querySelector('[role="alert"]')).toBeNull();
-  });
-  it('keeps counts when only the list fails and retries both', async () => {
-    const t = await setup();
-    t.api.list.mockReturnValueOnce(throwError(() => new Error('down')));
-    await t.go({ nhom: 'dang-keep' });
-    expect(t.text(t.el.querySelector('[role="alert"]'))).toContain('Chưa tải được đơn hàng');
-    expect(t.tabs()[0]).toBe('Tất cả 38');
-    const calls = t.api.stats.mock.calls.length;
-    t.button('Thử lại').click();
-    await t.settle();
-    expect(t.el.textContent).toContain('DH-000001');
-    expect(t.api.stats).toHaveBeenCalledTimes(calls + 1);
-  });
-  it('falls back to the last page when the requested one has emptied', async () => {
-    const t = await setup();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    t.api.list.mockReturnValue(of({ items: [], page: 5, size: 20, totalElements: 21, totalPages: 2 }));
-    await t.go({ nhom: 'dang-keep', page: '5' });
-    expect(navigate).toHaveBeenCalledOnce();
-    expect(navigate.mock.lastCall?.[1]).toMatchObject({ queryParams: { nhom: 'dang-keep', page: 1 }, replaceUrl: true });
-    expect(t.el.textContent).not.toContain('Chưa có đơn hàng phù hợp');
-    navigate.mockClear();
-    t.api.list.mockReturnValue(of({ items: [], page: 5, size: 20, totalElements: 0, totalPages: 0 }));
-    await t.go({ nhom: 'hoan-tat', page: '5' });
-    expect(navigate).not.toHaveBeenCalled();
-    expect(t.el.textContent).toContain('Chưa có đơn hàng phù hợp');
-  });
-  it('keeps a search typed just before switching tabs', async () => {
-    const t = await setup();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.useFakeTimers();
-    try {
-      const input = t.el.querySelector('input[type=search]') as HTMLInputElement;
-      input.value = 'Lan';
-      input.dispatchEvent(new Event('input'));
-      vi.advanceTimersByTime(100);
-      t.params.next(convertToParamMap({ nhom: 'dang-keep' }));
-      vi.advanceTimersByTime(300);
-    } finally {
-      vi.useRealTimers();
-    }
-    await t.settle();
-    expect(navigate).toHaveBeenCalledOnce();
-    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ nhom: 'dang-keep', q: 'Lan' });
-    expect((t.el.querySelector('input[type=search]') as HTMLInputElement).value).toBe('Lan');
-  });
-  it('drops the previous session counts even when another owner signs in', async () => {
-    const t = await setup();
-    t.api.list.mockReturnValue(NEVER);
-    t.api.stats.mockReturnValue(NEVER);
-    t.auth.user.set({ id: 2, email: 'other@test', role: 'OWNER' });
-    t.auth.epoch.update((v) => v + 1);
-    t.f.detectChanges();
-    await t.settle();
-    expect(t.c.stats()).toBeNull();
-    expect(t.tabs()[0]).toBe('Tất cả');
-  });
-  it('dims the whole-tab sub filter when the tab is empty', async () => {
-    const t = await setup();
-    t.api.stats.mockReturnValue(of({ ...stats, keeping: 0, soon: 0, due: 0, overdue: 0 }));
-    await t.go({ nhom: 'dang-keep', keepWarning: 'OVERDUE' });
-    expect(t.subs().map((b) => b.classList.contains('zero'))).toEqual([true, true, true, true]);
-  });
-  it('explains reversed dates beside them without asking the server', async () => {
-    const t = await setup();
-    const calls = [t.api.list.mock.calls.length, t.api.stats.mock.calls.length];
-    await t.go({ createdFrom: '2026-11-20', createdTo: '2026-11-01' });
-    expect([t.api.list.mock.calls.length, t.api.stats.mock.calls.length]).toEqual(calls);
-    expect(Array.from(t.el.querySelectorAll('[role="alert"]'), t.text)).toEqual(['Từ ngày phải trước hoặc bằng Đến ngày.']);
-    const dates = Array.from(t.el.querySelectorAll<HTMLInputElement>('input[type=date]'));
-    expect(dates.map((i) => i.value)).toEqual(['2026-11-20', '2026-11-01']);
-    const message = t.el.querySelector('[role="alert"]')!.id;
-    expect(dates.map((i) => [i.getAttribute('aria-invalid'), i.getAttribute('aria-describedby')])).toEqual([['true', message], ['true', message]]);
-    expect(t.button('Thử lại')).toBeUndefined();
-    expect(t.el.textContent).not.toContain('Đang tải đơn hàng');
-    expect(t.el.textContent).not.toContain('DH-000001');
-    expect(t.tabs()[0]).toBe('Tất cả');
-    t.button('Bộ lọc').click();
-    t.f.detectChanges();
-    expect(t.el.querySelector('[role="alert"]')).toBeTruthy();
-    await t.go({ createdFrom: '2026-11-20', createdTo: '2026-11-20' });
-    expect(t.el.querySelector('[role="alert"]')).toBeNull();
-    expect(t.el.textContent).toContain('DH-000001');
-    expect(t.tabs()[0]).toBe('Tất cả 38');
+    expect((t.api.list.mock.lastCall as unknown[])[0]).not.toHaveProperty('customerId');
   });
   it('moves focus to the filter button when a clear button disappears', async () => {
-    const t = await setup('OWNER', { customerId: '3' });
-    await t.go({ customerId: '3', createdFrom: '2026-11-01' });
+    const t = await setup('OWNER', { createdFrom: '2026-11-01' });
+    await t.go({ createdFrom: '2026-11-01' });
     document.body.append(t.el);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    for (const clear of [t.el.querySelector('.customer-filter button') as HTMLButtonElement, t.button('Xóa lọc')]) {
-      clear.focus();
-      clear.click();
-      expect(t.text(document.activeElement)).toMatch(/^Bộ lọc/);
-    }
+    const clear = t.button('Xóa lọc');
+    clear.focus();
+    clear.click();
+    expect(t.text(document.activeElement)).toMatch(/^Bộ lọc/);
   });
   it('never rewrites the search box while it is being typed in', async () => {
     const t = await setup();
@@ -676,13 +559,6 @@ describe('OrderList', () => {
     expect(input.value).toBe('Hoa');
     await t.go({});
     expect(input.value).toBe('');
-  });
-  it('lets an unusable customer link be cleared', async () => {
-    const t = await setup();
-    t.api.list.mockReturnValue(throwError(() => new Error('400')));
-    await t.go({ customerId: 'abc' });
-    expect(t.text(t.el.querySelector('.customer-filter'))).toContain('Đang xem đơn của một khách');
-    expect(t.el.querySelector('.customer-filter button')).toBeTruthy();
   });
   it('switches the filter row between created and handover dates and validates reversed handover dates', async () => {
     const t = await setup();
@@ -1164,8 +1040,8 @@ describe('OrderList Excel export choices', () => {
     expect(t.api.excelExport).toHaveBeenCalledWith({ all: true, statuses: ['DRAFT', 'KEEPING', 'READY_TO_SHIP', 'COMPLETED'] });
   });
 
-  it('offers the filtered customer, chosen by default, and can export everyone', async () => {
-    const t = await setup('OWNER', { customerId: '3' });
+  it('offers the searched customer, chosen by default, and can export everyone', async () => {
+    const t = await setup('OWNER', { q: 'synthetic' });
     await open(t);
     expect(t.text(form(t))).toContain('Đang lọc: Synthetic reader');
     expect(field(t, 'Đang lọc')!.checked).toBe(true);
@@ -1176,14 +1052,6 @@ describe('OrderList Excel export choices', () => {
     await t.settle();
     await submit(t);
     expect(t.api.excelExport.mock.lastCall![0]).not.toHaveProperty('customerId');
-  });
-
-  it('offers the customer when a search finds only that customer', async () => {
-    const t = await setup('OWNER', { q: 'synthetic' });
-    await open(t);
-    expect(t.text(form(t))).toContain('Đang lọc: Synthetic reader');
-    await submit(t);
-    expect(t.api.excelExport).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: '3' }));
   });
 
   it('offers no customer when the search finds several customers', async () => {

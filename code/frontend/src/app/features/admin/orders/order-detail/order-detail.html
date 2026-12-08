@@ -128,13 +128,6 @@
                       >
                     </p>
                   }
-                  @if (keeps.totalElements > keeps.items.length) {
-                    <a
-                      routerLink="/admin/orders"
-                      [queryParams]="{ customerId: c.id, status: 'KEEPING' }"
-                      >Xem tất cả đơn keep</a
-                    >
-                  }
                 </div>
               }
             } @else if (!keepError()) {
