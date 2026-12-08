@@ -1,7 +1,6 @@
 package vn.memay.catalogue;
 
 import org.apache.poi.openxml4j.opc.*;
-import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.xssf.eventusermodel.XSSFReader;
 import org.apache.poi.xssf.model.*;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -15,75 +14,26 @@ import java.util.*;
 import vn.memay.catalogue.BookImportDtos.*;
 
 final class BookImportXlsxReader {
-    private static final long MAX_XML=60L*1024*1024;
-    private static final int MAX_CELLS=60000;
-    static {
-        ZipSecureFile.setMaxEntrySize(MAX_XML);ZipSecureFile.setMaxTextSize(MAX_XML);
-        ZipSecureFile.setMaxFileCount(100);ZipSecureFile.setMinInflateRatio(.01);
-    }
     List<CellRow> read(byte[] bytes) throws Exception {
         Path file=Files.createTempFile("memay-import-",".xlsx");
         try {
-            Files.write(file,bytes);preflight(file);
-            try(var pkg=OPCPackage.open(file.toFile(),PackageAccess.READ)) {
-                for(var relation:pkg.getRelationships()) if(relation.getTargetMode()==TargetMode.EXTERNAL)bad("Không nhận liên kết ngoài.");
-                for(var part:pkg.getParts()) {
-                    String contentType=part.getContentType().toLowerCase(Locale.ROOT);
-                    if(contentType.contains("macroenabled") || contentType.contains("vba") || contentType.contains("oleobject"))bad("Không nhận workbook macro hoặc đối tượng nhúng.");
-                    if(!part.isRelationshipPart())for(var relation:part.getRelationships())if(relation.getTargetMode()==TargetMode.EXTERNAL)bad("Không nhận liên kết ngoài; dán URL dạng text.");
-                }
+            Files.write(file,bytes);
+            try(var pkg=XlsxGuard.open(file)) {
                 var reader=new XSSFReader(pkg);var strings=reader.getSharedStringsTable();var styles=reader.getStylesTable();
                 var sheets=reader.getSheetIterator();var rows=new ArrayList<CellRow>();var seen=new HashSet<String>();int cells=0;
                 while(sheets.hasNext())try(var stream=sheets.next()) {
                     String name=sheets.getSheetName();
                     if(!Set.of("Sach","HuongDan").contains(name) || !seen.add(name))bad("Workbook chỉ có sheet Sach và HuongDan, không trùng tên.");
-                    var handler=new SheetHandler(name,strings,styles,MAX_CELLS-cells);parse(stream,handler);cells+=handler.cellCount;
+                    var handler=new SheetHandler(name,strings,styles,XlsxGuard.MAX_CELLS-cells);parse(stream,handler);cells+=handler.cellCount;
                     if(name.equals("Sach"))rows.addAll(handler.rows);
                 }
                 if(!seen.contains("Sach"))bad("Thiếu sheet Sach.");return List.copyOf(rows);
             }
         } finally { Files.deleteIfExists(file); }
     }
-    private static void preflight(Path file) throws Exception {
-        long total=0;int count=0;int[] stringsAndStyles={0,0};
-        try(var zip=new ZipSecureFile(file.toFile())) {
-            var entries=zip.getEntries();var names=new HashSet<String>();
-            while(entries.hasMoreElements()) {
-                var e=entries.nextElement();String name=e.getName();
-                if(++count>100 || !names.add(name) || e.getSize()>MAX_XML || name.contains(".."))bad("Cấu trúc ZIP không hợp lệ hoặc vượt giới hạn.");
-                if(name.toLowerCase(Locale.ROOT).matches(".*(vbaproject|embeddings/|activex/|externallinks/).*"))bad("Không nhận macro, đối tượng nhúng hoặc liên kết workbook.");
-                try(var in=zip.getInputStream(e)) {
-                    byte[] buffer=new byte[8192];int n;
-                    while((n=in.read(buffer))!=-1){total+=n;if(total>MAX_XML)limit("Tổng dữ liệu giải nén tối đa 60 MiB.");}
-                }
-                if(name.endsWith(".xml") || name.endsWith(".rels"))try(var in=zip.getInputStream(e)) {
-                    parse(in,new DefaultHandler() {
-                        int nodes=0, cellText=0;boolean scalar;
-                        @Override public void startElement(String uri,String local,String q,Attributes a) {
-                            if(++nodes>150000)limit("XML quá phức tạp.");
-                            if(local.equals("si") && ++stringsAndStyles[0]>20000)limit("Tối đa 20000 shared strings.");
-                            if(local.equals("xf") && ++stringsAndStyles[1]>20000)limit("Tối đa 20000 styles.");
-                            if(local.equals("t") || local.equals("v")){cellText=0;scalar=true;}
-                        }
-                        @Override public void endElement(String uri,String local,String q) {if(local.equals("t") || local.equals("v"))scalar=false;}
-                        @Override public void characters(char[] ch,int start,int length) { if(scalar){cellText+=length;if(cellText>10000)limit("Nội dung XML/ô vượt giới hạn.");} }
-                    });
-                }
-            }
-        }
-    }
-    private static void parse(InputStream in,DefaultHandler handler) throws Exception {
-        var reader=XMLHelper.newXMLReader();reader.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
-        reader.setErrorHandler(new DefaultHandler() {
-            @Override public void error(SAXParseException e) throws SAXException {throw e;}
-            @Override public void fatalError(SAXParseException e) throws SAXException {throw e;}
-        });
-        reader.setContentHandler(handler);reader.setEntityResolver((publicId,systemId)->{throw new SAXException("external_entity");});
-        reader.parse(new InputSource(in));
-    }
-    private static void bad(String message) { throw BookImportException.file(422,"xlsx_invalid",message); }
-    private static void limit(String message) { throw BookImportException.file(413,"xlsx_limit",message); }
-
+    private static void parse(InputStream in,DefaultHandler handler) throws Exception { XlsxGuard.parse(in,handler); }
+    private static void bad(String message) { XlsxGuard.bad(message); }
+    private static void limit(String message) { XlsxGuard.limit(message); }
     private static final class SheetHandler extends DefaultHandler {
         final String sheet;final SharedStrings strings;final StylesTable styles;final int budget;
         final List<CellRow> rows=new ArrayList<>();final List<String> headers=new ArrayList<>();
