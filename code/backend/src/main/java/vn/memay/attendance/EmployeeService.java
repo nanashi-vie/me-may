@@ -105,8 +105,10 @@ class EmployeeService {
                 """, passwords.encode(input.pin()), id);
     }
 
-    /** Soft delete: hidden everywhere but past reports; PIN, admin link and schedules after this week go. */
-    /** noRollbackFor contract: no AdminApiException may be thrown after a business write. */
+    /**
+     * Soft delete: hidden everywhere but past reports; PIN, admin link and schedules after this week go.
+     * noRollbackFor contract: no AdminApiException may be thrown after a business write.
+     */
     @Transactional(noRollbackFor = AdminApiException.class)
     public void delete(long id, Delete input, AdminUser actor) {
         ownerPins.checkPin(actor, input.ownerPin());

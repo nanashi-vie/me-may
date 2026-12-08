@@ -131,7 +131,7 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 ## ATTENDANCE-02 (V47, 07/12)
 
 1. Trước V47: backup DB. V47 thêm `owner_pin_credential`, `attendance_month_note` và chuyển ghi chú tuần/tháng/nhân viên cũ vào ghi chú tháng; hai bảng ghi chú cũ giữ nguyên. Kiểm Flyway đích đạt phiên bản 47. Cấu hình phiên admin 60 phút (`server.servlet.session.timeout`).
-2. Deploy backend trước, frontend/Worker ngay sau (frontend cũ gọi `GET /report`, `PUT /report/note` đã gỡ sẽ lỗi trong khoảng giữa).
+2. Deploy backend trước, frontend/Worker ngay sau (frontend cũ gọi `GET /report`, `PUT /report/note` đã gỡ sẽ lỗi trong khoảng giữa; sửa, xóa hồ sơ và đặt lại PIN của frontend cũ cũng lỗi `400 validation_error` vì thiếu `ownerPin`).
 3. **Chủ đặt PIN chủ ngay sau deploy** (Hồ sơ nhân viên → PIN chủ tiệm, cần mật khẩu tài khoản). Trước đó Bảng công, sửa/xóa hồ sơ và đặt lại PIN bằng PIN chủ bị chặn.
 4. Smoke OWNER:
    - Nhập PIN ở mọi ô PIN: trình duyệt không hỏi lưu mật khẩu.

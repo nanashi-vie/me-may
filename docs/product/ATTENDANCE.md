@@ -78,7 +78,7 @@ PIN xác định nhân viên chấm công, không phải lớp phân quyền qu�
 | Xóa hồ sơ | PIN chủ |
 | Đặt lại PIN nhân viên | PIN cũ của nhân viên đó, hoặc PIN chủ qua link "Quên PIN cũ? Dùng PIN chủ" |
 
-PIN được nhập trong chính form/hộp xác nhận (`ownerPin`, `oldPin`) và backend kiểm trong cùng transaction với thao tác; thiếu cả hai khi đặt lại PIN trả `pin_proof_required`. Sai PIN dùng chung bộ đếm khóa của PIN đó (5 lần, khóa 5 phút).
+PIN được nhập trong chính form/hộp xác nhận (`ownerPin`, `oldPin`) và backend kiểm trong cùng transaction với thao tác; gửi thiếu hoặc gửi cả hai bằng chứng khi đặt lại PIN đều trả `pin_proof_required`. Chưa đặt PIN chủ thì sửa/xóa/đặt lại PIN và mở khóa trả `423 owner_pin_missing` (trước khi kiểm PIN). Sai PIN dùng chung bộ đếm khóa của PIN đó (5 lần, khóa 5 phút).
 
 **Xóa hồ sơ** (owner chốt 06/12, V45): mục cuối menu hàng, hộp xác nhận ghi tên. Xóa mềm (`deleted_at`, buộc `active=false`): ẩn khỏi danh sách, lịch tuần và chấm công. Xóa luôn PIN, gỡ `admin_user_id` (tài khoản admin giữ nguyên), bỏ lịch các tuần sau tuần hiện tại; lịch tuần này/trước và ca giữ nguyên. Bảng công/Excel kỳ có dữ liệu hiện tên kèm `(đã xóa)`. Đang trong ca thì chặn (`409 open_shift`, "Kết thúc ca trước khi xóa"). Ghi `audit_event` `EMPLOYEE`/`DELETE`. API `DELETE /api/v1/admin/attendance/employees/{id}` (204; hồ sơ đã xóa trả 404 cho sửa/PIN/xóa).
 
@@ -154,7 +154,7 @@ Luồng:
 
 **Ô PIN** (nhân viên, chủ, PIN cũ, PIN mới): `type="text"`, `inputmode="numeric"`, `autocomplete="off"`, `pattern="[0-9]{6}"`, `maxlength="6"`, CSS `-webkit-text-security: disc` để trình duyệt không hỏi "Save password"; không dùng `type="password"`. Máy tiệm là Chromium; Firefox có thể hiện số. Chỉ ô mật khẩu tài khoản (mục 7) giữ `type="password"`.
 
-**Quyền xác nhận (Grant)**: backend kiểm PIN rồi cấp mã gắn với phiên OWNER và đúng hồ sơ, hạn trượt **5 phút**. Mỗi lần gọi API bằng mã (xác thực lại, xem công `POST /punch/timesheet`, chấm công) gia hạn thêm 5 phút. Mã **được giữ sau khi chấm công thành công** để thử lại cùng yêu cầu vẫn idempotent. Hết hạn trả `punch_expired` và giao diện về ô PIN. Frontend gia hạn mã khi có thao tác (click/phím/chuyển tuần), tối đa một lần mỗi 60 giây; 5 phút không thao tác thì về ô PIN. Thoát hồ sơ, rời trang hoặc đóng tab gọi `POST /punch/exit` (kể cả `sendBeacon` lúc `pagehide`) để hủy mã trên server. Đặt lại PIN, ngừng hoạt động hoặc sửa ca của nhân viên đó làm mã cũ hết hiệu lực. Thoát hồ sơ không đăng xuất OWNER.
+**Quyền xác nhận (Grant)**: backend kiểm PIN rồi cấp mã gắn với phiên OWNER và đúng hồ sơ, hạn trượt **5 phút**. Mỗi lần gọi API bằng mã (xác thực lại, xem công `POST /punch/timesheet`, chấm công) gia hạn thêm 5 phút. Mã **được giữ sau khi chấm công thành công** để thử lại cùng yêu cầu vẫn idempotent. Hết hạn trả `403 punch_expired` và giao diện về ô PIN. Frontend gia hạn mã khi có thao tác (click/phím/chuyển tuần), tối đa một lần mỗi 60 giây; thao tác bị giãn cách thì gia hạn một lần ngay khi hết 60 giây để hạn server không sớm hơn hạn trên màn hình; 5 phút không thao tác thì về ô PIN. Thoát hồ sơ, rời trang hoặc đóng tab gọi `POST /punch/exit` (kể cả `sendBeacon` lúc `pagehide`) để hủy mã trên server. Đặt lại PIN, ngừng hoạt động hoặc sửa ca gần nhất của nhân viên đó (chỉ ca mới nhất) làm mã cũ hết hiệu lực. Thoát hồ sơ không đăng xuất OWNER.
 
 ### 5.1. Bắt đầu ca
 
@@ -280,14 +280,14 @@ Một dòng cho mỗi tài khoản OWNER: `pin_hash` (BCrypt, null = chưa đặ
 
 ### `attendance_month_note` (V47)
 
-Khóa `month` (ngày 01), `note_text`, `version`, `updated_at`, `updated_by`. Migration nối ghi chú cũ theo thứ tự ngày, cách nhau dòng trống: ghi chú tháng nguyên văn; ghi chú tuần vào tháng chứa thứ Hai với tiền tố `Tuần dd/mm–dd/mm: `; ghi chú theo nhân viên vào tháng của kỳ với tiền tố tên nhân viên.
+Khóa `month` (ngày 01), `note_text`, `version`, `updated_at`, `updated_by`. Migration nối ghi chú cũ cách nhau dòng trống, theo thứ tự: ghi chú tháng (nguyên văn), rồi ghi chú tuần (vào tháng chứa thứ Hai, tiền tố `Tuần dd/mm–dd/mm: `), rồi ghi chú theo nhân viên (vào tháng của kỳ, tiền tố tên nhân viên); trong mỗi nhóm xếp theo ngày.
 
 Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống phân quyền Kiosk riêng trong MVP.
 
 ## 7a. PIN chủ tiệm
 
 - Mỗi tài khoản OWNER có một PIN 6 số, quản ở mục **PIN chủ tiệm** trong Hồ sơ nhân viên (trạng thái "Đã đặt"/"Chưa đặt"). API `GET/PUT /api/v1/admin/attendance/owner-pin`.
-- Đặt, đổi hoặc quên PIN đều qua **một** form: mật khẩu tài khoản OWNER hiện tại + PIN mới + nhập lại. Không cần PIN cũ. Sai mật khẩu trả `422`; 5 lần sai khóa form 5 phút (bộ đếm riêng với sai PIN). Mật khẩu dài hơn 72 byte UTF-8 trả `400`.
+- Đặt, đổi hoặc quên PIN đều qua **một** form: mật khẩu tài khoản OWNER hiện tại + PIN mới + nhập lại. Không cần PIN cũ. Sai mật khẩu trả `422 incorrect_password`; 5 lần sai khóa form 5 phút (`429 password_locked`) (bộ đếm riêng với sai PIN). Mật khẩu dài hơn 72 byte UTF-8 trả `400`.
 - Sai PIN chủ (ở Bảng công hay thao tác hồ sơ) dùng chung bộ đếm: 5 lần khóa 5 phút (`429 pin_locked`). Đổi PIN tăng `revision`, xóa khóa và làm mọi mở khóa cũ hết hiệu lực. Đặt/đổi PIN ghi `audit_event` (không ghi PIN).
 - **Mở khóa**: `POST /owner-pin/unlock` lưu cờ mở khóa trong `HttpSession` (gắn `revision`), hạn trượt 5 phút, thao tác trên mutex của session. `POST /owner-pin/lock` xóa cờ (nhận `_csrf` dạng form để dùng `sendBeacon`); `GET /owner-pin/check` cho frontend biết còn mở khóa không.
 - PIN chủ và PIN nhân viên chỉ chặn người dùng chung máy, không thay quyền OWNER ở backend; mọi API vẫn yêu cầu OWNER + CSRF. Không log PIN/mật khẩu, không trả hash.
@@ -301,7 +301,7 @@ Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống
 - **Tab Tất cả**: mỗi nhân viên một dòng (Mã, Nhân viên, Ngày đăng ký, Ngày làm, Tổng giờ, Ca cần kiểm tra); bấm dòng mở tab nhân viên. Khu **Xuất Excel** chỉ ở tab này. API `GET /timesheet/week/{monday}`.
 - **Tab nhân viên**: thẻ công tuần (mục 5.6) có nút **Sửa** mỗi ca. API `GET /timesheet/week/{monday}/employees/{id}`.
 
-**Sửa ca** (`PUT /shifts/{id}`, hộp thoại): giờ vào bắt buộc; giờ ra bắt buộc với ca đã kết thúc, ca đang mở để trống thì vẫn mở hoặc nhập để đóng. **Lý do bắt buộc** (tối đa 500 ký tự). Không mở lại ca đã kết thúc, không thêm hay xóa ca. Ràng buộc: ra sau vào, không ở tương lai, không chồng ca khác của nhân viên, tối đa một ca mở. Kiểm `version` của ca. Mã lỗi: `reason_required`, `invalid_shift_time`, `cannot_reopen`, `shift_overlap`, `stale_shift` (409). Ghi một dòng `attendance_audit_log` (giờ cũ/mới, lý do, email người sửa) và làm Grant đang hoạt động của nhân viên đó hết hiệu lực. Cờ ngoài lịch giữ nguyên giá trị lúc chấm.
+**Sửa ca** (`PUT /shifts/{id}`, hộp thoại): giờ vào bắt buộc; giờ ra bắt buộc với ca đã kết thúc, ca đang mở để trống thì vẫn mở hoặc nhập để đóng. **Lý do bắt buộc** (tối đa 500 ký tự). Không mở lại ca đã kết thúc, không thêm hay xóa ca. Ràng buộc: ra sau vào, không ở tương lai, không chồng ca khác của nhân viên, tối đa một ca mở. Kiểm `version` của ca. Mã lỗi: `reason_required`, `invalid_shift_time`, `cannot_reopen`, `shift_overlap`, `stale_shift` (409). Ghi một dòng `attendance_audit_log` (giờ cũ/mới, lý do, email người sửa) và, khi sửa ca gần nhất, làm Grant đang hoạt động của nhân viên đó hết hiệu lực. Cờ ngoài lịch giữ nguyên giá trị lúc chấm. Ca của nhân viên đã xóa vẫn sửa được trong tháng lương (chủ ý, để chủ chỉnh công người đã nghỉ).
 
 **Xuất Excel**: khu xuất có `Từ`, `Đến` và ba nút nhanh theo **tháng công** (ngày 11 tháng trước đến hết ngày 10; hằng số `PAY_MONTH_END_DAY=10`). "Tháng này" là tháng công chứa hôm nay; mở trang vào ngày 01–10 chọn sẵn Tháng này, ngày 11–31 chọn Tháng trước.
 

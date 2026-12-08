@@ -43,9 +43,7 @@ export class Punch implements OnInit, OnDestroy {
   private readonly idle = new IdleTimer(IDLE_MS, () => {
     this.endGrant();
     this.notice.set('Đã thoát hồ sơ chấm công sau 5 phút không thao tác.');
-  }, () => {
-    if (Date.now() - this.refreshedAt >= REFRESH_MS) void this.showWeek(this.weekMonday());
-  });
+  }, () => this.slide());
   /** When the server grant was last slid by a call with the token. */
   private refreshedAt = 0;
   /** Only the latest week request may update the page. */
@@ -55,6 +53,8 @@ export class Punch implements OnInit, OnDestroy {
   /** Token of the grant the server still holds for this page; null once it is ended or expired. */
   private grant: string | null = null;
   private cutoff: ReturnType<typeof setTimeout> | undefined;
+  /** The one refresh waiting for the throttle window to end. */
+  private trailing: ReturnType<typeof setTimeout> | undefined;
   private destroyed = false;
   private referenceTime = 0;
 
@@ -115,12 +115,12 @@ export class Punch implements OnInit, OnDestroy {
    * Shows the week starting `monday` once it loads; every call slides the server grant and the idle timer.
    * Responses of superseded requests are ignored.
    */
-  async showWeek(monday: string) {
+  async showWeek(monday: string, silent = false) {
     const token = this.verified()?.token;
     if (!token) return;
     const request = ++this.weekRequest;
     this.requestedMonday = monday;
-    this.idle.touch();
+    if (!silent) this.idle.touch();
     this.refreshedAt = Date.now();
     try {
       const card = await this.api.timesheet(token, monday);
@@ -128,9 +128,23 @@ export class Punch implements OnInit, OnDestroy {
     } catch (error) {
       if (this.destroyed || request !== this.weekRequest || this.verified()?.token !== token) return;
       this.requestedMonday = this.weekMonday();
-      if (errorCode(error) === 'punch_expired') this.expire();
-      this.error.set(errorMessage(error));
+      const expired = errorCode(error) === 'punch_expired';
+      if (expired) this.expire();
+      if (!silent || expired) this.error.set(errorMessage(error));
     }
+  }
+
+  /**
+   * Activity keeps the server grant as long as the idle timer: refresh now, or once when the
+   * one-minute throttle ends, so the server window never ends before the client's.
+   */
+  private slide() {
+    const wait = REFRESH_MS - (Date.now() - this.refreshedAt);
+    if (wait <= 0) void this.showWeek(this.requestedMonday || this.weekMonday(), true);
+    else this.trailing ??= setTimeout(() => {
+      this.trailing = undefined;
+      void this.showWeek(this.requestedMonday || this.weekMonday(), true);
+    }, wait);
   }
 
   moveWeek(weeks: number) {
@@ -161,6 +175,8 @@ export class Punch implements OnInit, OnDestroy {
   clear() {
     this.idle.stop();
     clearTimeout(this.cutoff);
+    clearTimeout(this.trailing);
+    this.trailing = undefined;
     if (!this.destroyed) this.cancel();
     this.verified.set(null);
     this.card.set(null);

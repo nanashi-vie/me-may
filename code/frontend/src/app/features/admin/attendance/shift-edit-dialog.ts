@@ -8,6 +8,11 @@ function toIso(local: string) {
   return (local.length === 16 ? local + ':00' : local) + '+07:00';
 }
 
+/** The ISO value to send: the original when the field still shows it, else the edited time. */
+function sent(local: string, original: string | null) {
+  return original && local === localInput(original) ? original : toIso(local);
+}
+
 /** Owner dialog for correcting one shift's times with a reason; errors stay inside the dialog. */
 @Component({
   selector: 'app-shift-edit-dialog',
@@ -63,8 +68,8 @@ export class ShiftEditDialog {
     this.error.set('');
     try {
       const result = await this.api.editShift(shift.id, {
-        startedAt: toIso(this.startedAt),
-        endedAt: this.endedAt ? toIso(this.endedAt) : null,
+        startedAt: sent(this.startedAt, shift.startedAt),
+        endedAt: this.endedAt ? sent(this.endedAt, shift.endedAt) : null,
         reason,
         version: shift.version ?? 0,
       });

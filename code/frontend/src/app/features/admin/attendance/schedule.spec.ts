@@ -101,6 +101,21 @@ it('saves a note independently of the schedule, even for a past week', async () 
   expect(component.canLeave()).toBe(true);
 });
 
+it('keeps text typed while a note is saving', async () => {
+  let finish: (value: { month: string; text: string; version: number }) => void = () => undefined;
+  const saveMonthNote = vi.fn(() => new Promise<{ month: string; text: string; version: number }>((resolve) => { finish = resolve; }));
+  const { component } = await setup('2026-12-07', { saveMonthNote });
+  component.editNote('2026-12', 'một');
+  const saving = component.saveNote('2026-12');
+  component.editNote('2026-12', 'một hai');
+  finish({ month: '2026-12', text: 'một', version: 3 });
+  await saving;
+  const box = component.notes()[0];
+  expect(box.text).toBe('một hai');
+  expect(box.note.version).toBe(3);
+  expect(component.notesDirty()).toBe(true);
+});
+
 it('shows a stale note conflict inside the box', async () => {
   const stale = new HttpErrorResponse({ status: 409, error: { error: 'stale_note' } });
   const { fixture, component } = await setup('2026-12-07', { saveMonthNote: async () => { throw stale; } });

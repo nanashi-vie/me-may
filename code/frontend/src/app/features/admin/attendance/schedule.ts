@@ -114,9 +114,12 @@ export class Schedule implements OnInit {
     const box = this.notes().find((value) => value.note.month === month);
     if (!box || !noteChanged(box) || box.saving) return;
     this.patchNote(month, { saving: true, error: '' });
+    const sent = box.text;
     try {
-      const note = await this.api.saveMonthNote(month, box.text, box.note.version);
-      this.patchNote(month, { note, text: note.text, saving: false });
+      const note = await this.api.saveMonthNote(month, sent, box.note.version);
+      // Text typed while saving stays in the box and counts as a pending change.
+      const current = this.notes().find((value) => value.note.month === month)?.text ?? sent;
+      this.patchNote(month, { note, text: current === sent ? note.text : current, saving: false });
       this.toast.show(`Đã lưu ${this.label(month).toLowerCase()}.`);
     } catch (error) { this.patchNote(month, { saving: false, error: errorMessage(error) }); }
   }

@@ -99,3 +99,16 @@ it('ignores Escape while saving', async () => {
   await saving;
   expect(dialog.open).toBe(false);
 });
+
+it('keeps the original instants for fields the owner did not change', async () => {
+  const precise: ShiftView = { ...closed, startedAt: '2026-12-01T01:31:07.456Z', endedAt: '2026-12-01T10:02:09.789Z' };
+  const { component, editShift, render } = await setup();
+  component.open(precise);
+  await render();
+  component.endedAt = '2026-12-01T17:30:00';
+  component.reason = 'Sửa giờ ra';
+  await component.save();
+  expect(editShift).toHaveBeenCalledWith(7, {
+    startedAt: '2026-12-01T01:31:07.456Z', endedAt: '2026-12-01T17:30:00+07:00', reason: 'Sửa giờ ra', version: 3,
+  });
+});

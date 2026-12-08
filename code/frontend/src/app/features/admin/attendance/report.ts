@@ -78,16 +78,14 @@ export class AttendanceReport implements OnInit, OnDestroy {
   pin = '';
   from = '';
   to = '';
+  // The server unlock lapses by itself once nobody slides it, so idling locks only this page.
   private readonly idle = new IdleTimer(IDLE_MS, () => {
-    this.api.lockOwner().catch(() => undefined);
     this.toLocked('Đã khóa Bảng công sau 5 phút không thao tác.');
-  }, () => {
-    if (Date.now() - this.checkedAt < CHECK_MS) return;
-    this.checkedAt = Date.now();
-    this.api.ownerCheck().catch((error) => { if (isLocked(error)) this.toLocked(errorMessage(error)); });
-  });
+  }, () => this.slide());
   /** When a call last slid the server unlock. */
   private checkedAt = 0;
+  /** The one check waiting for the throttle window to end. */
+  private trailing: ReturnType<typeof setTimeout> | undefined;
   /** Only the latest load may update the page. */
   private request = 0;
   private destroyed = false;
@@ -106,6 +104,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.destroyed = true;
     this.idle.stop();
+    clearTimeout(this.trailing);
     if (this.access() === 'open') this.api.lockOwner().catch(() => undefined);
   }
 
@@ -165,10 +164,30 @@ export class AttendanceReport implements OnInit, OnDestroy {
     void this.load();
   }
 
+  /**
+   * Activity keeps the server unlock as long as the idle timer: check now, or once when the
+   * one-minute throttle ends, so the server window never ends before the client's.
+   */
+  private slide() {
+    const wait = CHECK_MS - (Date.now() - this.checkedAt);
+    if (wait <= 0) this.check();
+    else this.trailing ??= setTimeout(() => {
+      this.trailing = undefined;
+      this.check();
+    }, wait);
+  }
+
+  private check() {
+    this.checkedAt = Date.now();
+    this.api.ownerCheck().catch((error) => { if (isLocked(error)) this.toLocked(errorMessage(error)); });
+  }
+
   /** The server unlock is gone (or about to be): show only the PIN form. */
   toLocked(message = '') {
     this.request++;
     this.idle.stop();
+    clearTimeout(this.trailing);
+    this.trailing = undefined;
     this.editor()?.close();
     this.access.set('locked');
     this.summary.set(null);

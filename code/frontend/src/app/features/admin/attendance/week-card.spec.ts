@@ -86,5 +86,6 @@ it('gives the owner edit buttons, the outside-schedule label and the last edit r
   const marker = element.querySelector('[title]')!;
   expect(marker.getAttribute('title')).toContain('Quên bấm');
   expect(marker.getAttribute('title')).toContain('chu@example.test');
+  expect(marker.getAttribute('tabindex')).toBe('0');
   expect(marker.querySelector('.sr-only')!.textContent).toContain('Quên bấm');
 });

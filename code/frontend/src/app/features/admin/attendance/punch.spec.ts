@@ -118,6 +118,30 @@ it('returns to the PIN field and ends the grant after 5 idle minutes; navigation
   expect(api.exitPunchBeacon).not.toHaveBeenCalled();
 });
 
+it('refreshes once when the throttle ends after activity at 59 s, so the grant outlives the idle timer', async () => {
+  const { api, fixture, unlock } = await setup();
+  await unlock();
+  await vi.advanceTimersByTimeAsync(59_000);
+  document.dispatchEvent(new Event('pointerdown'));
+  document.dispatchEvent(new Event('keydown'));
+  expect(api.timesheet).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(api.timesheet).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(api.timesheet).toHaveBeenCalledTimes(2);
+  fixture.destroy();
+});
+
+it('drops the waiting refresh when the page is left', async () => {
+  const { api, fixture, unlock } = await setup();
+  await unlock();
+  await vi.advanceTimersByTimeAsync(30_000);
+  document.dispatchEvent(new Event('pointerdown'));
+  fixture.destroy();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(api.timesheet).toHaveBeenCalledTimes(1);
+});
+
 it('slides the server grant on clicks and keys, at most once a minute', async () => {
   const { api, fixture, unlock } = await setup();
   await unlock();

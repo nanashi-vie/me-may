@@ -172,9 +172,23 @@ it('locks after 5 idle minutes and slides the unlock on activity at most once a 
   expect(api.ownerCheck).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(300_000);
   await settle();
-  expect(api.lockOwner).toHaveBeenCalled();
+  expect(api.lockOwner).not.toHaveBeenCalled();
   expect(root().querySelector('input.pin-input')).not.toBeNull();
   expect(root().textContent).toContain('Đã khóa Bảng công sau 5 phút không thao tác.');
+});
+
+it('slides the unlock once when the throttle ends, so the server never lapses before the client', async () => {
+  vi.useFakeTimers();
+  const { api, unlock } = await setup();
+  await unlock();
+  await vi.advanceTimersByTimeAsync(59_000);
+  document.dispatchEvent(new Event('keydown'));
+  document.dispatchEvent(new Event('pointerdown'));
+  expect(api.ownerCheck).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(api.ownerCheck).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(api.ownerCheck).toHaveBeenCalledTimes(1);
 });
 
 it('returns to the PIN form when the activity check finds the unlock gone', async () => {
