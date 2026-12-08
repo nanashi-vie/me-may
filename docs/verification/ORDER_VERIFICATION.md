@@ -368,3 +368,24 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
   sách 30.000đ → sửa hồ sơ thêm SĐT/địa chỉ → đơn và tab Xuất bill hiện thông tin mới; nhận cọc
   30.000đ → popup "Cọc yêu cầu 30.000đ", không còn ô ngoại lệ, keep thành công không cần lý do.
 - Chưa chạy: kiểm trên môi trường deploy.
+
+## Xuất Excel đơn hàng và nhập đối chiếu — 08/12/2026
+
+`ORDER-RECONCILE-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6 (thay file sách đã bán 8 cột).
+
+- Backend (worktree `claude/order-reconcile`, `run-local.sh verify`, `me_may_test`): 678 test, 0 lỗi, 3 skip (live).
+  Mới: `XlsxGuardTest` 3, `OrderExcelExportTest` 10, `OrderImportReaderTest` 10, `OrderImportPlannerTest` 16,
+  `OrderImportServiceTest` 11. Phủ: lọc ngày/Tất cả/khách/trạng thái, sheet `_goc` veryHidden + băm, ô số/ngày đổi kiểu,
+  dòng trống/dòng tổng, cột/sheet thêm, ô cuối rỗng bị app khác bỏ, khoảng trắng quanh dữ liệu cũ, phân loại
+  Sửa/Xóa/Thêm, lỗi chỉ để xem, xung đột (sửa trên web, đổi trạng thái, Thùng rác), sách thêm trên web không bị
+  xóa, thanh toán không gây xung đột, giữ tồn khi giảm/xóa/chuyển sách giữa đơn lúc tồn sát, rollback toàn bộ,
+  nhập lại cùng file (409), hai xác nhận song song ghi một lần, sai fingerprint 409, STAFF 403.
+- Frontend: `npm test` 101 file đạt; `npm run build` đạt, chỉ còn cảnh báo budget có sẵn của `book-detail.scss`.
+- Trình duyệt local 08/12 (`me_may_dev`, backend `:18090`, `ng serve :4220`, OWNER): hộp Xuất Excel đủ chip/ngày/ô tích
+  (sửa chip chữ trắng do style nút admin); xuất Tất cả → 200, `me-may-don-hang-tat-ca.xlsx`; nhập lại nguyên file ở
+  `/admin/orders/nhap-doi-chieu` → "File không có thay đổi".
+- Review cuối (subagent): sửa 4 lỗi (thứ tự giữ tồn giữa các đơn, ô cuối rỗng ở `_goc`, khoảng trắng, sửa Mã đơn ở dòng có
+  sẵn bị bỏ qua). Còn để sau: chép dòng sách web giữ Thể loại bị báo lỗi; "45.000" kiểu Mỹ thành 45đ không cảnh báo;
+  file "Tất cả" rất lớn (>~5000 dòng) báo "XML quá phức tạp"; băm `_goc` không có khóa.
+- **Chưa chạy (release gate):** mở file bằng Excel/Numbers thật, lưu, nhập lại phải ra 0 thay đổi; luồng sửa/xóa/thêm
+  trên trình duyệt (đã phủ bằng test API); chưa kiểm production.
