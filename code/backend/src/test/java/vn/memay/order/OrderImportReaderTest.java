@@ -62,6 +62,15 @@ class OrderImportReaderTest extends OrderTestSupport {
   var p=reader.read(edit(exported(),wb->main(wb).getRow(1).getCell(11).setCellFormula("1+1")));
   assertThat(p.issues()).singleElement().satisfies(i->{assertThat(i.row()).isEqualTo(2);assertThat(i.column()).isEqualTo("Số lượng");assertThat(i.message()).isEqualTo("Không nhận công thức trong cột này.");});
  }
+ @Test void baselineRowWithDroppedTrailingEmptyCellStillReads(){
+  long o=draft();long a=line(o,"Alpha",1000,1);jdbc.update("update order_items set unit_weight_grams=null where id=?",a);
+  var file=edit(exported(),wb->{var r=wb.getSheet(OrderExcelFormat.BASE).getRow(1);r.removeCell(r.getCell(11));});
+  var p=reader.read(file);assertThat(p.baseline()).singleElement().satisfies(l->assertThat(l.weight()).isNull());
+ }
+ @Test void baselineKeepsSurroundingSpacesForTheHash(){
+  long o=draft();long a=line(o,"Alpha",1000,1);jdbc.update("update order_items set title_snapshot=' Alpha  ' where id=?",a);
+  var p=reader.read(exported());assertThat(p.baseline().getFirst().title()).isEqualTo(" Alpha  ");assertThat(p.rows().getFirst().title()).isEqualTo("Alpha");
+ }
  @Test void tamperedBaselineRejected(){
   long o=draft();line(o,"Alpha",1000,2);
   var file=edit(exported(),wb->wb.getSheet(OrderExcelFormat.BASE).getRow(1).getCell(9).setCellValue("5"));

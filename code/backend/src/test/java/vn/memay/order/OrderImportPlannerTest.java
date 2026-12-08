@@ -79,6 +79,14 @@ class OrderImportPlannerTest extends OrderTestSupport {
   assertThat(messages(plan(exported(),s->s.getRow(2).getCell(0).setCellValue(Long.toString(a))))).contains("Mã dòng bị lặp.");
   assertThat(messages(plan(exported(),s->s.getRow(2).getCell(0).setCellValue("123456789")))).contains("Mã dòng không có trong file xuất.");
  }
+ @Test void spacesAroundStoredTextAreNotChanges(){
+  long o=draft();long a=line(o,"Alpha",1000,1);jdbc.update("update order_items set title_snapshot=' Alpha  ',lot_label='L ' where id=?",a);
+  var p=plan(exported());assertThat(p.issues()).isEmpty();assertThat(p.orders()).isEmpty();
+ }
+ @Test void editedOrderCodeOnExistingRowIsRejected(){
+  long o=draft();line(o,"Alpha",1000,1);long other=draft();line(other,"Beta",1000,1);
+  assertThat(messages(plan(exported(),s->s.getRow(1).getCell(4).setCellValue(code(other))))).containsExactly("Cột này không sửa được ở dòng có sẵn. Sửa trên web, hoặc xóa dòng rồi thêm dòng mới.");
+ }
  @Test void webEditAfterExportIsConflict(){
   long o=draft();long a=line(o,"Alpha",1000,1);var file=exported();
   jdbc.update("update order_items set quantity=5 where id=?",a);

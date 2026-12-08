@@ -53,7 +53,7 @@ public class OrderImportReader {
  private record Baseline(Meta meta,List<Line> lines){}
  private static Baseline baseline(Sheet base){
   var head=cells(base.getRow(0));
-  if(head.size()<6||!"format".equals(head.get(0)))bad("File gốc bị sửa, hãy xuất lại.");
+  if(!"format".equals(head.get(0)))bad("File gốc bị sửa, hãy xuất lại.");
   if(!Integer.toString(OrderExcelFormat.VERSION).equals(head.get(1)))bad("File xuất từ phiên bản khác, hãy xuất lại.");
   try{
    var meta=new Meta(OrderExcelFormat.VERSION,UUID.fromString(head.get(2)),java.time.Instant.parse(head.get(3)),head.get(4));
@@ -64,11 +64,12 @@ public class OrderImportReader {
   catch(RuntimeException e){bad("File gốc bị sửa, hãy xuất lại.");return null;}
  }
  private static List<String> cells(Row row){
-  if(row==null)return List.of();var out=new ArrayList<String>();
-  for(int c=0;c<Math.max(row.getLastCellNum(),0);c++)out.add(value(row.getCell(c),null));
+  var out=new ArrayList<String>();
+  if(row!=null)for(int c=0;c<Math.max(row.getLastCellNum(),0);c++){var cell=row.getCell(c);out.add(cell!=null&&cell.getCellType()==CellType.STRING?cell.getStringCellValue():value(cell,null));}
+  while(out.size()<12)out.add(""); // other spreadsheet apps drop trailing empty cells on save
   return out;
  }
- /** Cell as trimmed text: whole numbers without decimals, date cells (and readable date text in Ngày bán) as yyyy-MM-dd. */
+ /** Baseline cells keep their exact text (the hash covers it); visible cells: trimmed text, whole numbers without decimals, date cells (and readable date text in Ngày bán) as yyyy-MM-dd. */
  static String value(Cell cell,String header){
   if(cell==null)return "";
   String v=switch(cell.getCellType()){

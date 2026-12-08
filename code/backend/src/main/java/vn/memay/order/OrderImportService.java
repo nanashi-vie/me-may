@@ -47,20 +47,24 @@ public class OrderImportService {
  private Result apply(AdminUser actor,Preview preview){
   String reason="Nhập đối chiếu Excel · file xuất "+preview.exportedAt().atZone(OrderValidation.ZONE).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
   int added=0,updated=0,removed=0;var links=new ArrayList<OrderLink>();
+  // Release stock across every order before taking any: removals and lowered quantities, then other edits, then additions.
+  for(int phase=0;phase<3;phase++)for(var o:preview.orders())for(var c:o.changes())if(phase(c)==phase){
+   try{
+    switch(c.kind()){
+     case REMOVE->{drafts.removeItem(o.orderId(),c.itemId(),new ReasonRequest(version(o.orderId()),request(preview,c),reason),actor);removed++;}
+     case UPDATE->{update(actor,o.orderId(),c,request(preview,c),reason);updated++;}
+     case ADD->{add(actor,o.orderId(),c,request(preview,c),reason);added++;}
+    }
+   }catch(AdminApiException e){throw new BookImportException(422,"import_validation_error",List.of(issue(c,o.orderCode(),e)),1);}
+  }
   for(var o:preview.orders()){
-   for(var c:o.changes()){
-    try{
-     switch(c.kind()){
-      case REMOVE->{drafts.removeItem(o.orderId(),c.itemId(),new ReasonRequest(version(o.orderId()),request(preview,c),reason),actor);removed++;}
-      case UPDATE->{update(actor,o.orderId(),c,request(preview,c),reason);updated++;}
-      case ADD->{add(actor,o.orderId(),c,request(preview,c),reason);added++;}
-     }
-    }catch(AdminApiException e){throw new BookImportException(422,"import_validation_error",List.of(issue(c,o.orderCode(),e)),1);}
-   }
    db.note(o.orderId(),NOTE,reason,new MutationMeta(null,preview.exportId()),actor);
    links.add(new OrderLink(Long.toString(o.orderId()),o.orderCode()));
   }
   return new Result(preview.orders().size(),added,updated,removed,List.copyOf(links));
+ }
+ private static int phase(Change c){
+  return switch(c.kind()){case REMOVE->0;case UPDATE->c.beforeQuantity()!=null&&c.quantity()<c.beforeQuantity()?0:1;case ADD->2;};
  }
  private void update(AdminUser actor,long orderId,Change c,UUID request,String reason){
   var item=db.require(orderId,false).items().stream().filter(i->i.id().equals(c.itemId().toString())).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));

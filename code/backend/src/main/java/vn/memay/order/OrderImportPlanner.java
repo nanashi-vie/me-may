@@ -59,9 +59,9 @@ public class OrderImportPlanner {
   Long id=whole(r.itemId());Line base=id==null?null:baseline.get(id);
   if(base==null){issues.add(issue(r,"Mã dòng","Mã dòng không có trong file xuất."));return;}
   if(!seen.add(id)){issues.add(issue(r,"Mã dòng","Mã dòng bị lặp."));return;}
-  var then=Map.of("Mã sách",s(base.bookCode()),"Lô",s(base.lot()),"Ngày bán",base.soldOn()==null?"":base.soldOn().toString(),"Thể loại",s(base.category()),"Tên sách",s(base.title()),"Trọng lượng",base.weight()==null?"":base.weight().toString());
+  var then=Map.of("Mã đơn",s(base.orderCode()),"Mã sách",s(base.bookCode()),"Lô",s(base.lot()),"Ngày bán",base.soldOn()==null?"":base.soldOn().toString(),"Thể loại",s(base.category()),"Tên sách",s(base.title()),"Trọng lượng",base.weight()==null?"":base.weight().toString());
   boolean ok=true;
-  for(String column:OrderExcelFormat.HEADERS)if(then.containsKey(column)&&!then.get(column).equals(r.raw().get(column))){issues.add(issue(r,column,READ_ONLY_COLUMN));ok=false;}
+  for(String column:OrderExcelFormat.HEADERS)if(then.containsKey(column)&&!then.get(column).trim().equals(r.raw().get(column))){issues.add(issue(r,column,READ_ONLY_COLUMN));ok=false;}
   Long qty=amount(r,"Số lượng",r.quantity(),1,issues),price=amount(r,"Giá bán",r.unitPrice(),0,issues);
   if(!ok||qty==null||price==null)return;
   if(qty==base.quantity()&&price==base.unitPrice()){unchanged.merge(base.orderCode(),1,Integer::sum);return;}

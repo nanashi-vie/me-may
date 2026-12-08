@@ -68,6 +68,23 @@ class OrderImportServiceTest extends OrderTestSupport {
   confirm(edit(exported(),s->{s.removeRow(s.getRow(1));add(s,5,code(o),bookCode(web.id()),null,null,null,1,9000,null);}));
   assertThat(titles(o)).singleElement().asString().endsWith(" x1 @9000");assertThat(reserved(web.id())).isEqualTo(1);
  }
+ @Test void moveBookBetweenOrdersWithTightStock(){
+  var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
+  long b=draft();jdbc.update("update orders set customer_name_snapshot='Trang' where id=?",b);catalogLine(b,web.id(),1);keep(b);
+  long a=draft();jdbc.update("update orders set customer_name_snapshot='An' where id=?",a);line(a,"Alpha",1000,1);keep(a);
+  confirm(edit(exported(),s->{
+   for(int r=1;r<=s.getLastRowNum();r++)if(s.getRow(r)!=null&&code(b).equals(s.getRow(r).getCell(4).getStringCellValue())){s.removeRow(s.getRow(r));break;}
+   add(s,10,code(a),bookCode(web.id()),null,null,null,1,9000,null);}));
+  assertThat(titles(b)).isEmpty();assertThat(titles(a)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
+ }
+ @Test void decreaseBeforeIncreaseOfTheSameBook(){
+  var web=ready();jdbc.update("update book_variant set stock=3 where book_copy_id=?",Long.parseLong(web.id()));
+  long o=draft();long first=catalogLine(o,web.id(),1);long second=catalogLine(o,web.id(),2);keep(o);
+  confirm(edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(2);s.getRow(2).getCell(11).setCellValue(1);}));
+  assertThat(jdbc.queryForObject("select quantity from order_items where id=?",Long.class,first)).isEqualTo(2);
+  assertThat(jdbc.queryForObject("select quantity from order_items where id=?",Long.class,second)).isEqualTo(1);
+  assertThat(reserved(web.id())).isEqualTo(3);
+ }
  @Test void failureRollsBackEverything(){
   var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
   long a=draft();line(a,"Alpha",1000,1);long b=draft();catalogLine(b,web.id(),1);keep(b);
