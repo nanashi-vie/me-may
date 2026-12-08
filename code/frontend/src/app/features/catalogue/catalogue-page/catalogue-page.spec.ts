@@ -225,6 +225,56 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     expect(c.categoryParams('HISTORY')).toEqual({ category: 'HISTORY' });
     expect(el.querySelector('.category-links a.active')).toBeNull();
   });
+
+  it('renders /chu-de/:slug with centered heading, description, age filter, and supports multi-select ?topic= on /sach', async () => {
+    const booksSpy = vi.fn(() =>
+      of({
+        topic: { id: '1', slug: 'the-thao', name: 'Thể thao', description: 'Mô tả chủ đề', bookCount: 0, cover: null },
+        books: emptyPage,
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'sach', component: CataloguePage },
+          { path: 'chu-de/:slug', data: { mode: 'topic' }, component: CataloguePage },
+        ]),
+        {
+          provide: PublicApi,
+          useValue: {
+            books: booksSpy,
+            taxonomy: () =>
+              of({
+                categories: [],
+                ageGroups: [],
+                bindings: [],
+                readingLevels: [],
+                topics: [{ code: 'the-thao', label: 'Thể thao', sortOrder: 0 }],
+              }),
+          },
+        },
+      ],
+    });
+    const h = await RouterTestingHarness.create();
+    const topicComp = await h.navigateByUrl('/chu-de/the-thao', CataloguePage);
+    h.detectChanges();
+    const el = h.routeNativeElement!;
+    expect(topicComp.isTopic()).toBe(true);
+    expect(el.querySelector('.catalogue-heading.is-topic h1')?.textContent?.trim()).toBe('Thể thao');
+    expect(el.querySelector('.topic-desc')?.textContent?.trim()).toBe('Mô tả chủ đề');
+    expect(el.querySelector('.category-links')).toBeNull();
+    expect(booksSpy).toHaveBeenLastCalledWith(expect.anything(), undefined, 'the-thao');
+
+    booksSpy.mockReturnValue(of(emptyPage) as never);
+    const sachComp = await h.navigateByUrl('/sach', CataloguePage);
+    h.detectChanges();
+    const sachEl = h.routeNativeElement!;
+    expect(sachEl.querySelector('.topic-fieldset')).toBeTruthy();
+    sachComp.toggleTopic('the-thao', { target: { checked: true } } as unknown as Event);
+    sachComp.apply();
+    await h.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toContain('topic=the-thao');
+  });
   it('locks book-card cover frame to 3:4 aspect ratio with cover object-fit, overflow hidden and card border', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const f = TestBed.createComponent(BookCard);

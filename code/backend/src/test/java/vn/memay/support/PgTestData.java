@@ -47,8 +47,8 @@ public final class PgTestData {
      'image_migration_apply_book','image_migration_apply','image_migration_receipt',
      'book_import_item','book_import_batch','temporary_media','upload_session',
      'audit_event','home_featured_item','book_media',
-     'listing_feature','listing_collection','listing_age_group','book_variant',
-     'listing','book_copy','book_storage_box','collection'
+     'listing_feature','listing_topic','listing_collection','listing_age_group','book_variant',
+     'listing','book_copy','book_storage_box','topic','collection'
     ] LOOP
      IF to_regclass(t) IS NOT NULL THEN
       EXECUTE 'DELETE FROM ' || quote_ident(t);

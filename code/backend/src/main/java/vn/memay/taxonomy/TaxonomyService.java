@@ -23,7 +23,19 @@ public class TaxonomyService {
                 options(BookValidation.LEVELS, List.of("Starters · Pre A1", "Movers · A1", "Flyers / Key · A2",
                         "Preliminary · B1", "First · B2", "Advanced · C1", "Proficiency · C2")),
                 jdbc.query("select code,label,sort_order from book_feature where active order by sort_order,code",
-                    (r,n)->new Option(r.getString(1),r.getString(2),r.getInt(3))));
+                    (r,n)->new Option(r.getString(1),r.getString(2),r.getInt(3))),
+                jdbc.query("""
+                        select t.slug, t.name, t.sort_order
+                        from topic t
+                        where t.active
+                          and exists(
+                              select 1 from listing_topic lt
+                              join listing l on l.id = lt.listing_id
+                              join book_copy b on b.id = l.book_copy_id
+                              where lt.topic_id = t.id and l.publication_status = 'PUBLISHED' and b.deleted_at is null
+                          )
+                        order by t.sort_order, t.name, t.id
+                        """, (r, n) -> new Option(r.getString(1), r.getString(2), r.getInt(3))));
     }
 
     private List<Option> options(List<String> codes, List<String> labels) {

@@ -225,6 +225,20 @@
             </p>
           }
         }
+        @if (!readOnly()) {
+          @if (autoFillProfileHint(); as hint) {
+            <p class="muted sync-hint">{{ hint }}</p>
+          }
+          @if (profileDiffers()) {
+            <label class="check sync-profile">
+              <input
+                type="checkbox"
+                name="syncCustomerProfile"
+                [(ngModel)]="model.syncCustomerProfile"
+              />Cập nhật thông tin người nhận vào hồ sơ khách hàng
+            </label>
+          }
+        }
         @if (reviewRequired && !readOnly()) {
           <button type="button" class="secondary" (click)="reviewRequired = false">
             Đã kiểm tra lại COD và cân nặng

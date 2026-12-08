@@ -116,21 +116,6 @@
   color: var(--muted);
   background: #f7f5f2;
 }
-.customer-filter {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 18px;
-  overflow-wrap: anywhere;
-}
-.customer-filter span {
-  min-width: 0;
-}
-.customer-filter button {
-  flex: none;
-  min-height: 34px;
-  padding: 4px 12px;
-}
 .toolbar {
   display: flex;
   gap: 12px;

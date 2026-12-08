@@ -39,13 +39,20 @@ public class PublicCatalogueService {
     private record RelatedTarget(long bookCopyId, String publisher, Long categoryId) {
     }
 
+    private static final java.util.regex.Pattern TOPIC_SLUG = java.util.regex.Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
+
     public BookDtos.Page<Book> list(String q, String category, String binding, List<String> ages, String sort, int page,
             String collection) {
-        return list(q, category, binding, ages, sort, page, collection, false);
+        return list(q, category, binding, ages, sort, page, collection, List.of(), false);
+    }
+
+    public BookDtos.Page<Book> list(String q, String category, String binding, List<String> ages, String sort, int page,
+            String collection, List<String> topics) {
+        return list(q, category, binding, ages, sort, page, collection, topics, false);
     }
 
     private BookDtos.Page<Book> list(String q, String category, String binding, List<String> ages, String sort,
-            int page, String collection, boolean preferAvailable) {
+            int page, String collection, List<String> topics, boolean preferAvailable) {
         if (page < 0)
             throw AdminApiException.field("page", "Trang không hợp lệ");
         q = BookValidation.trim(q);
@@ -57,6 +64,7 @@ public class PublicCatalogueService {
             ages = List.of();
         if (ages.size() > 4 || !BookValidation.AGES.containsAll(ages))
             throw AdminApiException.field("age", "Nhóm tuổi không hợp lệ");
+        List<String> topicSlugs = normalizeTopicSlugs(topics);
         if (category != null
                 && !jdbc.queryForObject("select exists(select 1 from category where code=?)", Boolean.class, category))
             throw AdminApiException.field("category", "Thể loại không hợp lệ");
@@ -68,9 +76,10 @@ public class PublicCatalogueService {
         List<Object> args = new ArrayList<>();
         if (q != null) {
             where.append(
-                    " and (lower(b.book_code)=lower(?) or lower(b.title) like lower(?) escape '\\' or (b.publisher is not null and lower(b.publisher) like lower(?) escape '\\') or (b.author is not null and lower(b.author) like lower(?) escape '\\'))");
+                    " and (lower(b.book_code)=lower(?) or lower(b.title) like lower(?) escape '\\' or (b.publisher is not null and lower(b.publisher) like lower(?) escape '\\') or (b.author is not null and lower(b.author) like lower(?) escape '\\') or exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and lower(tp.name) like lower(?) escape '\\'))");
             args.add(q);
             var escaped = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            args.add(escaped);
             args.add(escaped);
             args.add(escaped);
             args.add(escaped);
@@ -93,6 +102,11 @@ public class PublicCatalogueService {
             where.append(
                     " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
             args.add(collection);
+        }
+        if (!topicSlugs.isEmpty()) {
+            where.append(" and exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and tp.slug in ("
+                    + marks(topicSlugs.size()) + "))");
+            args.addAll(topicSlugs);
         }
         long total = jdbc.queryForObject("select count(*)" + FROM + where, Long.class, args.toArray());
         String order = switch (sort) {
@@ -187,7 +201,8 @@ public class PublicCatalogueService {
                 + " or lower(b.title) like lower(?) escape '\\'"
                 + " or (b.publisher is not null and lower(b.publisher) like lower(?) escape '\\')"
                 + " or (b.author is not null and lower(b.author) like lower(?) escape '\\')"
-                + " or (c.name is not null and lower(c.name) like lower(?) escape '\\'))"
+                + " or (c.name is not null and lower(c.name) like lower(?) escape '\\')"
+                + " or exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and lower(tp.name) like lower(?) escape '\\'))"
                 + " order by (lower(b.book_code)=lower(?)) desc,"
                 + " (lower(b.title) like lower(?) escape '\\') desc,"
                 + " (b.availability='AVAILABLE') desc,"
@@ -211,7 +226,7 @@ public class PublicCatalogueService {
                 r.getObject("sale_price_vnd", Long.class),
                 r.getTimestamp("sale_ends_at") == null ? null : r.getTimestamp("sale_ends_at").toInstant(),
                 r.getString("availability")),
-                containsPattern, containsPattern, containsPattern, containsPattern, containsPattern,
+                containsPattern, containsPattern, containsPattern, containsPattern, containsPattern, containsPattern,
                 q, prefixPattern);
 
         List<BookSuggestion> books = new ArrayList<>(rows.size());
@@ -270,7 +285,24 @@ public class PublicCatalogueService {
             keywords.add(kw);
         }
 
-        return new SearchSuggestions(List.copyOf(keywords), List.copyOf(books));
+        List<TopicChip> matchedTopics = jdbc.query("""
+                SELECT t.id, t.slug, t.name
+                FROM topic t
+                WHERE t.active
+                  AND LOWER(t.name) LIKE LOWER(?) ESCAPE '\\'
+                  AND EXISTS (
+                      SELECT 1 FROM listing_topic lt
+                      JOIN listing l ON l.id = lt.listing_id
+                      JOIN book_copy b ON b.id = l.book_copy_id
+                      WHERE lt.topic_id = t.id AND l.publication_status = 'PUBLISHED' AND b.deleted_at IS NULL
+                  )
+                ORDER BY (LOWER(t.name) LIKE LOWER(?) ESCAPE '\\') DESC, t.sort_order ASC, t.id ASC
+                LIMIT 5
+                """,
+                (r, n) -> new TopicChip(Long.toString(r.getLong("id")), r.getString("slug"), r.getString("name")),
+                containsPattern, prefixPattern);
+
+        return new SearchSuggestions(List.copyOf(keywords), List.copyOf(books), List.copyOf(matchedTopics));
     }
 
     private record MediaRow(UUID id, String role, String alt, UUID generation) {
@@ -293,9 +325,13 @@ public class PublicCatalogueService {
 
     private static final String MEDIA_ORDER = "case role when 'FRONT' then 0 when 'BACK' then 1 when 'SPINE' then 2 when 'INSIDE_1' then 3 when 'INSIDE_2' then 4 when 'INSIDE_3' then 5 when 'INSIDE_4' then 6 else 7 end";
 
-    /** A book row still waiting for its ages and media, which {@link #books} loads for the whole page at once. */
-    private record Pending(long id, long listingId, String slug,
-            java.util.function.BiFunction<List<String>, List<Media>, Book> make) {
+    @FunctionalInterface
+    private interface BookFactory {
+        Book apply(List<String> ages, List<Media> media, List<TopicChip> topics);
+    }
+
+    /** A book row still waiting for its ages, topics and media, which {@link #books} loads for the whole page at once. */
+    private record Pending(long id, long listingId, String slug, BookFactory make) {
     }
 
     private Pending pending(ResultSet r, int n) throws SQLException {
@@ -310,12 +346,12 @@ public class PublicCatalogueService {
         Instant saleEnds = r.getTimestamp("sale_ends_at") == null ? null : r.getTimestamp("sale_ends_at").toInstant();
         List<BookDtos.Feature> features = json.readValue(r.getString("features"),
                 json.getTypeFactory().constructCollectionType(List.class, BookDtos.Feature.class));
-        return new Pending(id, listing, slug, (ages, media) -> new Book(Long.toString(id), bookCode, slug, title,
+        return new Pending(id, listing, slug, (ages, media, topics) -> new Book(Long.toString(id), bookCode, slug, title,
                 publisher, author, ages, category, binding, null, null, min, max, sale, saleEnds, weight,
-                description, level, video, availability, media, List.of(), features));
+                description, level, video, availability, media, List.of(), features, topics));
     }
 
-    /** Runs a SELECT+FROM query and loads ages, media and image variants in three batched queries. */
+    /** Runs a SELECT+FROM query and loads ages, topics, media and image variants in batched queries. */
     private List<Book> books(String sql, Object... args) {
         List<Pending> rows = jdbc.query(sql, this::pending, args);
         if (rows.isEmpty())
@@ -327,6 +363,13 @@ public class PublicCatalogueService {
                 + ") order by listing_id,age_group",
                 (org.springframework.jdbc.core.RowCallbackHandler) r -> ages
                         .computeIfAbsent(r.getLong(1), k -> new ArrayList<>()).add(r.getString(2)),
+                listings.toArray());
+        Map<Long, List<TopicChip>> topicsMap = new HashMap<>();
+        jdbc.query("select lt.listing_id, t.id, t.slug, t.name from listing_topic lt join topic t on t.id=lt.topic_id where lt.listing_id in ("
+                + marks(listings.size()) + ") and t.active order by lt.listing_id, t.sort_order, t.id",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> topicsMap
+                        .computeIfAbsent(r.getLong("listing_id"), k -> new ArrayList<>())
+                        .add(new TopicChip(Long.toString(r.getLong("id")), r.getString("slug"), r.getString("name"))),
                 listings.toArray());
         Map<Long, List<MediaRow>> media = new HashMap<>();
         jdbc.query("select book_copy_id,id,role,alt,serving_generation from book_media where book_copy_id in ("
@@ -343,7 +386,8 @@ public class PublicCatalogueService {
                 : mediaReader.publicVariants(withImages);
         return rows.stream().map(p -> p.make().apply(ages.getOrDefault(p.listingId(), List.of()),
                 media.getOrDefault(p.id(), List.of()).stream().map(m -> m.describe(p.slug(), available))
-                        .filter(Objects::nonNull).toList()))
+                        .filter(Objects::nonNull).toList(),
+                List.copyOf(topicsMap.getOrDefault(p.listingId(), List.of()))))
                 .toList();
     }
 
@@ -372,18 +416,139 @@ public class PublicCatalogueService {
                 .orElseThrow(() -> new AdminApiException(404, "not_found"));
     }
 
+    public List<TopicSummary> topics() {
+        return resolveTopics(false, null);
+    }
+
+    public TopicSummary topic(String slug) {
+        List<TopicSummary> found = resolveTopics(false, slug);
+        if (found.isEmpty())
+            throw new AdminApiException(404, "not_found");
+        return found.getFirst();
+    }
+
     public Home home() {
         List<Shelf> shelves = new ArrayList<>();
-        shelf(shelves, "NEWEST", "Sách mới đăng", "/sach", null, null);
-        shelf(shelves, "CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null);
-        shelf(shelves, "CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK", null);
+        shelf(shelves, "NEWEST", "Sách mới đăng", "/sach", null, null, null);
+        shelf(shelves, "CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null, null);
+        shelf(shelves, "CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK", null, null);
+        List<Collection> featuredTopics = jdbc.query(
+                "select slug, name from topic where active and featured_on_home order by sort_order, id",
+                (r, n) -> new Collection(r.getString(1), r.getString(2)));
+        for (Collection tp : featuredTopics)
+            shelf(shelves, "TOPIC:" + tp.slug(), tp.name(), "/chu-de/" + tp.slug(), null, null, tp.slug());
         for (Collection c : collections().stream().limit(2).toList())
-            shelf(shelves, "COLLECTION:" + c.slug(), c.name(), "/bo-suu-tap/" + c.slug(), null, c.slug());
-        return new Home(shelves, heroBanners.published());
+            shelf(shelves, "COLLECTION:" + c.slug(), c.name(), "/bo-suu-tap/" + c.slug(), null, c.slug(), null);
+        return new Home(shelves, heroBanners.published(), resolveTopics(true, null));
+    }
+
+    private List<TopicSummary> resolveTopics(boolean requireCover, String singleSlug) {
+        record TopicRow(long id, String slug, String name, String description, long bookCount) {}
+        List<TopicRow> rows = singleSlug == null
+                ? jdbc.query("""
+                        SELECT t.id, t.slug, t.name, t.description, COUNT(DISTINCT l.id) AS book_count
+                        FROM topic t
+                        JOIN listing_topic lt ON lt.topic_id = t.id
+                        JOIN listing l ON l.id = lt.listing_id
+                        JOIN book_copy b ON b.id = l.book_copy_id
+                        WHERE t.active = TRUE
+                          AND l.publication_status = 'PUBLISHED'
+                          AND b.deleted_at IS NULL
+                        GROUP BY t.id
+                        ORDER BY t.sort_order ASC, t.name ASC, t.id ASC
+                        """,
+                        (r, n) -> new TopicRow(r.getLong("id"), r.getString("slug"), r.getString("name"),
+                                r.getString("description"), r.getLong("book_count")))
+                : jdbc.query("""
+                        SELECT t.id, t.slug, t.name, t.description, COUNT(DISTINCT l.id) AS book_count
+                        FROM topic t
+                        LEFT JOIN listing_topic lt ON lt.topic_id = t.id
+                        LEFT JOIN listing l ON l.id = lt.listing_id AND l.publication_status = 'PUBLISHED'
+                        LEFT JOIN book_copy b ON b.id = l.book_copy_id AND b.deleted_at IS NULL
+                        WHERE t.active = TRUE AND t.slug = ?
+                        GROUP BY t.id
+                        """,
+                        (r, n) -> new TopicRow(r.getLong("id"), r.getString("slug"), r.getString("name"),
+                                r.getString("description"), r.getLong("book_count")),
+                        singleSlug);
+        if (rows.isEmpty())
+            return List.of();
+
+        Long[] topicIds = rows.stream().map(TopicRow::id).toArray(Long[]::new);
+        record CoverPick(long bookCopyId, String bookSlug, MediaRow media) {}
+        Map<Long, CoverPick> picks = new HashMap<>();
+        jdbc.query("""
+                SELECT DISTINCT ON (t.id)
+                       t.id AS topic_id, b.id AS book_copy_id, l.slug AS book_slug,
+                       m.id AS media_id, m.alt, m.serving_generation
+                FROM topic t
+                JOIN listing_topic lt ON lt.topic_id = t.id
+                JOIN listing l ON l.id = lt.listing_id
+                JOIN book_copy b ON b.id = l.book_copy_id
+                JOIN book_media m ON m.book_copy_id = b.id AND m.role = 'FRONT' AND m.state = 'ACTIVE'
+                LEFT JOIN home_featured_item hfi ON hfi.shelf_key = ('TOPIC:' || t.slug) AND hfi.listing_id = l.id
+                WHERE t.id = ANY(?)
+                  AND l.publication_status = 'PUBLISHED'
+                  AND b.deleted_at IS NULL
+                ORDER BY t.id,
+                         (t.cover_book_copy_id IS NOT NULL AND b.id = t.cover_book_copy_id) DESC,
+                         (hfi.listing_id IS NOT NULL) DESC,
+                         hfi.position ASC NULLS LAST,
+                         (b.availability = 'AVAILABLE') DESC,
+                         l.published_at DESC NULLS LAST,
+                         b.id DESC
+                """,
+                rs -> {
+                    picks.put(rs.getLong("topic_id"), new CoverPick(
+                            rs.getLong("book_copy_id"),
+                            rs.getString("book_slug"),
+                            new MediaRow(rs.getObject("media_id", UUID.class), "FRONT", rs.getString("alt"),
+                                    rs.getObject("serving_generation", UUID.class))));
+                },
+                (Object) topicIds);
+
+        List<Long> needVariants = picks.values().stream()
+                .filter(p -> p.media().generation() != null)
+                .map(CoverPick::bookCopyId)
+                .distinct()
+                .toList();
+        Map<UUID, List<MediaReadService.Variant>> variants = needVariants.isEmpty()
+                ? Map.of()
+                : mediaReader.publicVariants(needVariants);
+
+        List<TopicSummary> out = new ArrayList<>(rows.size());
+        for (TopicRow row : rows) {
+            CoverPick pick = picks.get(row.id());
+            Media cover = pick == null ? null : pick.media().describe(pick.bookSlug(), variants);
+            if (requireCover && cover == null)
+                continue;
+            out.add(new TopicSummary(Long.toString(row.id()), row.slug(), row.name(), row.description(),
+                    row.bookCount(), cover));
+        }
+        return List.copyOf(out);
+    }
+
+    private List<String> normalizeTopicSlugs(List<String> rawTopics) {
+        if (rawTopics == null || rawTopics.isEmpty())
+            return List.of();
+        var ordered = new LinkedHashSet<String>();
+        for (String item : rawTopics) {
+            if (item == null) continue;
+            for (String part : item.split(",")) {
+                String trimmed = part.trim().toLowerCase(Locale.ROOT);
+                if (trimmed.isEmpty()) continue;
+                if (trimmed.length() > 120 || !TOPIC_SLUG.matcher(trimmed).matches())
+                    throw AdminApiException.field("topic", "Chủ đề không hợp lệ");
+                ordered.add(trimmed);
+            }
+        }
+        if (ordered.size() > 20)
+            throw AdminApiException.field("topic", "Chọn tối đa 20 chủ đề");
+        return List.copyOf(ordered);
     }
 
     private void shelf(List<Shelf> rows, String shelfKey, String title, String href, String category,
-            String collection) {
+            String collection, String topic) {
         StringBuilder pinnedWhere = new StringBuilder(
                 " join home_featured_item hfi on hfi.listing_id=l.id where hfi.shelf_key=? and l.publication_status='PUBLISHED' and b.deleted_at is null and b.availability='AVAILABLE'");
         List<Object> args = new ArrayList<>();
@@ -397,13 +562,19 @@ public class PublicCatalogueService {
                     " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
             args.add(collection);
         }
+        if (topic != null) {
+            pinnedWhere.append(
+                    " and exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and tp.slug=?)");
+            args.add(topic);
+        }
         List<Book> pinned = books(SELECT + FROM + pinnedWhere + " order by hfi.position asc limit 10", (Object[]) args.toArray());
         List<Book> combined = new ArrayList<>(pinned);
         if (combined.size() < 10) {
             Set<String> seenIds = new HashSet<>();
             for (Book b : combined)
                 seenIds.add(b.id());
-            List<Book> autoItems = list(null, category, null, List.of(), "newest", 0, collection, true).items();
+            List<Book> autoItems = list(null, category, null, List.of(), "newest", 0, collection,
+                    topic == null ? List.of() : List.of(topic), true).items();
             for (Book b : autoItems) {
                 if (combined.size() >= 10)
                     break;

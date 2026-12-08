@@ -6,6 +6,8 @@ const body = {
   zaloName: 'Lan Nguyễn',
   tiktokId: null,
   threadsId: ' @Lan.Books ',
+  facebookName: null,
+  instagramId: null,
   note: null,
 };
 describe('Customer validation', () => {
@@ -29,8 +31,16 @@ describe('Customer validation', () => {
       'threads.com',
       '//www.tiktok.com/@lan',
       '//threads.net/@lan',
-    ])
+      'facebook.com/lan',
+      'fb.com/lan',
+      'fb.me/lan',
+      'instagram.com/lan',
+      'instagr.am/lan',
+    ]) {
       expect(validateCustomer({ ...body, threadsId })['threadsId']).toBeDefined();
+      expect(validateCustomer({ ...body, facebookName: threadsId })['facebookName']).toBeDefined();
+      expect(validateCustomer({ ...body, instagramId: threadsId })['instagramId']).toBeDefined();
+    }
     expect(validateCustomer(body)).toEqual({});
     for (const phone of ['123', '098712345a', '0287123456', '+849871234567', '0987/123456'])
       expect(validateCustomer({ ...body, phone })['phone']).toBeDefined();
@@ -42,6 +52,8 @@ describe('Customer validation', () => {
       ['zaloName', 150],
       ['tiktokId', 100],
       ['threadsId', 100],
+      ['facebookName', 150],
+      ['instagramId', 100],
       ['defaultAddress', 500],
       ['note', 1000],
     ] as const) {

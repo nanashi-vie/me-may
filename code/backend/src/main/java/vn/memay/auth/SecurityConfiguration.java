@@ -100,6 +100,7 @@ public class SecurityConfiguration {
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/metrics/**").permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/books", "/api/v1/books/**",
                                                                 "/api/v1/collections", "/api/v1/collections/**",
+                                                                "/api/v1/topics", "/api/v1/topics/**",
                                                                 "/api/v1/taxonomy", "/api/v1/home", "/api/v1/contact",
                                                                 "/api/v1/flash-sale", "/api/v1/cache-policy", "/api/v1/hero-banners/**")
                                                 .permitAll()

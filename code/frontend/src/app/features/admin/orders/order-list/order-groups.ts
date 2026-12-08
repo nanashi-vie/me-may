@@ -125,8 +125,6 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     page: number('page', 0, 2147483647),
     size: number('size', 20, 100) || 20,
   };
-  const customerId = p.get('customerId');
-  if (customerId) f.customerId = customerId;
   return f;
 }
 export function orderQuery(f: OrderFilter): Params {

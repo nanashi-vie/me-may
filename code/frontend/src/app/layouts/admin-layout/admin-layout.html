@@ -63,6 +63,14 @@
             Sách
           </a>
 
+          <a
+            routerLink="/admin/chu-de"
+            routerLinkActive="active"
+            class="nav-sub-item"
+          >
+            Chủ đề
+          </a>
+
           @if (auth.user()?.role === 'OWNER') {
             <a
               routerLink="/admin/bo-suu-tap"

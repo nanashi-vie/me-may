@@ -149,3 +149,26 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 3. Mở file bằng Excel thật, lưu, Nhập lại → "File không có thay đổi". Sửa SL một dòng Nháp → màn kiểm hiện đúng một
    dòng Sửa; hủy hoặc xác nhận trên đơn thử. Nhập lại cùng file → "File này đã được nhập".
 4. Rollback: chỉ code; ghi chú `RECONCILE_IMPORT` còn lại vô hại.
+
+## Đồng bộ khách hàng – Xuất bill và kênh Facebook/Instagram (08/12, V48)
+
+1. Trước V48: backup DB. V48 chỉ thêm `customer.facebook_name VARCHAR(150)` và `customer.instagram_id VARCHAR(100)` (nullable); dữ liệu cũ giữ nguyên. Kiểm Flyway đích đạt phiên bản 48.
+2. Deploy backend trước, frontend sau (frontend mới đọc/gửi `facebookName`, `instagramId`, `customerProfile`, `syncCustomerProfile`, `duplicatePhoneMatches`).
+3. Smoke OWNER:
+   - Khách hàng: mở form sửa khách có Tên Facebook & Tên Instagram, lưu, thấy hiển thị ở chi tiết và cột "Kênh liên hệ" trên danh sách; tìm theo tên Facebook/Instagram ở cả Khách hàng và Đơn hàng.
+   - Đồng bộ Bill → Khách: tạo khách chỉ có tên + tạo đơn Nháp → nhập SĐT & địa chỉ ở tab Xuất bill → bấm Lưu bill → sang hồ sơ khách kiểm tra SĐT/địa chỉ đã tự điền. Sửa SĐT/địa chỉ khác với hồ sơ cũ → mặc định tắt checkbox; khi tick "Cập nhật thông tin người nhận vào hồ sơ khách hàng" rồi lưu → hồ sơ khách và đơn đang mở khác cùng cập nhật (nếu SĐT trùng khách khác, hiện banner nhắc không chặn).
+   - Đồng bộ Khách → Đơn: sửa Tên/SĐT/địa chỉ ở hồ sơ Khách hàng → đơn Nháp, Đang keep, Đang đóng gói (gồm card Giao hàng) cập nhật theo; đơn Hoàn tất và đơn đã sửa riêng người nhận giữ nguyên.
+4. Rollback code không đảo V48 (cột mới nullable vô hại); jar cũ bỏ qua 2 cột mới.
+
+## Mục Chủ đề — "Khám phá sách theo chủ đề" (08/12, V49)
+
+1. Trước V49: backup DB. V49 thêm bảng `topic`, `listing_topic` và các index (`uq_topic_name_lower`, `idx_listing_topic_topic_listing`, `idx_topic_active_sort`, `idx_topic_cover_book_copy_id`); dữ liệu sách cũ giữ nguyên. Kiểm Flyway đích đạt phiên bản 49.
+2. Deploy backend trước, frontend/Worker ngay sau (frontend mới gọi `/api/v1/topics`, `/api/v1/topics/{slug}`, `/api/v1/admin/topics`, nhận `topicStrip` trong `/home`, `topics` trong `/taxonomy`, `/books`, `/suggest`, và xuất Excel V5 25 cột có `chu_de`; import V5 mới vẫn nhận file 24 cột cũ).
+3. Smoke OWNER:
+   - `/admin/chu-de`: tạo chủ đề (kiểm tự sinh slug tiếng Việt, mô tả ≤ 500, mã sách bìa đại diện, bật `featuredOnHome`), sửa & đổi slug (kiểm sách ghim `TOPIC:<slug>` ở `/admin/sach-noi-bat` vẫn còn), thử Xóa chủ đề tạo nhầm (hiện số sách đang gắn, xác nhận xong sách vẫn còn nguyên), dùng **Gán/gỡ hàng loạt** dán mã `MM-…` (`ADD`/`REMOVE`, từ chối > 200 mã).
+   - STAFF vào `/admin/chu-de` chỉ xem (API ghi trả `403`), vẫn gắn/bỏ chủ đề ở form sửa sách và lọc `Chủ đề` / `"Chưa có chủ đề"` ở `/admin/sach`.
+   - Xuất Excel V5 ra 25 cột có `chu_de`; thử nhập lại 25 cột và thử nhập lại file 24 cột cũ (giữ nguyên chủ đề sách).
+4. Smoke public & SSR/Workers:
+   - Trên `/`: mục `Chủ đề ▾` trên nav ẩn chủ đề 0 sách; khối **`"Khám phá sách theo chủ đề"`** nằm ngay dưới Flash Sale, 8 ô desktop cuộn ngang có mũi tên, tên từng chủ đề in đậm căn giữa, ẩn chủ đề chưa có ảnh bìa `FRONT`, kệ chủ đề nổi bật hiện tiêu đề in đậm in hoa căn giữa + `"Xem thêm »"` trước `Bộ sưu tập`.
+   - Kiểm `/chu-de/:slug` (tiêu đề in đậm căn giữa, 404 khi tắt `active`), lọc `?topic=` trên `/sach`, tìm/gợi ý trên thanh tìm kiếm, chip chủ đề trên `/sach/:slug`, và `curl`/HTML SSR từ Workers cho `/` và `/chu-de/:slug`.
+5. Rollback code không đảo V49 (2 bảng mới không ảnh hưởng schema cũ); jar cũ bỏ qua bảng mới.

@@ -85,6 +85,33 @@ h1 {
   max-width: none;
   margin: 0;
 }
+.catalogue-heading.is-topic {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  .heading-title {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  h1 {
+    font-weight: 700;
+    text-align: center;
+  }
+  .sort-control {
+    align-self: flex-end;
+  }
+}
+.topic-desc {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+.topic-fieldset {
+  margin-top: 1.25rem;
+}
 .book-count,
 .sort-control {
   font-size: 0.88rem;
@@ -222,9 +249,11 @@ h1 {
   }
   .age-filter {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .topic-fieldset {
+    margin-top: 0;
   }
   .apply-age {
     width: auto;

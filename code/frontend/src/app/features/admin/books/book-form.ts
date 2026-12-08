@@ -46,6 +46,7 @@ export function buildBookForm() {
       readingLevel: new FormControl<ReadingLevel | null>(null),
       readingVideoUrl: text(2048),
       collectionIds: new FormControl<string[]>([], { nonNullable: true }),
+      topicIds: new FormControl<string[]>([], { nonNullable: true }),
     },
     {
       validators: (group: AbstractControl) => {

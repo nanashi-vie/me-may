@@ -91,13 +91,13 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   bấm mở dropdown chọn `Tạo đơn` (`createdFrom/To`) hoặc `Bàn giao`
   (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);
   khi bật hiện `[Hôm nay/Hôm qua · Tạo đơn/Bàn giao ✕]`, bấm `✕` tắt nhanh. Lọc nhanh không mở hàng
-  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp mã đơn, khách/SĐT, Zalo/TikTok/Threads (bỏ `@`), mã vận đơn (06/12: đúng toàn bộ mã, bỏ khoảng trắng, không phân biệt hoa/thường, trên mọi lần giao kể cả lần thất bại/hủy và `orders.tracking_code` cũ), và sách trong đơn (`order_items` website & ngoài: tên lưu trong đơn, tên/mã trên website, lô hàng; bỏ dấu tiếng Việt, khớp mọi từ khóa trên cùng một dòng sách bất kỳ thứ tự) kèm dòng phụ `Khớp sách: Tên ×SL` dưới cột Khách hàng (tối đa 2 cuốn + `+N cuốn khác`).
+  ngày, không hiện chấm/Xóa lọc. Ô tìm khớp mã đơn, khách/SĐT, Zalo/TikTok/Threads/Facebook/Instagram (bỏ `@`), mã vận đơn (06/12: đúng toàn bộ mã, bỏ khoảng trắng, không phân biệt hoa/thường, trên mọi lần giao kể cả lần thất bại/hủy và `orders.tracking_code` cũ), và sách trong đơn (`order_items` website & ngoài: tên lưu trong đơn, tên/mã trên website, lô hàng; bỏ dấu tiếng Việt, khớp mọi từ khóa trên cùng một dòng sách bất kỳ thứ tự) kèm dòng phụ `Khớp sách: Tên ×SL` dưới cột Khách hàng (tối đa 2 cuốn + `+N cuốn khác`).
 - Bảng 9 cột giống nhau ở mọi tab: Khách hàng · Mã đơn · Ngày tạo / Bàn giao (dưới ngày tạo hiện
   `Giao dd/MM/yyyy` khi có `completedAt`, nhấn đậm khi đang lọc bàn giao) · Số lượng sách · Tổng đơn
   (dưới tổng hiện `Phí ship XXXđ` / `Miễn phí ship` / `Khách tự lấy` / `Tạm tính · chưa có phí ship`)
   · Đã cọc (`paidAmount`, riêng đơn `COMPLETED` có `OVERPAID` / `paidAmount > orderTotal` tô nền vàng cam `#fffbeb`, vạch trái `#d97706` và hiện thêm dòng `Dư XXXđ` dưới cột Đã cọc, tự hết sau khi hoàn tiền) · Trạng thái · Hạn keep · Thao tác. Ngày dd/MM/yyyy giờ Việt Nam.
 - Khách hàng: tên snapshot, dòng phụ một kênh từ hồ sơ hiện tại theo thứ tự TikTok → Threads
-  → Zalo ("TikTok: …", API `customerChannel`, join trong cùng truy vấn), không có thì SĐT
+  → Zalo → Facebook → Instagram ("TikTok: …", API `customerChannel`, join cùng truy vấn), không có thì SĐT
   snapshot, không có SĐT thì "Chưa có SĐT". Mã đơn là chữ, không phải link.
 - Badge: Nháp xám, Đang keep xanh dương, Đang đóng gói cam, Hoàn tất xanh lá, Đã hủy/Đã hoàn
   đơn đỏ. Hạn keep ngoài KEEPING là "—"; cảnh báo hạn nằm dưới badge.
@@ -107,17 +107,17 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   ngoài đóng và trả focus về ⋮.
 - Mỗi đơn thuộc đúng một nhóm; tổng năm nhóm bằng Tất cả. Tiêu đề cột `Ngày tạo / Bàn giao` cho bấm trực tiếp từng tên để sắp xếp 3 nhịp (`Mới → Cũ ↓` → `Cũ → Mới ↑` → bỏ sort về mặc định theo tab, `nulls last`); lưu `?sort=` trên URL, bấm sort về trang 0, đổi tab tự reset `sort`; 3 tab chưa giao (`Chờ xử lý`, `Đang keep`, `Đang đóng gói`) chỉ bật bấm `Ngày tạo`.
 - Số cạnh tab và nút phụ theo từ khóa, khoảng ngày (tạo hoặc bàn giao), khách; không theo nhóm, nút phụ, trang. Số 0 mờ nhưng bấm được. Tab Đang keep thêm "· N quá hạn" đỏ khi N > 0.
-- Bộ lọc thu gọn gồm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) + `Từ/Đến ngày`, đồng bộ 2 chiều với lọc nhanh, tự mở khi nhập ngày tay; khi đó nút Bộ lọc có chấm và hàng ngày có Xóa lọc. Lọc khách hiện "Đang xem đơn của [tên] ✕" (chưa có dòng thì "một khách"). Xóa lọc bỏ ngày/khách và đưa `Lọc theo` về Ngày tạo, giữ tab, nút phụ, từ khóa; bấm ✕/Xóa lọc đưa focus về Bộ lọc. Từ ngày sau Đến ngày: báo lỗi, không gọi API, ẩn số. Ô tìm không bị viết đè khi đang gõ.
+- Bộ lọc thu gọn gồm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) + `Từ/Đến ngày`, đồng bộ 2 chiều với lọc nhanh, tự mở khi nhập ngày tay; khi đó nút Bộ lọc có chấm và hàng ngày có Xóa lọc. Danh sách không lọc theo `customerId` trên URL (bỏ 08/12/2026; tìm khách bằng ô tìm). Xóa lọc bỏ ngày và đưa `Lọc theo` về Ngày tạo, giữ tab, nút phụ, từ khóa; bấm Xóa lọc đưa focus về Bộ lọc. Từ ngày sau Đến ngày: báo lỗi, không gọi API, ẩn số. Ô tìm không bị viết đè khi đang gõ.
 - Đổi tab giữ từ khóa, loại/khoảng ngày, khách, size; bỏ nút phụ, `sort` và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`. Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý, READY_TO_SHIP → Đang đóng gói); UNSUCCESSFUL và giá trị lạ → Tất cả. Trang vượt quá số trang tự về trang cuối còn dữ liệu.
 - `GET /orders`: `group` sai trả 400, trống là `ALL`, AND với `status`/`keepWarning`; hỗ trợ `sort` (`created_desc`/`created_asc`/`completed_desc`/`completed_asc`, giá trị lạ trả 400) và `createdFrom/To` hoặc `completedFrom/To` (gửi lẫn cả hai hoặc sai định dạng/ngược ngày trả 400); trả `completedAt`, `cancelledAt`. `GET /orders/stats` kiểm mọi tham số (gồm `sort`) nhưng không áp dụng `group`/`status`/`keepWarning`/`sort`/trang; có đủ 6 nhãn và ba mức hạn.
 - Số và danh sách tải riêng: số lỗi thì ẩn số, danh sách vẫn dùng; đang tải giữ số cũ; đổi phiên xóa ngay.
 - Desktop là chính; màn hẹp tab và nút phụ cuộn ngang bằng CSS.
 
-Chọn khách ACTIVE bằng API customer hiện có, tìm cả ba username đã hỗ trợ.
+Chọn khách ACTIVE bằng API customer hiện có, tìm cả năm username đã hỗ trợ.
 Tạo nhanh mở CustomerForm, giữ logic trùng SĐT và nhận saved để chọn ngay;
 không sao chép validation/customer API. Không tải hết khách về browser.
 Lưu customer_id ổn định cùng snapshot mã/tên/SĐT khách và người nhận/địa chỉ.
-Sửa hồ sơ gốc không đổi đơn cũ; nút lấy lại thông tin phải được xác nhận/audit.
+Đồng bộ 2 chiều khách ↔ đơn mở theo [CUSTOMERS §6](CUSTOMERS.md#6-form-thêmsửa-và-chi-tiết) và [ORDER_BILL](ORDER_BILL.md#tab-xuất-bill).
 Khách có nhiều KEEPING: hiển thị danh sách mã/hạn để chọn thêm hoặc tạo mới;
 không unique constraint một keep/khách. Khách ARCHIVED vẫn có lịch sử và đơn
 đang xử lý; không tự hủy đơn khi lưu trữ khách, không chọn cho đơn mới.

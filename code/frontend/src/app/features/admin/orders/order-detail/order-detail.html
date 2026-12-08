@@ -128,13 +128,6 @@
                       >
                     </p>
                   }
-                  @if (keeps.totalElements > keeps.items.length) {
-                    <a
-                      routerLink="/admin/orders"
-                      [queryParams]="{ customerId: c.id, status: 'KEEPING' }"
-                      >Xem tất cả đơn keep</a
-                    >
-                  }
                 </div>
               }
             } @else if (!keepError()) {
@@ -510,6 +503,18 @@
                     ></textarea>
                   </label>
                 </div>
+                @if (editAutoFillHint(); as hint) {
+                  <p class="muted sync-hint">{{ hint }}</p>
+                }
+                @if (editProfileDiffers()) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      name="editSyncCustomerProfile"
+                      [(ngModel)]="edit.syncCustomerProfile"
+                    />Cập nhật thông tin người nhận vào hồ sơ khách hàng
+                  </label>
+                }
               }
               @if (!['payment', 'ship', 'edit'].includes(action)) {
                 <label
@@ -542,6 +547,23 @@
           </form>
         </section></ng-template
       >
+    }
+    @if (duplicatePhoneWarning().length) {
+      <div class="notice duplicate-phone-warning" role="status">
+        <div>
+          <strong>Đã lưu bill. Lưu ý SĐT này đang trùng với khách hàng khác:</strong>
+          <ul>
+            @for (m of duplicatePhoneWarning(); track m.id) {
+              <li>
+                <a [routerLink]="['/admin/customers', m.id]">{{ m.fullName }} ({{ m.customerCode }})</a>
+              </li>
+            }
+          </ul>
+        </div>
+        <button type="button" class="secondary small" (click)="duplicatePhoneWarning.set([])">
+          Đóng
+        </button>
+      </div>
     }
     <div role="tablist" class="tabs" aria-label="Nội dung đơn" (keydown)="tabKey($event)">
       <button

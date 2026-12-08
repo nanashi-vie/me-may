@@ -343,4 +343,63 @@ describe('OrderShippingForm', () => {
     expect(el.querySelector('.check-missing')).toBeNull();
     expect(btn('Chuyển sang đóng gói').disabled).toBe(false);
   });
+  describe('bidirectional customer profile sync', () => {
+    it('shows an auto-fill hint when customer phone or address is blank', async () => {
+      const t = await shown(
+        order({
+          recipientName: 'Lan',
+          recipientPhone: '0912345678',
+          shippingAddress: '12 Hàng Bài',
+          customerProfile: { fullName: 'Lan', phone: null, defaultAddress: null },
+        }),
+      );
+      expect(t.f.nativeElement.querySelector('.sync-hint')?.textContent?.trim()).toBe(
+        'SĐT và địa chỉ sẽ tự lưu vào hồ sơ khách hàng.',
+      );
+      expect(t.f.nativeElement.querySelector('input[name=syncCustomerProfile]')).toBeNull();
+    });
+    it('offers opt-in sync checkbox only when differing from existing customer fields and ignores address for pickup', async () => {
+      const t = await shown(
+        order({
+          recipientName: 'Lan',
+          recipientPhone: '0901234567',
+          shippingAddress: 'Old Address',
+          customerProfile: { fullName: 'Lan', phone: '0901234567', defaultAddress: 'Old Address' },
+        }),
+      );
+      expect(t.f.nativeElement.querySelector('input[name=syncCustomerProfile]')).toBeNull();
+
+      // Changing address shows the opt-in checkbox unchecked by default.
+      t.c.model.shippingAddress = 'New Address';
+      t.c.emitChange();
+      t.f.detectChanges();
+      const box = t.f.nativeElement.querySelector('input[name=syncCustomerProfile]') as HTMLInputElement;
+      expect(box).not.toBeNull();
+      expect(box.checked).toBe(false);
+
+      const drafts: any[] = [];
+      t.c.draftSaved.subscribe((d) => drafts.push(d));
+      t.c.saveDraft();
+      expect(drafts.at(-1).syncCustomerProfile).toBeUndefined();
+
+      // Switching to PICKUP ignores address diff when name & phone still match.
+      t.c.chooseCarrier('PICKUP');
+      t.f.detectChanges();
+      expect(t.f.nativeElement.querySelector('input[name=syncCustomerProfile]')).toBeNull();
+
+      // Changing phone on PICKUP shows checkbox and emits syncCustomerProfile: true when checked.
+      t.c.model.recipientPhone = '0988777666';
+      t.c.emitChange();
+      await t.repaint();
+      const pickBox = t.f.nativeElement.querySelector('input[name=syncCustomerProfile]') as HTMLInputElement;
+      expect(pickBox).not.toBeNull();
+      pickBox.click();
+      await t.repaint();
+      expect(t.c.model.syncCustomerProfile).toBe(true);
+      const sent: any[] = [];
+      t.c.saved.subscribe((d) => sent.push(d));
+      t.c.submit();
+      expect(sent.at(-1).syncCustomerProfile).toBe(true);
+    });
+  });
 });

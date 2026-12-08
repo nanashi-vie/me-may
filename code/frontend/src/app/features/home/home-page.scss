@@ -203,6 +203,30 @@
 .shelf header a:hover {
   text-decoration: underline;
 }
+.shelf--topic .topic-shelf-head {
+  justify-content: center;
+  border-bottom: 0;
+  h2 {
+    border-bottom: 0;
+    color: var(--ink);
+    font: 700 1.25rem/1.3 var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: center;
+  }
+}
+.topic-shelf-more {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.2rem 0.5rem 0;
+  a {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--red);
+    text-decoration: none;
+    &:hover { text-decoration: underline; }
+  }
+}
 .sale-unavailable,
 .empty,
 .loading {

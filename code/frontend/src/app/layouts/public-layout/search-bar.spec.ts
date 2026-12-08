@@ -191,5 +191,27 @@ describe('SearchBar', () => {
     expect(fixture.componentInstance.focused()).toBe(true);
     expect(el.querySelector('.search-card')?.classList.contains('focused')).toBe(true);
   });
+
+  it('navigates directly to /chu-de/:slug when selecting a matching topic suggestion', async () => {
+    const suggestMock = vi.fn(() =>
+      of<SearchSuggestions>({
+        keywords: [],
+        books: [],
+        topics: [{ id: '1', slug: 'the-thao', name: 'Thể thao' }],
+      }),
+    );
+    const { fixture, el, input, navigateSpy } = await setup(suggestMock);
+
+    input.value = 'Thể';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 340));
+    fixture.detectChanges();
+
+    const topicRow = el.querySelector<HTMLElement>('.topic-row')!;
+    expect(topicRow).toBeTruthy();
+    expect(topicRow.textContent).toContain('Chủ đề');
+    topicRow.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(navigateSpy).toHaveBeenCalledWith(['/chu-de', 'the-thao']);
+  });
 });
 

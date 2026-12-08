@@ -1176,4 +1176,50 @@ describe('OrderDetail', () => {
       expect(el.querySelector('button.check-books')).toBeNull();
     });
   });
+  it('shows a dismissible non-blocking duplicate phone notice when mutation returns matches and sends syncCustomerProfile on edit', async () => {
+    const { f, c, api } = await setup();
+    c.order.set({
+      ...detail,
+      status: 'DRAFT',
+      recipientName: 'Hương Thi',
+      recipientPhone: '0986942756',
+      shippingAddress: 'Old Addr',
+      customerProfile: { fullName: 'Hương Thi', phone: '0986942756', defaultAddress: 'Old Addr' },
+    });
+    f.detectChanges();
+    c.openPanel('edit');
+    await settle(f);
+    const addr = f.nativeElement.querySelector('textarea[name=address]') as HTMLTextAreaElement;
+    addr.value = 'New Addr';
+    addr.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(f);
+    const box = f.nativeElement.querySelector('input[name=editSyncCustomerProfile]') as HTMLInputElement;
+    expect(box).not.toBeNull();
+    expect(box.checked).toBe(false);
+    box.click();
+    await settle(f);
+    expect(c.edit.syncCustomerProfile).toBe(true);
+    (api as any).update = vi.fn(() =>
+      of({
+        id: '1',
+        orderCode: 'DH-000001',
+        version: 4,
+        status: 'DRAFT',
+        duplicatePhoneMatches: [{ id: '9', customerCode: 'KH-000009', fullName: 'Khách Trùng' }],
+      }),
+    );
+    c.submitAction();
+    await f.whenStable();
+    f.detectChanges();
+    expect((api as any).update).toHaveBeenCalledWith(
+      '1',
+      expect.objectContaining({ syncCustomerProfile: true }),
+    );
+    const banner = f.nativeElement.querySelector('.duplicate-phone-warning') as HTMLElement;
+    expect(banner).not.toBeNull();
+    expect(banner.textContent).toContain('Khách Trùng (KH-000009)');
+    (banner.querySelector('button') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.duplicate-phone-warning')).toBeNull();
+  });
 });

@@ -1,31 +1,31 @@
 <app-breadcrumb [items]="breadcrumbs()" />
 <div class="catalogue-layout">
   <aside class="catalogue-sidebar" aria-label="Danh mục và bộ lọc">
-    <div class="sidebar-section">
-      <h2 class="sidebar-heading">DANH MỤC</h2>
-      <div class="chip-scroll-wrap">
-        <nav class="category-links" aria-label="Danh mục thể loại">
-          <a
-            routerLink="/sach"
-            [queryParams]="categoryParams('')"
-            [class.active]="!isCollection() && !applied().category"
-            [attr.aria-current]="!isCollection() && !applied().category ? 'page' : null"
-            >Tất cả sách</a
-          >
-          @for (c of categories(); track c.code) {
+    @if (!isCollection() && !isTopic()) {
+      <div class="sidebar-section">
+        <h2 class="sidebar-heading">DANH MỤC</h2>
+        <div class="chip-scroll-wrap">
+          <nav class="category-links" aria-label="Danh mục thể loại">
             <a
               routerLink="/sach"
-              [queryParams]="categoryParams(c.code)"
-              [class.active]="!isCollection() && applied().category === c.code"
-              [attr.aria-current]="
-                !isCollection() && applied().category === c.code ? 'page' : null
-              "
-              >{{ c.label }}</a
+              [queryParams]="categoryParams('')"
+              [class.active]="!applied().category"
+              [attr.aria-current]="!applied().category ? 'page' : null"
+              >Tất cả sách</a
             >
-          }
-        </nav>
+            @for (c of categories(); track c.code) {
+              <a
+                routerLink="/sach"
+                [queryParams]="categoryParams(c.code)"
+                [class.active]="applied().category === c.code"
+                [attr.aria-current]="applied().category === c.code ? 'page' : null"
+                >{{ c.label }}</a
+              >
+            }
+          </nav>
+        </div>
       </div>
-    </div>
+    }
     <form class="age-filter" (ngSubmit)="apply()">
       <fieldset>
         <legend class="sidebar-heading">Độ tuổi</legend>
@@ -44,15 +44,37 @@
           </div>
         </div>
       </fieldset>
+      @if (!isCollection() && !isTopic() && topics().length) {
+        <fieldset class="topic-fieldset">
+          <legend class="sidebar-heading">Chủ đề</legend>
+          <div class="chip-scroll-wrap">
+            <div class="age-options">
+              @for (tp of topics(); track tp.code) {
+                <label class="check" [class.checked]="draft.topic?.includes(tp.code)">
+                  <input
+                    type="checkbox"
+                    [checked]="draft.topic?.includes(tp.code)"
+                    (change)="toggleTopic(tp.code, $event)"
+                  />
+                  <span>{{ tp.label }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        </fieldset>
+      }
       <button type="submit" class="apply-age">Áp dụng</button>
     </form>
   </aside>
   <div class="catalogue-main">
-    <header class="catalogue-heading">
+    <header class="catalogue-heading" [class.is-topic]="isTopic()">
       <div class="heading-title">
         <h1>{{ title() }}</h1>
-        @if (isCollection() && !loading() && !error()) {
+        @if ((isCollection() || isTopic()) && !loading() && !error()) {
           <p class="book-count">{{ page()?.totalElements }} cuốn sách</p>
+        }
+        @if (isTopic() && topicDescription() && !loading() && !error()) {
+          <p class="topic-desc">{{ topicDescription() }}</p>
         }
       </div>
       <label class="sort-control">
@@ -64,7 +86,7 @@
         </select>
       </label>
     </header>
-    @if (!isCollection() && applied().category && applied().category !== 'BOARD_BOOK') {
+    @if (!isCollection() && !isTopic() && applied().category && applied().category !== 'BOARD_BOOK') {
       <nav class="binding-chips" aria-label="Kiểu bìa Picture book">
         <a
           routerLink="/sach"

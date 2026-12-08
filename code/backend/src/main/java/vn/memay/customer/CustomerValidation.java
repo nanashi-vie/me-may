@@ -4,11 +4,11 @@ import vn.memay.common.AdminApiException;
 import static vn.memay.customer.CustomerDtos.*;
 public final class CustomerValidation {
  private CustomerValidation(){}
- private static final Pattern LINK=Pattern.compile("(?i)^(?:[a-z][a-z0-9+.-]*://|//|www\\.|(?:[a-z0-9-]+\\.)*(?:zalo\\.me|zalo\\.com|tiktok\\.com|threads\\.net|threads\\.com)(?:[/:?#]|$))");
+ private static final Pattern LINK=Pattern.compile("(?i)^(?:[a-z][a-z0-9+.-]*://|//|www\\.|(?:[a-z0-9-]+\\.)*(?:zalo\\.me|zalo\\.com|tiktok\\.com|threads\\.net|threads\\.com|facebook\\.com|fb\\.com|fb\\.me|instagram\\.com|instagr\\.am)(?:[/:?#]|$))");
  public static CustomerWrite normalize(CustomerWrite w){
   String name=text(w.fullName(),"fullName",150);
   if(name==null)throw AdminApiException.field("fullName","Vui lòng nhập tên khách hàng");
-  return new CustomerWrite(name,normalizePhone(w.phone()),text(w.defaultAddress(),"defaultAddress",500),username(w.zaloName(),"zaloName",150),username(w.tiktokId(),"tiktokId",100),username(w.threadsId(),"threadsId",100),text(w.note(),"note",1000));
+  return new CustomerWrite(name,normalizePhone(w.phone()),text(w.defaultAddress(),"defaultAddress",500),username(w.zaloName(),"zaloName",150),username(w.tiktokId(),"tiktokId",100),username(w.threadsId(),"threadsId",100),username(w.facebookName(),"facebookName",150),username(w.instagramId(),"instagramId",100),text(w.note(),"note",1000));
  }
  private static String text(String v,String field,int max){
   if(v==null || v.strip().isEmpty())return null; v=v.strip();

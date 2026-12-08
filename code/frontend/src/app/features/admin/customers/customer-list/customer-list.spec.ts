@@ -15,6 +15,8 @@ const row = {
   zaloName: 'Lan Zalo',
   tiktokId: '@lan.tik',
   threadsId: '@lan.books',
+  facebookName: 'Lan FB',
+  instagramId: null,
   defaultAddress: null,
   status: 'ACTIVE' as const,
   version: 0,
@@ -36,6 +38,8 @@ describe('CustomerList', () => {
           zaloName: null,
           tiktokId: null,
           threadsId: null,
+          facebookName: null,
+          instagramId: null,
           note: null,
           createdBy: '1',
           updatedAt: row.createdAt,
@@ -57,13 +61,25 @@ describe('CustomerList', () => {
     f.detectChanges();
     return { f, c: f.componentInstance, api, query, nav, user, epoch };
   }
-  it('shows social accounts from the list without per-customer detail requests', async () => {
+  it('shows social accounts in a single channel column without per-customer detail requests', async () => {
     const {f, api} = setup();
     await f.whenStable();f.detectChanges();
     const cells=Array.from(f.nativeElement.querySelectorAll('tbody td')) as HTMLElement[];
-    expect(cells.slice(1,5).map(c=>c.textContent?.trim())).toEqual(['Lan Zalo','@lan.tik','@lan.books','0987123456']);
-    expect(cells[5].textContent?.trim()).toBe('—');
+    const channelText=cells[1].textContent?.replace(/\s+/g,' ').trim();
+    expect(channelText).toContain('Zalo: Lan Zalo');
+    expect(channelText).toContain('TikTok: @lan.tik');
+    expect(channelText).toContain('Threads: @lan.books');
+    expect(channelText).toContain('Facebook: Lan FB');
+    expect(channelText).not.toContain('Instagram:');
+    expect(cells[2].textContent?.trim()).toBe('0987123456');
+    expect(cells[3].textContent?.trim()).toBe('—');
     expect(api.detail).not.toHaveBeenCalled();
+
+    api.list.mockReturnValue(of({ ...page, items: [{ ...row, zaloName: null, tiktokId: null, threadsId: null, facebookName: null, instagramId: null }] } as any));
+    f.componentInstance.refresh();
+    await f.whenStable();f.detectChanges();
+    const emptyCells=Array.from(f.nativeElement.querySelectorAll('tbody td')) as HTMLElement[];
+    expect(emptyCells[1].textContent?.trim()).toBe('—');
   });
   it('offers the trash only on rows the server allows, and to the owner alone', async () => {
     const { f, api } = setup();
@@ -115,6 +131,8 @@ describe('CustomerList', () => {
       zaloName: null,
       tiktokId: null,
       threadsId: null,
+      facebookName: null,
+      instagramId: null,
       note: null,
       createdBy: '1',
       updatedAt: row.createdAt,
@@ -167,7 +185,7 @@ describe('CustomerList', () => {
     const {f} = setup();await f.whenStable();f.detectChanges();
     const root=f.nativeElement as HTMLElement;
     expect(Array.from(root.querySelectorAll('th')).map(h=>h.textContent?.trim())).toEqual([
-      'Khách hàng','Zalo','TikTok','Threads','Số điện thoại','Tổng số đơn hàng','Thao tác']);
+      'Khách hàng','Kênh liên hệ','Số điện thoại','Tổng số đơn hàng','Thao tác']);
     expect(root.querySelector('tbody button')).toBeNull();
     expect(root.querySelector('a.customer-name')).toBeNull();
     const row=root.querySelector('tbody tr.customer-row') as HTMLElement;

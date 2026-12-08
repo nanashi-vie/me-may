@@ -48,9 +48,28 @@ public class CustomerService {
   requireOwner(actor);var c=current(id,true);version(c,r.version());var w=CustomerValidation.normalize(r.write());
   if(!Objects.equals(c.phone(),w.phone()))checkPhone(w.phone(),id,r.confirmDuplicatePhone(),r.confirmedPhone());
   if(c.write().equals(w))return c;
-  if(customers.update(id,c.version(),w,clock.instant())!=1)throw AdminApiException.conflict(current(id,false).version());
-  customers.fillOpenOrders(id,w.phone(),w.defaultAddress(),clock.instant());
+  var now=clock.instant();
+  if(customers.update(id,c.version(),w,now)!=1)throw AdminApiException.conflict(current(id,false).version());
+  customers.syncOpenOrders(id,c.fullName(),c.phone(),c.defaultAddress(),w.fullName(),w.phone(),w.defaultAddress(),null,now);
   var result=current(id,false);record(actor,result,"UPDATE");return result;
+ }
+ /** Sync recipient contact entered on an order back to the customer profile and sibling open orders. */
+ @Transactional
+ public List<DuplicateSummary> syncFromOrder(long customerId,long sourceOrderId,String recipientName,String recipientPhone,String shippingAddress,boolean pickup,boolean overwriteExisting,AdminUser actor){
+  var c=customers.find(customerId,true).orElse(null);
+  if(c==null)return List.of();
+  String nextName=overwriteExisting&&recipientName!=null&&!recipientName.isBlank()?recipientName:c.fullName();
+  String nextPhone=recipientPhone!=null&&!recipientPhone.isBlank()&&(c.phone()==null||c.phone().isBlank()||overwriteExisting)?recipientPhone:c.phone();
+  String nextAddr=!pickup&&shippingAddress!=null&&!shippingAddress.isBlank()&&(c.defaultAddress()==null||c.defaultAddress().isBlank()||overwriteExisting)?shippingAddress:c.defaultAddress();
+  var w=new CustomerWrite(nextName,nextPhone,nextAddr,c.zaloName(),c.tiktokId(),c.threadsId(),c.facebookName(),c.instagramId(),c.note());
+  if(c.write().equals(w))return List.of();
+  var now=clock.instant();
+  if(customers.update(customerId,c.version(),w,now)!=1)throw AdminApiException.conflict(current(customerId,false).version());
+  customers.updateOrderCustomerSnapshots(sourceOrderId,nextName,nextPhone);
+  customers.syncOpenOrders(customerId,c.fullName(),c.phone(),c.defaultAddress(),nextName,nextPhone,nextAddr,sourceOrderId,now);
+  var result=current(customerId,false);record(actor,result,"UPDATE");
+  if(nextPhone!=null&&!Objects.equals(c.phone(),nextPhone))return customers.duplicates(nextPhone,customerId,0,5).items();
+  return List.of();
  }
  @Transactional
  public CustomerDetail status(long id,StatusRequest r,AdminUser actor){

@@ -29,10 +29,10 @@ public class BookImportTemplate {
         } catch(BookImportException e){throw e;}catch(IOException e){throw new IllegalStateException("import_template_failed",e);}
     }
     public static List<String> instructions() {
-        return List.of("Mẹ Mây — import V5. Sheet Sach có 24 cột: xuất toàn bộ sách (trang Quản lý sách, nút Xuất Excel), sửa rồi nhập lại để cập nhật hàng loạt; tối đa 2000 dòng, 10 MiB.",
+        return List.of("Mẹ Mây — import V5. Sheet Sach có 25 cột: xuất toàn bộ sách (trang Quản lý sách, nút Xuất Excel), sửa rồi nhập lại để cập nhật hàng loạt; tối đa 2000 dòng, 10 MiB.",
                 "Ba cột đầu ma_sach, phien_ban, trang_thai do hệ thống ghi: không sửa mã và phiên bản. Dòng không có ma_sach là sách mới (phien_ban để trống).",
                 "Sửa ô nào chỉ ô đó đổi; ô để nguyên không đổi. Xóa nội dung một ô sẽ xóa giá trị đó trên sách.",
-                "Thể loại, kiểu bìa, trình độ đọc, tình trạng chọn theo nhãn trong danh sách; độ tuổi, đặc điểm, bộ sưu tập nhiều giá trị cách nhau bằng dấu chấm phẩy (;).",
+                "Thể loại, kiểu bìa, trình độ đọc, tình trạng chọn theo nhãn trong danh sách; độ tuổi, đặc điểm, bộ sưu tập, chủ đề nhiều giá trị cách nhau bằng dấu chấm phẩy (;).",
                 "Số nguyên VND/gram/kg không dấu phân nhóm, ví dụ 80000. Giữ ô ISBN dạng text để không mất số 0 đầu.",
                 "Không công thức, macro, ngày, ô gộp hoặc external link. Dùng file .xlsx hoặc CSV UTF-8, dấu phẩy.",
                 "Sau khi nhập làm đổi trọng lượng hoặc đơn giá (giá được tính lại), file cũ sẽ báo xung đột ở dòng đó: hãy xuất lại trước khi sửa tiếp.",

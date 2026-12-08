@@ -45,7 +45,7 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
   (màu cảnh báo)/Cần hoàn/Đã thanh toán đủ (xanh lá) đậm cỡ thường; đơn Đã hủy không thu thêm:
   tiền còn giữ là Cần hoàn, không giữ thì "Không còn giữ tiền") · Lịch sử thu/hoàn luôn mở.
 - **Phải:** Thời gian giữ sách (Đang keep) hoặc dòng tóm tắt keep đã bàn giao · Khách hàng
-  (2 dòng không nhãn: tên đậm link hồ sơ không gạch chân + chip 1 kênh TikTok → Threads → Zalo;
+  (2 dòng không nhãn: tên đậm link hồ sơ không gạch chân + chip 1 kênh TikTok → Threads → Zalo → Facebook → Instagram;
   "mã · SĐT" chữ mờ) · Giao hàng (đã chốt hiện snapshot; đã lưu bill nháp ở Nháp/Đang keep hiện
   thông tin đã lưu kèm "Đã lưu bill · chưa đóng gói" và "Mở tab Xuất bill →"; chưa có hiện
   "Chưa chốt bill" + "Xuất bill →"; lịch sử giao và hàng hoàn thu gọn; đơn đã mở lại ghi
@@ -84,6 +84,10 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
 | Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
 
+- **Đồng bộ hồ sơ khách từ Xuất bill / Sửa thông tin đơn** (chốt 08/12/2026): khi lưu bill (`PATCH /{id}/bill`), chốt đóng gói (`POST /{id}/finalize`), sửa bill ở Đang đóng gói (`PATCH /{id}/shipping`) hoặc `⋮ → Sửa thông tin đơn` (`PUT /{id}`):
+  - Nếu hồ sơ khách đang trống SĐT hoặc Địa chỉ (trừ `PICKUP` không động địa chỉ), hệ thống **tự điền** giá trị vừa nhập vào hồ sơ khách và lan sang các đơn Nháp/Đang keep/Đang đóng gói khác còn trống hoặc trùng giá trị cũ.
+  - Nếu hồ sơ khách đã có sẵn Tên, SĐT hoặc Địa chỉ khác với giá trị đang nhập, hiện ô tick **"Cập nhật thông tin người nhận vào hồ sơ khách hàng"** (mặc định tắt; `syncCustomerProfile=true` khi chọn) để tránh đơn gửi tặng ghi đè hồ sơ gốc.
+  - Nếu SĐT đồng bộ về bị trùng với khách khác, không chặn lưu bill; `MutationResult.duplicatePhoneMatches` trả danh sách trùng và chi tiết đơn hiện thông báo nhắc (đóng được) kèm link tới hồ sơ trùng.
 - **Đối chiếu sách trước khi đóng gói** (chốt 01/12/2026): trên đơn `Nháp`/`Đang keep` có `≥ 1` sách, card Sách trong đơn có nút bật/tắt `Đối chiếu sách (X/Y)` cạnh `+ Thêm sách` (lưu `localStorage` theo đơn, khóa tạm `Sửa · Xóa` khi đang bật, click dòng để bật/tắt tô nền cam `#ffedd5` và giữ nguyên màu cam khi tắt chế độ; không có nút Chọn tất cả). Thêm dòng mới chưa check; sửa tăng `SL` hoặc đổi tên sách tự bỏ cam dòng đó để kiểm lại; chuyển sang đóng gói hoặc mở lại đơn xóa trạng thái check cũ.
 - **Giao hàng** (owner 27/11): 3 nút J&T Express (mặc định) / Shopee Express / Khách tự lấy
   ở đầu phần Nội bộ. Shopee Express cùng luật J&T. Khách tự lấy: bill ẩn Địa chỉ, Phí ship ghi
@@ -189,6 +193,6 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 
 `GET /api/v1/admin/orders/{id}` trả thêm (chỉ đọc, không migration): `items[].coverUrl`
 (endpoint ảnh admin `/admin/books/{id}/media/FRONT/content` khi có FRONT ACTIVE), `shipments[].createdAt`,
-`completedAt`, `cancelledAt`, `customerChannel`. Frontend chịu được khi thiếu các field này.
-Kênh khách lấy trong cùng câu truy vấn của API xem chi tiết (`left join customer`); các lần đọc
+`completedAt`, `cancelledAt`, `customerChannel`, `customerProfile` (`{fullName, phone, defaultAddress}` từ hồ sơ sống để form bill biết phần trống/khác). Frontend chịu được khi thiếu các field này.
+Kênh và hồ sơ khách lấy trong cùng câu truy vấn của API xem chi tiết (`left join customer`); các lần đọc
 đơn nội bộ trong thao tác ghi không truy vấn kênh.

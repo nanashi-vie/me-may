@@ -25,6 +25,7 @@ import { CustomerDetail, CustomerSummary } from '../../customers/customer-models
 import { VndInput } from '../../books/vnd-input';
 import { OrderApi } from '../order-api';
 import {
+  DuplicateCustomerMatch,
   OrderAction,
   OrderDetail,
   OrderItem,
@@ -40,6 +41,7 @@ import {
   carrierOf,
   JntQuote,
 } from '../order-models';
+import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
 import { OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
 import { integer, keepEnd, orderError, vnd } from '../order-values';
@@ -142,6 +144,7 @@ export class OrderDetailPage {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly fieldErrors = signal<Record<string, string[]>>({});
+  readonly duplicatePhoneWarning = signal<DuplicateCustomerMatch[]>([]);
   private readonly toast = inject(Toast);
   readonly pending = signal<Pending | null>(null);
   readonly paymentConflict = signal(false);
@@ -359,7 +362,33 @@ export class OrderDetailPage {
     recipientPhone: '',
     shippingAddress: '',
     shippingFee: null as number | null,
+    syncCustomerProfile: false,
   };
+  editAutoFillHint(): string {
+    const d = this.order(),
+      p = d?.customerProfile;
+    if (!d || !p || (this.selectedCustomer() && this.selectedCustomer()!.id !== d.customerId)) return '';
+    const pickup = carrierOf(d.shippingProvider) === 'PICKUP';
+    const fillPhone = !(p.phone?.trim()) && !!this.edit.recipientPhone.trim();
+    const fillAddr = !pickup && !(p.defaultAddress?.trim()) && !!this.edit.shippingAddress.trim();
+    if (fillPhone && fillAddr) return 'SĐT và địa chỉ sẽ tự lưu vào hồ sơ khách hàng.';
+    if (fillPhone) return 'SĐT sẽ tự lưu vào hồ sơ khách hàng.';
+    if (fillAddr) return 'Địa chỉ sẽ tự lưu vào hồ sơ khách hàng.';
+    return '';
+  }
+  editProfileDiffers(): boolean {
+    const d = this.order(),
+      p = d?.customerProfile;
+    if (!d || !p || (this.selectedCustomer() && this.selectedCustomer()!.id !== d.customerId)) return false;
+    const pickup = carrierOf(d.shippingProvider) === 'PICKUP';
+    const name = this.edit.recipientName.trim();
+    const phone = normalizePhone(this.edit.recipientPhone);
+    const addr = this.edit.shippingAddress.trim();
+    const nameDiff = !!name && name !== p.fullName.trim();
+    const phoneDiff = !!(p.phone?.trim()) && !!phone && phone !== p.phone.trim();
+    const addrDiff = !pickup && !!(p.defaultAddress?.trim()) && !!addr && addr !== p.defaultAddress.trim();
+    return nameDiff || phoneDiff || addrDiff;
+  }
   constructor() {
     delete this.backQuery['tab'];
     this.route.queryParamMap
@@ -528,6 +557,7 @@ export class OrderDetailPage {
     this.busy.set(false);
     this.error.set('');
     this.fieldErrors.set({});
+    this.duplicatePhoneWarning.set([]);
     this.itemForm()?.close();
     this.allNotes.set(false);
     this.reloadBill = true;
@@ -686,6 +716,7 @@ export class OrderDetailPage {
     this.busy.set(true);
     this.error.set('');
     this.fieldErrors.set({});
+    this.duplicatePhoneWarning.set([]);
     this.lockForms(true);
     const id = p.orderId ?? '';
     const request =
@@ -720,6 +751,7 @@ export class OrderDetailPage {
           this.checkingBooks.set(false);
         }
         if (p.kind === 'command' || p.kind === 'update') this.reloadBill = true;
+        this.duplicatePhoneWarning.set(r.duplicatePhoneMatches ?? []);
         this.toast.show('Đã lưu thao tác.');
         if (p.kind === 'create') {
           this.selectedCustomer.set(null);
@@ -814,6 +846,7 @@ export class OrderDetailPage {
         recipientPhone: d.recipientPhone ?? '',
         shippingAddress: d.shippingAddress ?? '',
         shippingFee: d.shippingFee,
+        syncCustomerProfile: false,
       };
       this.returns = d.items.map((i) => ({
         itemId: i.id,
@@ -985,6 +1018,7 @@ export class OrderDetailPage {
           shippingFee: this.edit.shippingFee,
           parcelWeightGrams: d.parcelWeightGrams,
           parcelWeightOverridden: d.parcelWeightOverridden,
+          ...(this.editProfileDiffers() && this.edit.syncCustomerProfile ? { syncCustomerProfile: true } : {}),
         },
       });
       return;

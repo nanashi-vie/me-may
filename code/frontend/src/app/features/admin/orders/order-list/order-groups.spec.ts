@@ -59,7 +59,6 @@ describe('order groups', () => {
       createdTo: '2026-11-20',
       completedFrom: '',
       completedTo: '',
-      customerId: '3',
       sort: '',
       page: 2,
       size: 50,
@@ -80,6 +79,10 @@ describe('order groups', () => {
         checked++;
       }
     expect(checked).toBe(11);
+  });
+
+  it('ignores a customerId in the address', () => {
+    expect(parse({ status: 'KEEPING', customerId: '3' })).not.toHaveProperty('customerId');
   });
 
   it('round-trips handover dates and drops conflicting created dates', () => {

@@ -134,6 +134,13 @@ export class OrderList {
   readonly customerName = computed(
     () => this.page()?.items[0]?.customerNameSnapshot || 'một khách',
   );
+  /** Customer the export can narrow to: a search whose every result is one customer. */
+  readonly exportCustomerId = computed(() => {
+    const p = this.page();
+    if (!this.filter().q || !p?.items.length || p.totalElements !== p.items.length) return undefined;
+    const ids = new Set(p.items.map((o) => o.customerId));
+    return ids.size === 1 ? p.items[0].customerId : undefined;
+  });
   /** What the box shows; kept apart from the query so typing is never trimmed under the cursor. */
   readonly searchText = signal('');
   readonly datesReversed = computed(() => {
@@ -333,15 +340,10 @@ export class OrderList {
       ...(s ? { [s.key]: s.value } : {}),
     });
   }
-  clearCustomer() {
-    this.focusFilters();
-    this.navigate({ customerId: undefined, page: 0 });
-  }
   clearFilters() {
     this.focusFilters();
     this.dateField.set('CREATED');
     this.navigate({
-      customerId: undefined,
       createdFrom: '',
       createdTo: '',
       completedFrom: '',
@@ -485,7 +487,7 @@ export class OrderList {
     }
     if (!this.exportStatuses().length) return;
     const query: ExcelExportQuery = all ? { all: true, statuses: this.exportStatuses() } : { from, to, statuses: this.exportStatuses() };
-    const customerId = this.filter().customerId;
+    const customerId = this.exportCustomerId();
     if (customerId && this.exportOnlyCustomer()) query.customerId = customerId;
     const epoch = this.auth.epoch();
     this.exportBusy.set(true);
