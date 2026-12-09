@@ -31,6 +31,11 @@ public class AdminTopicController {
         return ResponseEntity.created(URI.create("/api/v1/admin/topics/" + result.id())).body(result);
     }
 
+    @PutMapping("/reorder")
+    public List<TopicDto> reorder(Authentication a, @Valid @RequestBody TopicReorderRequest req) {
+        return topics.reorder(actors.current(a), req);
+    }
+
     @PutMapping("/{id}")
     public TopicDto update(Authentication a, @PathVariable long id, @Valid @RequestBody TopicUpdate req) {
         return topics.update(id, req.version(), actors.current(a), req);

@@ -54,9 +54,12 @@ public class TopicService {
 
     @Transactional(readOnly = true)
     public List<TopicDto> list(AdminUser actor) {
-        return jdbc.query(
+        List<RawTopicRow> rows = jdbc.query(
                 SELECT_DTO + " GROUP BY t.id, cb.id ORDER BY t.sort_order ASC, t.id ASC",
-                this::mapDto);
+                this::mapRawRow);
+        if (rows.isEmpty()) return List.of();
+        Map<Long, Long> homeCovers = resolveHomeCoverBookCopyIds(rows.stream().map(RawTopicRow::id).toList());
+        return rows.stream().map(row -> toDto(row, homeCovers.get(row.id()))).toList();
     }
 
     @Transactional
@@ -70,13 +73,18 @@ public class TopicService {
         if (topics.existsBySlug(slug))
             throw new AdminApiException(409, "slug_conflict");
         Long coverBookCopyId = resolveCoverBookCopyId(req.coverBookCode());
+        int sortOrder = req.sortOrder() != null
+                ? req.sortOrder()
+                : Objects.requireNonNullElse(
+                        jdbc.queryForObject("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM topic", Integer.class),
+                        0);
 
         var t = new Topic();
         t.name = name;
         t.slug = slug;
         t.description = description;
         t.coverBookCopyId = coverBookCopyId;
-        t.sortOrder = req.sortOrder();
+        t.sortOrder = sortOrder;
         t.active = req.active();
         t.featuredOnHome = req.featuredOnHome();
         t.createdAt = clock.instant();
@@ -103,13 +111,14 @@ public class TopicService {
         if (topics.existsBySlugAndIdNot(slug, id))
             throw new AdminApiException(409, "slug_conflict");
         Long coverBookCopyId = resolveCoverBookCopyId(req.coverBookCode());
+        int sortOrder = req.sortOrder() != null ? req.sortOrder() : t.sortOrder;
 
         TopicDto before = findDto(id);
         if (Objects.equals(t.name, name)
                 && Objects.equals(t.slug, slug)
                 && Objects.equals(t.description, description)
                 && Objects.equals(t.coverBookCopyId, coverBookCopyId)
-                && Objects.equals(t.sortOrder, req.sortOrder())
+                && Objects.equals(t.sortOrder, sortOrder)
                 && Objects.equals(t.active, req.active())
                 && Objects.equals(t.featuredOnHome, req.featuredOnHome())) {
             return before;
@@ -120,7 +129,7 @@ public class TopicService {
         t.slug = slug;
         t.description = description;
         t.coverBookCopyId = coverBookCopyId;
-        t.sortOrder = req.sortOrder();
+        t.sortOrder = sortOrder;
         t.active = req.active();
         t.featuredOnHome = req.featuredOnHome();
         t.updatedAt = clock.instant();
@@ -134,6 +143,66 @@ public class TopicService {
         TopicDto result = findDto(id);
         audit.record(actor, "TOPIC", id, "UPDATE", audit.snapshot(before), audit.snapshot(result), t.version);
         return result;
+    }
+
+    @Transactional
+    public List<TopicDto> reorder(AdminUser actor, TopicReorderRequest req) {
+        access.requireOwner(actor);
+        if (req == null || req.orderedIds() == null || req.orderedIds().isEmpty()) {
+            throw AdminApiException.field("orderedIds", "Danh sách thứ tự chủ đề không hợp lệ");
+        }
+        var deduped = new LinkedHashSet<Long>();
+        for (Long id : req.orderedIds()) {
+            if (id == null) {
+                throw AdminApiException.field("orderedIds", "Danh sách thứ tự chủ đề không hợp lệ");
+            }
+            if (!deduped.add(id)) {
+                throw AdminApiException.field("orderedIds", "Danh sách chủ đề bị trùng lặp");
+            }
+        }
+
+        record OrderRow(long id, int sortOrder) {}
+        List<OrderRow> existing = jdbc.query(
+                "SELECT id, sort_order FROM topic ORDER BY sort_order ASC, id ASC",
+                (r, n) -> new OrderRow(r.getLong("id"), r.getInt("sort_order")));
+        Map<Long, Integer> existingSortById = new HashMap<>(existing.size());
+        List<Long> beforeIds = new ArrayList<>(existing.size());
+        for (OrderRow row : existing) {
+            existingSortById.put(row.id(), row.sortOrder());
+            beforeIds.add(row.id());
+        }
+
+        for (Long id : deduped) {
+            if (!existingSortById.containsKey(id)) {
+                throw AdminApiException.field("orderedIds", "Có chủ đề không tồn tại: " + id);
+            }
+        }
+
+        List<Long> finalIds = new ArrayList<>(existing.size());
+        finalIds.addAll(deduped);
+        for (Long id : beforeIds) {
+            if (!deduped.contains(id)) {
+                finalIds.add(id);
+            }
+        }
+
+        var now = java.sql.Timestamp.from(clock.instant());
+        boolean changed = false;
+        for (int i = 0; i < finalIds.size(); i++) {
+            long id = finalIds.get(i);
+            if (!Objects.equals(existingSortById.get(id), i)) {
+                jdbc.update("UPDATE topic SET sort_order = ?, version = version + 1, updated_at = ? WHERE id = ?",
+                        i, now, id);
+                changed = true;
+            }
+        }
+        if (changed) {
+            audit.record(actor, "TOPIC", 0L, "REORDER",
+                    Map.of("topicIds", beforeIds),
+                    Map.of("topicIds", finalIds),
+                    0L);
+        }
+        return list(actor);
     }
 
     @Transactional
@@ -269,28 +338,74 @@ public class TopicService {
         return s;
     }
 
-    private TopicDto findDto(long id) {
-        return jdbc.queryForObject(
-                SELECT_DTO + " WHERE t.id = ? GROUP BY t.id, cb.id",
-                this::mapDto, id);
+    private record RawTopicRow(
+            long id,
+            String name,
+            String slug,
+            String description,
+            Long coverId,
+            String coverCode,
+            String coverBookTitle,
+            boolean coverHasFront,
+            int sortOrder,
+            boolean active,
+            boolean featuredOnHome,
+            long bookCount,
+            long publishedBookCount,
+            long version,
+            java.time.Instant createdAt,
+            java.time.Instant updatedAt) {
     }
 
-    private TopicDto mapDto(ResultSet r, int n) throws SQLException {
-        Long coverId = r.getObject("cover_book_copy_id", Long.class);
-        String coverCode = r.getString("cover_book_code");
-        boolean coverHasFront = r.getBoolean("cover_has_front");
-        String coverUrl = coverId != null && coverCode != null && coverHasFront
-                ? "/api/v1/admin/books/" + coverId + "/media/FRONT/content"
-                : null;
-        return new TopicDto(
-                Long.toString(r.getLong("id")),
+    private TopicDto findDto(long id) {
+        RawTopicRow row = jdbc.queryForObject(
+                SELECT_DTO + " WHERE t.id = ? GROUP BY t.id, cb.id",
+                this::mapRawRow, id);
+        if (row == null) return null;
+        Map<Long, Long> homeCovers = resolveHomeCoverBookCopyIds(List.of(id));
+        return toDto(row, homeCovers.get(id));
+    }
+
+    private Map<Long, Long> resolveHomeCoverBookCopyIds(List<Long> topicIds) {
+        if (topicIds.isEmpty()) return Map.of();
+        Map<Long, Long> picks = new HashMap<>(topicIds.size());
+        jdbc.query("""
+                SELECT DISTINCT ON (t.id)
+                       t.id AS topic_id, b.id AS book_copy_id
+                FROM topic t
+                JOIN listing_topic lt ON lt.topic_id = t.id
+                JOIN listing l ON l.id = lt.listing_id
+                JOIN book_copy b ON b.id = l.book_copy_id
+                JOIN book_media m ON m.book_copy_id = b.id AND m.role = 'FRONT' AND m.state = 'ACTIVE'
+                LEFT JOIN home_featured_item hfi ON hfi.shelf_key = ('TOPIC:' || t.slug) AND hfi.listing_id = l.id
+                WHERE t.id = ANY(?)
+                  AND l.publication_status = 'PUBLISHED'
+                  AND b.deleted_at IS NULL
+                ORDER BY t.id,
+                         (t.cover_book_copy_id IS NOT NULL AND b.id = t.cover_book_copy_id) DESC,
+                         (hfi.listing_id IS NOT NULL) DESC,
+                         hfi.position ASC NULLS LAST,
+                         (b.availability = 'AVAILABLE') DESC,
+                         l.published_at DESC NULLS LAST,
+                         b.id DESC
+                """,
+                rs -> {
+                    picks.put(rs.getLong("topic_id"), rs.getLong("book_copy_id"));
+                },
+                (Object) topicIds.toArray(Long[]::new));
+        return picks;
+    }
+
+    private RawTopicRow mapRawRow(ResultSet r, int n) throws SQLException {
+        return new RawTopicRow(
+                r.getLong("id"),
                 r.getString("name"),
                 r.getString("slug"),
                 r.getString("description"),
-                coverId == null ? null : Long.toString(coverId),
-                coverCode,
+                r.getObject("cover_book_copy_id", Long.class),
+                r.getString("cover_book_code"),
                 r.getString("cover_book_title"),
-                coverUrl,
+                r.getBoolean("cover_has_front"),
                 r.getInt("sort_order"),
                 r.getBoolean("active"),
                 r.getBoolean("featured_on_home"),
@@ -299,5 +414,33 @@ public class TopicService {
                 r.getLong("version"),
                 r.getTimestamp("created_at").toInstant(),
                 r.getTimestamp("updated_at").toInstant());
+    }
+
+    private TopicDto toDto(RawTopicRow row, Long homeCoverBookCopyId) {
+        boolean visibleOnHome = row.active() && homeCoverBookCopyId != null;
+        Long displayCoverId = homeCoverBookCopyId != null
+                ? homeCoverBookCopyId
+                : (row.coverId() != null && row.coverCode() != null && row.coverHasFront() ? row.coverId() : null);
+        String coverUrl = displayCoverId != null
+                ? "/api/v1/admin/books/" + displayCoverId + "/media/FRONT/content"
+                : null;
+        return new TopicDto(
+                Long.toString(row.id()),
+                row.name(),
+                row.slug(),
+                row.description(),
+                row.coverId() == null ? null : Long.toString(row.coverId()),
+                row.coverCode(),
+                row.coverBookTitle(),
+                coverUrl,
+                row.sortOrder(),
+                row.active(),
+                row.featuredOnHome(),
+                visibleOnHome,
+                row.bookCount(),
+                row.publishedBookCount(),
+                row.version(),
+                row.createdAt(),
+                row.updatedAt());
     }
 }

@@ -3,12 +3,25 @@ import { tap } from 'rxjs';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import { AdminSessionCache } from '../../../core/auth/admin-session-cache';
 
+export function parseBookCodes(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const token of raw.split(/[\s,;]+/)) {
+    const code = token.trim().toUpperCase();
+    if (code && !seen.has(code)) {
+      seen.add(code);
+      out.push(code);
+    }
+  }
+  return out;
+}
+
 export interface TopicCreate {
   name: string;
   slug: string | null;
   description: string | null;
   coverBookCode: string | null;
-  sortOrder: number;
+  sortOrder?: number;
   active: boolean;
   featuredOnHome: boolean;
 }
@@ -29,6 +42,7 @@ export interface TopicDto {
   sortOrder: number;
   active: boolean;
   featuredOnHome: boolean;
+  visibleOnHome?: boolean;
   bookCount: number;
   publishedBookCount: number;
   version: number;
@@ -85,6 +99,12 @@ export class TopicApi {
   batchBooks(id: string, body: BatchBooksRequest) {
     return this.http
       .mutate<BatchBooksResult>('POST', `/topics/${id}/books/batch`, body)
+      .pipe(tap(() => this.cache.invalidate('topics')));
+  }
+
+  reorder(orderedIds: string[]) {
+    return this.http
+      .mutate<TopicDto[]>('PUT', '/topics/reorder', { orderedIds: orderedIds.map(Number) })
       .pipe(tap(() => this.cache.invalidate('topics')));
   }
 }

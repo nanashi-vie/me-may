@@ -2,12 +2,21 @@
   <div>
     <p class="eyebrow">Catalogue · Phân loại</p>
     <h1>Chủ đề sách</h1>
+    <p class="page-intro">
+      Nhóm sách theo chủ đề đọc (Thể thao, Phương tiện, Công chúa…) cho khối Khám phá sách theo chủ đề,
+      thanh điều hướng và bộ lọc. Tách biệt với Bộ sưu tập.
+    </p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="secondary" (click)="load(true)">Tải lại</button>
+    @if (auth.user()?.role === 'OWNER') {
+      <button type="button" class="btn-create" (click)="openCreateModal()" [disabled]="busy()">
+        + Tạo chủ đề mới
+      </button>
+    }
   </div>
 </div>
-<p class="page-intro">
-  Nhóm sách theo chủ đề đọc (Thể thao, Phương tiện, Công chúa…) cho khối Khám phá sách theo chủ đề,
-  thanh điều hướng và bộ lọc. Tách biệt với Bộ sưu tập.
-</p>
+
 @if (error()) {
   <p role="alert" class="error" tabindex="-1">{{ error() }}</p>
 }
@@ -15,224 +24,207 @@
   <p role="status" class="notice">{{ notice() }}</p>
 }
 
-<div class="topic-grid">
-  <section class="topic-list-card">
-    <div class="card-head">
-      <h2>Danh sách chủ đề ({{ items().length }})</h2>
-      <button type="button" class="secondary" (click)="load(true)">Tải lại</button>
+<section class="preview-strip-card" aria-label="Xem trước và sắp xếp dải Khám phá sách theo chủ đề">
+  <div class="preview-head">
+    <div class="preview-title-wrap">
+      <span class="preview-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="8" height="8" rx="1.5" />
+          <rect x="13" y="3" width="8" height="8" rx="1.5" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" />
+          <rect x="13" y="13" width="8" height="8" rx="1.5" />
+        </svg>
+      </span>
+      <div>
+        <h2>Khám phá sách theo chủ đề</h2>
+        <small>
+          @if (auth.user()?.role === 'OWNER') {
+            Kéo thả các ô để đổi thứ tự hiển thị trên Trang chủ (8 ô đầu hiển thị hàng đầu tiên).
+          } @else {
+            Xem trước dải chủ đề đang bật hiển thị trên Trang chủ.
+          }
+        </small>
+      </div>
     </div>
-    <ul class="topic-items">
-      @for (t of items(); track t.id) {
-        <li class="topic-item" [class.editing]="editing()?.id === t.id">
-          <div class="topic-thumb-box">
-            @if (t.coverUrl) {
-              <img [src]="t.coverUrl" [alt]="t.name" width="44" height="58" loading="lazy" />
-            } @else {
-              <span class="thumb-empty">Tự động</span>
-            }
-          </div>
-          <div class="topic-meta">
-            <div class="topic-title-row">
-              <strong>{{ t.name }}</strong>
-              <span class="badge" [class.active]="t.active">{{ t.active ? 'Hiển thị' : 'Đang ẩn' }}</span>
-              @if (t.featuredOnHome) {
-                <span class="badge featured">Kệ Trang chủ</span>
-              }
-            </div>
-            <small>
-              /chu-de/{{ t.slug }} · Thứ tự {{ t.sortOrder }} · {{ t.bookCount }} sách
-              ({{ t.publishedBookCount }} công khai)
-              @if (t.coverBookCode) {
-                · Ảnh bìa: {{ t.coverBookCode }}
-              }
-            </small>
-            @if (t.description) {
-              <p class="topic-desc">{{ t.description }}</p>
-            }
-            @if (auth.user()?.role === 'OWNER') {
-              <div class="item-actions">
-                <button type="button" class="secondary" (click)="edit(t)" [disabled]="busy()">
-                  Chỉnh sửa
-                </button>
-                <button type="button" class="secondary" (click)="openBatch(t)" [disabled]="busy()">
-                  Gán / gỡ sách
-                </button>
-                <button
-                  type="button"
-                  class="danger"
-                  (click)="askDelete(t, deleteDialog)"
-                  [disabled]="busy()"
-                >
-                  Xóa
-                </button>
-              </div>
-            }
-          </div>
-        </li>
-      } @empty {
-        <li class="empty-row">Chưa có chủ đề nào.</li>
-      }
-    </ul>
-  </section>
 
-  @if (auth.user()?.role === 'OWNER') {
-    <div class="topic-side">
-      <section class="topic-form-card">
-        <div class="card-head">
-          <h2>{{ editing() ? 'Chỉnh sửa chủ đề' : 'Tạo chủ đề mới' }}</h2>
-          @if (editing()) {
-            <button type="button" class="secondary" (click)="newTopic()" [disabled]="busy()">
-              + Tạo mới
-            </button>
+    @if (auth.user()?.role === 'OWNER' && orderDirty()) {
+      <div class="reorder-actions">
+        <span class="badge warn">Chưa lưu thứ tự</span>
+        <button type="button" class="secondary" [disabled]="orderBusy()" (click)="cancelReorder()">
+          Hủy
+        </button>
+        <button type="button" class="btn-save-order" [disabled]="orderBusy()" (click)="saveReorder()">
+          {{ orderBusy() ? 'Đang lưu…' : 'Lưu thứ tự' }}
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (previewTopics().length) {
+    <div class="preview-grid">
+      @for (t of previewTopics(); track t.id; let i = $index) {
+        <div
+          class="preview-tile"
+          [class.is-owner]="auth.user()?.role === 'OWNER'"
+          [class.dragging]="draggingId() === t.id"
+          [class.drag-over]="dragOverId() === t.id"
+          [attr.draggable]="auth.user()?.role === 'OWNER' ? 'true' : null"
+          (dragstart)="onDragStart(t.id, $event)"
+          (dragover)="onDragOver(t.id, $event)"
+          (drop)="onDrop(t.id, $event)"
+          (dragend)="onDragEnd()"
+        >
+          <span class="pos-badge">#{{ i + 1 }}</span>
+          <div class="preview-thumb">
+            @if (t.coverUrl) {
+              <img [src]="t.coverUrl" [alt]="t.name" width="120" height="160" loading="lazy" />
+            } @else {
+              <span class="thumb-empty">Chưa có bìa</span>
+            }
+          </div>
+          <span class="preview-name">{{ t.name }}</span>
+          @if (!t.visibleOnHome) {
+            <span class="badge muted-pill">Chưa lên Home</span>
+          }
+          @if (auth.user()?.role === 'OWNER') {
+            <div class="tile-nudge">
+              <button
+                type="button"
+                class="nudge-btn"
+                [attr.aria-label]="'Đưa ' + t.name + ' lên trước'"
+                [disabled]="i === 0 || orderBusy()"
+                (click)="movePreview(i, -1)"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                class="nudge-btn"
+                [attr.aria-label]="'Đưa ' + t.name + ' ra sau'"
+                [disabled]="i === previewTopics().length - 1 || orderBusy()"
+                (click)="movePreview(i, 1)"
+              >
+                ›
+              </button>
+            </div>
           }
         </div>
-        <form [formGroup]="form" (ngSubmit)="save()">
-          <fieldset [disabled]="busy() || createUncertain()">
-            <legend class="sr-only">Thông tin chủ đề</legend>
-            <label class="admin-field">
-              <span class="field-label">Tên chủ đề *</span>
-              <input formControlName="name" maxlength="100" required (input)="onNameInput()" />
-            </label>
-            <label class="admin-field">
-              <span class="field-label">Đường dẫn (slug) *</span>
-              <input formControlName="slug" maxlength="120" required (input)="onSlugInput()" />
-              <small class="helper-text">
-                URL công khai: /chu-de/{{ form.controls.slug.value || 'slug' }}. Khi đổi slug sẽ tự
-                cập nhật sách đã ghim trên Trang chủ.
-              </small>
-            </label>
-            <label class="admin-field">
-              <span class="field-label">Mô tả ngắn <small>(tối đa 500 ký tự)</small></span>
-              <textarea formControlName="description" maxlength="500" rows="2"></textarea>
-            </label>
-            <div class="form-row-2">
-              <label class="admin-field">
-                <span class="field-label">Mã sách làm ảnh bìa <small>(không bắt buộc)</small></span>
-                <input
-                  formControlName="coverBookCode"
-                  maxlength="64"
-                  placeholder="Ví dụ: MM-000123"
-                />
-                <small class="helper-text">Để trống sẽ tự chọn bìa từ sách thuộc chủ đề.</small>
-              </label>
-              <label class="admin-field">
-                <span class="field-label">Thứ tự</span>
-                <input type="number" formControlName="sortOrder" min="0" step="1" required />
-              </label>
-            </div>
-            <label class="check">
-              <input type="checkbox" formControlName="active" />
-              <span>Đang hiển thị trên website</span>
-            </label>
-            <label class="check">
-              <input type="checkbox" formControlName="featuredOnHome" />
-              <span>Hiện thêm thành kệ sách carousel trên Trang chủ</span>
-            </label>
-            <button type="submit">{{ busy() ? 'Đang lưu…' : 'Lưu chủ đề' }}</button>
-          </fieldset>
-        </form>
-      </section>
-
-      @if (batchTopic(); as target) {
-        <section class="topic-batch-card" aria-label="Gán hoặc gỡ hàng loạt sách">
-          <div class="card-head">
-            <h2>Gán / gỡ hàng loạt: {{ target.name }}</h2>
-            <button type="button" class="secondary" (click)="closeBatch()">Đóng</button>
-          </div>
-          <div class="batch-search">
-            <input
-              type="search"
-              [ngModel]="bookSearchQuery()"
-              (ngModelChange)="bookSearchQuery.set($event)"
-              placeholder="Tìm nhanh theo tên hoặc mã MM-…"
-              (keydown.enter)="$event.preventDefault(); searchBooksForBatch()"
-            />
-            <button
-              type="button"
-              class="secondary"
-              [disabled]="bookSearchBusy()"
-              (click)="searchBooksForBatch()"
-            >
-              {{ bookSearchBusy() ? 'Đang tìm…' : 'Tìm sách' }}
-            </button>
-          </div>
-          @if (bookSearchResults().length) {
-            <ul class="batch-suggestions">
-              @for (b of bookSearchResults(); track b.id) {
-                <li>
-                  <span><strong>{{ b.bookCode }}</strong> — {{ b.title || '(Chưa đặt tên)' }}</span>
-                  <button type="button" class="secondary" (click)="appendCodeToBatch(b.bookCode)">
-                    + Chọn
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-          <label class="admin-field">
-            <span class="field-label">
-              Danh sách mã sách (dán cách nhau bởi khoảng trắng, dấu phẩy, chấm phẩy hoặc xuống dòng)
-            </span>
-            <textarea
-              rows="4"
-              [ngModel]="batchRawCodes()"
-              (ngModelChange)="batchRawCodes.set($event)"
-              placeholder="MM-000001&#10;MM-000002"
-            ></textarea>
-            <small class="helper-text">
-              Đã nhận diện {{ batchParsedCodes().length }} / 200 mã hợp lệ tối đa mỗi lần.
-            </small>
-          </label>
-          <div class="batch-mode-row">
-            <label class="radio">
-              <input
-                type="radio"
-                name="batchAction"
-                value="ADD"
-                [checked]="batchAction() === 'ADD'"
-                (change)="batchAction.set('ADD')"
-              />
-              <span>Thêm vào chủ đề</span>
-            </label>
-            <label class="radio">
-              <input
-                type="radio"
-                name="batchAction"
-                value="REMOVE"
-                [checked]="batchAction() === 'REMOVE'"
-                (change)="batchAction.set('REMOVE')"
-              />
-              <span>Gỡ khỏi chủ đề</span>
-            </label>
-          </div>
-          @if (batchError()) {
-            <p role="alert" class="error">{{ batchError() }}</p>
-          }
-          @if (batchResult(); as r) {
-            <div class="batch-result" role="status">
-              <p>
-                Đã {{ r.action === 'ADD' ? 'thêm' : 'gỡ' }}: cập nhật
-                <strong>{{ r.updatedCount }}</strong> sách (khớp {{ r.matchedCount }}/{{ r.requestedCount }} mã).
-              </p>
-              @if (r.notFoundCodes.length) {
-                <p class="warn">Không tìm thấy: {{ r.notFoundCodes.join(', ') }}</p>
-              }
-              @if (r.trashedCodes.length) {
-                <p class="warn">Đang ở Thùng rác: {{ r.trashedCodes.join(', ') }}</p>
-              }
-            </div>
-          }
-          <button
-            type="button"
-            [disabled]="batchBusy() || batchParsedCodes().length === 0 || batchParsedCodes().length > 200"
-            (click)="submitBatch()"
-          >
-            {{ batchBusy() ? 'Đang xử lý…' : 'Áp dụng hàng loạt' }}
-          </button>
-        </section>
       }
     </div>
+  } @else {
+    <p class="preview-empty">Chưa có chủ đề nào đang bật Hiển thị.</p>
   }
-</div>
+</section>
+
+<section class="topic-list-card">
+  <div class="card-head">
+    <h2>Danh sách chủ đề ({{ items().length }})</h2>
+  </div>
+  <ul class="topic-items">
+    @for (t of items(); track t.id) {
+      <li class="topic-item" [class.editing]="editing()?.id === t.id">
+        <div class="topic-thumb-box">
+          @if (t.coverUrl) {
+            <img [src]="t.coverUrl" [alt]="t.name" width="44" height="58" loading="lazy" />
+          } @else {
+            <span class="thumb-empty">Chưa có bìa</span>
+          }
+        </div>
+        <div class="topic-meta">
+          <div class="topic-title-row">
+            <strong>{{ t.name }}</strong>
+            <span class="badge" [class.active]="t.active">{{ t.active ? 'Hiển thị' : 'Đang ẩn' }}</span>
+            @if (t.featuredOnHome) {
+              <span class="badge featured">Kệ Trang chủ</span>
+            }
+            @if (t.active && !t.visibleOnHome) {
+              <span class="badge muted-pill">Chưa lên Home</span>
+            }
+          </div>
+          <small>
+            /chu-de/{{ t.slug }} · {{ t.bookCount }} sách ({{ t.publishedBookCount }} công khai)
+            @if (t.coverBookCode) {
+              · Ảnh bìa: {{ t.coverBookCode }}
+            }
+          </small>
+          @if (t.description) {
+            <p class="topic-desc">{{ t.description }}</p>
+          }
+        </div>
+        @if (auth.user()?.role === 'OWNER') {
+          <div class="item-actions">
+            <button type="button" class="secondary" (click)="openEditModal(t)" [disabled]="busy()">
+              Chỉnh sửa
+            </button>
+            <button type="button" class="secondary" (click)="openBooks(t)" [disabled]="busy()">
+              Thêm / xóa sách
+            </button>
+            <button
+              type="button"
+              class="danger"
+              (click)="askDelete(t, deleteDialog)"
+              [disabled]="busy()"
+            >
+              Xóa
+            </button>
+          </div>
+        }
+      </li>
+    } @empty {
+      <li class="empty-row">Chưa có chủ đề nào.</li>
+    }
+  </ul>
+</section>
+
+<dialog #formDialog class="topic-form-dialog" aria-labelledby="topic-form-title" (cancel)="onFormCancel($event)">
+  <div class="dialog-head">
+    <h2 id="topic-form-title">{{ editing() ? 'Chỉnh sửa chủ đề' : 'Tạo chủ đề mới' }}</h2>
+    <button type="button" class="secondary" aria-label="Đóng" (click)="closeFormModal()">✕</button>
+  </div>
+  @if (formError()) {
+    <p role="alert" class="error" tabindex="-1">{{ formError() }}</p>
+  }
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset [disabled]="busy() || createUncertain()">
+      <legend class="sr-only">Thông tin chủ đề</legend>
+      <label class="admin-field">
+        <span class="field-label">Tên chủ đề *</span>
+        <input formControlName="name" maxlength="100" required (input)="onNameInput()" />
+      </label>
+      <label class="admin-field">
+        <span class="field-label">Đường dẫn (slug) *</span>
+        <input formControlName="slug" maxlength="120" required (input)="onSlugInput()" />
+        <small class="helper-text">
+          URL công khai: /chu-de/{{ form.controls.slug.value || 'slug' }}. Khi đổi slug sẽ tự cập
+          nhật sách đã ghim trên Trang chủ.
+        </small>
+      </label>
+      <label class="admin-field">
+        <span class="field-label">Mô tả ngắn <small>(tối đa 500 ký tự)</small></span>
+        <textarea formControlName="description" maxlength="500" rows="2"></textarea>
+      </label>
+      <label class="admin-field">
+        <span class="field-label">Mã sách làm ảnh bìa <small>(không bắt buộc)</small></span>
+        <input formControlName="coverBookCode" maxlength="64" placeholder="Ví dụ: MM-000123" />
+        <small class="helper-text">
+          Để trống sẽ tự chọn bìa từ sách công khai thuộc chủ đề (hoặc chọn nhanh trong "Thêm / xóa sách").
+        </small>
+      </label>
+      <label class="check">
+        <input type="checkbox" formControlName="active" />
+        <span>Đang hiển thị trên website</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" formControlName="featuredOnHome" />
+        <span>Hiện thêm thành kệ sách carousel trên Trang chủ</span>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" (click)="closeFormModal()">Hủy</button>
+        <button type="submit">{{ busy() ? 'Đang lưu…' : 'Lưu chủ đề' }}</button>
+      </div>
+    </fieldset>
+  </form>
+</dialog>
 
 <dialog #deleteDialog class="confirm-dialog" aria-labelledby="delete-topic-title">
   @if (deleteTarget(); as t) {
@@ -254,3 +246,5 @@
     </div>
   }
 </dialog>
+
+<app-topic-books-dialog (changed)="onBooksChanged()" />
