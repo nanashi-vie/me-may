@@ -1,6 +1,7 @@
 package vn.memay.order;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 public final class OrderDtos {
  private OrderDtos(){}
@@ -51,17 +52,17 @@ public final class OrderDtos {
  }
  public record MatchedItem(String title,long quantity,String bookCode,String lotLabel){}
  public record OrderSummary(String id,String orderCode,String customerId,String customerNameSnapshot,String customerPhoneSnapshot,Status status,String fulfillmentType,
-  Instant createdAt,Instant keepUntil,long totalQuantity,Totals totals,long version,String keepWarning,boolean trashable,boolean returned,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,Long shippingFee,String shippingProvider,List<MatchedItem> matchedItems){
+  Instant createdAt,Instant keepUntil,long totalQuantity,Totals totals,long version,String keepWarning,boolean trashable,boolean returned,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,Long shippingFee,String shippingProvider,List<MatchedItem> matchedItems,LocalDate lastSoldOn){
   public OrderSummary(String id,String orderCode,String customerId,String customerNameSnapshot,String customerPhoneSnapshot,Status status,String fulfillmentType,
    Instant createdAt,Instant keepUntil,long totalQuantity,Totals totals,long version,String keepWarning,boolean trashable,boolean returned,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,Long shippingFee,String shippingProvider){
-   this(id,orderCode,customerId,customerNameSnapshot,customerPhoneSnapshot,status,fulfillmentType,createdAt,keepUntil,totalQuantity,totals,version,keepWarning,trashable,returned,completedAt,cancelledAt,customerChannel,shippingFee,shippingProvider,List.of());
+   this(id,orderCode,customerId,customerNameSnapshot,customerPhoneSnapshot,status,fulfillmentType,createdAt,keepUntil,totalQuantity,totals,version,keepWarning,trashable,returned,completedAt,cancelledAt,customerChannel,shippingFee,shippingProvider,List.of(),null);
   }
  }
  /** One contact handle for the list, TikTok, Threads, Zalo, Facebook, then Instagram; read from the live profile. */
  public record CustomerChannel(String type,String value){}
- public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group,String sort){
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,keepWarning,page,size,group,null);}
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,keepWarning,page,size,group,null);}
+ public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String soldFrom,String soldTo,String keepWarning,int page,int size,String group,String sort){
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,null,null,keepWarning,page,size,group,null);}
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,null,null,keepWarning,page,size,group,null);}
  }
  public record OrderStats(long keeping,long soon,long due,long overdue,long readyToShip,long completed,long draft,long cancelled,long returned){}
  public record Page<T>(List<T> items,int page,int size,long totalElements,long totalPages){}

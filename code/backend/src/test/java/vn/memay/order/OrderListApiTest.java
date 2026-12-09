@@ -421,4 +421,53 @@ class OrderListApiTest extends OrderTestSupport {
         assertThat(listed("?q=86000000000")).isEmpty();
         assertThat(get("/stats?q=860000000099").path("completed").asInt(-1)).isEqualTo(1);
     }
+
+    private void soldOn(long orderId, String... days) {
+        for (String day : days) jdbc.update("update order_items set sold_on=cast(? as date) where id=?", day, manual(orderId, 10000, 1, 100));
+    }
+
+    @Test void soldRangeListsOrdersWithAnyLineInRange() throws Exception {
+        long a = order("KEEPING"), b = order("DRAFT");
+        soldOn(a, "2026-12-08", "2026-12-09");
+        soldOn(b, "2026-12-08");
+        assertThat(listed("?soldFrom=2026-12-09&soldTo=2026-12-09")).containsExactly(a);
+        assertThat(get("/stats?soldFrom=2026-12-09&soldTo=2026-12-09").path("keeping").asInt(-1)).isEqualTo(1);
+        assertThat(get("/stats?soldFrom=2026-12-09&soldTo=2026-12-09").path("draft").asInt(-1)).isZero();
+        assertThat(listed("?soldTo=2026-12-08")).containsExactlyInAnyOrder(a, b);
+    }
+
+    @Test void soldRangeRejectsMixedOrReversedDates() throws Exception {
+        for (String bad : List.of("soldFrom=2026-12-09&createdFrom=2026-12-01", "soldTo=2026-12-09&completedTo=2026-12-09",
+                "soldFrom=2026-12-10&soldTo=2026-12-09", "soldFrom=09-12-2026", "sort=sold_x")) {
+            assertThat(api.send("GET", BASE + "?" + bad, null, false).statusCode()).as(bad).isEqualTo(400);
+            assertThat(api.send("GET", BASE + "/stats?" + bad, null, false).statusCode()).as("/stats?" + bad).isEqualTo(400);
+        }
+        var reversed = tree(api.send("GET", BASE + "?soldFrom=2026-12-10&soldTo=2026-12-09", null, false));
+        assertThat(reversed.toString()).contains("soldFrom");
+    }
+
+    @Test void sortsBySoldDateNullsLast() throws Exception {
+        long a = order("DRAFT"), b = order("DRAFT"), c = order("DRAFT");
+        soldOn(a, "2026-12-01", "2026-12-09");
+        soldOn(b, "2026-12-07");
+        assertThat(listed("?sort=sold_desc")).containsExactly(a, b, c);
+        assertThat(listed("?sort=sold_asc")).containsExactly(b, a, c);
+    }
+
+    @Test void allTabDefaultsToSoldDescWhenFilteringSold() throws Exception {
+        long a = order("DRAFT"), b = order("DRAFT");
+        soldOn(a, "2026-12-09");
+        soldOn(b, "2026-12-08"); // b is newer, so the default created_at desc would list b first
+        assertThat(listed("?soldFrom=2026-12-01&soldTo=2026-12-09")).containsExactly(a, b);
+    }
+
+    @Test void summaryCarriesLastSoldOn() throws Exception {
+        long a = order("DRAFT"), empty = order("DRAFT");
+        soldOn(a, "2026-12-03", "2026-12-09");
+        for (var item : get("").path("items")) {
+            long id = Long.parseLong(item.path("id").asString());
+            if (id == a) assertThat(item.path("lastSoldOn").asString()).isEqualTo("2026-12-09");
+            if (id == empty) assertThat(item.path("lastSoldOn").isNull()).isTrue();
+        }
+    }
 }
