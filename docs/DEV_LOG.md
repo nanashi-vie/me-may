@@ -6278,3 +6278,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: bỏ link ở `order-detail.html`; `order-groups.ts` không đọc `customerId` từ URL; bỏ dòng "Đang xem đơn của … ✕", `clearCustomer` và style `.customer-filter`; lựa chọn Khách khi Xuất Excel chỉ dựa ô tìm cho ra một khách. Giữ thông báo "Khách có N đơn đang keep" + link từng đơn ở màn tạo đơn, và tham số API `customerId` (màn tạo đơn, lịch sử đơn của khách, xuất Excel vẫn dùng).
 - **Kiểm tra**: test mới `ignores a customerId in the address`, `ignores an old customerId link…` đỏ trước, xanh sau; `npm test` → 103 file, 929 test đạt; `npm run build` đạt (cảnh báo budget có sẵn).
 - **Chưa chạy**: xem giao diện trên trình duyệt. **Git**: commit trên `dev` local, chưa push.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C01 — Brainstorm, spec và plan Sách bán trong ngày + V50
+
+- **Mục tiêu**: owner muốn biết trong một ngày bán bao nhiêu cuốn, bao nhiêu tiền, bao nhiêu khối lượng ngay trên `/admin/orders`, lọc/sắp đơn theo ngày thêm sách; bỏ hẳn Giảm giá đơn cũ và kiểm `UNSUCCESSFUL`.
+- **Quyết định owner**: gồm Nháp; không cộng Đã hủy/Đã hoàn đơn; card theo ngày đang lọc Thêm sách, mặc định hôm nay; card không theo ô tìm/tab; cách A (API `sales-summary` riêng + `soldFrom/soldTo`, `sold_desc/asc`); tiêu đề "Tổng tiền sách bán hôm nay" không chú thích; V50 xóa `discount_amount` (owner xác nhận chưa từng có đơn giảm giá; migration vẫn dừng nếu có).
+- **Phát hiện**: admin không còn ô Giảm giá, chỉ còn cột/API/công thức Tổng quan; `UNSUCCESSFUL` đã bị V39 chuyển về COMPLETED và gỡ khỏi `orders_status_check`, code chính không dùng — V50 không cần thêm gì.
+- **File**: `docs/specs/ORDER_DAY_SALES.md`, `docs/specs/ORDER_DAY_SALES_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chưa chạy (chỉ tài liệu).
+- **Tiếp theo**: owner duyệt plan và chọn cách thực thi; làm trên `claude/order-day-sales` từ `dev`. **Git**: commit tài liệu trên `dev` local, chưa push.
