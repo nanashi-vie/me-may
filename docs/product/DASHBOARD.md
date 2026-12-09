@@ -183,7 +183,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   thừa và không phân biệt hoa/thường, gắn nhãn "Sách ngoài", không bìa. Cả hai xếp chung
   một bảng, vì chủ tiệm bán nhiều Sách ngoài. [agent]
 - Xếp theo số cuốn giảm dần, bằng nhau thì theo doanh thu dòng. Doanh thu dòng =
-  `unit_price_vnd × quantity`, chưa trừ giảm giá cấp đơn và không gồm ship (ghi chú nhỏ
+  `unit_price_vnd × quantity`, không gồm ship (ghi chú nhỏ
   dưới bảng). [agent]
 - Bìa và tên lấy từ sách hiện tại theo mã; sách đã xóa thì dùng tên snapshot, không bìa.
 - Bấm một dòng mở trang sửa sách trong admin. [agent]

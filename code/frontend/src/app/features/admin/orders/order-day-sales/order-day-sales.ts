@@ -45,7 +45,12 @@ export class OrderDaySales {
   private readonly retries = new Subject<void>();
   readonly summary = signal<SalesSummary | null>(null);
   readonly failed = signal(false);
-  readonly words = computed(() => rangeWords(this.range()));
+  /** Names the days of the numbers on screen (the server's echo), so a slow or failed load never
+   *  puts old numbers under new days, and a page left open overnight says "hôm qua". */
+  readonly words = computed(() => {
+    const s = this.summary();
+    return rangeWords(s ? { from: s.soldFrom ?? '', to: s.soldTo ?? '' } : this.range());
+  });
   readonly money = vnd;
   readonly weight = weightText;
 

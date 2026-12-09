@@ -8,8 +8,8 @@ import { SalesSummary } from '../order-models';
 import { OrderDaySales } from './order-day-sales';
 
 const summary = (patch: Partial<SalesSummary> = {}): SalesSummary => ({
-  soldFrom: '2026-12-09',
-  soldTo: '2026-12-09',
+  soldFrom: shopDay(),
+  soldTo: shopDay(),
   books: 42,
   orders: 9,
   bookAmountVnd: 3150000,
@@ -18,9 +18,15 @@ const summary = (patch: Partial<SalesSummary> = {}): SalesSummary => ({
   ...patch,
 });
 
-function setup(range: { from: string; to: string } | null = null, reply: () => Observable<SalesSummary> = () => of(summary())) {
+/** The server echoes the days it counted; empty means today. */
+const echo = (from: string, to: string) =>
+  of(summary(from || to ? { soldFrom: from || null, soldTo: to || null } : {}));
+function setup(
+  range: { from: string; to: string } | null = null,
+  reply: (from: string, to: string) => Observable<SalesSummary> = echo,
+) {
   const auth = { epoch: signal(0) };
-  const api = { salesSummary: vi.fn((_from: string, _to: string) => reply()) };
+  const api = { salesSummary: vi.fn((from: string, to: string) => reply(from, to)) };
   TestBed.configureTestingModule({
     imports: [OrderDaySales],
     providers: [
@@ -103,22 +109,36 @@ describe('OrderDaySales', () => {
   it('asks again only when the range really changes and keeps the old numbers while loading', () => {
     let next = new Subject<SalesSummary>();
     const t = setup({ from: '2026-12-05', to: '2026-12-05' }, () => next);
-    next.next(summary());
+    next.next(summary({ soldFrom: '2026-12-05', soldTo: '2026-12-05' }));
     t.f.detectChanges();
     t.set({ from: '2026-12-05', to: '2026-12-05' });
     expect(t.api.salesSummary).toHaveBeenCalledOnce();
     next = new Subject<SalesSummary>();
     t.set({ from: '2026-12-06', to: '2026-12-06' });
     expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
-    expect(t.cards()[0]).toBe('Sách bán ngày 06/12/2026 42 cuốn trong 9 đơn');
-    next.next(summary({ books: 5, orders: 1 }));
+    // The old numbers stay under the old days' name until the new ones arrive.
+    expect(t.cards()[0]).toBe('Sách bán ngày 05/12/2026 42 cuốn trong 9 đơn');
+    next.next(summary({ soldFrom: '2026-12-06', soldTo: '2026-12-06', books: 5, orders: 1 }));
     t.f.detectChanges();
     expect(t.cards()[0]).toBe('Sách bán ngày 06/12/2026 5 cuốn trong 1 đơn');
   });
 
+  it('never names the old numbers after the newly chosen days when that load fails', () => {
+    let fail = false;
+    const t = setup(null, (from, to) => (fail ? throwError(() => new Error('500')) : echo(from, to)));
+    fail = true;
+    t.set({ from: '2026-12-01', to: '2026-12-01' });
+    expect(t.cards()[0]).toBe('Sách bán hôm nay 42 cuốn trong 9 đơn');
+    expect(t.el.textContent).toContain('Không tải được');
+  });
+  it('names a summary fetched yesterday as yesterday once the day turns', () => {
+    const yesterday = presetRange(DATE_PRESETS[1]).from;
+    const t = setup(null, () => of(summary({ soldFrom: yesterday, soldTo: yesterday })));
+    expect(t.titles()[0]).toBe('Sách bán hôm qua');
+  });
   it('says it could not load and retries on demand', () => {
     let fail = true;
-    const t = setup(null, () => (fail ? throwError(() => new Error('500')) : of(summary())));
+    const t = setup(null, (from, to) => (fail ? throwError(() => new Error('500')) : echo(from, to)));
     t.f.detectChanges();
     expect(t.el.textContent).toContain('Không tải được');
     fail = false;
