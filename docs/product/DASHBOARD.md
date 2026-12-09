@@ -149,7 +149,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
 - Kỳ chọn lưu trên URL (`?ky=thang-nay`, `?tu=…&den=…`) để reload/chia link giữ nguyên. [agent]
 
 ### 5.2 Doanh thu [owner chọn "theo đơn Hoàn tất"]
-- Doanh thu của một đơn = tổng `unit_price_vnd × quantity` các dòng − `discount_amount`
+- Doanh thu của một đơn = tổng `unit_price_vnd × quantity` các dòng (giảm giá đơn bỏ ở V50)
   **+ phí ship khách trả** (`shipping_fee`, rỗng tính 0), tức khớp cột "Tổng đơn" của danh
   sách đơn. [owner 03/12]
 - Một đơn tính vào ngày của `completed_at` nếu **trạng thái hiện tại là COMPLETED**; không

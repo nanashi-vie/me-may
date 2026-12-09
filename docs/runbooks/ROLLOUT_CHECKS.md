@@ -172,3 +172,10 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Trên `/`: mục `Chủ đề ▾` trên nav ẩn chủ đề 0 sách; khối **`"Khám phá sách theo chủ đề"`** nằm ngay dưới Flash Sale, 8 ô desktop cuộn ngang có mũi tên, tên từng chủ đề in đậm căn giữa, ẩn chủ đề chưa có ảnh bìa `FRONT`, kệ chủ đề nổi bật hiện tiêu đề in đậm in hoa căn giữa + `"Xem thêm »"` trước `Bộ sưu tập`.
    - Kiểm `/chu-de/:slug` (tiêu đề in đậm căn giữa, 404 khi tắt `active`), lọc `?topic=` trên `/sach`, tìm/gợi ý trên thanh tìm kiếm, chip chủ đề trên `/sach/:slug`, và `curl`/HTML SSR từ Workers cho `/` và `/chu-de/:slug`.
 5. Rollback code không đảo V49 (2 bảng mới không ảnh hưởng schema cũ); jar cũ bỏ qua bảng mới.
+
+## Sách bán trong ngày và bỏ Giảm giá đơn (09/12, V50)
+
+1. Trước V50: backup DB, chạy `select count(*) from orders where discount_amount<>0` (gồm đơn trong Thùng rác) phải là `0`; khác 0 thì V50 tự dừng, sửa tay các đơn đó trước. Sau deploy kiểm Flyway đạt 50 và cột `orders.discount_amount` không còn.
+2. Deploy backend trước, frontend ngay sau (frontend mới gọi `/orders/sales-summary`, gửi `soldFrom/soldTo`, `sort=sold_*`; backend cũ trả 400 cho các tham số này). Jar cũ không chạy được trên DB đã V50 (còn đọc `discount_amount`): rollback code phải kèm restore backup.
+3. Smoke OWNER `/admin/orders`: 3 card trên ô tìm ghi "hôm nay"; thêm một cuốn vào đơn Nháp → Sách bán/Tổng tiền/Khối lượng tăng đúng; `Hôm qua ▾` → Thêm sách đổi card sang hôm qua; Bộ lọc `Lọc theo` có Ngày thêm sách; sort `Thêm sách` ở tab Chờ xử lý; so số card một ngày với Xuất Excel đơn hàng cùng ngày (bỏ Đã hủy/Đã hoàn đơn).
+4. Tổng quan: doanh thu không đổi trên dữ liệu không có giảm giá; ghi chú Bán chạy là "Doanh thu dòng không gồm phí ship."

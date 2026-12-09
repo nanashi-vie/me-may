@@ -87,6 +87,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   tiêu đề, ô tìm và bộ lọc (áp cho mọi tab) nằm ngoài, trên hàng tab; tab kiểu trình duyệt mở
   lên một tấm xám lạnh `#f4f5f7` chung (theo mẫu owner) chứa nút phụ, bảng và phân trang; chỉ chữ
   tab mở đổi màu nhãn. Card trắng viền `#e8e6e1` + bóng mảnh. Chi tiết đơn dùng cùng tấm.
+- Dải card Sách bán trong ngày, loại ngày **Thêm sách** (`soldFrom/To`) và sort `sold_*`: xem [ORDER_ITEMS §4.1](ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026).
 - Lọc nhanh `Hôm nay ▾` / `Hôm qua ▾` (28/11, bổ sung ngày bàn giao 29/11) cạnh ô tìm: hover hoặc
   bấm mở dropdown chọn `Tạo đơn` (`createdFrom/To`) hoặc `Bàn giao`
   (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);
@@ -108,7 +109,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
 - Mỗi đơn thuộc đúng một nhóm; tổng năm nhóm bằng Tất cả. Tiêu đề cột `Ngày tạo / Bàn giao` cho bấm trực tiếp từng tên để sắp xếp 3 nhịp (`Mới → Cũ ↓` → `Cũ → Mới ↑` → bỏ sort về mặc định theo tab, `nulls last`); lưu `?sort=` trên URL, bấm sort về trang 0, đổi tab tự reset `sort`; 3 tab chưa giao (`Chờ xử lý`, `Đang keep`, `Đang đóng gói`) chỉ bật bấm `Ngày tạo`.
 - Số cạnh tab và nút phụ theo từ khóa, khoảng ngày (tạo hoặc bàn giao), khách; không theo nhóm, nút phụ, trang. Số 0 mờ nhưng bấm được. Tab Đang keep thêm "· N quá hạn" đỏ khi N > 0.
 - Bộ lọc thu gọn gồm `Lọc theo` (`Ngày tạo` / `Ngày bàn giao`) + `Từ/Đến ngày`, đồng bộ 2 chiều với lọc nhanh, tự mở khi nhập ngày tay; khi đó nút Bộ lọc có chấm và hàng ngày có Xóa lọc. Danh sách không lọc theo `customerId` trên URL (bỏ 08/12/2026; tìm khách bằng ô tìm). Xóa lọc bỏ ngày và đưa `Lọc theo` về Ngày tạo, giữ tab, nút phụ, từ khóa; bấm Xóa lọc đưa focus về Bộ lọc. Từ ngày sau Đến ngày: báo lỗi, không gọi API, ẩn số. Ô tìm không bị viết đè khi đang gõ.
-- Đổi tab giữ từ khóa, loại/khoảng ngày, khách, size; bỏ nút phụ, `sort` và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`. Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý, READY_TO_SHIP → Đang đóng gói); UNSUCCESSFUL và giá trị lạ → Tất cả. Trang vượt quá số trang tự về trang cuối còn dữ liệu.
+- Đổi tab giữ từ khóa, loại/khoảng ngày, khách, size; bỏ nút phụ, `sort` và trang. Chi tiết đơn dùng `tab` nên danh sách dùng `nhom`. Link cũ không có `nhom`: `keepWarning` → Đang keep, rồi `status` → nhóm chứa nó (DRAFT → Chờ xử lý, READY_TO_SHIP → Đang đóng gói); giá trị lạ (kể cả `UNSUCCESSFUL` đã bỏ từ V39) → Tất cả. Trang vượt quá số trang tự về trang cuối còn dữ liệu.
 - `GET /orders`: `group` sai trả 400, trống là `ALL`, AND với `status`/`keepWarning`; hỗ trợ `sort` (`created_desc`/`created_asc`/`completed_desc`/`completed_asc`, giá trị lạ trả 400) và `createdFrom/To` hoặc `completedFrom/To` (gửi lẫn cả hai hoặc sai định dạng/ngược ngày trả 400); trả `completedAt`, `cancelledAt`. `GET /orders/stats` kiểm mọi tham số (gồm `sort`) nhưng không áp dụng `group`/`status`/`keepWarning`/`sort`/trang; có đủ 6 nhãn và ba mức hạn.
 - Số và danh sách tải riêng: số lỗi thì ẩn số, danh sách vẫn dùng; đang tải giữ số cũ; đổi phiên xóa ngay.
 - Desktop là chính; màn hẹp tab và nút phụ cuộn ngang bằng CSS.
@@ -130,8 +131,7 @@ Contract hiện hành ở [ORDER_ITEMS](ORDER_ITEMS.md).
 ## 7. Tiền, trọng lượng và validation
 
 Backend tính; không tin tổng frontend, không dùng float cho tiền.
-- subtotal = SUM(unitPriceVnd × quantity); goodsTotal = subtotal − discountAmount.
-- discountAmount chỉ đọc cho đơn cũ; đơn mới chốt giá từng dòng, tiền VND nguyên.
+- subtotal = goodsTotal = SUM(unitPriceVnd × quantity); giá chốt từng dòng, tiền VND nguyên. Giảm giá đơn đã bỏ (V50, 09/12/2026).
 - paidAmount = SUM(DEPOSIT) − SUM(REFUND) của giao dịch hợp lệ ([ORDER_PAYMENTS](ORDER_PAYMENTS.md)).
 - **Tiệm thu cả ship:** orderTotal = goodsTotal + shippingFee (phí thu khách nhập tay).
   balance = orderTotal − paidAmount; còn thu = max(0,balance), dư âm là tiền thừa.
@@ -149,7 +149,7 @@ Backend tính; không tin tổng frontend, không dùng float cho tiền.
 Giới hạn: tối đa1000dòng/đơn; quantity1..999999/dòng; title≤300;
 unitPrice≤999999999999; weight dương≤9007199254740991gram như catalogue.
 Mọi tích/tổng tiền/gram phải≤9007199254740991, kiểm overflow trước lưu;
-tiền ship/COD/discount/khai giá cũng nguyên trong miền cho phép, không clamp.
+tiền ship/COD/khai giá cũng nguyên trong miền cho phép, không clamp.
 Backend dùng checked arithmetic, UI không mất chính xác; giá0 được bản gốc cho phép.
 
 ## 8. Keep và gia hạn
@@ -292,7 +292,7 @@ Chưa có template gốc để kiểm mapping/mã dịch vụ/kích thước tr�
 | order_mutation_receipt | request_id/actor/operation/order_id/fingerprint/kết quả tối thiểu; unique scope; không log raw payload hoặc trả dữ liệu trước auth |
 | order_action_notes | reason riêng tư, order/version/requestId/operation/actor/time; snapshot item/mã/tên/số lượng bỏ khi xóa/giảm KEEPING; audit chỉ giữ ref |
 
-orders có discount_amount≥0; tổng hàng/weight/paid/paymentStatus tính backend,
+orders không còn discount_amount (V50); tổng hàng/weight/paid/paymentStatus tính backend,
 không phải field client được sửa. Finalize lưu snapshot declaredValue/parcel.
 Keep extension và thay đổi giá/quantity/weight/shipping cần audit đủ before/after
 có cấu trúc; không chỉ đếm extensionCount. S≥0 và hoàn/trừ đúng lượng kiểm dưới

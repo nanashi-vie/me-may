@@ -172,7 +172,7 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
   tục qua các trang); các khoản tiền bên dưới.
 - Không hiện: mã đơn, mã khách, kênh liên hệ, trọng lượng, COD, mã sách, nguồn sách, ghi chú,
   thông tin chuyển khoản/QR (owner hoãn 27/11; khi làm lại chọn lưu QR trong Git công khai hay
-  file riêng phục vụ qua API chỉ OWNER), giảm giá.
+  file riêng phục vụ qua API chỉ OWNER).
 - Bill đi theo form khi gõ: Tổng tiền = tiền sách + phí ship đang nhập; dòng cuối = Tổng tiền
   − đã nhận. Form có thay đổi chưa lưu thì dải vàng "Chưa lưu — bấm Lưu bill trước khi chụp
   gửi khách" hiện ngoài khung bill.
@@ -184,7 +184,7 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 | Ô phí ship trống | "Tạm tính, chưa gồm phí ship"; ô Phí ship "nhập phí", dòng tổng là Tạm tính |
 | Dòng cuối | Cần thanh toán / Đã thanh toán đủ / Tiền thừa |
 
-- Tiền sách là `goodsTotal`; đơn cũ có giảm giá thì đã trừ sẵn.
+- Tiền sách là `goodsTotal` (= tổng tiền các dòng; không còn giảm giá đơn từ V50).
 - Khung 560px, màu cố định, nút ‹ Trước / Sau › nằm ngoài khung. 12 dòng mỗi trang, có
   "Trang 1/3" khi nhiều trang, phần tiền chỉ ở trang cuối; về trang 1 khi số sách đổi. Tên dài
   xuống dòng, không cắt.
