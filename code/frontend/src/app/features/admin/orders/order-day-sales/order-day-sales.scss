@@ -12,8 +12,18 @@
 }
 .day-card {
   @include sheet.card;
-  padding: 14px 18px;
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px 14px;
   min-height: 104px;
+}
+/* Blue bar across the top (owner 09/12); clipped by the card's rounded corners. */
+.day-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--admin-primary, #2563eb);
 }
 .day-card h2 {
   margin: 0 0 6px;
@@ -23,7 +33,7 @@
 }
 .figure {
   margin: 0;
-  color: var(--ink);
+  color: #067647;
   font-size: 1.6rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

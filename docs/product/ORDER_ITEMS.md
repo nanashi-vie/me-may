@@ -107,7 +107,8 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - **Dải 3 card** trên ô tìm `/admin/orders` (chỉ OWNER): `Sách bán …` (N cuốn, trong M đơn),
   `Tổng tiền sách bán …` (Σ đơn giá chốt × SL, không phí ship, không chú thích), `Khối lượng …`
   (< 1000 g ghi `g`, còn lại `kg` một số lẻ; dòng "N cuốn chưa có khối lượng" khi có dòng thiếu
-  gram). "…" là `hôm nay`, `hôm qua`, `ngày dd/MM/yyyy`, `dd/MM – dd/MM/yyyy`, `từ …`, `đến …`.
+  gram). Card trắng có vạch xanh dương 3px trên đầu, số chính màu xanh lá `#067647`, dòng thiếu gram
+  màu cam (owner 09/12). "…" là `hôm nay`, `hôm qua`, `ngày dd/MM/yyyy`, `dd/MM – dd/MM/yyyy`, `từ …`, `đến …`.
 - Cộng theo **dòng** có Ngày bán trong khoảng; đơn Nháp, Đang keep, Đang đóng gói, Hoàn tất;
   bỏ Đã hủy, Đã hoàn đơn, Thùng rác (hủy sau đó làm số ngày cũ giảm). Khác doanh thu Tổng quan
   (theo ngày Hoàn tất). Card theo khoảng lọc **Thêm sách**; không lọc/lọc Tạo đơn/Bàn giao thì
