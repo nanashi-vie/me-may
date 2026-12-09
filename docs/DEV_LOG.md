@@ -6287,3 +6287,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `docs/specs/ORDER_DAY_SALES.md`, `docs/specs/ORDER_DAY_SALES_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
 - **Kiểm tra**: chưa chạy (chỉ tài liệu).
 - **Tiếp theo**: owner duyệt plan và chọn cách thực thi; làm trên `claude/order-day-sales` từ `dev`. **Git**: commit tài liệu trên `dev` local, chưa push.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C02 — Triển khai Sách bán trong ngày + V50 (Native)
+
+- **Phạm vi**: theo spec đã duyệt, làm trên branch `claude/order-day-sales` (từ `dev` `1ade9e2`). Commit: `89274c8` V50 bỏ Giảm giá; `45ad7dc` lọc/sắp `soldFrom/soldTo`, `sold_*`, `lastSoldOn`; `38b3110` `GET /orders/sales-summary`; `33ec252` loại ngày Thêm sách ở frontend; `4b6e3a6` dải 3 card (`order-day-sales`); `2be6cac` + commit này: tài liệu; `7484e09` sửa sau review.
+- **Quyết định tự chọn (ruling)**: một thông điệp "Chỉ lọc theo một loại ngày" cho mọi cặp trộn; thứ tự Tạo đơn · Thêm sách · Bàn giao; URL trộn loại ngày ưu tiên Bàn giao > Thêm sách > Tạo đơn; tiêu đề card "Sách bán hôm nay" (không dấu ·), khoảng khác năm ghi đủ hai năm; tiêu đề card lấy theo ngày server trả về (sửa review). ORDERS.md đã 399 dòng nên contract mới nằm ở ORDER_ITEMS §4.1, ORDERS chỉ thêm một dòng trỏ.
+- **Kiểm tra** (root repo): `bash code/backend/run-local.sh -B -ntp clean verify` → 700 test, 0 lỗi, 3 skip, BUILD SUCCESS; `npm --prefix code/frontend test` → 104 file / 956 test đạt; `npm --prefix code/frontend run build` đạt (cảnh báo budget có sẵn `book-detail.scss`, `search-bar.scss`). Review độc lập toàn nhánh: 0 Critical, 1 Important (tiêu đề lệch số khi tải chậm/lỗi) đã sửa đỏ→xanh, Minor ngày qua đêm và chữ DASHBOARD.md đã sửa.
+- **Để lại (minor)**: card không tự tải lại sau khi xóa/khôi phục đơn từ menu dòng; khi lỗi mà chưa có số cũ, lời báo nằm dưới dải card thay vì trong từng card.
+- **Chưa chạy**: trình duyệt thật và đối chiếu card với Xuất Excel. Không tạo được DB bản sao (`createdb` bị từ chối quyền), nên cần owner đồng ý áp V50 lên `me_may_dev` local trước khi chạy backend local.
+- **Tiếp theo**: owner đồng ý áp V50 local → kiểm trình duyệt desktop/375 px + đối chiếu Excel → merge `claude/order-day-sales` vào `dev` → owner push/merge `main`, deploy backend trước frontend theo rollout V50. **Git**: commit trên `claude/order-day-sales`, chưa merge `dev`, chưa push.

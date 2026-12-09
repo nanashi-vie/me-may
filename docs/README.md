@@ -48,8 +48,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
-- [Spec Sách bán trong ngày ở Đơn hàng (`ORDER-DAY-SALES-01`, owner duyệt 09/12, gồm V50 bỏ Giảm giá)](specs/ORDER_DAY_SALES.md) — dải 3 card Sách bán/Tiền sách/Khối lượng theo Ngày bán trên `/admin/orders`, lọc và sắp đơn theo ngày thêm sách.
-- [Plan Sách bán trong ngày + V50 (`ORDER-DAY-SALES-01`, chờ chọn cách thực thi)](specs/ORDER_DAY_SALES_PLAN.md) — 6 task: V50, lọc/sắp backend, API tổng hợp, lọc/sắp frontend, dải card, tài liệu.
+- [Spec Sách bán trong ngày ở Đơn hàng (`ORDER-DAY-SALES-01`, đã triển khai — chờ kiểm trình duyệt và nghiệm thu; contract đã gộp vào [ORDER_ITEMS §4.1](product/ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026))](specs/ORDER_DAY_SALES.md) — dải 3 card Sách bán/Tiền sách/Khối lượng theo Ngày bán trên `/admin/orders`, lọc và sắp đơn theo ngày thêm sách.
 - [Spec Mục Chủ đề (`TOPICS-01`, đã triển khai — chờ nghiệm thu)](specs/TOPICS.md) — thêm danh mục `"Khám phá sách theo chủ đề"` (`V49`), khối Fahasa 8 ô desktop cuộn ngang có mũi tên trên Trang chủ, nav ẩn chủ đề rỗng, xóa chủ đề cho OWNER, lọc/SEO và `/admin/chu-de`.
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở

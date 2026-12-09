@@ -389,3 +389,9 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
   file "Tất cả" rất lớn (>~5000 dòng) báo "XML quá phức tạp"; băm `_goc` không có khóa.
 - **Chưa chạy (release gate):** mở file bằng Excel/Numbers thật, lưu, nhập lại phải ra 0 thay đổi; luồng sửa/xóa/thêm
   trên trình duyệt (đã phủ bằng test API); chưa kiểm production.
+
+## Sách bán trong ngày và V50 — 09/12/2026
+
+- Backend `clean verify` (`me_may_test`, Flyway V50): 700 test, 0 lỗi, 3 skip live media. Mới: `OrderSalesSummaryApiTest` (4 trạng thái, bỏ hủy/hoàn/thùng rác, keep hai ngày, thiếu gram, 23:30/00:30 VN, 400, STAFF 403), `OrderListApiTest` lọc/sắp `sold_*`, `OrderMigrationTest` V50 xóa cột và dừng khi còn giảm giá.
+- Frontend: 104 file / 956 test, `build` đạt (cảnh báo budget có sẵn). Review độc lập: 1 Important (tiêu đề card lệch số khi tải chậm/lỗi) đã sửa bằng test đỏ→xanh.
+- **Chưa chạy**: trình duyệt thật và đối chiếu card với Xuất Excel trên DB local (V50 cần áp lên `me_may_dev`, chờ owner đồng ý).

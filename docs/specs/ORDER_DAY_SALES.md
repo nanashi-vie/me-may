@@ -1,6 +1,6 @@
 # Spec Sách bán trong ngày ở Đơn hàng (`ORDER-DAY-SALES-01`)
 
-Trạng thái: **owner duyệt 09/12/2026** (gồm V50 bỏ Giảm giá cũ). Khi xong, gộp quyết định vào
+Trạng thái: **owner duyệt 09/12/2026, đã triển khai trên `claude/order-day-sales`** (gồm V50); còn kiểm trình duyệt. Contract hiện hành: [ORDER_ITEMS §4.1](../product/ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026). Khi xong, gộp quyết định vào
 [ORDERS §4.1](../product/ORDERS.md#41-tab-danh-sách-owner-chốt-2511-sửa-26112026), bằng chứng
 vào VERIFICATION/DEV_LOG rồi xóa file này.
 
