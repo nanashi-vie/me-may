@@ -135,6 +135,7 @@
           ><span>Lọc theo</span
           ><select [value]="dateField()" (change)="changeDateField($any($event.target).value)">
             <option value="CREATED">Ngày tạo</option>
+            <option value="SOLD">Ngày thêm sách</option>
             <option value="COMPLETED">Ngày bàn giao</option>
           </select></label
         ><label
@@ -229,9 +230,9 @@
                 <th
                   class="date-sort-th"
                   [attr.aria-sort]="
-                    filter().sort === 'created_desc' || filter().sort === 'completed_desc'
+                    filter().sort?.endsWith('_desc')
                       ? 'descending'
-                      : filter().sort === 'created_asc' || filter().sort === 'completed_asc'
+                      : filter().sort?.endsWith('_asc')
                         ? 'ascending'
                         : null
                   "
@@ -251,6 +252,25 @@
                         sortDirection('created') === 'desc'
                           ? '↓'
                           : sortDirection('created') === 'asc'
+                            ? '↑'
+                            : '↕'
+                      }}</span>
+                    </button>
+                    <span class="sort-sep" aria-hidden="true"> / </span>
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      data-sort="sold"
+                      [class.active]="!!sortDirection('sold')"
+                      [attr.aria-pressed]="!!sortDirection('sold')"
+                      [attr.aria-label]="sortAriaLabel('sold')"
+                      (click)="toggleSort('sold')"
+                    >
+                      Thêm sách
+                      <span class="sort-icon" aria-hidden="true">{{
+                        sortDirection('sold') === 'desc'
+                          ? '↓'
+                          : sortDirection('sold') === 'asc'
                             ? '↑'
                             : '↕'
                       }}</span>
@@ -307,6 +327,9 @@
                   <td class="order-code">{{ o.orderCode }}</td>
                   <td class="nowrap">
                     {{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}
+                    @if (soldLine(o); as sold) {
+                      <small class="sold-date" [class.sold-active]="highlightSold()">Thêm sách {{ sold }}</small>
+                    }
                     @if (o.completedAt) {
                       <small class="handover-date" [class.handover-active]="highlightHandover()">
                         Giao {{ o.completedAt | date: 'dd/MM/yyyy' : '+0700' }}

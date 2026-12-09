@@ -346,7 +346,7 @@ describe('OrderList', () => {
     const headingsFor = (group: string) => [
       'Khách hàng',
       'Mã đơn',
-      ['ALL', 'COMPLETED', 'CLOSED'].includes(group) ? 'Ngày tạo ↕ / Bàn giao ↕' : 'Ngày tạo ↕ / Bàn giao',
+      ['ALL', 'COMPLETED', 'CLOSED'].includes(group) ? 'Ngày tạo ↕ / Thêm sách ↕ / Bàn giao ↕' : 'Ngày tạo ↕ / Thêm sách ↕ / Bàn giao',
       'Số lượng sách',
       'Tổng đơn',
       'Đã cọc',
@@ -408,13 +408,13 @@ describe('OrderList', () => {
     presets()[0].dispatchEvent(new MouseEvent('mouseenter'));
     t.f.detectChanges();
     let items = Array.from(presets()[0].querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
-    expect(items.map((b) => t.text(b))).toEqual(['Tạo đơn', 'Bàn giao']);
+    expect(items.map((b) => t.text(b))).toEqual(['Tạo đơn', 'Thêm sách', 'Bàn giao']);
     triggers()[0].click();
     t.f.detectChanges();
     expect(presets()[0].querySelector('[role="menu"]')).toBeTruthy();
 
     // Selecting handover date navigates with completedFrom/completedTo and clears created*.
-    items[1].click();
+    items[2].click();
     t.f.detectChanges();
     expect(presets()[0].querySelector('[role="menu"]')).toBeNull();
     expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ completedFrom: today, completedTo: today });
@@ -429,7 +429,7 @@ describe('OrderList', () => {
     presets()[0].dispatchEvent(new MouseEvent('mouseenter'));
     t.f.detectChanges();
     items = Array.from(presets()[0].querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
-    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
     presets()[0].dispatchEvent(new MouseEvent('mouseleave'));
     t.f.detectChanges();
     expect(presets()[0].querySelector('[role="menu"]')).toBeNull();
@@ -697,7 +697,79 @@ describe('OrderList', () => {
     await t.go({ nhom: 'dang-keep' });
     expect(sortBtn('created')).toBeTruthy();
     expect(sortBtn('completed')).toBeNull();
-    expect(t.text(t.el.querySelector('th.date-sort-th'))).toBe('Ngày tạo ↕ / Bàn giao');
+    expect(t.text(t.el.querySelector('th.date-sort-th'))).toBe('Ngày tạo ↕ / Thêm sách ↕ / Bàn giao');
+  });
+  it('filters by the book-added day from the quick-day menu and the filter row', async () => {
+    const t = await setup();
+    const today = shopDay();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const preset = () => t.el.querySelector<HTMLElement>('.quick-days .day-preset')!;
+    preset().dispatchEvent(new MouseEvent('mouseenter'));
+    t.f.detectChanges();
+    const items = Array.from(preset().querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+    expect(items.map((b) => t.text(b))).toEqual(['Tạo đơn', 'Thêm sách', 'Bàn giao']);
+    items[1].click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ soldFrom: today, soldTo: today });
+
+    await t.go({ soldFrom: today, soldTo: today });
+    expect(t.text(t.el.querySelector('.quick-days .day-trigger'))).toBe('Hôm nay · Thêm sách');
+    expect(t.c.soldRange()).toEqual({ from: today, to: today });
+    expect((t.api.list.mock.lastCall as unknown[] | undefined)?.[0]).toMatchObject({ soldFrom: today, soldTo: today, createdFrom: '', completedFrom: '' });
+
+    t.button('Bộ lọc').click();
+    t.f.detectChanges();
+    const select = t.el.querySelector('#order-filters select') as HTMLSelectElement;
+    expect(Array.from(select.options, (o) => [o.value, o.text])).toEqual([
+      ['CREATED', 'Ngày tạo'],
+      ['SOLD', 'Ngày thêm sách'],
+      ['COMPLETED', 'Ngày bàn giao'],
+    ]);
+    expect(select.value).toBe('SOLD');
+    select.value = 'CREATED';
+    select.dispatchEvent(new Event('change'));
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ createdFrom: today, createdTo: today });
+
+    await t.go({ createdFrom: today, createdTo: today });
+    expect(t.c.soldRange()).toBeNull();
+    select.value = 'SOLD';
+    select.dispatchEvent(new Event('change'));
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ soldFrom: today, soldTo: today });
+  });
+  it('sorts by the latest book-added day on every tab', async () => {
+    const t = await setup('OWNER', { nhom: 'cho-xu-ly' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const sold = () => t.el.querySelector('button[data-sort="sold"]') as HTMLButtonElement | null;
+    expect(t.text(t.el.querySelector('th.date-sort-th'))).toBe('Ngày tạo ↕ / Thêm sách ↕ / Bàn giao');
+    sold()!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ nhom: 'cho-xu-ly', sort: 'sold_desc' });
+    await t.go({ nhom: 'cho-xu-ly', sort: 'sold_desc' });
+    expect(t.text(sold())).toBe('Thêm sách ↓');
+    expect(sold()!.getAttribute('aria-label')).toBe('Ngày thêm sách: đang xếp mới đến cũ, bấm để xếp cũ đến mới');
+    sold()!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ nhom: 'cho-xu-ly', sort: 'sold_asc' });
+    await t.go({ nhom: 'cho-xu-ly', sort: 'sold_asc' });
+    sold()!.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ nhom: 'cho-xu-ly' });
+  });
+  it('shows the latest book-added day under the created day when it differs', async () => {
+    const t = await setup();
+    const base = page('DH-000001').items[0];
+    const dateCell = () => t.el.querySelector('tbody td:nth-child(3)')!;
+    const showRow = async (patch: object) => {
+      t.api.list.mockReturnValue(of({ ...page('DH-000001'), items: [{ ...base, ...patch }] }));
+      t.c.refresh();
+      await t.settle();
+    };
+    await showRow({ createdAt: '2026-11-28T05:00:00Z', lastSoldOn: '2026-12-09', completedAt: null });
+    expect(t.text(dateCell())).toBe('28/11/2026 Thêm sách 09/12/2026');
+    expect(dateCell().querySelector('.sold-active')).toBeNull();
+    await showRow({ createdAt: '2026-12-08T18:00:00Z', lastSoldOn: '2026-12-09', completedAt: null });
+    expect(t.text(dateCell())).toBe('09/12/2026');
+    await showRow({ createdAt: '2026-11-28T05:00:00Z', lastSoldOn: null, completedAt: null });
+    expect(t.text(dateCell())).toBe('28/11/2026');
+    await t.go({ sort: 'sold_desc' });
+    await showRow({ createdAt: '2026-11-28T05:00:00Z', lastSoldOn: '2026-12-09', completedAt: null });
+    expect(dateCell().querySelector('.sold-active')).toBeTruthy();
   });
   it('highlights completed overpaid orders with excess deposit note and clears when paid matches total', async () => {
     const t = await setup();
