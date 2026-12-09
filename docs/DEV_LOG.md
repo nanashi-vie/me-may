@@ -6296,3 +6296,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để lại (minor)**: card không tự tải lại sau khi xóa/khôi phục đơn từ menu dòng; khi lỗi mà chưa có số cũ, lời báo nằm dưới dải card thay vì trong từng card.
 - **Chưa chạy**: trình duyệt thật và đối chiếu card với Xuất Excel. Không tạo được DB bản sao (`createdb` bị từ chối quyền), nên cần owner đồng ý áp V50 lên `me_may_dev` local trước khi chạy backend local.
 - **Tiếp theo**: owner đồng ý áp V50 local → kiểm trình duyệt desktop/375 px + đối chiếu Excel → merge `claude/order-day-sales` vào `dev` → owner push/merge `main`, deploy backend trước frontend theo rollout V50. **Git**: commit trên `claude/order-day-sales`, chưa merge `dev`, chưa push.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C03 — Kiểm local sau khi owner cho áp V50 lên `me_may_dev`
+
+- **Phạm vi**: owner đồng ý áp V50 lên DB local. Trước khi chạy: `me_may_dev` có 11 đơn, 0 đơn `discount_amount<>0`, Flyway 49. Chạy `reconcile-backend-18090` → log "Successfully applied 1 migration … now at version v50"; frontend `reconcile-frontend-4220`. Owner tự đăng nhập trong khung trình duyệt (auto mode chặn agent đọc `.local/owner-local.env`).
+- **Kết quả**: card hôm nay 0/0đ/0 g (không có sách thêm hôm nay); 27/11: 9 cuốn, 5 đơn, 583.000đ, 2,4 kg; 02/12: 3 cuốn, 2 đơn, 180.000đ, 700 g — khớp tổng cộng tay từ `GET /orders/{id}` từng dòng có `soldOn` đúng ngày, bỏ đơn hủy. Danh sách lọc 27/11 có 6 đơn (gồm 1 đơn hủy, đúng contract). Menu `Hôm nay ▾` = Tạo đơn/Thêm sách/Bàn giao, Bộ lọc chọn sẵn Ngày thêm sách, tiêu đề cột `Ngày tạo / Thêm sách / Bàn giao`, 1 lần gọi `sales-summary`. 1440 px đẹp; 375 px trang không tràn (scrollWidth 375), dải card cuộn ngang. Không lỗi console ở trang hiện tại.
+- **Chưa chạy**: đối chiếu bằng file Xuất Excel (fetch `/sales-export` từ script trong trang báo `Failed to fetch`; không tải file qua UI).
+- **Git**: merge `claude/order-day-sales` vào `dev` local (fast-forward), chưa push. DB `me_may_dev` giờ ở V50: nhánh cũ chưa có V50 sẽ lỗi khi đọc `discount_amount`.

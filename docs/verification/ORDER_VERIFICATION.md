@@ -394,4 +394,4 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
 
 - Backend `clean verify` (`me_may_test`, Flyway V50): 700 test, 0 lỗi, 3 skip live media. Mới: `OrderSalesSummaryApiTest` (4 trạng thái, bỏ hủy/hoàn/thùng rác, keep hai ngày, thiếu gram, 23:30/00:30 VN, 400, STAFF 403), `OrderListApiTest` lọc/sắp `sold_*`, `OrderMigrationTest` V50 xóa cột và dừng khi còn giảm giá.
 - Frontend: 104 file / 956 test, `build` đạt (cảnh báo budget có sẵn). Review độc lập: 1 Important (tiêu đề card lệch số khi tải chậm/lỗi) đã sửa bằng test đỏ→xanh.
-- **Chưa chạy**: trình duyệt thật và đối chiếu card với Xuất Excel trên DB local (V50 cần áp lên `me_may_dev`, chờ owner đồng ý).
+- Local 09/12 (owner đồng ý áp V50 lên `me_may_dev`: 11 đơn, 0 đơn có giảm giá → Flyway v50 đạt): card ngày 27/11 = 9 cuốn / 5 đơn / 583.000đ / 2,4 kg, ngày 02/12 = 3 / 2 / 180.000đ / 700 g, khớp tổng tự cộng từ từng dòng chi tiết đơn (bỏ đơn hủy); desktop 1440 và 375 px không tràn trang (card cuộn ngang trong dải); menu, Bộ lọc, tiêu đề cột đúng. **Chưa** đối chiếu bằng file Xuất Excel (tải file từ script trong trang lỗi `Failed to fetch`).
