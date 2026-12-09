@@ -1,0 +1,45 @@
+.clock { max-width: 62rem; }
+
+.punch-pin-card { max-width: 32rem; }
+.punch-pin-head { display: flex; align-items: center; gap: .85rem; margin-bottom: .75rem; }
+.punch-pin-head h2 { margin: 0 0 .15rem; }
+.punch-pin-sub { margin: 0; font-size: .9rem; }
+
+.punch-hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem 1.25rem;
+}
+.punch-hero-identity { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.punch-hero-meta { display: grid; gap: .35rem; min-width: 0; }
+.punch-hero-meta h2 { margin: 0; font-size: 1.2rem; color: #101828; }
+.punch-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .88rem; }
+
+.punch-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.shift-btn { padding: .65rem 1.35rem; font-size: 1rem; font-weight: 650; }
+.shift-btn:disabled { opacity: .42; }
+
+.punch-outside-banner {
+  margin: .9rem 0 0;
+  padding: .6rem .85rem;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: .9rem;
+  font-weight: 550;
+}
+
+.punch-week-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid #eaecf0;
+}
+.punch-week-toolbar h3 { margin: 0; font-size: 1.02rem; color: #101828; }

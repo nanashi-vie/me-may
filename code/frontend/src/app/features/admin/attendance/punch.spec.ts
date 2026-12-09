@@ -99,6 +99,21 @@ it('marks an open shift for review as the store reaches 20:30', async () => {
   fixture.destroy();
 });
 
+it('shows the top hero action card above the weekly card and toggles start/end button states', async () => {
+  const { element, fixture, unlock } = await setup(profile);
+  await unlock();
+  const hero = element.querySelector('.punch-hero')!;
+  const weekCard = element.querySelector('app-week-card')!;
+  expect(hero.compareDocumentPosition(weekCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const startBtn = hero.querySelector<HTMLButtonElement>('button.success')!;
+  const endBtn = hero.querySelector<HTMLButtonElement>('button.danger')!;
+  expect(startBtn.textContent?.trim()).toBe('Bắt đầu ca');
+  expect(endBtn.textContent?.trim()).toBe('Kết thúc ca');
+  expect(startBtn.disabled).toBe(false);
+  expect(endBtn.disabled).toBe(true);
+  fixture.destroy();
+});
+
 it('returns to the PIN field and ends the grant after 5 idle minutes; navigation counts as activity', async () => {
   const { api, fixture, element, unlock, navigate } = await setup();
   await unlock();

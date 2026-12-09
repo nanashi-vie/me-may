@@ -40,35 +40,49 @@ function render(value: WeekCard, editable = false) {
   return fixture;
 }
 
-it('shows one row per shift, an empty registered day, totals and one line per month', () => {
+it('renders 3 columns for read-only employee view with Sample 2 timeline, merged registration and KPI chips', () => {
   const element: HTMLElement = render(card()).nativeElement;
+  const headers = [...element.querySelectorAll('thead th')].map((cell) => cell.textContent?.trim());
+  expect(headers).toEqual(['Thứ', 'Vào – Ra', 'Trạng thái']);
+
   const rows = [...element.querySelectorAll('tbody tr')];
   expect(rows.length).toBe(2 + 1 + 5);
   expect(rows[0].textContent).toContain('T2 24/11');
+  expect(rows[0].textContent).toContain('Có lịch');
   expect(rows[0].textContent).toContain('08:30');
-  expect(rows[0].textContent).toContain('3:30');
-  expect(rows[1].textContent).toContain('4:00');
+  expect(rows[0].textContent).toContain('3h 30m');
+  expect(rows[0].textContent).toContain('12:00');
+  expect(rows[1].textContent).toContain('4h 00m');
   expect(rows[1].textContent).toContain('✎');
+  expect(rows[2].textContent).toContain('Hôm nay');
   expect(rows[2].textContent).toContain('Cần kiểm tra');
-  expect(rows[3].textContent).toContain('(không có ca)');
+  expect(rows[2].querySelector('.shift-timeline')?.classList).toContain('is-review');
+  expect(rows[2].textContent).toContain('Chưa kết thúc');
+  expect(rows[3].textContent).toContain('Chưa có ca');
   expect(rows[4].classList).toContain('dim');
-  expect(rows[4].textContent).not.toContain('(không có ca)');
-  expect(element.textContent).toContain('Tuần: 4 ngày · 31:20 giờ · 1 ca cần kiểm tra');
-  expect(element.textContent).toContain('Tháng 11: 18 ngày · 140:30 giờ');
-  expect(element.textContent).toContain('Tháng 12: 0 ngày · 0:00 giờ');
+  expect(rows[4].textContent).toContain('Không lịch');
+  expect(rows[4].textContent).not.toContain('Chưa có ca');
+  expect(element.textContent).toContain('Tuần: 4 ngày · 31h 20m');
+  expect(element.textContent).toContain('1 ca cần kiểm tra');
+  expect(element.textContent).toContain('Tháng 11: 18 ngày · 140h 30m');
+  expect(element.textContent).toContain('Tháng 12: 0 ngày · 0h 00m');
   expect(element.querySelector('button')).toBeNull();
   expect(element.querySelector('[title]')).toBeNull();
   expect(element.textContent).not.toContain('Ngoài lịch');
 });
 
-it('omits the review part when nothing needs review', () => {
-  const value = { ...card(), week: { days: 4, minutes: 1880, reviewCount: 0 } };
-  const text = render(value).nativeElement.textContent as string;
-  expect(text).toContain('Tuần: 4 ngày · 31:20 giờ');
-  expect(text).not.toContain('cần kiểm tra');
+it('shows the dashed blue timeline state when a shift is currently working', () => {
+  const value = card();
+  value.days[1].shifts[0] = shift({ id: 3, startedAt: '2026-11-25T08:40:00+07:00', endedAt: null, minutes: null, status: 'WORKING' });
+  value.week = { days: 4, minutes: 1880, reviewCount: 0 };
+  const element: HTMLElement = render(value).nativeElement;
+  const timeline = element.querySelector('.shift-timeline.is-working');
+  expect(timeline).not.toBeNull();
+  expect(timeline?.textContent).toContain('Đang làm');
+  expect(element.textContent).not.toContain('cần kiểm tra');
 });
 
-it('gives the owner edit buttons, the outside-schedule label and the last edit reason', () => {
+it('gives the owner 4 columns with edit buttons, outside-schedule badge and last edit reason', () => {
   const value = card();
   value.days[0].shifts[1] = {
     ...value.days[0].shifts[1], outOfSchedule: true, version: 3,
@@ -76,6 +90,9 @@ it('gives the owner edit buttons, the outside-schedule label and the last edit r
   };
   const fixture = render(value, true);
   const element: HTMLElement = fixture.nativeElement;
+  const headers = [...element.querySelectorAll('thead th')].map((cell) => cell.textContent?.trim());
+  expect(headers).toEqual(['Thứ', 'Vào – Ra', 'Trạng thái', 'Sửa ca']);
+
   const edited: ShiftView[] = [];
   fixture.componentInstance.edit.subscribe((shift) => edited.push(shift));
   const buttons = element.querySelectorAll<HTMLButtonElement>('button');

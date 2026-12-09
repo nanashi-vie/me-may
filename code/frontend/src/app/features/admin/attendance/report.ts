@@ -1,10 +1,12 @@
-import { Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Toast } from '../../../shared/toast/toast';
 import { AttendanceApi, ShiftView, WeekCard, WeekSummary } from './attendance-api';
-import { addDays, displayDay, errorCode, errorMessage, hours, monday, today as deviceToday } from './attendance-display';
+import {
+  addDays, displayDay, duration, employeeTone, errorCode, errorMessage, initials, monday, today as deviceToday,
+} from './attendance-display';
 import { IdleTimer } from './idle-timer';
 import { defaultPayMonth, PayMonth, payMonths } from './pay-month';
 import { ShiftEditDialog } from './shift-edit-dialog';
@@ -49,6 +51,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly editor = viewChild(ShiftEditDialog);
+  private readonly exportDialog = viewChild<ElementRef<HTMLDialogElement>>('exportDialog');
   readonly page = PAGE;
   readonly access = signal<Access>('loading');
   readonly week = signal(monday(deviceToday()));
@@ -74,7 +77,9 @@ export class AttendanceReport implements OnInit, OnDestroy {
     const card = this.card();
     return card && card.monday === this.week() && card.employeeId === this.tab() ? card : null;
   });
-  readonly hours = hours;
+  readonly duration = duration;
+  readonly initials = initials;
+  readonly employeeTone = employeeTone;
   pin = '';
   from = '';
   to = '';
@@ -189,6 +194,8 @@ export class AttendanceReport implements OnInit, OnDestroy {
     clearTimeout(this.trailing);
     this.trailing = undefined;
     this.editor()?.close();
+    const dialog = this.exportDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
     this.access.set('locked');
     this.summary.set(null);
     this.card.set(null);
@@ -248,6 +255,27 @@ export class AttendanceReport implements OnInit, OnDestroy {
     void this.load();
   }
 
+  openExport() {
+    this.exportError.set('');
+    if (!this.from) {
+      const preset = this.payMonths().find((month) => month.key === defaultPayMonth(this.today()));
+      if (preset) this.pick(preset);
+    }
+    const dialog = this.exportDialog()?.nativeElement;
+    if (dialog && !dialog.open) dialog.showModal();
+  }
+
+  closeExport() {
+    if (this.exporting()) return;
+    const dialog = this.exportDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+  }
+
+  cancelExport(event: Event) {
+    event.preventDefault();
+    this.closeExport();
+  }
+
   pick(month: PayMonth) {
     this.from = month.from;
     this.to = month.to;
@@ -268,6 +296,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
     const to = this.to;
     this.exporting.set(true);
     this.exportError.set('');
+    let ok = false;
     try {
       const blob = await this.api.excel(from, to);
       const url = URL.createObjectURL(blob);
@@ -276,11 +305,13 @@ export class AttendanceReport implements OnInit, OnDestroy {
       link.download = `bang-cong_${fileDay(from)}_${fileDay(to)}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      ok = true;
     } catch (error) {
       if (isLocked(error)) this.toLocked(errorMessage(error));
       else this.exportError.set(errorMessage(error));
     } finally {
       this.exporting.set(false);
     }
+    if (ok) this.closeExport();
   }
 }

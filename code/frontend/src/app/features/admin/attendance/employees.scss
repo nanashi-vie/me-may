@@ -1,0 +1,26 @@
+.employee-columns { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 1rem; align-items: start; }
+.employee-list { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.employee-row { position: relative; display: flex; gap: .5rem; align-items: stretch; }
+.employee-trigger { flex: 1; display: grid; gap: .25rem; text-align: left; width: 100%; padding: .55rem .9rem; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #1f2328; font-weight: 400; transition: none; }
+.employee-trigger:active:not(:disabled) { translate: none; box-shadow: none; }
+.employee-trigger.selected { border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); }
+.shift-status { color: #067647; font-size: .9rem; }
+.shift-status.warning { color: #b42318; font-weight: 600; }
+.employee-actions { position: relative; display: flex; }
+.employee-more { padding: .55rem .8rem; border-radius: 8px; font-size: 1.1rem; line-height: 1; }
+.employee-more[aria-expanded='true'] { border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); }
+.employee-menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + .25rem); z-index: 2; min-width: 12rem;
+  list-style: none; margin: 0; padding: .3rem; border: 1px solid #eaecf0; border-radius: 10px; background: #fff;
+  box-shadow: 0 8px 20px rgb(16 24 40 / 12%);
+}
+.employee-menu :is(a, button) {
+  display: block; width: 100%; padding: .55rem .65rem; border: 0; border-radius: 6px; background: transparent;
+  font-weight: 400; color: #101828; text-align: left; text-decoration: none; white-space: nowrap;
+}
+.employee-menu :is(a, button):is(:hover, :focus-visible) { background: var(--admin-primary-soft, #eff6ff); color: var(--admin-primary-hover, #1d4ed8); }
+.employee-menu .delete-employee { color: var(--admin-danger, #d92d20); }
+.employee-menu .delete-employee:is(:hover, :focus-visible) { background: var(--admin-danger-soft, #fef3f2); color: var(--admin-danger-hover, #b42318); }
+@media (max-width: 800px) {
+  .employee-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

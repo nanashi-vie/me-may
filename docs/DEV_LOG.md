@@ -6346,3 +6346,21 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Git**: commit trên `claude/day-sales-filter` (từ `origin/dev` `a1dbd29`), chưa vào `dev`, chưa push. Worktree có symlink `.env`, `code/frontend/node_modules`, `code/image-worker/node_modules` (bị ignore).
 - **Tiếp theo**: owner duyệt → đưa vào `dev` (fast-forward) và push; checkout chính đang có thay đổi chưa commit ở `DEV_LOG.md`/`PROGRESS.md`, có thể phải gộp tay khi kéo về.
 - **Đưa vào `dev`** (owner yêu cầu): `dev` đã có thêm `8969aba`, `fa6b5e9`; rebase nhánh lên `dev`, conflict `DEV_LOG.md` giữ cả hai mục (mục của `dev` trước), `PROGRESS.md` tự gộp. Sau rebase: frontend 960/960 test + build đạt, backend `Order*Test` 222/222 đạt. Fast-forward `dev` → `0a48883`, `git push origin dev` (`fa6b5e9..0a48883`). Chưa merge `main`, chưa deploy; deploy không cần migration.
+
+### 2026-12-09 — ATTENDANCE-UI-01 — Thiết kế lại UI Bảng công chủ, Chấm công nhân viên & Lịch làm việc (Mẫu 2 + Mẫu 3)
+
+- **Ngày & mục tiêu** (09/12/2026 23:56+07:00, Asia/Ho_Chi_Minh): theo kết quả `/grill-me` và duyệt thiết kế của owner, thiết kế lại UI frontend module Chấm công trên API/dữ liệu hiện có (không đổi backend/DB): phần Check-in / Check-out theo tinh thần Mẫu 2 và Lịch làm việc theo tinh thần Calendar Mẫu 3.
+- **Phạm vi & quyết định**:
+  - **Hệ màu & tách CSS budget**: chuyển nền/viền be cũ sang Admin Mẹ Mây (`#FFFFFF`, `#F9FAFB`, `#EAECF0`, `#2563EB`), bổ sung `duration`, `initials`, `employeeTone`, `statusTone`, `monthBadge`, `weekMonthTitle` trong `attendance-display.ts`; tách CSS theo component (`employees.scss`, `week-card.scss`, `report.scss`, `punch.scss`, `schedule.scss`) để `attendance.scss` và mọi component dưới trần 6 kB.
+  - **Thẻ công tuần (`app-week-card`)**: 4 cột (`Thứ` gộp nhãn `Có lịch`/`Không lịch`, `Vào – Ra` timeline 24h + thời lượng `Xh YYm` tô màu theo `COMPLETED`/`WORKING`/`NEEDS_REVIEW`, `Trạng thái` dạng pill, `Sửa`; giữ nguyên bảo mật ẩn `Ngoài lịch` và lý do sửa ở bản nhân viên).
+  - **Bảng công chủ (`/admin/cham-cong/bao-cao`)**: tab `Tất cả` 5 cột kiểu Mẫu 2 (Avatar + Tên + Mã, Đăng ký, Ngày làm, Tổng giờ `Xh YYm`, Cần kiểm tra), cụm điều hướng tuần `‹ | Tuần này | ›`, nút `Xuất Excel` mở `<dialog>` đặt cạnh `Khóa` và dùng được ở mọi tab khi đã mở khóa.
+  - **Chấm công nhân viên (`/admin/nhan-vien/:id/cham-cong`)**: nới rộng `62rem`, đưa card thao tác (`Bắt đầu ca` xanh lá / `Kết thúc ca` đỏ / `Thoát hồ sơ`) lên trên cùng, phía dưới là Thẻ công tuần.
+  - **Lịch làm việc (`/admin/cham-cong/lich`)**: Calendar 7 cột ngày (`T2–CN`) kiểu Mẫu 3, badge ngày hôm nay, chip lọc nhân viên, thẻ pastel chỉ hiển thị họ tên (không hiển thị mã nhân viên theo yêu cầu chỉnh sửa của owner), nút `×` gỡ nhanh và popover `+ Thêm` nhân viên chưa đăng ký trong ngày; Ghi chú tháng đặt thành card riêng bên dưới (1–2 cột).
+- **File thay đổi**: `attendance-display.ts`, `attendance.scss`, `employees.{ts,scss}`, `week-card.{ts,html,scss,spec.ts}`, `report.{ts,html,scss,spec.ts}`, `punch.{ts,html,scss,spec.ts}`, `schedule.{ts,html,scss,spec.ts}`, `docs/product/ATTENDANCE.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra** (chạy tại root `/Users/daoquanghung/Projects/me-may`, sau khi hoàn tất chỉnh sửa code & test):
+  - `npm --prefix code/frontend test -- --watch=false` → **`104 passed (104)` file, `964 passed (964)` test**.
+  - `npm --prefix code/frontend run build` → **`EXIT 0`** (không có cảnh báo budget cho nhóm `attendance/*`; chỉ còn 2 cảnh báo có sẵn ở `search-bar.scss` và `book-detail.scss`).
+  - `npm --prefix code/frontend run build:workers` → **`EXIT 0`** (không phát sinh cảnh báo style budget mới).
+  - `wc -l docs/product/ATTENDANCE.md` → **`370` dòng** (≤ 400 dòng).
+  - **Chưa chạy**: backend test (không sửa backend), kiểm tra trực quan trên trình duyệt thật (desktop/mobile) tại `/admin/cham-cong/bao-cao`, `/admin/nhan-vien/:id/cham-cong`, `/admin/cham-cong/lich`.
+- **Git & bước tiếp theo**: owner đã duyệt và yêu cầu commit + push lên branch `dev` (chưa merge `main`, chưa deploy).

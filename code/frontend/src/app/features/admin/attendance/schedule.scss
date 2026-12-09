@@ -1,0 +1,227 @@
+.cal-card {
+  margin-block: 1.25rem;
+  border: 1px solid #eaecf0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 5%);
+}
+
+.cal-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid #eaecf0;
+}
+.cal-title-group { display: flex; align-items: center; gap: .85rem; }
+.cal-date-badge {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: center;
+  flex: none;
+}
+.cal-badge-month {
+  padding: .12rem 0;
+  background: #f9fafb;
+  border-bottom: 1px solid #eaecf0;
+  font-size: .58rem;
+  font-weight: 700;
+  color: #667085;
+  letter-spacing: .04em;
+}
+.cal-badge-day {
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #101828;
+  font-variant-numeric: tabular-nums;
+}
+.cal-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.cal-title-row h2 { margin: 0; font-size: 1.12rem; color: #101828; }
+.cal-range { margin: .18rem 0 0; font-size: .84rem; color: #667085; font-variant-numeric: tabular-nums; }
+
+.cal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+
+.cal-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  padding: .75rem 1.25rem;
+  border-bottom: 1px solid #eaecf0;
+  background: #f9fafb;
+}
+.cal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .32rem .72rem;
+  border: 1px solid #eaecf0;
+  border-radius: 999px;
+  background: #fff;
+  color: #475467;
+  font-size: .82rem;
+  font-weight: 550;
+}
+.cal-chip.active {
+  border-color: var(--tone-border, #bfdbfe);
+  background: var(--tone-bg, #eff6ff);
+  color: var(--tone-text, #1d4ed8);
+  font-weight: 650;
+}
+.cal-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tone-dot, #2563eb);
+  flex: none;
+}
+.cal-chip-count { font-size: .75rem; opacity: .8; font-variant-numeric: tabular-nums; }
+
+.cal-none-msg { padding: 1.5rem 1.25rem; margin: 0; color: #667085; }
+.cal-grid-wrap { overflow-x: auto; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(9.25rem, 1fr)); }
+.cal-col { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid #eaecf0; }
+.cal-col:last-child { border-right: 0; }
+.cal-col.is-today { background: #f8fbff; }
+
+.cal-col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .35rem;
+  padding: .65rem .7rem;
+  border-bottom: 1px solid #eaecf0;
+  background: #f9fafb;
+}
+.cal-col.is-today .cal-col-head { background: #eff6ff; }
+.cal-col-date { display: flex; align-items: center; gap: .35rem; }
+.cal-wd { font-size: .78rem; font-weight: 650; color: #667085; }
+.cal-day-num {
+  font-size: .86rem;
+  font-weight: 700;
+  color: #101828;
+  font-variant-numeric: tabular-nums;
+}
+.cal-day-num.is-today {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+}
+.cal-headcount {
+  padding: .1rem .42rem;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3538cd;
+  font-size: .72rem;
+  font-weight: 600;
+}
+.cal-headcount.is-empty { background: transparent; color: #98a2b3; font-weight: 500; }
+
+.cal-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  padding: .65rem .6rem .9rem;
+  min-height: 15rem;
+}
+
+.cal-event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  padding: .45rem .55rem;
+  border: 1px solid var(--tone-border, #bfdbfe);
+  border-left: 3px solid var(--tone-dot, #2563eb);
+  border-radius: 8px;
+  background: var(--tone-bg, #eff6ff);
+  color: var(--tone-text, #1d4ed8);
+}
+.cal-event-name { font-size: .83rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.cal-event-remove {
+  padding: 0 .25rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.1;
+  opacity: .65;
+  flex: none;
+}
+.cal-event-remove:hover:not(:disabled),
+.cal-event-remove:focus-visible { opacity: 1; background: rgb(16 24 40 / 8%); }
+
+.cal-empty { margin: .25rem 0; font-size: .8rem; color: #98a2b3; text-align: center; }
+
+.cal-add-wrap { position: relative; margin-top: .15rem; }
+.cal-add-btn {
+  width: 100%;
+  padding: .35rem .55rem;
+  border: 1px dashed #d0d5dd;
+  border-radius: 8px;
+  background: transparent;
+  color: #475467;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.cal-add-btn:hover:not(:disabled) { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; }
+
+.cal-popover {
+  position: absolute;
+  inset-block-start: calc(100% + .3rem);
+  inset-inline-start: 0;
+  z-index: 12;
+  min-width: 11.5rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  display: grid;
+  gap: .2rem;
+  padding: .35rem;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgb(16 24 40 / 12%);
+}
+.cal-add-wrap.align-end .cal-popover { inset-inline-end: 0; inset-inline-start: auto; }
+.cal-popover-item {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  width: 100%;
+  padding: .42rem .55rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: .83rem;
+  font-weight: 500;
+  color: #101828;
+  text-align: left;
+}
+.cal-popover-item:hover:not(:disabled) { background: #f9fafb; color: #1d4ed8; }
+.cal-popover-name { flex: 1; }
+.cal-popover-plus { color: #667085; font-weight: 600; }
+
+.notes-grid { display: grid; gap: 1rem; }
+.month-note label { display: block; margin-bottom: .35rem; font-weight: 600; color: #344054; }
+
+@media (min-width: 1024px) {
+  .cal-grid-wrap { overflow: visible; }
+  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .notes-grid.two-months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

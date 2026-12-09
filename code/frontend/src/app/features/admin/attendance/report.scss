@@ -1,16 +1,60 @@
 @use '../page-sheet' as sheet;
 
 /* Bảng công: browser-style tabs as on Đơn hàng, over one white card. */
+.owner-lock { max-width: 32rem; }
+.lock-head { display: flex; align-items: flex-start; gap: .85rem; margin-bottom: .75rem; }
+.lock-head h2 { margin: 0 0 .2rem; }
+.lock-sub { margin: 0; font-size: .9rem; }
+.lock-badge {
+  display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none;
+  border-radius: 10px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8;
+}
+
 .report-tabs-row { display: flex; align-items: flex-end; gap: .75rem; margin-top: 1.25rem; }
 .report-tabs { @include sheet.strip; flex: 1; min-width: 0; }
 .report-tabs a { @include sheet.tab; }
 .report-tabs a.active { @include sheet.open; margin-bottom: -1px; }
 .report-tabs a:focus-visible { outline: 2px solid var(--admin-primary, #2563eb); outline-offset: -2px; }
-.report-tabs-row > button { flex: none; margin-bottom: .35rem; }
+
+.report-top-actions { display: flex; align-items: center; gap: .45rem; flex: none; margin-bottom: .35rem; }
+.top-action-btn { padding: .42rem .9rem; font-size: .86rem; }
+
 .report-card { @include sheet.card; padding: 1.25rem; }
 .report-card.first-open { border-top-left-radius: 0; }
-.week-nav { align-items: center; margin-top: 0; }
+
+.report-toolbar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: .75rem 1rem; margin-bottom: 1rem; padding-bottom: .85rem; border-bottom: 1px solid #eaecf0;
+}
+.report-week-title { margin: 0; font-size: 1.05rem; color: #101828; }
+
 .clickable-row { cursor: pointer; }
 .clickable-row:hover { background: #f9fafb; }
-.report-export { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #eaecf0; }
-.report-export button[aria-pressed='true'] { border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); }
+
+.emp-cell { display: flex; align-items: center; gap: .75rem; }
+.emp-meta { display: grid; gap: .08rem; }
+.emp-meta a { font-weight: 600; color: #101828; text-decoration: none; }
+.emp-meta a:hover { color: var(--admin-primary, #2563eb); text-decoration: underline; }
+.emp-code { font-size: .78rem; color: #667085; font-variant-numeric: tabular-nums; }
+
+.num-col, .num-cell { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total-cell { font-weight: 650; color: #101828; }
+
+.export-dialog { width: min(32rem, calc(100vw - 2rem)); }
+.export-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .25rem; }
+.export-head h2 { margin: 0; }
+.export-sub { margin: 0 0 .9rem; font-size: .88rem; }
+.close-btn { padding: .2rem .55rem; border: 0; font-size: 1.2rem; line-height: 1; color: #667085; }
+
+.preset-group { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.preset-group button { padding: .4rem .8rem; font-size: .84rem; }
+.preset-group button[aria-pressed='true'] {
+  border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); color: #1d4ed8;
+}
+
+.export-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.export-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .75rem; }
+
+@media (max-width: 640px) {
+  .export-dates { grid-template-columns: 1fr; }
+}
