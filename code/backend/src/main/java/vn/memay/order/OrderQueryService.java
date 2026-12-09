@@ -30,7 +30,7 @@ public class OrderQueryService {
   var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+order+" limit ? offset ?",(r,n)->{
    long subtotal=checked(r.getBigDecimal("item_subtotal").toBigIntegerExact(),"subtotal"),paid=checked(r.getBigDecimal("paid_amount").toBigIntegerExact(),"paidAmount");var weight=r.getBigDecimal("book_weight");
    Long shippingFee=r.getObject("shipping_fee",Long.class);
-   var total=aggregate(subtotal,r.getLong("discount_amount"),shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
+   var total=aggregate(subtotal,shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
    Status status=Status.valueOf(r.getString("status"));Instant until=instant(r,"keep_until");
    return new OrderSummary(r.getString("id"),r.getString("order_code"),r.getString("customer_id"),r.getString("customer_name_snapshot"),r.getString("customer_phone_snapshot"),status,r.getString("fulfillment_type"),r.getTimestamp("created_at").toInstant(),until,r.getLong("item_qty"),total,r.getLong("version"),warning(status,until,now),r.getBoolean("trashable"),r.getBoolean("returned"),instant(r,"completed_at"),instant(r,"cancelled_at"),r.getString("channel_type")==null?null:new CustomerChannel(r.getString("channel_type"),r.getString("channel_value")),shippingFee,r.getString("shipping_provider"));
   },args.toArray());

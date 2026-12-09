@@ -96,7 +96,7 @@ class OrderShippingTest extends OrderShippingTestSupport {
   // PUT update omitting parcelWeight keeps saved weight/override and shipping fields intact.
   var withWeight=new ShippingRequest(2L,UUID.randomUUID(),"Receiver","0901234567","Hanoi",25000L,1250L,true,true,525000L,true,"PP_CASH","RECIPIENT",null,0L,null,"SPX");
   shipping.saveBill(id,withWeight,owner);
-  drafts.update(id,new UpdateRequest(3L,UUID.randomUUID(),null,"DRAFT".equals(d.status().name())?"IMMEDIATE":"KEEP",0L,"Receiver","0901234567","Hanoi",25000L,null,null),owner);
+  drafts.update(id,new UpdateRequest(3L,UUID.randomUUID(),null,"DRAFT".equals(d.status().name())?"IMMEDIATE":"KEEP","Receiver","0901234567","Hanoi",25000L,null,null),owner);
   var afterEdit=orders.require(id,false);
   assertThat(afterEdit.parcelWeightGrams()).isEqualTo(1250L);assertThat(afterEdit.parcelWeightOverridden()).isTrue();
   assertThat(afterEdit.shippingProvider()).isEqualTo("SPX");assertThat(afterEdit.codAmount()).isEqualTo(525000L);

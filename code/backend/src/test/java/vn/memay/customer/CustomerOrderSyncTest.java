@@ -130,7 +130,7 @@ class CustomerOrderSyncTest extends OrderTestSupport {
   long other=bare();fill(other,"Khách Trùng","0977666555",null);
   long c=bare();long o=order(c);long v=orders.require(o,false).version();
   UUID reqId=UUID.randomUUID();
-  var req=new UpdateRequest(v,reqId,Long.toString(c),"IMMEDIATE",null,"Bare customer","0977666555","Via Edit Addr",null,null,false,false);
+  var req=new UpdateRequest(v,reqId,Long.toString(c),"IMMEDIATE","Bare customer","0977666555","Via Edit Addr",null,null,false,false);
   var first=drafts.update(o,req,owner);
   var replay=drafts.update(o,req,owner);
   assertThat(first.duplicatePhoneMatches()).hasSize(1);

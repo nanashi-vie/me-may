@@ -102,7 +102,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  @Test void paymentOrOtherLineChangeAfterExportIsNotConflict(){
   long o=draft();long a=line(o,"Alpha",1000,1);line(o,"Beta",1000,1);var file=exported();
-  jdbc.update("update orders set version=version+5,discount_amount=0 where id=?",o);jdbc.update("update order_items set quantity=4 where id=?",a);
+  jdbc.update("update orders set version=version+5 where id=?",o);jdbc.update("update order_items set quantity=4 where id=?",a);
   assertThat(plan(file,s->s.getRow(2).getCell(11).setCellValue(2)).issues()).isEmpty();
  }
  @Test void orderMovedToPackingOrTrashIsConflict(){

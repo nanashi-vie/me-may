@@ -38,15 +38,15 @@ public final class OrderDtos {
  public record CustomerProfile(String fullName,String phone,String defaultAddress){}
  public record OrderDetail(String id,String orderCode,String customerId,String customerCodeSnapshot,String customerNameSnapshot,String customerPhoneSnapshot,
   Status status,String fulfillmentType,long version,Instant createdAt,Instant updatedAt,Instant keepStartedAt,Instant keepUntil,int keepExtensionCount,
-  long requiredDepositVnd,long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,
+  long requiredDepositVnd,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,
   boolean parcelWeightOverridden,boolean parcelWeightNeedsReview,long codAmount,boolean codNeedsReview,Long declaredValue,String shippingPaymentType,String customerPaymentMode,String trackingCode,String shippingProvider,
   List<OrderItem> items,List<OrderPayment> payments,List<Shipment> shipments,List<ActionNote> notes,List<OrderReturn> returns,Totals totals,long totalQuantity,Instant serverNow,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel,CustomerProfile customerProfile){
   public OrderDetail(String id,String orderCode,String customerId,String customerCodeSnapshot,String customerNameSnapshot,String customerPhoneSnapshot,
    Status status,String fulfillmentType,long version,Instant createdAt,Instant updatedAt,Instant keepStartedAt,Instant keepUntil,int keepExtensionCount,
-   long requiredDepositVnd,long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,
+   long requiredDepositVnd,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,
    boolean parcelWeightOverridden,boolean parcelWeightNeedsReview,long codAmount,boolean codNeedsReview,Long declaredValue,String shippingPaymentType,String customerPaymentMode,String trackingCode,String shippingProvider,
    List<OrderItem> items,List<OrderPayment> payments,List<Shipment> shipments,List<ActionNote> notes,List<OrderReturn> returns,Totals totals,long totalQuantity,Instant serverNow,Instant completedAt,Instant cancelledAt,CustomerChannel customerChannel){
-   this(id,orderCode,customerId,customerCodeSnapshot,customerNameSnapshot,customerPhoneSnapshot,status,fulfillmentType,version,createdAt,updatedAt,keepStartedAt,keepUntil,keepExtensionCount,requiredDepositVnd,discountAmount,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,parcelWeightNeedsReview,codAmount,codNeedsReview,declaredValue,shippingPaymentType,customerPaymentMode,trackingCode,shippingProvider,items,payments,shipments,notes,returns,totals,totalQuantity,serverNow,completedAt,cancelledAt,customerChannel,null);
+   this(id,orderCode,customerId,customerCodeSnapshot,customerNameSnapshot,customerPhoneSnapshot,status,fulfillmentType,version,createdAt,updatedAt,keepStartedAt,keepUntil,keepExtensionCount,requiredDepositVnd,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,parcelWeightNeedsReview,codAmount,codNeedsReview,declaredValue,shippingPaymentType,customerPaymentMode,trackingCode,shippingProvider,items,payments,shipments,notes,returns,totals,totalQuantity,serverNow,completedAt,cancelledAt,customerChannel,null);
   }
  }
  public record MatchedItem(String title,long quantity,String bookCode,String lotLabel){}
@@ -71,8 +71,8 @@ public final class OrderDtos {
  public record MatchResult(String normalizedTitle,String fingerprint,List<CatalogCandidate> items){}
  public record MatchConfirmation(String normalizedTitle,String fingerprint,String reason){}
  public record CreateRequest(String customerId,String fulfillmentType,UUID requestId){public MutationMeta meta(){return new MutationMeta(null,requestId);}}
- public record UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,Long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean syncCustomerProfile){
-  public UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,Long discountAmount,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden){this(version,requestId,customerId,fulfillmentType,discountAmount,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,null);}
+ public record UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden,Boolean syncCustomerProfile){
+  public UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden){this(version,requestId,customerId,fulfillmentType,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,null);}
   public MutationMeta meta(){return new MutationMeta(version,requestId);}
  }
  public record ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode){

@@ -180,7 +180,6 @@ export interface OrderDetail extends Omit<OrderSummary, 'keepWarning'> {
   keepStartedAt: string | null;
   keepExtensionCount: number;
   requiredDepositVnd: number;
-  discountAmount: number;
   recipientName: string | null;
   recipientPhone: string | null;
   shippingAddress: string | null;
