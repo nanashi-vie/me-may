@@ -60,11 +60,12 @@ import {
 } from './order-groups';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
+import { OrderDaySales } from '../order-day-sales/order-day-sales';
 import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
   selector: 'app-order-list',
-  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu],
+  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales],
   templateUrl: './order-list.html',
   styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })

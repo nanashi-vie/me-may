@@ -60,6 +60,9 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
     list: vi.fn((): Observable<any> => of(page('DH-000001'))),
     stats: vi.fn((): Observable<any> => of(stats)),
     excelExport: vi.fn((_q?: unknown): Observable<any> => NEVER),
+    salesSummary: vi.fn((_from?: string, _to?: string): Observable<any> =>
+      of({ soldFrom: null, soldTo: null, books: 3, orders: 1, bookAmountVnd: 90000, weightGrams: 600, booksMissingWeight: 0 }),
+    ),
   };
   TestBed.configureTestingModule({
     imports: [OrderList],
@@ -770,6 +773,35 @@ describe('OrderList', () => {
     await t.go({ sort: 'sold_desc' });
     await showRow({ createdAt: '2026-11-28T05:00:00Z', lastSoldOn: '2026-12-09', completedAt: null });
     expect(dateCell().querySelector('.sold-active')).toBeTruthy();
+  });
+  it('puts the day sales cards above the search and keeps them on today unless filtering by book-added day', async () => {
+    const t = await setup();
+    const cards = t.el.querySelector('app-order-day-sales')!;
+    expect(cards).toBeTruthy();
+    expect(cards.compareDocumentPosition(t.el.querySelector('.toolbar .search')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith('', '');
+    await t.go({ nhom: 'dang-keep' });
+    await t.go({ nhom: 'dang-keep', q: 'Lan' });
+    await t.go({ nhom: 'dang-keep', q: 'Lan', page: '2', sort: 'created_asc' });
+    const yesterday = presetRange(DATE_PRESETS[1]).from;
+    await t.go({ createdFrom: yesterday, createdTo: yesterday });
+    expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
+    await t.go({ soldFrom: yesterday, soldTo: yesterday });
+    expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith(yesterday, yesterday);
+  });
+  it('keeps the list usable when the day sales cards fail', async () => {
+    const t = await setup();
+    t.api.salesSummary.mockReturnValue(throwError(() => new Error('500')));
+    await t.go({ soldFrom: '2026-12-01', soldTo: '2026-12-02' });
+    expect(t.el.textContent).toContain('Không tải được');
+    expect(t.el.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+  });
+  it('shows no day sales cards to staff', async () => {
+    const t = await setup('STAFF');
+    expect(t.el.querySelector('app-order-day-sales')).toBeNull();
+    expect(t.api.salesSummary).not.toHaveBeenCalled();
   });
   it('highlights completed overpaid orders with excess deposit note and clears when paid matches total', async () => {
     const t = await setup();

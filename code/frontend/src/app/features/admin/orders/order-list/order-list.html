@@ -94,6 +94,7 @@
   @if (!owner()) {
     <p class="error" role="alert">Chỉ chủ tiệm được quản lý đơn hàng.</p>
   } @else {
+    <app-order-day-sales [range]="soldRange()" />
     <div class="list-filters">
     <div class="toolbar">
       <label class="search"

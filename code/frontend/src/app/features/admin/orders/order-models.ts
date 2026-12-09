@@ -38,6 +38,16 @@ export interface OrderFilter {
   page: number;
   size: number;
 }
+/** Books sold on the asked days (by line sale date), from GET /orders/sales-summary. */
+export interface SalesSummary {
+  soldFrom: string | null;
+  soldTo: string | null;
+  books: number;
+  orders: number;
+  bookAmountVnd: number;
+  weightGrams: number;
+  booksMissingWeight: number;
+}
 export interface OrderStats {
   keeping: number;
   soon: number;

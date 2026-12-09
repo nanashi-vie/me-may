@@ -19,6 +19,7 @@ import {
   Page,
   PaymentWrite,
   ReasonRequest,
+  SalesSummary,
 } from './order-models';
 @Injectable({ providedIn: 'root' })
 export class OrderApi {
@@ -28,6 +29,13 @@ export class OrderApi {
   }
   stats(f: OrderFilter) {
     return this.http.get<OrderStats>('/orders/stats', this.params(f));
+  }
+  /** Day sales cards; empty dates mean today on the server's clock. */
+  salesSummary(from: string, to: string) {
+    let p = new HttpParams();
+    if (from) p = p.set('soldFrom', from);
+    if (to) p = p.set('soldTo', to);
+    return this.http.get<SalesSummary>('/orders/sales-summary', p);
   }
   /** Order lines as an Excel file by sale date (yyyy-MM-dd, both ends included) or all dates. */
   excelExport(q: ExcelExportQuery) {
