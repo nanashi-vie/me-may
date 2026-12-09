@@ -78,7 +78,7 @@ Trạng thái: **Đã triển khai & merge vào `dev` (chưa push, chờ kiểm 
 
 ### 4.3 Kệ carousel `TOPIC:<slug>` trên Trang chủ
 - Các chủ đề có đồng thời `active = true` và `featured_on_home = true` được xuất hiện thành kệ carousel tối đa **10 sách** (`TOPIC:<slug>`), ưu tiên sách ghim + `AVAILABLE` mới nhất giống cơ chế `HomeFeaturedService`.
-- **Tiêu đề kệ chủ đề trên Trang chủ**: trình bày **IN ĐẬM (`font-weight: 700`), IN HOA (`text-transform: uppercase`), căn giữa** giống mẫu tham chiếu (`DORAEMON`), phía dưới là dải sách cuộn ngang có nút mũi tên trái/phải và liên kết `Xem thêm >>` / `Xem tất cả →` dẫn tới `/chu-de/:slug`.
+- **Tiêu đề kệ chủ đề trên Trang chủ**: trình bày **IN ĐẬM (`font-weight: 700`), IN HOA (`text-transform: uppercase`), căn giữa** giống mẫu tham chiếu (`DORAEMON`), phía dưới là dải sách cuộn ngang có nút mũi tên trái/phải và liên kết `Xem tất cả »` ở góc dưới bên phải dẫn tới `/chu-de/:slug` (đồng bộ vị trí và nhãn với mọi kệ sách trên Trang chủ và trang chi tiết sách).
 - Thứ tự mặc định trong `shelves`: sau `NEWEST`, `CATEGORY:BOARD_BOOK`, `CATEGORY:PICTURE_BOOK`, **trước các kệ `COLLECTION:<slug>`**.
 
 ### 4.4 Trang `/chu-de/:slug`
@@ -99,24 +99,24 @@ Trạng thái: **Đã triển khai & merge vào `dev` (chưa push, chờ kiểm 
 | Khu vực | Chức năng | `OWNER` | `STAFF` |
 |---|---|---|---|
 | `/admin/chu-de` | Xem danh sách, số lượng sách, trạng thái | Có | Có (chỉ xem) |
-| `/admin/chu-de` | Tạo, sửa, bật/tắt `active`, `featuredOnHome`, `sortOrder`, `coverBookCode`, xóa | Có | Không (`403`) |
-| `/admin/chu-de` | Gán / gỡ hàng loạt sách vào chủ đề | Có | Không (`403`) |
+| `/admin/chu-de` | Tạo, sửa, bật/tắt `active`, `featuredOnHome`, `coverBookCode`, kéo/thả sắp xếp, xóa | Có | Không (`403`) |
+| `/admin/chu-de` | Thêm / xóa sách trong chủ đề (lẻ, hàng loạt, chọn nhanh ảnh bìa) | Có | Không (`403`) |
 | `/admin/sach/moi`, `/admin/sach/:id` | Chọn / bỏ chọn checkbox Chủ đề cho sách | Có | Có |
 | `/admin/sach` | Lọc theo Chủ đề (gồm `"Chưa có chủ đề"`) | Có | Có |
 | `/admin/sach-noi-bat` | Xem & ghim sách cho kệ `TOPIC:<slug>` | Theo quyền kệ hiện hành | Theo quyền kệ hiện hành |
 
-### 5.1 Trang `/admin/chu-de`, Xóa chủ đề & Gán/gỡ hàng loạt
-- Giao diện desktop-first đặt cùng nhóm quản lý sách (`Bộ sưu tập`, `Sách nổi bật`).
-- Biểu mẫu tạo/sửa chủ đề: `name`, `slug` (tự gợi ý khi gõ tên), `description` (≤ 500), `sortOrder`, `active`, `featuredOnHome`, và chọn `coverBookCode` (ô tìm/chọn sách thuộc chủ đề hoặc nhập mã `MM-…`, có preview ảnh bìa nhỏ).
+### 5.1 Trang `/admin/chu-de`, Dải kéo/thả thứ tự, Xóa chủ đề & Modal Thêm / xóa sách
+- Giao diện toàn màn hình gồm 2 khối chính, đặt cùng nhóm quản lý sách (`Bộ sưu tập`, `Sách nổi bật`).
+- **Tạo / Chỉnh sửa chủ đề qua Modal** (bấm `+ Tạo chủ đề mới` ở góc trên hoặc `Chỉnh sửa` từng dòng; không còn card form cố định bên phải và bỏ ô nhập số `Thứ tự`): gồm `name`, `slug` (tự gợi ý khi gõ tên), `description` (≤ 500), `coverBookCode` (không bắt buộc; để trống hệ thống tự chọn theo 4 tầng), `active`, `featuredOnHome`. Chủ đề tạo mới tự nối cuối thứ tự (`MAX(sort_order) + 1`); khi sửa không gửi `sortOrder` sẽ giữ nguyên thứ tự cũ.
+- **Dải xem trước & sắp xếp `"Khám phá sách theo chủ đề"`**: hiển thị các chủ đề đang bật `active = true` theo lưới 8 cột/hàng giống Trang chủ, giải ảnh bìa theo đúng quy tắc 4 tầng và gắn nhãn `Chưa lên Home` nếu chưa có sách công khai có ảnh `FRONT`. `OWNER` kéo/thả trực tiếp (hoặc dùng nút `‹`/`›`) rồi bấm **`Lưu thứ tự`** (`PUT /api/v1/admin/topics/reorder`, cập nhật trong 1 transaction và ghi 1 bản ghi audit `REORDER`) hoặc **`Hủy`**; các chủ đề đang tắt `active` được giữ thứ tự tương đối ở phía sau.
 - **Xóa chủ đề (`OWNER`, phòng trường hợp tạo nhầm)**:
-  - Nút **Xóa chủ đề** chỉ hiển thị cho `OWNER` (`STAFF` bị ẩn và backend trả `403`).
+  - Nút **Xóa** chỉ hiển thị cho `OWNER` (`STAFF` bị ẩn và backend trả `403`).
   - Hộp thoại xác nhận hiển thị tên chủ đề và số đầu sách đang gắn (nếu > 0), nêu rõ **chỉ gỡ liên kết chủ đề khỏi sách, không xóa sách**.
   - Backend `DELETE /api/v1/admin/topics/{id}`: xóa dòng `topic` (`ON DELETE CASCADE` tự xóa `listing_topic`), đồng thời `DELETE FROM home_featured_item WHERE shelf_key = 'TOPIC:' || slug`, ghi audit log (`TOPIC`, `DELETE`) và gọi `PublicCacheInvalidation`.
 - **Đổi `slug` trên `PUT /api/v1/admin/topics/{id}`**: cập nhật đồng bộ `home_featured_item.shelf_key` từ `'TOPIC:' || oldSlug` sang `'TOPIC:' || newSlug` để không mất sách đã ghim hoặc để lại dòng mồ côi.
-- **Gán / gỡ hàng loạt sách** trong trang/drawer quản lý từng chủ đề:
-  - Hỗ trợ tìm theo tên/mã hoặc **dán danh sách mã `MM-…`** (phân tách bằng dấu phẩy, chấm phẩy, xuống dòng hoặc khoảng trắng), giới hạn tối đa **200 mã/request** (vượt quá trả `400`).
-  - Hỗ trợ 2 chế độ: `ADD` (thêm vào chủ đề, idempotent nếu đã có) và `REMOVE` (gỡ khỏi chủ đề).
-  - Kết quả trả về thống kê rõ: số mã cập nhật thành công, số mã không tìm thấy / đã xóa mềm để OWNER rà soát ngay.
+- **Modal cỡ lớn `"Thêm / xóa sách"`**:
+  - **Phần trên (Thêm sách)**: ô tìm nhanh theo tên/mã `MM-…` có nút **`+ Thêm`** ngay từng cuốn (hoặc nhãn `Đã có`), kèm mục mở rộng gọn **`Dán nhiều mã`** (tối đa **200 mã/request**, vượt quá trả `400`).
+  - **Phần dưới (Sách đang thuộc chủ đề)**: bảng phân trang 20 cuốn/trang + ô lọc nhanh trong chủ đề hiển thị ảnh bìa, mã, tên, giá, trạng thái (`Công khai`/`Ẩn`, `Còn hàng`/`Hết hàng`); cho phép **`Xóa`** từng cuốn hoặc tích chọn **`Xóa N sách đã chọn`**; nút 1 bấm **`Đặt làm bìa`** (hiển thị nhãn `Ảnh bìa đang chọn` + `Bỏ chọn`).
 
 ### 5.2 Sửa sách, Lọc sách & Excel V5
 - **Form sách (`/admin/sach/moi`, `/admin/sach/:id`)**: nhóm checkbox `Chủ đề` (hiển thị chủ đề `active = true`; nếu sách đang gắn chủ đề đã tắt thì vẫn hiển thị kèm nhãn `[Ẩn]` để không âm thầm mất liên kết khi lưu).
@@ -138,8 +138,8 @@ Trạng thái: **Đã triển khai & merge vào `dev` (chưa push, chờ kiểm 
   - `GET /api/v1/home` — bổ sung `topicStrip` (chỉ các chủ đề có `coverUrl` hợp lệ theo 4 tầng) và các kệ `TOPIC:<slug>` trong `shelves`.
   - `GET /api/v1/books` & `GET /api/v1/books/suggest` — thêm filter `topic` (multi), tìm `q` theo tên chủ đề `active`, gợi ý `topics` trong `/suggest`, và trường `topics` trong DTO `Book`.
 - **Admin REST API**:
-  - `GET /api/v1/admin/topics` (`OWNER`, `STAFF`)
-  - `POST /api/v1/admin/topics`, `PUT /api/v1/admin/topics/{id}`, `DELETE /api/v1/admin/topics/{id}` (`OWNER`)
+  - `GET /api/v1/admin/topics` (`OWNER`, `STAFF`, trả kèm `visibleOnHome` và `coverUrl` giải theo 4 tầng)
+  - `POST /api/v1/admin/topics`, `PUT /api/v1/admin/topics/{id}`, `PUT /api/v1/admin/topics/reorder`, `DELETE /api/v1/admin/topics/{id}` (`OWNER`)
   - `POST /api/v1/admin/topics/{id}/books/batch` (`OWNER`, payload `{ action: 'ADD' | 'REMOVE', codes: string[] }` ≤ 200 phần tử)
   - Mở rộng DTO sách admin (`topicIds`) & param `topic` (`NONE` hoặc `id`) trên `GET /api/v1/admin/books`.
 - **Cache & SSR**:

@@ -17,6 +17,7 @@ public final class TopicDtos {
             int sortOrder,
             boolean active,
             boolean featuredOnHome,
+            boolean visibleOnHome,
             long bookCount,
             long publishedBookCount,
             long version,
@@ -29,7 +30,7 @@ public final class TopicDtos {
             @Size(max = 120) String slug,
             @Size(max = 500) String description,
             @Size(max = 64) String coverBookCode,
-            @NotNull @Min(0) Integer sortOrder,
+            @Min(0) Integer sortOrder,
             @NotNull Boolean active,
             @NotNull Boolean featuredOnHome) {
     }
@@ -40,9 +41,13 @@ public final class TopicDtos {
             @Size(max = 120) String slug,
             @Size(max = 500) String description,
             @Size(max = 64) String coverBookCode,
-            @NotNull @Min(0) Integer sortOrder,
+            @Min(0) Integer sortOrder,
             @NotNull Boolean active,
             @NotNull Boolean featuredOnHome) {
+    }
+
+    public record TopicReorderRequest(
+            @NotEmpty List<@NotNull Long> orderedIds) {
     }
 
     public record BatchBooksRequest(

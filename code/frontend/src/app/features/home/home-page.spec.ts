@@ -221,6 +221,10 @@ describe('HomePage banner info boxes', () => {
     const cards = el.querySelectorAll('.shelf .carousel-item');
     expect(cards.length).toBe(10);
     expect(el.querySelector('.book-code')).toBeNull();
+    expect(el.querySelector('.shelf header a')).toBeNull();
+    const moreLink = el.querySelector<HTMLAnchorElement>('.shelf .shelf-more a');
+    expect(moreLink?.textContent?.trim()).toBe('Xem tất cả »');
+    expect(moreLink?.getAttribute('href')).toBe('/sach');
 
     const prevBtn = el.querySelector('.shelf .carousel-nav.prev') as HTMLButtonElement;
     const nextBtn = el.querySelector('.shelf .carousel-nav.next') as HTMLButtonElement;
@@ -448,6 +452,8 @@ describe('HomePage Flash Sale strip', () => {
     const topicShelf = el.querySelector('section.shelf.shelf--topic')!;
     expect(topicShelf).toBeTruthy();
     expect(topicShelf.querySelector('h2')?.textContent?.trim()).toBe('Thể thao');
-    expect(topicShelf.querySelector('.topic-shelf-more a')?.getAttribute('href')).toBe('/chu-de/the-thao');
+    const topicMore = topicShelf.querySelector<HTMLAnchorElement>('.shelf-more a');
+    expect(topicMore?.textContent?.trim()).toBe('Xem tất cả »');
+    expect(topicMore?.getAttribute('href')).toBe('/chu-de/the-thao');
   });
 });

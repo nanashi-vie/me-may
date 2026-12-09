@@ -37,8 +37,9 @@ public class OrderQueryService {
   },args.toArray());
   String q=text(f.q(),"q",200,false);
   var tokens=q==null?List.<String>of():itemTokens(q);
-  if(!tokens.isEmpty()&&!rows.isEmpty()){
-   var matched=matchedItems(rows,tokens);
+  LocalDate soldFrom=date(f.soldFrom(),"soldFrom"),soldTo=date(f.soldTo(),"soldTo");
+  if((!tokens.isEmpty()||soldFrom!=null||soldTo!=null)&&!rows.isEmpty()){
+   var matched=matchedItems(rows,tokens,soldFrom,soldTo);
    if(!matched.isEmpty()){
     rows=rows.stream().map(row->{
      var list=matched.get(row.id());
@@ -116,13 +117,16 @@ public class OrderQueryService {
    else if(warning.equals("DUE")){sql.append(" and ").append(END_DATE).append("=?");args.add(java.sql.Date.valueOf(today));}
   }return new Where(sql.toString(),args);
  }
- private Map<String,List<MatchedItem>> matchedItems(List<OrderSummary> rows,List<String> tokens){
-  if(tokens.isEmpty()||rows.isEmpty())return Map.of();
+ /** Lines shown under the customer: those matching every search word and lying in the sale-date range. */
+ private Map<String,List<MatchedItem>> matchedItems(List<OrderSummary> rows,List<String> tokens,LocalDate soldFrom,LocalDate soldTo){
+  if(rows.isEmpty())return Map.of();
   var sql=new StringBuilder("select oi.order_id,oi.title_snapshot,oi.quantity,coalesce(b.book_code,oi.book_code_snapshot) book_code,oi.lot_label from order_items oi left join book_copy b on b.id=oi.book_copy_id where oi.order_id in (");
   var args=new ArrayList<Object>();
   for(int i=0;i<rows.size();i++){if(i>0)sql.append(',');sql.append('?');args.add(Long.parseLong(rows.get(i).id()));}
-  sql.append(") and ");
-  appendItemMatch(sql,args,tokens);
+  sql.append(")");
+  if(!tokens.isEmpty()){sql.append(" and ");appendItemMatch(sql,args,tokens);}
+  if(soldFrom!=null){sql.append(" and oi.sold_on>=?");args.add(java.sql.Date.valueOf(soldFrom));}
+  if(soldTo!=null){sql.append(" and oi.sold_on<=?");args.add(java.sql.Date.valueOf(soldTo));}
   sql.append(" order by oi.order_id,oi.sold_on,oi.id");
   var out=new LinkedHashMap<String,List<MatchedItem>>();
   db.jdbc.query(sql.toString(),r->{

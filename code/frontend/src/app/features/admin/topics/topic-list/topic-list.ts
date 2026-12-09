@@ -1,10 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, HostListener, inject, OnInit, signal } from '@angular/core';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { BookApi } from '../../books/book-api';
-import { BookSummary } from '../../books/book.models';
-import { BatchBooksResult, TopicApi, TopicDto } from '../topic-api';
+import { TopicApi, TopicDto } from '../topic-api';
+import { TopicBooksDialog } from '../topic-books-dialog/topic-books-dialog';
+
+export { parseBookCodes } from '../topic-api';
 
 export function slugifyVietnamese(raw: string): string {
   return raw
@@ -20,50 +29,36 @@ export function slugifyVietnamese(raw: string): string {
     .replace(/-+$/g, '');
 }
 
-export function parseBookCodes(raw: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const token of raw.split(/[\s,;]+/)) {
-    const code = token.trim().toUpperCase();
-    if (code && !seen.has(code)) {
-      seen.add(code);
-      out.push(code);
-    }
-  }
-  return out;
-}
-
 @Component({
   selector: 'app-topic-list',
-  imports: [ReactiveFormsModule, FormsModule],
+  imports: [ReactiveFormsModule, TopicBooksDialog],
   templateUrl: './topic-list.html',
   styleUrl: './topic-list.scss',
 })
 export class TopicList implements OnInit {
   readonly auth = inject(AuthService);
   private readonly api = inject(TopicApi);
-  private readonly bookApi = inject(BookApi);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  readonly formDialogRef = viewChild<ElementRef<HTMLDialogElement>>('formDialog');
+  readonly booksDialog = viewChild(TopicBooksDialog);
+
   readonly items = signal<TopicDto[]>([]);
+  readonly previewTopics = signal<TopicDto[]>([]);
+  readonly orderDirty = signal(false);
+  readonly orderBusy = signal(false);
+  readonly draggingId = signal<string | null>(null);
+  readonly dragOverId = signal<string | null>(null);
+
   readonly editing = signal<TopicDto | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly formError = signal('');
   readonly createUncertain = signal(false);
   private slugManual = false;
 
   readonly deleteTarget = signal<TopicDto | null>(null);
-  readonly batchTopic = signal<TopicDto | null>(null);
-  readonly batchAction = signal<'ADD' | 'REMOVE'>('ADD');
-  readonly batchRawCodes = signal('');
-  readonly batchParsedCodes = computed(() => parseBookCodes(this.batchRawCodes()));
-  readonly batchBusy = signal(false);
-  readonly batchError = signal('');
-  readonly batchResult = signal<BatchBooksResult | null>(null);
-  readonly bookSearchQuery = signal('');
-  readonly bookSearchResults = signal<BookSummary[]>([]);
-  readonly bookSearchBusy = signal(false);
 
   readonly form = new FormGroup({
     name: new FormControl('', {
@@ -86,14 +81,6 @@ export class TopicList implements OnInit {
       nonNullable: true,
       validators: [Validators.maxLength(64)],
     }),
-    sortOrder: new FormControl(0, {
-      nonNullable: true,
-      validators: [
-        Validators.required,
-        Validators.min(0),
-        (c) => (Number.isSafeInteger(c.value) ? null : { integer: true }),
-      ],
-    }),
     active: new FormControl(true, { nonNullable: true }),
     featuredOnHome: new FormControl(false, { nonNullable: true }),
   });
@@ -104,10 +91,32 @@ export class TopicList implements OnInit {
 
   load(forceRefresh = false) {
     (forceRefresh ? this.api.refresh() : this.api.list()).subscribe({
-      next: (rows) => this.items.set(rows),
+      next: (rows) => {
+        this.items.set(rows);
+        this.syncPreviewFromItems(rows);
+      },
       error: () =>
         this.error.set('Chưa tải được danh sách chủ đề. Kiểm tra phiên đăng nhập và thử lại.'),
     });
+  }
+
+  private syncPreviewFromItems(rows: TopicDto[]) {
+    const activeRows = rows.filter((r) => r.active);
+    if (!this.orderDirty()) {
+      this.previewTopics.set(activeRows);
+      return;
+    }
+    const byId = new Map(activeRows.map((r) => [r.id, r]));
+    const kept: TopicDto[] = [];
+    for (const prev of this.previewTopics()) {
+      const updated = byId.get(prev.id);
+      if (updated) {
+        kept.push(updated);
+        byId.delete(prev.id);
+      }
+    }
+    for (const extra of byId.values()) kept.push(extra);
+    this.previewTopics.set(kept);
   }
 
   onNameInput() {
@@ -122,26 +131,8 @@ export class TopicList implements OnInit {
     this.slugManual = true;
   }
 
-  edit(t: TopicDto) {
-    if (this.busy() || !this.canLeave()) return;
-    this.editing.set(t);
-    this.slugManual = true;
-    this.form.reset({
-      name: t.name,
-      slug: t.slug,
-      description: t.description ?? '',
-      coverBookCode: t.coverBookCode ?? '',
-      sortOrder: t.sortOrder,
-      active: t.active,
-      featuredOnHome: t.featuredOnHome,
-    });
-    this.error.set('');
-    this.notice.set('');
-    this.createUncertain.set(false);
-  }
-
-  newTopic() {
-    if (this.busy() || !this.canLeave()) return;
+  openCreateModal() {
+    if (this.busy() || this.auth.user()?.role !== 'OWNER') return;
     this.editing.set(null);
     this.slugManual = false;
     this.form.reset({
@@ -149,22 +140,59 @@ export class TopicList implements OnInit {
       slug: '',
       description: '',
       coverBookCode: '',
-      sortOrder: 0,
       active: true,
       featuredOnHome: false,
     });
-    this.error.set('');
-    this.notice.set('');
+    this.formError.set('');
     this.createUncertain.set(false);
+    this.showNativeDialog(this.formDialogRef()?.nativeElement);
+  }
+
+  openEditModal(t: TopicDto) {
+    if (this.busy() || this.auth.user()?.role !== 'OWNER') return;
+    this.editing.set(t);
+    this.slugManual = true;
+    this.form.reset({
+      name: t.name,
+      slug: t.slug,
+      description: t.description ?? '',
+      coverBookCode: t.coverBookCode ?? '',
+      active: t.active,
+      featuredOnHome: t.featuredOnHome,
+    });
+    this.formError.set('');
+    this.createUncertain.set(false);
+    this.showNativeDialog(this.formDialogRef()?.nativeElement);
+  }
+
+  closeFormModal() {
+    if (this.form.dirty && !window.confirm('Thay đổi chủ đề chưa được lưu. Đóng hộp thoại?')) {
+      return;
+    }
+    this.form.reset();
+    this.editing.set(null);
+    this.formError.set('');
+    this.closeNativeDialog(this.formDialogRef()?.nativeElement);
+  }
+
+  onFormCancel(event: Event) {
+    if (this.form.dirty && !window.confirm('Thay đổi chủ đề chưa được lưu. Đóng hộp thoại?')) {
+      event.preventDefault();
+      return;
+    }
+    this.form.reset();
+    this.editing.set(null);
+    this.formError.set('');
   }
 
   save() {
     if (this.busy() || this.auth.user()?.role !== 'OWNER' || this.createUncertain()) return;
     this.form.markAllAsTouched();
+    this.formError.set('');
     this.error.set('');
     this.notice.set('');
     if (this.form.invalid || !this.form.controls.name.value.trim()) {
-      this.error.set('Kiểm tra tên, đường dẫn, mô tả và thứ tự.');
+      this.formError.set('Kiểm tra tên, đường dẫn và mô tả.');
       this.focusInvalid();
       return;
     }
@@ -175,7 +203,6 @@ export class TopicList implements OnInit {
       slug: v.slug.trim().toLowerCase(),
       description: v.description.trim() || null,
       coverBookCode: v.coverBookCode.trim().toUpperCase() || null,
-      sortOrder: v.sortOrder,
       active: v.active,
       featuredOnHome: v.featuredOnHome,
     };
@@ -184,31 +211,27 @@ export class TopicList implements OnInit {
       ? this.api.update(existing.id, { ...payload, version: existing.version })
       : this.api.create(payload)
     ).subscribe({
-      next: (saved) => {
+      next: () => {
         this.busy.set(false);
-        this.editing.set(saved);
-        this.slugManual = true;
-        this.form.reset({
-          name: saved.name,
-          slug: saved.slug,
-          description: saved.description ?? '',
-          coverBookCode: saved.coverBookCode ?? '',
-          sortOrder: saved.sortOrder,
-          active: saved.active,
-          featuredOnHome: saved.featuredOnHome,
-        });
-        if (this.batchTopic()?.id === saved.id) this.batchTopic.set(saved);
+        this.form.reset();
+        this.editing.set(null);
+        this.formError.set('');
+        this.closeNativeDialog(this.formDialogRef()?.nativeElement);
         this.notice.set('Đã lưu chủ đề.');
         this.load();
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
         if (!existing && (e.status === 0 || e.status >= 500)) this.createUncertain.set(true);
-        const msg = (e.error as { message?: string; error?: string; fieldErrors?: Record<string, string[]> } | undefined);
+        const msg = e.error as {
+          message?: string;
+          error?: string;
+          fieldErrors?: Record<string, string[]>;
+        } | undefined;
         const firstFieldMsg = msg?.fieldErrors
           ? Object.values(msg.fieldErrors).flat()[0]
           : undefined;
-        this.error.set(
+        this.formError.set(
           firstFieldMsg
             ? firstFieldMsg
             : e.status === 409
@@ -226,19 +249,113 @@ export class TopicList implements OnInit {
     });
   }
 
+  onDragStart(id: string, event: DragEvent) {
+    if (this.auth.user()?.role !== 'OWNER' || this.orderBusy()) return;
+    this.draggingId.set(id);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    }
+  }
+
+  onDragOver(id: string, event: DragEvent) {
+    if (!this.draggingId() || this.draggingId() === id) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    this.dragOverId.set(id);
+  }
+
+  onDrop(targetId: string, event: DragEvent) {
+    event.preventDefault();
+    const sourceId = this.draggingId() || event.dataTransfer?.getData('text/plain') || null;
+    this.draggingId.set(null);
+    this.dragOverId.set(null);
+    if (!sourceId || sourceId === targetId || this.auth.user()?.role !== 'OWNER') return;
+    const list = [...this.previewTopics()];
+    const fromIndex = list.findIndex((t) => t.id === sourceId);
+    const toIndex = list.findIndex((t) => t.id === targetId);
+    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+    const [moved] = list.splice(fromIndex, 1);
+    list.splice(toIndex, 0, moved);
+    this.applyPreviewOrder(list);
+  }
+
+  onDragEnd() {
+    this.draggingId.set(null);
+    this.dragOverId.set(null);
+  }
+
+  movePreview(index: number, delta: -1 | 1) {
+    if (this.auth.user()?.role !== 'OWNER' || this.orderBusy()) return;
+    const list = [...this.previewTopics()];
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    const [moved] = list.splice(index, 1);
+    list.splice(target, 0, moved);
+    this.applyPreviewOrder(list);
+  }
+
+  private applyPreviewOrder(nextList: TopicDto[]) {
+    this.previewTopics.set(nextList);
+    const originalIds = this.items()
+      .filter((t) => t.active)
+      .map((t) => t.id);
+    const nextIds = nextList.map((t) => t.id);
+    const dirty =
+      originalIds.length !== nextIds.length ||
+      originalIds.some((id, idx) => id !== nextIds[idx]);
+    this.orderDirty.set(dirty);
+    this.error.set('');
+    this.notice.set('');
+  }
+
+  cancelReorder() {
+    this.orderDirty.set(false);
+    this.previewTopics.set(this.items().filter((t) => t.active));
+    this.error.set('');
+  }
+
+  saveReorder() {
+    if (!this.orderDirty() || this.orderBusy() || this.auth.user()?.role !== 'OWNER') return;
+    this.orderBusy.set(true);
+    this.error.set('');
+    this.notice.set('');
+    const orderedIds = this.previewTopics().map((t) => t.id);
+    this.api.reorder(orderedIds).subscribe({
+      next: (rows) => {
+        this.orderBusy.set(false);
+        this.orderDirty.set(false);
+        this.items.set(rows);
+        this.previewTopics.set(rows.filter((t) => t.active));
+        this.notice.set('Đã lưu thứ tự chủ đề.');
+      },
+      error: () => {
+        this.orderBusy.set(false);
+        this.error.set('Chưa lưu được thứ tự chủ đề. Thử lại.');
+      },
+    });
+  }
+
+  openBooks(t: TopicDto) {
+    if (this.auth.user()?.role !== 'OWNER') return;
+    this.booksDialog()?.open(t);
+  }
+
+  onBooksChanged() {
+    this.load(true);
+  }
+
   askDelete(t: TopicDto, dialog: HTMLDialogElement) {
     if (this.busy() || this.auth.user()?.role !== 'OWNER') return;
     this.deleteTarget.set(t);
     this.error.set('');
     this.notice.set('');
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+    this.showNativeDialog(dialog);
   }
 
   closeDeleteDialog(dialog: HTMLDialogElement) {
     this.deleteTarget.set(null);
-    if (dialog.open) dialog.close();
-    else dialog.removeAttribute('open');
+    this.closeNativeDialog(dialog);
   }
 
   confirmDelete(dialog: HTMLDialogElement) {
@@ -249,8 +366,10 @@ export class TopicList implements OnInit {
       next: () => {
         this.busy.set(false);
         this.closeDeleteDialog(dialog);
-        if (this.editing()?.id === target.id) this.newTopic();
-        if (this.batchTopic()?.id === target.id) this.batchTopic.set(null);
+        if (this.editing()?.id === target.id) {
+          this.editing.set(null);
+          this.form.reset();
+        }
         this.notice.set(`Đã xóa chủ đề "${target.name}". Sách thuộc chủ đề vẫn được giữ nguyên.`);
         this.load();
       },
@@ -262,87 +381,35 @@ export class TopicList implements OnInit {
     });
   }
 
-  openBatch(t: TopicDto) {
-    if (this.auth.user()?.role !== 'OWNER') return;
-    this.batchTopic.set(t);
-    this.batchAction.set('ADD');
-    this.batchRawCodes.set('');
-    this.batchError.set('');
-    this.batchResult.set(null);
-    this.bookSearchQuery.set('');
-    this.bookSearchResults.set([]);
+  private showNativeDialog(dialog?: HTMLDialogElement | null) {
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
   }
 
-  closeBatch() {
-    this.batchTopic.set(null);
-    this.batchResult.set(null);
-    this.batchError.set('');
-  }
-
-  searchBooksForBatch() {
-    const q = this.bookSearchQuery().trim();
-    if (!q || this.bookSearchBusy()) return;
-    this.bookSearchBusy.set(true);
-    this.bookApi.list({ q, size: 12 }).subscribe({
-      next: (page) => {
-        this.bookSearchBusy.set(false);
-        this.bookSearchResults.set(page.items);
-      },
-      error: () => {
-        this.bookSearchBusy.set(false);
-      },
-    });
-  }
-
-  appendCodeToBatch(bookCode: string) {
-    const current = this.batchParsedCodes();
-    if (current.includes(bookCode.toUpperCase())) return;
-    const raw = this.batchRawCodes().trim();
-    this.batchRawCodes.set(raw ? `${raw}\n${bookCode}` : bookCode);
-  }
-
-  submitBatch() {
-    const topic = this.batchTopic();
-    const codes = this.batchParsedCodes();
-    if (!topic || this.batchBusy() || this.auth.user()?.role !== 'OWNER') return;
-    if (codes.length === 0 || codes.length > 200) {
-      this.batchError.set('Nhập từ 1 đến 200 mã sách mỗi lần.');
-      return;
-    }
-    this.batchBusy.set(true);
-    this.batchError.set('');
-    this.batchResult.set(null);
-    this.api.batchBooks(topic.id, { action: this.batchAction(), codes }).subscribe({
-      next: (res) => {
-        this.batchBusy.set(false);
-        this.batchResult.set(res);
-        this.load();
-      },
-      error: (e: HttpErrorResponse) => {
-        this.batchBusy.set(false);
-        const msg = (e.error as { fieldErrors?: Record<string, string[]>; message?: string } | undefined);
-        const first = msg?.fieldErrors ? Object.values(msg.fieldErrors).flat()[0] : undefined;
-        this.batchError.set(first || msg?.message || 'Chưa cập nhật được hàng loạt sách.');
-      },
-    });
+  private closeNativeDialog(dialog?: HTMLDialogElement | null) {
+    if (!dialog) return;
+    if (dialog.open && typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
   }
 
   private focusInvalid() {
     setTimeout(() => {
+      const scope = this.formDialogRef()?.nativeElement ?? this.element.nativeElement;
       const key = Object.entries(this.form.controls).find(([, c]) => c.invalid)?.[0];
-      if (key)
-        this.element.nativeElement
-          .querySelector<HTMLElement>(`[formControlName="${key}"]`)
-          ?.focus();
-      else this.element.nativeElement.querySelector<HTMLElement>('[role="alert"]')?.focus();
+      if (key) scope.querySelector<HTMLElement>(`[formControlName="${key}"]`)?.focus();
+      else scope.querySelector<HTMLElement>('[role="alert"]')?.focus();
     });
   }
 
   canLeave() {
-    return !this.form.dirty || window.confirm('Thay đổi chủ đề chưa được lưu. Rời trang này?');
+    if (this.form.dirty || this.orderDirty()) {
+      return window.confirm('Thay đổi chủ đề hoặc thứ tự chưa được lưu. Rời trang này?');
+    }
+    return true;
   }
 
   @HostListener('window:beforeunload', ['$event']) unload(event: BeforeUnloadEvent) {
-    if (this.form.dirty) event.preventDefault();
+    if (this.form.dirty || this.orderDirty()) event.preventDefault();
   }
 }

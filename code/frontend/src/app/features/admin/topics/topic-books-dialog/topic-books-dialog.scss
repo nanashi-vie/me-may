@@ -1,0 +1,212 @@
+.books-dialog {
+  width: min(940px, calc(100vw - 24px));
+  max-height: 90vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 24px;
+  &::backdrop {
+    background: rgb(16 24 40 / 48%);
+  }
+}
+.books-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  small {
+    color: var(--muted);
+  }
+}
+.add-section {
+  background: #f8fafc;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.1rem;
+}
+.search-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  input {
+    flex: 1 1 260px;
+  }
+}
+.search-results {
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  max-height: 210px;
+  overflow-y: auto;
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.45rem 0.7rem;
+    border-bottom: 1px solid var(--line);
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+.bulk-box {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--line);
+}
+.bulk-actions {
+  margin-top: 0.5rem;
+}
+.batch-result {
+  background: #fff;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  margin-top: 0.65rem;
+  font-size: 0.85rem;
+  p { margin: 0.2rem 0; }
+  .warn { color: #b54708; }
+}
+.members-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.65rem;
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+.member-filter {
+  display: flex;
+  gap: 0.4rem;
+  input { width: 220px; }
+}
+.bulk-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.88rem;
+}
+.bulk-bar-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.members-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  th, td {
+    padding: 0.55rem 0.65rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+  }
+  th {
+    background: #f8fafc;
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .col-check { width: 34px; text-align: center; }
+  .col-act { width: 78px; text-align: right; }
+  input[type='checkbox'] { width: auto; margin: 0; }
+}
+.book-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  img, .thumb-placeholder {
+    flex: 0 0 auto;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    object-fit: cover;
+  }
+  .thumb-placeholder {
+    width: 34px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    background: #f4f4f5;
+  }
+}
+.book-info {
+  min-width: 0;
+  .book-sub {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+}
+.status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.badge {
+  font-size: 0.74rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #475467;
+  &.active, &.avail { background: #ecfdf3; color: #027a48; }
+  &.cover-active { background: #eff8ff; color: #175cd3; margin-right: 0.35rem; }
+}
+.btn-sm { padding: 0.28rem 0.55rem; font-size: 0.8rem; }
+.link-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+button.danger { background: #b42318; color: #fff; border-color: #b42318; }
+button.danger-outline {
+  background: #fff;
+  color: #b42318;
+  border: 1px solid #fda29b;
+  &:hover:not(:disabled) { background: #fef3f2; }
+}
+.muted-text, .muted-state { color: var(--muted); font-size: 0.85rem; }
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}

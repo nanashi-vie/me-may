@@ -1,0 +1,240 @@
+<dialog #dialog class="books-dialog" aria-labelledby="books-dialog-title" (close)="onNativeClose()">
+  @if (topic(); as t) {
+    <header class="books-dialog-head">
+      <div>
+        <h2 id="books-dialog-title">Thêm / xóa sách: {{ t.name }}</h2>
+        <small>/chu-de/{{ t.slug }} · Hiện có {{ booksPage()?.totalElements ?? t.bookCount }} sách</small>
+      </div>
+      <button type="button" class="secondary" aria-label="Đóng" (click)="close()">Đóng</button>
+    </header>
+
+    @if (error()) {
+      <p role="alert" class="error">{{ error() }}</p>
+    }
+    @if (notice()) {
+      <p role="status" class="notice">{{ notice() }}</p>
+    }
+
+    <section class="add-section" aria-label="Thêm sách vào chủ đề">
+      <div class="search-bar-row">
+        <input
+          type="search"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Tìm sách theo tên hoặc mã MM-… để thêm"
+          (keydown.enter)="$event.preventDefault(); searchBooks()"
+        />
+        <button type="button" class="secondary" [disabled]="searchBusy()" (click)="searchBooks()">
+          {{ searchBusy() ? 'Đang tìm…' : 'Tìm sách' }}
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          [attr.aria-expanded]="bulkOpen()"
+          (click)="bulkOpen.set(!bulkOpen())"
+        >
+          {{ bulkOpen() ? 'Ẩn dán nhiều mã' : 'Dán nhiều mã' }}
+        </button>
+      </div>
+
+      @if (searchResults().length) {
+        <ul class="search-results">
+          @for (b of searchResults(); track b.id) {
+            <li>
+              <div class="book-cell">
+                @if (b.frontContentPath) {
+                  <img [src]="b.frontContentPath" [alt]="b.title || b.bookCode" width="32" height="42" />
+                } @else {
+                  <span class="thumb-placeholder" aria-hidden="true">—</span>
+                }
+                <div class="book-info">
+                  <strong>{{ b.bookCode }}</strong> — {{ b.title || '(Chưa đặt tên)' }}
+                  <span class="book-sub">
+                    {{ publicationLabel(b.publication) }} · {{ availabilityLabel(b.availability) }} ·
+                    {{ priceLabel(b) }}
+                  </span>
+                </div>
+              </div>
+              @if (isInTopic(b.bookCode)) {
+                <span class="badge active">Đã có</span>
+              } @else {
+                <button type="button" class="secondary" [disabled]="busy()" (click)="addOne(b)">
+                  + Thêm
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (bulkOpen()) {
+        <div class="bulk-box">
+          <label class="admin-field">
+            <span class="field-label">Dán danh sách mã sách (tối đa 200 mã, phân tách bằng khoảng trắng, dấu phẩy hoặc xuống dòng)</span>
+            <textarea
+              rows="3"
+              [ngModel]="batchRawCodes()"
+              (ngModelChange)="batchRawCodes.set($event)"
+              placeholder="MM-000001&#10;MM-000002"
+            ></textarea>
+            <small class="helper-text">Đã nhận diện {{ batchParsedCodes().length }} / 200 mã hợp lệ.</small>
+          </label>
+          <div class="bulk-actions">
+            <button
+              type="button"
+              [disabled]="busy() || batchParsedCodes().length === 0 || batchParsedCodes().length > 200"
+              (click)="submitBulkAdd()"
+            >
+              {{ busy() ? 'Đang thêm…' : 'Thêm hàng loạt' }}
+            </button>
+          </div>
+          @if (batchResult(); as r) {
+            <div class="batch-result" role="status">
+              <p>
+                Đã thêm <strong>{{ r.updatedCount }}</strong> sách (khớp {{ r.matchedCount }}/{{ r.requestedCount }} mã).
+              </p>
+              @if (r.notFoundCodes.length) {
+                <p class="warn">Không tìm thấy: {{ r.notFoundCodes.join(', ') }}</p>
+              }
+              @if (r.trashedCodes.length) {
+                <p class="warn">Đang ở Thùng rác: {{ r.trashedCodes.join(', ') }}</p>
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="members-section" aria-label="Sách đang thuộc chủ đề">
+      <div class="members-head">
+        <h3>Sách đang thuộc chủ đề ({{ booksPage()?.totalElements ?? 0 }})</h3>
+        <div class="member-filter">
+          <input
+            type="search"
+            [ngModel]="memberQuery()"
+            (ngModelChange)="memberQuery.set($event)"
+            placeholder="Lọc trong chủ đề…"
+            (keydown.enter)="$event.preventDefault(); loadMembers(0)"
+          />
+          <button type="button" class="secondary" (click)="loadMembers(0)">Lọc</button>
+        </div>
+      </div>
+
+      @if (selectedCodes().length) {
+        <div class="bulk-bar">
+          <span>Đã chọn <strong>{{ selectedCodes().length }}</strong> sách</span>
+          <div class="bulk-bar-actions">
+            <button type="button" class="secondary" (click)="selectedCodes.set([])">Bỏ chọn</button>
+            <button type="button" class="danger" [disabled]="busy()" (click)="removeSelected()">
+              Xóa {{ selectedCodes().length }} sách đã chọn
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (membersLoading()) {
+        <p class="muted-state">Đang tải danh sách sách…</p>
+      } @else if (booksPage(); as page) {
+        @if (page.items.length) {
+          <div class="table-wrap">
+            <table class="members-table">
+              <thead>
+                <tr>
+                  <th class="col-check">
+                    <input
+                      type="checkbox"
+                      aria-label="Chọn tất cả sách trên trang"
+                      [checked]="allPageSelected()"
+                      (change)="toggleAllOnPage()"
+                    />
+                  </th>
+                  <th>Sách</th>
+                  <th>Trạng thái</th>
+                  <th>Ảnh bìa chủ đề</th>
+                  <th class="col-act">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of page.items; track b.id) {
+                  <tr>
+                    <td class="col-check">
+                      <input
+                        type="checkbox"
+                        [attr.aria-label]="'Chọn ' + b.bookCode"
+                        [checked]="isSelected(b.bookCode)"
+                        (change)="toggleSelect(b.bookCode)"
+                      />
+                    </td>
+                    <td>
+                      <div class="book-cell">
+                        @if (b.frontContentPath) {
+                          <img [src]="b.frontContentPath" [alt]="b.title || b.bookCode" width="38" height="50" loading="lazy" />
+                        } @else {
+                          <span class="thumb-placeholder" aria-hidden="true">—</span>
+                        }
+                        <div class="book-info">
+                          <strong>{{ b.bookCode }}</strong> · {{ b.title || '(Chưa đặt tên)' }}
+                          <span class="book-sub">{{ priceLabel(b) }}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="status-badges">
+                        <span class="badge" [class.active]="b.publication === 'PUBLISHED'">
+                          {{ publicationLabel(b.publication) }}
+                        </span>
+                        <span class="badge" [class.avail]="b.availability === 'AVAILABLE'">
+                          {{ availabilityLabel(b.availability) }}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      @if (t.coverBookCode === b.bookCode) {
+                        <span class="badge cover-active">Ảnh bìa đang chọn</span>
+                        <button type="button" class="link-btn" [disabled]="busy()" (click)="clearCover()">
+                          Bỏ chọn
+                        </button>
+                      } @else if (b.frontContentPath) {
+                        <button type="button" class="secondary btn-sm" [disabled]="busy()" (click)="setCover(b)">
+                          Đặt làm bìa
+                        </button>
+                      } @else {
+                        <span class="muted-text">Chưa có ảnh bìa</span>
+                      }
+                    </td>
+                    <td class="col-act">
+                      <button type="button" class="danger-outline btn-sm" [disabled]="busy()" (click)="removeOne(b)">
+                        Xóa
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (page.totalPages > 1) {
+            <div class="pager">
+              <button type="button" class="secondary btn-sm" [disabled]="page.page === 0" (click)="loadMembers(page.page - 1)">
+                Trước
+              </button>
+              <span>Trang {{ page.page + 1 }} / {{ page.totalPages }}</span>
+              <button
+                type="button"
+                class="secondary btn-sm"
+                [disabled]="page.page + 1 >= page.totalPages"
+                (click)="loadMembers(page.page + 1)"
+              >
+                Sau
+              </button>
+            </div>
+          }
+        } @else {
+          <p class="muted-state">
+            {{ memberQuery().trim() ? 'Không có sách nào khớp từ khóa trong chủ đề này.' : 'Chủ đề chưa có sách nào.' }}
+          </p>
+        }
+      }
+    </section>
+  }
+</dialog>

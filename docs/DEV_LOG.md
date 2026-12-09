@@ -6308,3 +6308,41 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - Owner chọn: số chính xanh lá `#067647`, vạch xanh dương 3px trên đầu card (`--admin-primary`); dòng thiếu gram giữ cam. Kiểm local: màu computed đúng, build đạt, 20 test card đạt. Commit `38e33b0`.
 - Owner yêu cầu push: `git push origin dev` → `64a0a0b..38e33b0` (11 commit ORDER-DAY-SALES-01). Chưa merge `main`, chưa deploy; deploy backend (V50) trước frontend, backup DB và kiểm `discount_amount<>0` = 0 trước.
+
+### 2026-12-09 — SHELF-SEE-ALL-SYNC-01 — Đồng bộ liên kết `Xem tất cả »` xuống góc dưới bên phải các kệ sách
+
+- **Ngày & mục tiêu** (09/12/2026 19:24+07:00, Asia/Ho_Chi_Minh): theo yêu cầu của owner, đồng bộ toàn bộ link `Xem tất cả` / `Xem thêm` trên các kệ sách public về cùng vị trí **góc dưới bên phải** và cùng nhãn **`Xem tất cả »`** (theo mẫu kệ chủ đề ảnh 2).
+- **Phạm vi & thay đổi**:
+  - `code/frontend/src/app/features/home/home-page.html` & `home-page.scss`: bỏ `<a ...>Xem tất cả →</a>` ở `<header>` của kệ thường và dọn CSS `.shelf header a`; đổi `.topic-shelf-more` → `.shelf-more` dùng chung cho mọi kệ trong `@for` với nhãn `Xem tất cả »` ở góc dưới bên phải (mobile `≤ 720px` căn lề `0.2rem 12px 0`, `font-size: .82rem`). Giữ nguyên `Xem tất cả ›` ở thanh header trắng của khối Flash Sale (nền đỏ riêng).
+  - `code/frontend/src/app/features/catalogue/book-detail/book-detail.html`: đổi `Xem thêm &gt;&gt;` → `Xem tất cả »` ở 2 kệ `Sách cùng nhà xuất bản` và `Sách cùng thể loại` (đã nằm ở góc dưới bên phải `.see-more-wrap`).
+  - Test & tài liệu: `home-page.spec.ts`, `book-detail.spec.ts`, `docs/specs/TOPICS.md`, `docs/PROGRESS.md`, `docs/runbooks/ROLLOUT_CHECKS.md`.
+- **Kiểm tra** (chạy tại root `/Users/daoquanghung/Projects/me-may`, sau chỉnh sửa code/test cuối):
+  - `npm --prefix code/frontend test -- --watch=false` → **`104 passed (104)` file, `956 passed (956)` test** (đạt).
+  - `npm --prefix code/frontend run build` → **`EXIT 0`** (2 cảnh báo budget có sẵn: `book-detail.scss` 6.69 kB, `search-bar.scss` 6.17 kB vs 6.00 kB).
+  - `npm --prefix code/frontend run build:workers` → **`EXIT 0`** (cùng 2 cảnh báo budget trên).
+  - **Chưa chạy**: backend test (chỉ sửa frontend + docs), kiểm tra trực quan live trên trình duyệt (desktop & mobile) và SSR Workers thực tế.
+- **Git & bước tiếp theo**: owner duyệt tách thành 2 commit trên `dev` và push `origin/dev` (commit 1 riêng phần `SHELF-SEE-ALL-SYNC-01`).
+
+### 2026-12-09 — TOPICS-UI-02 — Tối ưu UI `/admin/chu-de`, kéo/thả dải Trang chủ & modal Thêm/xóa sách
+
+- **Ngày & mục tiêu** (09/12/2026 20:25+07:00, Asia/Ho_Chi_Minh): theo kết quả `/grill-me` với owner, tối ưu trang quản trị `/admin/chu-de` trực tiếp trên `dev`: bỏ card form bên phải thay bằng nút `+ Tạo chủ đề mới` + modal, bỏ ô `Thứ tự` thay bằng dải `"Khám phá sách theo chủ đề"` kéo/thả có `Lưu thứ tự` / `Hủy`, và nâng cấp `Gán / gỡ sách` thành modal cỡ lớn `Thêm / xóa sách` hiển thị danh sách sách kèm chọn nhanh ảnh bìa.
+- **Thay đổi**:
+  - Backend (không migration DB): `TopicDtos.java` (thêm `visibleOnHome` vào `TopicDto`, cho phép bỏ trống `sortOrder` trên `TopicCreate`/`TopicUpdate`, thêm `TopicReorderRequest`), `AdminTopicController.java` (`PUT /api/v1/admin/topics/reorder`), `TopicService.java` (giải ảnh bìa 4 tầng + `visibleOnHome` khớp `PublicCatalogueService`, tự gán `MAX(sort_order)+1` khi tạo mới không gửi `sortOrder`, giữ `sortOrder` khi sửa, `reorder(...)` cập nhật `sort_order` trong 1 transaction và ghi audit `REORDER`), `TopicApiIntegrationTest.java`.
+  - Frontend: `topic-api.ts` (bổ sung `parseBookCodes`, `reorder`, `visibleOnHome`), tạo mới `topic-books-dialog/` (`topic-books-dialog.ts/.html/.scss`, hiển thị bảng sách thuộc chủ đề 20 cuốn/trang, tìm `+ Thêm`, mở rộng `Dán nhiều mã`, `Đặt làm bìa`/`Bỏ chọn`, `Xóa` lẻ & xóa nhiều cuốn đã chọn), refactor `topic-list/` (`topic-list.ts/.html/.scss` + `topic-list.spec.ts` mở rộng).
+  - Tài liệu: `docs/specs/TOPICS.md` §5.1 & §6, `docs/runbooks/ROLLOUT_CHECKS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra** (chạy tại root `/Users/daoquanghung/Projects/me-may`, sau chỉnh sửa code/test cuối):
+  - Backend: `bash code/backend/run-local.sh -B -ntp test -Dtest="Topic*Test,Taxonomy*Test,PublicCatalogue*Test"` (`me_may_test`) → **Tests run: 15, Failures: 0, Errors: 0, Skipped: 0**, `BUILD SUCCESS`.
+  - Frontend: `npm --prefix code/frontend test -- --watch=false` → **`104 passed (104)` file, `957 passed (957)` test**; `npm --prefix code/frontend run build` → **`EXIT 0`**; `npm --prefix code/frontend run build:workers` → **`EXIT 0`** (không phát sinh cảnh báo style budget mới cho `topic-list.scss` 5.682 B hay `topic-books-dialog.scss` 4.290 B; chỉ còn 2 cảnh báo có sẵn ở `search-bar.scss` & `book-detail.scss`).
+  - **Chưa chạy**: toàn bộ backend suite `clean verify` (mới chạy 15 test vùng taxonomy/topic/catalogue), kiểm tra trình duyệt thật (kéo/thả chuột & modal trên Chrome) và Workers production.
+- **Git & bước tiếp theo**: theo yêu cầu owner, tách commit `SHELF-SEE-ALL-SYNC-01` (5 file frontend) rồi commit `TOPICS-UI-02` + tài liệu, sau đó `git push origin dev`; chưa merge `main`, chưa deploy (deploy backend gồm V48–V50 trước frontend/Worker theo `docs/runbooks/ROLLOUT_CHECKS.md`).
+
+### 2026-12-09 — ORDER-DAY-SALES-02-C01 — Bấm card để lọc, bỏ chữ "Khớp sách", sửa thanh cuộn tab
+
+- **Phạm vi (owner duyệt qua grill 09/12)**: (1) dải tab danh sách đơn có thanh cuộn dọc → bỏ, vẫn vuốt ngang trên màn hẹp; (2) cả 3 card là một nút bật/tắt: bấm → tab Tất cả, lọc Thêm sách đúng ngày card (hôm nay nếu chưa có số), giữ ô tìm, bỏ nút phụ/sort/loại ngày khác; bấm lại bỏ lọc; card nhấn khi đang lọc; (3) dòng sách xanh hiện mỗi khi lọc Thêm sách, chỉ các cuốn thêm trong khoảng (và khớp từ tìm nếu có); (4) bỏ chữ "Khớp sách:" cả khi tìm và lọc, giữ nhãn ẩn "Sách khớp:" cho trình đọc màn hình. Owner yêu cầu làm trên worktree vì đang làm việc khác trên `dev`.
+- **Nguyên nhân thanh cuộn**: mixin `strip` (`_page-sheet.scss`) có `overflow-x: auto` nên `overflow-y` thành `auto`; tab đang mở `margin-bottom: -1px` làm nội dung cao 50px trong khung 49px. Sửa: thêm `overflow-y: hidden` ở mixin (áp cả tab Chấm công).
+- **File**: `OrderQueryService.java` (`matchedItems` nhận thêm `soldFrom/soldTo`), `OrderListApiTest.java` (2 test), `order-day-sales.{ts,html,scss,spec.ts}` (card thành `button[aria-pressed]`, output `pick`, input `active`), `order-list.{ts,html,spec.ts}` (`toggleDaySales`, nhãn ẩn), `_page-sheet.scss`, `ORDER_ITEMS.md` §4.1, `ORDERS.md` (một dòng), `PROGRESS.md`.
+- **Kiểm tra**: test mới đỏ trước (backend 2 fail, frontend lỗi biên dịch thiếu `pick`) rồi xanh; `OrderListApiTest` đạt; 2 spec frontend 81/81 đạt. Trình duyệt local (backend 18091 + frontend 4221 từ worktree, DB `me_may_dev`): bấm card → `?soldFrom=2026-12-09&soldTo=2026-12-09`, 3 card `aria-pressed=true`, bấm lại → URL trống, hết dòng sách; 27/11: 6 đơn, dòng sách tổng 10 cuốn (card 9, chênh 1 cuốn của đơn hủy, đúng quyết định); `q=atlas` + 27/11 → chỉ "Atlas thiếu nhi ×1"; dải tab 1440 px và 375 px `overflow-y: hidden`, trang 375 không tràn.
+- **Toàn bộ** (worktree): backend `./mvnw -B -ntp test` → 702 test, 3 skip, 3 fail ở `HeroBannerMediaTest` do worktree thiếu `code/image-worker/node_modules` (`sharp`); nối symlink sang checkout chính rồi chạy lại riêng lớp đó → 5/5 đạt. Frontend `ng test` → 104 file / 959 test đạt; `ng build` đạt.
+- **Git**: commit trên `claude/day-sales-filter` (từ `origin/dev` `a1dbd29`), chưa vào `dev`, chưa push. Worktree có symlink `.env`, `code/frontend/node_modules`, `code/image-worker/node_modules` (bị ignore).
+- **Tiếp theo**: owner duyệt → đưa vào `dev` (fast-forward) và push; checkout chính đang có thay đổi chưa commit ở `DEV_LOG.md`/`PROGRESS.md`, có thể phải gộp tay khi kéo về.
+- **Đưa vào `dev`** (owner yêu cầu): `dev` đã có thêm `8969aba`, `fa6b5e9`; rebase nhánh lên `dev`, conflict `DEV_LOG.md` giữ cả hai mục (mục của `dev` trước), `PROGRESS.md` tự gộp. Sau rebase: frontend 960/960 test + build đạt, backend `Order*Test` 222/222 đạt. Fast-forward `dev` → `0a48883`, `git push origin dev` (`fa6b5e9..0a48883`). Chưa merge `main`, chưa deploy; deploy không cần migration.

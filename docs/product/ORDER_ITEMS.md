@@ -124,6 +124,15 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   cuối), bấm được ở mọi tab; tab Tất cả đang lọc Thêm sách mặc định `sold_desc`. Cột ngày thành
   `Ngày tạo / Thêm sách / Bàn giao`; dưới ngày tạo hiện `Thêm sách dd/MM/yyyy` khi khác ngày tạo,
   đậm khi lọc/sắp theo Thêm sách.
+- **Bấm card** (owner duyệt 09/12, đợt 2): cả 3 card là một nút bật/tắt (`aria-pressed`). Bấm
+  khi chưa lọc Thêm sách → tab Tất cả, lọc Thêm sách đúng khoảng ngày card đang hiện (hôm nay
+  nếu chưa có số), bỏ nút phụ/sort/loại ngày khác, giữ ô tìm; đơn hủy/hoàn vẫn hiện ở danh sách,
+  số lệch thấy ở tab Hủy/Hoàn. Đang lọc Thêm sách thì card nhấn (viền xanh, nền `#eff6ff`), bấm
+  lần nữa bỏ lọc ngày.
+- **Dòng sách xanh** dưới tên khách: `GET /orders` trả `matchedItems` là các dòng thỏa **mọi**
+  điều kiện đang có: khớp từ tìm (nếu có) và Ngày bán trong `soldFrom/To` (nếu có). Hiện
+  `Tên ×SL` (tối đa 2 + `(+N cuốn khác)`), **không còn chữ "Khớp sách:"** cả khi tìm lẫn khi lọc;
+  trình đọc màn hình đọc nhãn ẩn "Sách khớp:".
 
 ## 5. Thể loại sách ngoài (owner duyệt 01/12/2026)
 

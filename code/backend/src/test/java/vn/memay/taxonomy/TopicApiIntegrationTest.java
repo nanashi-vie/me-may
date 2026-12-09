@@ -261,4 +261,90 @@ class TopicApiIntegrationTest extends CatalogueTestSupport {
         assertThat(suggest.path("topics").size()).isEqualTo(1);
         assertThat(suggest.path("topics").get(0).path("slug").asString()).isEqualTo("the-thao");
     }
+
+    @Test
+    void adminAutoSortOrderFourTierCoversAndReorderEndpoint() throws Exception {
+        var bExplicit = publishedBook("Bìa riêng", "PICTURE_BOOK", true);
+        var bAuto = publishedBook("Bìa tự động", "PICTURE_BOOK", true);
+
+        // Omitting sortOrder auto-appends 0, 1, 2...
+        var t1Res = ownerApi.send("POST", "/api/v1/admin/topics", json(Map.of(
+                "name", "Khủng long", "slug", "", "active", true, "featuredOnHome", true)), true);
+        assertThat(t1Res.statusCode()).as(t1Res.body()).isEqualTo(201);
+        var t1 = tree(t1Res);
+
+        var t2Res = ownerApi.send("POST", "/api/v1/admin/topics", json(Map.of(
+                "name", "Công chúa", "slug", "", "coverBookCode", bExplicit.bookCode(),
+                "active", true, "featuredOnHome", true)), true);
+        assertThat(t2Res.statusCode()).as(t2Res.body()).isEqualTo(201);
+        var t2 = tree(t2Res);
+
+        var tHidden = tree(ownerApi.send("POST", "/api/v1/admin/topics", json(Map.of(
+                "name", "Ẩn tạm", "slug", "", "active", false, "featuredOnHome", false)), true));
+
+        assertThat(t1.path("sortOrder").asInt()).isEqualTo(0);
+        assertThat(t2.path("sortOrder").asInt()).isEqualTo(1);
+        assertThat(tHidden.path("sortOrder").asInt()).isEqualTo(2);
+
+        // Assign books: t1 gets bAuto (no coverBookCode), t2 gets bExplicit
+        ownerApi.send("POST", "/api/v1/admin/topics/" + t1.path("id").asString() + "/books/batch",
+                json(Map.of("action", "ADD", "codes", List.of(bAuto.bookCode()))), true);
+        ownerApi.send("POST", "/api/v1/admin/topics/" + t2.path("id").asString() + "/books/batch",
+                json(Map.of("action", "ADD", "codes", List.of(bExplicit.bookCode()))), true);
+
+        // Admin list resolves 4-tier coverUrl and visibleOnHome
+        var adminListBefore = tree(ownerApi.send("GET", "/api/v1/admin/topics", null, false));
+        assertThat(adminListBefore.size()).isEqualTo(3);
+        assertThat(adminListBefore.get(0).path("visibleOnHome").asBoolean()).isTrue();
+        assertThat(adminListBefore.get(0).path("coverUrl").asString())
+                .contains("/api/v1/admin/books/" + bAuto.id() + "/media/FRONT/content");
+        assertThat(adminListBefore.get(1).path("visibleOnHome").asBoolean()).isTrue();
+        assertThat(adminListBefore.get(1).path("coverUrl").asString())
+                .contains("/api/v1/admin/books/" + bExplicit.id() + "/media/FRONT/content");
+        assertThat(adminListBefore.get(2).path("visibleOnHome").asBoolean()).isFalse();
+        assertThat(adminListBefore.get(2).path("coverUrl").isNull()).isTrue();
+
+        // Update without sortOrder preserves existing sortOrder (1)
+        var t2Updated = tree(ownerApi.send("PUT", "/api/v1/admin/topics/" + t2.path("id").asString(), json(Map.of(
+                "version", t2.path("version").asLong(),
+                "name", "Công chúa nhỏ",
+                "slug", t2.path("slug").asString(),
+                "coverBookCode", bExplicit.bookCode(),
+                "active", true,
+                "featuredOnHome", true)), true));
+        assertThat(t2Updated.path("sortOrder").asInt()).isEqualTo(1);
+
+        // STAFF cannot reorder -> 403
+        assertThat(staffApi.send("PUT", "/api/v1/admin/topics/reorder",
+                json(Map.of("orderedIds", List.of(Long.parseLong(t2.path("id").asString()), Long.parseLong(t1.path("id").asString())))),
+                true).statusCode()).isEqualTo(403);
+
+        // Duplicate or unknown ID -> 400
+        assertThat(ownerApi.send("PUT", "/api/v1/admin/topics/reorder",
+                json(Map.of("orderedIds", List.of(Long.parseLong(t1.path("id").asString()), Long.parseLong(t1.path("id").asString())))),
+                true).statusCode()).isEqualTo(400);
+        assertThat(ownerApi.send("PUT", "/api/v1/admin/topics/reorder",
+                json(Map.of("orderedIds", List.of(999999L))), true).statusCode()).isEqualTo(400);
+
+        // OWNER reorders active topics [t2, t1] -> tHidden stays last; public strip & shelves match
+        var reorderRes = ownerApi.send("PUT", "/api/v1/admin/topics/reorder",
+                json(Map.of("orderedIds", List.of(Long.parseLong(t2.path("id").asString()), Long.parseLong(t1.path("id").asString())))),
+                true);
+        assertThat(reorderRes.statusCode()).as(reorderRes.body()).isEqualTo(200);
+        var reordered = tree(reorderRes);
+        assertThat(reordered.get(0).path("id").asString()).isEqualTo(t2.path("id").asString());
+        assertThat(reordered.get(0).path("sortOrder").asInt()).isEqualTo(0);
+        assertThat(reordered.get(1).path("id").asString()).isEqualTo(t1.path("id").asString());
+        assertThat(reordered.get(1).path("sortOrder").asInt()).isEqualTo(1);
+        assertThat(reordered.get(2).path("id").asString()).isEqualTo(tHidden.path("id").asString());
+        assertThat(reordered.get(2).path("sortOrder").asInt()).isEqualTo(2);
+
+        var homeAfter = tree(anon.send("GET", "/api/v1/home", null, false));
+        assertThat(homeAfter.path("topicStrip").get(0).path("slug").asString()).isEqualTo("cong-chua");
+        assertThat(homeAfter.path("topicStrip").get(1).path("slug").asString()).isEqualTo("khung-long");
+
+        List<String> shelfHrefsAfter = new ArrayList<>();
+        homeAfter.path("shelves").forEach(s -> shelfHrefsAfter.add(s.path("href").asString()));
+        assertThat(shelfHrefsAfter.indexOf("/chu-de/cong-chua")).isLessThan(shelfHrefsAfter.indexOf("/chu-de/khung-long"));
+    }
 }

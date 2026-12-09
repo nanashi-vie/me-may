@@ -10,12 +10,31 @@
   gap: 12px;
   overflow-x: auto;
 }
+/* Each card is a toggle: click filters the list by the card's days, click again clears it. */
 .day-card {
   @include sheet.card;
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding: 16px 18px 14px;
   min-height: 104px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    border-color: color-mix(in srgb, var(--admin-primary, #2563eb) 40%, transparent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--admin-primary, #2563eb);
+    outline-offset: 2px;
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--admin-primary, #2563eb);
+    background: #eff6ff;
+  }
 }
 /* Blue bar across the top (owner 09/12); clipped by the card's rounded corners. */
 .day-card::before {
@@ -25,7 +44,7 @@
   height: 3px;
   background: var(--admin-primary, #2563eb);
 }
-.day-card h2 {
+.card-title {
   margin: 0 0 6px;
   color: var(--muted);
   font-size: 0.85rem;
@@ -33,6 +52,7 @@
 }
 .figure {
   margin: 0;
+  line-height: 1.25;
   color: #067647;
   font-size: 1.6rem;
   font-weight: 700;

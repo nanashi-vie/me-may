@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, combineLatest, distinctUntilChanged, startWith, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { matchingPreset } from '../../../../shared/date-presets/date-presets';
+import { matchingPreset, shopDay } from '../../../../shared/date-presets/date-presets';
 import { OrderApi } from '../order-api';
 import { SalesSummary } from '../order-models';
 import { vnd } from '../order-values';
 
-type DayRange = { from: string; to: string };
+export type DayRange = { from: string; to: string };
 
 const day = (iso: string) => iso.split('-').reverse().join('/');
 const grams = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -40,6 +40,10 @@ export function weightText(g: number): string {
 export class OrderDaySales {
   /** Book-added filter of the list; null means today. */
   readonly range = input<DayRange | null>(null);
+  /** The list is filtered by book-added day, so the cards show as pressed. */
+  readonly active = input(false);
+  /** A card was clicked: the days of the numbers shown (today before anything loads). */
+  readonly pick = output<DayRange>();
   private readonly api = inject(OrderApi);
   private readonly auth = inject(AuthService);
   private readonly retries = new Subject<void>();
@@ -77,6 +81,12 @@ export class OrderDaySales {
         takeUntilDestroyed(),
       )
       .subscribe();
+  }
+
+  choose() {
+    const s = this.summary();
+    const r = s ? { from: s.soldFrom ?? '', to: s.soldTo ?? '' } : this.range();
+    this.pick.emit(r && (r.from || r.to) ? r : { from: shopDay(), to: shopDay() });
   }
 
   retry() {

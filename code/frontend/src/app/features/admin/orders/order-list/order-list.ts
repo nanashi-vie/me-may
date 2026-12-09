@@ -320,6 +320,23 @@ export class OrderList {
       ...(s ? { [s.key]: s.value } : {}),
     });
   }
+  /** Day sales card: show every order with books added on the cards' days, or drop that filter. */
+  toggleDaySales(r: { from: string; to: string }) {
+    if (this.soldRange()) {
+      this.dateField.set('CREATED');
+      this.navigate({ ...dateRange('SOLD', '', ''), page: 0 });
+      return;
+    }
+    this.dateField.set('SOLD');
+    this.navigate({
+      ...dateRange('SOLD', r.from, r.to),
+      group: 'ALL',
+      status: 'ALL',
+      keepWarning: 'ALL',
+      sort: '',
+      page: 0,
+    });
+  }
   clearFilters() {
     this.focusFilters();
     this.dateField.set('CREATED');
