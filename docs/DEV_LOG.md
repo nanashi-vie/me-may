@@ -6278,3 +6278,33 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: bỏ link ở `order-detail.html`; `order-groups.ts` không đọc `customerId` từ URL; bỏ dòng "Đang xem đơn của … ✕", `clearCustomer` và style `.customer-filter`; lựa chọn Khách khi Xuất Excel chỉ dựa ô tìm cho ra một khách. Giữ thông báo "Khách có N đơn đang keep" + link từng đơn ở màn tạo đơn, và tham số API `customerId` (màn tạo đơn, lịch sử đơn của khách, xuất Excel vẫn dùng).
 - **Kiểm tra**: test mới `ignores a customerId in the address`, `ignores an old customerId link…` đỏ trước, xanh sau; `npm test` → 103 file, 929 test đạt; `npm run build` đạt (cảnh báo budget có sẵn).
 - **Chưa chạy**: xem giao diện trên trình duyệt. **Git**: commit trên `dev` local, chưa push.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C01 — Brainstorm, spec và plan Sách bán trong ngày + V50
+
+- **Mục tiêu**: owner muốn biết trong một ngày bán bao nhiêu cuốn, bao nhiêu tiền, bao nhiêu khối lượng ngay trên `/admin/orders`, lọc/sắp đơn theo ngày thêm sách; bỏ hẳn Giảm giá đơn cũ và kiểm `UNSUCCESSFUL`.
+- **Quyết định owner**: gồm Nháp; không cộng Đã hủy/Đã hoàn đơn; card theo ngày đang lọc Thêm sách, mặc định hôm nay; card không theo ô tìm/tab; cách A (API `sales-summary` riêng + `soldFrom/soldTo`, `sold_desc/asc`); tiêu đề "Tổng tiền sách bán hôm nay" không chú thích; V50 xóa `discount_amount` (owner xác nhận chưa từng có đơn giảm giá; migration vẫn dừng nếu có).
+- **Phát hiện**: admin không còn ô Giảm giá, chỉ còn cột/API/công thức Tổng quan; `UNSUCCESSFUL` đã bị V39 chuyển về COMPLETED và gỡ khỏi `orders_status_check`, code chính không dùng — V50 không cần thêm gì.
+- **File**: `docs/specs/ORDER_DAY_SALES.md`, `docs/specs/ORDER_DAY_SALES_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chưa chạy (chỉ tài liệu).
+- **Tiếp theo**: owner duyệt plan và chọn cách thực thi; làm trên `claude/order-day-sales` từ `dev`. **Git**: commit tài liệu trên `dev` local, chưa push.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C02 — Triển khai Sách bán trong ngày + V50 (Native)
+
+- **Phạm vi**: theo spec đã duyệt, làm trên branch `claude/order-day-sales` (từ `dev` `1ade9e2`). Commit: `89274c8` V50 bỏ Giảm giá; `45ad7dc` lọc/sắp `soldFrom/soldTo`, `sold_*`, `lastSoldOn`; `38b3110` `GET /orders/sales-summary`; `33ec252` loại ngày Thêm sách ở frontend; `4b6e3a6` dải 3 card (`order-day-sales`); `2be6cac` + commit này: tài liệu; `7484e09` sửa sau review.
+- **Quyết định tự chọn (ruling)**: một thông điệp "Chỉ lọc theo một loại ngày" cho mọi cặp trộn; thứ tự Tạo đơn · Thêm sách · Bàn giao; URL trộn loại ngày ưu tiên Bàn giao > Thêm sách > Tạo đơn; tiêu đề card "Sách bán hôm nay" (không dấu ·), khoảng khác năm ghi đủ hai năm; tiêu đề card lấy theo ngày server trả về (sửa review). ORDERS.md đã 399 dòng nên contract mới nằm ở ORDER_ITEMS §4.1, ORDERS chỉ thêm một dòng trỏ.
+- **Kiểm tra** (root repo): `bash code/backend/run-local.sh -B -ntp clean verify` → 700 test, 0 lỗi, 3 skip, BUILD SUCCESS; `npm --prefix code/frontend test` → 104 file / 956 test đạt; `npm --prefix code/frontend run build` đạt (cảnh báo budget có sẵn `book-detail.scss`, `search-bar.scss`). Review độc lập toàn nhánh: 0 Critical, 1 Important (tiêu đề lệch số khi tải chậm/lỗi) đã sửa đỏ→xanh, Minor ngày qua đêm và chữ DASHBOARD.md đã sửa.
+- **Để lại (minor)**: card không tự tải lại sau khi xóa/khôi phục đơn từ menu dòng; khi lỗi mà chưa có số cũ, lời báo nằm dưới dải card thay vì trong từng card.
+- **Chưa chạy**: trình duyệt thật và đối chiếu card với Xuất Excel. Không tạo được DB bản sao (`createdb` bị từ chối quyền), nên cần owner đồng ý áp V50 lên `me_may_dev` local trước khi chạy backend local.
+- **Tiếp theo**: owner đồng ý áp V50 local → kiểm trình duyệt desktop/375 px + đối chiếu Excel → merge `claude/order-day-sales` vào `dev` → owner push/merge `main`, deploy backend trước frontend theo rollout V50. **Git**: commit trên `claude/order-day-sales`, chưa merge `dev`, chưa push.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C03 — Kiểm local sau khi owner cho áp V50 lên `me_may_dev`
+
+- **Phạm vi**: owner đồng ý áp V50 lên DB local. Trước khi chạy: `me_may_dev` có 11 đơn, 0 đơn `discount_amount<>0`, Flyway 49. Chạy `reconcile-backend-18090` → log "Successfully applied 1 migration … now at version v50"; frontend `reconcile-frontend-4220`. Owner tự đăng nhập trong khung trình duyệt (auto mode chặn agent đọc `.local/owner-local.env`).
+- **Kết quả**: card hôm nay 0/0đ/0 g (không có sách thêm hôm nay); 27/11: 9 cuốn, 5 đơn, 583.000đ, 2,4 kg; 02/12: 3 cuốn, 2 đơn, 180.000đ, 700 g — khớp tổng cộng tay từ `GET /orders/{id}` từng dòng có `soldOn` đúng ngày, bỏ đơn hủy. Danh sách lọc 27/11 có 6 đơn (gồm 1 đơn hủy, đúng contract). Menu `Hôm nay ▾` = Tạo đơn/Thêm sách/Bàn giao, Bộ lọc chọn sẵn Ngày thêm sách, tiêu đề cột `Ngày tạo / Thêm sách / Bàn giao`, 1 lần gọi `sales-summary`. 1440 px đẹp; 375 px trang không tràn (scrollWidth 375), dải card cuộn ngang. Không lỗi console ở trang hiện tại.
+- **Chưa chạy**: đối chiếu bằng file Xuất Excel (fetch `/sales-export` từ script trong trang báo `Failed to fetch`; không tải file qua UI).
+- **Git**: merge `claude/order-day-sales` vào `dev` local (fast-forward), chưa push. DB `me_may_dev` giờ ở V50: nhánh cũ chưa có V50 sẽ lỗi khi đọc `discount_amount`.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C04 — Màu card và push `dev`
+
+- Owner chọn: số chính xanh lá `#067647`, vạch xanh dương 3px trên đầu card (`--admin-primary`); dòng thiếu gram giữ cam. Kiểm local: màu computed đúng, build đạt, 20 test card đạt. Commit `38e33b0`.
+- Owner yêu cầu push: `git push origin dev` → `64a0a0b..38e33b0` (11 commit ORDER-DAY-SALES-01). Chưa merge `main`, chưa deploy; deploy backend (V50) trước frontend, backup DB và kiểm `discount_amount<>0` = 0 trước.

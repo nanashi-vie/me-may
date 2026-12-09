@@ -1,0 +1,61 @@
+@use '../../page-sheet' as sheet;
+
+/* Three equal cards; on a narrow screen they scroll sideways like the tab row. */
+.day-sales {
+  margin: 0 0 14px;
+}
+.day-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+}
+.day-card {
+  @include sheet.card;
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px 14px;
+  min-height: 104px;
+}
+/* Blue bar across the top (owner 09/12); clipped by the card's rounded corners. */
+.day-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--admin-primary, #2563eb);
+}
+.day-card h2 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.figure {
+  margin: 0;
+  color: #067647;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.missing-weight {
+  color: #b45309;
+}
+.day-error {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.day-error button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-primary, #2563eb);
+  text-decoration: underline;
+  cursor: pointer;
+}

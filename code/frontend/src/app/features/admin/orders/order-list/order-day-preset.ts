@@ -19,6 +19,7 @@ interface DateOption {
 
 const DATE_OPTIONS: readonly DateOption[] = [
   { field: 'CREATED', label: 'Tạo đơn' },
+  { field: 'SOLD', label: 'Thêm sách' },
   { field: 'COMPLETED', label: 'Bàn giao' },
 ];
 
@@ -38,6 +39,10 @@ export class OrderDayPreset {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private openedByHover = false;
+
+  fieldLabel(field: OrderDateField): string {
+    return DATE_OPTIONS.find((o) => o.field === field)?.label ?? '';
+  }
 
   onEnter() {
     this.open.set(true);

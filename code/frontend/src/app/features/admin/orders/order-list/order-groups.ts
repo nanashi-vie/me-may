@@ -1,6 +1,38 @@
 import { ParamMap, Params } from '@angular/router';
-import { OrderFilter, OrderGroup, OrderSort, OrderStats, STATUS_LABELS } from '../order-models';
-const ORDER_SORTS: readonly OrderSort[] = ['created_desc', 'created_asc', 'completed_desc', 'completed_asc'];
+import { OrderDateField, OrderFilter, OrderGroup, OrderSort, OrderStats, STATUS_LABELS } from '../order-models';
+const ORDER_SORTS: readonly OrderSort[] = [
+  'created_desc',
+  'created_asc',
+  'sold_desc',
+  'sold_asc',
+  'completed_desc',
+  'completed_asc',
+];
+const DATE_KEYS: Record<OrderDateField, readonly [keyof OrderFilter, keyof OrderFilter]> = {
+  CREATED: ['createdFrom', 'createdTo'],
+  SOLD: ['soldFrom', 'soldTo'],
+  COMPLETED: ['completedFrom', 'completedTo'],
+};
+/** One kind of date at a time: the chosen kind gets the range, the other two are cleared. */
+export function dateRange(field: OrderDateField, from: string, to: string): Record<string, string> {
+  const query: Record<string, string> = {};
+  for (const [kind, [a, b]] of Object.entries(DATE_KEYS)) {
+    query[a] = kind === field ? from : '';
+    query[b] = kind === field ? to : '';
+  }
+  return query;
+}
+/** The kind of date the filter holds, handover first as the API refuses mixing them. */
+export function dateKindOf(f: OrderFilter): OrderDateField | null {
+  if (f.completedFrom || f.completedTo) return 'COMPLETED';
+  if (f.soldFrom || f.soldTo) return 'SOLD';
+  if (f.createdFrom || f.createdTo) return 'CREATED';
+  return null;
+}
+export function rangeOf(f: OrderFilter, field: OrderDateField): { from: string; to: string } {
+  const [a, b] = DATE_KEYS[field];
+  return { from: f[a] as string, to: f[b] as string };
+}
 export interface OrderSub {
   key: 'status' | 'keepWarning';
   value: string;
@@ -105,7 +137,10 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     tab.subs.find((s) => s.key === key && s.value === p.get(key))?.value ?? 'ALL';
   const completedFrom = p.get('completedFrom') || '',
     completedTo = p.get('completedTo') || '',
-    byHandover = !!(completedFrom || completedTo);
+    byHandover = !!(completedFrom || completedTo),
+    soldFrom = byHandover ? '' : p.get('soldFrom') || '',
+    soldTo = byHandover ? '' : p.get('soldTo') || '',
+    bySold = !!(soldFrom || soldTo);
   const rawSort = p.get('sort') || '';
   const handoverTab = ['ALL', 'COMPLETED', 'CLOSED'].includes(tab.group);
   const sort =
@@ -117,10 +152,12 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     q: (p.get('q') || '').trim().replace(/\s+/g, ' '),
     status: sub('status') as OrderFilter['status'],
     keepWarning: sub('keepWarning') as OrderFilter['keepWarning'],
-    createdFrom: byHandover ? '' : p.get('createdFrom') || '',
-    createdTo: byHandover ? '' : p.get('createdTo') || '',
+    createdFrom: byHandover || bySold ? '' : p.get('createdFrom') || '',
+    createdTo: byHandover || bySold ? '' : p.get('createdTo') || '',
     completedFrom,
     completedTo,
+    soldFrom,
+    soldTo,
     sort,
     page: number('page', 0, 2147483647),
     size: number('size', 20, 100) || 20,

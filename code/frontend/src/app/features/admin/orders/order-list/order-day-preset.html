@@ -15,7 +15,7 @@
     (click)="toggle()"
   >
     @if (activeField(); as field) {
-      <span>{{ preset().label }} · {{ field === 'COMPLETED' ? 'Bàn giao' : 'Tạo đơn' }}</span>
+      <span>{{ preset().label }} · {{ fieldLabel(field) }}</span>
     } @else {
       <span>{{ preset().label }}</span>
       <span class="caret" aria-hidden="true">▾</span>

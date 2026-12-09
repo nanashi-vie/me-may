@@ -18,21 +18,22 @@ public class OrderQueryService {
  private static final String END_DATE="((o.keep_until at time zone 'Asia/Ho_Chi_Minh')::date-1)";
  /** A cancelled order with return rows was closed after delivery, not cancelled before it. */
  private static final String RETURNED="(o.status='CANCELLED' and exists(select 1 from order_returns x where x.order_id=o.id))";
- private static final String AGGREGATES=" from orders o left join lateral (select coalesce(sum(quantity),0) qty,coalesce(sum(unit_price_vnd::numeric*quantity),0) subtotal,case when count(*) filter(where unit_weight_grams is null)>0 then null else coalesce(sum(unit_weight_grams::numeric*quantity),0) end weight from order_items where order_id=o.id) i on true left join lateral(select coalesce(sum(case when transaction_type='REFUND' then -amount else amount end),0) paid from order_payments where order_id=o.id and voided_at is null) p on true";
+ private static final String AGGREGATES=" from orders o left join lateral (select coalesce(sum(quantity),0) qty,coalesce(sum(unit_price_vnd::numeric*quantity),0) subtotal,case when count(*) filter(where unit_weight_grams is null)>0 then null else coalesce(sum(unit_weight_grams::numeric*quantity),0) end weight,max(sold_on) last_sold from order_items where order_id=o.id) i on true left join lateral(select coalesce(sum(case when transaction_type='REFUND' then -amount else amount end),0) paid from order_payments where order_id=o.id and voided_at is null) p on true";
  private static final String CHANNEL=OrderRepository.CHANNEL;
  private static final String ITEM_TEXT=
   "regexp_replace(replace(normalize(lower(concat_ws(' ',oi.title_snapshot,oi.book_code_snapshot,oi.lot_label,b.title,b.book_code)),NFD),'đ','d'),U&'[\\0300-\\036F]','','g')";
  public Page<OrderSummary> list(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();var w=where(f,now);var args=new ArrayList<>(w.args());
   long count=db.jdbc.queryForObject("select count(*) from orders o"+w.sql(),Long.class,args.toArray());args.add(f.size());args.add((long)f.page()*f.size());
   var g=group(f);boolean byHandover=(f.completedFrom()!=null&&!f.completedFrom().isBlank())||(f.completedTo()!=null&&!f.completedTo().isBlank());
+  boolean bySold=(f.soldFrom()!=null&&!f.soldFrom().isBlank())||(f.soldTo()!=null&&!f.soldTo().isBlank());
   String explicit=sortOrder(f.sort());
-  String order=explicit!=null?explicit:(g==Group.ALL&&byHandover?Group.COMPLETED.order:g.order);
-  var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+order+" limit ? offset ?",(r,n)->{
+  String order=explicit!=null?explicit:g==Group.ALL&&byHandover?Group.COMPLETED.order:g==Group.ALL&&bySold?sortOrder("sold_desc"):g.order;
+  var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,i.last_sold,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+order+" limit ? offset ?",(r,n)->{
    long subtotal=checked(r.getBigDecimal("item_subtotal").toBigIntegerExact(),"subtotal"),paid=checked(r.getBigDecimal("paid_amount").toBigIntegerExact(),"paidAmount");var weight=r.getBigDecimal("book_weight");
    Long shippingFee=r.getObject("shipping_fee",Long.class);
-   var total=aggregate(subtotal,r.getLong("discount_amount"),shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
+   var total=aggregate(subtotal,shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
    Status status=Status.valueOf(r.getString("status"));Instant until=instant(r,"keep_until");
-   return new OrderSummary(r.getString("id"),r.getString("order_code"),r.getString("customer_id"),r.getString("customer_name_snapshot"),r.getString("customer_phone_snapshot"),status,r.getString("fulfillment_type"),r.getTimestamp("created_at").toInstant(),until,r.getLong("item_qty"),total,r.getLong("version"),warning(status,until,now),r.getBoolean("trashable"),r.getBoolean("returned"),instant(r,"completed_at"),instant(r,"cancelled_at"),r.getString("channel_type")==null?null:new CustomerChannel(r.getString("channel_type"),r.getString("channel_value")),shippingFee,r.getString("shipping_provider"));
+   return new OrderSummary(r.getString("id"),r.getString("order_code"),r.getString("customer_id"),r.getString("customer_name_snapshot"),r.getString("customer_phone_snapshot"),status,r.getString("fulfillment_type"),r.getTimestamp("created_at").toInstant(),until,r.getLong("item_qty"),total,r.getLong("version"),warning(status,until,now),r.getBoolean("trashable"),r.getBoolean("returned"),instant(r,"completed_at"),instant(r,"cancelled_at"),r.getString("channel_type")==null?null:new CustomerChannel(r.getString("channel_type"),r.getString("channel_value")),shippingFee,r.getString("shipping_provider"),List.of(),r.getObject("last_sold",LocalDate.class));
   },args.toArray());
   String q=text(f.q(),"q",200,false);
   var tokens=q==null?List.<String>of():itemTokens(q);
@@ -41,15 +42,30 @@ public class OrderQueryService {
    if(!matched.isEmpty()){
     rows=rows.stream().map(row->{
      var list=matched.get(row.id());
-     return list==null?row:new OrderSummary(row.id(),row.orderCode(),row.customerId(),row.customerNameSnapshot(),row.customerPhoneSnapshot(),row.status(),row.fulfillmentType(),row.createdAt(),row.keepUntil(),row.totalQuantity(),row.totals(),row.version(),row.keepWarning(),row.trashable(),row.returned(),row.completedAt(),row.cancelledAt(),row.customerChannel(),row.shippingFee(),row.shippingProvider(),list);
+     return list==null?row:new OrderSummary(row.id(),row.orderCode(),row.customerId(),row.customerNameSnapshot(),row.customerPhoneSnapshot(),row.status(),row.fulfillmentType(),row.createdAt(),row.keepUntil(),row.totalQuantity(),row.totals(),row.version(),row.keepWarning(),row.trashable(),row.returned(),row.completedAt(),row.cancelledAt(),row.customerChannel(),row.shippingFee(),row.shippingProvider(),list,row.lastSoldOn());
     }).toList();
    }
   }
   return new Page<>(rows,f.page(),f.size(),count,(count+f.size()-1)/f.size());
  }
+ /** Day sales cards: no dates means today in Vietnam; only lines whose sale date is in range count. */
+ public SalesSummary salesSummary(String soldFrom,String soldTo,AdminUser actor){access.requireOwner(actor,false);
+  LocalDate from=date(soldFrom,"soldFrom"),to=date(soldTo,"soldTo");
+  if(from==null&&to==null)from=to=db.clock.instant().atZone(ZONE).toLocalDate();
+  if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("soldFrom","Ngày bắt đầu phải trước ngày kết thúc");
+  var sql=new StringBuilder("select coalesce(sum(i.quantity),0) books,count(distinct o.id) orders,coalesce(sum(i.unit_price_vnd::numeric*i.quantity),0) amount,"
+   +"coalesce(sum(i.unit_weight_grams::numeric*i.quantity) filter(where i.unit_weight_grams is not null),0) grams,coalesce(sum(i.quantity) filter(where i.unit_weight_grams is null),0) missing "
+   +"from order_items i join orders o on o.id=i.order_id where o.deleted_at is null and o.status in ('DRAFT','KEEPING','READY_TO_SHIP','COMPLETED')");
+  var args=new ArrayList<Object>();
+  if(from!=null){sql.append(" and i.sold_on>=?");args.add(java.sql.Date.valueOf(from));}
+  if(to!=null){sql.append(" and i.sold_on<=?");args.add(java.sql.Date.valueOf(to));}
+  LocalDate f=from,t=to;
+  return db.jdbc.queryForObject(sql.toString(),(r,n)->new SalesSummary(f,t,r.getLong("books"),r.getLong("orders"),
+   checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing")),args.toArray());
+ }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */
  public OrderStats stats(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();where(f,now);sortOrder(f.sort());
-  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),"ALL",0,1,"ALL"),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
+  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),"ALL",0,1,"ALL",null),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
   String sql="with t as(select cast(? as timestamptz) moment,cast(? as date) today) select count(*) filter(where status='KEEPING'),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+" between t.today+1 and t.today+3),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+"=t.today),count(*) filter(where status='KEEPING' and keep_until<=t.moment),count(*) filter(where status='READY_TO_SHIP'),count(*) filter(where status='COMPLETED'),count(*) filter(where status='DRAFT'),count(*) filter(where status='CANCELLED' and not "+RETURNED+"),count(*) filter(where "+RETURNED+") from orders o cross join t"+w.sql();
   return db.jdbc.queryForObject(sql,(r,n)->new OrderStats(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9)),args.toArray());
  }
@@ -87,7 +103,11 @@ public class OrderQueryService {
   }
   LocalDate from=date(f.createdFrom(),"createdFrom"),to=date(f.createdTo(),"createdTo");if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("createdFrom","Ngày bắt đầu phải trước ngày kết thúc");
   LocalDate cFrom=date(f.completedFrom(),"completedFrom"),cTo=date(f.completedTo(),"completedTo");if(cFrom!=null&&cTo!=null&&cFrom.isAfter(cTo))throw AdminApiException.field("completedFrom","Ngày bắt đầu phải trước ngày kết thúc");
-  if((from!=null||to!=null)&&(cFrom!=null||cTo!=null))throw AdminApiException.field("completedFrom","Chỉ lọc theo ngày tạo hoặc ngày bàn giao");
+  LocalDate sFrom=date(f.soldFrom(),"soldFrom"),sTo=date(f.soldTo(),"soldTo");if(sFrom!=null&&sTo!=null&&sFrom.isAfter(sTo))throw AdminApiException.field("soldFrom","Ngày bắt đầu phải trước ngày kết thúc");
+  int kinds=(from!=null||to!=null?1:0)+(cFrom!=null||cTo!=null?1:0)+(sFrom!=null||sTo!=null?1:0);
+  if(kinds>1)throw AdminApiException.field(sFrom!=null||sTo!=null?"soldFrom":"completedFrom","Chỉ lọc theo một loại ngày");
+  if(sFrom!=null){sql.append(" and exists(select 1 from order_items si where si.order_id=o.id and si.sold_on>=?").append(sTo!=null?" and si.sold_on<=?)":")");args.add(java.sql.Date.valueOf(sFrom));if(sTo!=null)args.add(java.sql.Date.valueOf(sTo));}
+  else if(sTo!=null){sql.append(" and exists(select 1 from order_items si where si.order_id=o.id and si.sold_on<=?)");args.add(java.sql.Date.valueOf(sTo));}
   if(from!=null){sql.append(" and o.created_at>=?");args.add(Timestamp.from(from.atStartOfDay(ZONE).toInstant()));}if(to!=null){sql.append(" and o.created_at<?");args.add(Timestamp.from(to.plusDays(1).atStartOfDay(ZONE).toInstant()));}
   if(cFrom!=null){sql.append(" and o.completed_at>=?");args.add(Timestamp.from(cFrom.atStartOfDay(ZONE).toInstant()));}if(cTo!=null){sql.append(" and o.completed_at<?");args.add(Timestamp.from(cTo.plusDays(1).atStartOfDay(ZONE).toInstant()));}
   String warning=f.keepWarning()==null||f.keepWarning().isBlank()?"ALL":f.keepWarning();if(!Set.of("ALL","SOON","DUE","OVERDUE").contains(warning))throw new AdminApiException(400,"invalid_request");
@@ -130,6 +150,8 @@ public class OrderQueryService {
    case "created_asc"->"o.created_at asc,o.id asc";
    case "completed_desc"->"o.completed_at desc nulls last,o.id desc";
    case "completed_asc"->"o.completed_at asc nulls last,o.id asc";
+   case "sold_desc"->"i.last_sold desc nulls last,o.id desc";
+   case "sold_asc"->"i.last_sold asc nulls last,o.id asc";
    default->throw new AdminApiException(400,"invalid_request");
   };
  }

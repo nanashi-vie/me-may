@@ -47,14 +47,25 @@ import {
   WARNING_LABELS,
 } from '../order-models';
 import { keepEnd, vnd } from '../order-values';
-import { ORDER_TABS, OrderSub, OrderTab, orderQuery, parseOrderQuery, tabOf } from './order-groups';
+import {
+  ORDER_TABS,
+  OrderSub,
+  OrderTab,
+  dateKindOf,
+  dateRange,
+  orderQuery,
+  parseOrderQuery,
+  rangeOf,
+  tabOf,
+} from './order-groups';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
+import { OrderDaySales } from '../order-day-sales/order-day-sales';
 import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
   selector: 'app-order-list',
-  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu],
+  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales],
   templateUrl: './order-list.html',
   styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })
@@ -93,31 +104,27 @@ export class OrderList {
   readonly query = computed(() => orderQuery(this.filter()));
   readonly subActive = computed(() => this.tab().subs.some((s) => this.filter()[s.key] === s.value));
   readonly dateField = signal<OrderDateField>('CREATED');
-  readonly dated = computed(
-    () =>
-      !!(
-        this.filter().createdFrom ||
-        this.filter().createdTo ||
-        this.filter().completedFrom ||
-        this.filter().completedTo
-      ),
-  );
+  readonly dated = computed(() => !!dateKindOf(this.filter()));
   readonly presets = DATE_PRESETS;
   /** Quick day button lit when the active date range is exactly that day. */
   readonly activePreset = computed<{ key: DatePreset['key']; field: OrderDateField } | null>(() => {
     const f = this.filter();
-    const completed = matchingPreset(f.completedFrom, f.completedTo);
-    if (completed) return { key: completed.key, field: 'COMPLETED' };
-    const created = matchingPreset(f.createdFrom, f.createdTo);
-    return created ? { key: created.key, field: 'CREATED' } : null;
+    const field = dateKindOf(f);
+    const r = field && rangeOf(f, field);
+    const preset = r && matchingPreset(r.from, r.to);
+    return field && preset ? { key: preset.key, field } : null;
   });
   /** Dates typed in the filter row; a quick day only lights its own button, so nothing moves. */
   readonly manualDated = computed(() => this.dated() && !this.activePreset());
-  readonly activeFrom = computed(() =>
-    this.dateField() === 'COMPLETED' ? this.filter().completedFrom : this.filter().createdFrom,
-  );
-  readonly activeTo = computed(() =>
-    this.dateField() === 'COMPLETED' ? this.filter().completedTo : this.filter().createdTo,
+  readonly activeFrom = computed(() => rangeOf(this.filter(), this.dateField()).from);
+  readonly activeTo = computed(() => rangeOf(this.filter(), this.dateField()).to);
+  /** Day range the sales cards follow: the book-added filter, or null for today. */
+  readonly soldRange = computed(() => {
+    const { soldFrom, soldTo } = this.filter();
+    return soldFrom || soldTo ? { from: soldFrom, to: soldTo } : null;
+  });
+  readonly highlightSold = computed(
+    () => !!this.soldRange() || (this.filter().sort || '').startsWith('sold_'),
   );
   readonly filteringByHandover = computed(
     () => !!(this.filter().completedFrom || this.filter().completedTo),
@@ -144,11 +151,9 @@ export class OrderList {
   /** What the box shows; kept apart from the query so typing is never trimmed under the cursor. */
   readonly searchText = signal('');
   readonly datesReversed = computed(() => {
-    const { createdFrom, createdTo, completedFrom, completedTo } = this.filter();
-    return (
-      (!!createdFrom && !!createdTo && createdFrom > createdTo) ||
-      (!!completedFrom && !!completedTo && completedFrom > completedTo)
-    );
+    const field = dateKindOf(this.filter());
+    const r = field && rangeOf(this.filter(), field);
+    return !!r && !!r.from && !!r.to && r.from > r.to;
   });
   readonly filterOpen = signal(false);
   readonly loading = signal(true);
@@ -199,19 +204,13 @@ export class OrderList {
           this.filter.set(f);
           if (f.q !== before.q && !this.typing && normalize(this.searchText()) !== f.q)
             this.searchText.set(f.q);
-          if (f.completedFrom || f.completedTo) this.dateField.set('COMPLETED');
-          else if (f.createdFrom || f.createdTo) this.dateField.set('CREATED');
+          const kind = dateKindOf(f);
+          if (kind) this.dateField.set(kind);
+          const now = kind ? rangeOf(f, kind) : null,
+            was = kind ? rangeOf(before, kind) : null;
           const dateChanged =
-            (f.createdFrom && f.createdFrom !== before.createdFrom) ||
-            (f.createdTo && f.createdTo !== before.createdTo) ||
-            (f.completedFrom && f.completedFrom !== before.completedFrom) ||
-            (f.completedTo && f.completedTo !== before.completedTo);
-          if (
-            dateChanged &&
-            !matchingPreset(f.createdFrom, f.createdTo) &&
-            !matchingPreset(f.completedFrom, f.completedTo)
-          )
-            this.filterOpen.set(true);
+            !!now && !!was && ((!!now.from && now.from !== was.from) || (!!now.to && now.to !== was.to));
+          if (dateChanged && !matchingPreset(now!.from, now!.to)) this.filterOpen.set(true);
           if (!this.owner()) {
             this.loading.set(false);
             return of(null);
@@ -257,49 +256,24 @@ export class OrderList {
   pickPreset(p: DatePreset, field: OrderDateField) {
     this.dateField.set(field);
     const r = presetRange(p);
-    this.navigate({
-      createdFrom: field === 'CREATED' ? r.from : '',
-      createdTo: field === 'CREATED' ? r.to : '',
-      completedFrom: field === 'COMPLETED' ? r.from : '',
-      completedTo: field === 'COMPLETED' ? r.to : '',
-      page: 0,
-    });
+    this.navigate({ ...dateRange(field, r.from, r.to), page: 0 });
   }
   clearPreset() {
     this.dateField.set('CREATED');
-    this.navigate({
-      createdFrom: '',
-      createdTo: '',
-      completedFrom: '',
-      completedTo: '',
-      page: 0,
-    });
+    this.navigate({ ...dateRange('CREATED', '', ''), page: 0 });
   }
   changeDateField(field: OrderDateField) {
     this.dateField.set(field);
     if (!this.dated()) return;
     const f = this.filter();
-    const from = f.completedFrom || f.createdFrom;
-    const to = f.completedTo || f.createdTo;
-    this.navigate({
-      createdFrom: field === 'CREATED' ? from : '',
-      createdTo: field === 'CREATED' ? to : '',
-      completedFrom: field === 'COMPLETED' ? from : '',
-      completedTo: field === 'COMPLETED' ? to : '',
-      page: 0,
-    });
+    const r = rangeOf(f, dateKindOf(f)!);
+    this.navigate({ ...dateRange(field, r.from, r.to), page: 0 });
   }
   changeDate(edge: 'from' | 'to', value: string) {
     const field = this.dateField();
     const from = edge === 'from' ? value : this.activeFrom();
     const to = edge === 'to' ? value : this.activeTo();
-    this.navigate({
-      createdFrom: field === 'CREATED' ? from : '',
-      createdTo: field === 'CREATED' ? to : '',
-      completedFrom: field === 'COMPLETED' ? from : '',
-      completedTo: field === 'COMPLETED' ? to : '',
-      page: 0,
-    });
+    this.navigate({ ...dateRange(field, from, to), page: 0 });
   }
   tabQuery(t: OrderTab) {
     return orderQuery({
@@ -311,22 +285,28 @@ export class OrderList {
       page: 0,
     });
   }
-  toggleSort(field: 'created' | 'completed') {
+  toggleSort(field: 'created' | 'sold' | 'completed') {
     if (field === 'completed' && !this.canSortHandover()) return;
     const cur = this.filter().sort || '';
-    const desc: OrderSort = field === 'created' ? 'created_desc' : 'completed_desc';
-    const asc: OrderSort = field === 'created' ? 'created_asc' : 'completed_asc';
+    const desc = `${field}_desc` as OrderSort;
+    const asc = `${field}_asc` as OrderSort;
     const next: OrderSort | '' = cur === desc ? asc : cur === asc ? '' : desc;
     this.navigate({ sort: next, page: 0 });
   }
-  sortDirection(field: 'created' | 'completed'): 'desc' | 'asc' | '' {
+  /** Latest book-added day as dd/MM/yyyy, only when it is not the day the order was made. */
+  soldLine(o: OrderSummary): string | null {
+    if (!o.lastSoldOn || o.lastSoldOn === shopDay(new Date(o.createdAt))) return null;
+    const [y, m, d] = o.lastSoldOn.split('-');
+    return `${d}/${m}/${y}`;
+  }
+  sortDirection(field: 'created' | 'sold' | 'completed'): 'desc' | 'asc' | '' {
     const s = this.filter().sort || '';
     if (s === field + '_desc') return 'desc';
     if (s === field + '_asc') return 'asc';
     return '';
   }
-  sortAriaLabel(field: 'created' | 'completed'): string {
-    const label = field === 'created' ? 'Ngày tạo' : 'Ngày bàn giao';
+  sortAriaLabel(field: 'created' | 'sold' | 'completed'): string {
+    const label = { created: 'Ngày tạo', sold: 'Ngày thêm sách', completed: 'Ngày bàn giao' }[field];
     const dir = this.sortDirection(field);
     if (dir === 'desc') return `${label}: đang xếp mới đến cũ, bấm để xếp cũ đến mới`;
     if (dir === 'asc') return `${label}: đang xếp cũ đến mới, bấm để bỏ sắp xếp`;
@@ -343,13 +323,7 @@ export class OrderList {
   clearFilters() {
     this.focusFilters();
     this.dateField.set('CREATED');
-    this.navigate({
-      createdFrom: '',
-      createdTo: '',
-      completedFrom: '',
-      completedTo: '',
-      page: 0,
-    });
+    this.navigate({ ...dateRange('CREATED', '', ''), page: 0 });
   }
   /** The clear buttons remove themselves, which would drop keyboard focus to the page. */
   private focusFilters() {

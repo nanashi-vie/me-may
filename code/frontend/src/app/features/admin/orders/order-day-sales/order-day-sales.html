@@ -1,0 +1,32 @@
+<section class="day-sales" aria-label="Sách bán trong ngày">
+  <div class="day-cards" aria-live="polite">
+    <article class="day-card">
+      <h2>Sách bán {{ words() }}</h2>
+      @if (summary(); as s) {
+        <p class="figure">{{ s.books }} cuốn</p>
+        <p class="note">trong {{ s.orders }} đơn</p>
+      }
+    </article>
+    <article class="day-card">
+      <h2>Tổng tiền sách bán {{ words() }}</h2>
+      @if (summary(); as s) {
+        <p class="figure">{{ money(s.bookAmountVnd) }}</p>
+      }
+    </article>
+    <article class="day-card">
+      <h2>Khối lượng {{ words() }}</h2>
+      @if (summary(); as s) {
+        <p class="figure">{{ weight(s.weightGrams) }}</p>
+        @if (s.booksMissingWeight > 0) {
+          <p class="note missing-weight">{{ s.booksMissingWeight }} cuốn chưa có khối lượng</p>
+        }
+      }
+    </article>
+  </div>
+  @if (failed()) {
+    <p class="day-error" role="status">
+      Không tải được số sách bán.
+      <button type="button" (click)="retry()">Thử lại</button>
+    </p>
+  }
+</section>

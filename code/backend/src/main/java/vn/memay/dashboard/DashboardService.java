@@ -35,7 +35,7 @@ public class DashboardService {
                                from order_items where order_id = o.id) i on true
             where o.status = 'COMPLETED' and o.deleted_at is null
               and o.completed_at >= ? and o.completed_at < ?""";
-    private static final String ORDER_REVENUE = "(i.goods - o.discount_amount + coalesce(o.shipping_fee, 0))";
+    private static final String ORDER_REVENUE = "(i.goods + coalesce(o.shipping_fee, 0))";
 
     private final JdbcTemplate jdbc;
     private final Clock clock;

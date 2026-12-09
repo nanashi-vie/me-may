@@ -14,8 +14,14 @@ export interface Page<T> {
   totalPages: number;
 }
 export type OrderGroup = 'ALL' | 'ACTION' | 'KEEPING' | 'PACKING' | 'COMPLETED' | 'CLOSED';
-export type OrderDateField = 'CREATED' | 'COMPLETED';
-export type OrderSort = 'created_desc' | 'created_asc' | 'completed_desc' | 'completed_asc';
+export type OrderDateField = 'CREATED' | 'SOLD' | 'COMPLETED';
+export type OrderSort =
+  | 'created_desc'
+  | 'created_asc'
+  | 'sold_desc'
+  | 'sold_asc'
+  | 'completed_desc'
+  | 'completed_asc';
 export interface OrderFilter {
   group?: OrderGroup;
   q: string;
@@ -25,10 +31,22 @@ export interface OrderFilter {
   createdTo: string;
   completedFrom: string;
   completedTo: string;
+  soldFrom: string;
+  soldTo: string;
   keepWarning: 'ALL' | 'SOON' | 'DUE' | 'OVERDUE';
   sort?: OrderSort | '';
   page: number;
   size: number;
+}
+/** Books sold on the asked days (by line sale date), from GET /orders/sales-summary. */
+export interface SalesSummary {
+  soldFrom: string | null;
+  soldTo: string | null;
+  books: number;
+  orders: number;
+  bookAmountVnd: number;
+  weightGrams: number;
+  booksMissingWeight: number;
 }
 export interface OrderStats {
   keeping: number;
@@ -70,6 +88,8 @@ export interface OrderSummary {
   createdAt: string;
   keepUntil: string | null;
   completedAt?: string | null;
+  /** Latest sale day (yyyy-MM-dd, Vietnam) of its book lines; null while it has none. */
+  lastSoldOn?: string | null;
   cancelledAt?: string | null;
   totalQuantity: number;
   totals: Totals;
@@ -180,7 +200,6 @@ export interface OrderDetail extends Omit<OrderSummary, 'keepWarning'> {
   keepStartedAt: string | null;
   keepExtensionCount: number;
   requiredDepositVnd: number;
-  discountAmount: number;
   recipientName: string | null;
   recipientPhone: string | null;
   shippingAddress: string | null;
@@ -345,6 +364,8 @@ export const defaultOrderFilter = (): OrderFilter => ({
   createdTo: '',
   completedFrom: '',
   completedTo: '',
+  soldFrom: '',
+  soldTo: '',
   keepWarning: 'ALL',
   sort: '',
   page: 0,

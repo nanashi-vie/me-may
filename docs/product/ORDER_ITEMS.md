@@ -102,6 +102,29 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - Card thông tin thêm "Tiền sách" ở cuối (bằng dòng Tiền sách của card Thanh toán, cả hai giữ).
   Cột phải trang chi tiết cố định 340px.
 
+### 4.1 Sách bán trong ngày và lọc theo ngày thêm sách (owner duyệt 09/12/2026)
+
+- **Dải 3 card** trên ô tìm `/admin/orders` (chỉ OWNER): `Sách bán …` (N cuốn, trong M đơn),
+  `Tổng tiền sách bán …` (Σ đơn giá chốt × SL, không phí ship, không chú thích), `Khối lượng …`
+  (< 1000 g ghi `g`, còn lại `kg` một số lẻ; dòng "N cuốn chưa có khối lượng" khi có dòng thiếu
+  gram). Card trắng có vạch xanh dương 3px trên đầu, số chính màu xanh lá `#067647`, dòng thiếu gram
+  màu cam (owner 09/12). "…" là `hôm nay`, `hôm qua`, `ngày dd/MM/yyyy`, `dd/MM – dd/MM/yyyy`, `từ …`, `đến …`.
+- Cộng theo **dòng** có Ngày bán trong khoảng; đơn Nháp, Đang keep, Đang đóng gói, Hoàn tất;
+  bỏ Đã hủy, Đã hoàn đơn, Thùng rác (hủy sau đó làm số ngày cũ giảm). Khác doanh thu Tổng quan
+  (theo ngày Hoàn tất). Card theo khoảng lọc **Thêm sách**; không lọc/lọc Tạo đơn/Bàn giao thì
+  là hôm nay; không đổi theo ô tìm, tab, nút phụ, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
+  ghi "Không tải được số sách bán." + Thử lại, danh sách vẫn dùng; đổi phiên xóa số.
+- `GET /orders/sales-summary?soldFrom&soldTo` (OWNER, `STAFF` 403): trống cả hai = hôm nay giờ
+  VN; một đầu = không chặn đầu kia; sai/ngược 400 `soldFrom`. Trả `soldFrom, soldTo, books,
+  orders, bookAmountVnd, weightGrams, booksMissingWeight`.
+- **Loại ngày Thêm sách**: lọc nhanh (`Hôm nay ▾` → Tạo đơn · Thêm sách · Bàn giao) và Bộ lọc
+  `Lọc theo` → Ngày thêm sách; `GET /orders` và `/stats` nhận `soldFrom/To` (đơn có ít nhất một
+  dòng trong khoảng, mọi trạng thái); trộn với loại ngày khác 400 "Chỉ lọc theo một loại ngày".
+- Sort `sold_desc/sold_asc` theo `lastSoldOn` (= ngày bán mới nhất của đơn, đơn chưa có sách
+  cuối), bấm được ở mọi tab; tab Tất cả đang lọc Thêm sách mặc định `sold_desc`. Cột ngày thành
+  `Ngày tạo / Thêm sách / Bàn giao`; dưới ngày tạo hiện `Thêm sách dd/MM/yyyy` khi khác ngày tạo,
+  đậm khi lọc/sắp theo Thêm sách.
+
 ## 5. Thể loại sách ngoài (owner duyệt 01/12/2026)
 
 - Mục đích: mọi cuốn đã bán đều có thể loại để sau này xuất file đối soát theo ngày bán.

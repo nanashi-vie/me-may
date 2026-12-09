@@ -107,4 +107,9 @@ class OrderApiTest extends OrderTestSupport {
   assertThat(detail.path("totals").path("orderTotal").asLong()).isEqualTo(145000L);
  }
 
+ @Test void updateRejectsDiscountAmount()throws Exception{
+  var a=api();long id=draft();
+  var r=a.send("PUT",BASE+"/"+id,json(Map.of("version",0,"requestId",UUID.randomUUID(),"fulfillmentType","IMMEDIATE","discountAmount",0)),true);
+  assertThat(r.statusCode()).isEqualTo(400);
+ }
 }

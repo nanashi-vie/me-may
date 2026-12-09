@@ -201,7 +201,8 @@
   display: flex;
   gap: 6px;
 }
-.handover-active {
+.handover-active,
+.sold-active {
   color: var(--ink);
   font-weight: 600;
 }

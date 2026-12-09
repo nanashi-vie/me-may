@@ -16,6 +16,12 @@ const stats: OrderStats = {
 };
 
 describe('order groups', () => {
+  it('reads book-added dates and keeps sold sorts on every tab', () => {
+    const f = parse({ nhom: 'cho-xu-ly', soldFrom: '2026-12-09', soldTo: '2026-12-09', sort: 'sold_asc' });
+    expect(f).toMatchObject({ soldFrom: '2026-12-09', soldTo: '2026-12-09', createdFrom: '', completedFrom: '', sort: 'sold_asc' });
+    expect(orderQuery(f)).toEqual({ nhom: 'cho-xu-ly', soldFrom: '2026-12-09', soldTo: '2026-12-09', sort: 'sold_asc' });
+    expect(parse({ soldFrom: '2026-12-09', createdFrom: '2026-12-01' })).toMatchObject({ soldFrom: '2026-12-09', createdFrom: '' });
+  });
   it.each([
     [{}, 'ALL', 'ALL', 'ALL'],
     [{ nhom: 'cho-xu-ly', status: 'READY_TO_SHIP' }, 'ACTION', 'ALL', 'ALL'],
@@ -59,6 +65,8 @@ describe('order groups', () => {
       createdTo: '2026-11-20',
       completedFrom: '',
       completedTo: '',
+      soldFrom: '',
+      soldTo: '',
       sort: '',
       page: 2,
       size: 50,

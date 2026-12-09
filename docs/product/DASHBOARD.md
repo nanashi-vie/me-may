@@ -149,7 +149,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
 - Kỳ chọn lưu trên URL (`?ky=thang-nay`, `?tu=…&den=…`) để reload/chia link giữ nguyên. [agent]
 
 ### 5.2 Doanh thu [owner chọn "theo đơn Hoàn tất"]
-- Doanh thu của một đơn = tổng `unit_price_vnd × quantity` các dòng − `discount_amount`
+- Doanh thu của một đơn = tổng `unit_price_vnd × quantity` các dòng (giảm giá đơn bỏ ở V50)
   **+ phí ship khách trả** (`shipping_fee`, rỗng tính 0), tức khớp cột "Tổng đơn" của danh
   sách đơn. [owner 03/12]
 - Một đơn tính vào ngày của `completed_at` nếu **trạng thái hiện tại là COMPLETED**; không
@@ -183,7 +183,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
   thừa và không phân biệt hoa/thường, gắn nhãn "Sách ngoài", không bìa. Cả hai xếp chung
   một bảng, vì chủ tiệm bán nhiều Sách ngoài. [agent]
 - Xếp theo số cuốn giảm dần, bằng nhau thì theo doanh thu dòng. Doanh thu dòng =
-  `unit_price_vnd × quantity`, chưa trừ giảm giá cấp đơn và không gồm ship (ghi chú nhỏ
+  `unit_price_vnd × quantity`, không gồm ship (ghi chú nhỏ
   dưới bảng). [agent]
 - Bìa và tên lấy từ sách hiện tại theo mã; sách đã xóa thì dùng tên snapshot, không bìa.
 - Bấm một dòng mở trang sửa sách trong admin. [agent]

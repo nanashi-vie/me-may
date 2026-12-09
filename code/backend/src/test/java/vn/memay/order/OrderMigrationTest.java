@@ -48,4 +48,27 @@ class OrderMigrationTest {
    assertThatThrownBy(()->jdbc.update("update order_payments set proof_key='x'")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
   }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
  }
+ @Test void v50DropsDiscountColumn(){
+  String schema="order_"+UUID.randomUUID().toString().replace("-","");var jdbc=PgTestData.jdbc(schema);
+  var cfg=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
+  try{
+   cfg.target("49").load().migrate();
+   long customer=jdbc.queryForObject("insert into customer(full_name) values('Synthetic customer') returning id",Long.class);
+   long order=jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot) values(?,'KH-TEST','Synthetic customer') returning id",Long.class,customer);
+   cfg.target("50").load().migrate();
+   assertThat(jdbc.queryForObject("select count(*) from information_schema.columns where table_schema=? and table_name='orders' and column_name='discount_amount'",Long.class,schema)).isZero();
+   assertThat(jdbc.queryForObject("select count(*) from orders where id=?",Long.class,order)).isOne();
+  }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
+ }
+ @Test void v50RefusesWhenAnyOrderHasDiscount(){
+  String schema="order_"+UUID.randomUUID().toString().replace("-","");var jdbc=PgTestData.jdbc(schema);
+  var cfg=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
+  try{
+   cfg.target("49").load().migrate();
+   long customer=jdbc.queryForObject("insert into customer(full_name) values('Synthetic customer') returning id",Long.class);
+   jdbc.update("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,discount_amount,deleted_at) values(?,'KH-TEST','Synthetic customer',1000,now())",customer);
+   assertThatThrownBy(()->cfg.target("50").load().migrate()).isInstanceOf(org.flywaydb.core.api.FlywayException.class).hasStackTraceContaining("discount_amount");
+   assertThat(jdbc.queryForObject("select count(*) from information_schema.columns where table_schema=? and table_name='orders' and column_name='discount_amount'",Long.class,schema)).isOne();
+  }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
+ }
 }

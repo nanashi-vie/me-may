@@ -46,11 +46,11 @@ class DashboardServiceTest extends OrderTestSupport {
         jdbc.update("update orders set status='COMPLETED', completed_at=? where id=?", ts(instant), id);
     }
 
-    /** Một đơn Hoàn tất 2 × 100.000, giảm 10.000, ship 30.000 = 220.000. */
+    /** Một đơn Hoàn tất 2 × 100.000, ship 30.000 = 230.000. */
     long completedOrder(String instant) {
         long id = draft();
         manual(id, 100000, 2, 100);
-        jdbc.update("update orders set discount_amount=10000, shipping_fee=30000 where id=?", id);
+        jdbc.update("update orders set shipping_fee=30000 where id=?", id);
         complete(id, instant);
         return id;
     }
@@ -64,10 +64,10 @@ class DashboardServiceTest extends OrderTestSupport {
     @Test void revenueIsCompletedOrderTotalByCompletedDay() {
         completedOrder("2026-12-02T05:00:00Z");
         var d = load();
-        assertThat(d.revenue().value()).isEqualTo(220000);
+        assertThat(d.revenue().value()).isEqualTo(230000);
         assertThat(d.revenueSeries()).hasSize(3);
         assertThat(d.revenueSeries().get(1).date()).isEqualTo(LocalDate.parse("2026-12-02"));
-        assertThat(d.revenueSeries().get(1).value()).isEqualTo(220000);
+        assertThat(d.revenueSeries().get(1).value()).isEqualTo(230000);
         assertThat(d.revenueSeries().get(0).value()).isZero();
         assertThat(d.weekly()).isFalse();
     }
@@ -75,14 +75,13 @@ class DashboardServiceTest extends OrderTestSupport {
     @Test void missingShippingFeeStillCounts() {
         long id = draft();
         manual(id, 100000, 2, 100);
-        jdbc.update("update orders set discount_amount=10000 where id=?", id);
         complete(id, "2026-12-02T05:00:00Z");
-        assertThat(load().revenue().value()).isEqualTo(190000);
+        assertThat(load().revenue().value()).isEqualTo(200000);
     }
 
     @Test void returnedReopenedTrashedDisappear() {
         long returned = completedOrder("2026-12-02T05:00:00Z"), reopened = completedOrder("2026-12-02T05:00:00Z"), trashed = completedOrder("2026-12-02T05:00:00Z");
-        assertThat(load().revenue().value()).isEqualTo(660000);
+        assertThat(load().revenue().value()).isEqualTo(690000);
         long item = jdbc.queryForObject("select id from order_items where order_id=?", Long.class, returned);
         jdbc.update("update orders set status='CANCELLED' where id=?", returned);
         jdbc.update("insert into order_returns(order_id,item_id,quantity_received,quantity_restocked,reason,created_by,request_id) values(?,?,1,1,'Synthetic',?,?)",
@@ -98,7 +97,7 @@ class DashboardServiceTest extends OrderTestSupport {
     @Test void vietnamDayBoundary() {
         completedOrder("2026-12-01T16:30:00Z");
         var d = load();
-        assertThat(d.revenueSeries().get(0).value()).isEqualTo(220000);
+        assertThat(d.revenueSeries().get(0).value()).isEqualTo(230000);
         assertThat(d.revenueSeries().get(1).value()).isZero();
     }
 
@@ -106,12 +105,12 @@ class DashboardServiceTest extends OrderTestSupport {
         completedOrder("2026-12-03T01:00:00Z");
         completedOrder("2026-11-02T05:00:00Z");
         var d = load();
-        assertThat(d.revenue().today()).isEqualTo(220000);
-        assertThat(d.revenue().value()).isEqualTo(220000);
-        assertThat(d.revenue().previous()).isEqualTo(220000);
+        assertThat(d.revenue().today()).isEqualTo(230000);
+        assertThat(d.revenue().value()).isEqualTo(230000);
+        assertThat(d.revenue().previous()).isEqualTo(230000);
         assertThat(d.previousFrom()).isEqualTo(LocalDate.parse("2026-11-01"));
-        assertThat(d.revenueSeries().get(2).value()).isEqualTo(220000);
-        assertThat(d.revenueSeries().get(1).previous()).isEqualTo(220000);
+        assertThat(d.revenueSeries().get(2).value()).isEqualTo(230000);
+        assertThat(d.revenueSeries().get(1).previous()).isEqualTo(230000);
         assertThat(d.revenueSeries().get(0).previous()).isZero();
     }
 
@@ -334,7 +333,7 @@ class DashboardServiceTest extends OrderTestSupport {
         var page = orderQueries.list(new OrderFilter("", "COMPLETED", null, null, null, "2026-12-01", "2026-12-03", "ALL", 0, 100, "ALL"), owner);
         long listed = page.items().stream().mapToLong(s -> s.totals().orderTotal() == null ? s.totals().goodsTotal() : s.totals().orderTotal()).sum();
         assertThat(page.items()).hasSize(2);
-        assertThat(load().revenue().value()).isEqualTo(listed).isEqualTo(340000);
+        assertThat(load().revenue().value()).isEqualTo(listed).isEqualTo(350000);
     }
 
     @Test void staffAndBadRangeAreRejected() {

@@ -22,6 +22,8 @@ describe('OrderApi', () => {
         createdTo: '',
         completedFrom: '2026-11-29',
         completedTo: '2026-11-29',
+        soldFrom: '',
+        soldTo: '',
         keepWarning: 'ALL',
       })
       .subscribe();

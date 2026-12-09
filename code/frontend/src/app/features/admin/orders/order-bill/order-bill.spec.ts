@@ -28,7 +28,6 @@ const order = (n: number, totals: object = {}, patch: object = {}) =>
     shippingFee: 30000,
     parcelWeightGrams: 1456,
     codAmount: 98765,
-    discountAmount: 0,
     totalQuantity: n * 2,
     totals: { subtotal: 150000 * n, goodsTotal: 150000 * n, orderTotal: 150000 * n + 30000, paidAmount: 100000, balance: 150000 * n - 70000, ...totals },
     ...patch,
@@ -77,7 +76,7 @@ describe('OrderBill', () => {
     expect(all).not.toContain('02/11/2026');
   });
   it('keeps internal details off the bill', () => {
-    const all = (t => t.text(t.card()))(setup(order(2, {}, { discountAmount: 10000 })));
+    const all = (t => t.text(t.card()))(setup(order(2)));
     for (const secret of ['DH-', 'KH-', 'MM-', '456', '1456', '98.765', 'COD', 'Ghi chú', 'Sách ngoài', 'Website', 'Giảm giá', 'TikTok', 'Zalo'])
       expect(all, secret).not.toContain(secret);
   });

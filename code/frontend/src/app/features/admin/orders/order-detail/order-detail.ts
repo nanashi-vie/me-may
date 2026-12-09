@@ -589,6 +589,8 @@ export class OrderDetailPage {
         createdTo: '',
         completedFrom: '',
         completedTo: '',
+        soldFrom: '',
+        soldTo: '',
         page: 0,
         size: 20,
         customerId: c.id,
