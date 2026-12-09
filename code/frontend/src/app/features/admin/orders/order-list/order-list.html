@@ -94,7 +94,7 @@
   @if (!owner()) {
     <p class="error" role="alert">Chỉ chủ tiệm được quản lý đơn hàng.</p>
   } @else {
-    <app-order-day-sales [range]="soldRange()" />
+    <app-order-day-sales [range]="soldRange()" [active]="!!soldRange()" (pick)="toggleDaySales($event)" />
     <div class="list-filters">
     <div class="toolbar">
       <label class="search"
@@ -322,7 +322,7 @@
                   <td>
                     <strong>{{ o.customerNameSnapshot }}</strong><small>{{ channelLine(o) }}</small>
                     @if (matchedBooksLine(o); as matched) {
-                      <small class="matched-books">Khớp sách: {{ matched }}</small>
+                      <small class="matched-books"><span class="sr-only">Sách khớp:</span> <span class="matched-list">{{ matched }}</span></small>
                     }
                   </td>
                   <td class="order-code">{{ o.orderCode }}</td>

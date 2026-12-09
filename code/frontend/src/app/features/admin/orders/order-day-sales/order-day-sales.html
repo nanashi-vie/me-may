@@ -1,27 +1,27 @@
 <section class="day-sales" aria-label="Sách bán trong ngày">
   <div class="day-cards" aria-live="polite">
-    <article class="day-card">
-      <h2>Sách bán {{ words() }}</h2>
+    <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
+      <span class="card-title">Sách bán {{ words() }}</span>
       @if (summary(); as s) {
-        <p class="figure">{{ s.books }} cuốn</p>
-        <p class="note">trong {{ s.orders }} đơn</p>
+        <span class="figure">{{ s.books }} cuốn</span>
+        <span class="note">trong {{ s.orders }} đơn</span>
       }
-    </article>
-    <article class="day-card">
-      <h2>Tổng tiền sách bán {{ words() }}</h2>
+    </button>
+    <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
+      <span class="card-title">Tổng tiền sách bán {{ words() }}</span>
       @if (summary(); as s) {
-        <p class="figure">{{ money(s.bookAmountVnd) }}</p>
+        <span class="figure">{{ money(s.bookAmountVnd) }}</span>
       }
-    </article>
-    <article class="day-card">
-      <h2>Khối lượng {{ words() }}</h2>
+    </button>
+    <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
+      <span class="card-title">Khối lượng {{ words() }}</span>
       @if (summary(); as s) {
-        <p class="figure">{{ weight(s.weightGrams) }}</p>
+        <span class="figure">{{ weight(s.weightGrams) }}</span>
         @if (s.booksMissingWeight > 0) {
-          <p class="note missing-weight">{{ s.booksMissingWeight }} cuốn chưa có khối lượng</p>
+          <span class="note missing-weight">{{ s.booksMissingWeight }} cuốn chưa có khối lượng</span>
         }
       }
-    </article>
+    </button>
   </div>
   @if (failed()) {
     <p class="day-error" role="status">

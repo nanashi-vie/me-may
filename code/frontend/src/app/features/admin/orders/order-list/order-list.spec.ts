@@ -791,6 +791,21 @@ describe('OrderList', () => {
     expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
     expect(t.api.salesSummary).toHaveBeenLastCalledWith(yesterday, yesterday);
   });
+  it('filters the whole list by the days of the cards and clears on a second click', async () => {
+    const t = await setup('OWNER', { nhom: 'dang-keep', status: 'KEEPING', q: 'Lan', sort: 'created_asc', createdFrom: '2026-12-01' });
+    const today = shopDay();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const card = (i: number) => t.el.querySelectorAll<HTMLButtonElement>('app-order-day-sales button.day-card')[i];
+    expect(card(0).getAttribute('aria-pressed')).toBe('false');
+    card(1).click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan', soldFrom: today, soldTo: today });
+    expect(t.c.dateField()).toBe('SOLD');
+
+    await t.go({ q: 'Lan', soldFrom: today, soldTo: today });
+    expect(card(2).getAttribute('aria-pressed')).toBe('true');
+    card(0).click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan' });
+  });
   it('keeps the list usable when the day sales cards fail', async () => {
     const t = await setup();
     t.api.salesSummary.mockReturnValue(throwError(() => new Error('500')));
@@ -897,8 +912,11 @@ describe('OrderList', () => {
     await t.settle();
 
     const rows = Array.from(t.el.querySelectorAll('tbody tr'));
-    expect(t.text(rows[0].querySelector('.matched-books'))).toBe('Khớp sách: Fun to learn french ×1');
-    expect(t.text(rows[1].querySelector('.matched-books'))).toBe('Khớp sách: Book 1 ×1, Book 2 ×2 (+2 cuốn khác)');
+    const seen = (e: Element | null) => t.text(e?.querySelector('.matched-list') ?? null);
+    expect(seen(rows[0].querySelector('.matched-books'))).toBe('Fun to learn french ×1');
+    expect(seen(rows[1].querySelector('.matched-books'))).toBe('Book 1 ×1, Book 2 ×2 (+2 cuốn khác)');
+    expect(t.el.textContent).not.toContain('Khớp sách');
+    expect(t.text(rows[0].querySelector('.matched-books .sr-only'))).toBe('Sách khớp:');
     expect(rows[2].querySelector('.matched-books')).toBeNull();
   });
 });

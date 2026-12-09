@@ -45,7 +45,7 @@ function setup(
     auth,
     el,
     cards: () => Array.from(el.querySelectorAll('.day-card'), (c) => Array.from(c.children, text).join(' ')),
-    titles: () => Array.from(el.querySelectorAll('.day-card h2'), text),
+    titles: () => Array.from(el.querySelectorAll('.day-card .card-title'), text),
     set(r: { from: string; to: string } | null) {
       f.componentRef.setInput('range', r);
       f.detectChanges();
@@ -93,6 +93,29 @@ describe('OrderDaySales', () => {
   ])('writes %i grams as %s', (grams, shown) => {
     const t = setup(null, () => of(summary({ weightGrams: grams })));
     expect(t.cards()[2]).toBe('Khối lượng hôm nay ' + shown);
+  });
+
+  it('makes every card a toggle that hands over the days it counted', () => {
+    const t = setup({ from: '2026-12-01', to: '2026-12-05' });
+    const picked: unknown[] = [];
+    t.f.componentInstance.pick.subscribe((r) => picked.push(r));
+    const buttons = Array.from(t.el.querySelectorAll<HTMLButtonElement>('button.day-card'));
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((b) => b.type)).toEqual(['button', 'button', 'button']);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
+    buttons[2].click();
+    expect(picked).toEqual([{ from: '2026-12-01', to: '2026-12-05' }]);
+    t.f.componentRef.setInput('active', true);
+    t.f.detectChanges();
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+  });
+
+  it('hands over today when nothing is loaded yet', () => {
+    const t = setup(null, () => new Subject<SalesSummary>());
+    const picked: unknown[] = [];
+    t.f.componentInstance.pick.subscribe((r) => picked.push(r));
+    t.el.querySelector<HTMLButtonElement>('button.day-card')!.click();
+    expect(picked).toEqual([{ from: shopDay(), to: shopDay() }]);
   });
 
   it('counts books still missing a weight', () => {

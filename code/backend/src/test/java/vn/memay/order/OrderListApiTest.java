@@ -461,6 +461,37 @@ class OrderListApiTest extends OrderTestSupport {
         assertThat(listed("?soldFrom=2026-12-01&soldTo=2026-12-09")).containsExactly(a, b);
     }
 
+    private void titled(long orderId, String title, String day) {
+        jdbc.update("insert into order_items(order_id,source_type,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,sold_on,created_by) values(?,'MANUAL',?,10000,1,100,cast(? as date),?)",
+                orderId, title, day, owner.getId());
+    }
+
+    private List<String> matchedTitles(JsonNode page, long orderId) {
+        var titles = new ArrayList<String>();
+        for (var item : page.path("items"))
+            if (Long.parseLong(item.path("id").asString()) == orderId)
+                for (var m : item.path("matchedItems")) titles.add(m.path("title").asString());
+        return titles;
+    }
+
+    @Test void soldRangeListsTheBooksAddedInRange() throws Exception {
+        long a = order("KEEPING");
+        titled(a, "Old book", "2026-12-08");
+        titled(a, "Pop-up Christmas", "2026-12-09");
+        titled(a, "Bluey Christmas", "2026-12-09");
+        assertThat(matchedTitles(get("?soldFrom=2026-12-09&soldTo=2026-12-09"), a)).containsExactly("Pop-up Christmas", "Bluey Christmas");
+        assertThat(matchedTitles(get("?soldTo=2026-12-08"), a)).containsExactly("Old book");
+        assertThat(matchedTitles(get(""), a)).isEmpty();
+    }
+
+    @Test void searchAndSoldRangeListOnlyBooksMatchingBoth() throws Exception {
+        long a = order("KEEPING");
+        titled(a, "Christmas Bear", "2026-12-08");
+        titled(a, "Pop-up Christmas", "2026-12-09");
+        titled(a, "Peppa Pig", "2026-12-09");
+        assertThat(matchedTitles(get("?q=christmas&soldFrom=2026-12-09&soldTo=2026-12-09"), a)).containsExactly("Pop-up Christmas");
+    }
+
     @Test void summaryCarriesLastSoldOn() throws Exception {
         long a = order("DRAFT"), empty = order("DRAFT");
         soldOn(a, "2026-12-03", "2026-12-09");

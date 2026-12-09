@@ -18,7 +18,10 @@ $table-head: #f9fafb;
   gap: 2px;
   margin: 0;
   border-bottom: 0;
+  /* Swipe sideways on narrow screens; hidden y stops the open tab's -1px overlap adding a
+     vertical scrollbar (overflow-x: auto alone turns overflow-y into auto). */
   overflow-x: auto;
+  overflow-y: hidden;
 }
 @mixin tab {
   flex: none;
