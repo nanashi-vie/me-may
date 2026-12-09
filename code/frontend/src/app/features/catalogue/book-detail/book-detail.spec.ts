@@ -326,7 +326,9 @@ describe('Detail refresh and public origin', () => {
 
     const seeMoreLinks = el.querySelectorAll<HTMLAnchorElement>('.see-more-wrap a');
     expect(seeMoreLinks.length).toBe(2);
+    expect(seeMoreLinks[0].textContent?.trim()).toBe('Xem tất cả »');
     expect(seeMoreLinks[0].getAttribute('href')).toContain('q=Kim%20%C4%90%E1%BB%93ng');
+    expect(seeMoreLinks[1].textContent?.trim()).toBe('Xem tất cả »');
     expect(seeMoreLinks[1].getAttribute('href')).toContain('category=PICTURE_BOOK');
   });
   it('shows empty shelf notice when related lists are empty and hides see-more link', async () => {

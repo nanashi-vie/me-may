@@ -282,7 +282,7 @@
       />
       @if (b.publisher) {
         <div class="see-more-wrap">
-          <a [routerLink]="['/sach']" [queryParams]="{ q: b.publisher }">Xem thêm &gt;&gt;</a>
+          <a [routerLink]="['/sach']" [queryParams]="{ q: b.publisher }">Xem tất cả »</a>
         </div>
       }
     } @else {
@@ -302,7 +302,7 @@
         [now]="clock.now()"
       />
       <div class="see-more-wrap">
-        <a [routerLink]="['/sach']" [queryParams]="{ category: b.categoryCode }">Xem thêm &gt;&gt;</a>
+        <a [routerLink]="['/sach']" [queryParams]="{ category: b.categoryCode }">Xem tất cả »</a>
       </div>
     } @else {
       <p class="shelf-empty">Chưa có sách khác cùng thể loại.</p>

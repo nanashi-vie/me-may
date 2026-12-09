@@ -194,15 +194,6 @@
   color: var(--red);
   border-bottom: 3px solid var(--red);
 }
-.shelf header a {
-  font-size: 0.88rem;
-  font-weight: 650;
-  color: var(--red);
-  text-decoration: none;
-}
-.shelf header a:hover {
-  text-decoration: underline;
-}
 .shelf--topic .topic-shelf-head {
   justify-content: center;
   border-bottom: 0;
@@ -215,7 +206,7 @@
     text-align: center;
   }
 }
-.topic-shelf-more {
+.shelf-more {
   display: flex;
   justify-content: flex-end;
   padding: 0.2rem 0.5rem 0;
@@ -256,7 +247,10 @@
   :host > section.shelf { width: 100%; margin: 10px 0; border-radius: 0; padding: 0 0 .65rem; box-shadow: none; }
   .shelf header { padding: 0 12px; margin-bottom: .25rem; }
   .shelf h2 { font-size: 1.12rem; padding: .7rem .1rem .5rem; }
-  .shelf header a { font-size: .82rem; }
+  .shelf-more {
+    padding: 0.2rem 12px 0;
+    a { font-size: .82rem; }
+  }
   .flash-section {
     margin: 0 0 10px;
     padding: .85rem 0;
