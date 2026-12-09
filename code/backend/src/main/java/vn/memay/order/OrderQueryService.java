@@ -48,6 +48,21 @@ public class OrderQueryService {
   }
   return new Page<>(rows,f.page(),f.size(),count,(count+f.size()-1)/f.size());
  }
+ /** Day sales cards: no dates means today in Vietnam; only lines whose sale date is in range count. */
+ public SalesSummary salesSummary(String soldFrom,String soldTo,AdminUser actor){access.requireOwner(actor,false);
+  LocalDate from=date(soldFrom,"soldFrom"),to=date(soldTo,"soldTo");
+  if(from==null&&to==null)from=to=db.clock.instant().atZone(ZONE).toLocalDate();
+  if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("soldFrom","Ngày bắt đầu phải trước ngày kết thúc");
+  var sql=new StringBuilder("select coalesce(sum(i.quantity),0) books,count(distinct o.id) orders,coalesce(sum(i.unit_price_vnd::numeric*i.quantity),0) amount,"
+   +"coalesce(sum(i.unit_weight_grams::numeric*i.quantity) filter(where i.unit_weight_grams is not null),0) grams,coalesce(sum(i.quantity) filter(where i.unit_weight_grams is null),0) missing "
+   +"from order_items i join orders o on o.id=i.order_id where o.deleted_at is null and o.status in ('DRAFT','KEEPING','READY_TO_SHIP','COMPLETED')");
+  var args=new ArrayList<Object>();
+  if(from!=null){sql.append(" and i.sold_on>=?");args.add(java.sql.Date.valueOf(from));}
+  if(to!=null){sql.append(" and i.sold_on<=?");args.add(java.sql.Date.valueOf(to));}
+  LocalDate f=from,t=to;
+  return db.jdbc.queryForObject(sql.toString(),(r,n)->new SalesSummary(f,t,r.getLong("books"),r.getLong("orders"),
+   checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing")),args.toArray());
+ }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */
  public OrderStats stats(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();where(f,now);sortOrder(f.sort());
   var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),"ALL",0,1,"ALL",null),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
