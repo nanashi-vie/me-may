@@ -6303,3 +6303,8 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kết quả**: card hôm nay 0/0đ/0 g (không có sách thêm hôm nay); 27/11: 9 cuốn, 5 đơn, 583.000đ, 2,4 kg; 02/12: 3 cuốn, 2 đơn, 180.000đ, 700 g — khớp tổng cộng tay từ `GET /orders/{id}` từng dòng có `soldOn` đúng ngày, bỏ đơn hủy. Danh sách lọc 27/11 có 6 đơn (gồm 1 đơn hủy, đúng contract). Menu `Hôm nay ▾` = Tạo đơn/Thêm sách/Bàn giao, Bộ lọc chọn sẵn Ngày thêm sách, tiêu đề cột `Ngày tạo / Thêm sách / Bàn giao`, 1 lần gọi `sales-summary`. 1440 px đẹp; 375 px trang không tràn (scrollWidth 375), dải card cuộn ngang. Không lỗi console ở trang hiện tại.
 - **Chưa chạy**: đối chiếu bằng file Xuất Excel (fetch `/sales-export` từ script trong trang báo `Failed to fetch`; không tải file qua UI).
 - **Git**: merge `claude/order-day-sales` vào `dev` local (fast-forward), chưa push. DB `me_may_dev` giờ ở V50: nhánh cũ chưa có V50 sẽ lỗi khi đọc `discount_amount`.
+
+### 2026-12-09 — ORDER-DAY-SALES-01-C04 — Màu card và push `dev`
+
+- Owner chọn: số chính xanh lá `#067647`, vạch xanh dương 3px trên đầu card (`--admin-primary`); dòng thiếu gram giữ cam. Kiểm local: màu computed đúng, build đạt, 20 test card đạt. Commit `38e33b0`.
+- Owner yêu cầu push: `git push origin dev` → `64a0a0b..38e33b0` (11 commit ORDER-DAY-SALES-01). Chưa merge `main`, chưa deploy; deploy backend (V50) trước frontend, backup DB và kiểm `discount_amount<>0` = 0 trước.
