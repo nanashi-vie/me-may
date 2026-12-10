@@ -6400,3 +6400,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root): 724 chạy, 0 lỗi, 3 bỏ qua. `npx ng test --watch=false` (`code/frontend`): 103 file, 975 test đạt. `ng build` và `npm run build:workers` đạt, còn 2 cảnh báo dung lượng SCSS ở `search-bar.scss`, `book-detail.scss` (không sửa trong phiên này). Test PIN chạy đỏ trước khi viết code; test đối chiếu backend/frontend viết trước nhưng chưa chạy đỏ riêng.
 - **Trình duyệt local** (`me_may_dev`, đã lên V51): bỏ/đánh dấu dòng lưu được sau khi tải lại, nút bàn giao khóa/mở, nút phụ và dòng xanh, Tổng quan, PIN sai bị từ chối và hộp thoại còn mở. Chưa thử trên trình duyệt: xóa bằng PIN đúng, bàn giao thật, vào thẳng đóng gói, mở lại đơn (có test tự động).
 - **Bước tiếp**: owner merge `main`; rollout theo mục V51 trong ROLLOUT_CHECKS.
+
+### 2026-12-10 — ORDER-IMPORT-DH-01 — Thiết kế nhập lại đơn theo mã DH
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: đồng bộ Ngày bán theo sổ Excel; Nhập lại theo mã `DH-…` và nhận mọi thay đổi từ Excel.
+- **Đã làm**: đối chiếu sổ keep với file xuất (file của khách chỉ nằm trên máy owner, không vào repo): 201 dòng Đang keep trên web, 166 khớp, 65 dòng lệch Ngày bán; viết spec `docs/specs/ORDER_IMPORT_BY_CODE.md`, đăng ký ở `docs/README.md`.
+- **Owner chốt**: cuốn web có, file không có thì giữ lại, tự tích mới xóa; chọn cách so thẳng với đơn trên web theo mã DH.
+- **Kiểm tra**: chưa chạy test vì chưa sửa code. `OrderImportPlanner` hiện báo lỗi và chặn cả file khi đổi Ngày bán của dòng có sẵn (đọc code).
+- **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Owner đã duyệt spec 10/12 và yêu cầu bỏ hẳn cơ chế `_goc`; plan ở `docs/specs/ORDER_IMPORT_BY_CODE_PLAN.md` chờ duyệt. `ORDER-PACK-PIN-01` đã vào `dev` (`b021e12`).
+- **Bẫy đã thấy khi đọc code**: sách ngoài trùng tên sách kho bị `manual_match_confirmation_required` dù chỉ sửa ngày; mã chống trùng phải gồm version đơn, nếu không thì sửa ngược trên web rồi nhập lại sẽ ra `idempotency_conflict`.
