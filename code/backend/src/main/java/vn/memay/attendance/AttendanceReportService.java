@@ -15,7 +15,7 @@ import vn.memay.common.AdminApiException;
 class AttendanceReportService {
     static final int MAX_DAYS = 366;
 
-    record Shift(long employeeId, String name, LocalDate day, OffsetDateTime startedAt,
+    record Shift(long employeeId, LocalDate day, OffsetDateTime startedAt,
                  OffsetDateTime endedAt, Long minutes, AttendanceSession.Status status, boolean outOfSchedule,
                  String lastReason) implements AttendanceTotals.Counted {}
     record Summary(long employeeId, String code, String name, int registeredDays, int workedDays, long minutes,
@@ -45,8 +45,8 @@ class AttendanceReportService {
         var now = time.now();
         LocalDate until = to.plusDays(1);
         List<Shift> shifts = jdbc.query("""
-                select s.*, p.full_name || case when p.deleted_at is null then '' else ' (đã xóa)' end full_name, a.reason
-                from attendance_session s join employee_profile p on p.id=s.employee_id
+                select s.*, a.reason
+                from attendance_session s
                 """ + AttendanceTotals.LAST_EDIT_JOIN + """
                 where s.started_at>=? and s.started_at<?
                 order by s.started_at, s.id
@@ -55,7 +55,7 @@ class AttendanceReportService {
             var start = session.startedAt().atZoneSameInstant(AttendanceTime.ZONE).toOffsetDateTime();
             var end = session.endedAt() == null ? null : session.endedAt()
                     .atZoneSameInstant(AttendanceTime.ZONE).toOffsetDateTime();
-            return new Shift(session.employeeId(), rs.getString("full_name"), start.toLocalDate(),
+            return new Shift(session.employeeId(), start.toLocalDate(),
                     start, end, end == null ? null : Duration.between(start, end).toMinutes(), session.status(now),
                     session.outOfSchedule(), rs.getString("reason"));
         }, from.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime(), until.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime());

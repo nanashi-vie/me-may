@@ -6380,3 +6380,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `AttendanceWorkbook.java`, `AttendanceWorkbookTest.java`, `ATTENDANCE.md` §12.
 - **Kiểm tra**: test đỏ trước rồi xanh; `bash code/backend/run-local.sh -B -ntp test -Dtest='Attendance*Test,Timesheet*Test'` (root) → 15 test, 0 fail. Chưa chạy lại toàn bộ backend, chưa tải file qua trình duyệt.
 - **Git & tiếp theo**: C01 đã push `dev` (`67706f2`); phần này owner yêu cầu commit + push `dev` dạng hotfix (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend.
+
+### 2026-12-10 — ATTENDANCE-EXCEL-01-C03 — Mỗi nhân viên một sheet
+
+- **Mục tiêu (owner chốt qua `/grill-me` 10/12, Asia/Ho_Chi_Minh)**: bỏ sheet Tổng hợp và Chi tiết, mỗi nhân viên một sheet.
+- **Quyết định**: giữ danh sách nhân viên như cũ (người đang hoạt động không có ca vẫn có sheet); bỏ cột Nhân viên, thêm cột Thứ trước Ngày, "Tổng số phút" đổi thành "Tổng giờ"; dòng Tổng chỉ có số ngày làm và tổng giờ; ngày đăng ký nhưng không đi làm vẫn tô xám. Số ngày đăng ký và số ca cần kiểm tra không còn trong Excel, vẫn xem trên web.
+- **File**: `AttendanceWorkbook.java`, `AttendanceReportService.java` (bỏ tên khỏi `Shift` vì không còn dùng), `AttendanceWorkbookTest.java`, `AttendanceIntegrationTest.java`, `TimesheetIntegrationTest.java`, `ATTENDANCE.md` §8/§12, `PROGRESS.md`.
+- **Kiểm tra**: test mới đỏ trước rồi xanh; `bash code/backend/run-local.sh -B -ntp test` (root) → 706 test, 0 fail, 3 skip (live test). Xem ảnh file mẫu bằng Quick Look macOS. Chưa chạy: tải file qua trình duyệt, mở bằng Excel thật.
+- **Giới hạn**: xem nhanh trên macOS (Quick Look) không hiểu thời lượng trên 24 giờ: dòng Tổng 24:30 hiện `[00]:30`. Đã thử `[h]:mm` và `[h]:mm:ss`, vẫn mất phần ngày; giữ `[hh]:mm` (giá trị ô đúng, Excel hiện đúng theo chuẩn).
+- **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend; sau deploy tải thử một file và mở bằng Excel.
