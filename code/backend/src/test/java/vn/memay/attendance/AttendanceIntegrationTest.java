@@ -241,8 +241,9 @@ class AttendanceIntegrationTest {
             assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
             assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(3).getNumericCellValue()).isEqualTo(1);
             assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(4).getNumericCellValue()).isEqualTo(1);
-            assertThat(workbook.getSheet("Chi tiết").getRow(1).getCell(7).getStringCellValue()).isEqualTo("Ghi chú cũ");
-            assertThat(workbook.getSheet("Chi tiết").getRow(2).getCell(5).getStringCellValue()).isEqualTo("Cần kiểm tra");
+            assertThat(workbook.getSheet("Chi tiết").getRow(1).getCell(5).getStringCellValue()).isEqualTo("Ghi chú cũ");
+            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(5).getNumericCellValue()).isEqualTo(1);
+            assertThat(workbook.getSheet("Chi tiết").getPhysicalNumberOfRows()).isEqualTo(9);
         }
     }
 
@@ -356,7 +357,7 @@ class AttendanceIntegrationTest {
         }
         try (var workbook = downloadReport("?from=2026-06-01&to=2026-06-30")) {
             assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(3).getNumericCellValue()).isZero();
-            assertThat(workbook.getSheet("Chi tiết").getPhysicalNumberOfRows()).isEqualTo(1);
+            assertThat(workbook.getSheet("Chi tiết").getPhysicalNumberOfRows()).isEqualTo(31);
         }
     }
 

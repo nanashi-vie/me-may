@@ -6364,3 +6364,19 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `wc -l docs/product/ATTENDANCE.md` → **`370` dòng** (≤ 400 dòng).
   - **Chưa chạy**: backend test (không sửa backend), kiểm tra trực quan trên trình duyệt thật (desktop/mobile) tại `/admin/cham-cong/bao-cao`, `/admin/nhan-vien/:id/cham-cong`, `/admin/cham-cong/lich`.
 - **Git & bước tiếp theo**: owner đã duyệt và yêu cầu commit + push lên branch `dev` (chưa merge `main`, chưa deploy).
+
+### 2026-12-10 — ATTENDANCE-EXCEL-01 — Excel Bảng công: bỏ 2 cột, đủ mọi ngày
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: bỏ cột Trạng thái, Ngoài lịch; xuất tất cả các ngày, ngày không có ca tô xám.
+- **Quyết định**: áp cho sheet Chi tiết, theo khoảng Từ–Đến đã chọn (kể cả ngày chưa tới). Ngày không ai có ca là một dòng xám chỉ có ngày; ngày có ca giữ mỗi ca một dòng, không thêm dòng cho từng nhân viên nghỉ. Sheet Tổng hợp giữ nguyên, gồm "Số ca cần kiểm tra".
+- **File**: `AttendanceWorkbook.java`, `AttendanceWorkbookTest.java`, `AttendanceIntegrationTest.java`, `TimesheetIntegrationTest.java`, `ATTENDANCE.md` §8, `PROGRESS.md`.
+- **Kiểm tra**: test mới đỏ trước (còn đủ 8 cột) rồi xanh; `bash code/backend/run-local.sh -B -ntp test` (root) → 704 test, 0 fail, 3 skip (live test). Chưa chạy: tải file qua trình duyệt; frontend không đổi nên không chạy test frontend.
+- **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend.
+
+### 2026-12-10 — ATTENDANCE-EXCEL-01-C02 — Bỏ phần giây ở giờ bắt đầu/kết thúc
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: hai cột giờ ở sheet Chi tiết chỉ còn giờ:phút.
+- **Quyết định**: cắt giây (không làm tròn lên) để khớp giờ trên web; giá trị ô cũng không còn giây. Tổng số phút vẫn tính từ giờ gốc, nên có thể lệch 1 phút so với lấy hai giờ hiển thị trừ nhau.
+- **File**: `AttendanceWorkbook.java`, `AttendanceWorkbookTest.java`, `ATTENDANCE.md` §12.
+- **Kiểm tra**: test đỏ trước rồi xanh; `bash code/backend/run-local.sh -B -ntp test -Dtest='Attendance*Test,Timesheet*Test'` (root) → 15 test, 0 fail. Chưa chạy lại toàn bộ backend, chưa tải file qua trình duyệt.
+- **Git & tiếp theo**: C01 đã push `dev` (`67706f2`); phần này owner yêu cầu commit + push `dev` dạng hotfix (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend.
