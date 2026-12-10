@@ -142,13 +142,16 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Lịch làm việc: ghi chú tháng hiện đúng tháng, tuần vắt tháng hiện hai ô; nội dung ghi chú cũ đã chuyển sang đúng tháng.
 5. Rollback code không đảo V47 (bảng thừa vô hại, ghi chú cũ còn nguyên); jar cũ vẫn chạy được trên schema V47 nhưng mất PIN chủ và ghi chú tháng mới.
 
-## Xuất Excel đơn hàng và nhập đối chiếu (08/12, không migration)
+## Xuất Excel và Nhập lại đơn theo mã DH (10/12, không migration)
 
-1. Deploy backend trước frontend (frontend cũ gọi `sales-export?from&to` vẫn chạy: thiếu `statuses` = cả 4 trạng thái).
-2. Smoke OWNER: Xuất Excel → chip Hôm nay/Hôm qua/7 ngày/Tất cả, bỏ tích Đóng gói/Hoàn tất; file có cột Nguồn khách.
-3. Mở file bằng Excel thật, lưu, Nhập lại → "File không có thay đổi". Sửa SL một dòng Nháp → màn kiểm hiện đúng một
-   dòng Sửa; hủy hoặc xác nhận trên đơn thử. Nhập lại cùng file → "File này đã được nhập".
-4. Rollback: chỉ code; ghi chú `RECONCILE_IMPORT` còn lại vô hại.
+1. Deploy **backend trước, frontend ngay sau**. Frontend mới không gửi lý do sách trùng tên, backend cũ sẽ từ chối.
+   Trong lúc lệch phiên bản, không dùng trang Nhập lại.
+2. Smoke OWNER: Xuất Excel → chip Hôm nay/Hôm qua/7 ngày/Tất cả, bỏ tích Đóng gói/Hoàn tất; file chỉ có sheet `Don hang`.
+3. Mở file bằng Excel thật, lưu, Nhập lại → "File không có thay đổi".
+4. **Sửa 65 Ngày bán Đang keep**: chủ chọn file đã sửa ngày → Kiểm tra. Phải thấy **65 sửa, 24 đơn, 0 thêm, 0 xóa**,
+   mọi dòng chỉ đổi Ngày bán. Khác số này thì dừng, không bấm Nhập (đơn đã đổi trên web sau lúc xuất là lý do thường gặp).
+   Đúng thì Nhập, rồi kiểm tra lại cùng file phải ra "File không có thay đổi".
+5. Rollback: chỉ code, rollback cả hai phía; ghi chú `RECONCILE_IMPORT` còn lại vô hại.
 
 ## Đồng bộ khách hàng – Xuất bill và kênh Facebook/Instagram (08/12, V48)
 

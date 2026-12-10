@@ -6409,3 +6409,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chưa chạy test vì chưa sửa code. `OrderImportPlanner` hiện báo lỗi và chặn cả file khi đổi Ngày bán của dòng có sẵn (đọc code).
 - **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Owner đã duyệt spec 10/12 và yêu cầu bỏ hẳn cơ chế `_goc`; plan ở `docs/specs/ORDER_IMPORT_BY_CODE_PLAN.md` chờ duyệt. `ORDER-PACK-PIN-01` đã vào `dev` (`b021e12`).
 - **Bẫy đã thấy khi đọc code**: sách ngoài trùng tên sách kho bị `manual_match_confirmation_required` dù chỉ sửa ngày; mã chống trùng phải gồm version đơn, nếu không thì sửa ngược trên web rồi nhập lại sẽ ra `idempotency_conflict`.
+
+### 2026-12-10 — ORDER-IMPORT-DH-01-C02 — Nhập lại đơn theo mã DH: code, review, kiểm thử
+
+- **Mục tiêu (owner duyệt spec và plan, "Duyệt, làm luôn", 10/12, Asia/Ho_Chi_Minh)**: plan `docs/specs/ORDER_IMPORT_BY_CODE_PLAN.md`, Task 0–6, trong một phiên trên branch `claude/order-import-dh` (từ `dev` `b021e12`).
+- **Backend**: `OrderLineMatcher`, `OrderSheetReader` mới (đọc theo tên cột); viết lại `OrderImportPlanner/Service/Dtos/Controller`; xóa `OrderImportReader` và mọi phần `_goc`; `OrderDraftService` và `CatalogMatchService` bỏ lý do sách trùng tên, chỉ hỏi khi thêm hoặc đổi tên. **Frontend**: màn Nhập lại (trước → sau, ô tích, dòng bỏ qua), form sách bỏ ô lý do.
+- **Quyết định khi làm**: khóa idempotency sinh từ fingerprint (có version đơn) để nhập lại sau khi sửa ngược trên web vẫn áp được; JSON cũ có `reason` được bỏ qua thay vì lỗi; số quá lớn, Lô > 60 hoặc Tên > 300 ký tự là lỗi dòng ở màn xem trước; tên khách so với mọi kênh liên hệ; danh sách dòng bỏ qua đặt trên danh sách đơn; mỗi danh sách tích gửi bằng một trường (Tomcat giới hạn 50 phần mỗi form).
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root) → 766 test, 0 lỗi, 3 bỏ qua; `npx ng test --watch=false` (`code/frontend`) → 103 file, 977 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Review độc lập: 6 lỗi Important đã sửa, test đỏ trước. Kiểm API local và giao diện: [bằng chứng](verification/ORDER_VERIFICATION.md).
+- **Chưa chạy**: mở–lưu bằng Excel thật; luồng có đăng nhập thật trong trình duyệt (giao diện kiểm bằng phản hồi đã lưu từ backend); 65 Ngày bán trên production.
+- **Để sau (Minor từ review)**: "N dòng bỏ qua" đếm lỗi, không đếm dòng; tên chỉ có dấu câu ("???") nhập hai lần sẽ thêm hai cuốn; thiếu tồn ở đơn Nháp có thể chỉ vào dòng khác; công thức hỏng ở cột Trạng thái/Nguồn khách làm bỏ cả dòng; sau 409 danh sách dòng bỏ qua cũ hiện dưới tiêu đề "Lỗi cần sửa trong file".
+- **Dữ liệu local**: đơn giả DH-000018 trong `me_may_dev` còn vài dòng "QA Sách …".
+- **Git & tiếp theo**: đã commit trên branch, chưa push, chưa merge `dev`. Owner duyệt thì gộp vào `dev`; deploy backend trước frontend, rồi nhập file 65 ngày theo ROLLOUT_CHECKS. Giữ spec và plan tới khi owner nghiệm thu.

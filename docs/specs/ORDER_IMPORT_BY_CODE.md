@@ -1,7 +1,7 @@
 # Spec Nhập lại đơn theo mã DH (`ORDER-IMPORT-DH-01`)
 
 Trạng thái: **owner duyệt 10/12/2026, chưa viết code**. Khi xong, gộp vào
-[ORDER_ITEMS §6](../product/ORDER_ITEMS.md#6-xuất-excel-đơn-hàng-và-nhập-đối-chiếu-owner-duyệt-08122026),
+[ORDER_ITEMS §6](../product/ORDER_ITEMS.md#6-xuất-excel-đơn-hàng-và-nhập-lại-theo-mã-dh-owner-duyệt-0812-thay-phần-nhập-10122026),
 bằng chứng vào VERIFICATION/DEV_LOG rồi xóa file này.
 
 Dấu **[owner]** là điều owner đã nói hoặc chọn. Dấu **[đề xuất]** là lựa chọn của agent, owner
