@@ -85,7 +85,7 @@ class OrderDraftTest extends OrderTestSupport {
  @Test void manualConfirmationIsBoundToCurrentMatchesAndTitle(){
   var b=ready();long id=draft();var matches=matching.match(b.title());
   assertThatThrownBy(()->drafts.addItem(id,item(0,"MANUAL",null,b.title(),1L,1,1L,null),owner)).isInstanceOfSatisfying(CatalogMatchService.ManualMatchException.class,e->assertThat(e.matches.items()).isNotEmpty());
-  var confirmation=new MatchConfirmation(matches.normalizedTitle(),matches.fingerprint(),"Different physical copy");
+  var confirmation=new MatchConfirmation(matches.normalizedTitle(),matches.fingerprint());
   drafts.addItem(id,item(0,"MANUAL",null,b.title(),1L,1,1L,confirmation),owner);
   ready();
   assertThatThrownBy(()->drafts.addItem(id,item(1,"MANUAL",null,b.title(),1L,1,1L,confirmation),owner)).isInstanceOf(CatalogMatchService.ManualMatchException.class);
@@ -128,25 +128,51 @@ class OrderDraftTest extends OrderTestSupport {
  }
  @Test void draftRemovalDoesNotRequireReason(){long id=draft();long item=manual(id,100L,1,250);drafts.removeItem(id,item,new ReasonRequest(0L,UUID.randomUUID(),null),owner);assertThat(orders.require(id,false).items()).isEmpty();}
 
+ private long manualLine(long order,long version,String title,MatchConfirmation c){drafts.addItem(order,item(version,"MANUAL",null,title,75000L,1,250L,c),owner);return Long.parseLong(orders.require(order,false).items().getLast().id());}
+ private String evidence(long itemId){return jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);}
+ private ItemRequest day(long version,String title,long price,String soldOn){return new ItemRequest(version,UUID.randomUUID(),"MANUAL",null,title,price,1L,250L,null,null,soldOn,null);}
+ @Test void sameTitleEditNeverAsksAgain(){
+  var b=ready();rename(b.id(),"Something else");long id=draft();long line=manualLine(id,0,"Alpha",null);
+  rename(b.id(),"Alpha");
+  drafts.updateItem(id,line,day(1,"Alpha",75000L,"2026-11-03"),owner);
+  assertThat(orders.require(id,false).items().getFirst().soldOn()).isEqualTo("2026-11-03");
+ }
+ @Test void sameTitleEditSurvivesCatalogueVersionChange(){
+  var b=ready();rename(b.id(),"Alpha");long id=draft();var m=matching.match("Alpha");
+  long line=manualLine(id,0,"Alpha",confirmed(m));
+  jdbc.update("update book_copy set version=version+1 where id=?",Long.parseLong(b.id()));
+  drafts.updateItem(id,line,day(1,"Alpha",99000L,null),owner);
+  assertThat(orders.require(id,false).items().getFirst().unitPriceVnd()).isEqualTo(99000L);assertThat(evidence(line)).isEqualTo(m.fingerprint());
+ }
+ @Test void renameToExactTitleStillAsks(){
+  var b=ready();rename(b.id(),"Alpha");long id=draft();long line=manualLine(id,0,"Beta",null);
+  assertThatThrownBy(()->drafts.updateItem(id,line,day(1,"Alpha",75000L,null),owner)).isInstanceOf(CatalogMatchService.ManualMatchException.class);
+ }
+ @Test void exactTitleNeedsOnlyConfirmation(){
+  var b=ready();rename(b.id(),"Alpha");long id=draft();var m=matching.match("Alpha");
+  assertThatThrownBy(()->manualLine(id,0,"Alpha",null)).isInstanceOf(CatalogMatchService.ManualMatchException.class);
+  assertThat(evidence(manualLine(id,0,"Alpha",confirmed(m)))).isEqualTo(m.fingerprint());
+ }
+ private static MatchConfirmation confirmed(MatchResult m){return new MatchConfirmation(m.normalizedTitle(),m.fingerprint());}
  private void rename(String id,String title){jdbc.update("update book_copy set title=? where id=?",title,Long.parseLong(id));}
- @Test void nearTitleSavesWithoutReason(){
+ @Test void nearTitleSavesWithoutConfirmation(){
   rename(ready().id(),"Harry Potter tập 3");long id=draft();
   drafts.addItem(id,item(0,"MANUAL",null,"Harry Potter tập 2",1L,1,1L,null),owner);
-  assertThat(orders.require(id,false).items().getFirst().manualMatchOverrideReason()).isNull();
+  assertThat(evidence(Long.parseLong(orders.require(id,false).items().getFirst().id()))).isNull();
  }
  @Test void titleDifferingOnlyByPunctuationStillNeedsConfirmation(){
   rename(ready().id(),"Totto-chan!");long id=draft();
   assertThatThrownBy(()->drafts.addItem(id,item(0,"MANUAL",null,"totto chan",1L,1,1L,null),owner)).isInstanceOfSatisfying(CatalogMatchService.ManualMatchException.class,e->assertThat(e.matches.items().getFirst().exact()).isTrue());
  }
- @Test void unchangedOldLineKeepsStoredReasonWhenNoLongerExact(){
+ @Test void unchangedOldLineKeepsEvidenceWhenNoLongerExact(){
   var b=ready();long id=draft();var m=matching.match(b.title());
-  drafts.addItem(id,item(0,"MANUAL",null,b.title(),75000L,1,1L,new MatchConfirmation(m.normalizedTitle(),m.fingerprint(),"Different physical copy")),owner);
+  drafts.addItem(id,item(0,"MANUAL",null,b.title(),75000L,1,1L,new MatchConfirmation(m.normalizedTitle(),m.fingerprint())),owner);
   long itemId=Long.parseLong(orders.require(id,false).items().getFirst().id());
   rename(b.id(),"Hoàn toàn khác");
   drafts.updateItem(id,itemId,item(1,"MANUAL",null,b.title(),99000L,1,1L,null),owner);
-  var row=jdbc.queryForMap("select manual_match_override_reason r,manual_match_evidence e,unit_price_vnd p from order_items where id=?",itemId);
-  assertThat(row).containsEntry("r","Different physical copy").containsEntry("e",m.fingerprint()).containsEntry("p",99000L);
+  var row=jdbc.queryForMap("select manual_match_evidence e,unit_price_vnd p from order_items where id=?",itemId);
+  assertThat(row).containsEntry("e",m.fingerprint()).containsEntry("p",99000L);
   drafts.updateItem(id,itemId,item(2,"MANUAL",null,"Tên mới hẳn",99000L,1,1L,null),owner);
-  assertThat(orders.require(id,false).items().getFirst().manualMatchOverrideReason()).isNull();
+  assertThat(evidence(itemId)).isNull();
  }
 }

@@ -116,12 +116,10 @@ describe('OrderItemForm', () => {
     c.open(order, item);
     c.match.set({ normalizedTitle: 'old', fingerprint: 'old', items: [] });
     c.matchState.set('ready');
-    c.model.overrideReason = 'old';
     c.model.confirmed = true;
     c.titleChanged('Changed');
     expect(c.match()).toBeNull();
     expect(c.model.confirmed).toBe(false);
-    expect(c.model.overrideReason).toBe('');
   });
   it('debounces title matching for 350ms and cancels old title', async () => {
     vi.useFakeTimers();
@@ -137,6 +135,30 @@ describe('OrderItemForm', () => {
       expect(api.matches).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       expect(api.matches).toHaveBeenCalledExactlyOnceWith('Second');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('editing asks for the tick only after the title changes', async () => {
+    vi.useFakeTimers();
+    try {
+      const { c, api } = setup();
+      api.matches.mockImplementation((() => of(result({ ...book, exact: true }))) as any);
+      c.open(order, { ...item, soldOn: '2026-11-03' } as OrderItem);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(api.matches).not.toHaveBeenCalled();
+      expect(c.exactMatches()).toEqual([]);
+      expect(c.valid()).toBe(true);
+      c.titleChanged('Sách cuối');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(api.matches).toHaveBeenCalledExactlyOnceWith('Sách cuối');
+      expect(c.valid()).toBe(false);
+      c.model.confirmed = true;
+      expect(c.valid()).toBe(true);
+      c.titleChanged('Outside');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(api.matches).toHaveBeenCalledOnce();
+      expect(c.valid()).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -198,33 +220,30 @@ describe('OrderItemForm', () => {
       expect(text()).toContain('MM-000006');
       expect(text()).not.toContain('Đang kiểm tra sách tương tự');
     });
-    it('near suggestions do not require a reason', async () => {
+    it('near suggestions do not require a tick', async () => {
       const { c, f, type, text } = await manual(() => of(result(book)));
       await type('sách cuố');
       expect(text()).toContain('Có sách tên gần giống');
-      expect(f.nativeElement.querySelector('textarea[name=overrideReason]')).toBeNull();
+      expect(f.nativeElement.querySelector('input[name=confirmed]')).toBeNull();
       expect(c.valid()).toBe(true);
       const saved = vi.fn();
       c.saved.subscribe(saved);
       c.submit();
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ title: 'sách cuố', matchConfirmation: null }));
     });
-    it('an exact title requires a reason and a tick', async () => {
-      const { c, type, text } = await manual(() => of(result({ ...book, exact: true })));
+    it('an exact title needs only the tick', async () => {
+      const { f, c, type, text } = await manual(() => of(result({ ...book, exact: true })));
       await type('sách cuối');
       expect(text()).toContain('Tên trùng với sách trên website');
       expect(c.valid()).toBe(false);
-      c.model.overrideReason = 'Bản khác';
-      expect(c.valid()).toBe(false);
+      expect(f.nativeElement.querySelector('textarea')).toBeNull();
       c.model.confirmed = true;
       expect(c.valid()).toBe(true);
       const saved = vi.fn();
       c.saved.subscribe(saved);
       c.submit();
       expect(saved).toHaveBeenCalledWith(
-        expect.objectContaining({
-          matchConfirmation: { normalizedTitle: 'sach cuoi', fingerprint: 'fp', reason: 'Bản khác' },
-        }),
+        expect.objectContaining({ matchConfirmation: { normalizedTitle: 'sach cuoi', fingerprint: 'fp' } }),
       );
     });
     it('locks while checking, then allows saving and retrying after a failure', async () => {
@@ -320,9 +339,10 @@ describe('OrderItemForm', () => {
       expect(c.valid()).toBe(false);
     });
     it('never offers to change the source of a saved manual line', async () => {
-      const { c, f, text, button } = await manual(() => of(result(book)));
+      const { c, f, type, text, button } = await manual(() => of(result(book)));
       c.open(order, item);
       await vi.advanceTimersByTimeAsync(400);
+      await type('sách cuố');
       expect(text()).toContain('MM-000006');
       expect(button('Chọn sách này')).toBeUndefined();
       expect(f.nativeElement.querySelector('select[name=source]').disabled).toBe(true);

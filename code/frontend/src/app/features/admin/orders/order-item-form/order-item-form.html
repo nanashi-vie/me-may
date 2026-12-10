@@ -117,14 +117,7 @@
                 @for (book of exactMatches(); track book.id) {
                   <ng-container [ngTemplateOutlet]="suggestion" [ngTemplateOutletContext]="{ $implicit: book }" />
                 }
-                <label
-                  ><span>Lý do vẫn dùng sách ngoài *</span
-                  ><textarea
-                    name="overrideReason"
-                    maxlength="1000"
-                    [(ngModel)]="model.overrideReason"
-                  ></textarea></label
-                ><label class="check"
+                <label class="check"
                   ><input name="confirmed" type="checkbox" [(ngModel)]="model.confirmed" />Đã kiểm
                   tra và xác nhận đây là sách ngoài</label
                 >

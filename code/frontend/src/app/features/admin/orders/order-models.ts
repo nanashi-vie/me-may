@@ -118,7 +118,6 @@ export interface OrderItem {
   unitPriceVnd: number;
   quantity: number;
   unitWeightGrams: number | null;
-  manualMatchOverrideReason: string | null;
   addedAt: string;
   /** Sale date (yyyy-MM-dd, shop clock); starts as the day the line was added. */
   soldOn: string;
@@ -259,7 +258,6 @@ export interface MatchResult {
 export interface MatchConfirmation {
   normalizedTitle: string;
   fingerprint: string;
-  reason: string;
 }
 export interface MutationMeta {
   version: number;

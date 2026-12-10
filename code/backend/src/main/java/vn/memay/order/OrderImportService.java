@@ -72,7 +72,7 @@ public class OrderImportService {
  }
  private void add(AdminUser actor,long orderId,Change c,UUID request,String reason){
   MatchConfirmation confirmation=null;
-  if("MANUAL".equals(c.sourceType())){var m=match.match(c.title());if(m.items().stream().anyMatch(CatalogCandidate::exact))confirmation=new MatchConfirmation(m.normalizedTitle(),m.fingerprint(),reason);}
+  if("MANUAL".equals(c.sourceType())){var m=match.match(c.title());if(m.items().stream().anyMatch(CatalogCandidate::exact))confirmation=new MatchConfirmation(m.normalizedTitle(),m.fingerprint());}
   drafts.addItem(orderId,new ItemRequest(version(orderId),request,c.sourceType(),c.bookCopyId(),"MANUAL".equals(c.sourceType())?c.title():null,c.unitPrice(),c.quantity(),c.weight(),confirmation,null,c.soldOn()==null?null:c.soldOn().toString(),c.lot(),c.categoryCode()),actor);
  }
  private long version(long orderId){return db.jdbc.queryForObject("select version from orders where id=?",Long.class,orderId);}

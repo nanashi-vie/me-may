@@ -70,7 +70,7 @@ public class OrderDraftService {
   long price=number(r.unitPriceVnd(),"unitPriceVnd",0,MAX_PRICE),quantity=number(r.quantity(),"quantity",1,999999);Long weight=r.unitWeightGrams();
   boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=text(r.reason(),"reason",1000,reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
-  Long book=null,listing=null,campaign=null;String code=null,title,reason=null,evidence=null;
+  Long book=null,listing=null,campaign=null;String code=null,title,evidence=null;
   if(source.equals("CATALOG")){
    book=id(r.bookCopyId()==null&&old!=null?old.bookCopyId():r.bookCopyId(),"bookCopyId");
    if(old!=null&&!book.toString().equals(old.bookCopyId()))throw AdminApiException.field("bookCopyId","Không đổi sách của dòng đã thêm");
@@ -81,15 +81,10 @@ public class OrderDraftService {
    if(old!=null&&price==old.unitPriceVnd())campaign=old.flashSaleCampaignId()==null?null:Long.parseLong(old.flashSaleCampaignId());
   }else{
    if(r.bookCopyId()!=null&&!r.bookCopyId().isBlank())throw AdminApiException.field("bookCopyId","Sách ngoài không tham chiếu catalogue");
-   title=text(r.title(),"title",300,true);number(weight,"unitWeightGrams",1,MAX);var confirmation=r.matchConfirmation();
-   if(confirmation==null&&old!=null&&title.equals(old.titleSnapshot())&&old.manualMatchOverrideReason()!=null){
-    var oldEvidence=db.jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);
-    confirmation=new MatchConfirmation(TitleMatch.normalize(title),oldEvidence,old.manualMatchOverrideReason());
-   }
-   reason=match.confirm(title,confirmation);if(reason!=null)evidence=confirmation.fingerprint();
-   else if(old!=null&&title.equals(old.titleSnapshot())&&old.manualMatchOverrideReason()!=null){
-    reason=old.manualMatchOverrideReason();evidence=db.jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);
-   }
+   title=text(r.title(),"title",300,true);number(weight,"unitWeightGrams",1,MAX);
+   // Only a new line or a new title can duplicate a website book; other edits keep what was confirmed before.
+   if(old!=null&&title.equals(old.titleSnapshot()))evidence=db.jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);
+   else evidence=match.confirm(title,r.matchConfirmation());
   }
   if(weight!=null)number(weight,"unitWeightGrams",1,MAX);
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
@@ -101,9 +96,9 @@ public class OrderDraftService {
    category=db.jdbc.query("select id from category where code=?",(rs,n)->rs.getLong(1),catCode).stream().findFirst().orElseThrow(()->AdminApiException.field("categoryCode","Chọn thể loại trong danh sách"));
   }
   if(d.status()==Status.KEEPING&&weight==null)throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng trước khi giữ");
-  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,reason,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category,campaign);
+  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category,campaign);
   else{boolean recheck=quantity>old.quantity()||!title.equals(old.titleSnapshot()); // More copies or another title must be checked again.
-   db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_override_reason=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,reason,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
+   db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
  }
