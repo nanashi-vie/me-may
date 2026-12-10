@@ -70,6 +70,18 @@ describe('OrderApi', () => {
     request.flush(null);
     http.verify();
   });
+  it('sends every ticked line and row of a re-import as its own form field', () => {
+    const { api, http } = setup();
+    api.reconcileConfirm(new File(['x'], 'don.xlsx'), 'fp', [1, 2], [8]).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const request = http.expectOne('/api/v1/admin/orders/reconcile-import/confirm');
+    const form = request.request.body as FormData;
+    expect(form.get('fingerprint')).toBe('fp');
+    expect(form.getAll('removeItemIds')).toEqual(['1', '2']);
+    expect(form.getAll('addRows')).toEqual(['8']);
+    request.flush({ orders: 0, added: 0, updated: 0, removed: 0, links: [] });
+    http.verify();
+  });
   it('csrf refresh retries the exact requestId and body', () => {
     const { api, http } = setup();
     const body = {

@@ -4,7 +4,7 @@
   </a>
   <h1>Nhập lại đơn hàng</h1>
 </div>
-<p>Dùng file từ nút Xuất Excel ở danh sách đơn. Sửa Số lượng, Giá bán, thêm dòng mới hoặc xóa dòng của đơn Nháp và Đang keep, rồi kiểm tra file trước khi nhập.</p>
+<p>Web tìm đơn theo Mã đơn (DH-…) và lấy theo Excel. Ô để trống thì giữ nguyên trên web. Chỉ sửa đơn Nháp và Đang keep.</p>
 @if (!owner()) {
   <p class="error" role="alert">Chỉ chủ tiệm được nhập lại đơn hàng.</p>
 } @else {
@@ -17,7 +17,7 @@
       accept=".xlsx"
       ariaLabel="File Excel đơn hàng"
       prompt="Chọn file Excel hoặc kéo thả vào đây"
-      hint="File .xlsx xuất từ web · tối đa 10 MB"
+      hint="File .xlsx có cột Mã đơn · tối đa 10 MB"
       [fileName]="file()?.name ?? ''"
       [disabled]="busy()"
       (filesSelected)="filesSelected($event)"
@@ -31,14 +31,14 @@
 
   @if (issues().length) {
     <section class="import-issues" aria-labelledby="order-import-issues">
-      <h2 id="order-import-issues">Lỗi cần sửa trong file</h2>
+      <h2 id="order-import-issues">{{ error() ? 'Lỗi cần sửa trong file' : 'Dòng bị bỏ qua' }}</h2>
       <ul>
         @for (i of issues(); track $index) {
           <li>{{ issueText(i) }}</li>
         }
       </ul>
-      @if ((preview()?.totalIssues ?? 0) > issues().length) {
-        <p>Còn {{ preview()!.totalIssues - issues().length }} lỗi khác.</p>
+      @if (skipped() > issues().length) {
+        <p>Còn {{ skipped() - issues().length }} dòng khác.</p>
       }
     </section>
   }
@@ -46,40 +46,58 @@
   @if (preview(); as p) {
     <section class="import-step" aria-labelledby="order-import-review">
       <h2 id="order-import-review">2. Xem thay đổi</h2>
-      @if (p.alreadyImported) {
-        <p class="notice" role="status">File này đã được nhập. Xuất lại nếu cần sửa tiếp.</p>
-      } @else if (noChange()) {
+      @if (noChange()) {
         <p class="notice" role="status">File không có thay đổi.</p>
       }
-      @if (p.orders.length) {
-        <p class="summary">
-          Tổng: {{ counts().orders }} đơn · {{ counts().remove }} xóa · {{ counts().update }} sửa · {{ counts().add }} thêm (file xuất {{ exportedAt() }})
-        </p>
-        @for (o of p.orders; track o.orderId) {
-          <article class="order-changes">
-            <h3>{{ heading(o) }}</h3>
-            <p class="order-line">{{ o.orderCode }} · {{ statusLabels[o.status] ?? o.status }}</p>
+      <p class="summary" aria-live="polite">
+        Tổng: {{ counts().orders }} đơn · {{ counts().update }} sửa · {{ counts().add }} thêm · {{ counts().remove }} xóa{{ skipped() ? ' · ' + skipped() + ' dòng bỏ qua' : '' }}
+      </p>
+      @for (o of p.orders; track o.orderId) {
+        <article class="order-changes">
+          <h3>{{ heading(o) }}</h3>
+          <p class="order-line">{{ o.orderCode }} · {{ statusLabels[o.status] ?? o.status }}</p>
+          @for (w of o.warnings; track $index) {
+            <p class="warning">{{ w }}</p>
+          }
+          @if (o.changes.length) {
             <ul>
-              @for (c of o.changes; track $index) {
-                <li class="change" [class.remove]="c.kind === 'REMOVE'" [class.update]="c.kind === 'UPDATE'" [class.add]="c.kind === 'ADD'">
-                  <span class="kind">{{ c.kind === 'REMOVE' ? '− Xóa' : c.kind === 'UPDATE' ? '~ Sửa' : '+ Thêm' }}</span>
-                  <span>{{ describe(c) }}</span>
+              @for (c of o.changes; track c.row) {
+                <li class="change" [class.update]="c.kind === 'UPDATE'" [class.add]="c.kind === 'ADD'">
+                  <span class="kind">{{ c.kind === 'UPDATE' ? '~ Sửa' : '+ Thêm' }}</span>
+                  @if (c.optional) {
+                    <label class="pick"><input type="checkbox" [checked]="addRows().has(c.row)" [disabled]="busy()" (change)="tickAdd(c)" />{{ describe(c) }}</label>
+                  } @else {
+                    <span>{{ describe(c) }}</span>
+                  }
+                  @for (d of c.diffs; track d.field) {
+                    <span class="diff">{{ diff(d) }}</span>
+                  }
                   @for (w of c.warnings; track $index) {
                     <small class="warning">{{ w }}</small>
                   }
                 </li>
               }
             </ul>
-            @if (o.unchanged) {
-              <p class="unchanged">Không đổi: {{ o.unchanged }} dòng</p>
-            }
-          </article>
-        }
+          }
+          @if (o.extras.length) {
+            <p class="extras-title">Web có, file không có (giữ lại nếu không tích):</p>
+            <ul>
+              @for (e of o.extras; track e.itemId) {
+                <li class="change" [class.remove]="removeIds().has(e.itemId)">
+                  <label class="pick"><input type="checkbox" [checked]="removeIds().has(e.itemId)" [disabled]="busy()" (change)="tickRemove(e)" /><span class="kind">Xóa</span>{{ describeExtra(e) }}</label>
+                </li>
+              }
+            </ul>
+          }
+          @if (o.unchanged) {
+            <p class="unchanged">Không đổi: {{ o.unchanged }} dòng</p>
+          }
+        </article>
       }
-      <button type="button" class="primary" (click)="confirm()" [disabled]="!canConfirm()">Xác nhận nhập</button>
+      <button type="button" class="primary" (click)="confirm()" [disabled]="!canConfirm()">Nhập {{ total() }} thay đổi{{ skipped() ? ', bỏ qua ' + skipped() + ' dòng' : '' }}</button>
       @if (askRemove()) {
         <div class="remove-confirm" role="alertdialog" aria-labelledby="order-import-remove">
-          <p id="order-import-remove">Sẽ xóa {{ counts().removedBooks }} cuốn khỏi {{ counts().removedOrders }} đơn. Kiểm tra lại các dòng Xóa trước khi nhập.</p>
+          <p id="order-import-remove">Sẽ xóa {{ counts().removedBooks }} cuốn khỏi {{ counts().removedOrders }} đơn. Kiểm tra lại các dòng đã tích trước khi nhập.</p>
           <div class="actions">
             <button type="button" class="secondary" (click)="askRemove.set(false)">Hủy</button>
             <button type="button" class="danger" (click)="send()">Xóa và nhập</button>
@@ -92,7 +110,10 @@
   @if (result(); as r) {
     <section class="import-step" aria-labelledby="order-import-done">
       <h2 id="order-import-done">Đã nhập</h2>
-      <p role="status">Đã nhập: {{ r.orders }} đơn · {{ r.added }} thêm · {{ r.updated }} sửa · {{ r.removed }} xóa</p>
+      <p role="status">Đã nhập: {{ r.orders }} đơn · {{ r.updated }} sửa · {{ r.added }} thêm · {{ r.removed }} xóa</p>
+      @if (skipped()) {
+        <p class="warning">{{ skipped() }} dòng bị bỏ qua, xem lý do ở trên.</p>
+      }
       <ul>
         @for (l of r.links; track l.id) {
           <li><a [routerLink]="['/admin/orders', l.id]">{{ l.orderCode }}</a></li>

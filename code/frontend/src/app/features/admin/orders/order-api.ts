@@ -51,11 +51,13 @@ export class OrderApi {
     body.set('file', file);
     return this.http.mutate<ReconcilePreview>('POST', '/orders/reconcile-import/preview', body);
   }
-  /** Applies the checked file; fingerprint must come from the latest preview of the same file. */
-  reconcileConfirm(file: File, fingerprint: string) {
+  /** Applies the checked file; fingerprint and the ticked rows must come from the latest preview of the same file. */
+  reconcileConfirm(file: File, fingerprint: string, removeItemIds: number[], addRows: number[]) {
     const body = new FormData();
     body.set('file', file);
     body.set('fingerprint', fingerprint);
+    for (const id of removeItemIds) body.append('removeItemIds', String(id));
+    for (const row of addRows) body.append('addRows', String(row));
     return this.http.mutate<ReconcileResult>('POST', '/orders/reconcile-import/confirm', body);
   }
   detail(id: string) {

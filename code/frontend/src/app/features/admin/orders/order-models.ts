@@ -390,9 +390,15 @@ export type ExcelExportQuery = {
 
 /** One row-level problem in an imported file (same shape as the book import). */
 export type ReconcileIssue = { sheet: string | null; row: number | null; column: string; code: string; message: string };
+export type ReconcileDiff = {
+  field: 'soldOn' | 'quantity' | 'unitPrice' | 'weight' | 'title' | 'lot' | 'category';
+  before: string | null;
+  after: string | null;
+};
+/** Values are those after the import; optional rows are added only when ticked. */
 export type ReconcileChange = {
-  kind: 'ADD' | 'UPDATE' | 'REMOVE';
-  row: number | null;
+  kind: 'ADD' | 'UPDATE';
+  row: number;
   itemId: number | null;
   sourceType: 'CATALOG' | 'MANUAL';
   bookCopyId: string | null;
@@ -400,33 +406,35 @@ export type ReconcileChange = {
   title: string | null;
   lot: string | null;
   categoryCode: string | null;
-  soldOn: string | null;
+  soldOn: string;
   weight: number | null;
   quantity: number;
   unitPrice: number;
-  beforeQuantity: number | null;
-  beforePrice: number | null;
+  diffs: ReconcileDiff[];
+  optional: boolean;
   warnings: string[];
 };
+/** A book on the web that the file does not have; removed only when ticked. */
+export type ReconcileExtra = { itemId: number; bookCode: string | null; title: string; soldOn: string; quantity: number; unitPrice: number };
 export type ReconcileOrderPlan = {
   orderId: number;
   orderCode: string;
+  version: number;
   customerCode: string | null;
   customerName: string | null;
   customerChannel: string | null;
   status: OrderStatus;
   changes: ReconcileChange[];
+  extras: ReconcileExtra[];
   unchanged: number;
+  warnings: string[];
 };
-/** Check result of an edited order Excel file; fingerprint is null while it cannot be imported. */
+/** Check result of an order Excel file; issues are the rows left out, the others can still be imported. */
 export type ReconcilePreview = {
-  exportId: string;
-  exportedAt: string;
   orders: ReconcileOrderPlan[];
   issues: ReconcileIssue[];
   totalIssues: number;
-  alreadyImported: boolean;
-  fingerprint: string | null;
+  fingerprint: string;
 };
 export type ReconcileResult = {
   orders: number;
