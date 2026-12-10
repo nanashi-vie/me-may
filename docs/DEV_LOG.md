@@ -6372,3 +6372,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `AttendanceWorkbook.java`, `AttendanceWorkbookTest.java`, `AttendanceIntegrationTest.java`, `TimesheetIntegrationTest.java`, `ATTENDANCE.md` §8, `PROGRESS.md`.
 - **Kiểm tra**: test mới đỏ trước (còn đủ 8 cột) rồi xanh; `bash code/backend/run-local.sh -B -ntp test` (root) → 704 test, 0 fail, 3 skip (live test). Chưa chạy: tải file qua trình duyệt; frontend không đổi nên không chạy test frontend.
 - **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend.
+
+### 2026-12-10 — ATTENDANCE-EXCEL-01-C02 — Bỏ phần giây ở giờ bắt đầu/kết thúc
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: hai cột giờ ở sheet Chi tiết chỉ còn giờ:phút.
+- **Quyết định**: cắt giây (không làm tròn lên) để khớp giờ trên web; giá trị ô cũng không còn giây. Tổng số phút vẫn tính từ giờ gốc, nên có thể lệch 1 phút so với lấy hai giờ hiển thị trừ nhau.
+- **File**: `AttendanceWorkbook.java`, `AttendanceWorkbookTest.java`, `ATTENDANCE.md` §12.
+- **Kiểm tra**: test đỏ trước rồi xanh; `bash code/backend/run-local.sh -B -ntp test -Dtest='Attendance*Test,Timesheet*Test'` (root) → 15 test, 0 fail. Chưa chạy lại toàn bộ backend, chưa tải file qua trình duyệt.
+- **Git & tiếp theo**: C01 đã push `dev` (`67706f2`); phần này owner yêu cầu commit + push `dev` dạng hotfix (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend.

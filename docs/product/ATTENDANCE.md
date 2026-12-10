@@ -364,7 +364,7 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 - Flyway V21 tạo dữ liệu chấm công tách khỏi catalogue; V22/V23 ghi chú cũ; V45 xóa mềm hồ sơ; **V47** (`V47__attendance_owner_pin_month_notes.sql`) thêm `owner_pin_credential` và `attendance_month_note`, chuyển ghi chú cũ. API dưới `/api/v1/admin/attendance` yêu cầu OWNER; thao tác ghi dùng CSRF hiện hành.
 - PIN 6 chữ số hash BCrypt. Sau 5 lần sai, khóa thử PIN đó 5 phút. Grant 5 phút trượt (mục 5), mở khóa PIN chủ 5 phút trượt (mục 7a). Phiên admin hết sau 60 phút không thao tác (`server.servlet.session.timeout=60m`).
 - Chỉ một ca mở mỗi nhân viên. Lịch, hồ sơ, ca và ghi chú tháng dùng phiên bản để từ chối dữ liệu cũ. Ghi chú tháng không đổi mốc chấm công.
-- Bảng công và Excel dùng chung phép tính. Số phút ca hoàn tất lấy phần nguyên của thời lượng thực tế; ca mở có số phút trống. Sheet Chi tiết dùng ngày dd/mm/yyyy, giờ HH:mm:ss và thời lượng HH:mm dưới dạng số Excel; thời lượng trên 24 giờ giữ nguyên tổng giờ.
+- Bảng công và Excel dùng chung phép tính. Số phút ca hoàn tất lấy phần nguyên của thời lượng thực tế; ca mở có số phút trống. Sheet Chi tiết dùng ngày dd/mm/yyyy, giờ HH:mm (bỏ phần giây như trên web, owner chốt 10/12) và thời lượng HH:mm dưới dạng số Excel; thời lượng trên 24 giờ giữ nguyên tổng giờ.
 - Kiểm local: `bash code/backend/run-local.sh -B -ntp verify` (root) và `npm test`, `npm run build` ở `code/frontend`. Rollout V47 và thứ tự deploy ở [ROLLOUT_CHECKS](../runbooks/ROLLOUT_CHECKS.md#attendance-02-v47-0712).
 
 Bằng chứng kiểm: checkpoint `ATTENDANCE-02-C02` trong [DEV_LOG](../DEV_LOG.md). Còn kiểm trên máy tại tiệm với phiên OWNER, PIN và backend của môi trường đích.

@@ -28,7 +28,7 @@ final class AttendanceWorkbook {
             var detail = book.createSheet("Chi tiết");
             row(detail, "Ngày", "Nhân viên", "Giờ bắt đầu", "Giờ kết thúc", "Tổng số phút", "Lý do sửa");
             var dateStyle = numberStyle(detail, "dd/mm/yyyy");
-            var timeStyle = numberStyle(detail, "hh:mm:ss");
+            var timeStyle = numberStyle(detail, "hh:mm");
             var durationStyle = numberStyle(detail, "[hh]:mm");
             var emptyDayStyle = numberStyle(detail, "dd/mm/yyyy");
             emptyDayStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
@@ -55,8 +55,9 @@ final class AttendanceWorkbook {
         }
     }
 
+    /** Drops the seconds, like the times on the admin pages. */
     private static Double excelTime(OffsetDateTime time) {
-        return time == null ? null : time.toLocalTime().toSecondOfDay() / 86400.0;
+        return time == null ? null : (time.getHour() * 60 + time.getMinute()) / 1440.0;
     }
 
     private static CellStyle numberStyle(Sheet sheet, String pattern) {
