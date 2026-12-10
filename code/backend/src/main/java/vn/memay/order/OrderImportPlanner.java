@@ -84,6 +84,7 @@ public class OrderImportPlanner {
      bookId=Long.toString(book.id());bookCode=book.code();if(r.weight().isEmpty())weight=book.weight();
      if(weight==null&&r.weight().isEmpty()&&order.status()==Status.KEEPING)issue(r,"Trọng lượng","Sách này chưa có trọng lượng; nhập Trọng lượng hoặc bổ sung trên web.");
      var c=match.catalog(book.id());title=c.title();
+     if(!r.title().isEmpty()&&!TitleMatch.normalize(r.title()).equals(TitleMatch.normalize(title)))warnings.add("Tên sách trong file là \""+r.title()+"\", khác sách có mã này.");
      if(price!=null&&!price.equals(c.salePriceVnd())&&c.priceMinVnd()!=null&&(price<c.priceMinVnd()||price>(c.priceMaxVnd()==null?c.priceMinVnd():c.priceMaxVnd())))
       warnings.add("Giá khác giá hiện tại trên web ("+vnd(c.priceMinVnd())+(c.priceMaxVnd()!=null&&!c.priceMaxVnd().equals(c.priceMinVnd())?"–"+vnd(c.priceMaxVnd()):"")+").");
     }
@@ -104,7 +105,8 @@ public class OrderImportPlanner {
  }
  public Preview plan(Parsed p){
   var issues=new ArrayList<ImportIssue>(p.issues());var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
-  var byOrder=new LinkedHashMap<String,List<FileRow>>();var plans=new ArrayList<OrderPlan>();var repeated=repeatedIds(p.rows());
+  var byOrder=new LinkedHashMap<String,List<FileRow>>();var plans=new ArrayList<OrderPlan>();var ids=new HashMap<Long,Integer>();
+  for(var r:p.rows()){Long id=whole(r.itemId());if(id!=null)ids.merge(id,1,Integer::sum);}
   for(var r:p.rows())if(!r.orderCode().isEmpty())byOrder.computeIfAbsent(r.orderCode(),k->new ArrayList<>()).add(r);
    else if(!r.broken())issues.add(new ImportIssue(p.sheet(),r.row(),"Mã đơn","invalid","Nhập Mã đơn."));
   byOrder.forEach((code,rows)->{
@@ -114,14 +116,15 @@ public class OrderImportPlanner {
     for(var r:rows)issues.add(new ImportIssue(p.sheet(),r.row(),"Mã đơn","invalid",message));
     return;
    }
-   var plan=plan(new Draft(p.sheet(),today,order,issues),rows,repeated);
+   var plan=plan(new Draft(p.sheet(),today,order,issues),rows,ids);
    if(plan!=null)plans.add(plan);
   });
   plans.sort(Comparator.comparing((OrderPlan o)->s(o.customerName()).toLowerCase(Locale.ROOT)).thenComparing(o->s(o.customerCode())).thenComparing(OrderPlan::orderCode));
   issues.sort(Comparator.comparing(ImportIssue::row,Comparator.nullsFirst(Comparator.naturalOrder())));
   return new Preview(List.copyOf(plans),List.copyOf(issues.subList(0,Math.min(issues.size(),MAX_ISSUES))),issues.size(),fingerprint(plans,issues));
  }
- private OrderPlan plan(Draft d,List<FileRow> rows,Set<Integer> repeated){
+ /** ids counts every Mã dòng in the whole file. */
+ private OrderPlan plan(Draft d,List<FileRow> rows,Map<Long,Integer> ids){
   var o=d.order;var lines=new LinkedHashMap<Long,Line>();for(var l:lines(o.id()))lines.put(l.id(),l);
   // Every row claims its line first, so a row left out for an error never makes its book look missing from the file.
   var found=OrderLineMatcher.match(lines.values().stream().map(l->new Web(l.id(),l.bookCode(),l.title(),l.unitPrice(),l.soldOn())).toList(),
@@ -130,7 +133,7 @@ public class OrderImportPlanner {
    if(r.broken())continue;
    var pair=found.pairs().get(r.row());boolean byId=pair!=null&&pair.by()==By.ITEM_ID;
    if(!r.itemId().isEmpty()&&whole(r.itemId())==null)d.issue(r,"Mã dòng","Mã dòng không hợp lệ.");
-   else if(repeated.contains(r.row()))d.issue(r,"Mã dòng","Mã dòng bị lặp.");
+   else if(!r.itemId().isEmpty()&&ids.get(whole(r.itemId()))>1)d.issue(r,"Mã dòng","Mã dòng bị lặp. Sách thêm mới thì để trống Mã dòng.");
    else if(!r.itemId().isEmpty()&&!byId&&exists(whole(r.itemId())))d.issue(r,"Mã dòng","Mã dòng thuộc đơn khác.");
    else if(!r.customerCode().isEmpty()&&!r.customerCode().equalsIgnoreCase(s(o.customerCode())))d.issue(r,"Mã khách","Mã khách không phải khách của đơn "+o.code()+".");
    else{
@@ -139,15 +142,10 @@ public class OrderImportPlanner {
    }
   }
   if(!d.editable())return null;
-  var extras=found.extras().stream().map(w->lines.get(w.itemId())).map(l->new Extra(l.id(),l.bookCode(),l.title(),l.soldOn(),l.quantity(),l.unitPrice())).toList();
+  // A line named by any row of the file is not missing from it, even when that row has a wrong or empty Mã đơn.
+  var extras=found.extras().stream().filter(w->!ids.containsKey(w.itemId())).map(w->lines.get(w.itemId())).map(l->new Extra(l.id(),l.bookCode(),l.title(),l.soldOn(),l.quantity(),l.unitPrice())).toList();
   if(d.changes.isEmpty()&&extras.isEmpty()&&d.warnings.isEmpty())return null;
   return new OrderPlan(o.id(),o.code(),o.version(),o.customerCode(),o.customerName(),o.channel(),o.status(),List.copyOf(d.changes),extras,d.unchanged,List.copyOf(d.warnings));
- }
- /** Rows whose Mã dòng already appeared higher up in the file. */
- private static Set<Integer> repeatedIds(List<FileRow> rows){
-  var seen=new HashSet<Long>();var out=new HashSet<Integer>();
-  for(var r:rows){Long id=whole(r.itemId());if(id!=null&&!seen.add(id))out.add(r.row());}
-  return out;
  }
  private boolean exists(long itemId){return Boolean.TRUE.equals(db.jdbc.queryForObject("select exists(select 1 from order_items where id=?)",Boolean.class,itemId));}
  private Current order(String code){

@@ -141,8 +141,11 @@ describe('OrderImport', () => {
     const file = checked(t, preview([order({ changes: [change('UPDATE'), maybe], extras: [{ ...extra, quantity: 3 }] })]));
     t.tick('Harry Potter 1');
     t.tick('History atlas');
-    t.button('Nhập 3').click();
+    const main = t.button('Nhập 3');
+    main.click();
+    main.click();
     t.f.detectChanges();
+    expect(main.disabled).toBe(true);
     expect(api.reconcileConfirm).not.toHaveBeenCalled();
     expect(t.text(t.el.querySelector('[role="alertdialog"]'))).toContain('Sẽ xóa 3 cuốn khỏi 1 đơn');
     t.button('Xóa và nhập').click();

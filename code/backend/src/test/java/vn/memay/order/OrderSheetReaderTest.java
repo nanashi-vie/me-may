@@ -69,6 +69,10 @@ class OrderSheetReaderTest {
   var f=edit(exportLike(row("12","DH-000001",DAY,"A",1,1000,250)),wb->{wb.getSheetAt(0).getRow(1).getCell(13).setCellFormula("2*102");wb.getCreationHelper().createFormulaEvaluator().evaluateAll();});
   var p=reader.read(f);assertThat(p.issues()).isEmpty();assertThat(p.rows().getFirst().weight()).isEqualTo("204");
  }
+ @Test void rowWhoseNamesAreAllBrokenFormulasIsReported(){
+  var f=edit(file("S",0,List.of("Mã đơn","Tên sách","Giá bán"),new Object[]{"x","y",1000}),wb->{var r=wb.getSheetAt(0).getRow(1);for(int c=0;c<2;c++){r.removeCell(r.getCell(c));r.createCell(c).setCellFormula("NA()");}});
+  var p=reader.read(f);assertThat(p.issues()).hasSize(2).allMatch(i->i.row()==2);assertThat(p.rows()).singleElement().matches(OrderSheetReader.FileRow::broken);
+ }
  @Test void formulaWithoutResultOrWithErrorIsRowIssue(){
   var plain=edit(exportLike(row("12","DH-000001",DAY,"A",1,null,250)),wb->wb.getSheetAt(0).getRow(1).createCell(12).setCellFormula("2*500"));
   var error=edit(exportLike(row("12","DH-000001",DAY,"A",1,null,250)),wb->{wb.getSheetAt(0).getRow(1).createCell(12).setCellFormula("1/0");wb.getCreationHelper().createFormulaEvaluator().evaluateAll();});

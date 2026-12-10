@@ -134,7 +134,6 @@ class OrderImportPlannerTest extends OrderTestSupport {
   long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);String c=code(o);
   one("Đơn DH-999999 không tồn tại.",s->add(s,5,"DH-999999",null,"X",null,null,1,1,1));
   one("Nhập Mã đơn.",s->add(s,5,"",null,"X",null,null,1,1,1));
-  one("Mã dòng bị lặp.",s->{add(s,5,c,null,"Alpha",null,null,1,1,1);s.getRow(5).createCell(0).setCellValue(s.getRow(1).getCell(0).getStringCellValue());});
   one("Mã dòng không hợp lệ.",s->{add(s,5,c,null,"X",null,null,1,1,1);s.getRow(5).createCell(0).setCellValue("abc");});
   one("Số lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(11).setCellValue(0));
   one("Giá bán phải là số nguyên từ 0.",s->s.getRow(1).getCell(12).setCellValue("1,5"));
@@ -155,6 +154,27 @@ class OrderImportPlannerTest extends OrderTestSupport {
   var p=plan(exported(),s->{change.accept(s);s.getRow(2).getCell(12).setCellValue(7);});
   assertThat(messages(p)).containsExactly(message);assertThat(changes(p)).as(message).singleElement().satisfies(c->assertThat(c.title()).isEqualTo("Beta"));
   assertThat(p.orders().getFirst().extras()).as(message).isEmpty();
+ }
+ @Test void repeatedItemIdChangesNothing(){
+  long o=draft();line(o,"Alpha",1000,1);
+  // The owner copied Alpha's row above the original to add a new book and left its Mã dòng in place.
+  var p=plan(exported(),s->{String id=s.getRow(1).getCell(0).getStringCellValue();s.shiftRows(1,1,1);add(s,1,code(o),null,"Zeta",null,null,1,1,1);s.getRow(1).createCell(0).setCellValue(id);});
+  assertThat(messages(p)).containsExactly("Mã dòng bị lặp. Sách thêm mới thì để trống Mã dòng.","Mã dòng bị lặp. Sách thêm mới thì để trống Mã dòng.");
+  assertThat(p.orders()).isEmpty();
+ }
+ @Test void lineWhoseRowLostItsOrderCodeIsNotOfferedForRemoval(){
+  long a=draft();line(a,"Alpha",1000,1);line(a,"Beta",1000,1);long b=draft();line(b,"Gamma",1000,1);
+  for(String moved:List.of(code(b),"","DH-999999")){
+   var p=plan(exported(),s->s.getRow(2).getCell(4).setCellValue(moved));
+   assertThat(p.issues()).as(moved).hasSize(1);assertThat(p.orders()).as(moved).isEmpty();
+  }
+ }
+ @Test void catalogAddWarnsWhenTheFileNamesAnotherBook(){
+  var web=ready();long o=draft();line(o,"Alpha",1000,1);String title=jdbc.queryForObject("select title from book_copy where id=?",String.class,Long.parseLong(web.id()));
+  var named=changes(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),"Beta",null,null,1,10000,null)));
+  assertThat(named.getFirst().warnings()).contains("Tên sách trong file là \"Beta\", khác sách có mã này.");
+  var same=changes(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),title.toUpperCase(Locale.ROOT),null,null,1,10000,null)));
+  assertThat(same.getFirst().warnings()).noneMatch(w->w.startsWith("Tên sách trong file"));
  }
  @Test void itemIdOfAnotherOrderIsSkipped(){
   long a=draft();line(a,"Alpha",1000,1);long b=draft();line(b,"Beta",1000,1);

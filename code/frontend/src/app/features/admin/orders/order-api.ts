@@ -56,8 +56,9 @@ export class OrderApi {
     const body = new FormData();
     body.set('file', file);
     body.set('fingerprint', fingerprint);
-    for (const id of removeItemIds) body.append('removeItemIds', String(id));
-    for (const row of addRows) body.append('addRows', String(row));
+    // One field per list: the server limits the number of form parts.
+    if (removeItemIds.length) body.set('removeItemIds', removeItemIds.join(','));
+    if (addRows.length) body.set('addRows', addRows.join(','));
     return this.http.mutate<ReconcileResult>('POST', '/orders/reconcile-import/confirm', body);
   }
   detail(id: string) {

@@ -134,7 +134,7 @@ export class OrderImport {
   }
   confirm() {
     if (!this.canConfirm()) return;
-    if (this.counts().remove > 0 && !this.askRemove()) {
+    if (this.counts().remove > 0) {
       this.askRemove.set(true);
       return;
     }

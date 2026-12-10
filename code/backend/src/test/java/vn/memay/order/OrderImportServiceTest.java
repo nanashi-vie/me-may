@@ -178,6 +178,12 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(List.of(f1.get(30,TimeUnit.SECONDS),f2.get(30,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);pool.shutdown();
   assertThat(titles(o)).containsExactly("Alpha x1 @1000","Added x1 @500");
  }
+ @Test void manyTicksFitInOneRequest()throws Exception{
+  long o=draft();line(o,"Alpha",1000,1);var ids=new ArrayList<Long>();for(int i=0;i<60;i++)ids.add(line(o,"Extra "+i,1000,1));
+  var file=edit(exported(),s->{for(int r=2;r<=61;r++)s.removeRow(s.getRow(r));});var a=new AdminHttpClient(port);a.login(owner.getEmail());
+  var ok=a.multipart("/api/v1/admin/orders/reconcile-import/confirm","don.xlsx",file,Map.of("fingerprint",imports.preview(owner,file).fingerprint(),"removeItemIds",ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","))),true);
+  assertThat(ok.statusCode()).isEqualTo(200);assertThat(AdminHttpClient.tree(ok).path("removed").asInt()).isEqualTo(60);
+ }
  @Test void apiOwnerOnlyNoStoreAndBadRequests()throws Exception{
   long o=draft();line(o,"Alpha",1000,1);long beta=line(o,"Beta",1000,1);long gamma=line(o,"Gamma",1000,1);var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(2);s.removeRow(s.getRow(2));s.removeRow(s.getRow(3));});
   var a=new AdminHttpClient(port);a.login("owner@catalogue.test");

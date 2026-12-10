@@ -94,7 +94,7 @@
           }
         </article>
       }
-      <button type="button" class="primary" (click)="confirm()" [disabled]="!canConfirm()">Nhập {{ total() }} thay đổi{{ skipped() ? ', bỏ qua ' + skipped() + ' dòng' : '' }}</button>
+      <button type="button" class="primary" (click)="confirm()" [disabled]="!canConfirm() || askRemove()">Nhập {{ total() }} thay đổi{{ skipped() ? ', bỏ qua ' + skipped() + ' dòng' : '' }}</button>
       @if (askRemove()) {
         <div class="remove-confirm" role="alertdialog" aria-labelledby="order-import-remove">
           <p id="order-import-remove">Sẽ xóa {{ counts().removedBooks }} cuốn khỏi {{ counts().removedOrders }} đơn. Kiểm tra lại các dòng đã tích trước khi nhập.</p>
