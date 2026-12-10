@@ -2,15 +2,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { Toast } from '../../../shared/toast/toast';
-import { OwnerPinStatus, WeekCard, WeekSummary } from './attendance-api';
-import { AttendanceApi } from './attendance-api';
+import { AttendanceApi, OwnerPinStatus, WeekCard, WeekSummary } from './attendance-api';
 import { monday, today } from './attendance-display';
 import { AttendanceReport } from './report';
 
 const MONDAY = '2026-12-14';
 const URL_ALL = `/admin/cham-cong/bao-cao?week=${MONDAY}&tab=all`;
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+});
 
 function summary(week: string): WeekSummary {
   return {
@@ -87,17 +91,17 @@ it('points to the owner PIN setup when no owner PIN exists', async () => {
   const { root } = await setup({ set: false, unlocked: false });
   expect(root().textContent).toContain('Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên.');
   expect(root().querySelector('a')?.getAttribute('href')).toBe('/admin/nhan-vien');
-  expect(root().querySelector('input')).toBeNull();
+  expect(root().querySelector('input.pin-input')).toBeNull();
 });
 
-it('shows only the owner PIN form while locked, then the Tất cả tab after unlocking', async () => {
+it('shows only the owner PIN form while locked, then the 5-column Tất cả tab after unlocking', async () => {
   const { api, root, unlock } = await setup();
   const pin = root().querySelector<HTMLInputElement>('input.pin-input')!;
   expect(pin.type).toBe('text');
   expect(pin.getAttribute('inputmode')).toBe('numeric');
   expect(pin.getAttribute('autocomplete')).toBe('off');
   expect(pin.getAttribute('maxlength')).toBe('6');
-  expect(root().querySelectorAll('input')).toHaveLength(1);
+  expect(root().querySelectorAll('input.pin-input')).toHaveLength(1);
   expect(root().querySelector('table, nav')).toBeNull();
   expect(api.weekSummary).not.toHaveBeenCalled();
 
@@ -108,13 +112,16 @@ it('shows only the owner PIN form while locked, then the Tất cả tab after un
   expect(root().querySelector('input.pin-input')).toBeNull();
   const tabs = [...root().querySelectorAll('nav a')].map((tab) => tab.textContent?.trim());
   expect(tabs).toEqual(['Tất cả', 'Nguyễn An', 'Trần Bình (đã xóa)']);
-  const columns = [...root().querySelectorAll('thead th')].map((cell) => cell.textContent);
-  expect(columns).toEqual(['Mã', 'Nhân viên', 'Ngày đăng ký', 'Ngày làm', 'Tổng giờ', 'Ca cần kiểm tra']);
-  expect(root().querySelector('tbody tr')?.textContent).toContain('31:20');
+  const columns = [...root().querySelectorAll('thead th')].map((cell) => cell.textContent?.trim());
+  expect(columns).toEqual(['Nhân viên', 'Đăng ký', 'Ngày làm', 'Tổng giờ', 'Cần kiểm tra']);
+  const firstRow = root().querySelector('tbody tr')!;
+  expect(firstRow.querySelector('.emp-avatar')?.textContent?.trim()).toBe('NA');
+  expect(firstRow.textContent).toContain('EMP-001');
+  expect(firstRow.textContent).toContain('31h 20m');
   expect(root().textContent).toContain('Tuần 14/12–20/12');
 });
 
-it('opens an employee tab from a row with an editable week card, and saves edits with a toast', async () => {
+it('opens an employee tab from a row with an editable week card, keeps Xuất Excel visible, and saves edits with a toast', async () => {
   const { api, root, unlock, settle, router, component } = await setup();
   await unlock();
   root().querySelector<HTMLElement>('tbody tr td')!.click();
@@ -123,7 +130,8 @@ it('opens an employee tab from a row with an editable week card, and saves edits
   expect(api.ownerCard).toHaveBeenCalledWith(MONDAY, 1);
   expect(root().querySelector('app-week-card')).not.toBeNull();
   expect([...root().querySelectorAll('app-week-card button')].map((button) => button.textContent)).toContain('Sửa');
-  expect(root().textContent).not.toContain('Xuất Excel');
+  const topButtons = [...root().querySelectorAll('.report-top-actions button')].map((b) => b.textContent?.trim());
+  expect(topButtons).toEqual(['Xuất Excel', 'Khóa']);
 
   const show = vi.spyOn(TestBed.inject(Toast), 'show');
   component.edited();
@@ -145,12 +153,18 @@ it('moves between weeks and falls back to this week for a bad week', async () =>
   expect(api.weekSummary).toHaveBeenLastCalledWith('2026-12-21');
 });
 
-it('locks with the Khóa button and on any 423', async () => {
+it('locks with the Khóa button (closing export dialog if open) and on any 423', async () => {
   const { api, root, unlock, settle } = await setup();
   await unlock();
+  [...root().querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Xuất Excel')!.click();
+  await settle();
+  const dialog = root().querySelector<HTMLDialogElement>('dialog.export-dialog')!;
+  expect(dialog.open).toBe(true);
+
   [...root().querySelectorAll('button')].find((button) => button.textContent === 'Khóa')!.click();
   await settle();
   expect(api.lockOwner).toHaveBeenCalled();
+  expect(dialog.open).toBe(false);
   expect(root().querySelector('input.pin-input')).not.toBeNull();
   expect(root().querySelector('table')).toBeNull();
 
@@ -215,24 +229,32 @@ it('locks by beacon on pagehide and by API when leaving the route', async () => 
   expect(first.api.lockOwner).toHaveBeenCalledTimes(1);
 });
 
-it('exports Excel by pay month from the Tất cả tab only', async () => {
+it('exports Excel via the modal dialog from any unlocked tab', async () => {
   const { api, root, unlock, settle, component } = await setup();
   await unlock();
-  const presets = [...root().querySelectorAll('[aria-label="Tháng công"] button')].map((button) => button.textContent);
+
+  const dialog = root().querySelector<HTMLDialogElement>('dialog.export-dialog')!;
+  expect(dialog.open).toBe(false);
+  [...root().querySelectorAll<HTMLButtonElement>('.report-top-actions button')].find((b) => b.textContent?.trim() === 'Xuất Excel')!.click();
+  await settle();
+  expect(dialog.open).toBe(true);
+
+  const presets = [...dialog.querySelectorAll('[aria-label="Tháng công"] button')].map((button) => button.textContent);
   expect(presets).toEqual(['Tháng này · 11/12 – 10/01', 'Tháng trước · 11/11 – 10/12', 'Tháng trước nữa · 11/10 – 10/11']);
   expect(component.from).toBe('2026-11-11');
   expect(component.to).toBe('2026-12-10');
-  expect(root().querySelectorAll('input[type="date"]')).toHaveLength(2);
+  expect(dialog.querySelectorAll('input[type="date"]')).toHaveLength(2);
 
   const create = vi.fn(() => 'blob:report');
   const revoke = vi.fn();
   Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-  root().querySelector<HTMLButtonElement>('[aria-label="Tháng công"] button')!.click();
+  dialog.querySelector<HTMLButtonElement>('[aria-label="Tháng công"] button')!.click();
   await settle();
-  [...root().querySelectorAll('button')].find((button) => button.textContent === 'Xuất Excel')!.click();
+  [...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Tải xuống Excel')!.click();
   await settle();
   expect(api.excel).toHaveBeenCalledWith('2026-12-11', '2027-01-10');
   expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('bang-cong_11-12-2026_10-01-2027.xlsx');
+  expect(dialog.open).toBe(false);
   click.mockRestore();
 });

@@ -88,14 +88,13 @@ Thiết kế sẵn liên kết tài khoản tùy chọn cho tương lai, chưa t
 
 ### 4.1. Giao diện
 
-Lịch tổng hợp dùng `/admin/cham-cong/lich` (không còn lịch cá nhân `/admin/nhan-vien/:employeeId/lich`). Hiển thị dạng bảng:
+Lịch tổng hợp dùng `/admin/cham-cong/lich` (không còn lịch cá nhân `/admin/nhan-vien/:employeeId/lich`). Hiển thị dạng **Calendar 7 cột ngày** (Thứ Hai đến Chủ nhật theo múi giờ Việt Nam):
 
-- Hàng: nhân viên đang hoạt động. Cột: Thứ Hai đến Chủ nhật theo múi giờ Việt Nam.
-- Ô checkbox: có hoặc không đăng ký làm việc. Không nhập giờ dự kiến.
+- Đầu lịch gồm huy hiệu ngày hôm nay, tiêu đề tháng/khoảng tuần, thanh điều hướng tuần (`‹ | Tuần này | ›`), `Sao chép tuần trước` và `Lưu lịch`.
+- Dải chip nhân viên (`Tất cả` và từng nhân viên kèm số ngày đã đăng ký trong tuần) dùng để xem nhanh và lọc riêng từng người.
+- Mỗi cột ngày hiện sĩ số (`N NV` / `Trống`) và các thẻ pastel theo nhân viên (chỉ hiện họ tên, không hiện mã nhân viên). Bấm `×` trên thẻ để gỡ nhanh; bấm `+ Thêm` để mở popover chọn nhân viên chưa có lịch trong ngày đó (tuần đã qua ẩn `×` và `+ Thêm`). Lịch lưu theo từng tuần thực tế, không phải cấu hình lặp vĩnh viễn.
 
-Chức năng: chuyển tuần trước/sau, về tuần hiện tại, tick/bỏ tick, lưu lịch, sao chép lịch tuần trước, báo thay đổi chưa lưu. Lịch lưu theo từng tuần thực tế, không phải cấu hình lặp vĩnh viễn.
-
-**Ghi chú tháng** nằm dưới bảng lịch: một ghi chú chung cho cả tiệm mỗi tháng dương lịch. Tuần nằm trọn một tháng hiện một ô; tuần vắt hai tháng hiện hai ô. Sửa được cả tuần đã qua; có nút **Lưu ghi chú** riêng, không khóa PIN. Lưu rỗng là xóa. API `GET/PUT /api/v1/admin/attendance/month-notes/{yyyy-MM}` kiểm `version` (sai trả `409 stale_note`). Dữ liệu mới tối đa 2000 ký tự (tính theo code point); ghi chú dài hơn do chuyển từ dữ liệu cũ vẫn hiện và sửa được nếu bản lưu không dài hơn bản đang có.
+**Ghi chú tháng** đặt trong card riêng ngay bên dưới lịch: một ghi chú chung cho cả tiệm mỗi tháng dương lịch. Tuần nằm trọn một tháng hiện một ô; tuần vắt hai tháng hiện hai ô song song. Sửa được cả tuần đã qua; có nút **Lưu ghi chú** riêng, không khóa PIN. Lưu rỗng là xóa. API `GET/PUT /api/v1/admin/attendance/month-notes/{yyyy-MM}` kiểm `version` (sai trả `409 stale_note`). Dữ liệu mới tối đa 2000 ký tự (tính theo code point); ghi chú dài hơn do chuyển từ dữ liệu cũ vẫn hiện và sửa được nếu bản lưu không dài hơn bản đang có.
 
 ### 4.2. Sao chép lịch tuần trước
 
@@ -148,7 +147,7 @@ Sao chép sang tuần 16/11–22/11:
 Luồng:
 
 1. Nhập PIN 6 chữ số; backend kiểm PIN.
-2. Hiển thị họ tên, **thẻ công tuần** của chính nhân viên (mục 5.6), trạng thái ca hiện tại, nút **Bắt đầu ca** và **Kết thúc ca** (chỉ nút phù hợp trạng thái mới hoạt động).
+2. Hiển thị card thao tác trên cùng gồm avatar, họ tên, pill trạng thái ca hiện tại, nút **Bắt đầu ca** (xanh lá) / **Kết thúc ca** (đỏ) và **Thoát hồ sơ**; bên dưới là **thẻ công tuần** của chính nhân viên (mục 5.6) kèm điều hướng tuần.
 3. Bấm nút ca → hộp xác nhận; chỉ ghi nhận khi xác nhận.
 4. Hiện thông báo nổi thành công (mục 9) và tự quay về danh sách hồ sơ.
 
@@ -209,19 +208,19 @@ Lịch đăng ký không phải cơ chế giới hạn quyền chấm công.
 
 Một component cho trang Chấm công (chỉ đọc) và tab nhân viên của Bảng công (có nút Sửa). Tuần thứ Hai–Chủ nhật theo giờ Việt Nam, ca gán theo ngày bắt đầu.
 
-```
-Tao · EMP-001          Tuần: 4 ngày · 31:20 giờ · 1 ca cần kiểm tra
-Thứ        Đăng ký  Vào     Ra      Số giờ  Trạng thái
-T2 01/12   ✓        08:31   17:02   8:31    Hoàn tất ✎    [Sửa]
-T3 02/12   ✓        08:40   —       —       Cần kiểm tra  [Sửa]
-T4 03/12   —        09:00   12:00   3:00    Ngoài lịch    [Sửa]
-T5 04/12   ✓        (không có ca)
+```text
+[TA] Tao · EMP-001                 [Tuần: 4 ngày · 31h 20m] [1 ca cần kiểm tra] [Tháng 12: 18 ngày · 140h 30m]
+Thứ               Vào – Ra                               Trạng thái
+T2 01/12 Có lịch  08:31 ●── 8h 31m ──● 17:02             [Hoàn tất] [✎]         [Sửa]
+T3 02/12 Có lịch  08:40 ●- - Chưa kết thúc - -○ —        [Cần kiểm tra]         [Sửa]
+T4 03/12 K. lịch  09:00 ●── 3h 00m ──● 12:00             [Hoàn tất] [Ngoài lịch] [Sửa]
+T5 04/12 Có lịch  Chưa có ca
 ```
 
-- Mỗi ngày ít nhất một dòng; nhiều ca thì nhiều dòng. Ngày không có ca hiện "(không có ca)" nếu có đăng ký, ngược lại dòng mờ.
-- Trạng thái: Hoàn tất, Đang làm, Cần kiểm tra. "Ngoài lịch" là nhãn phụ theo `is_out_of_schedule`, chỉ hiện ở bản của chủ.
-- Số giờ dạng `H:MM`, phần nguyên phút như Excel. Tổng chỉ cộng ca đã kết thúc. "Ngày làm" là số ngày có ít nhất một ca đã kết thúc, dùng chung cho thẻ nhân viên, tab Tất cả và Excel.
-- Dưới thẻ có nút ‹ › chọn tuần, "Tuần này" và dòng tổng tháng dương lịch chứa tuần đang xem ("Tháng 12: 18 ngày · 140:30 giờ"); tuần vắt hai tháng hiện hai dòng.
+- Gồm 4 cột trên bản chủ (`Thứ`, `Vào – Ra`, `Trạng thái`, `Sửa`) và 3 cột trên bản nhân viên. Cột `Thứ` gộp nhãn phụ `Có lịch` / `Không lịch`; ngày không có ca hiện `Chưa có ca` nếu có đăng ký, ngược lại dòng mờ `—`.
+- Cột `Vào – Ra` hiển thị giờ 24h và thời lượng `Xh YYm` trên thanh nối ngang (`Đang làm` nét đứt xanh dương, `Cần kiểm tra` nhấn đỏ). Nhiều ca trong ngày xếp nhiều dòng riêng biệt.
+- Trạng thái dạng pill: Hoàn tất, Đang làm, Cần kiểm tra. "Ngoài lịch" là pill phụ theo `is_out_of_schedule`, chỉ hiện ở bản của chủ.
+- Tổng tuần/tháng dạng `Xh YYm` (phần nguyên phút như Excel), chỉ cộng ca đã kết thúc; tuần vắt hai tháng hiện đủ hai nhãn tháng. "Ngày làm" là số ngày có ít nhất một ca đã kết thúc, dùng chung cho thẻ nhân viên, tab Tất cả và Excel.
 - ✎ = ca có bản ghi `attendance_audit_log`. Nhân viên chỉ thấy biểu tượng, không thấy lý do. Bản của chủ hiện lý do và người/giờ sửa gần nhất khi rê chuột hoặc focus. API thẻ của nhân viên chỉ trả dữ liệu của hồ sơ gắn với Grant, không trả lý do và không trả cờ ngoài lịch.
 
 ## 6. Quy tắc dữ liệu
@@ -297,8 +296,8 @@ Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống
 Đường dẫn: `/admin/cham-cong/bao-cao`, chỉ chủ.
 
 - Khóa bằng PIN chủ. Trước khi mở, vùng bảng hiện ô nhập PIN chủ; chưa có PIN chủ thì hiện "Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên." kèm link. Mở một lần cho mọi tab; tự khóa sau 5 phút không thao tác, khi rời trang hoặc bấm **Khóa** (đóng/tải lại tab gọi `sendBeacon` lúc `pagehide`). Mọi API của trang trả `423 owner_locked` khi chưa mở khóa.
-- Bố cục tab giống Đơn hàng: **Tất cả** + một tab mỗi nhân viên (đang hoạt động, hoặc ngừng/xóa nhưng có ca hay lịch trong tuần đang xem; tên kèm "(đã xóa)"). Tab chọn giữ trong `?tab=<employeeId>`, tuần trong `?week=` (thứ Hai; ngày khác trả `invalid_week`). Mọi tab có ‹ Tuần 01/12–07/12 › và "Tuần này".
-- **Tab Tất cả**: mỗi nhân viên một dòng (Mã, Nhân viên, Ngày đăng ký, Ngày làm, Tổng giờ, Ca cần kiểm tra); bấm dòng mở tab nhân viên. Khu **Xuất Excel** chỉ ở tab này. API `GET /timesheet/week/{monday}`.
+- Bố cục tab giống Đơn hàng: **Tất cả** + một tab mỗi nhân viên (đang hoạt động, hoặc ngừng/xóa nhưng có ca hay lịch trong tuần đang xem; tên kèm "(đã xóa)"). Tab chọn giữ trong `?tab=<employeeId>`, tuần trong `?week=` (thứ Hai; ngày khác trả `invalid_week`). Góc phải thanh tab có nút **Xuất Excel** (mở modal chọn nhanh tháng công/khoảng ngày, dùng được ở mọi tab khi đã mở khóa) và **Khóa**. Mọi tab có thanh tiêu đề tuần và cụm `‹ | Tuần này | ›`.
+- **Tab Tất cả**: mỗi nhân viên một dòng 5 cột (**Nhân viên** gồm avatar chữ cái đầu + tên + mã, **Đăng ký**, **Ngày làm**, **Tổng giờ** `Xh YYm`, **Cần kiểm tra** nhấn pill đỏ nếu > 0); bấm dòng mở tab nhân viên. API `GET /timesheet/week/{monday}`.
 - **Tab nhân viên**: thẻ công tuần (mục 5.6) có nút **Sửa** mỗi ca. API `GET /timesheet/week/{monday}/employees/{id}`.
 
 **Sửa ca** (`PUT /shifts/{id}`, hộp thoại): giờ vào bắt buộc; giờ ra bắt buộc với ca đã kết thúc, ca đang mở để trống thì vẫn mở hoặc nhập để đóng. **Lý do bắt buộc** (tối đa 500 ký tự). Không mở lại ca đã kết thúc, không thêm hay xóa ca. Ràng buộc: ra sau vào, không ở tương lai, không chồng ca khác của nhân viên, tối đa một ca mở. Kiểm `version` của ca. Mã lỗi: `reason_required`, `invalid_shift_time`, `cannot_reopen`, `shift_overlap`, `stale_shift` (409). Ghi một dòng `attendance_audit_log` (giờ cũ/mới, lý do, email người sửa) và, khi sửa ca gần nhất, làm Grant đang hoạt động của nhân viên đó hết hiệu lực. Cờ ngoài lịch giữ nguyên giá trị lúc chấm. Ca của nhân viên đã xóa vẫn sửa được trong tháng lương (chủ ý, để chủ chỉnh công người đã nghỉ).

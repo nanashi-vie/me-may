@@ -1,19 +1,33 @@
 @let view = card();
+@let tone = employeeTone(view.employeeId);
 <div class="week-card">
-  <div class="week-card-head">
-    <strong>{{ view.name }} · {{ view.code }}</strong>
-    <span>Tuần: {{ view.week.days }} ngày · {{ hours(view.week.minutes) }} giờ@if (view.week.reviewCount > 0) { · {{ view.week.reviewCount }} ca cần kiểm tra}</span>
+  <div class="wc-head">
+    <div class="wc-identity">
+      <span class="emp-avatar" [style.--tone-bg]="tone.bg" [style.--tone-border]="tone.border"
+        [style.--tone-text]="tone.text" aria-hidden="true">{{ initials(view.name) }}</span>
+      <div class="wc-name-block">
+        <strong>{{ view.name }}</strong>
+        <span class="wc-code">{{ view.code }}</span>
+      </div>
+    </div>
+    <div class="wc-kpis">
+      <span class="wc-kpi">Tuần: <strong>{{ view.week.days }} ngày · {{ duration(view.week.minutes) }}</strong></span>
+      @if (view.week.reviewCount > 0) {
+        <span class="wc-kpi is-review">{{ view.week.reviewCount }} ca cần kiểm tra</span>
+      }
+      @for (month of view.months; track month.month) {
+        <span class="wc-kpi is-month">{{ monthLabel(month.month) }}: <strong>{{ month.days }} ngày · {{ duration(month.minutes) }}</strong></span>
+      }
+    </div>
   </div>
-  @for (month of view.months; track month.month) {
-    <p class="muted week-card-month">{{ monthLabel(month.month) }}: {{ month.days }} ngày · {{ hours(month.minutes) }} giờ</p>
-  }
   <div class="table-wrap">
     <table class="week-table">
       <thead>
         <tr>
-          <th scope="col">Thứ</th><th scope="col">Đăng ký</th><th scope="col">Vào</th><th scope="col">Ra</th>
-          <th scope="col">Số giờ</th><th scope="col">Trạng thái</th>
-          @if (editable()) { <th scope="col"><span class="sr-only">Sửa ca</span></th> }
+          <th scope="col">Thứ</th>
+          <th scope="col">Vào – Ra</th>
+          <th scope="col">Trạng thái</th>
+          @if (editable()) { <th scope="col" class="wc-action-col"><span class="sr-only">Sửa ca</span></th> }
         </tr>
       </thead>
       <tbody>
@@ -21,32 +35,54 @@
           @for (shift of day.shifts; track shift.id; let first = $first) {
             <tr [class.today]="day.date === view.today">
               @if (first) {
-                <th scope="row" class="nowrap" [attr.rowspan]="day.shifts.length">{{ dayLabel(day.date, index) }}</th>
-                <td [attr.rowspan]="day.shifts.length">{{ day.registered ? '✓' : '—' }}</td>
+                <th scope="row" class="wc-day-cell nowrap" [attr.rowspan]="day.shifts.length">
+                  <span class="wc-day-main">
+                    <span>{{ dayLabel(day.date, index) }}</span>
+                    @if (day.date === view.today) { <span class="wc-today-badge">Hôm nay</span> }
+                  </span>
+                  <span class="wc-reg" [class.is-yes]="day.registered">{{ day.registered ? 'Có lịch' : 'Không lịch' }}</span>
+                </th>
               }
-              <td>{{ clock(shift.startedAt) }}</td>
-              <td>{{ shift.endedAt ? clock(shift.endedAt) : '—' }}</td>
-              <td>{{ shift.minutes === null ? '—' : hours(shift.minutes) }}</td>
-              <td>
-                <span [class.warning]="shift.status === 'NEEDS_REVIEW'">{{ statusLabel[shift.status] }}</span>
-                @if (shift.outOfSchedule) { <span class="tag">Ngoài lịch</span> }
-                @if (shift.edited) {
-                  @if (shift.lastEdit; as last) {
-                    <span class="edited" tabindex="0" [attr.title]="editNote(last)"><span aria-hidden="true">✎</span><span class="sr-only">{{ editNote(last) }}</span></span>
-                  } @else {
-                    <span class="edited"><span aria-hidden="true">✎</span><span class="sr-only">Đã sửa</span></span>
+              <td class="wc-timeline-cell">
+                <div class="shift-timeline" [class.is-working]="shift.status === 'WORKING'" [class.is-review]="shift.status === 'NEEDS_REVIEW'">
+                  <span class="st-time st-in">{{ clock(shift.startedAt) }}</span>
+                  <span class="st-track">
+                    <span class="st-dot" aria-hidden="true"></span>
+                    <span class="st-line" aria-hidden="true"></span>
+                    <span class="st-mid">{{ shift.minutes !== null ? duration(shift.minutes) : (shift.status === 'NEEDS_REVIEW' ? 'Chưa kết thúc' : 'Đang làm') }}</span>
+                    <span class="st-line" aria-hidden="true"></span>
+                    <span class="st-dot" [class.is-open]="!shift.endedAt" aria-hidden="true"></span>
+                  </span>
+                  <span class="st-time st-out" [class.is-empty]="!shift.endedAt">{{ shift.endedAt ? clock(shift.endedAt) : '—' }}</span>
+                </div>
+              </td>
+              <td class="wc-status-cell">
+                <div class="wc-status-wrap">
+                  <span class="status-pill" [class]="statusTone(shift.status)">{{ statusLabel[shift.status] }}</span>
+                  @if (shift.outOfSchedule) { <span class="status-pill is-outside">Ngoài lịch</span> }
+                  @if (shift.edited) {
+                    @if (shift.lastEdit; as last) {
+                      <span class="edited" tabindex="0" [attr.title]="editNote(last)"><span aria-hidden="true">✎</span><span class="sr-only">{{ editNote(last) }}</span></span>
+                    } @else {
+                      <span class="edited"><span aria-hidden="true">✎</span><span class="sr-only">Đã sửa</span></span>
+                    }
                   }
-                }
+                </div>
               </td>
               @if (editable()) {
-                <td><button type="button" class="link-button" (click)="edit.emit(shift)">Sửa</button></td>
+                <td class="wc-action-cell"><button type="button" class="edit-btn" (click)="edit.emit(shift)">Sửa</button></td>
               }
             </tr>
           } @empty {
             <tr [class.dim]="!day.registered" [class.today]="day.date === view.today">
-              <th scope="row" class="nowrap">{{ dayLabel(day.date, index) }}</th>
-              <td>{{ day.registered ? '✓' : '—' }}</td>
-              <td [attr.colspan]="editable() ? 5 : 4">{{ day.registered ? '(không có ca)' : '' }}</td>
+              <th scope="row" class="wc-day-cell nowrap">
+                <span class="wc-day-main">
+                  <span>{{ dayLabel(day.date, index) }}</span>
+                  @if (day.date === view.today) { <span class="wc-today-badge">Hôm nay</span> }
+                </span>
+                <span class="wc-reg" [class.is-yes]="day.registered">{{ day.registered ? 'Có lịch' : 'Không lịch' }}</span>
+              </th>
+              <td [attr.colspan]="editable() ? 3 : 2" class="wc-empty-cell">{{ day.registered ? 'Chưa có ca' : '—' }}</td>
             </tr>
           }
         }

@@ -1,64 +1,133 @@
 <section class="attendance-page">
   <h1>Lịch làm việc</h1>
-  <p class="muted">Đánh dấu ngày dự kiến làm việc của từng nhân viên theo tuần.</p>
+  <p class="muted">Đăng ký ngày làm việc dự kiến của từng nhân viên theo tuần.</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="success" role="status">{{ notice() }}</p> }
   @if (week(); as currentWeek) {
-    <div class="panel">
-      <h2>{{ day(currentWeek.monday) }} – {{ day(date(currentWeek.monday, 6)) }}</h2>
-      <div class="controls">
-        <button (click)="changeWeek(date(currentWeek.monday, -7))" [disabled]="busy()">Tuần trước</button>
-        <button (click)="current()" [disabled]="busy()">Tuần hiện tại</button>
-        <button (click)="changeWeek(date(currentWeek.monday, 7))" [disabled]="busy()">Tuần sau</button>
-        <button (click)="changeWeek(currentWeek.monday)" [disabled]="busy()">Tải lại</button>
+    <div class="cal-card">
+      <div class="cal-header">
+        <div class="cal-title-group">
+          <div class="cal-date-badge" aria-hidden="true">
+            <span class="cal-badge-month">{{ todayBadge().month }}</span>
+            <span class="cal-badge-day">{{ todayBadge().day }}</span>
+          </div>
+          <div>
+            <div class="cal-title-row">
+              <h2>{{ monthTitle() }}</h2>
+              @if (!currentWeek.editable) { <span class="status-pill is-neutral">Tuần đã qua · Chỉ xem</span> }
+              @if (dirty()) { <span class="status-pill is-outside" role="status">Có thay đổi chưa lưu</span> }
+            </div>
+            <p class="cal-range">{{ day(currentWeek.monday) }} – {{ day(date(currentWeek.monday, 6)) }}</p>
+          </div>
+        </div>
+        <div class="cal-actions">
+          <div class="week-segmented">
+            <button type="button" aria-label="Tuần trước" title="Tuần trước"
+              (click)="changeWeek(date(currentWeek.monday, -7))" [disabled]="busy()">‹</button>
+            <button type="button" (click)="current()" [disabled]="busy()">Tuần này</button>
+            <button type="button" aria-label="Tuần sau" title="Tuần sau"
+              (click)="changeWeek(date(currentWeek.monday, 7))" [disabled]="busy()">›</button>
+          </div>
+          @if (canEdit()) {
+            <button type="button" (click)="copy()" [disabled]="busy()">Sao chép tuần trước</button>
+            <button type="button" class="primary" (click)="save()" [disabled]="busy() || !dirty()">Lưu lịch</button>
+          }
+        </div>
       </div>
-      @if (!currentWeek.editable) { <p class="muted">Tuần đã qua · Chỉ xem</p> }
-      @if (dirty()) { <p class="warning" role="status">Có thay đổi chưa lưu.</p> }
-      <div class="table-wrap">
-        <table class="schedule">
-          <thead><tr>
-            <th scope="col">Nhân viên</th>
-            @for (label of weekdays; track label; let i = $index) {
-              @let cellDate = date(currentWeek.monday, i);
-              <th scope="col" [class.today]="cellDate === currentWeek.today">{{ label }}<br>{{ day(cellDate) }}</th>
-            }
-          </tr></thead>
-          <tbody>
-            @for (row of (week()?.rows ?? []); track row.employeeId) {
-              @let employee = employees().get(row.employeeId);
-              <tr>
-                <th scope="row">{{ employee?.fullName || row.employeeId }}</th>
-                @for (checked of row.days; track $index; let i = $index) {
-                  <td [class.today]="date(currentWeek.monday, i) === currentWeek.today">
-                    <input type="checkbox" [checked]="checked" [disabled]="!canEdit() || busy()"
-                      [attr.aria-label]="(employee?.fullName || row.employeeId) + ' · ' + weekdays[i]"
-                      (change)="toggle(row.employeeId, i, $any($event.target).checked)">
-                  </td>
-                }
-              </tr>
-            } @empty { <tr><td colspan="8">Chưa có nhân viên để đăng ký lịch.</td></tr> }
-          </tbody>
-        </table>
-      </div>
-      @if (canEdit()) {
-        <div class="controls">
-          <button (click)="copy()" [disabled]="busy()">Sao chép tuần trước</button>
-          <button class="primary" (click)="save()" [disabled]="busy() || !dirty()">Lưu lịch</button>
+
+      @if (employeeChips().length > 0) {
+        <div class="cal-filter-bar" role="group" aria-label="Lọc theo nhân viên">
+          <button type="button" class="cal-chip" [class.active]="selectedEmployeeId() === null"
+            [attr.aria-pressed]="selectedEmployeeId() === null" (click)="selectFilter(null)">Tất cả</button>
+          @for (chip of employeeChips(); track chip.employeeId) {
+            <button type="button" class="cal-chip" [class.active]="selectedEmployeeId() === chip.employeeId"
+              [attr.aria-pressed]="selectedEmployeeId() === chip.employeeId"
+              (click)="selectFilter(chip.employeeId)"
+              [style.--tone-dot]="chip.tone.dot" [style.--tone-bg]="chip.tone.bg"
+              [style.--tone-border]="chip.tone.border" [style.--tone-text]="chip.tone.text">
+              <span class="cal-chip-dot" aria-hidden="true"></span>
+              <span>{{ chip.name }}</span>
+              <span class="cal-chip-count">{{ chip.count }} ngày</span>
+            </button>
+          }
         </div>
       }
-      @for (box of notes(); track box.note.month) {
-        <div class="month-note">
-          <label [for]="'note-' + box.note.month">{{ label(box.note.month) }}</label>
-          <textarea [id]="'note-' + box.note.month" rows="4" [value]="box.text"
-            [attr.maxlength]="noteOverLimit(box) ? null : 2000"
-            (input)="editNote(box.note.month, $any($event.target).value)"></textarea>
-          @if (noteOverLimit(box)) { <p class="muted">Ghi chú cũ dài hơn 2000 ký tự; chỉ có thể rút ngắn.</p> }
-          @if (box.error) { <p class="error" role="alert">{{ box.error }}</p> }
-          <div class="controls">
-            <button (click)="saveNote(box.note.month)" [disabled]="box.saving || !noteChanged(box)">Lưu ghi chú</button>
+
+      @if (currentWeek.rows.length === 0) {
+        <p class="cal-none-msg">Chưa có nhân viên để đăng ký lịch.</p>
+      } @else {
+        <div class="cal-grid-wrap">
+          <div class="cal-grid">
+            @for (col of dayColumns(); track col.date) {
+              <div class="cal-col" [class.is-today]="col.isToday" [class.is-readonly]="!canEdit()">
+                <div class="cal-col-head">
+                  <div class="cal-col-date">
+                    <span class="cal-wd">{{ col.shortWeekday }}</span>
+                    <span class="cal-day-num" [class.is-today]="col.isToday">{{ col.dayNumber }}</span>
+                  </div>
+                  <span class="cal-headcount" [class.is-empty]="col.totalCount === 0">
+                    {{ col.totalCount > 0 ? col.totalCount + ' NV' : 'Trống' }}
+                  </span>
+                </div>
+                <div class="cal-col-body">
+                  @for (emp of col.scheduled; track emp.employeeId) {
+                    <div class="cal-event" [style.--tone-bg]="emp.tone.bg" [style.--tone-border]="emp.tone.border"
+                      [style.--tone-text]="emp.tone.text" [style.--tone-dot]="emp.tone.dot">
+                      <span class="cal-event-name">{{ emp.name }}</span>
+                      @if (canEdit()) {
+                        <button type="button" class="cal-event-remove"
+                          [attr.aria-label]="'Bỏ ' + emp.name + ' khỏi ' + col.weekday"
+                          title="Bỏ lịch" (click)="removeEmployee(emp.employeeId, col.index)" [disabled]="busy()">×</button>
+                      }
+                    </div>
+                  } @empty {
+                    <p class="cal-empty">{{ selectedEmployeeId() ? 'Không có lịch' : 'Trống' }}</p>
+                  }
+
+                  @if (canEdit() && col.unscheduled.length > 0) {
+                    <div class="cal-add-wrap" [class.align-end]="col.index >= 5">
+                      <button type="button" class="cal-add-btn"
+                        [attr.aria-expanded]="openPopoverDay() === col.index"
+                        [attr.aria-label]="'Thêm nhân viên cho ' + col.weekday"
+                        (click)="togglePopover(col.index)" [disabled]="busy()">+ Thêm</button>
+                      @if (openPopoverDay() === col.index) {
+                        <div class="cal-popover" role="region" [attr.aria-label]="'Chọn nhân viên cho ' + col.weekday">
+                          @for (emp of col.unscheduled; track emp.employeeId) {
+                            <button type="button" class="cal-popover-item" [style.--tone-dot]="emp.tone.dot"
+                              (click)="addEmployee(emp.employeeId, col.index)" [disabled]="busy()">
+                              <span class="cal-chip-dot" aria-hidden="true"></span>
+                              <span class="cal-popover-name">{{ emp.name }}</span>
+                              <span class="cal-popover-plus" aria-hidden="true">+</span>
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
           </div>
         </div>
       }
+    </div>
+
+    <div class="panel cal-notes-card">
+      <div class="notes-grid" [class.two-months]="notes().length > 1">
+        @for (box of notes(); track box.note.month) {
+          <div class="month-note">
+            <label [for]="'note-' + box.note.month">{{ label(box.note.month) }}</label>
+            <textarea [id]="'note-' + box.note.month" rows="4" [value]="box.text"
+              [attr.maxlength]="noteOverLimit(box) ? null : 2000"
+              (input)="editNote(box.note.month, $any($event.target).value)"></textarea>
+            @if (noteOverLimit(box)) { <p class="muted">Ghi chú cũ dài hơn 2000 ký tự; chỉ có thể rút ngắn.</p> }
+            @if (box.error) { <p class="error" role="alert">{{ box.error }}</p> }
+            <div class="controls">
+              <button (click)="saveNote(box.note.month)" [disabled]="box.saving || !noteChanged(box)">Lưu ghi chú</button>
+            </div>
+          </div>
+        }
+      </div>
     </div>
   } @else if (busy()) { <p role="status">Đang tải lịch…</p> }
   @else { <button (click)="current()">Tải lại lịch</button> }

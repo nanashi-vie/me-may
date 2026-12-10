@@ -13,6 +13,64 @@ export const statusLabel: Record<Status, string> = {
   READY: 'Chưa vào ca', WORKING: 'Đang làm', NEEDS_REVIEW: 'Cần kiểm tra', COMPLETED: 'Hoàn tất',
 };
 
+export interface EmployeeTone {
+  bg: string;
+  border: string;
+  text: string;
+  dot: string;
+}
+
+const EMPLOYEE_TONES: EmployeeTone[] = [
+  { bg: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8', dot: '#2563eb' },
+  { bg: '#f5f3ff', border: '#ddd6fe', text: '#6d28d9', dot: '#7c3aed' },
+  { bg: '#ecfdf5', border: '#a7f3d0', text: '#047857', dot: '#10b981' },
+  { bg: '#fff1f2', border: '#fecdd3', text: '#be123c', dot: '#f43f5e' },
+  { bg: '#fffbeb', border: '#fde68a', text: '#b45309', dot: '#f59e0b' },
+  { bg: '#ecfeff', border: '#a5f3fc', text: '#0e7490', dot: '#06b6d4' },
+  { bg: '#fff7ed', border: '#fed7aa', text: '#c2410c', dot: '#f97316' },
+  { bg: '#eef2ff', border: '#c7d2fe', text: '#4338ca', dot: '#4f46e5' },
+];
+
+export function employeeTone(employeeId: number): EmployeeTone {
+  return EMPLOYEE_TONES[Math.abs(employeeId) % EMPLOYEE_TONES.length];
+}
+
+export function statusTone(status: Status): string {
+  switch (status) {
+    case 'COMPLETED': return 'is-done';
+    case 'WORKING': return 'is-working';
+    case 'NEEDS_REVIEW': return 'is-review';
+    default: return 'is-neutral';
+  }
+}
+
+export function initials(name: string): string {
+  const cleaned = name.replace(/\s*\(đã xóa\)\s*$/i, '').trim();
+  if (!cleaned) return '?';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    const first = Array.from(words[0])[0] ?? '';
+    const last = Array.from(words[words.length - 1])[0] ?? '';
+    return `${first}${last}`.toLocaleUpperCase('vi-VN') || '?';
+  }
+  return Array.from(words[0]).slice(0, 2).join('').toLocaleUpperCase('vi-VN') || '?';
+}
+
+export function monthBadge(isoDate: string): { month: string; day: string } {
+  return { month: `THG ${Number(isoDate.slice(5, 7))}`, day: isoDate.slice(8, 10) };
+}
+
+export function weekMonthTitle(mondayIso: string): string {
+  const sundayIso = addDays(mondayIso, 6);
+  const y1 = Number(mondayIso.slice(0, 4));
+  const m1 = Number(mondayIso.slice(5, 7));
+  const y2 = Number(sundayIso.slice(0, 4));
+  const m2 = Number(sundayIso.slice(5, 7));
+  if (y1 === y2 && m1 === m2) return `Tháng ${m1}, ${y1}`;
+  if (y1 === y2) return `Tháng ${m1} – Tháng ${m2}, ${y1}`;
+  return `Tháng ${m1}/${y1} – Tháng ${m2}/${y2}`;
+}
+
 export function today() {
   return isoDay.format(new Date());
 }
@@ -54,6 +112,11 @@ export function clockSeconds(value: string) {
 /** Whole minutes as H:MM. */
 export function hours(minutes: number) {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Whole minutes as Sample 2 duration (`3h 57m`). */
+export function duration(minutes: number) {
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 }
 
 export function displayTime(value: string | null) {

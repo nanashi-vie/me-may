@@ -11,7 +11,7 @@ const empty = { fullName: '', phone: '', startedOn: '', pin: '', active: true, o
 @Component({
   imports: [FormsModule, OwnerPin],
   templateUrl: './employees.html',
-  styleUrl: './attendance.scss',
+  styleUrls: ['./attendance.scss', './employees.scss'],
 })
 export class Employees implements OnInit {
   private readonly api = inject(AttendanceApi);

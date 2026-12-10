@@ -1,6 +1,8 @@
 import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { AttendanceApi, Employee, MonthNote, Week } from './attendance-api';
-import { addDays, displayDay, errorMessage, monday, today, weekdays } from './attendance-display';
+import {
+  addDays, displayDay, employeeTone, errorMessage, monday, monthBadge, today, weekdays, weekdayShort, weekMonthTitle,
+} from './attendance-display';
 import { Toast } from '../../../shared/toast/toast';
 
 export const NOTE_LIMIT = 2000;
@@ -10,7 +12,7 @@ const noteChanged = (box: NoteBox) => box.text !== box.note.text;
 
 @Component({
   templateUrl: './schedule.html',
-  styleUrl: './attendance.scss',
+  styleUrls: ['./attendance.scss', './schedule.scss'],
 })
 export class Schedule implements OnInit {
   private readonly api = inject(AttendanceApi);
@@ -22,18 +24,88 @@ export class Schedule implements OnInit {
   readonly notice = signal('');
   private readonly toast = inject(Toast);
   readonly weekdays = weekdays;
+  readonly weekdayShort = weekdayShort;
   readonly day = displayDay;
   readonly date = addDays;
   readonly notes = signal<NoteBox[]>([]);
+  readonly selectedEmployeeId = signal<number | null>(null);
+  readonly openPopoverDay = signal<number | null>(null);
   readonly canEdit = computed(() => Boolean(this.week()?.editable));
   readonly dirty = computed(() => JSON.stringify(this.week()?.rows) !== JSON.stringify(this.saved()?.rows));
   readonly notesDirty = computed(() => this.notes().some(noteChanged));
+  readonly todayBadge = computed(() => monthBadge(this.week()?.today ?? today()));
+  readonly monthTitle = computed(() => {
+    const currentWeek = this.week();
+    return currentWeek ? weekMonthTitle(currentWeek.monday) : '';
+  });
+  readonly employeeChips = computed(() => {
+    const currentWeek = this.week();
+    if (!currentWeek) return [];
+    const map = this.employees();
+    return currentWeek.rows.map((row) => ({
+      employeeId: row.employeeId,
+      name: map.get(row.employeeId)?.fullName || String(row.employeeId),
+      count: row.days.filter(Boolean).length,
+      tone: employeeTone(row.employeeId),
+    }));
+  });
+  readonly dayColumns = computed(() => {
+    const currentWeek = this.week();
+    if (!currentWeek) return [];
+    const map = this.employees();
+    const filterId = this.selectedEmployeeId();
+    return weekdays.map((weekday, index) => {
+      const cellDate = addDays(currentWeek.monday, index);
+      let totalCount = 0;
+      const scheduled: { employeeId: number; name: string; tone: ReturnType<typeof employeeTone> }[] = [];
+      const unscheduled: { employeeId: number; name: string; tone: ReturnType<typeof employeeTone> }[] = [];
+      for (const row of currentWeek.rows) {
+        const entry = {
+          employeeId: row.employeeId,
+          name: map.get(row.employeeId)?.fullName || String(row.employeeId),
+          tone: employeeTone(row.employeeId),
+        };
+        if (row.days[index]) {
+          totalCount++;
+          if (filterId === null || row.employeeId === filterId) scheduled.push(entry);
+        } else {
+          unscheduled.push(entry);
+        }
+      }
+      if (filterId !== null) {
+        unscheduled.sort((a, b) => (a.employeeId === filterId ? -1 : b.employeeId === filterId ? 1 : 0));
+      }
+      return {
+        index,
+        date: cellDate,
+        weekday,
+        shortWeekday: weekdayShort[index],
+        dayNumber: Number(cellDate.slice(8, 10)),
+        isToday: cellDate === currentWeek.today,
+        totalCount,
+        scheduled,
+        unscheduled,
+      };
+    });
+  });
 
   ngOnInit() { void this.load(monday(today())); }
 
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent) {
     if (this.dirty() || this.notesDirty()) event.preventDefault();
+  }
+
+  @HostListener('document:pointerdown', ['$event'])
+  onDocumentPointerDown(event: Event) {
+    if (this.openPopoverDay() === null) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.cal-add-wrap')) this.closePopover();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.closePopover();
   }
 
   canLeave() {
@@ -53,6 +125,7 @@ export class Schedule implements OnInit {
     this.busy.set(true);
     this.error.set('');
     this.notice.set('');
+    this.closePopover();
     try {
       const months = [...new Set([monday, addDays(monday, 6)].map((day) => day.slice(0, 7)))];
       const [week, employees, notes] = await Promise.all([
@@ -62,8 +135,36 @@ export class Schedule implements OnInit {
       this.employees.set(new Map(employees.map((employee) => [employee.id, employee])));
       this.saved.set(week);
       this.week.set(week);
+      const selected = this.selectedEmployeeId();
+      if (selected !== null && !week.rows.some((row) => row.employeeId === selected)) {
+        this.selectedEmployeeId.set(null);
+      }
     } catch (error) { this.error.set(errorMessage(error)); }
     finally { this.busy.set(false); }
+  }
+
+  selectFilter(employeeId: number | null) {
+    this.closePopover();
+    this.selectedEmployeeId.update((current) => (employeeId !== null && current === employeeId ? null : employeeId));
+  }
+
+  togglePopover(dayIndex: number) {
+    if (!this.canEdit() || this.busy()) return;
+    this.openPopoverDay.update((current) => (current === dayIndex ? null : dayIndex));
+  }
+
+  closePopover() {
+    this.openPopoverDay.set(null);
+  }
+
+  addEmployee(employeeId: number, dayIndex: number) {
+    this.toggle(employeeId, dayIndex, true);
+    const remaining = this.week()?.rows.some((row) => !row.days[dayIndex]);
+    if (!remaining) this.closePopover();
+  }
+
+  removeEmployee(employeeId: number, dayIndex: number) {
+    this.toggle(employeeId, dayIndex, false);
   }
 
   toggle(employeeId: number, day: number, checked: boolean) {
@@ -78,6 +179,7 @@ export class Schedule implements OnInit {
   async copy() {
     const week = this.week();
     if (!week || !this.canEdit() || this.busy()) return;
+    this.closePopover();
     const hasSchedule = [week, this.saved()].some((value) =>
       (value?.rows ?? []).some((row) => row.days.some(Boolean)));
     if ((hasSchedule || this.dirty()) && !window.confirm(
@@ -131,6 +233,7 @@ export class Schedule implements OnInit {
   async save() {
     const week = this.week();
     if (!week || !this.canEdit() || !this.dirty() || this.busy()) return;
+    this.closePopover();
     this.busy.set(true);
     this.error.set('');
     this.notice.set('');

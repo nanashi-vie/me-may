@@ -3,7 +3,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Toast } from '../../../shared/toast/toast';
 import { AttendanceApi, Employee, PunchAction, Verified, WeekCard } from './attendance-api';
-import { addDays, clockSeconds, closingTime, displayTime, errorCode, errorMessage, statusLabel } from './attendance-display';
+import {
+  addDays, clockSeconds, closingTime, displayDay, displayTime, employeeTone, errorCode, errorMessage,
+  initials, statusLabel, statusTone,
+} from './attendance-display';
 import { IdleTimer } from './idle-timer';
 import { WeekCardView } from './week-card';
 
@@ -14,7 +17,7 @@ const REFRESH_MS = 60_000;
 @Component({
   imports: [FormsModule, RouterLink, WeekCardView],
   templateUrl: './punch.html',
-  styleUrl: './attendance.scss',
+  styleUrls: ['./attendance.scss', './punch.scss'],
   host: { '(window:pagehide)': 'leavePage()' },
 })
 export class Punch implements OnInit, OnDestroy {
@@ -22,11 +25,15 @@ export class Punch implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('confirmation');
-  private readonly employeeId = Number(inject(ActivatedRoute).snapshot.paramMap.get('employeeId'));
+  readonly employeeId = Number(inject(ActivatedRoute).snapshot.paramMap.get('employeeId'));
   readonly employee = signal<Employee | null>(null);
   readonly verified = signal<Verified | null>(null);
   readonly card = signal<WeekCard | null>(null);
   readonly weekMonday = computed(() => this.card()?.monday ?? this.verified()?.monday ?? '');
+  readonly weekLabel = computed(() => {
+    const monday = this.weekMonday();
+    return monday ? `${displayDay(monday).slice(0, 5)}–${displayDay(addDays(monday, 6)).slice(0, 5)}` : '';
+  });
   readonly error = signal('');
   readonly notice = signal('');
   readonly busy = signal(false);
@@ -38,7 +45,10 @@ export class Punch implements OnInit, OnDestroy {
     return status === 'WORKING' || status === 'NEEDS_REVIEW';
   });
   readonly statusLabel = statusLabel;
+  readonly statusTone = statusTone;
   readonly time = displayTime;
+  readonly initials = initials;
+  readonly employeeTone = employeeTone;
   pin = '';
   private readonly idle = new IdleTimer(IDLE_MS, () => {
     this.endGrant();

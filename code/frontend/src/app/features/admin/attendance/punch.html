@@ -14,32 +14,54 @@
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="muted" role="status">{{ notice() }}</p> }
   @if (verified(); as profile) {
-    <div class="panel">
-      <h2>{{ profile.fullName }}</h2>
-      <p [class.warning]="profile.status === 'NEEDS_REVIEW'">
-        {{ statusLabel[profile.status] }}
-        @if (profile.startedAt) { · Bắt đầu {{ time(profile.startedAt) }} }
-      </p>
+    @let tone = employeeTone(employeeId);
+    <div class="panel punch-hero">
+      <div class="punch-hero-row">
+        <div class="punch-hero-identity">
+          <span class="emp-avatar lg" [style.--tone-bg]="tone.bg" [style.--tone-border]="tone.border"
+            [style.--tone-text]="tone.text" aria-hidden="true">{{ initials(profile.fullName) }}</span>
+          <div class="punch-hero-meta">
+            <h2>{{ profile.fullName }}</h2>
+            <div class="punch-status-row">
+              <span class="status-pill" [class]="statusTone(profile.status)">{{ statusLabel[profile.status] }}</span>
+              @if (profile.startedAt) { <span class="muted">Bắt đầu {{ time(profile.startedAt) }}</span> }
+            </div>
+          </div>
+        </div>
+        <div class="punch-hero-actions">
+          <button type="button" class="success shift-btn" [disabled]="working() || busy()" (click)="open('START')">Bắt đầu ca</button>
+          <button type="button" class="danger shift-btn" [disabled]="!working() || busy()" (click)="open('END')">Kết thúc ca</button>
+          <button type="button" (click)="exit()" [disabled]="busy()">Thoát hồ sơ</button>
+        </div>
+      </div>
       @if (needsOutsideConfirmation()) {
-        <p class="warning">Hôm nay bạn chưa đăng ký lịch làm việc.</p>
+        <p class="punch-outside-banner" role="status">Hôm nay bạn chưa đăng ký lịch làm việc.</p>
       }
-      <div class="controls">
-        <button type="button" aria-label="Tuần trước" title="Tuần trước" (click)="moveWeek(-1)">‹</button>
-        <button type="button" [disabled]="weekMonday() === profile.monday" (click)="thisWeek()">Tuần này</button>
-        <button type="button" aria-label="Tuần sau" title="Tuần sau" (click)="moveWeek(1)">›</button>
+    </div>
+
+    <div class="panel punch-week-panel">
+      <div class="punch-week-toolbar">
+        <h3>Tuần {{ weekLabel() }}</h3>
+        <div class="week-segmented">
+          <button type="button" aria-label="Tuần trước" title="Tuần trước" (click)="moveWeek(-1)">‹</button>
+          <button type="button" [disabled]="weekMonday() === profile.monday" (click)="thisWeek()">Tuần này</button>
+          <button type="button" aria-label="Tuần sau" title="Tuần sau" (click)="moveWeek(1)">›</button>
+        </div>
       </div>
       @if (card(); as week) { <app-week-card [card]="week" /> }
       @else { <p role="status" class="muted">Đang tải bảng công…</p> }
-      <div class="controls shift-actions">
-        <button type="button" class="primary shift" [disabled]="working() || busy()" (click)="open('START')">Bắt đầu ca</button>
-        <button type="button" class="shift" [disabled]="!working() || busy()" (click)="open('END')">Kết thúc ca</button>
-      </div>
-      <div class="controls"><button type="button" (click)="exit()" [disabled]="busy()">Thoát hồ sơ</button></div>
     </div>
   } @else if (employee(); as profile) {
-    <form class="panel" (ngSubmit)="unlock()">
-      <h2>{{ profile.fullName }}</h2>
-      <p class="muted">{{ profile.code }} · Nhập PIN để chấm công.</p>
+    @let tone = employeeTone(profile.id);
+    <form class="panel punch-pin-card" (ngSubmit)="unlock()">
+      <div class="punch-pin-head">
+        <span class="emp-avatar lg" [style.--tone-bg]="tone.bg" [style.--tone-border]="tone.border"
+          [style.--tone-text]="tone.text" aria-hidden="true">{{ initials(profile.fullName) }}</span>
+        <div>
+          <h2>{{ profile.fullName }}</h2>
+          <p class="muted punch-pin-sub">{{ profile.code }} · Nhập PIN để chấm công.</p>
+        </div>
+      </div>
       <div class="controls">
         <label class="field"><span>PIN (6 chữ số)</span>
           <input name="pin" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" class="pin-input"

@@ -1,8 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { expect, it, vi } from 'vitest';
-import { AttendanceApi, MonthNote, Week } from './attendance-api';
+import { AttendanceApi, Employee, MonthNote, Week } from './attendance-api';
 import { Schedule } from './schedule';
+
+const sampleEmployees: Employee[] = [
+  { id: 1, code: 'EMP-001', fullName: 'Hưng lùn', phone: null, startedOn: null, active: true, version: 1, openShiftStartedAt: null },
+  { id: 2, code: 'EMP-002', fullName: 'Bảo Bảo nè', phone: null, startedOn: null, active: true, version: 1, openShiftStartedAt: null },
+];
 
 it('replaces the target draft by employee ID only after confirmation, then warns on leaving', async () => {
   const source: Week = {
@@ -51,14 +56,17 @@ it('replaces the target draft by employee ID only after confirmation, then warns
   }
 });
 
-async function setup(monday: string, overrides: Record<string, unknown> = {}, editable = true) {
-  const week: Week = { monday, today: '2026-12-07', editable, version: 1, rows: [{ employeeId: 1, days: Array(7).fill(false) }] };
+async function setup(monday: string, overrides: Record<string, unknown> = {}, editable = true, rows?: Week['rows']) {
+  const week: Week = {
+    monday, today: '2026-12-07', editable, version: 1,
+    rows: rows ?? [{ employeeId: 1, days: Array(7).fill(false) }],
+  };
   const monthNote = vi.fn(async (month: string): Promise<MonthNote> => ({ month, text: 'cũ ' + month, version: 2 }));
   const saveMonthNote = vi.fn(async (month: string, text: string, version: number) => ({ month, text, version: version + 1 }));
   const saveWeek = vi.fn(async (value: Week) => value);
   TestBed.configureTestingModule({ providers: [{
     provide: AttendanceApi,
-    useValue: { employees: async () => [], week: async () => week, monthNote, saveMonthNote, saveWeek, ...overrides },
+    useValue: { employees: async () => sampleEmployees, week: async () => week, monthNote, saveMonthNote, saveWeek, ...overrides },
   }] });
   const fixture = TestBed.createComponent(Schedule);
   fixture.detectChanges();
@@ -132,4 +140,65 @@ it('does not cap a migrated note longer than 2000 characters', async () => {
   const el: HTMLElement = fixture.nativeElement;
   expect(el.querySelector('textarea')?.hasAttribute('maxlength')).toBe(false);
   expect(el.querySelector('.month-note .muted')?.textContent).toContain('chỉ có thể rút ngắn');
+});
+
+it('renders 7 calendar columns with employee name cards (no employee code) and day headcounts', async () => {
+  const rows = [
+    { employeeId: 1, days: [true, false, false, false, false, false, false] },
+    { employeeId: 2, days: [true, true, false, false, false, false, false] },
+  ];
+  const { fixture } = await setup('2026-12-07', {}, true, rows);
+  const el: HTMLElement = fixture.nativeElement;
+  const cols = [...el.querySelectorAll('.cal-col')];
+  expect(cols).toHaveLength(7);
+  expect(cols[0].querySelector('.cal-headcount')?.textContent?.trim()).toBe('2 NV');
+  expect(cols[1].querySelector('.cal-headcount')?.textContent?.trim()).toBe('1 NV');
+  expect(cols[2].querySelector('.cal-headcount')?.textContent?.trim()).toBe('Trống');
+  const firstColText = cols[0].textContent ?? '';
+  expect(firstColText).toContain('Hưng lùn');
+  expect(firstColText).toContain('Bảo Bảo nè');
+  expect(cols[0].querySelector('.cal-event')?.textContent).not.toContain('EMP-001');
+});
+
+it('adds via + Thêm popover, removes via ×, closes popover on Escape/outside click, and filters via chips', async () => {
+  const rows = [
+    { employeeId: 1, days: [true, false, false, false, false, false, false] },
+    { employeeId: 2, days: [false, false, false, false, false, false, false] },
+  ];
+  const { fixture, component } = await setup('2026-12-07', {}, true, rows);
+  const el: HTMLElement = fixture.nativeElement;
+
+  el.querySelector<HTMLButtonElement>('.cal-col:nth-child(1) .cal-add-btn')!.click();
+  fixture.detectChanges();
+  expect(el.querySelector('.cal-popover')?.textContent).toContain('Bảo Bảo nè');
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  fixture.detectChanges();
+  expect(el.querySelector('.cal-popover')).toBeNull();
+
+  el.querySelector<HTMLButtonElement>('.cal-col:nth-child(1) .cal-add-btn')!.click();
+  fixture.detectChanges();
+  el.querySelector<HTMLButtonElement>('.cal-popover-item')!.click();
+  fixture.detectChanges();
+  expect(component.dirty()).toBe(true);
+  expect(el.querySelector('.cal-col:nth-child(1) .cal-headcount')?.textContent?.trim()).toBe('2 NV');
+
+  const chips = [...el.querySelectorAll<HTMLButtonElement>('.cal-chip')];
+  chips[1].click();
+  fixture.detectChanges();
+  expect(el.querySelectorAll('.cal-col:nth-child(1) .cal-event')).toHaveLength(1);
+  expect(el.querySelector('.cal-col:nth-child(1) .cal-event')?.textContent).toContain('Hưng lùn');
+
+  el.querySelector<HTMLButtonElement>('.cal-col:nth-child(1) .cal-event-remove')!.click();
+  fixture.detectChanges();
+  expect(el.querySelector('.cal-col:nth-child(1) .cal-headcount')?.textContent?.trim()).toBe('1 NV');
+});
+
+it('hides × and + Thêm on past read-only weeks', async () => {
+  const rows = [{ employeeId: 1, days: [true, false, false, false, false, false, false] }];
+  const { fixture } = await setup('2026-11-02', {}, false, rows);
+  const el: HTMLElement = fixture.nativeElement;
+  expect(el.textContent).toContain('Tuần đã qua · Chỉ xem');
+  expect(el.querySelector('.cal-event-remove')).toBeNull();
+  expect(el.querySelector('.cal-add-btn')).toBeNull();
 });

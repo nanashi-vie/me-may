@@ -8,7 +8,15 @@
     }
     @case ('locked') {
       <form class="panel owner-lock" (ngSubmit)="unlock()">
-        <h2>Nhập PIN chủ tiệm</h2>
+        <div class="lock-head">
+          <span class="lock-badge" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </span>
+          <div>
+            <h2>Nhập PIN chủ tiệm</h2>
+            <p class="muted lock-sub">Mở khóa để xem chi tiết giờ làm, sửa ca và xuất bảng công Excel.</p>
+          </div>
+        </div>
         @if (notice()) { <p class="muted" role="status">{{ notice() }}</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
         <div class="controls">
@@ -30,14 +38,19 @@
               [attr.aria-current]="tab() === row.employeeId ? 'page' : null">{{ row.name }}</a>
           }
         </nav>
-        <button type="button" (click)="lock()">Khóa</button>
+        <div class="report-top-actions">
+          <button type="button" class="top-action-btn" (click)="openExport()">Xuất Excel</button>
+          <button type="button" class="top-action-btn" (click)="lock()">Khóa</button>
+        </div>
       </div>
       <div class="report-card" [class.first-open]="tab() === 'all'">
-        <div class="controls week-nav">
-          <button type="button" aria-label="Tuần trước" title="Tuần trước" (click)="moveWeek(-1)">‹</button>
-          <strong>Tuần {{ weekLabel() }}</strong>
-          <button type="button" aria-label="Tuần sau" title="Tuần sau" (click)="moveWeek(1)">›</button>
-          <button type="button" [disabled]="week() === thisMonday()" (click)="go(thisMonday())">Tuần này</button>
+        <div class="report-toolbar">
+          <h2 class="report-week-title">Tuần {{ weekLabel() }}</h2>
+          <div class="week-segmented">
+            <button type="button" aria-label="Tuần trước" title="Tuần trước" (click)="moveWeek(-1)">‹</button>
+            <button type="button" [disabled]="week() === thisMonday()" (click)="go(thisMonday())">Tuần này</button>
+            <button type="button" aria-label="Tuần sau" title="Tuần sau" (click)="moveWeek(1)">›</button>
+          </div>
         </div>
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
         @if (tab() === 'all') {
@@ -45,37 +58,42 @@
             <div class="table-wrap">
               <table>
                 <thead><tr>
-                  <th scope="col">Mã</th><th scope="col">Nhân viên</th><th scope="col">Ngày đăng ký</th>
-                  <th scope="col">Ngày làm</th><th scope="col">Tổng giờ</th><th scope="col">Ca cần kiểm tra</th>
+                  <th scope="col">Nhân viên</th>
+                  <th scope="col" class="num-col">Đăng ký</th>
+                  <th scope="col" class="num-col">Ngày làm</th>
+                  <th scope="col" class="num-col">Tổng giờ</th>
+                  <th scope="col" class="num-col">Cần kiểm tra</th>
                 </tr></thead>
                 <tbody>
                   @for (row of data.rows; track row.employeeId) {
+                    @let tone = employeeTone(row.employeeId);
                     <tr class="clickable-row" (click)="openRow($event, row.employeeId)">
-                      <td>{{ row.code }}</td>
-                      <th scope="row"><a [routerLink]="page" [queryParams]="query(week(), row.employeeId)">{{ row.name }}</a></th>
-                      <td>{{ row.registeredDays }}</td><td>{{ row.workedDays }}</td>
-                      <td>{{ hours(row.minutes) }}</td><td>{{ row.reviewCount }}</td>
+                      <th scope="row">
+                        <div class="emp-cell">
+                          <span class="emp-avatar" [style.--tone-bg]="tone.bg" [style.--tone-border]="tone.border"
+                            [style.--tone-text]="tone.text" aria-hidden="true">{{ initials(row.name) }}</span>
+                          <div class="emp-meta">
+                            <a [routerLink]="page" [queryParams]="query(week(), row.employeeId)">{{ row.name }}</a>
+                            <span class="emp-code">{{ row.code }}</span>
+                          </div>
+                        </div>
+                      </th>
+                      <td class="num-cell">{{ row.registeredDays }} ngày</td>
+                      <td class="num-cell">{{ row.workedDays }} ngày</td>
+                      <td class="num-cell total-cell">{{ duration(row.minutes) }}</td>
+                      <td class="num-cell">
+                        @if (row.reviewCount > 0) {
+                          <span class="status-pill is-review">{{ row.reviewCount }} ca</span>
+                        } @else {
+                          <span class="muted">0</span>
+                        }
+                      </td>
                     </tr>
-                  } @empty { <tr><td colspan="6">Chưa có nhân viên.</td></tr> }
+                  } @empty { <tr><td colspan="5">Chưa có nhân viên.</td></tr> }
                 </tbody>
               </table>
             </div>
           } @else if (busy()) { <p role="status" class="muted">Đang tải bảng công…</p> }
-
-          <form class="report-export" (ngSubmit)="download()">
-            <h2>Xuất Excel</h2>
-            <div class="controls" role="group" aria-label="Tháng công">
-              @for (month of payMonths(); track month.key) {
-                <button type="button" [attr.aria-pressed]="picked(month)" (click)="pick(month)">{{ month.label }}</button>
-              }
-            </div>
-            <div class="controls">
-              <label class="field"><span>Từ</span><input type="date" name="from" required [(ngModel)]="from"></label>
-              <label class="field"><span>Đến</span><input type="date" name="to" required [(ngModel)]="to"></label>
-              <button class="primary" [disabled]="exporting()">Xuất Excel</button>
-            </div>
-            @if (exportError()) { <p class="error" role="alert">{{ exportError() }}</p> }
-          </form>
         } @else {
           @if (shownCard(); as view) {
             <app-week-card [card]="view" [editable]="true" (edit)="openEdit($event)" />
@@ -84,5 +102,28 @@
       </div>
     }
   }
+  <dialog #exportDialog class="export-dialog" aria-labelledby="export-title" (cancel)="cancelExport($event)">
+    <form (ngSubmit)="download()">
+      <div class="export-head">
+        <h2 id="export-title">Xuất bảng công Excel</h2>
+        <button type="button" class="close-btn" aria-label="Đóng" (click)="closeExport()" [disabled]="exporting()">×</button>
+      </div>
+      <p class="muted export-sub">Chọn nhanh theo tháng công (11 tháng trước – 10 tháng sau) hoặc tùy chỉnh khoảng ngày.</p>
+      <div class="preset-group" role="group" aria-label="Tháng công">
+        @for (month of payMonths(); track month.key) {
+          <button type="button" [attr.aria-pressed]="picked(month)" (click)="pick(month)">{{ month.label }}</button>
+        }
+      </div>
+      <div class="export-dates">
+        <label class="field"><span>Từ</span><input type="date" name="from" required [(ngModel)]="from"></label>
+        <label class="field"><span>Đến</span><input type="date" name="to" required [(ngModel)]="to"></label>
+      </div>
+      @if (exportError()) { <p class="error" role="alert">{{ exportError() }}</p> }
+      <div class="export-actions">
+        <button type="button" (click)="closeExport()" [disabled]="exporting()">Hủy</button>
+        <button class="primary" [disabled]="exporting()">Tải xuống Excel</button>
+      </div>
+    </form>
+  </dialog>
   <app-shift-edit-dialog (saved)="edited()" (locked)="toLocked($event)" />
 </section>
