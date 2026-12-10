@@ -73,20 +73,20 @@ class OrderExcelExportTest extends OrderTestSupport {
   assertThat(text(all.getRow(1),SOURCE)).isEqualTo("Zalo · embechuche");assertThat(text(all.getRow(2),SOURCE)).isEmpty();
   assertThat(column(sheet(export.render(new ExportFilter(FROM,TO,customerA,ALL),owner)),TITLE)).containsExactly("A book");
  }
- @Test void baselineSheetIsVeryHiddenProtectedAndHashMatches()throws Exception{
-  long o=order("O");long item=line(o,"MANUAL",null,"Book",5000,DAY.toString(),"L","PICTURE_BOOK",2L,300L);
+ @Test void fileHasOnlyTheOrderSheet()throws Exception{
+  long o=order("O");line(o,"MANUAL",null,"Book",5000,DAY.toString(),"L","PICTURE_BOOK");
   var wb=new XSSFWorkbook(new ByteArrayInputStream(export.render(range(FROM,TO),owner)));
-  var base=wb.getSheet(OrderExcelFormat.BASE);
-  assertThat(wb.getSheetVisibility(wb.getSheetIndex(base))).isEqualTo(SheetVisibility.VERY_HIDDEN);assertThat(base.getProtect()).isTrue();
-  assertThat(wb.getSheet(OrderExcelFormat.MAIN).getProtect()).isFalse();
-  var meta=base.getRow(0);assertThat(text(meta,0)).isEqualTo("format");assertThat(text(meta,1)).isEqualTo(Integer.toString(OrderExcelFormat.VERSION));
-  var line=base.getRow(1);assertThat(text(line,0)).isEqualTo(Long.toString(item));
-  var m=new OrderExcelFormat.Meta(OrderExcelFormat.VERSION,UUID.fromString(text(meta,2)),java.time.Instant.parse(text(meta,3)),text(meta,4));
-  var parsed=OrderExcelFormat.Line.fromCells(IntStream.range(0,line.getLastCellNum()).mapToObj(c->text(line,c)).toList());
-  assertThat(parsed.title()).isEqualTo("Book");assertThat(parsed.quantity()).isEqualTo(2);assertThat(parsed.unitPrice()).isEqualTo(5000);assertThat(parsed.weight()).isEqualTo(300);
-  assertThat(parsed.soldOn()).isEqualTo(DAY);assertThat(parsed.status()).isEqualTo(Status.DRAFT);assertThat(parsed.lot()).isEqualTo("L");assertThat(parsed.category()).isEqualTo("Picture book");
-  assertThat(OrderExcelFormat.hash(m,List.of(parsed))).isEqualTo(text(meta,5));
+  assertThat(wb.getNumberOfSheets()).isEqualTo(1);assertThat(wb.getSheetName(0)).isEqualTo("Don hang");assertThat(wb.getSheetAt(0).getProtect()).isFalse();
  }
+ @Test void editableCellsAreWhite()throws Exception{
+  var web=ready();long o=order("O");line(o,"MANUAL",null,"Book",5000,DAY.toString(),null,null);line(o,"CATALOG",web.id(),null,5000,DAY.toString(),null,null);
+  jdbc.update("update order_items set unit_weight_grams=null where order_id=?",o);
+  for(String editable:List.of("DRAFT","KEEPING")){status(o,editable);var s=sheet(export.render(range(FROM,TO),owner));
+   assertThat(white(s.getRow(1))).containsExactly(LOT,SOLD,CATEGORY,TITLE,QTY,PRICE,WEIGHT);assertThat(white(s.getRow(2))).containsExactly(SOLD,QTY,PRICE,WEIGHT);
+   assertThat(s.getRow(1).getCell(SOLD).getCellStyle().getDataFormatString()).isEqualTo("dd/MM/yy");}
+  for(String locked:List.of("READY_TO_SHIP","COMPLETED")){status(o,locked);var s=sheet(export.render(range(FROM,TO),owner));assertThat(white(s.getRow(1))).isEmpty();assertThat(white(s.getRow(2))).isEmpty();}
+ }
+ private static List<Integer> white(Row r){return IntStream.range(0,14).filter(c->r.getCell(c).getCellStyle().getFillPattern()==FillPatternType.NO_FILL).boxed().toList();}
  @Test void zeroPriceShowsDashAndFormulaLikeTextStaysText()throws Exception{
   long o=order("Z");line(o,"MANUAL",null,"=1+1",0,DAY.toString(),"@lot",null);
   var r=sheet(export.render(range(FROM,TO),owner)).getRow(1);
