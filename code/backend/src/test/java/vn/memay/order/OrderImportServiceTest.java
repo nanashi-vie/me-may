@@ -28,8 +28,11 @@ class OrderImportServiceTest extends OrderTestSupport {
  String code(long order){return jdbc.queryForObject("select order_code from orders where id=?",String.class,order);}
  String bookCode(String id){return jdbc.queryForObject("select book_code from book_copy where id=?",String.class,Long.parseLong(id));}
  byte[] exported(){return export.render(new ExportFilter(FROM,TO,null,ALL),owner);}
- static byte[] edit(byte[] file,Consumer<Sheet> change){return OrderImportReaderTest.edit(file,wb->change.accept(wb.getSheet(OrderExcelFormat.MAIN)));}
- OrderImportDtos.Result confirm(byte[] file){return imports.confirm(owner,file,imports.preview(owner,file).fingerprint());}
+ static byte[] edit(byte[] file,Consumer<Sheet> change){return OrderSheetReaderTest.edit(file,wb->change.accept(wb.getSheet(OrderExcelFormat.MAIN)));}
+ OrderImportDtos.Result confirm(byte[] file,Object... removed){return confirm(file,Arrays.stream(removed).map(i->(Long)i).toList(),List.of());}
+ OrderImportDtos.Result confirm(byte[] file,List<Long> remove,List<Integer> add){return imports.confirm(owner,file,imports.preview(owner,file).fingerprint(),remove,add);}
+ private void rejected(int status,String error,org.assertj.core.api.ThrowableAssert.ThrowingCallable call){assertThatThrownBy(call).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(status);assertThat(e.error).isEqualTo(error);});}
+ private Map<String,Object> itemRow(long id){return jdbc.queryForMap("select * from order_items where id=?",id);}
  List<String> titles(long order){return jdbc.queryForList("select title_snapshot||' x'||quantity||' @'||unit_price_vnd from order_items where order_id=? order by id",String.class,order);}
  long reserved(String bookId){return jdbc.queryForObject("select coalesce(sum(quantity),0) from order_reservation where book_copy_id=? and state='ACTIVE'",Long.class,Long.parseLong(bookId));}
  void keep(long order){
@@ -38,15 +41,15 @@ class OrderImportServiceTest extends OrderTestSupport {
   keeps.keep(order,new OrderDtos.KeepRequest(v,UUID.randomUUID(),true,"Owner exception"),owner);
  }
  @Test void confirmAppliesAllKindsAndNotes(){
-  long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",2000,1);line(o,"Gamma",3000,1);
+  long o=draft();line(o,"Alpha",1000,1);long beta=line(o,"Beta",2000,1);line(o,"Gamma",3000,1);
   var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(3);s.removeRow(s.getRow(2));add(s,10,code(o),null,"Outside","Lô 2","Picture book",1,60000,300);});
-  var result=confirm(file);
+  var result=confirm(file,beta);
   assertThat(result.orders()).isEqualTo(1);assertThat(result.added()).isEqualTo(1);assertThat(result.updated()).isEqualTo(1);assertThat(result.removed()).isEqualTo(1);
   assertThat(result.links()).singleElement().satisfies(l->assertThat(l.orderCode()).isEqualTo(code(o)));
   assertThat(titles(o)).containsExactly("Alpha x3 @1000","Gamma x1 @3000","Outside x1 @60000");
   assertThat(jdbc.queryForObject("select lot_label from order_items where order_id=? and title_snapshot='Outside'",String.class,o)).isEqualTo("Lô 2");
   assertThat(jdbc.queryForList("select operation from order_action_notes where order_id=? order by id",String.class,o)).contains("ITEM_REMOVE","RECONCILE_IMPORT");
-  assertThat(jdbc.queryForObject("select reason from order_action_notes where order_id=? and operation='RECONCILE_IMPORT'",String.class,o)).startsWith("Nhập đối chiếu Excel · file xuất ");
+  assertThat(jdbc.queryForObject("select reason from order_action_notes where order_id=? and operation='RECONCILE_IMPORT'",String.class,o)).matches("Nhập Excel theo mã đơn · \\d\\d/\\d\\d \\d\\d:\\d\\d");
  }
  @Test void keepingOrderStockFollowsChanges(){
   var web=ready();jdbc.update("update book_variant set stock=5 where book_copy_id=?",Long.parseLong(web.id()));
@@ -55,27 +58,27 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(reserved(web.id())).isEqualTo(1);
   assertThat(jdbc.queryForList("select operation from order_action_notes where order_id=?",String.class,o)).contains("ITEM_QUANTITY_REDUCED");
  }
- @Test void removesOnlyTheExportedDuplicateLine(){
+ @Test void removesOnlyTheTickedDuplicateLine(){
   var web=ready();jdbc.update("update book_variant set stock=5 where book_copy_id=?",Long.parseLong(web.id()));
   long o=draft();long first=catalogLine(o,web.id(),1);long second=catalogLine(o,web.id(),1);keep(o);
-  confirm(edit(exported(),s->s.removeRow(s.getRow(2))));
+  confirm(edit(exported(),s->s.removeRow(s.getRow(2))),second);
   assertThat(jdbc.queryForList("select id from order_items where order_id=?",Long.class,o)).containsExactly(first);
-  assertThat(reserved(web.id())).isEqualTo(1);assertThat(second).isNotEqualTo(first);
+  assertThat(reserved(web.id())).isEqualTo(1);
  }
- @Test void reduceThenAddWithTightStock(){
+ @Test void removeThenAddWithTightStock(){
   var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
-  long o=draft();catalogLine(o,web.id(),1);keep(o);
-  confirm(edit(exported(),s->{s.removeRow(s.getRow(1));add(s,5,code(o),bookCode(web.id()),null,null,null,1,9000,null);}));
-  assertThat(titles(o)).singleElement().asString().endsWith(" x1 @9000");assertThat(reserved(web.id())).isEqualTo(1);
+  long a=draft();long gone=catalogLine(a,web.id(),1);line(a,"Alpha",1000,1);keep(a);long b=draft();line(b,"Beta",1000,1);keep(b);
+  confirm(edit(exported(),s->{for(int r=1;r<=3;r++)if(Long.toString(gone).equals(s.getRow(r).getCell(0).getStringCellValue())){s.removeRow(s.getRow(r));break;}add(s,9,code(b),bookCode(web.id()),null,null,null,1,9000,null);}),gone);
+  assertThat(titles(a)).containsExactly("Alpha x1 @1000");assertThat(titles(b)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
  }
  @Test void moveBookBetweenOrdersWithTightStock(){
   var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
-  long b=draft();jdbc.update("update orders set customer_name_snapshot='Trang' where id=?",b);catalogLine(b,web.id(),1);keep(b);
+  long b=draft();jdbc.update("update orders set customer_name_snapshot='Trang' where id=?",b);long moved=catalogLine(b,web.id(),1);line(b,"Beta",1000,1);keep(b);
   long a=draft();jdbc.update("update orders set customer_name_snapshot='An' where id=?",a);line(a,"Alpha",1000,1);keep(a);
   confirm(edit(exported(),s->{
-   for(int r=1;r<=s.getLastRowNum();r++)if(s.getRow(r)!=null&&code(b).equals(s.getRow(r).getCell(4).getStringCellValue())){s.removeRow(s.getRow(r));break;}
-   add(s,10,code(a),bookCode(web.id()),null,null,null,1,9000,null);}));
-  assertThat(titles(b)).isEmpty();assertThat(titles(a)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
+   for(int r=1;r<=s.getLastRowNum();r++)if(s.getRow(r)!=null&&Long.toString(moved).equals(s.getRow(r).getCell(0).getStringCellValue())){s.removeRow(s.getRow(r));break;}
+   add(s,10,code(a),bookCode(web.id()),null,null,null,1,9000,null);}),moved);
+  assertThat(titles(b)).containsExactly("Beta x1 @1000");assertThat(titles(a)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
  }
  @Test void decreaseBeforeIncreaseOfTheSameBook(){
   var web=ready();jdbc.update("update book_variant set stock=3 where book_copy_id=?",Long.parseLong(web.id()));
@@ -94,37 +97,102 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(List.of(titles(a),titles(b))).isEqualTo(before);
   assertThat(jdbc.queryForObject("select count(*) from order_action_notes where operation='RECONCILE_IMPORT'",Long.class)).isZero();
  }
- @Test void secondConfirmSameFileIsAlreadyImported(){
+ @Test void sameFileTwiceThenEditedAgain(){
   long o=draft();line(o,"Alpha",1000,1);
-  var file=edit(exported(),s->add(s,5,code(o),null,"Added",null,null,1,500,100));
+  var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"Added",null,null,1,500,100);});
   confirm(file);
-  var again=imports.preview(owner,file);assertThat(again.alreadyImported()).isTrue();assertThat(again.fingerprint()).isNull();
-  assertThatThrownBy(()->imports.confirm(owner,file,"x")).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(409);assertThat(e.error).isEqualTo("already_imported");});
-  assertThat(titles(o)).containsExactly("Alpha x1 @1000","Added x1 @500");
+  assertThat(imports.preview(owner,file).orders()).isEmpty();rejected(400,"nothing_to_import",()->confirm(file));
+  assertThat(titles(o)).containsExactly("Alpha x1 @900","Added x1 @500");
+  confirm(edit(file,s->s.getRow(5).getCell(12).setCellValue(700)));
+  assertThat(titles(o)).containsExactly("Alpha x1 @900","Added x1 @700");
+ }
+ @Test void revertOnWebThenReimportAppliesAgain(){
+  long o=draft();long a=line(o,"Alpha",1000,1);var file=edit(exported(),s->s.getRow(1).getCell(12).setCellValue(900));confirm(file);
+  drafts.updateItem(o,a,new OrderDtos.ItemRequest(orders.require(o,false).version(),UUID.randomUUID(),null,null,"Alpha",1000L,1L,250L,null),owner);
+  confirm(file);assertThat(titles(o)).containsExactly("Alpha x1 @900");
+ }
+ @Test void dateOnlyEditKeepsStockMoneyAndChecks(){
+  var web=ready();jdbc.update("update book_variant set stock=5 where book_copy_id=?",Long.parseLong(web.id()));
+  long o=draft();long a=catalogLine(o,web.id(),2);long b=line(o,"Beta",1000,1);keep(o);
+  jdbc.update("update order_items set checked_at=current_timestamp,checked_by=? where order_id=?",owner.getId(),o);jdbc.update("update orders set cod_needs_review=false where id=?",o);
+  var before=Map.of(a,itemRow(a),b,itemRow(b));
+  var r=confirm(edit(exported(),s->{s.getRow(1).getCell(8).setCellValue(DAY.minusDays(2));s.getRow(2).getCell(8).setCellValue(DAY.minusDays(3));}));
+  assertThat(r.updated()).isEqualTo(2);assertThat(r.added()+r.removed()).isZero();
+  for(long id:List.of(a,b)){var now=new HashMap<>(itemRow(id));assertThat(now.remove("sold_on").toString()).isEqualTo(DAY.minusDays(id==a?2:3).toString());var old=new HashMap<>(before.get(id));old.remove("sold_on");assertThat(now).isEqualTo(old);}
+  assertThat(reserved(web.id())).isEqualTo(2);assertThat(jdbc.queryForObject("select cod_needs_review from orders where id=?",Boolean.class,o)).isFalse();
+ }
+ @Test void dateOnlyEditWorksWhenTitleEqualsCatalogueBook(){
+  var web=ready();long o=draft();long a=line(o,"Alpha",1000,1);keep(o);jdbc.update("update book_copy set title='Alpha' where id=?",Long.parseLong(web.id()));
+  confirm(edit(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(2))));
+  assertThat(itemRow(a)).containsEntry("source_type","MANUAL").containsEntry("sold_on",java.sql.Date.valueOf(DAY.minusDays(2)));
+ }
+ @Test void renameAndAddWithCatalogueTitleAreConfirmedByTheOwnerReview(){
+  var web=ready();jdbc.update("update book_copy set title='Alpha' where id=?",Long.parseLong(web.id()));long o=draft();line(o,"Beta",1000,1);
+  confirm(edit(exported(),s->{s.getRow(1).getCell(10).setCellValue("Alpha");add(s,5,code(o),null,"ALPHA",null,null,1,500,100);}));
+  assertThat(titles(o)).containsExactly("Alpha x1 @1000","ALPHA x1 @500");
+ }
+ @Test void everyColumnIsWritten(){
+  long o=draft();long a=line(o,"Alpha",1000,1);
+  confirm(edit(exported(),s->{var r=s.getRow(1);r.getCell(7).setCellValue("Lô 2");r.getCell(9).setCellValue("Picture book");r.getCell(10).setCellValue("Alpha 2");r.getCell(13).setCellValue(260);}));
+  var i=orders.require(o,false).items().getFirst();assertThat(i.id()).isEqualTo(Long.toString(a));assertThat(i.lotLabel()).isEqualTo("Lô 2");assertThat(i.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(i.titleSnapshot()).isEqualTo("Alpha 2");assertThat(i.unitWeightGrams()).isEqualTo(260);assertThat(i.soldOn()).isEqualTo(DAY);
+ }
+ @Test void extrasStayUnlessTicked(){
+  var web=ready();jdbc.update("update book_variant set stock=5 where book_copy_id=?",Long.parseLong(web.id()));
+  long o=draft();line(o,"Alpha",1000,1);long extra=catalogLine(o,web.id(),1);keep(o);
+  confirm(edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);s.removeRow(s.getRow(2));}));
+  assertThat(titles(o)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
+  var r=confirm(edit(exported(),s->s.removeRow(s.getRow(2))),extra);
+  assertThat(r.removed()).isEqualTo(1);assertThat(titles(o)).containsExactly("Alpha x1 @900");assertThat(reserved(web.id())).isZero();
+ }
+ @Test void optionalAddNeedsTick(){
+  long o=draft();line(o,"World History atlas",1000,1);
+  var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"History atlas two",null,null,1,500,100);s.getRow(5).getCell(10).setCellValue("History atlas");});
+  // The exported line keeps its Mã dòng, so the near title is compared with leftover lines only.
+  assertThat(imports.preview(owner,file).orders().getFirst().changes()).filteredOn(c->c.kind()==OrderImportDtos.Kind.ADD).allMatch(c->!c.optional());
+  var near=OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng"),new Object[]{code(o),"History atlas",500,100});
+  rejected(400,"nothing_to_import",()->confirm(near));assertThat(titles(o)).hasSize(1);
+  confirm(near,List.of(),List.of(2));assertThat(titles(o)).containsExactly("World History atlas x1 @1000","History atlas x1 @500");
+ }
+ @Test void selectionOutsidePreviewIs400(){
+  long o=draft();long a=line(o,"Alpha",1000,1);long other=draft();long foreign=line(other,"Beta",1000,1);
+  var file=OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán"),new Object[]{code(o),"Alpha",5});
+  for(long id:List.of(a,foreign))rejected(400,"invalid_selection",()->confirm(file,List.of(id),List.of()));
+  rejected(400,"invalid_selection",()->confirm(file,List.of(),List.of(2)));assertThat(titles(o)).containsExactly("Alpha x1 @1000");assertThat(titles(other)).hasSize(1);
+ }
+ @Test void badRowDoesNotBlockOthers(){
+  long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);
+  var r=confirm(edit(exported(),s->{s.getRow(1).getCell(12).setCellValue("abc");s.getRow(2).getCell(12).setCellValue(7);add(s,6,"DH-999999",null,"X",null,null,1,1,1);}));
+  assertThat(r.updated()).isEqualTo(1);assertThat(titles(o)).containsExactly("Alpha x1 @1000","Beta x1 @7");
+ }
+ @Test void webChangeBetweenPreviewAndConfirmIs409(){
+  long o=draft();line(o,"Alpha",1000,1);var file=edit(exported(),s->s.getRow(1).getCell(12).setCellValue(900));String fp=imports.preview(owner,file).fingerprint();line(o,"Late",1,1);
+  assertThatThrownBy(()->imports.confirm(owner,file,fp,List.of(),List.of())).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(409);assertThat(e.error).isEqualTo("fingerprint_mismatch");assertThat(e.issues.getFirst().message()).isEqualTo("Đơn hoặc file vừa thay đổi. Kiểm tra lại trước khi nhập.");});
+  assertThat(titles(o)).contains("Alpha x1 @1000");
  }
  @Test void concurrentConfirmWritesOnce()throws Exception{
   long o=draft();line(o,"Alpha",1000,1);
   var file=edit(exported(),s->add(s,5,code(o),null,"Added",null,null,1,500,100));String fp=imports.preview(owner,file).fingerprint();
   var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
-  Callable<Boolean> task=()->{start.await();try{imports.confirm(owner,file,fp);return true;}catch(BookImportException|BookImportGate.Limited e){return false;}};
+  Callable<Boolean> task=()->{start.await();try{imports.confirm(owner,file,fp,List.of(),List.of());return true;}catch(BookImportException|BookImportGate.Limited e){return false;}};
   var f1=pool.submit(task);var f2=pool.submit(task);start.countDown();
   assertThat(List.of(f1.get(30,TimeUnit.SECONDS),f2.get(30,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);pool.shutdown();
   assertThat(titles(o)).containsExactly("Alpha x1 @1000","Added x1 @500");
  }
- @Test void fingerprintMismatch409(){
-  long o=draft();line(o,"Alpha",1000,1);
-  var file=edit(exported(),s->s.getRow(1).getCell(11).setCellValue(2));
-  assertThatThrownBy(()->imports.confirm(owner,file,"deadbeef")).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(409);assertThat(e.error).isEqualTo("fingerprint_mismatch");});
-  assertThat(titles(o)).containsExactly("Alpha x1 @1000");
+ @Test void manyTicksFitInOneRequest()throws Exception{
+  long o=draft();line(o,"Alpha",1000,1);var ids=new ArrayList<Long>();for(int i=0;i<60;i++)ids.add(line(o,"Extra "+i,1000,1));
+  var file=edit(exported(),s->{for(int r=2;r<=61;r++)s.removeRow(s.getRow(r));});var a=new AdminHttpClient(port);a.login(owner.getEmail());
+  var ok=a.multipart("/api/v1/admin/orders/reconcile-import/confirm","don.xlsx",file,Map.of("fingerprint",imports.preview(owner,file).fingerprint(),"removeItemIds",ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","))),true);
+  assertThat(ok.statusCode()).isEqualTo(200);assertThat(AdminHttpClient.tree(ok).path("removed").asInt()).isEqualTo(60);
  }
  @Test void apiOwnerOnlyNoStoreAndBadRequests()throws Exception{
-  long o=draft();line(o,"Alpha",1000,1);var file=edit(exported(),s->s.getRow(1).getCell(11).setCellValue(2));
+  long o=draft();line(o,"Alpha",1000,1);long beta=line(o,"Beta",1000,1);long gamma=line(o,"Gamma",1000,1);var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(2);s.removeRow(s.getRow(2));s.removeRow(s.getRow(3));});
   var a=new AdminHttpClient(port);a.login("owner@catalogue.test");
   var preview=a.multipart("/api/v1/admin/orders/reconcile-import/preview","don.xlsx",file,Map.of(),true);
   assertThat(preview.statusCode()).isEqualTo(200);assertThat(preview.headers().firstValue("cache-control").orElse("")).contains("no-store");
   String fp=AdminHttpClient.tree(preview).path("fingerprint").asString();assertThat(fp).isNotBlank();
-  var ok=a.multipart("/api/v1/admin/orders/reconcile-import/confirm","don.xlsx",file,Map.of("fingerprint",fp),true);
-  assertThat(ok.statusCode()).isEqualTo(200);assertThat(AdminHttpClient.tree(ok).path("updated").asInt()).isEqualTo(1);
+  assertThat(a.multipart("/api/v1/admin/orders/reconcile-import/confirm","don.xlsx",file,Map.of("fingerprint",fp,"removeItemIds","abc"),true).statusCode()).isEqualTo(400);
+  var ok=a.parts("/api/v1/admin/orders/reconcile-import/confirm",List.of(new AdminHttpClient.Part("file","don.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",file),new AdminHttpClient.Part("fingerprint",null,"text/plain",fp.getBytes()),new AdminHttpClient.Part("removeItemIds",null,"text/plain",Long.toString(beta).getBytes()),new AdminHttpClient.Part("removeItemIds",null,"text/plain",Long.toString(gamma).getBytes())),true);
+  assertThat(ok.statusCode()).isEqualTo(200);assertThat(AdminHttpClient.tree(ok).path("updated").asInt()).isEqualTo(1);assertThat(AdminHttpClient.tree(ok).path("removed").asInt()).isEqualTo(2);
   var bad=a.multipart("/api/v1/admin/orders/reconcile-import/preview","don.xlsx","nope".getBytes(),Map.of(),true);
   assertThat(bad.statusCode()).isEqualTo(422);assertThat(AdminHttpClient.tree(bad).path("issues").get(0).path("message").asString()).isNotBlank();
   assertThat(a.parts("/api/v1/admin/orders/reconcile-import/confirm",List.of(new AdminHttpClient.Part("fingerprint",null,"text/plain",fp.getBytes())),true).statusCode()).isEqualTo(400);

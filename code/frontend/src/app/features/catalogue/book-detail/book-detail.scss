@@ -35,8 +35,6 @@ h2 { font-size: 1.1rem; margin-bottom: .3rem; }
 .meta-col strong { color: var(--ink); }
 .meta-link { color: var(--red); font-weight: 700; text-decoration: none; &:is(:hover, :focus-visible) { text-decoration: underline; } }
 @media (max-width: 520px) { .detail-meta-grid { grid-template-columns: 1fr; } }
-.stock { display: inline-block; color: var(--stock); background: var(--surface-soft); padding: .2rem .6rem; border-radius: 3px; font-size: .85rem; }
-.sold { background: var(--surface-soft); color: var(--sold); }
 .pricing { padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .detail-flash-bar { background: #ff625c; border-radius: 10px; padding: .45rem .6rem; margin-bottom: .75rem; }
 .detail-flash-pill { display: inline-flex; align-items: center; gap: .85rem; background: var(--surface); border-radius: 8px; padding: .4rem .9rem; max-width: 100%; flex-wrap: wrap; }

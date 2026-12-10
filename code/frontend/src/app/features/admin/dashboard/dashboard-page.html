@@ -30,7 +30,7 @@
         <b>{{ d.todo.keepAttention }}</b> đơn keep cần chú ý ({{ d.todo.keepOverdue }} quá hạn)
       </a>
       <a routerLink="/admin/orders" [queryParams]="{ nhom: 'dang-dong-goi' }">
-        <b>{{ d.todo.readyToShip }}</b> đơn đang đóng gói
+        <b>{{ d.todo.readyToShip }}</b> đơn đang đóng gói ({{ d.todo.readyUnchecked }} chưa đối chiếu)
       </a>
     </section>
   }

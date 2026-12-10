@@ -17,26 +17,25 @@ import static vn.memay.order.OrderDtos.*;
 public class OrderImportService {
  static final String NOTE="RECONCILE_IMPORT";
  private static final Map<String,String> COLUMNS=Map.of("quantity","Số lượng","unitPriceVnd","Giá bán","unitWeightGrams","Trọng lượng","title","Tên sách","soldOn","Ngày bán","categoryCode","Thể loại","lotLabel","Lô","bookCopyId","Mã sách","reason","Mã đơn");
- private final OrderImportReader reader;private final OrderImportPlanner planner;private final OrderDraftService drafts;private final OrderRepository db;
+ private final OrderSheetReader reader;private final OrderImportPlanner planner;private final OrderDraftService drafts;private final OrderRepository db;
  private final OrderMutations access;private final CatalogMatchService match;private final BookImportGate gate;private final TransactionTemplate tx;
- public OrderImportService(OrderImportReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,PlatformTransactionManager transactions){
+ public OrderImportService(OrderSheetReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,PlatformTransactionManager transactions){
   this.reader=reader;this.planner=planner;this.drafts=drafts;this.db=db;this.access=access;this.match=match;this.gate=gate;this.tx=new TransactionTemplate(transactions);
  }
  public Preview preview(AdminUser actor,byte[] file){
   access.requireOwner(actor,false);
   try(var permit=gate.acquire(actor.getId())){gate.charge(actor.getId());return tx.execute(s->planner.plan(reader.read(file)));}
  }
- public Result confirm(AdminUser actor,byte[] file,String fingerprint){
+ /** removeItemIds and addRows are the boxes the owner ticked in the preview with this fingerprint. */
+ public Result confirm(AdminUser actor,byte[] file,String fingerprint,List<Long> removeItemIds,List<Integer> addRows){
   access.requireOwner(actor,false);
   try(var permit=gate.acquire(actor.getId())){
    gate.charge(actor.getId());var parsed=reader.read(file);
    return tx.execute(s->{
-    lock(parsed.baseline().stream().map(OrderExcelFormat.Line::orderCode).distinct().toList());
+    lock(parsed.rows().stream().map(OrderSheetReader.FileRow::orderCode).filter(c->!c.isEmpty()).distinct().toList());
     var preview=planner.plan(parsed);
-    if(preview.alreadyImported())throw BookImportException.file(409,"already_imported","File này đã được nhập. Xuất lại nếu cần sửa tiếp.");
-    if(!preview.issues().isEmpty())throw new BookImportException(422,"import_validation_error",preview.issues(),preview.totalIssues());
-    if(!Objects.equals(preview.fingerprint(),fingerprint))throw BookImportException.file(409,"fingerprint_mismatch","File đã thay đổi; kiểm tra lại trước khi nhập.");
-    return apply(actor,preview);
+    if(!preview.fingerprint().equals(fingerprint))throw BookImportException.file(409,"fingerprint_mismatch","Đơn hoặc file vừa thay đổi. Kiểm tra lại trước khi nhập.");
+    return apply(actor,preview,chosen(preview,new HashSet<>(removeItemIds),new HashSet<>(addRows)));
    });
   }
  }
@@ -44,49 +43,65 @@ public class OrderImportService {
   if(codes.isEmpty())return;
   db.jdbc.queryForList("select id from orders where order_code in ("+String.join(",",Collections.nCopies(codes.size(),"?"))+") order by id for update",Long.class,codes.toArray());
  }
- private Result apply(AdminUser actor,Preview preview){
-  String reason="Nhập đối chiếu Excel · file xuất "+preview.exportedAt().atZone(OrderValidation.ZONE).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
-  int added=0,updated=0,removed=0;var links=new ArrayList<OrderLink>();
-  // Release stock across every order before taking any: removals and lowered quantities, then other edits, then additions.
-  for(int phase=0;phase<3;phase++)for(var o:preview.orders())for(var c:o.changes())if(phase(c)==phase){
-   try{
-    switch(c.kind()){
-     case REMOVE->{drafts.removeItem(o.orderId(),c.itemId(),new ReasonRequest(version(o.orderId()),request(preview,c),reason),actor);removed++;}
-     case UPDATE->{update(actor,o.orderId(),c,request(preview,c),reason);updated++;}
-     case ADD->{add(actor,o.orderId(),c,request(preview,c),reason);added++;}
-    }
-   }catch(AdminApiException e){throw new BookImportException(422,"import_validation_error",List.of(issue(c,o.orderCode(),e)),1);}
+ /** One step of the import: a change from the file, or a web line to remove when change is null. */
+ private record Step(OrderPlan order,Change change,Extra removed){
+  /** Release stock across every order before taking any: removals and lowered quantities, then other edits, then additions. */
+  int phase(){
+   if(change==null)return 0;
+   if(change.kind()==Kind.ADD)return 2;
+   return change.diffs().stream().anyMatch(d->d.field().equals("quantity")&&change.quantity()<Long.parseLong(d.before()))?0:1;
   }
-  for(var o:preview.orders()){
-   db.note(o.orderId(),NOTE,reason,new MutationMeta(null,preview.exportId()),actor);
-   links.add(new OrderLink(Long.toString(o.orderId()),o.orderCode()));
-  }
-  return new Result(preview.orders().size(),added,updated,removed,List.copyOf(links));
  }
- private static int phase(Change c){
-  return switch(c.kind()){case REMOVE->0;case UPDATE->c.beforeQuantity()!=null&&c.quantity()<c.beforeQuantity()?0:1;case ADD->2;};
+ private static List<Step> chosen(Preview preview,Set<Long> remove,Set<Integer> add){
+  var steps=new ArrayList<Step>();var removable=new HashSet<Long>();var optional=new HashSet<Integer>();
+  for(var o:preview.orders()){
+   for(var e:o.extras()){removable.add(e.itemId());if(remove.contains(e.itemId()))steps.add(new Step(o,null,e));}
+   for(var c:o.changes()){if(c.optional())optional.add(c.row());if(!c.optional()||add.contains(c.row()))steps.add(new Step(o,c,null));}
+  }
+  if(!removable.containsAll(remove)||!optional.containsAll(add))throw BookImportException.file(400,"invalid_selection","Lựa chọn không có trong bản xem trước. Kiểm tra lại file.");
+  if(steps.isEmpty())throw BookImportException.file(400,"nothing_to_import","Không có thay đổi nào để nhập.");
+  steps.sort(Comparator.comparingInt(Step::phase));
+  return steps;
+ }
+ private Result apply(AdminUser actor,Preview preview,List<Step> steps){
+  String reason="Nhập Excel theo mã đơn · "+db.clock.instant().atZone(OrderValidation.ZONE).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
+  int added=0,updated=0,removed=0;var touched=new LinkedHashMap<Long,OrderLink>();
+  for(var step:steps){
+   long order=step.order().orderId();var c=step.change();
+   try{
+    if(c==null){long item=step.removed().itemId();drafts.removeItem(order,item,new ReasonRequest(version(order),request(preview,"REMOVE:"+item),reason),actor);removed++;}
+    else if(c.kind()==Kind.UPDATE){update(actor,order,c,request(preview,"UPDATE:"+c.itemId()),reason);updated++;}
+    else{add(actor,order,c,request(preview,"ADD:"+c.row()));added++;}
+   }catch(AdminApiException e){throw new BookImportException(422,"import_validation_error",List.of(issue(c==null?null:c.row(),step.order().orderCode(),e)),1);}
+   touched.put(order,new OrderLink(Long.toString(order),step.order().orderCode()));
+  }
+  for(long order:touched.keySet())db.note(order,NOTE,reason,new MutationMeta(null,request(preview,"NOTE")),actor);
+  return new Result(touched.size(),added,updated,removed,List.copyOf(touched.values()));
  }
  private void update(AdminUser actor,long orderId,Change c,UUID request,String reason){
-  var item=db.require(orderId,false).items().stream().filter(i->i.id().equals(c.itemId().toString())).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
-  drafts.updateItem(orderId,c.itemId(),new ItemRequest(version(orderId),request,null,null,item.titleSnapshot(),c.unitPrice(),c.quantity(),item.unitWeightGrams(),null,c.quantity()<item.quantity()?reason:null,null,item.lotLabel(),item.categoryCode()),actor);
+  boolean manual="MANUAL".equals(c.sourceType()),renamed=c.diffs().stream().anyMatch(d->d.field().equals("title")),fewer=c.diffs().stream().anyMatch(d->d.field().equals("quantity")&&c.quantity()<Long.parseLong(d.before()));
+  drafts.updateItem(orderId,c.itemId(),new ItemRequest(version(orderId),request,null,null,manual?c.title():null,c.unitPrice(),c.quantity(),c.weight(),renamed?confirmed(c.title()):null,fewer?reason:null,c.soldOn().toString(),manual?c.lot():null,manual?c.categoryCode():null),actor);
  }
- private void add(AdminUser actor,long orderId,Change c,UUID request,String reason){
-  MatchConfirmation confirmation=null;
-  if("MANUAL".equals(c.sourceType())){var m=match.match(c.title());if(m.items().stream().anyMatch(CatalogCandidate::exact))confirmation=new MatchConfirmation(m.normalizedTitle(),m.fingerprint(),reason);}
-  drafts.addItem(orderId,new ItemRequest(version(orderId),request,c.sourceType(),c.bookCopyId(),"MANUAL".equals(c.sourceType())?c.title():null,c.unitPrice(),c.quantity(),c.weight(),confirmation,null,c.soldOn()==null?null:c.soldOn().toString(),c.lot(),c.categoryCode()),actor);
+ private void add(AdminUser actor,long orderId,Change c,UUID request){
+  boolean manual="MANUAL".equals(c.sourceType());
+  drafts.addItem(orderId,new ItemRequest(version(orderId),request,c.sourceType(),c.bookCopyId(),manual?c.title():null,c.unitPrice(),c.quantity(),c.weight(),manual?confirmed(c.title()):null,null,c.soldOn().toString(),c.lot(),c.categoryCode()),actor);
+ }
+ /** The preview warned about the website book with this title, so confirming the file confirms the outside book. */
+ private MatchConfirmation confirmed(String title){
+  var m=match.match(title);return m.items().stream().anyMatch(CatalogCandidate::exact)?new MatchConfirmation(m.normalizedTitle(),m.fingerprint()):null;
  }
  private long version(long orderId){return db.jdbc.queryForObject("select version from orders where id=?",Long.class,orderId);}
- /** Same file, same change, same request id: a retried mutation never applies twice. */
- private static UUID request(Preview p,Change c){return UUID.nameUUIDFromBytes((p.exportId()+":"+c.kind()+":"+(c.itemId()!=null?c.itemId():c.row())).getBytes(StandardCharsets.UTF_8));}
- private static ImportIssue issue(Change c,String orderCode,AdminApiException e){
+ /** The fingerprint covers the order versions, so a request id is only ever reused by a retry of the same confirm. */
+ private static UUID request(Preview p,String change){return UUID.nameUUIDFromBytes((p.fingerprint()+":"+change).getBytes(StandardCharsets.UTF_8));}
+ private static ImportIssue issue(Integer row,String orderCode,AdminApiException e){
   String column="Mã đơn",message;
   if(e.fieldErrors!=null&&!e.fieldErrors.isEmpty()){var f=e.fieldErrors.entrySet().iterator().next();column=COLUMNS.getOrDefault(f.getKey(),"Mã đơn");message=f.getValue().isEmpty()?e.error:f.getValue().getFirst();}
   else message=switch(e.error){
    case "stock_conflict"->"Không đủ tồn kho cho sách này.";
    case "book_trashed"->"Sách này đã vào Thùng rác.";
-   default->"Không áp dụng được thay đổi cho đơn "+orderCode+" ("+e.error+"). Xuất lại rồi thử lại.";
+   default->"Không áp dụng được thay đổi cho đơn "+orderCode+" ("+e.error+"). Kiểm tra lại file rồi thử lại.";
   };
   if("stock_conflict".equals(e.error))column="Số lượng";
-  return new ImportIssue(OrderExcelFormat.MAIN,c.row(),column,"invalid",message);
+  return new ImportIssue(OrderExcelFormat.MAIN,row,column,"invalid",message);
  }
 }

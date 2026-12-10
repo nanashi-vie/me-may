@@ -13,6 +13,7 @@ const stats: OrderStats = {
   completed: 9,
   cancelled: 4,
   returned: 6,
+  readyUnchecked: 3,
 };
 
 describe('order groups', () => {
@@ -42,6 +43,11 @@ describe('order groups', () => {
     [{ status: 'toString' }, 'ALL', 'ALL', 'ALL'],
   ])('reads %j', (q, group, status, keepWarning) => {
     expect(parse(q as unknown as Record<string, string>)).toMatchObject({ group, status, keepWarning });
+  });
+
+  it('splits the packing tab by whether the books were checked', () => {
+    expect(parse({ nhom: 'dang-dong-goi', packing: 'UNCHECKED' })).toMatchObject({ group: 'PACKING', packing: 'UNCHECKED' });
+    expect(parse({ nhom: 'dang-keep', packing: 'UNCHECKED' })).toMatchObject({ group: 'KEEPING', packing: 'ALL' });
   });
 
   it('keeps the paging limits of the old list', () => {
@@ -79,6 +85,7 @@ describe('order groups', () => {
           group: tab.group,
           status: 'ALL',
           keepWarning: 'ALL',
+          packing: 'ALL',
           ...(sub ? { [sub.key]: sub.value } : {}),
         } as ReturnType<typeof parseOrderQuery>;
         const query = Object.fromEntries(Object.entries(orderQuery(filter)).map(([k, v]) => [k, String(v)]));
@@ -86,7 +93,7 @@ describe('order groups', () => {
         expect(parse(query), JSON.stringify(query)).toEqual(filter);
         checked++;
       }
-    expect(checked).toBe(11);
+    expect(checked).toBe(13);
   });
 
   it('ignores a customerId in the address', () => {
@@ -134,7 +141,7 @@ describe('order groups', () => {
       tabOf(group).subs.map((s) => [s.label, s.count(stats)]);
     expect(subs('ALL')).toEqual([]);
     expect(subs('ACTION')).toEqual([]);
-    expect(subs('PACKING')).toEqual([]);
+    expect(subs('PACKING')).toEqual([['Chưa đối chiếu', 3], ['Đã đối chiếu', 2]]);
     expect(subs('KEEPING')).toEqual([['Quá hạn', 2], ['Đến hạn hôm nay', 1], ['Sắp hết hạn', 3]]);
     expect(subs('COMPLETED')).toEqual([]);
     expect(subs('CLOSED')).toEqual([['Đã hủy', 4], ['Đã hoàn đơn', 6]]);

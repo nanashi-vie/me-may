@@ -313,21 +313,23 @@
     <app-pagination [page]="data.page" [totalPages]="data.totalPages" [disabled]="loading() || mutationBusy()" (pageChange)="search($event)" />
   </footer>
 }
-<dialog #trashDialog aria-labelledby="trash-dialog-heading" (cancel)="mutationBusy() && $event.preventDefault()">
+<dialog #trashDialog aria-labelledby="trash-dialog-heading" (cancel)="mutationBusy() && $event.preventDefault()" (close)="target.set(null)">
   @if (target(); as book) {
     <h2 id="trash-dialog-heading">Chuyển vào Thùng rác?</h2>
     <p>{{ book.title || 'Chưa có tên' }} ({{ book.bookCode }}) sẽ ẩn ngay và bị xóa vĩnh viễn sau 7 ngày nếu chưa khôi phục.</p>
-    <button type="button" class="secondary" autofocus [disabled]="mutationBusy()" (click)="trashDialog.close()">Hủy</button>
-    <button type="button" class="danger" [disabled]="mutationBusy()" (click)="moveToTrash(book,trashDialog)">Chuyển vào Thùng rác</button>
+    <app-owner-pin-field #pin [disabled]="mutationBusy()" (submitted)="moveToTrash(book,trashDialog,pin)" />
+    <button type="button" class="secondary" [disabled]="mutationBusy()" (click)="trashDialog.close()">Hủy</button>
+    <button type="button" class="danger" [disabled]="mutationBusy()" (click)="moveToTrash(book,trashDialog,pin)">Chuyển vào Thùng rác</button>
   }
 </dialog>
 
-<dialog #bulkDialog aria-labelledby="bulk-dialog-heading" (cancel)="mutationBusy() && $event.preventDefault()">
+<dialog #bulkDialog aria-labelledby="bulk-dialog-heading" (cancel)="mutationBusy() && $event.preventDefault()" (close)="bulkTarget.set(null)">
   @if (bulkTarget(); as items) {
     <h2 id="bulk-dialog-heading">Chuyển vào Thùng rác {{ items.length }} cuốn?</h2>
     <p>Sách sẽ ẩn ngay và bị xóa vĩnh viễn sau 7 ngày nếu chưa khôi phục.</p>
-    <button type="button" class="secondary" autofocus [disabled]="mutationBusy()" (click)="bulkDialog.close()">Hủy</button>
-    <button type="button" class="danger" [disabled]="mutationBusy()" (click)="confirmBulk(bulkDialog)">Chuyển vào Thùng rác</button>
+    <app-owner-pin-field #pin [disabled]="mutationBusy()" (submitted)="confirmBulk(bulkDialog,pin)" />
+    <button type="button" class="secondary" [disabled]="mutationBusy()" (click)="bulkDialog.close()">Hủy</button>
+    <button type="button" class="danger" [disabled]="mutationBusy()" (click)="confirmBulk(bulkDialog,pin)">Chuyển vào Thùng rác</button>
   }
 </dialog>
 

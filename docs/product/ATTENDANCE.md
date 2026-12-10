@@ -287,7 +287,7 @@ Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống
 
 - Mỗi tài khoản OWNER có một PIN 6 số, quản ở mục **PIN chủ tiệm** trong Hồ sơ nhân viên (trạng thái "Đã đặt"/"Chưa đặt"). API `GET/PUT /api/v1/admin/attendance/owner-pin`.
 - Đặt, đổi hoặc quên PIN đều qua **một** form: mật khẩu tài khoản OWNER hiện tại + PIN mới + nhập lại. Không cần PIN cũ. Sai mật khẩu trả `422 incorrect_password`; 5 lần sai khóa form 5 phút (`429 password_locked`) (bộ đếm riêng với sai PIN). Mật khẩu dài hơn 72 byte UTF-8 trả `400`.
-- Sai PIN chủ (ở Bảng công hay thao tác hồ sơ) dùng chung bộ đếm: 5 lần khóa 5 phút (`429 pin_locked`). Đổi PIN tăng `revision`, xóa khóa và làm mọi mở khóa cũ hết hiệu lực. Đặt/đổi PIN ghi `audit_event` (không ghi PIN).
+- Sai PIN chủ (ở Bảng công, thao tác hồ sơ hay xóa đơn/khách/sách theo [Thùng rác](TRASH.md)) dùng chung bộ đếm: 5 lần khóa 5 phút (`429 pin_locked`). Đổi PIN tăng `revision`, xóa khóa và làm mọi mở khóa cũ hết hiệu lực. Đặt/đổi PIN ghi `audit_event` (không ghi PIN).
 - **Mở khóa**: `POST /owner-pin/unlock` lưu cờ mở khóa trong `HttpSession` (gắn `revision`), hạn trượt 5 phút, thao tác trên mutex của session. `POST /owner-pin/lock` xóa cờ (nhận `_csrf` dạng form để dùng `sendBeacon`); `GET /owner-pin/check` cho frontend biết còn mở khóa không.
 - PIN chủ và PIN nhân viên chỉ chặn người dùng chung máy, không thay quyền OWNER ở backend; mọi API vẫn yêu cầu OWNER + CSRF. Không log PIN/mật khẩu, không trả hash.
 

@@ -53,7 +53,7 @@ const order = (o: Partial<OrderDetail> = {}): OrderDetail =>
 const handed = ship(1, 'HANDED_OVER', { handedOverAt: '2026-11-04T05:00:00Z' });
 const cases: Record<string, OrderDetail> = {
   draftKeep: order(),
-  draftNow: order({ fulfillmentType: 'IMMEDIATE' }),
+  packedFromDraft: order({ status: 'READY_TO_SHIP', keepStartedAt: null, shipments: [ship(1, 'PLANNED')] }),
   keeping: order({ status: 'KEEPING', keepStartedAt: '2026-11-01T02:00:00Z' }),
   packing: order({ status: 'READY_TO_SHIP', shipments: [ship(1, 'PLANNED')] }),
   completed: order({ status: 'COMPLETED', shipments: [handed] }),
@@ -74,7 +74,6 @@ describe('order detail view', () => {
   });
   it.each([
     ['draftKeep', 'keep', ['edit', 'cancel'], 'edit'],
-    ['draftNow', null, ['edit', 'cancel'], 'edit'],
     ['keeping', null, ['edit', 'extend-keep', 'cancel'], 'edit'],
     ['packing', 'ship', ['reopen', 'cancel'], 'edit'],
     ['completed', 'return', ['reopen', 'tracking'], 'readonly'],
@@ -98,7 +97,7 @@ describe('order detail view', () => {
   });
 
   it('reopened completed order acts like an unsent one', () => {
-    const reopened = order({ status: 'DRAFT', fulfillmentType: 'IMMEDIATE', shipments: [{ ...handed, state: 'ABORTED' }] });
+    const reopened = order({ status: 'DRAFT', shipments: [{ ...handed, state: 'ABORTED' }] });
     expect(menuActions(reopened)).toEqual(['edit', 'cancel']);
     expect(timeline(reopened).find((s) => s.key === 'completed')).toMatchObject({ done: false, at: null });
   });
@@ -116,7 +115,7 @@ describe('order detail view', () => {
       ['finalized', false, null, false],
       ['completed', false, null, false],
     ]);
-    expect(timeline(cases['draftNow']).map((s) => s.key)).toEqual(['created', 'finalized', 'completed']);
+    expect(timeline(cases['packedFromDraft']).map((s) => s.key)).toEqual(['created', 'finalized', 'completed']);
     expect(timeline(cases['keeping'])[1]).toMatchObject({ done: true, at: '2026-11-01T02:00:00Z', label: 'Bắt đầu keep' });
     const pickedUp = { ...cases['keeping'], shippingProvider: 'PICKUP' } as OrderDetail;
     expect(timeline(pickedUp).find((s) => s.key === 'completed')!.label).toBe('Khách đã lấy · Hoàn tất');
@@ -126,7 +125,7 @@ describe('order detail view', () => {
     const reopened = order({ status: 'KEEPING', keepStartedAt: '2026-11-01T02:00:00Z', shipments: [ship(1, 'ABORTED')] });
     expect(timeline(reopened)[2]).toMatchObject({ key: 'finalized', done: false, at: null });
     const again = order({ status: 'READY_TO_SHIP', shipments: [ship(1, 'ABORTED'), ship(2, 'PLANNED')] });
-    expect(timeline(again)[2]).toMatchObject({ key: 'finalized', done: true, at: '2026-11-02T01:00:00Z', label: 'Chốt đơn' });
+    expect(timeline(again).find((s) => s.key === 'finalized')).toMatchObject({ done: true, at: '2026-11-02T01:00:00Z', label: 'Chốt đơn' });
   });
 
   it('marks handover as completion', () => {
@@ -151,7 +150,7 @@ describe('order detail view', () => {
 
   it('keeps a reached step done when an older backend sends no time', () => {
     const old = order({ status: 'READY_TO_SHIP', shipments: [{ ...ship(1, 'PLANNED'), createdAt: undefined }] });
-    expect(timeline(old)[2]).toMatchObject({ done: true, at: null });
+    expect(timeline(old).find((s) => s.key === 'finalized')).toMatchObject({ done: true, at: null });
   });
 
   it('picks the current bill only once the order is finalized', () => {

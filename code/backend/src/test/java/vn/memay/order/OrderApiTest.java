@@ -69,6 +69,16 @@ class OrderApiTest extends OrderTestSupport {
   assertThat(a.send("DELETE",BASE+"/"+id+"/items/"+foreign,json(Map.of("version",0,"requestId",UUID.randomUUID())),true).statusCode()).isEqualTo(404);
   assertThat(a.send("POST",BASE,json(Map.of("customerId",Long.toString(customer()),"requestId",UUID.randomUUID())),false).statusCode()).isEqualTo(403);
  }
+ @Test void exactTitleConfirmationWorksWithoutReasonAndIgnoresTheOldOne()throws Exception{
+  var a=api();var b=ready();long id=draft();
+  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title",b.title(),"unitPriceVnd",100,"quantity",1,"unitWeightGrams",250));
+  var m=tree(a.send("POST",BASE+"/"+id+"/items",json(body),true)).path("matches");String title=m.path("normalizedTitle").asString(),fp=m.path("fingerprint").asString();
+  body.put("matchConfirmation",Map.of("normalizedTitle",title,"fingerprint",fp));
+  assertThat(a.send("POST",BASE+"/"+id+"/items",json(body),true).statusCode()).isEqualTo(200);
+  body.put("version",1);body.put("requestId",UUID.randomUUID());body.put("matchConfirmation",Map.of("normalizedTitle",title,"fingerprint",fp,"reason","Old tab"));
+  assertThat(a.send("POST",BASE+"/"+id+"/items",json(body),true).statusCode()).isEqualTo(200);
+  assertThat(a.send("GET",BASE+"/"+id,null,false).body()).doesNotContain("manualMatchOverrideReason");
+ }
  private long sale(long listing,long price,String starts,String ends){long c=jdbc.queryForObject("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Sale Tháng 12',current_timestamp+?::interval,current_timestamp+?::interval,(select min(id) from admin_user)) returning id",Long.class,starts,ends);jdbc.update("insert into flash_sale_campaign_item(campaign_id,listing_id,sale_price_vnd,position) values(?,?,?,0)",c,listing,price);return c;}
  private tools.jackson.databind.JsonNode line(long id,String method,String path,Map<String,Object> extra)throws Exception{var body=new HashMap<String,Object>(extra);body.put("version",orders.require(id,false).version());body.put("requestId",UUID.randomUUID());body.put("sourceType","CATALOG");body.put("quantity",1);var res=api().send(method,BASE+"/"+id+"/items"+path,json(body),true);assertThat(res.statusCode()).isEqualTo(200);return tree(res);}
  @Test void catalogItemRecordsRunningCampaignOnlyAtSalePrice()throws Exception{
@@ -109,7 +119,7 @@ class OrderApiTest extends OrderTestSupport {
 
  @Test void updateRejectsDiscountAmount()throws Exception{
   var a=api();long id=draft();
-  var r=a.send("PUT",BASE+"/"+id,json(Map.of("version",0,"requestId",UUID.randomUUID(),"fulfillmentType","IMMEDIATE","discountAmount",0)),true);
+  var r=a.send("PUT",BASE+"/"+id,json(Map.of("version",0,"requestId",UUID.randomUUID(),"fulfillmentType","KEEP","discountAmount",0)),true);
   assertThat(r.statusCode()).isEqualTo(400);
  }
 }

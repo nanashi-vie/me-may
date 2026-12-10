@@ -8,7 +8,7 @@ dữ liệu nội bộ; chủ tiệm quản lý sách, khách, đơn và công v
 |---|---|---|
 | Khách, thường trên điện thoại | Catalogue → chi tiết → quan tâm hoặc sao chép nội dung hỏi mua → Zalo | [Thiết kế public](../product/DESIGN.md) |
 | Chủ tiệm | Nhập sách thủ công hoặc từ file, bổ sung ảnh, cập nhật giá và tồn, xuất bản | [Catalogue](../product/CATALOGUE.md), [import](../product/BOOK_IMPORT.md) |
-| Chủ tiệm xử lý đơn | Chọn khách, ghi giá chốt, keep hoặc giao ngay, ghi nhận tiền và vận đơn | [Khách hàng](../product/CUSTOMERS.md), [đơn nội bộ](../product/ORDERS.md) |
+| Chủ tiệm xử lý đơn | Chọn khách, ghi giá chốt, keep, đối chiếu sách, ghi nhận tiền và vận đơn | [Khách hàng](../product/CUSTOMERS.md), [đơn nội bộ](../product/ORDERS.md) |
 | Nhân viên | Đọc dữ liệu theo quyền; chấm công bằng hồ sơ và PIN trong phiên OWNER | [Phân quyền](SECURITY.md), [chấm công](../product/ATTENDANCE.md) |
 
 Frontend Angular chạy SSR trên Cloudflare Workers. Spring Boot truy cập PostgreSQL

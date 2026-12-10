@@ -85,7 +85,7 @@ revision backend/frontend, image digest, tên môi trường và phiên bản Fl
 ## Mở lại đơn Hoàn tất (02/12, không migration)
 
 Deploy backend trước frontend. Smoke trên đơn thử: Hoàn tất (J&T) → menu ⋮ có "Mở lại đơn đã chốt" →
-nhập lý do → đơn về Nháp/Đang keep, mã vận đơn trống, tồn đúng (keep giữ nguyên, giao ngay cộng lại).
+nhập lý do → đơn về Đang keep (từ V51), mã vận đơn trống, tồn giữ nguyên.
 Chốt lại, Hoàn tất bằng mã cũ bị chặn, mã mới đạt. Đơn Khách tự lấy và đơn đã Hoàn đơn không có nút.
 
 ## Đồng bộ hồ sơ khách và cọc keep (02/12, không migration)
@@ -142,13 +142,16 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Lịch làm việc: ghi chú tháng hiện đúng tháng, tuần vắt tháng hiện hai ô; nội dung ghi chú cũ đã chuyển sang đúng tháng.
 5. Rollback code không đảo V47 (bảng thừa vô hại, ghi chú cũ còn nguyên); jar cũ vẫn chạy được trên schema V47 nhưng mất PIN chủ và ghi chú tháng mới.
 
-## Xuất Excel đơn hàng và nhập đối chiếu (08/12, không migration)
+## Xuất Excel và Nhập lại đơn theo mã DH (10/12, không migration)
 
-1. Deploy backend trước frontend (frontend cũ gọi `sales-export?from&to` vẫn chạy: thiếu `statuses` = cả 4 trạng thái).
-2. Smoke OWNER: Xuất Excel → chip Hôm nay/Hôm qua/7 ngày/Tất cả, bỏ tích Đóng gói/Hoàn tất; file có cột Nguồn khách.
-3. Mở file bằng Excel thật, lưu, Nhập lại → "File không có thay đổi". Sửa SL một dòng Nháp → màn kiểm hiện đúng một
-   dòng Sửa; hủy hoặc xác nhận trên đơn thử. Nhập lại cùng file → "File này đã được nhập".
-4. Rollback: chỉ code; ghi chú `RECONCILE_IMPORT` còn lại vô hại.
+1. Deploy **backend trước, frontend ngay sau**. Frontend mới không gửi lý do sách trùng tên, backend cũ sẽ từ chối.
+   Trong lúc lệch phiên bản, không dùng trang Nhập lại.
+2. Smoke OWNER: Xuất Excel → chip Hôm nay/Hôm qua/7 ngày/Tất cả, bỏ tích Đóng gói/Hoàn tất; file chỉ có sheet `Don hang`.
+3. Mở file bằng Excel thật, lưu, Nhập lại → "File không có thay đổi".
+4. **Sửa 65 Ngày bán Đang keep**: chủ chọn file đã sửa ngày → Kiểm tra. Phải thấy **65 sửa, 24 đơn, 0 thêm, 0 xóa**,
+   mọi dòng chỉ đổi Ngày bán. Khác số này thì dừng, không bấm Nhập (đơn đã đổi trên web sau lúc xuất là lý do thường gặp).
+   Đúng thì Nhập, rồi kiểm tra lại cùng file phải ra "File không có thay đổi".
+5. Rollback: chỉ code, rollback cả hai phía; ghi chú `RECONCILE_IMPORT` còn lại vô hại.
 
 ## Đồng bộ khách hàng – Xuất bill và kênh Facebook/Instagram (08/12, V48)
 
@@ -179,3 +182,14 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 2. Deploy backend trước, frontend ngay sau (frontend mới gọi `/orders/sales-summary`, gửi `soldFrom/soldTo`, `sort=sold_*`; backend cũ trả 400 cho các tham số này). Jar cũ không chạy được trên DB đã V50 (còn đọc `discount_amount`): rollback code phải kèm restore backup.
 3. Smoke OWNER `/admin/orders`: 3 card trên ô tìm ghi "hôm nay"; thêm một cuốn vào đơn Nháp → Sách bán/Tổng tiền/Khối lượng tăng đúng; `Hôm qua ▾` → Thêm sách đổi card sang hôm qua; Bộ lọc `Lọc theo` có Ngày thêm sách; sort `Thêm sách` ở tab Chờ xử lý; so số card một ngày với Xuất Excel đơn hàng cùng ngày (bỏ Đã hủy/Đã hoàn đơn).
 4. Tổng quan: doanh thu không đổi trên dữ liệu không có giảm giá; ghi chú Bán chạy là "Doanh thu dòng không gồm phí ship."
+
+## PIN chủ khi xóa, đối chiếu sách, bỏ Giao ngay (10/12, V51)
+
+1. **Chủ đặt PIN chủ trước** (Hồ sơ nhân viên → PIN chủ tiệm); chưa có PIN thì không xóa được đơn, khách, sách.
+2. Backup DB. V51 thêm `order_items.checked_at/checked_by`, đánh dấu sẵn đơn Đang đóng gói/Hoàn tất, đổi mọi đơn thành KEEP. Kiểm Flyway đạt 51.
+3. Deploy backend rồi frontend **liền nhau**: giữa hai bước, nút xóa của frontend cũ báo lỗi vì chưa gửi PIN. Dấu đối chiếu cũ trên trình duyệt không chuyển sang; đơn Nháp/Đang keep dò lại.
+4. Smoke OWNER trên dữ liệu thử:
+   - Xóa một đơn Nháp: PIN sai thì hộp thoại còn mở, PIN đúng thì vào Thùng rác; khôi phục không hỏi PIN.
+   - Đơn Nháp chưa đối chiếu → Chuyển sang đóng gói được, tồn giảm; nút bàn giao khóa tới khi đủ dòng; danh sách đổi sang dòng xanh; mở máy khác vẫn thấy dấu.
+   - Mở lại đơn đó → Đang keep, tồn giữ nguyên, hạn 14 ngày. Tổng quan hiện "(N chưa đối chiếu)".
+5. Rollback code không đảo V51: jar cũ chạy được nhưng không chặn bàn giao; loại Giao ngay cũ không khôi phục được nếu không restore backup.

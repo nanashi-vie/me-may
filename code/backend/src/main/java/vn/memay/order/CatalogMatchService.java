@@ -32,10 +32,10 @@ public class CatalogMatchService {
   return best.stream().filter(s->found.containsKey(s.id())).map(s->s.exact()?found.get(s.id()).asExact():found.get(s.id())).toList();
  }
  public MatchResult match(String title){var result=find(title);String normalized=TitleMatch.normalize(title);return new MatchResult(normalized,mutations.hash(Arrays.asList(normalized,result.stream().filter(CatalogCandidate::exact).map(c->List.of(c.id(),c.version())).toList())),result);}
- /** Only identical titles need a reason; near titles are suggestions. */
+ /** Only identical titles need a confirmation; near titles are suggestions. Returns the confirmed fingerprint, null when nothing is identical. */
  public String confirm(String title,MatchConfirmation confirmation){var result=match(title);if(result.items().stream().noneMatch(CatalogCandidate::exact))return null;
   if(confirmation==null||!result.normalizedTitle().equals(confirmation.normalizedTitle())||!result.fingerprint().equals(confirmation.fingerprint()))throw new ManualMatchException(result);
-  return text(confirmation.reason(),"manualMatchOverrideReason",1000,true);
+  return result.fingerprint();
  }
  private static String literal(String s){return s.replace("!","!!").replace("%","!%").replace("_","!_");}
  public static final class ManualMatchException extends AdminApiException {public final MatchResult matches;public ManualMatchException(MatchResult matches){super(409,"manual_match_confirmation_required");this.matches=matches;}}

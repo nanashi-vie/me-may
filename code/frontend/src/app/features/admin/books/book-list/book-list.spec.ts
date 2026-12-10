@@ -9,6 +9,11 @@ import { BookApi } from '../book-api';
 import { BookImportApi } from '../book-import-api';
 import { TopicApi } from '../../topics/topic-api';
 import { Toast } from '../../../../shared/toast/toast';
+const typePin = (scope: Element, value: string) => {
+  const input = scope.querySelector<HTMLInputElement>('input[name="ownerPin"]')!;
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+};
 describe('BookList', () => {
   it('jumps directly using applied admin filters and locks pagination during loading/mutation', () => {
     const { f, root, open, textClick, navigate } = setupFilters(new Map([['q', 'cat'], ['publication', 'ARCHIVED']]));
@@ -116,9 +121,32 @@ describe('BookList', () => {
     dialog.querySelectorAll('button')[0].click();
     expect(changeTrash).not.toHaveBeenCalled();
     dialog.querySelectorAll('button')[1].click();
-    expect(changeTrash).toHaveBeenCalledExactlyOnceWith('7',2);
+    expect(changeTrash).not.toHaveBeenCalled();
+    typePin(dialog,'246810');
+    dialog.querySelectorAll('button')[1].click();
+    expect(changeTrash).toHaveBeenCalledExactlyOnceWith('7',2,'246810');
   });
-  it('leaves the trash link to the sidebar and focuses cancel before opening its own confirmations',()=>{
+  it('keeps both trash dialogs open after a wrong owner PIN',()=>{
+    const refused=()=>throwError(()=>new HttpErrorResponse({status:422,error:{error:'incorrect_pin'}}));
+    const list=vi.fn(()=>of({items:[{id:'7',bookCode:'MM-000007',title:'Imported',publication:'ARCHIVED',version:2,totalStock:0}],page:0,size:20,totalElements:1,totalPages:1}));
+    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},
+      {provide:ActivatedRoute,useValue:{queryParamMap:of(new Map())}},
+      {provide:TopicApi,useValue:{list:()=>of([])}},
+      {provide:BookApi,useValue:{ storageBoxes: () => of([]), changeTrash:refused,bulkTrash:refused,list}}]});
+    const f=TestBed.createComponent(BookList);f.detectChanges();
+    const root=f.nativeElement as HTMLElement;
+    root.querySelector<HTMLInputElement>('[aria-label="Chọn MM-000007"]')!.click();f.detectChanges();
+    for(const [dialog,opener] of [[0,'.trash-btn'],[1,'.bulk-trash-btn']] as const){
+      const d=root.querySelectorAll('dialog')[dialog];d.showModal=vi.fn();d.close=vi.fn();
+      root.querySelector<HTMLButtonElement>(opener)!.click();f.detectChanges();
+      typePin(d,'000000');
+      d.querySelectorAll('button')[1].click();f.detectChanges();
+      expect(d.querySelector('[role="alert"]')?.textContent).toContain('PIN không đúng');
+      expect(d.close).not.toHaveBeenCalled();
+    }
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+  it('leaves the trash link to the sidebar and focuses the owner PIN when opening its own confirmations',()=>{
     const bulkTrash=vi.fn(()=>of(undefined));
     const item={id:'7',bookCode:'MM-000007',title:'Imported',publication:'ARCHIVED',version:2,totalStock:0};
     TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{user:()=>({role:'OWNER'})}},
@@ -130,13 +158,14 @@ describe('BookList', () => {
     expect(root.querySelector('a[href^="/admin/thung-rac"]')).toBeNull();
     const focused:(string|undefined)[]=[];
     const dialogs=Array.from(root.querySelectorAll('dialog')).slice(0,2);
-    for(const d of dialogs){d.showModal=vi.fn(()=>{focused.push(d.querySelector('[autofocus]')?.textContent?.trim());});d.close=vi.fn();}
+    for(const d of dialogs){d.showModal=vi.fn(()=>{focused.push(d.querySelector('[autofocus]')?.getAttribute('name') ?? undefined);});d.close=vi.fn();}
     root.querySelector<HTMLButtonElement>('button[aria-label="Chuyển MM-000007 vào Thùng rác"]')!.click();f.detectChanges();
     root.querySelector<HTMLInputElement>('[aria-label="Chọn MM-000007"]')!.click();f.detectChanges();
     root.querySelector<HTMLButtonElement>('.bulk-trash-btn')!.click();f.detectChanges();
-    expect(focused).toEqual(['Hủy','Hủy']);
+    expect(focused).toEqual(['ownerPin','ownerPin']);
+    typePin(dialogs[1],'246810');
     dialogs[1].querySelectorAll('button')[1].click();
-    expect(bulkTrash).toHaveBeenCalledExactlyOnceWith([{id:'7',version:2}]);
+    expect(bulkTrash).toHaveBeenCalledExactlyOnceWith([{id:'7',version:2}],'246810');
   });
   it('restores filters and page from the URL', () => {
     const list = vi.fn(() => of({ items: [], page: 2, size: 20, totalElements: 0, totalPages: 0 }));

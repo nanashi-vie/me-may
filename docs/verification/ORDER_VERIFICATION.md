@@ -369,26 +369,24 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
   30.000đ → popup "Cọc yêu cầu 30.000đ", không còn ô ngoại lệ, keep thành công không cần lý do.
 - Chưa chạy: kiểm trên môi trường deploy.
 
-## Xuất Excel đơn hàng và nhập đối chiếu — 08/12/2026
+## Xuất Excel và Nhập lại đơn theo mã DH — 10/12/2026
 
-`ORDER-RECONCILE-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6 (thay file sách đã bán 8 cột).
+`ORDER-IMPORT-DH-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6, thay phần nhập đối chiếu 08/12
+(`ORDER-RECONCILE-01`, bằng chứng cũ xem DEV_LOG).
 
-- Backend (worktree `claude/order-reconcile`, `run-local.sh verify`, `me_may_test`): 678 test, 0 lỗi, 3 skip (live).
-  Mới: `XlsxGuardTest` 3, `OrderExcelExportTest` 10, `OrderImportReaderTest` 10, `OrderImportPlannerTest` 16,
-  `OrderImportServiceTest` 11. Phủ: lọc ngày/Tất cả/khách/trạng thái, sheet `_goc` veryHidden + băm, ô số/ngày đổi kiểu,
-  dòng trống/dòng tổng, cột/sheet thêm, ô cuối rỗng bị app khác bỏ, khoảng trắng quanh dữ liệu cũ, phân loại
-  Sửa/Xóa/Thêm, lỗi chỉ để xem, xung đột (sửa trên web, đổi trạng thái, Thùng rác), sách thêm trên web không bị
-  xóa, thanh toán không gây xung đột, giữ tồn khi giảm/xóa/chuyển sách giữa đơn lúc tồn sát, rollback toàn bộ,
-  nhập lại cùng file (409), hai xác nhận song song ghi một lần, sai fingerprint 409, STAFF 403.
-- Frontend: `npm test` 101 file đạt; `npm run build` đạt, chỉ còn cảnh báo budget có sẵn của `book-detail.scss`.
-- Trình duyệt local 08/12 (`me_may_dev`, backend `:18090`, `ng serve :4220`, OWNER): hộp Xuất Excel đủ chip/ngày/ô tích
-  (sửa chip chữ trắng do style nút admin); xuất Tất cả → 200, `me-may-don-hang-tat-ca.xlsx`; nhập lại nguyên file ở
-  `/admin/orders/nhap-doi-chieu` → "File không có thay đổi".
-- Review cuối (subagent): sửa 4 lỗi (thứ tự giữ tồn giữa các đơn, ô cuối rỗng ở `_goc`, khoảng trắng, sửa Mã đơn ở dòng có
-  sẵn bị bỏ qua). Còn để sau: chép dòng sách web giữ Thể loại bị báo lỗi; "45.000" kiểu Mỹ thành 45đ không cảnh báo;
-  file "Tất cả" rất lớn (>~5000 dòng) báo "XML quá phức tạp"; băm `_goc` không có khóa.
-- **Chưa chạy (release gate):** mở file bằng Excel/Numbers thật, lưu, nhập lại phải ra 0 thay đổi; luồng sửa/xóa/thêm
-  trên trình duyệt (đã phủ bằng test API); chưa kiểm production.
+- Tự động: backend 766 test (0 lỗi, 3 bỏ qua vì cần dịch vụ thật), frontend 103 file / 977 test, `ng build` đạt.
+- API local (`me_may_dev`, backend `:18090`, OWNER, dữ liệu giả): xuất file, sửa Ngày bán hai dòng (một dòng thêm
+  giá), xóa một dòng, đổi tên gần giống, thêm dòng sai mã DH → đúng 2 sửa, 1 thêm cần tích, 2 cuốn chỉ có trên web, 1 dòng
+  bỏ qua; xác nhận có tích xóa một cuốn → đơn đúng; kiểm tra lại cùng file không còn sửa nào.
+- File 65 ngày của chủ đọc được hết trên local: 246 dòng đều bị bỏ qua đúng lý do vì đơn thật không có ở local; các đơn
+  local trùng mã nhưng khác khách bị chặn.
+- Giao diện 1280 và 375 px, dùng phản hồi đã lưu từ backend thật ở bước trên, không đăng nhập thật trong trình duyệt: đủ
+  trước → sau, tích, đếm, hỏi trước khi xóa, màn kết quả; sửa chữ "Xóa" đè tên sách ở 375 px.
+- Review độc lập toàn branch: không có lỗi nghiêm trọng; sửa 6 lỗi đều bằng test đỏ → xanh (sách của dòng sai Mã đơn bị mời
+  xóa; tích ≥ 49 ô bị máy chủ từ chối; bấm đúp bỏ qua câu hỏi xóa; dòng toàn công thức hỏng biến mất; Mã dòng lặp ghi đè
+  sách cũ; thêm theo mã MM không báo khi tên khác). Phần để sau ghi ở DEV_LOG.
+- **Chưa chạy (release gate):** mở, lưu bằng Excel thật rồi nhập; luồng liền mạch trên trình duyệt có đăng nhập; 65 sửa /
+  24 đơn trên production (mục 4 rollout).
 
 ## Sách bán trong ngày và V50 — 09/12/2026
 

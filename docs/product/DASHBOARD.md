@@ -53,7 +53,7 @@ tháng, hôm nay; nhìn được ngày nào chốt nhiều đơn để chọn ng
 
 | Ô | Nội dung | Theo kỳ? |
 |---|---|---|
-| Dải "Hôm nay cần xử lý" | Số đơn keep cần chú ý = Quá hạn + Đến hạn hôm nay + Sắp hết hạn theo [ORDERS §8](ORDERS.md), kèm "(N quá hạn)"; số đơn Đang đóng gói. Link mở tab Đang keep / Đang đóng gói [agent] | Không, luôn là hiện tại |
+| Dải "Hôm nay cần xử lý" | Số đơn keep cần chú ý = Quá hạn + Đến hạn hôm nay + Sắp hết hạn theo [ORDERS §8](ORDERS.md), kèm "(N quá hạn)"; số đơn Đang đóng gói kèm "(N chưa đối chiếu)". Link mở tab Đang keep / Đang đóng gói [agent] | Không, luôn là hiện tại |
 | Lượt truy cập (card) | Tổng lượt truy cập trong kỳ (5.7), ô % so kỳ trước, dòng phụ `+N hôm nay` | Có |
 | Mã sách đang bán (card) | Số mã **hiện tại** Xuất bản và Còn hàng, không trong Thùng rác; ô % = số mã mới trong kỳ so kỳ trước; dòng phụ `+N mã mới trong kỳ` | Chỉ ô %/dòng phụ |
 | Khách (card) | Số khách trong kỳ (5.3), ô %, `+N hôm nay` | Có |

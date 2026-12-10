@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.*;
 class CustomerOrderSyncTest extends OrderTestSupport {
  @Autowired CustomerService customers;@Autowired OrderDraftService drafts;@Autowired OrderShippingService shipping;
  private long bare(){return jdbc.queryForObject("insert into customer(full_name,created_by) values('Bare customer',?) returning id",Long.class,owner.getId());}
- private long order(long customer){return Long.parseLong(drafts.create(new CreateRequest(Long.toString(customer),"IMMEDIATE",UUID.randomUUID()),owner).id());}
+ private long order(long customer){return Long.parseLong(drafts.create(new CreateRequest(Long.toString(customer),"KEEP",UUID.randomUUID()),owner).id());}
  private void fill(long customer,String name,String phone,String address){
   var c=customers.detail(customer,owner);
   customers.update(customer,new CustomerDtos.UpdateRequest(name,phone,address,null,null,null,null,c.version(),null,null),owner);
@@ -130,7 +130,7 @@ class CustomerOrderSyncTest extends OrderTestSupport {
   long other=bare();fill(other,"Khách Trùng","0977666555",null);
   long c=bare();long o=order(c);long v=orders.require(o,false).version();
   UUID reqId=UUID.randomUUID();
-  var req=new UpdateRequest(v,reqId,Long.toString(c),"IMMEDIATE","Bare customer","0977666555","Via Edit Addr",null,null,false,false);
+  var req=new UpdateRequest(v,reqId,Long.toString(c),"KEEP","Bare customer","0977666555","Via Edit Addr",null,null,false,false);
   var first=drafts.update(o,req,owner);
   var replay=drafts.update(o,req,owner);
   assertThat(first.duplicatePhoneMatches()).hasSize(1);

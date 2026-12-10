@@ -26,7 +26,7 @@ class OrderTrashApiTest extends OrderTestSupport {
     }
 
     private java.net.http.HttpResponse<String> change(long id, long version, boolean trashed) throws Exception {
-        return api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", version, "trashed", trashed)), true);
+        return api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", version, "trashed", trashed, "ownerPin", OWNER_PIN)), true);
     }
 
     private String error(long id) throws Exception {
@@ -114,7 +114,7 @@ class OrderTrashApiTest extends OrderTestSupport {
         String kept = jdbc.queryForObject("select proof_key from order_payments where order_id=?", String.class, other);
         assertThat(gone).hasSize(2);
         assertThat(change(id, 2, true).statusCode()).isEqualTo(204);
-        var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 3))));
+        var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 3)), "ownerPin", OWNER_PIN));
         assertThat(api.send("POST", BASE + "/trash/purge", items, true).statusCode()).isEqualTo(204);
         for (String key : gone) assertThat(proofDir().resolve(key)).doesNotExist();
         assertThat(proofDir().resolve(kept)).exists();
@@ -126,7 +126,7 @@ class OrderTrashApiTest extends OrderTestSupport {
         payment(id, "REFUND", 1000, false);
         payment(other, false);
         assertThat(change(id, 0, true).statusCode()).isEqualTo(204);
-        var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 1))));
+        var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 1)), "ownerPin", OWNER_PIN));
         assertThat(api.send("POST", BASE + "/trash/purge", items, true).statusCode()).isEqualTo(204);
         assertThat(jdbc.queryForList("select id from orders", Long.class)).containsExactly(other);
         assertThat(jdbc.queryForList("select order_id from order_payments", Long.class)).containsExactly(other);
@@ -176,7 +176,7 @@ class OrderTrashApiTest extends OrderTestSupport {
         assertThat(change(id, 3, true).statusCode()).isEqualTo(204);
         long receipts = jdbc.queryForObject("select count(*) from order_mutation_receipt", Long.class);
 
-        var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 4))));
+        var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 4)), "ownerPin", OWNER_PIN));
         assertThat(api.send("POST", BASE + "/trash/purge", items, true).statusCode()).isEqualTo(204);
 
         for (String table : List.of("orders", "order_items", "order_reservation", "order_action_notes", "order_shipments", "order_returns"))
@@ -199,7 +199,7 @@ class OrderTrashApiTest extends OrderTestSupport {
         trash.purgeExpired(deleted.plusSeconds(604800));
         assertThat(jdbc.queryForList("select id from orders", Long.class)).containsExactlyInAnyOrder(paid, held);
         for (long id : List.of(paid, held)) {
-            var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 0))));
+            var items = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 0)), "ownerPin", OWNER_PIN));
             assertThat(api.send("POST", BASE + "/trash/purge", items, true).statusCode()).isEqualTo(409);
         }
         assertThat(jdbc.queryForList("select order_id from order_payments", Long.class)).containsExactlyInAnyOrder(paid, held);
@@ -211,6 +211,6 @@ class OrderTrashApiTest extends OrderTestSupport {
         for (String path : List.of("/trash", "/trash/selection"))
             assertThat(api.send("GET", BASE + path, null, false).statusCode()).isEqualTo(403);
         assertThat(change(id, 0, true).statusCode()).isEqualTo(403);
-        assertThat(api.send("POST", BASE + "/trash/purge", json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 0)))), true).statusCode()).isEqualTo(403);
+        assertThat(api.send("POST", BASE + "/trash/purge", json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 0)), "ownerPin", OWNER_PIN)), true).statusCode()).isEqualTo(403);
     }
 }

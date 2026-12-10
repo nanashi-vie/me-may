@@ -314,6 +314,7 @@
                 <tr
                   class="order-row"
                   [class.overpaid]="overpaidAmount(o) > 0"
+                  [class.books-checked]="booksChecked(o)"
                   tabindex="0"
                   [attr.aria-label]="'Mở đơn ' + o.orderCode"
                   (click)="openRow($event, o.id)"
@@ -350,6 +351,9 @@
                   </td>
                   <td>
                     <span [class]="'badge ' + badgeClass(o)">{{ statusLabel(o) }}</span>
+                    @if (checkLine(o); as line) {
+                      <small class="check-line">{{ line }}</small>
+                    }
                     @if (o.keepWarning) {
                       <small class="warning" [class.danger-text]="o.keepWarning === 'OVERDUE'">{{
                         warningLabels[o.keepWarning]

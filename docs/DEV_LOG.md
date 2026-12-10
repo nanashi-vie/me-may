@@ -6389,3 +6389,49 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: test mới đỏ trước rồi xanh; `bash code/backend/run-local.sh -B -ntp test` (root) → 706 test, 0 fail, 3 skip (live test). Xem ảnh file mẫu bằng Quick Look macOS. Chưa chạy: tải file qua trình duyệt, mở bằng Excel thật.
 - **Giới hạn**: xem nhanh trên macOS (Quick Look) không hiểu thời lượng trên 24 giờ: dòng Tổng 24:30 hiện `[00]:30`. Đã thử `[h]:mm` và `[h]:mm:ss`, vẫn mất phần ngày; giữ `[hh]:mm` (giá trị ô đúng, Excel hiện đúng theo chuẩn).
 - **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend; sau deploy tải thử một file và mở bằng Excel.
+
+### 2026-12-10 — ORDER-PACK-PIN-01 — PIN chủ khi xóa, đối chiếu sách trước bàn giao, bỏ loại Giao ngay
+
+- **Mục tiêu (owner chốt qua `/grill-me` 4 vòng và duyệt thiết kế 10/12, Asia/Ho_Chi_Minh)**: (1) chuyển vào Thùng rác/Dọn đơn, khách, sách cần PIN chủ mỗi lần; (2) không thêm trạng thái "Chờ đóng gói": cho vào Đang đóng gói khi chưa đối chiếu, đối chiếu đủ mới bàn giao, dấu lưu ở backend; (3) bỏ loại đơn Giao ngay, mở lại đơn luôn về Đang keep và giữ tồn.
+- **Trạng thái**: xong code, test và tài liệu; owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy.
+- **Backend**: `OwnerPinService.checkDelete` dùng ở `OrderController`, `CustomerController`, `AdminBookController`; V51 (`checked_at/checked_by`, mọi đơn thành KEEP); `PUT /orders/{id}/items/{itemId}/check`, tham số `packing`, `readyUnchecked`, `books_unchecked`; `OrderKeepService.reopen` luôn về KEEPING.
+- **Frontend**: `trash/owner-pin-field`; hộp thoại xóa/dọn gửi PIN; chi tiết đơn lưu dấu qua API (gửi lần lượt để bấm nhanh không lệch), khóa nút bàn giao; danh sách dòng xanh, nút phụ; Tổng quan; xóa `order-item-checks.ts` (localStorage).
+- **Quyết định**: đánh dấu không tăng version đơn để không làm bill đang gõ bị báo cũ; giữ CHECK `fulfillment_type` cũ để bản jar cũ còn chạy được.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root): 724 chạy, 0 lỗi, 3 bỏ qua. `npx ng test --watch=false` (`code/frontend`): 103 file, 975 test đạt. `ng build` và `npm run build:workers` đạt, còn 2 cảnh báo dung lượng SCSS ở `search-bar.scss`, `book-detail.scss` (không sửa trong phiên này). Test PIN chạy đỏ trước khi viết code; test đối chiếu backend/frontend viết trước nhưng chưa chạy đỏ riêng.
+- **Trình duyệt local** (`me_may_dev`, đã lên V51): bỏ/đánh dấu dòng lưu được sau khi tải lại, nút bàn giao khóa/mở, nút phụ và dòng xanh, Tổng quan, PIN sai bị từ chối và hộp thoại còn mở. Chưa thử trên trình duyệt: xóa bằng PIN đúng, bàn giao thật, vào thẳng đóng gói, mở lại đơn (có test tự động).
+- **Bước tiếp**: owner merge `main`; rollout theo mục V51 trong ROLLOUT_CHECKS.
+
+### 2026-12-10 — ORDER-IMPORT-DH-01 — Thiết kế nhập lại đơn theo mã DH
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: đồng bộ Ngày bán theo sổ Excel; Nhập lại theo mã `DH-…` và nhận mọi thay đổi từ Excel.
+- **Đã làm**: đối chiếu sổ keep với file xuất (file của khách chỉ nằm trên máy owner, không vào repo): 201 dòng Đang keep trên web, 166 khớp, 65 dòng lệch Ngày bán; viết spec `docs/specs/ORDER_IMPORT_BY_CODE.md`, đăng ký ở `docs/README.md`.
+- **Owner chốt**: cuốn web có, file không có thì giữ lại, tự tích mới xóa; chọn cách so thẳng với đơn trên web theo mã DH.
+- **Kiểm tra**: chưa chạy test vì chưa sửa code. `OrderImportPlanner` hiện báo lỗi và chặn cả file khi đổi Ngày bán của dòng có sẵn (đọc code).
+- **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Owner đã duyệt spec 10/12 và yêu cầu bỏ hẳn cơ chế `_goc`; plan ở `docs/specs/ORDER_IMPORT_BY_CODE_PLAN.md` chờ duyệt. `ORDER-PACK-PIN-01` đã vào `dev` (`b021e12`).
+- **Bẫy đã thấy khi đọc code**: sách ngoài trùng tên sách kho bị `manual_match_confirmation_required` dù chỉ sửa ngày; mã chống trùng phải gồm version đơn, nếu không thì sửa ngược trên web rồi nhập lại sẽ ra `idempotency_conflict`.
+
+### 2026-12-10 — ORDER-IMPORT-DH-01-C02 — Nhập lại đơn theo mã DH: code, review, kiểm thử
+
+- **Mục tiêu (owner duyệt spec và plan, "Duyệt, làm luôn", 10/12, Asia/Ho_Chi_Minh)**: plan `docs/specs/ORDER_IMPORT_BY_CODE_PLAN.md`, Task 0–6, trong một phiên trên branch `claude/order-import-dh` (từ `dev` `b021e12`).
+- **Backend**: `OrderLineMatcher`, `OrderSheetReader` mới (đọc theo tên cột); viết lại `OrderImportPlanner/Service/Dtos/Controller`; xóa `OrderImportReader` và mọi phần `_goc`; `OrderDraftService` và `CatalogMatchService` bỏ lý do sách trùng tên, chỉ hỏi khi thêm hoặc đổi tên. **Frontend**: màn Nhập lại (trước → sau, ô tích, dòng bỏ qua), form sách bỏ ô lý do.
+- **Quyết định khi làm**: khóa idempotency sinh từ fingerprint (có version đơn) để nhập lại sau khi sửa ngược trên web vẫn áp được; JSON cũ có `reason` được bỏ qua thay vì lỗi; số quá lớn, Lô > 60 hoặc Tên > 300 ký tự là lỗi dòng ở màn xem trước; tên khách so với mọi kênh liên hệ; danh sách dòng bỏ qua đặt trên danh sách đơn; mỗi danh sách tích gửi bằng một trường (Tomcat giới hạn 50 phần mỗi form).
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root) → 766 test, 0 lỗi, 3 bỏ qua; `npx ng test --watch=false` (`code/frontend`) → 103 file, 977 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Review độc lập: 6 lỗi Important đã sửa, test đỏ trước. Kiểm API local và giao diện: [bằng chứng](verification/ORDER_VERIFICATION.md).
+- **Chưa chạy**: mở–lưu bằng Excel thật; luồng có đăng nhập thật trong trình duyệt (giao diện kiểm bằng phản hồi đã lưu từ backend); 65 Ngày bán trên production.
+- **Để sau (Minor từ review)**: "N dòng bỏ qua" đếm lỗi, không đếm dòng; tên chỉ có dấu câu ("???") nhập hai lần sẽ thêm hai cuốn; thiếu tồn ở đơn Nháp có thể chỉ vào dòng khác; công thức hỏng ở cột Trạng thái/Nguồn khách làm bỏ cả dòng; sau 409 danh sách dòng bỏ qua cũ hiện dưới tiêu đề "Lỗi cần sửa trong file".
+- **Dữ liệu local**: đơn giả DH-000018 trong `me_may_dev` còn vài dòng "QA Sách …".
+- **Git & tiếp theo**: owner yêu cầu gộp và push `dev` (10/12), merge fast-forward; chưa merge `main`, chưa deploy. Owner merge `main`; deploy backend trước frontend, rồi nhập file 65 ngày theo ROLLOUT_CHECKS. Giữ spec và plan tới khi owner nghiệm thu.
+
+### 2026-12-10 — HOME-STOCK-LABEL-01 — Ẩn nhãn tồn ở Home, in đậm tiêu đề popup Thêm sách
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: in đậm các tiêu đề ở popup Thêm sách; ẩn Còn hàng/Hết hàng ở Home vì khách luôn phải nhắn tiệm.
+- **Thay đổi**: `BookCard` và `BookCarousel` có `showStock` (mặc định hiện), Home tắt cho kệ sách và Flash Sale; `order-item-form.scss` mới, chỉ tác động popup này (dùng chung cho Sửa sách). Tài liệu: DESIGN, ORDER_ITEMS, PROGRESS.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; `npx ng test --watch=false` đạt toàn bộ ở lần cuối; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Một lần chạy trước đó lỗi 1 test `how-to-buy-dialog.spec.ts` "does not close when clicking inside dialog card", ba lần chạy lại đều đạt: test chập chờn, chưa tìm nguyên nhân. Trình duyệt local: Home 14 thẻ không nhãn, `/sach` vẫn có nhãn. Popup chưa xem trên trình duyệt vì cần đăng nhập, mới kiểm bằng test kiểu chữ.
+- **Cần owner chốt**: có ẩn nhãn ở `/sach`, bộ sưu tập, Flash Sale, chi tiết, tìm kiếm không. Kệ Home thiếu 10 cuốn còn hàng thì tự lấp bằng sách hết hàng, nay không còn nhãn phân biệt.
+- **Git**: chưa commit, chưa deploy.
+
+### 2026-12-10 — HOME-STOCK-LABEL-01-C02 — Ẩn tình trạng hàng ở mọi trang khách
+
+- **Quyết định (owner 10/12)**: ẩn hết mọi nơi, thay phương án chỉ ẩn ở Home của checkpoint trên.
+- **Thay đổi**: gỡ nhãn ở thẻ sách, chi tiết, gợi ý tìm kiếm, danh sách quan tâm; bỏ `showStock`. Để không lộ gián tiếp: nút, tiêu đề hộp thoại và nội dung nhắn luôn là "Liên hệ", danh sách quan tâm cho chọn và hỏi cả sách đã hết. API vẫn trả `availability`; backend và admin không đổi.
+- **Kiểm tra** (`code/frontend`): 7 test đỏ trước rồi xanh; `npx ng test --watch=false` 103 file, 979 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Trình duyệt local với sách hết hàng MM-000012: chi tiết, hộp thoại Liên hệ, danh sách quan tâm, gợi ý tìm kiếm, `/sach`. Popup Thêm sách vẫn chưa xem trên trình duyệt.
+- **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy; deploy chỉ cần frontend.

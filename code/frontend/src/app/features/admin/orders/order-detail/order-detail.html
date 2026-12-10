@@ -133,13 +133,7 @@
             } @else if (!keepError()) {
               <p role="status">Đang kiểm tra đơn keep hiện có…</p>
             }
-            <label
-              ><span>Loại đơn</span
-              ><select [(ngModel)]="fulfillmentType">
-                <option value="KEEP">Keep sách</option>
-                <option value="IMMEDIATE">Giao ngay</option>
-              </select></label
-            ><button class="primary" [disabled]="!existingKeeps()" (click)="create()">
+            <button class="primary" [disabled]="!existingKeeps()" (click)="create()">
               Tạo đơn nháp cho khách
             </button>
           </div>
@@ -188,7 +182,7 @@
           <button
             type="button"
             class="primary"
-            [disabled]="busy() || !!pending()"
+            [disabled]="busy() || !!pending() || (a === 'ship' && !allItemsChecked())"
             (click)="runHeaderAction(a)"
           >
             {{ actionLabel(a, d) }}
@@ -202,6 +196,12 @@
         />
       </div>
     </header>
+    @if (primary() === 'ship' && uncheckedItemCount()) {
+      <p class="check-gate" role="status">
+        Đã đối chiếu {{ checkedItemCount() }}/{{ d.items.length }} dòng sách. Đối chiếu đủ mới bàn giao được.
+        <button type="button" class="text-button" (click)="openBookCheck()">Mở đối chiếu sách →</button>
+      </p>
+    }
     @if (panel(); as action) {
       @if (action === 'payment') {
         <dialog
@@ -264,6 +264,14 @@
               }
               @if (action === 'reopen' && d.status === 'COMPLETED') {
                 <p class="note">Chỉ mở lại khi kiện còn ở tiệm và đã hủy vận đơn J&amp;T.</p>
+              }
+              @if (action === 'reopen') {
+                <p>
+                  Đơn về Đang keep, sách vẫn được giữ.
+                  @if (!d.keepStartedAt) {
+                    Hạn keep 14 ngày tính từ hôm nay.
+                  }
+                </p>
               }
               @if (action === 'keep') {
                 <p>
@@ -476,13 +484,6 @@
                       </div>
                     }
                   }
-                  <label
-                    ><span>Loại đơn</span
-                    ><select name="fulfillment" [(ngModel)]="fulfillmentType">
-                      <option value="KEEP">Keep</option>
-                      <option value="IMMEDIATE">Giao ngay</option>
-                    </select></label
-                  >
                 }
                 <div class="grid">
                   <label
@@ -599,21 +600,15 @@
       <div class="detail-main">
         <dl class="card basics">
           <div>
-            <dt>Hình thức</dt>
-            <dd>{{ d.fulfillmentType === 'KEEP' ? 'Keep sách' : 'Giao ngay' }}</dd>
+            <dt>Hạn keep</dt>
+            <dd>
+              {{
+                d.status === 'KEEPING'
+                  ? (keepEnd(d.keepUntil) | date: 'dd/MM/yyyy' : '+0700')
+                  : '—'
+              }}
+            </dd>
           </div>
-          @if (d.fulfillmentType === 'KEEP') {
-            <div>
-              <dt>Hạn keep</dt>
-              <dd>
-                {{
-                  d.status === 'KEEPING'
-                    ? (keepEnd(d.keepUntil) | date: 'dd/MM/yyyy' : '+0700')
-                    : '—'
-                }}
-              </dd>
-            </div>
-          }
           <div>
             <dt>Mã vận đơn</dt>
             <dd>
@@ -640,9 +635,9 @@
                   : d.totals.totalBookWeightGrams + ' g'
               }}
             </p>
-            @if (editable()) {
+            @if (editable() || checkable()) {
               <div class="actions">
-                @if (d.items.length) {
+                @if (checkable()) {
                   <button
                     type="button"
                     class="small check-books"
@@ -657,13 +652,15 @@
                     }}/{{ d.items.length }})@if (allItemsChecked()) { ✓ }
                   </button>
                 }
-                <button
-                  class="dark small add-book"
-                  [disabled]="busy() || !!pending()"
-                  (click)="itemForm()?.open(d)"
-                >
-                  ＋ Thêm sách
-                </button>
+                @if (editable()) {
+                  <button
+                    class="dark small add-book"
+                    [disabled]="busy() || !!pending()"
+                    (click)="itemForm()?.open(d)"
+                  >
+                    ＋ Thêm sách
+                  </button>
+                }
               </div>
             }
           </div>
@@ -693,10 +690,10 @@
                   <tr
                     [attr.data-item]="item.id"
                     [class.flash]="flashed() === item.id"
-                    [class.checked]="isItemChecked(item.id)"
+                    [class.checked]="isItemChecked(item)"
                     [class.checkable]="checkingBooks()"
                     [attr.tabindex]="checkingBooks() ? 0 : null"
-                    [attr.aria-pressed]="checkingBooks() ? isItemChecked(item.id) : null"
+                    [attr.aria-pressed]="checkingBooks() ? isItemChecked(item) : null"
                     (click)="onItemRowClick($event, item)"
                     (keydown.enter)="onItemRowKey($event, item)"
                     (keydown.space)="onItemRowKey($event, item)"
@@ -727,12 +724,12 @@
                     <td class="number">{{ item.unitWeightGrams ?? 'Chưa có' }}</td>
                     <td class="number">{{ money(item.unitPriceVnd * item.quantity) }}</td>
                     <td>
-                      @if (editable()) {
-                        @if (checkingBooks()) {
-                          <span class="check-state" [class.done]="isItemChecked(item.id)">
-                            {{ isItemChecked(item.id) ? 'Đã kiểm' : 'Chưa kiểm' }}
-                          </span>
-                        } @else {
+                      @if (checkingBooks()) {
+                        <span class="check-state" [class.done]="isItemChecked(item)">
+                          {{ isItemChecked(item) ? 'Đã kiểm' : 'Chưa kiểm' }}
+                        </span>
+                      } @else {
+                        @if (editable()) {
                           <div class="actions">
                             <button
                               class="text-button neutral"

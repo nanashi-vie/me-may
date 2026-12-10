@@ -29,11 +29,11 @@ export class BookApi {
       if (value !== undefined && value !== '') params = params.set(key, String(value));
     return this.http.get<BookPage>('/books', params);
   }
-  bulkTrash(items: readonly {id:string;version:number}[]) {
-    return this.http.mutate<void>('POST','/books/trash/bulk',{items,permanent:false});
+  bulkTrash(items: readonly {id:string;version:number}[], ownerPin:string) {
+    return this.http.mutate<void>('POST','/books/trash/bulk',{items,permanent:false,ownerPin});
   }
-  changeTrash(id:string, version:number) {
-    return this.http.mutate<void>('PATCH',`/books/${id}/trash`,{version,trashed:true});
+  changeTrash(id:string, version:number, ownerPin:string) {
+    return this.http.mutate<void>('PATCH',`/books/${id}/trash`,{version,trashed:true,ownerPin});
   }
   markSoldOut(items: readonly {id:string;version:number}[]) {
     return this.http.mutate<StockUpdate[]>('POST','/books/sold-out',{items});

@@ -14,7 +14,7 @@ rồi sao chép nội dung hỏi mua sang Zalo. Tiệm nhận yêu cầu khi kh�
 Chủ tiệm tiếp tục xử lý lượt chốt trong livestream, trao đổi qua Page/Zalo
 và cập nhật tồn sau bán ngoài web. Mã sách, số lượng, tình trạng xuất bản
 và vị trí thùng trả lời bốn câu hỏi khác nhau. Có thể giữ trang công khai
-của sách đã hết để khách hỏi sách tương đương. Cùng một mã dùng một thùng
+của sách đã hết; trang khách không báo còn/hết, khách nhắn tiệm để hỏi. Cùng một mã dùng một thùng
 do chủ gom các bản; vị trí chỉ xuất hiện trong quản trị.
 [Dữ liệu](DATA.md) · [Nơi lưu trữ](../product/CATALOGUE.md#nơi-lưu-trữ-sách)
 
@@ -22,7 +22,7 @@ do chủ gom các bản; vị trí chỉ xuất hiện trong quản trị.
 
 Chủ chọn khách, ghi từng dòng hàng và giá chốt. Dòng catalogue có thể giữ
 tồn của mã MM. Dòng thủ công ghi nhận hàng ngoài catalogue, chẳng hạn sách
-từ kho livestream. Đơn giao ngay và đơn keep có trình tự riêng. Tiền khách
+từ kho livestream. Mọi đơn là đơn keep, gấp thì vào thẳng đóng gói. Tiền khách
 trả, hoàn tiền, số cần thu và thông tin kiện hàng có lịch sử riêng. Khi
 đơn bị hoàn về, chủ bấm Hoàn đơn (không gửi lại). Chủ xác nhận số
 sách thực nhận trước khi nhập lại tồn cho dòng catalogue.

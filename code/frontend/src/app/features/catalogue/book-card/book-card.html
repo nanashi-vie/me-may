@@ -38,9 +38,6 @@
   @if (current().priceMinVnd === null) {
     <small>Đang chờ xác nhận giá</small>
   }
-  <span class="stock" [class.sold]="book().availability === 'SOLD'">{{
-    book().availability === 'SOLD' ? 'Hết hàng' : 'Còn hàng'
-  }}</span>
   <app-wishlist-button [bookCode]="book().bookCode" [title]="book().title" />
 </article>
 

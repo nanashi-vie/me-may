@@ -53,14 +53,14 @@ cặp id/tên; Java chấm điểm, rồi mới đọc chi tiết tối đa 5 cu
 thì có thể sót (owner chấp nhận). Tăng trần hoặc thêm index khi có số đo; không AI,
 extension/dependency. Không trả toàn bộ catalogue về Java hoặc trình duyệt.
 
-**Xác nhận:** chỉ kết quả `exact` (trùng hẳn sau chuẩn hóa) bắt lý do và tick; gần giống
+**Xác nhận:** chỉ kết quả `exact` (trùng hẳn sau chuẩn hóa) bắt tích xác nhận; gần giống
 là gợi ý, bỏ qua được. Không đổi nguồn tự động, không chặn tuyệt đối vì cùng tên nhiều cuốn.
 Backend kiểm lại lúc lưu, trả 409 `manual_match_confirmation_required` kèm kết quả. Xác nhận
-gắn normalizedTitle và fingerprint (id/version các kết quả exact), lưu lý do; tên hoặc kết quả
-exact mới làm mất hiệu lực. Sửa dòng giữ nguyên tên mà không còn trùng hẳn thì giữ lý do và
-bằng chứng cũ.
+gắn normalizedTitle và fingerprint (id/version các kết quả exact); tên hoặc kết quả
+exact mới làm mất hiệu lực. Chỉ hỏi khi thêm hoặc đổi tên: sửa dòng giữ nguyên tên (kể cả khi kho
+mới có sách trùng tên) không hỏi lại và giữ bằng chứng cũ. Không hỏi lý do (bỏ 10/12/2026).
 
-**Giao diện:** khóa Thêm khi đang kiểm; lỗi thì hiện "Thử lại" và vẫn cho Thêm. Gợi ý có
+**Giao diện:** tiêu đề ô nhập và dòng tổng in đậm (10/12); khóa Thêm khi đang kiểm; lỗi thì hiện "Thử lại" và vẫn cho Thêm. Gợi ý có
 bìa, mã, tên, giá tham khảo, số còn bán, nhãn Ẩn/Hết hàng. Chọn gợi ý chuyển sang Sách
 website, giữ giá và số lượng, lấy trọng lượng sách (thiếu thì giữ số đã gõ); quay lại Sách
 ngoài khôi phục tên, giá và trọng lượng. Chọn từ danh sách website vẫn để trống giá. Dòng thủ công
@@ -152,7 +152,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - Audit dòng có thể loại; request không có `categoryCode` giữ fingerprint cũ.
 - Ngoài phạm vi: xuất Excel, gán thể loại hàng loạt cho dòng cũ, quản lý danh mục thể loại.
 
-## 6. Xuất Excel đơn hàng và nhập đối chiếu (owner duyệt 08/12/2026)
+## 6. Xuất Excel đơn hàng và Nhập lại theo mã DH (owner duyệt 08/12, thay phần nhập 10/12/2026)
 
 Thay file "Sách đã bán" 8 cột (01/12). Mục đích: giai đoạn chuyển từ sổ Excel tay lên web, chủ
 xuất đơn ra Excel, đối chiếu từng khách (đủ sách, đúng giá từng cuốn; tổng tiền tự tính trong
@@ -169,28 +169,29 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 - **Sheet `Don hang`**, mỗi dòng sách trong đơn một dòng: Mã dòng · Mã khách · Tên khách · Nguồn
   khách (`Kênh · giá trị` từ hồ sơ hiện tại, ưu tiên như chip đơn) · Mã đơn · Trạng thái · Mã sách
   · Lô · Ngày bán (`dd/MM/yy`) · Thể loại · Tên sách · Số lượng · Giá bán (0 hiện "-") · Trọng
-  lượng. Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Ô xám = không sửa; chỉ Số
-  lượng, Giá bán của đơn Nháp/Đang keep để trắng. Text không thành công thức.
-- **Sheet `_goc`** (veryHidden, khóa): phiên bản, mã lần xuất, thời điểm, bộ lọc, giá trị gốc từng
-  dòng, mã băm SHA-256 (sửa tay → "File gốc bị sửa, hãy xuất lại.").
-- **Nhập lại** `/admin/orders/nhap-doi-chieu` (nút "Nhập lại" cạnh Xuất Excel): Kiểm tra file
-  (`POST …/orders/reconcile-import/preview`, chỉ đọc) → xem thay đổi gom theo khách → đơn (Xóa
-  đỏ đứng đầu, Sửa, Thêm, "Không đổi: N dòng", tóm tắt kèm giờ xuất) → Xác nhận
-  (`…/confirm` với fingerprint; có xóa thì hỏi "Sẽ xóa N cuốn khỏi M đơn"). File ≤ 10 MiB,
-  ≤ 2000 dòng dữ liệu, cùng bộ kiểm XLSX và gate tần suất với import sách.
-- **Phân loại** (chỉ xét dòng có trong `_goc`): đổi SL/Giá = Sửa; mã dòng gốc không còn trong
-  file = Xóa; dòng không Mã dòng có Mã đơn = Thêm (Mã sách `MM-…` = sách website, không có = sách
-  ngoài cần Tên sách và Trọng lượng; Lô/Thể loại chỉ cho sách ngoài; Ngày bán trống = hôm nay).
-  Dòng chỉ có số/công thức (không Mã dòng, Mã đơn, Mã sách, Tên sách) và cột/sheet thêm của chủ
-  bị bỏ qua. Dòng có sẵn chỉ sửa được SL, Giá; đổi cột khác báo lỗi.
-- **Lỗi chặn cả file**: thay đổi ở đơn Đóng gói/Hoàn tất ("chỉ để xem"); thêm vào đơn không có
-  trong file; xung đột "Đơn DH-… đã đổi trên web sau lúc xuất (dd/MM HH:mm). Xuất lại để đối
-  chiếu." khi đơn vào Thùng rác/đổi trạng thái hoặc dòng bị sửa/xóa đã đổi trên web (thanh toán,
-  ghi chú, dòng khác không tính); thiếu tồn khi giữ. Cảnh báo không chặn: sách ngoài trùng tên
-  sách web, giá khác giá web.
-- **Xác nhận**: một transaction, khóa đơn theo id, mỗi thay đổi qua `OrderDraftService` (giữ tồn,
-  audit, ghi chú); xóa → sửa → thêm trong từng đơn. Lý do tự động "Nhập đối chiếu Excel · file
-  xuất dd/MM HH:mm"; mỗi đơn có ghi chú `RECONCILE_IMPORT` mang mã lần xuất, nên nhập lại cùng
-  file báo "File này đã được nhập. Xuất lại nếu cần sửa tiếp" (409 `already_imported`).
+  lượng. Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
+  chỉ có một sheet này. **Ô trắng = Nhập lại nhận sửa**, ô xám = không: đơn Nháp/Đang keep để trắng
+  Ngày bán, Số lượng, Giá bán, Trọng lượng; sách ngoài thêm Lô, Thể loại, Tên sách.
+- **Nhập lại** `/admin/orders/nhap-doi-chieu`: tìm đơn theo **Mã đơn `DH-…`** rồi so thẳng với đơn trên
+  web lúc kiểm tra, không cần đúng file đã xuất. File nhận được là file xuất hoặc sổ của chủ có cột
+  Mã đơn và Tên sách hoặc Mã sách (đọc theo tên cột, tự tìm dòng tiêu đề). File ≤ 10 MiB, ≤ 2000
+  dòng. Ô trống = giữ giá trị trên web; mọi ô có giá trị khác web là một thay đổi.
+- **Khớp dòng trong đơn**: theo Mã dòng → Mã sách → Tên sách trùng hẳn. Nhiều dòng trùng tên thì ưu
+  tiên cùng giá và ngày bán. Không khớp = sách thêm mới (giá bắt buộc, SL trống = 1, Ngày bán trống =
+  hôm nay; sách ngoài cần Tên sách và Trọng lượng).
+- **Cần tích mới làm**: cuốn web có mà file không có (mặc định giữ lại, tích để xóa); dòng thêm có
+  tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.
+- **Dòng lỗi bị bỏ qua kèm lý do, dòng khác vẫn nhập**: sai Mã đơn, Mã khách khác khách của đơn, Mã
+  dòng lặp hoặc thuộc đơn khác, số/ngày sai, công thức không có kết quả, đơn Đóng gói/Hoàn tất có
+  thay đổi ("chỉ để xem"). Mã dòng lặp thì bỏ qua mọi dòng
+  mang mã đó. Cuốn của dòng lỗi (kể cả dòng sai Mã đơn) không bị coi là thiếu trong file. Tên khách khác hồ sơ
+  (mọi kênh liên hệ) chỉ cảnh báo.
+- **API** `POST …/orders/reconcile-import/preview` (chỉ đọc) và `…/confirm` với `fingerprint`,
+  `removeItemIds`, `addRows`. Fingerprint gồm version đơn và toàn bộ nội dung đã xem; web hoặc file
+  đổi sau khi xem → 409 "Kiểm tra lại trước khi nhập". Lựa chọn ngoài bản xem trước → 400.
+- **Xác nhận**: một transaction, khóa đơn theo id, ghi qua `OrderDraftService` (giữ tồn, audit); xóa và
+  giảm SL chạy trước trên mọi đơn, rồi sửa, rồi thêm. Lỗi lúc ghi (ví dụ hết tồn) hủy cả lần nhập.
+  Ghi chú `RECONCILE_IMPORT` "Nhập Excel theo mã đơn · dd/MM HH:mm". Nhập lại cùng file ra "File không
+  có thay đổi"; nếu web đã sửa ngược thì áp lại theo file.
 - Không migration, không dependency. Ngoài phạm vi: tiền cọc/thanh toán/ship, tạo đơn/khách, đổi
   trạng thái qua file, CSV.

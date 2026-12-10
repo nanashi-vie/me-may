@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { OwnerPinField } from '../owner-pin-field/owner-pin-field';
 import { TrashApi, TrashKind, TrashSelection } from '../trash-api';
 
 export interface TrashTarget extends TrashSelection {
@@ -30,6 +31,7 @@ const REASONS: Record<string, string> = {
 
 @Component({
   selector: 'app-trash-dialog',
+  imports: [OwnerPinField],
   templateUrl: './trash-dialog.html',
 })
 export class TrashDialog {
@@ -56,12 +58,14 @@ export class TrashDialog {
   close() {
     this.dialog().nativeElement.close();
   }
-  confirm() {
+  confirm(field?: OwnerPinField) {
     const target = this.target();
     if (!target || target.blocked || this.busy()) return;
+    const pin = field?.take();
+    if (!field || !pin) return;
     this.busy.set(true);
     this.api
-      .change(this.kind(), target.id, target.version, true)
+      .change(this.kind(), target.id, target.version, true, pin)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
@@ -71,6 +75,7 @@ export class TrashDialog {
         },
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
+          if (field.refused(error)) return;
           this.error.set(this.failure(error, target.code));
           this.settled.emit();
         },

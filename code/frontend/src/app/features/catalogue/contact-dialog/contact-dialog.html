@@ -1,12 +1,6 @@
 <dialog #dialog (close)="onClose()" aria-labelledby="contact-title">
   <h2 id="contact-title">
-    {{
-      preparedText() !== null
-        ? 'Hỏi mua các cuốn đã chọn'
-        : book()?.availability === 'SOLD'
-          ? 'Tư vấn sách tương đương'
-          : 'Liên hệ tiệm'
-    }}
+    {{ preparedText() !== null ? 'Hỏi mua các cuốn đã chọn' : 'Liên hệ tiệm' }}
   </h2>
   <p>Sao chép nội dung, mở Zalo rồi dán và gửi cho tiệm. Liên hệ không giữ sách.</p>
   @if (busy() || checking()) {

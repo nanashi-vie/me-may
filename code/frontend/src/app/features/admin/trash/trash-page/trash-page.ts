@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Toast } from '../../../../shared/toast/toast';
 import { Pagination } from '../../../../shared/pagination/pagination';
+import { OwnerPinField } from '../owner-pin-field/owner-pin-field';
 import { TrashApi, TrashItem, TrashKind, TrashPageResult, TrashSelection } from '../trash-api';
 
 interface TrashTab {
@@ -29,7 +30,7 @@ const REFUSALS: Record<string, string> = {
 
 @Component({
   selector: 'app-trash-page',
-  imports: [Pagination, RouterLink, DatePipe],
+  imports: [Pagination, RouterLink, DatePipe, OwnerPinField],
   templateUrl: './trash-page.html',
   styleUrl: './trash-page.scss',
 })
@@ -140,9 +141,11 @@ export class TrashPage {
         },
       });
   }
-  confirmPurge(dialog: HTMLDialogElement) {
+  confirmPurge(dialog: HTMLDialogElement, field: OwnerPinField) {
     const target = this.purgeTarget();
     if (!target || this.busy()) return;
+    const pin = field.take();
+    if (!pin) return;
     this.start();
     const visit = this.visit;
     const done = () => {
@@ -150,7 +153,7 @@ export class TrashPage {
       this.purgeTarget.set(null);
     };
     this.api
-      .purge(this.tab().kind, target.items)
+      .purge(this.tab().kind, target.items, pin)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
@@ -158,6 +161,10 @@ export class TrashPage {
           this.finish(visit, 'Đã dọn vĩnh viễn ' + target.items.length + ' ' + this.tab().unit + '.');
         },
         error: (error: HttpErrorResponse) => {
+          if (field.refused(error)) {
+            this.busy.set(false);
+            return;
+          }
           done();
           this.fail(visit, error);
         },

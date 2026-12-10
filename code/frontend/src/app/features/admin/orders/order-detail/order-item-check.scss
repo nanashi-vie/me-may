@@ -49,3 +49,11 @@
 .check-state.done {
   color: #c2410c;
 }
+// Why hand-over is still locked.
+.check-gate {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+}

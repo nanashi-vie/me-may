@@ -306,7 +306,6 @@ export class OrderShippingForm implements OnDestroy {
   }
   valid() {
     if (!this.allowed()) return false;
-    if (this.mode === 'finalize' && this.uncheckedItems() > 0) return false;
     const m = this.model;
     if (this.pickup()) return !!m.recipientName.trim() && !!m.recipientPhone.trim();
     return (

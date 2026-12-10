@@ -1,4 +1,4 @@
-<dialog #dialog aria-labelledby="trash-target-heading" (cancel)="busy() && $event.preventDefault()">
+<dialog #dialog aria-labelledby="trash-target-heading" (cancel)="busy() && $event.preventDefault()" (close)="target.set(null)">
   @if (target(); as t) {
     <h2 id="trash-target-heading">{{ t.blocked ? 'Chưa xóa được ' + t.code : 'Chuyển vào Thùng rác?' }}</h2>
     @if (t.blocked) {
@@ -9,8 +9,9 @@
       <button type="button" class="secondary" (click)="close()">Đóng</button>
     } @else {
       <p>{{ t.name }} ({{ t.code }}) sẽ ẩn ngay và bị xóa vĩnh viễn sau 7 ngày nếu chưa khôi phục.</p>
-      <button type="button" class="secondary" autofocus [disabled]="busy()" (click)="close()">Hủy</button>
-      <button type="button" [disabled]="busy()" (click)="confirm()">Chuyển vào Thùng rác</button>
+      <app-owner-pin-field #pin [disabled]="busy()" (submitted)="confirm(pin)" />
+      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Hủy</button>
+      <button type="button" [disabled]="busy()" (click)="confirm(pin)">Chuyển vào Thùng rác</button>
     }
   }
 </dialog>

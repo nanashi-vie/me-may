@@ -17,17 +17,17 @@ class OrderReopenCompletedTest extends OrderShippingTestSupport {
  private long keepShipped(){
   var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());
   drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null),owner);
-  keeps.keep(id,new KeepRequest(1L,UUID.randomUUID(),true,"Owner exception"),owner);shipping.finalizeOrder(id,shipping(2,0L,300L,0),owner);
+  checkAll(id);keeps.keep(id,new KeepRequest(1L,UUID.randomUUID(),true,"Owner exception"),owner);shipping.finalizeOrder(id,shipping(2,0L,300L,0),owner);
   shipping.ship(id,new ShipRequest(3L,UUID.randomUUID(),"TRACKKEEP01"),owner);return id;
  }
 
- @Test void immediateCompletedReopensToDraftAndRestocksOnce(){
+ @Test void neverKeptCompletedReopensToKeepingWithAFreshDeadlineAndHoldsStock(){
   long id=shippedOrder();long book=book(id);long before=stock(book);var r=reason(id);
   var first=keeps.reopen(id,r,owner);assertThat(keeps.reopen(id,r,owner)).isEqualTo(first);
   var d=orders.require(id,false);
-  assertThat(d.status()).isEqualTo(Status.DRAFT);assertThat(d.trackingCode()).isNull();assertThat(d.completedAt()).isNull();assertThat(d.codNeedsReview()).isTrue();
+  assertThat(d.status()).isEqualTo(Status.KEEPING);assertThat(d.keepUntil()).isEqualTo(OrderValidation.keepUntil(d.keepStartedAt(),14));assertThat(d.trackingCode()).isNull();assertThat(d.completedAt()).isNull();assertThat(d.codNeedsReview()).isTrue();
   var s=d.shipments().getFirst();assertThat(s.state()).isEqualTo("ABORTED");assertThat(s.trackingCode()).isEqualTo("TRACKONE01");assertThat(s.handedOverAt()).isNotNull();
-  assertThat(reservation(id)).isEqualTo("RELEASED");assertThat(stock(book)).isEqualTo(before+1);
+  assertThat(reservation(id)).isEqualTo("ACTIVE");assertThat(stock(book)).isEqualTo(before);
   assertThat(d.notes().getLast().reason()).isEqualTo("Customer adds another book");
  }
 
@@ -40,10 +40,10 @@ class OrderReopenCompletedTest extends OrderShippingTestSupport {
   assertThat(stock(book)).isEqualTo(1);
  }
 
- @Test void reopenedOrderCanBeCancelledWithoutDoubleRestock(){
+ @Test void cancellingAReopenedOrderRestocksOnce(){
   long id=shippedOrder();long book=book(id);keeps.reopen(id,reason(id),owner);long afterReopen=stock(book);
   assertThat(keeps.cancel(id,reason(id),owner).status()).isEqualTo(Status.CANCELLED);
-  assertThat(stock(book)).isEqualTo(afterReopen);
+  assertThat(stock(book)).isEqualTo(afterReopen+1);assertThat(reservation(id)).isEqualTo("RELEASED");
  }
 
  @Test void reshipRequiresNewTrackingCodeAndReturnUsesLatestAttempt(){

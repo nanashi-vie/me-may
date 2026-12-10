@@ -22,7 +22,7 @@ public class OrderImportExceptionHandler {
  ResponseEntity<?> domain(AdminApiException e){return response(e.status,Map.of("error",e.error,"fieldErrors",e.fieldErrors==null?Map.of():e.fieldErrors));}
  @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
  ResponseEntity<?> large(Exception e){return response(413,Map.of("error","file_limit"));}
- @ExceptionHandler({org.springframework.web.bind.MissingServletRequestParameterException.class,org.springframework.web.multipart.support.MissingServletRequestPartException.class,org.springframework.web.HttpMediaTypeNotSupportedException.class,org.springframework.web.multipart.MultipartException.class})
+ @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,org.springframework.web.bind.MissingServletRequestParameterException.class,org.springframework.web.multipart.support.MissingServletRequestPartException.class,org.springframework.web.HttpMediaTypeNotSupportedException.class,org.springframework.web.multipart.MultipartException.class})
  ResponseEntity<?> malformed(Exception e){return response(400,Map.of("error","invalid_request"));}
  private ResponseEntity<?> response(int status,Object body){return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(body);}
 }

@@ -81,7 +81,7 @@ class AdminBooksApiTest extends CatalogueTestSupport {
   wTrashed.put("variants",List.of(Map.of("id",trashed.variants().getFirst().id(),"stock",7L)));
   var savedTrashed=api.send("PUT","/api/v1/admin/books/"+trashed.id(),json(wTrashed),true);
   assertThat(savedTrashed.statusCode()).isEqualTo(200);
-  assertThat(api.send("PATCH","/api/v1/admin/books/"+trashed.id()+"/trash",json(Map.of("version",tree(savedTrashed).path("version").asLong(),"trashed",true)),true).statusCode()).isEqualTo(204);
+  assertThat(api.send("PATCH","/api/v1/admin/books/"+trashed.id()+"/trash",json(Map.of("version",tree(savedTrashed).path("version").asLong(),"trashed",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(204);
 
   var all=tree(api.send("GET","/api/v1/admin/books?size=1",null,false));
   assertThat(all.path("items").size()).isEqualTo(1);

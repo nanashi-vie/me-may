@@ -19,7 +19,7 @@ export interface TopViewed {
 }
 export interface Books { selling: number; added: number; addedPrevious: number }
 export interface TrafficPoint { date: string; visits: number; bookViews: number }
-export interface Todo { keepAttention: number; keepOverdue: number; readyToShip: number }
+export interface Todo { keepAttention: number; keepOverdue: number; readyToShip: number; readyUnchecked: number }
 export interface Dashboard {
   from: string;
   to: string;

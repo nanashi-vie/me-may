@@ -20,6 +20,7 @@ const stats = {
   draft: 2,
   cancelled: 4,
   returned: 6,
+  readyUnchecked: 3,
 };
 const page = (code: string) => ({
   items: [
@@ -325,7 +326,7 @@ describe('OrderList', () => {
       [],
       [],
       ['Tất cả 12', 'Quá hạn 2', 'Đến hạn hôm nay 1', 'Sắp hết hạn 3'],
-      [],
+      ['Tất cả 5', 'Chưa đối chiếu 3', 'Đã đối chiếu 2'],
       [],
       ['Tất cả 10', 'Đã hủy 4', 'Đã hoàn đơn 6'],
     ];
@@ -817,6 +818,43 @@ describe('OrderList', () => {
     const t = await setup('STAFF');
     expect(t.el.querySelector('app-order-day-sales')).toBeNull();
     expect(t.api.salesSummary).not.toHaveBeenCalled();
+  });
+  it('colours packing orders whose books are all checked and says how long the others wait', async () => {
+    const { f, api, c } = await show({});
+    const base = page('DH-000001').items[0];
+    const ago = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+    const order = (id: string, over: object) => ({ ...base, id, keepWarning: '', status: 'READY_TO_SHIP', itemLines: 5, ...over });
+    api.list.mockReturnValue(
+      of({
+        ...page('DH-000001'),
+        items: [
+          order('1', { checkedLines: 5, packingSince: ago(2) }),
+          order('2', { checkedLines: 3, packingSince: ago(2) }),
+          order('3', { checkedLines: 0, packingSince: ago(0) }),
+          order('4', { status: 'COMPLETED', checkedLines: 5, packingSince: null }),
+        ],
+      }),
+    );
+    c.refresh();
+    await f.whenStable();
+    f.detectChanges();
+    const rows = Array.from(f.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLElement>);
+    expect(rows.map((r) => r.classList.contains('books-checked'))).toEqual([true, false, false, false]);
+    expect(rows.map((r) => r.querySelector('.check-line')?.textContent?.trim() ?? null)).toEqual([
+      'Đã đối chiếu',
+      'Đối chiếu 3/5 · Chờ 2 ngày',
+      'Đối chiếu 0/5',
+      null,
+    ]);
+  });
+  it('switches between checked and unchecked packing orders', async () => {
+    const { f, api, params } = await setup('OWNER', { nhom: 'dang-dong-goi', packing: 'UNCHECKED' });
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ group: 'PACKING', packing: 'UNCHECKED' }));
+    const pressed = Array.from(f.nativeElement.querySelectorAll('.order-subs [aria-pressed="true"]') as NodeListOf<HTMLElement>);
+    expect(pressed.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Chưa đối chiếu 3']);
+    const tab = Array.from(f.nativeElement.querySelectorAll('.order-tabs a') as NodeListOf<HTMLAnchorElement>).find((a) => a.textContent!.includes('Đang keep'))!;
+    expect(tab.getAttribute('href')).not.toContain('packing');
+    expect(params).toBeTruthy();
   });
   it('highlights completed overpaid orders with excess deposit note and clears when paid matches total', async () => {
     const t = await setup();

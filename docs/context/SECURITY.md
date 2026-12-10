@@ -8,6 +8,7 @@
 | Catalogue quản trị | OWNER và STAFF đọc, OWNER ghi | Kiểm quyền khi sửa, xuất bản, thay vị trí và tải ảnh riêng theo từng API. |
 | Hồ sơ khách | OWNER ghi, STAFF đọc và tìm | Giới hạn truy vấn vào vùng admin. Chống ghi đè bằng version, lưu lịch sử thay đổi. |
 | Đơn nội bộ, tiền và giao hàng | OWNER | Chặn STAFF cả khi đọc. Lịch sử đơn trong hồ sơ khách cũng phải kiểm theo quyền đơn. |
+| Xóa đơn, khách, sách | OWNER kèm PIN chủ mỗi lần | Kiểm PIN của đúng tài khoản OWNER trước khi vào Thùng rác và trước khi dọn; 5 lần sai khóa 5 phút. [Thùng rác](../product/TRASH.md) |
 | Dashboard Tổng quan | OWNER (STAFF chỉ thấy thẻ chào) | `GET /api/v1/admin/dashboard` chặn STAFF/anonymous ở backend, kể cả GET. Tiền và số đơn không lộ cho STAFF. |
 | Chấm công | Phiên OWNER đang đăng nhập, nhân viên xác nhận hồ sơ bằng PIN | PIN có thời hạn xác nhận ca. Giới hạn lần thử và khóa theo hồ sơ. |
 

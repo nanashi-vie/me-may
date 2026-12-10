@@ -71,4 +71,24 @@ class OrderMigrationTest {
    assertThat(jdbc.queryForObject("select count(*) from information_schema.columns where table_schema=? and table_name='orders' and column_name='discount_amount'",Long.class,schema)).isOne();
   }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
  }
+ @Test void v51TurnsImmediateOrdersIntoKeepsAndTrustsPackedAndCompletedOnes(){
+  String schema="order_"+UUID.randomUUID().toString().replace("-","");var jdbc=PgTestData.jdbc(schema);
+  var cfg=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
+  try{
+   cfg.target("50").load().migrate();
+   long admin=jdbc.queryForObject("insert into admin_user(email,password_hash,role) values('owner@v51.test','x','OWNER') returning id",Long.class);
+   long customer=jdbc.queryForObject("insert into customer(full_name) values('Synthetic customer') returning id",Long.class);
+   for(String status:new String[]{"DRAFT","KEEPING","READY_TO_SHIP","COMPLETED","CANCELLED"}){
+    long order=jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,status,version) values(?,'KH-TEST','Synthetic customer',?,4) returning id",Long.class,customer,status);
+    jdbc.update("insert into order_items(order_id,source_type,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'MANUAL','Synthetic',1000,1,100,?)",order,admin);
+   }
+   var before=jdbc.queryForList("select id,status,version,updated_at,keep_started_at,keep_until from orders order by id");
+   cfg.target("51").load().migrate();
+   assertThat(jdbc.queryForList("select id,status,version,updated_at,keep_started_at,keep_until from orders order by id")).isEqualTo(before);
+   assertThat(jdbc.queryForList("select distinct fulfillment_type from orders",String.class)).containsExactly("KEEP");
+   assertThat(jdbc.queryForList("select o.status from orders o join order_items i on i.order_id=o.id where i.checked_at is not null order by o.id",String.class)).containsExactly("READY_TO_SHIP","COMPLETED");
+   jdbc.update("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot) values(?,'KH-TEST','Synthetic customer')",customer);
+   assertThat(jdbc.queryForList("select distinct fulfillment_type from orders",String.class)).containsExactly("KEEP");
+  }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
+ }
 }

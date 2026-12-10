@@ -51,11 +51,14 @@ export class OrderApi {
     body.set('file', file);
     return this.http.mutate<ReconcilePreview>('POST', '/orders/reconcile-import/preview', body);
   }
-  /** Applies the checked file; fingerprint must come from the latest preview of the same file. */
-  reconcileConfirm(file: File, fingerprint: string) {
+  /** Applies the checked file; fingerprint and the ticked rows must come from the latest preview of the same file. */
+  reconcileConfirm(file: File, fingerprint: string, removeItemIds: number[], addRows: number[]) {
     const body = new FormData();
     body.set('file', file);
     body.set('fingerprint', fingerprint);
+    // One field per list: the server limits the number of form parts.
+    if (removeItemIds.length) body.set('removeItemIds', removeItemIds.join(','));
+    if (addRows.length) body.set('addRows', addRows.join(','));
     return this.http.mutate<ReconcileResult>('POST', '/orders/reconcile-import/confirm', body);
   }
   detail(id: string) {
@@ -84,7 +87,7 @@ export class OrderApi {
       new HttpParams().set('title', title),
     );
   }
-  create(body: { customerId: string; fulfillmentType?: string; requestId: string }) {
+  create(body: { customerId: string; requestId: string }) {
     return this.send('POST', '/orders', body);
   }
   update(id: string, body: object) {
@@ -95,6 +98,10 @@ export class OrderApi {
   }
   updateItem(id: string, itemId: string, body: ItemWrite) {
     return this.send('PATCH', this.path(id) + '/items/' + encodeURIComponent(itemId), body);
+  }
+  /** Ticks a book as found; the order version stays the same. */
+  checkItem(id: string, itemId: string, version: number, checked: boolean) {
+    return this.http.mutate<void>('PUT', this.path(id) + '/items/' + encodeURIComponent(itemId) + '/check', { version, checked });
   }
   removeItem(id: string, itemId: string, body: ReasonRequest) {
     return this.send('DELETE', this.path(id) + '/items/' + encodeURIComponent(itemId), body);

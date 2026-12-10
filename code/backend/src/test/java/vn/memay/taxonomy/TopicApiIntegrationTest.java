@@ -161,10 +161,10 @@ class TopicApiIntegrationTest extends CatalogueTestSupport {
 
         // Assign b1 also covers trash purge safely (listing_topic deleted & cover_book_copy_id -> null)
         assertThat(ownerApi.send("PATCH", "/api/v1/admin/books/" + b1.id() + "/trash",
-                json(Map.of("version", b1.version(), "trashed", true)), true).statusCode()).isEqualTo(204);
+                json(Map.of("version", b1.version(), "trashed", true, "ownerPin", OWNER_PIN)), true).statusCode()).isEqualTo(204);
         long vAfterTrash = jdbc.queryForObject("select version from book_copy where id=?", Long.class, Long.parseLong(b1.id()));
         assertThat(ownerApi.send("POST", "/api/v1/admin/books/trash/bulk",
-                json(Map.of("items", List.of(Map.of("id", b1.id(), "version", vAfterTrash)), "permanent", true)),
+                json(Map.of("items", List.of(Map.of("id", b1.id(), "version", vAfterTrash)), "permanent", true, "ownerPin", OWNER_PIN)),
                 true).statusCode()).isEqualTo(204);
         assertThat(jdbc.queryForObject("select count(*) from book_copy where id=?", Integer.class, Long.parseLong(b1.id()))).isZero();
         assertThat(jdbc.queryForObject("select cover_book_copy_id from topic where id=?", Long.class, Long.parseLong(tid))).isNull();

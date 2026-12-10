@@ -46,7 +46,7 @@ type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
   selector: 'app-order-item-form',
   imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput],
   templateUrl: './order-item-form.html',
-  styleUrls: ['../orders.scss', '../order-picker.scss'],
+  styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
 export class OrderItemForm {
   private readonly api = inject(OrderApi);
@@ -93,7 +93,6 @@ export class OrderItemForm {
     quantity: 1 as number | null,
     unitWeightGrams: null as number | null,
     reason: '',
-    overrideReason: '',
     confirmed: false,
     soldOn: '',
     lotLabel: '',
@@ -161,7 +160,6 @@ export class OrderItemForm {
       quantity: item?.quantity ?? 1,
       unitWeightGrams: item?.unitWeightGrams ?? null,
       reason: '',
-      overrideReason: '',
       confirmed: false,
       soldOn: item?.soldOn ?? shopDay(),
       lotLabel: item ? (item.lotLabel ?? '') : lastLot(order),
@@ -187,11 +185,8 @@ export class OrderItemForm {
     this.visible.set(true);
     this.opener = document.activeElement as HTMLElement;
     this.dialog()?.nativeElement.showModal?.();
-    if (item?.sourceType === 'MANUAL') this.check(this.model.title);
-    else {
-      this.check('');
-      this.search();
-    }
+    this.check('');
+    if (item?.sourceType !== 'MANUAL') this.search();
   }
   sourceChanged() {
     this.model.bookCopyId = null;
@@ -316,8 +311,11 @@ export class OrderItemForm {
   titleChanged(title: string) {
     this.model.title = title;
     this.model.confirmed = false;
-    this.model.overrideReason = '';
-    this.check(title.trim());
+    this.check(this.sameTitle() ? '' : title.trim());
+  }
+  /** Only a new or renamed outside book can duplicate a website book. */
+  private sameTitle() {
+    return this.item?.sourceType === 'MANUAL' && this.model.title.trim() === this.item.titleSnapshot;
   }
   retryMatch() {
     this.check(this.model.title.trim());
@@ -384,7 +382,7 @@ export class OrderItemForm {
         ? !!m.bookCopyId
         : !!m.title.trim() &&
           this.matchState() !== 'checking' &&
-          (!this.exactMatches().length || (m.confirmed && !!m.overrideReason.trim())))
+          (!this.exactMatches().length || m.confirmed))
     );
   }
   submit() {
@@ -406,7 +404,6 @@ export class OrderItemForm {
           ? {
               normalizedTitle: this.match()!.normalizedTitle,
               fingerprint: this.match()!.fingerprint,
-              reason: m.overrideReason.trim(),
             }
           : null,
     });
@@ -415,7 +412,6 @@ export class OrderItemForm {
     this.match.set(result);
     this.matchState.set('ready');
     this.model.confirmed = false;
-    this.model.overrideReason = '';
   }
   close() {
     this.visible.set(false);

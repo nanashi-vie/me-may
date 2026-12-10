@@ -14,7 +14,7 @@ public class OrderDraftService {
  private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;private final CustomerService customers;
  public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match,CustomerService customers){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;this.customers=customers;}
  public MutationResult create(CreateRequest r,AdminUser actor){return mutations.run(actor,"CREATE",null,r.meta(),r,()->{
-  var c=customer(id(r.customerId(),"customerId"));String type=type(r.fulfillmentType(),"IMMEDIATE");
+  var c=customer(id(r.customerId(),"customerId"));String type=type(r.fulfillmentType());
   return db.jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,fulfillment_type,recipient_name,recipient_phone,shipping_address,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,?,?) returning id",Long.class,c.get("id"),c.get("customer_code"),c.get("full_name"),c.get("phone"),type,c.get("full_name"),c.get("phone"),c.get("default_address"),actor.getId(),Timestamp.from(db.clock.instant()),Timestamp.from(db.clock.instant()));
  });}
  public MutationResult update(long id,UpdateRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"UPDATE",id,r.meta(),r,()->{
@@ -24,7 +24,7 @@ public class OrderDraftService {
    transition(old.status()==Status.DRAFT&&old.payments().isEmpty());var c=customer(customerId);
    db.jdbc.update("update orders set customer_id=?,customer_code_snapshot=?,customer_name_snapshot=?,customer_phone_snapshot=? where id=?",customerId,c.get("customer_code"),c.get("full_name"),c.get("phone"),id);
   }
-  String type=type(r.fulfillmentType(),old.fulfillmentType());if(old.status()!=Status.DRAFT&&!type.equals(old.fulfillmentType()))throw new AdminApiException(409,"transition_conflict");
+  String type=type(r.fulfillmentType());
   if(r.shippingFee()!=null)number(r.shippingFee(),"shippingFee",0,MAX);
   boolean overridden=r.parcelWeightOverridden()==null&&r.parcelWeightGrams()==null?old.parcelWeightOverridden():Boolean.TRUE.equals(r.parcelWeightOverridden());
   Long weight=r.parcelWeightOverridden()==null&&r.parcelWeightGrams()==null?old.parcelWeightGrams():overridden?number(r.parcelWeightGrams(),"parcelWeightGrams",1,MAX):null;
@@ -42,6 +42,16 @@ public class OrderDraftService {
  });}
  public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_ADD",id,r.meta(),r,()->{writeItem(id,null,r,actor);return id;});}
  public MutationResult updateItem(long id,long itemId,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_UPDATE",id,r.meta(),Arrays.asList(itemId,r),()->{writeItem(id,itemId,r,actor);return id;});}
+ /** Ticks a book as found. Deliberately leaves the order version alone, so ticking never invalidates an open bill form. */
+ @org.springframework.transaction.annotation.Transactional
+ public void checkItem(long id,long itemId,CheckRequest r,AdminUser actor){
+  mutations.requireOwner(actor);if(r.version()==null||r.checked()==null)throw new AdminApiException(400,"invalid_request");
+  var d=db.require(id,true);if(d.version()!=r.version())throw AdminApiException.conflict(d.version());
+  if(d.items().stream().noneMatch(i->i.id().equals(Long.toString(itemId))))throw new AdminApiException(404,"not_found");
+  transition(d.status()==Status.DRAFT||d.status()==Status.KEEPING||d.status()==Status.READY_TO_SHIP);
+  if(r.checked())db.jdbc.update("update order_items set checked_at=?,checked_by=? where id=? and checked_at is null",Timestamp.from(db.clock.instant()),actor.getId(),itemId);
+  else db.jdbc.update("update order_items set checked_at=null,checked_by=null where id=?",itemId);
+ }
  public MutationResult removeItem(long id,long itemId,ReasonRequest r,AdminUser actor){return mutations.run(actor,"ITEM_REMOVE",id,r.meta(),Arrays.asList(itemId,r),()->{
   var d=db.require(id,false);editable(d);var item=d.items().stream().filter(i->i.id().equals(Long.toString(itemId))).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   String reason=text(r.reason(),"reason",1000,d.status()==Status.KEEPING);if(reason!=null)db.noteItem(id,"ITEM_REMOVE",reason,r.meta(),actor,item,item.quantity());
@@ -60,7 +70,7 @@ public class OrderDraftService {
   long price=number(r.unitPriceVnd(),"unitPriceVnd",0,MAX_PRICE),quantity=number(r.quantity(),"quantity",1,999999);Long weight=r.unitWeightGrams();
   boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=text(r.reason(),"reason",1000,reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
-  Long book=null,listing=null,campaign=null;String code=null,title,reason=null,evidence=null;
+  Long book=null,listing=null,campaign=null;String code=null,title,evidence=null;
   if(source.equals("CATALOG")){
    book=id(r.bookCopyId()==null&&old!=null?old.bookCopyId():r.bookCopyId(),"bookCopyId");
    if(old!=null&&!book.toString().equals(old.bookCopyId()))throw AdminApiException.field("bookCopyId","Không đổi sách của dòng đã thêm");
@@ -71,15 +81,10 @@ public class OrderDraftService {
    if(old!=null&&price==old.unitPriceVnd())campaign=old.flashSaleCampaignId()==null?null:Long.parseLong(old.flashSaleCampaignId());
   }else{
    if(r.bookCopyId()!=null&&!r.bookCopyId().isBlank())throw AdminApiException.field("bookCopyId","Sách ngoài không tham chiếu catalogue");
-   title=text(r.title(),"title",300,true);number(weight,"unitWeightGrams",1,MAX);var confirmation=r.matchConfirmation();
-   if(confirmation==null&&old!=null&&title.equals(old.titleSnapshot())&&old.manualMatchOverrideReason()!=null){
-    var oldEvidence=db.jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);
-    confirmation=new MatchConfirmation(TitleMatch.normalize(title),oldEvidence,old.manualMatchOverrideReason());
-   }
-   reason=match.confirm(title,confirmation);if(reason!=null)evidence=confirmation.fingerprint();
-   else if(old!=null&&title.equals(old.titleSnapshot())&&old.manualMatchOverrideReason()!=null){
-    reason=old.manualMatchOverrideReason();evidence=db.jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);
-   }
+   title=text(r.title(),"title",300,true);number(weight,"unitWeightGrams",1,MAX);
+   // Only a new line or a new title can duplicate a website book; other edits keep what was confirmed before.
+   if(old!=null&&title.equals(old.titleSnapshot()))evidence=db.jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);
+   else evidence=match.confirm(title,r.matchConfirmation());
   }
   if(weight!=null)number(weight,"unitWeightGrams",1,MAX);
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
@@ -91,8 +96,9 @@ public class OrderDraftService {
    category=db.jdbc.query("select id from category where code=?",(rs,n)->rs.getLong(1),catCode).stream().findFirst().orElseThrow(()->AdminApiException.field("categoryCode","Chọn thể loại trong danh sách"));
   }
   if(d.status()==Status.KEEPING&&weight==null)throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng trước khi giữ");
-  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,reason,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category,campaign);
-  else db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_override_reason=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=? where id=? and order_id=?",title,price,quantity,weight,reason,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,itemId,id);
+  if(old==null)db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,source,book,listing,code,title,price,quantity,weight,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category,campaign);
+  else{boolean recheck=quantity>old.quantity()||!title.equals(old.titleSnapshot()); // More copies or another title must be checked again.
+   db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
  }
@@ -102,6 +108,7 @@ public class OrderDraftService {
   if(moneyChanged)db.jdbc.update("update orders set cod_needs_review=true where id=?",id);
  }
  private Map<String,Object> customer(long id){var rows=db.jdbc.queryForList("select * from customer where id=? and deleted_at is null for update",id);if(rows.isEmpty())throw new AdminApiException(404,"not_found");var c=rows.getFirst();if(!"ACTIVE".equals(c.get("status")))throw new AdminApiException(409,"customer_archived");return c;}
- private static String type(String value,String fallback){String t=value==null?fallback:value;if(!Set.of("IMMEDIATE","KEEP").contains(t))throw AdminApiException.field("fulfillmentType","Chọn loại đơn");return t;}
+ /** Every order is a keep order since 10/12/2026; an omitted type means the same. */
+ private static String type(String value){if(value!=null&&!value.equals("KEEP"))throw AdminApiException.field("fulfillmentType","Đơn hàng chỉ còn loại Keep sách");return "KEEP";}
  private static void editable(OrderDetail d){transition(d.status()==Status.DRAFT||d.status()==Status.KEEPING);}
 }

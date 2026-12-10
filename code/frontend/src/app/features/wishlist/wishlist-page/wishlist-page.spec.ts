@@ -72,20 +72,21 @@ describe('Wishlist selection and verified multi-book enquiry', () => {
     localStorage.clear();
     now.set(Date.parse('2026-10-24T12:00:00Z'));
   });
-  it('looks up again at copy time and removes newly sold or hidden books and old prices', async () => {
-    const { c, lookup } = setup(['MM-000001', 'MM-000002'], [book(), book('MM-000002')]);
+  it('looks up again at copy time and keeps sold-out books, removes hidden ones and old prices', async () => {
+    const { c, lookup } = setup(undefined, [book(), book('MM-000002'), book('MM-000003')]);
     c.selectAll();
     c.prepare();
     lookup.mockReturnValueOnce(
       of([
         book('MM-000001', { priceMinVnd: 30000, priceMaxVnd: 40000 }),
-        book('MM-000002', { availability: 'SOLD' }),
+        book('MM-000003', { availability: 'SOLD', priceMinVnd: 50000, priceMaxVnd: 50000 }),
       ]),
     );
     const text = await c.verifyEnquiry();
     expect(text).toContain('30.000 - 40.000 đ');
     expect(text).not.toContain('20.000');
     expect(text).not.toContain('MM-000002');
+    expect(text).toContain('MM-000003');
     lookup.mockReturnValueOnce(of([]));
     expect(await c.verifyEnquiry()).toBe('');
   });
@@ -142,19 +143,19 @@ describe('Wishlist selection and verified multi-book enquiry', () => {
     expect(c.dialog.message()).not.toContain('Đã sao chép');
     expect(c.enquiry()).toBe('');
   });
-  it('loads server state with no initial selection; select-all excludes sold and missing rows', () => {
+  it('loads server state with no initial selection; select-all takes sold-out rows without naming their status and skips missing ones', () => {
     const { f, c, lookup } = setup();
     expect(lookup).toHaveBeenCalledWith(['MM-000001', 'MM-000002', 'MM-000003']);
     expect(c.selected()).toEqual([]);
     c.selectAll();
-    expect(c.selected()).toEqual(['MM-000001']);
+    expect(c.selected()).toEqual(['MM-000001', 'MM-000002']);
     f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('Hết hàng');
+    expect(f.nativeElement.textContent).not.toMatch(/còn hàng|hết hàng/i);
     expect(f.nativeElement.textContent).toContain('Không còn hiển thị');
     const inputs = [
       ...f.nativeElement.querySelectorAll('input[type=checkbox]'),
     ] as HTMLInputElement[];
-    expect(inputs.filter((i) => i.disabled)).toHaveLength(2);
+    expect(inputs.filter((i) => i.disabled)).toHaveLength(1);
     expect(document.querySelector('meta[name=robots]')?.getAttribute('content')).toContain(
       'noindex',
     );
@@ -187,15 +188,15 @@ describe('Wishlist selection and verified multi-book enquiry', () => {
       text.replace('17.000 - 18.000 đ', '20.000 đ'),
     );
   });
-  it('revalidation removes newly sold and hidden selections and explains exclusion', () => {
+  it('revalidation removes hidden and unpriced selections and explains exclusion', () => {
     const { f, c, lookup } = setup(['MM-000001', 'MM-000002'], [book(), book('MM-000002')]);
     c.selectAll();
-    lookup.mockReturnValueOnce(of([book(undefined, { availability: 'SOLD' })]));
+    lookup.mockReturnValueOnce(of([book(undefined, { priceMinVnd: null, priceMaxVnd: null })]));
     c.prepare();
     f.detectChanges();
     expect(c.selected()).toEqual([]);
     expect(c.enquiry()).toBe('');
-    expect(f.nativeElement.textContent).toContain('không còn');
+    expect(f.nativeElement.textContent).toContain('không còn hiển thị hoặc đang chờ giá');
     expect((f.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBe(false);
   });
   it('never leaves old text copyable after a failed refresh and retry recovers', () => {
@@ -220,7 +221,7 @@ describe('Wishlist selection and verified multi-book enquiry', () => {
   });
   it('cancels a late enquiry response when a selected code is removed in another tab', () => {
     const { f, c, lookup, store } = setup();
-    c.selectAll();
+    c.toggleSelection('MM-000001', true);
     const pending = new Subject<PublicBook[]>();
     lookup.mockReturnValueOnce(pending);
     c.prepare();

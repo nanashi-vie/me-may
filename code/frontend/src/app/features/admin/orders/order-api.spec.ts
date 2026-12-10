@@ -59,6 +59,30 @@ describe('OrderApi', () => {
     retry.flush({ id: '5', orderCode: 'DH-000005', version: 3, status: 'KEEPING' });
     http.verify();
   });
+  it('ticks one book line with the version on screen', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const api = TestBed.inject(OrderApi), http = TestBed.inject(HttpTestingController);
+    api.checkItem('5', '9', 2, true).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const request = http.expectOne('/api/v1/admin/orders/5/items/9/check');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ version: 2, checked: true });
+    request.flush(null);
+    http.verify();
+  });
+  it('sends ticked lines and rows of a re-import as one form field each', () => {
+    const { api, http } = setup();
+    api.reconcileConfirm(new File(['x'], 'don.xlsx'), 'fp', [1, 2], [8]).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const request = http.expectOne('/api/v1/admin/orders/reconcile-import/confirm');
+    const form = request.request.body as FormData;
+    expect(form.get('fingerprint')).toBe('fp');
+    // One field per list: the server limits the number of form parts.
+    expect(form.getAll('removeItemIds')).toEqual(['1,2']);
+    expect(form.getAll('addRows')).toEqual(['8']);
+    request.flush({ orders: 0, added: 0, updated: 0, removed: 0, links: [] });
+    http.verify();
+  });
   it('csrf refresh retries the exact requestId and body', () => {
     const { api, http } = setup();
     const body = {

@@ -96,13 +96,17 @@ describe('Detail refresh and public origin', () => {
     expect(h.routeNativeElement!.textContent).not.toContain('PRIVATE_NOTE_SENTINEL');
     expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).not.toContain('PRIVATE_NOTE_SENTINEL');
   });
-  it('refreshes availability before copying and stops contact for missing books',async()=>{
+  it('keeps the same contact wording for sold-out books and stops contact for missing books',async()=>{
     let current={...a,variants};
     TestBed.configureTestingModule({providers:[provideRouter([{path:'sach/:slug',component:BookDetail}]),
       {provide:PublicApi,useValue:{detail:()=>of(current),contact:()=>of({hotlineUrl:null,groupUrl:null})}}]});
     const h=await RouterTestingHarness.create();const c=await h.navigateByUrl('/sach/mm-000001',BookDetail);
     current={...current,availability:'SOLD'};
-    expect(await c.verifyContact()).toContain('tư vấn sách tương đương');
+    c.accept({...a,variants,availability:'SOLD'});h.detectChanges();
+    const el=h.routeNativeElement!;
+    expect(el.textContent).not.toMatch(/còn hàng|hết hàng|tương đương/i);
+    expect(el.querySelector('.contact-actions > button')?.textContent?.trim()).toBe('Liên hệ');
+    expect(await c.verifyContact()).toContain('Tôi muốn hỏi thêm');
     c.accept(null,404);expect(c.canContact()).toBe(false);expect(await c.verifyContact()).toBe('');
   });
   it('does not return an old enquiry when navigation overtakes verification', async()=>{
