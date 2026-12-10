@@ -310,7 +310,7 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 ```
 
 - `GET /api/v1/admin/attendance/report.xlsx?from=&to=` cần mở khóa. Từ ≤ đến, tối đa 366 ngày (`400 invalid_range`). Tên file `bang-cong_DD-MM-YYYY_DD-MM-YYYY.xlsx`. Danh sách nhân viên: mọi người đang hoạt động, cộng người ngừng/xóa có lịch hoặc ca trong khoảng.
-- Hai sheet: **Tổng hợp** (mã, tên, số ngày đăng ký, số ngày làm thực tế, tổng giờ hợp lệ, số ca cần kiểm tra) và **Chi tiết** (ngày, nhân viên, giờ bắt đầu/kết thúc, tổng phút, trạng thái, ngoài lịch, "Lý do sửa"). Không còn ghi chú; cột "Lý do sửa" là dữ liệu audit giữ lại.
+- Hai sheet: **Tổng hợp** (mã, tên, số ngày đăng ký, số ngày làm thực tế, tổng giờ hợp lệ, số ca cần kiểm tra) và **Chi tiết** (ngày, nhân viên, giờ bắt đầu/kết thúc, tổng phút, "Lý do sửa"; owner bỏ cột Trạng thái và Ngoài lịch 10/12). Chi tiết liệt kê đủ mọi ngày trong khoảng đã chọn: mỗi ca một dòng, ngày không có ca nào là một dòng chỉ có ngày, tô xám. Không còn ghi chú; cột "Lý do sửa" là dữ liệu audit giữ lại.
 - Một ngày nhiều ca vẫn là một ngày làm. Tổng giờ là tổng các ca hợp lệ. API cũ `GET /report` và `PUT /report/note` đã bị gỡ.
 
 ## 9. Thông báo nổi và tiêu chí nghiệm thu

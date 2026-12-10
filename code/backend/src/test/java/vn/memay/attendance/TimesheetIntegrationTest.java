@@ -220,9 +220,9 @@ class TimesheetIntegrationTest {
             assertThat(summary.getRow(1).getCell(3).getNumericCellValue()).isEqualTo(2);
             assertThat(summary.getRow(1).getCell(4).getNumericCellValue()).isEqualTo(3);
             var detail = book.getSheet("Chi tiết");
-            assertThat(detail.getPhysicalNumberOfRows()).isEqualTo(3);
+            assertThat(detail.getPhysicalNumberOfRows()).isEqualTo(31);
             assertThat(detail.getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 11, 11));
-            assertThat(detail.getRow(2).getCell(0).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 10));
+            assertThat(detail.getRow(30).getCell(0).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 10));
             List<String> texts = new ArrayList<>();
             for (var sheet : book) for (var row : sheet) for (Cell cell : row) {
                 if (cell.getCellType() == CellType.STRING) texts.add(cell.getStringCellValue());

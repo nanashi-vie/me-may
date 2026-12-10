@@ -6364,3 +6364,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - `wc -l docs/product/ATTENDANCE.md` → **`370` dòng** (≤ 400 dòng).
   - **Chưa chạy**: backend test (không sửa backend), kiểm tra trực quan trên trình duyệt thật (desktop/mobile) tại `/admin/cham-cong/bao-cao`, `/admin/nhan-vien/:id/cham-cong`, `/admin/cham-cong/lich`.
 - **Git & bước tiếp theo**: owner đã duyệt và yêu cầu commit + push lên branch `dev` (chưa merge `main`, chưa deploy).
+
+### 2026-12-10 — ATTENDANCE-EXCEL-01 — Excel Bảng công: bỏ 2 cột, đủ mọi ngày
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: bỏ cột Trạng thái, Ngoài lịch; xuất tất cả các ngày, ngày không có ca tô xám.
+- **Quyết định**: áp cho sheet Chi tiết, theo khoảng Từ–Đến đã chọn (kể cả ngày chưa tới). Ngày không ai có ca là một dòng xám chỉ có ngày; ngày có ca giữ mỗi ca một dòng, không thêm dòng cho từng nhân viên nghỉ. Sheet Tổng hợp giữ nguyên, gồm "Số ca cần kiểm tra".
+- **File**: `AttendanceWorkbook.java`, `AttendanceWorkbookTest.java`, `AttendanceIntegrationTest.java`, `TimesheetIntegrationTest.java`, `ATTENDANCE.md` §8, `PROGRESS.md`.
+- **Kiểm tra**: test mới đỏ trước (còn đủ 8 cột) rồi xanh; `bash code/backend/run-local.sh -B -ntp test` (root) → 704 test, 0 fail, 3 skip (live test). Chưa chạy: tải file qua trình duyệt; frontend không đổi nên không chạy test frontend.
+- **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend.
