@@ -73,11 +73,11 @@ describe('Public catalogue state', () => {
   it('joins only populated title fields without excess separators', () => {
     expect(bookTitle(book)).toBe('A book | Author | 4–6');
   });
-  it('uses actual purpose and confirmed price for enquiry', () => {
+  it('uses the confirmed price and the same wording whether or not the book is in stock', () => {
     expect(enquiryText(book, 'http://localhost:4200/sach/mm-000001')).toContain('7.000 đ');
     expect(
       enquiryText({ ...book, availability: 'SOLD' }, 'http://localhost:4200/sach/mm-000001'),
-    ).toContain('sách tương đương');
+    ).toBe(enquiryText(book, 'http://localhost:4200/sach/mm-000001'));
   });
   it('does not claim sale prices after expiry while awaiting server refresh', () => {
     expect(effectiveBook(book, Date.parse('2026-10-23T13:00:00Z')).priceMinVnd).toBeNull();

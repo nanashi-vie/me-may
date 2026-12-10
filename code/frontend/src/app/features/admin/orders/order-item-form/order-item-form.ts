@@ -46,7 +46,7 @@ type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
   selector: 'app-order-item-form',
   imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput],
   templateUrl: './order-item-form.html',
-  styleUrls: ['../orders.scss', '../order-picker.scss'],
+  styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
 export class OrderItemForm {
   private readonly api = inject(OrderApi);

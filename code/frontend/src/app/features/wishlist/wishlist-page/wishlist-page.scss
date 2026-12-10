@@ -75,17 +75,10 @@ h2 a {
   text-decoration: none;
 }
 .code,
-.stock {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
 .price {
   color: var(--red);
   font-weight: 750;
   margin: 0.4rem 0;
-}
-.sold {
-  color: var(--sold);
 }
 .enquiry-actions {
   border-top: 1px solid var(--line);

@@ -6420,3 +6420,18 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để sau (Minor từ review)**: "N dòng bỏ qua" đếm lỗi, không đếm dòng; tên chỉ có dấu câu ("???") nhập hai lần sẽ thêm hai cuốn; thiếu tồn ở đơn Nháp có thể chỉ vào dòng khác; công thức hỏng ở cột Trạng thái/Nguồn khách làm bỏ cả dòng; sau 409 danh sách dòng bỏ qua cũ hiện dưới tiêu đề "Lỗi cần sửa trong file".
 - **Dữ liệu local**: đơn giả DH-000018 trong `me_may_dev` còn vài dòng "QA Sách …".
 - **Git & tiếp theo**: owner yêu cầu gộp và push `dev` (10/12), merge fast-forward; chưa merge `main`, chưa deploy. Owner merge `main`; deploy backend trước frontend, rồi nhập file 65 ngày theo ROLLOUT_CHECKS. Giữ spec và plan tới khi owner nghiệm thu.
+
+### 2026-12-10 — HOME-STOCK-LABEL-01 — Ẩn nhãn tồn ở Home, in đậm tiêu đề popup Thêm sách
+
+- **Mục tiêu (owner yêu cầu 10/12, Asia/Ho_Chi_Minh)**: in đậm các tiêu đề ở popup Thêm sách; ẩn Còn hàng/Hết hàng ở Home vì khách luôn phải nhắn tiệm.
+- **Thay đổi**: `BookCard` và `BookCarousel` có `showStock` (mặc định hiện), Home tắt cho kệ sách và Flash Sale; `order-item-form.scss` mới, chỉ tác động popup này (dùng chung cho Sửa sách). Tài liệu: DESIGN, ORDER_ITEMS, PROGRESS.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; `npx ng test --watch=false` đạt toàn bộ ở lần cuối; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Một lần chạy trước đó lỗi 1 test `how-to-buy-dialog.spec.ts` "does not close when clicking inside dialog card", ba lần chạy lại đều đạt: test chập chờn, chưa tìm nguyên nhân. Trình duyệt local: Home 14 thẻ không nhãn, `/sach` vẫn có nhãn. Popup chưa xem trên trình duyệt vì cần đăng nhập, mới kiểm bằng test kiểu chữ.
+- **Cần owner chốt**: có ẩn nhãn ở `/sach`, bộ sưu tập, Flash Sale, chi tiết, tìm kiếm không. Kệ Home thiếu 10 cuốn còn hàng thì tự lấp bằng sách hết hàng, nay không còn nhãn phân biệt.
+- **Git**: chưa commit, chưa deploy.
+
+### 2026-12-10 — HOME-STOCK-LABEL-01-C02 — Ẩn tình trạng hàng ở mọi trang khách
+
+- **Quyết định (owner 10/12)**: ẩn hết mọi nơi, thay phương án chỉ ẩn ở Home của checkpoint trên.
+- **Thay đổi**: gỡ nhãn ở thẻ sách, chi tiết, gợi ý tìm kiếm, danh sách quan tâm; bỏ `showStock`. Để không lộ gián tiếp: nút, tiêu đề hộp thoại và nội dung nhắn luôn là "Liên hệ", danh sách quan tâm cho chọn và hỏi cả sách đã hết. API vẫn trả `availability`; backend và admin không đổi.
+- **Kiểm tra** (`code/frontend`): 7 test đỏ trước rồi xanh; `npx ng test --watch=false` 103 file, 979 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Trình duyệt local với sách hết hàng MM-000012: chi tiết, hộp thoại Liên hệ, danh sách quan tâm, gợi ý tìm kiếm, `/sach`. Popup Thêm sách vẫn chưa xem trên trình duyệt.
+- **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy; deploy chỉ cần frontend.

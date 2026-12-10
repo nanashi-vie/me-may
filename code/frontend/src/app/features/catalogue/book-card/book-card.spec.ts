@@ -40,3 +40,13 @@ it('shows the book code by default and hides it when showCode is off', () => {
   fixture.detectChanges();
   expect(fixture.nativeElement.querySelector('.book-code')).toBeNull();
 });
+
+it('never tells customers whether a book is in stock', () => {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const fixture = TestBed.createComponent(BookCard);
+  for (const availability of ['AVAILABLE', 'SOLD'] as const) {
+    fixture.componentRef.setInput('book', { ...book, availability });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toMatch(/còn hàng|hết hàng/i);
+  }
+});

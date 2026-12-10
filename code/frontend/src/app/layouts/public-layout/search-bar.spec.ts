@@ -24,7 +24,7 @@ describe('SearchBar', () => {
         priceMaxVnd: 85000,
         salePriceVnd: 65000,
         saleEndsAt: null,
-        availability: 'AVAILABLE',
+        availability: 'SOLD',
         cover: {
           role: 'FRONT',
           alt: 'Peppa',
@@ -148,6 +148,7 @@ describe('SearchBar', () => {
     expect(keywordRows[0].querySelector('.match-bold')?.textContent).toBe('Peppa');
 
     const bookRows = el.querySelectorAll('.book-row');
+    expect(bookRows[0].textContent).not.toMatch(/còn hàng|hết hàng/i);
     expect(bookRows.length).toBe(1);
     expect(bookRows[0].textContent).toContain('MM-000123');
     expect(bookRows[0].querySelector('picture source[type="image/webp"]')).toBeTruthy();

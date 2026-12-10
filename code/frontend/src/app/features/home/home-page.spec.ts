@@ -401,6 +401,7 @@ describe('HomePage Flash Sale strip', () => {
     });
     expect(el.querySelector('.flash-section')).toBeTruthy();
     expect(el.querySelector('.flash-strip')).toBeNull();
+    expect(el.querySelector('.flash-section')!.textContent).not.toMatch(/còn hàng|hết hàng/i);
   });
 
   it('renders TopicStrip directly below Flash Sale and styles TOPIC shelves with centered uppercase title', () => {
@@ -452,6 +453,8 @@ describe('HomePage Flash Sale strip', () => {
     const topicShelf = el.querySelector('section.shelf.shelf--topic')!;
     expect(topicShelf).toBeTruthy();
     expect(topicShelf.querySelector('h2')?.textContent?.trim()).toBe('Thể thao');
+    expect(topicShelf.querySelector('app-book-card')).toBeTruthy();
+    expect(topicShelf.textContent).not.toMatch(/còn hàng|hết hàng/i);
     const topicMore = topicShelf.querySelector<HTMLAnchorElement>('.shelf-more a');
     expect(topicMore?.textContent?.trim()).toBe('Xem tất cả »');
     expect(topicMore?.getAttribute('href')).toBe('/chu-de/the-thao');

@@ -32,7 +32,7 @@
   } @else {
     <div class="selection-actions">
       <button type="button" class="secondary" [disabled]="loading()" (click)="selectAll()">
-        Chọn tất cả sách còn hàng
+        Chọn tất cả
       </button>
       <button
         type="button"
@@ -72,13 +72,6 @@
                 <a [routerLink]="['/sach', b.slug]">{{ b.title }}</a>
               </h2>
               <p class="price">{{ price(b) }}</p>
-              <p class="stock" [class.sold]="b.availability === 'SOLD'">
-                {{
-                  b.availability === 'SOLD'
-                    ? 'Hết hàng — không đưa vào nội dung hỏi mua'
-                    : 'Còn hàng'
-                }}
-              </p>
             </div>
           } @else {
             <div class="cover placeholder" aria-hidden="true">—</div>

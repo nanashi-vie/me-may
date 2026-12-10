@@ -58,6 +58,20 @@ const book = {
 } as CatalogCandidate;
 const result = (...items: CatalogCandidate[]): MatchResult => ({ normalizedTitle: 'sach cuoi', fingerprint: 'fp', items });
 describe('OrderItemForm', () => {
+  it('shows every field title and total title in bold', () => {
+    const { c, f } = setup();
+    document.body.appendChild(f.nativeElement);
+    c.open(order);
+    c.model.sourceType = 'MANUAL';
+    f.changeDetectorRef.markForCheck();
+    f.detectChanges();
+    const titles = [...f.nativeElement.querySelectorAll('label > span, .split-line > span')] as HTMLElement[];
+    expect(titles.map((t) => t.textContent)).toEqual([
+      'Nguồn sách', 'Tên sách *', 'Đơn giá chốt (VNĐ) *', 'Số lượng *', 'Trọng lượng mỗi quyển (gram) *',
+      'Lô hàng', 'Thể loại', 'Thành tiền', 'Tổng trọng lượng',
+    ]);
+    for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
+  });
   it('pages the catalogue without submitting the form and blocks busy lookup clicks', async () => {
     vi.useFakeTimers();
     try {

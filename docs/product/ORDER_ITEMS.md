@@ -60,7 +60,7 @@ gắn normalizedTitle và fingerprint (id/version các kết quả exact); tên 
 exact mới làm mất hiệu lực. Chỉ hỏi khi thêm hoặc đổi tên: sửa dòng giữ nguyên tên (kể cả khi kho
 mới có sách trùng tên) không hỏi lại và giữ bằng chứng cũ. Không hỏi lý do (bỏ 10/12/2026).
 
-**Giao diện:** khóa Thêm khi đang kiểm; lỗi thì hiện "Thử lại" và vẫn cho Thêm. Gợi ý có
+**Giao diện:** tiêu đề ô nhập và dòng tổng in đậm (10/12); khóa Thêm khi đang kiểm; lỗi thì hiện "Thử lại" và vẫn cho Thêm. Gợi ý có
 bìa, mã, tên, giá tham khảo, số còn bán, nhãn Ẩn/Hết hàng. Chọn gợi ý chuyển sang Sách
 website, giữ giá và số lượng, lấy trọng lượng sách (thiếu thì giữ số đã gõ); quay lại Sách
 ngoài khôi phục tên, giá và trọng lượng. Chọn từ danh sách website vẫn để trống giá. Dòng thủ công

@@ -9,7 +9,7 @@ Cập nhật 22/10/2026. Phạm vi M0 và baseline MVP trước M2 đã duyệt;
 | `/` | Home nhiều hàng sách | Tìm kiếm, mở nhóm, xem cuốn |
 | `/sach` | Catalogue đầy đủ | Tìm/lọc/sắp xếp/phân trang; filter lưu URL |
 | `/bo-suu-tap/:slug` | Nhóm biên tập | Duyệt các cuốn thuộc nhóm |
-| `/sach/:slug` | Chi tiết một cuốn vật lý | Xem 2–8 ảnh và mô tả; trái tim wishlist; liên hệ/tư vấn tương đương qua Zalo; tham gia nhóm |
+| `/sach/:slug` | Chi tiết một cuốn vật lý | Xem 2–8 ảnh và mô tả; trái tim wishlist; liên hệ qua Zalo; tham gia nhóm |
 | `/quan-tam` | Danh sách cục bộ trên thiết bị | Xem trạng thái mới; xóa; sao chép nhiều cuốn; mở kênh chat |
 | `/lien-he` | Nội dung cửa hàng | Đọc thông tin thật, chọn liên hệ |
 | `/admin/dang-nhap` | Đăng nhập quản trị | Xác thực Owner/Staff |
@@ -26,7 +26,7 @@ Khách vào Home → mở nhóm/tìm kiếm → chi tiết cuốn → thêm quan
 
 Owner nhập dữ liệu/ảnh tạm → kiểm tra trọng lượng/khoảng giá/ảnh → xác nhận tạo và đăng một lần → người có quyền cập nhật sold sau khi chốt ngoài web. Cùng tên vẫn có mã và trang riêng cho từng cuốn.
 
-Danh sách quan tâm đọc lại trạng thái từ API khi mở; nếu API lỗi, ghi “Chưa kiểm tra được tình trạng” thay vì coi cache là còn hàng. Cuốn đã bán được cảnh báo; cuốn ẩn/không tìm thấy hiển thị không còn công khai, không lộ lại dữ liệu nháp. Chỉ sao chép thông tin công khai đã xác nhận, kèm lưu ý không giữ sách.
+Danh sách quan tâm đọc lại trạng thái từ API khi mở; nếu API lỗi, ghi “Chưa kiểm tra được tình trạng” thay vì dùng dữ liệu cũ. Cuốn đã bán hiện như cuốn khác, không báo hết hàng; cuốn ẩn/không tìm thấy hiển thị không còn công khai, không lộ lại dữ liệu nháp. Chỉ sao chép thông tin công khai đã xác nhận, kèm lưu ý không giữ sách.
 
 Publication: `PUBLISHED` / `ARCHIVED`; availability: `AVAILABLE` (Còn hàng) / `SOLD` (Hết hàng). Khả dụng tính từ tổng tồn gộp; publication độc lập. SOLD không tự archive; trang chi tiết vẫn tồn tại nếu còn published. Không có Đang giữ trong MVP.
 
@@ -84,7 +84,7 @@ Số hàng sách ban đầu đề xuất 4–5, có thể tăng khi có dữ li�
 ## Book card và phân bố responsive
 
 - Bìa dùng `object-fit: cover` trong khung `.cover-link` tỉ lệ `3:4` cố định không padding thừa (`grid-template-rows: minmax(0, 1fr); overflow: hidden; flex-shrink: 0`) để ảnh chụp lấp kín khung đồng bộ và giữ mọi card thẳng hàng trên cùng hàng (cập nhật 22/11). Thẻ `.book-card` có viền mảnh `1px solid var(--line, #ddd7ce)`. Không chỉnh ảnh thật theo tone làm che tình trạng cuốn.
-- Tên tối đa 2 dòng; mã dễ đọc (ẩn trên Home kể cả Flash Sale, carousel detail và lưới `/sach`/bộ sưu tập, 24/11); thẻ `flat-cards` (kệ Home, carousel detail, lưới `/sach`/bộ sưu tập) không viền, không vạch ngăn, hover/focus nổi viền `--line` và bóng; giá tham khảo VND nổi bật; nhãn tình trạng vật lý tách khỏi khả dụng; nút trái tim quan tâm có tên truy cập rõ và thể hiện trạng thái đã thêm/xóa.
+- Tên tối đa 2 dòng; mã dễ đọc (ẩn trên Home kể cả Flash Sale, carousel detail và lưới `/sach`/bộ sưu tập, 24/11); thẻ `flat-cards` (kệ Home, carousel detail, lưới `/sach`/bộ sưu tập) không viền, không vạch ngăn, hover/focus nổi viền `--line` và bóng; giá tham khảo VND nổi bật; nhãn tình trạng vật lý tách khỏi khả dụng; không hiện Còn hàng/Hết hàng ở bất kỳ trang khách nào (10/12, owner: khách luôn nhắn tiệm); nút trái tim quan tâm có tên truy cập rõ và thể hiện trạng thái đã thêm/xóa.
 - Chỉ hiện sale badge/giá gạch ngang khi API xác nhận Flash Sale còn hiệu lực; không có số đã bán, “bán chạy”, rating hoặc preorder giả.
 - Desktop khoảng 1200–1280 px nội dung, 5 cột; tablet 3 cột; mobile 360–390 px: lưới catalogue 2 cột, carousel kệ ngang ~`2.2` cuốn (ló cuốn thứ 3 bên phải), thanh search sticky một hàng riêng và menu mở bằng nút `☰` trắng.
 - Mobile cho mỗi nhóm tối đa 4 cuốn + Xem tất cả; tránh hàng ngang chỉ có thể kéo mà không có chỉ dẫn. Hero có asset/tỉ lệ riêng cho mobile, không thu nhỏ chữ trên banner desktop.
@@ -132,11 +132,10 @@ Giá tham khảo kèm “Giá sẽ thay đổi dựa vào tình trạng sách c�
 Các nút trên detail:
 
 - Trái tim thêm/xóa wishlist trên thiết bị, không cần tài khoản; có nhãn truy cập và trạng thái rõ.
-- AVAILABLE: “Liên hệ” để hỏi thêm và xem ảnh/video thật.
-- SOLD: hiển thị “Hết hàng”, đổi nút thành “Tư vấn sách tương đương”; giữ thông tin cuốn khách đang xem, không hứa cuốn còn sẵn hoặc tự gợi ý bằng hệ thống.
-- “Tham gia cộng đồng để nhận thông tin ưu đãi” mở nhóm Zalo riêng, dùng cho cả còn/hết hàng.
+- “Liên hệ” để hỏi thêm và xem ảnh/video thật; nút và nội dung soạn sẵn giống nhau dù còn hay hết (10/12), tiệm báo tình trạng khi trả lời.
+- “Tham gia cộng đồng để nhận thông tin ưu đãi” mở nhóm Zalo riêng.
 
-Hai nút tư vấn dùng chung hotline Zalo cá nhân có zBusiness. Nội dung soạn sẵn gồm mục đích hỏi, mã, tên, giá tham khảo và URL; hết hàng đổi mục đích thành hỏi sách tương đương. Chỉ dùng điền sẵn khi đã kiểm chứng được với kênh thực tế. Phương án MVP: mở hướng dẫn với nội dung đã soạn, nút “Sao chép” và “Mở Zalo”; khách dán rồi gửi. Clipboard thất bại có ô văn bản chọn/copy thủ công. Không tự gửi tin, không tự giữ sách; thiếu link hotline/nhóm thật phải được giải quyết trước nghiệm thu.
+Nút Liên hệ và nội dung hỏi mua dùng chung hotline Zalo cá nhân có zBusiness. Nội dung soạn sẵn gồm mục đích hỏi, mã, tên, giá tham khảo và URL. Chỉ dùng điền sẵn khi đã kiểm chứng được với kênh thực tế. Phương án MVP: mở hướng dẫn với nội dung đã soạn, nút “Sao chép” và “Mở Zalo”; khách dán rồi gửi. Clipboard thất bại có ô văn bản chọn/copy thủ công. Không tự gửi tin, không tự giữ sách; thiếu link hotline/nhóm thật phải được giải quyết trước nghiệm thu.
 
 Tối đa sáu ảnh public; ảnh/video thực tế bổ sung trao đổi qua Zalo. Tình trạng/lỗi của bản cụ thể do tiệm xác nhận qua tin nhắn; không hiển thị ghi chú nội bộ. Không bịa ISBN/tuổi/author. Khi archived, public URL không trả chi tiết cuốn; public preview không dùng endpoint admin.
 
@@ -161,9 +160,9 @@ Dưới phần thông tin chi tiết cuốn, hiển thị 2 section kệ sách l
 
 Mỗi dòng: ảnh nhỏ, tên, mã, giá tham khảo mới nhất, trạng thái mới nhất, mở chi tiết và xóa. Không có quantity, phí ship, nút thanh toán hoặc tổng đơn. Dưới danh sách: Sao chép danh sách hỏi mua, mở Zalo hotline với luồng copy dự phòng như detail; giải thích danh sách lưu trên thiết bị, không giữ sách.
 
-M4 duyệt24/10: trái tim chung card/detail có nhãn truy cập/aria-pressed; header badge đếm toàn bộ mã đã lưu (kể cả sold/mã không public). Tối đa100 cuốn. Checkbox mặc định chưa chọn; “Chọn tất cả sách còn hàng”/“Bỏ chọn tất cả”; chọn một phần để hỏi hôm nay vẫn giữ các cuốn khác. Selection chỉ sống trong lần mở trang, không persist.
+M4 duyệt24/10: trái tim chung card/detail có nhãn truy cập/aria-pressed; header badge đếm toàn bộ mã đã lưu (kể cả sold/mã không public). Tối đa100 cuốn. Checkbox mặc định chưa chọn; “Chọn tất cả”/“Bỏ chọn tất cả”; chọn một phần để hỏi hôm nay vẫn giữ các cuốn khác. Selection chỉ sống trong lần mở trang, không persist.
 
-SOLD hiện ảnh/tên/giá public với cảnh báo, checkbox bị khóa. Mã nháp/ẩn/không tồn tại chỉ hiện mã + “Không còn hiển thị”, không snapshot tên/ảnh/giá cũ. Có loading/empty/error/retry; xóa được mã không public. Storage hỏng báo rõ, storage chặn/quota dùng bộ nhớ và cảnh báo mất khi tải lại; không hứa đồng bộ khác browser/thiết bị.
+SOLD hiện và chọn được như cuốn còn hàng (10/12); chỉ khóa checkbox khi chưa có giá. Mã nháp/ẩn/không tồn tại chỉ hiện mã + “Không còn hiển thị”, không snapshot tên/ảnh/giá cũ. Có loading/empty/error/retry; xóa được mã không public. Storage hỏng báo rõ, storage chặn/quota dùng bộ nhớ và cảnh báo mất khi tải lại; không hứa đồng bộ khác browser/thiết bị.
 
 Format copy một cuốn: `Mã | Tên | Giá tham khảo | URL`. Nhiều cuốn: một dòng/cuốn và câu cuối đề nghị tiệm xác nhận còn/giá. Cuốn sold/hidden được loại khỏi danh sách hỏi mua còn sẵn và báo lý do; khi API lỗi không âm thầm gửi giá cũ. Clipboard lỗi có ô văn bản để chọn/copy thủ công. Safari gọi clipboard.write ngay click bằng ClipboardItem promise, chỉ cung cấp nội dung sau xác minh; fallback chọn toàn bộ text và hướng dẫn nhấn giữ.
 
@@ -211,7 +210,7 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 - Lookup300ms, hủy stale response, loại ID đang sửa. Lỗi mạng báo chưa kiểm tra,
   vẫn lưu được; helper aria-describedby/live hỗ trợ đọc màn hình.
 - Public bỏ selector và Tình trạng thực tế; enquiry không có tên/ID biến thể,
-  vẫn kiểm giá/availability trước copy, tổng hết thì tư vấn tương đương.
+  vẫn kiểm giá trước copy; không phân biệt còn/hết (10/12).
 - Ảnh chung không hứa tình trạng mọi bản; tiệm chốt bản và giá qua tin nhắn.
 - Wishlist theo mục sách; không giữ kho/đồng bộ thiết bị. Quyền quản trị giữ nguyên.
 

@@ -133,7 +133,7 @@
       <div class="contact-actions">
         <app-wishlist-button [bookCode]="b.bookCode" [title]="b.title" />
         <button [disabled]="verifying()" (click)="onContact(contact)">
-          {{ b.availability === 'SOLD' ? 'Tư vấn sách tương đương' : 'Liên hệ' }}
+          Liên hệ
         </button>
       </div>
       <div class="contact-extra">
@@ -175,9 +175,6 @@
               <strong>{{ b.bookCode }}</strong>
             }
           </p>
-          <span class="stock" [class.sold]="b.availability === 'SOLD'">{{
-            b.availability === 'SOLD' ? 'Hết hàng' : 'Còn hàng'
-          }}</span>
         </div>
         @if (categoryName(b.categoryCode) || bindingLabel(b.binding)) {
           <div class="meta-col">

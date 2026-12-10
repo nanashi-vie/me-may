@@ -180,7 +180,6 @@ export class WishlistPage {
   }
   private eligible(book: PublicBook, now = this.clock.now()) {
     return (
-      book.availability === 'AVAILABLE' &&
       book.priceMinVnd !== null &&
       book.priceMinVnd > 0 &&
       book.priceMaxVnd !== null &&
@@ -253,7 +252,7 @@ export class WishlistPage {
     this.selected.set(selected);
     if (selected.length < oldSelection.length)
       this.notice.set(
-        'Một số cuốn đã hết hàng hoặc không còn hiển thị, đã được loại khỏi nội dung hỏi mua.',
+        'Một số cuốn không còn hiển thị hoặc đang chờ giá, đã được loại khỏi nội dung hỏi mua.',
       );
     if (this.enquiryMode()) {
       this.prepared.set(currentCodes.filter((c) => selected.includes(c)).map((c) => books[c]));
