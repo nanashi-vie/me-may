@@ -6419,4 +6419,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa chạy**: mở–lưu bằng Excel thật; luồng có đăng nhập thật trong trình duyệt (giao diện kiểm bằng phản hồi đã lưu từ backend); 65 Ngày bán trên production.
 - **Để sau (Minor từ review)**: "N dòng bỏ qua" đếm lỗi, không đếm dòng; tên chỉ có dấu câu ("???") nhập hai lần sẽ thêm hai cuốn; thiếu tồn ở đơn Nháp có thể chỉ vào dòng khác; công thức hỏng ở cột Trạng thái/Nguồn khách làm bỏ cả dòng; sau 409 danh sách dòng bỏ qua cũ hiện dưới tiêu đề "Lỗi cần sửa trong file".
 - **Dữ liệu local**: đơn giả DH-000018 trong `me_may_dev` còn vài dòng "QA Sách …".
-- **Git & tiếp theo**: đã commit trên branch, chưa push, chưa merge `dev`. Owner duyệt thì gộp vào `dev`; deploy backend trước frontend, rồi nhập file 65 ngày theo ROLLOUT_CHECKS. Giữ spec và plan tới khi owner nghiệm thu.
+- **Git & tiếp theo**: owner yêu cầu gộp và push `dev` (10/12), merge fast-forward; chưa merge `main`, chưa deploy. Owner merge `main`; deploy backend trước frontend, rồi nhập file 65 ngày theo ROLLOUT_CHECKS. Giữ spec và plan tới khi owner nghiệm thu.
