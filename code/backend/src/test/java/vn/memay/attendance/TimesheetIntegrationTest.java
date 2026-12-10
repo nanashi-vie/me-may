@@ -200,6 +200,9 @@ class TimesheetIntegrationTest {
     void excelCoversInclusiveRangeWithoutNotes() throws Exception {
         NOW.set(Instant.parse("2026-12-11T02:00:00Z"));
         long an = employee("An", true, false);
+        long binh = employee("Bình", false, true);
+        shift(binh, "2026-11-12T08:00:00", "2026-11-12T09:00:00");
+        employee("Châu", false, true);
         shift(an, "2026-11-10T23:59:00", "2026-11-11T00:05:00");
         shift(an, "2026-11-11T00:10:00", "2026-11-11T02:10:00");
         shift(an, "2026-12-10T19:00:00", "2026-12-10T20:00:00");
@@ -214,15 +217,13 @@ class TimesheetIntegrationTest {
         assertThat(response.headers().firstValue("content-disposition").orElse(""))
                 .contains("bang-cong_11-11-2026_10-12-2026.xlsx");
         try (var book = new XSSFWorkbook(new ByteArrayInputStream(response.body()))) {
-            assertThat(book.getNumberOfSheets()).isEqualTo(2);
-            var summary = book.getSheet("Tổng hợp");
-            assertThat(summary.getPhysicalNumberOfRows()).isEqualTo(2);
-            assertThat(summary.getRow(1).getCell(3).getNumericCellValue()).isEqualTo(2);
-            assertThat(summary.getRow(1).getCell(4).getNumericCellValue()).isEqualTo(3);
-            var detail = book.getSheet("Chi tiết");
-            assertThat(detail.getPhysicalNumberOfRows()).isEqualTo(31);
-            assertThat(detail.getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 11, 11));
-            assertThat(detail.getRow(30).getCell(0).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 10));
+            assertThat(book).extracting(org.apache.poi.ss.usermodel.Sheet::getSheetName).containsExactly("An", "Bình (đã xóa)");
+            var anSheet = book.getSheet("An");
+            assertThat(anSheet.getPhysicalNumberOfRows()).isEqualTo(32);
+            assertThat(anSheet.getRow(1).getCell(1).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 11, 11));
+            assertThat(anSheet.getRow(30).getCell(1).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 10));
+            assertThat(anSheet.getRow(31).getCell(1).getNumericCellValue()).isEqualTo(2);
+            assertThat(anSheet.getRow(31).getCell(4).getNumericCellValue()).isEqualTo(3 / 24.0);
             List<String> texts = new ArrayList<>();
             for (var sheet : book) for (var row : sheet) for (Cell cell : row) {
                 if (cell.getCellType() == CellType.STRING) texts.add(cell.getStringCellValue());

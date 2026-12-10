@@ -238,12 +238,12 @@ class AttendanceIntegrationTest {
                 java.sql.Timestamp.class, session).toInstant()).isEqualTo(OPENING.plusSeconds(3600));
 
         try (var workbook = downloadReport(period)) {
-            assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
-            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(3).getNumericCellValue()).isEqualTo(1);
-            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(4).getNumericCellValue()).isEqualTo(1);
-            assertThat(workbook.getSheet("Chi tiết").getRow(1).getCell(5).getStringCellValue()).isEqualTo("Ghi chú cũ");
-            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(5).getNumericCellValue()).isEqualTo(1);
-            assertThat(workbook.getSheet("Chi tiết").getPhysicalNumberOfRows()).isEqualTo(9);
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+            var sheet = workbook.getSheet("Nguyễn An");
+            assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(10);
+            assertThat(sheet.getRow(1).getCell(5).getStringCellValue()).isEqualTo("Ghi chú cũ");
+            assertThat(sheet.getRow(9).getCell(1).getNumericCellValue()).isEqualTo(1);
+            assertThat(sheet.getRow(9).getCell(4).getNumericCellValue()).isEqualTo(1 / 24.0);
         }
     }
 
@@ -351,13 +351,13 @@ class AttendanceIntegrationTest {
         var next = api("GET", "/timesheet/week/2026-06-01", null).body();
         assertThat(JsonPath.<Integer>read(next, "$.rows[0].workedDays")).isZero();
         try (var workbook = downloadReport("?from=2026-05-31&to=2026-05-31")) {
-            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(4).getNumericCellValue()).isEqualTo(4);
-            assertThat(workbook.getSheet("Chi tiết").getRow(1).getCell(0).getLocalDateTimeCellValue().toLocalDate())
+            assertThat(workbook.getSheetAt(0).getRow(2).getCell(4).getNumericCellValue()).isEqualTo(4 / 24.0);
+            assertThat(workbook.getSheetAt(0).getRow(1).getCell(1).getLocalDateTimeCellValue().toLocalDate())
                     .isEqualTo(java.time.LocalDate.of(2026, 5, 31));
         }
         try (var workbook = downloadReport("?from=2026-06-01&to=2026-06-30")) {
-            assertThat(workbook.getSheet("Tổng hợp").getRow(1).getCell(3).getNumericCellValue()).isZero();
-            assertThat(workbook.getSheet("Chi tiết").getPhysicalNumberOfRows()).isEqualTo(31);
+            assertThat(workbook.getSheetAt(0).getRow(31).getCell(1).getNumericCellValue()).isZero();
+            assertThat(workbook.getSheetAt(0).getPhysicalNumberOfRows()).isEqualTo(32);
         }
     }
 
