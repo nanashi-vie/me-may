@@ -1,27 +1,33 @@
 package vn.memay.order;
 import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import vn.memay.catalogue.BookImportDtos.ImportIssue;
 import vn.memay.order.OrderExcelExport.ExportFilter;
 import vn.memay.order.OrderImportDtos.*;
 import vn.memay.support.OrderTestSupport;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.*;
 import static vn.memay.order.OrderExcelExportTest.*;
 class OrderImportPlannerTest extends OrderTestSupport {
- @Autowired OrderExcelExport export;@Autowired OrderImportReader reader;@Autowired OrderImportPlanner planner;@Autowired OrderDraftService drafts;
+ @Autowired OrderExcelExport export;@Autowired OrderSheetReader reader;@Autowired OrderImportPlanner planner;@Autowired OrderDraftService drafts;
  long line(long order,String title,long price,long qty){
   long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
   drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"MANUAL",null,title,price,qty,250L,null,null,DAY.toString(),"L",null),owner);
   return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
  }
+ long catalogLine(long order,String bookId){
+  long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
+  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"CATALOG",bookId,null,10000L,1L,null,null,null,DAY.toString(),null,null),owner);
+  return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
+ }
  String code(long order){return jdbc.queryForObject("select order_code from orders where id=?",String.class,order);}
+ String bookCode(String id){return jdbc.queryForObject("select book_code from book_copy where id=?",String.class,Long.parseLong(id));}
  byte[] exported(){return export.render(new ExportFilter(FROM,TO,null,ALL),owner);}
  Preview plan(byte[] file){return planner.plan(reader.read(file));}
- Preview plan(byte[] file,Consumer<Sheet> change){return plan(OrderImportReaderTest.edit(file,wb->change.accept(wb.getSheet(OrderExcelFormat.MAIN))));}
+ Preview plan(byte[] file,Consumer<Sheet> change){return plan(OrderSheetReaderTest.edit(file,wb->change.accept(wb.getSheet(OrderExcelFormat.MAIN))));}
  static void add(Sheet s,int row,String order,String book,String title,String lot,String category,Object qty,Object price,Object weight){
   var r=s.createRow(row);r.createCell(4).setCellValue(order);if(book!=null)r.createCell(6).setCellValue(book);if(lot!=null)r.createCell(7).setCellValue(lot);
   if(category!=null)r.createCell(9).setCellValue(category);if(title!=null)r.createCell(10).setCellValue(title);
@@ -30,104 +36,153 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  static List<String> messages(Preview p){return p.issues().stream().map(ImportIssue::message).toList();}
  static List<Change> changes(Preview p){return p.orders().stream().flatMap(o->o.changes().stream()).toList();}
- @Test void unchangedFileHasNoChanges(){
+ private void status(long id,String s){jdbc.update("update orders set status=? where id=?",s,id);}
+ private static FieldDiff diff(String field,Object before,Object after){return new FieldDiff(field,before==null?null:before.toString(),after==null?null:after.toString());}
+
+ @Test void saleDateOnly(){
+  long o=draft();long a=line(o,"Alpha",1000,1);line(o,"Beta",1000,1);status(o,"KEEPING");
+  var p=plan(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(3)));
+  assertThat(p.issues()).isEmpty();assertThat(p.orders()).singleElement().satisfies(op->{assertThat(op.orderCode()).isEqualTo(code(o));assertThat(op.unchanged()).isEqualTo(1);assertThat(op.extras()).isEmpty();assertThat(op.warnings()).isEmpty();});
+  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.UPDATE);assertThat(c.itemId()).isEqualTo(a);assertThat(c.optional()).isFalse();assertThat(c.diffs()).containsExactly(diff("soldOn",DAY,DAY.minusDays(3)));});
+ }
+ @Test void unchangedFileHasNoOrders(){
+  var web=ready();long o=draft();long a=line(o,"Alpha",1000,1);catalogLine(o,web.id());jdbc.update("update order_items set title_snapshot=' Alpha  ',lot_label='L ' where id=?",a);
+  var p=plan(exported());assertThat(p.issues()).isEmpty();assertThat(p.orders()).isEmpty();assertThat(p.fingerprint()).isNotBlank();
+ }
+ @Test void everyManualColumnIsAccepted(){
   long o=draft();line(o,"Alpha",1000,1);
-  var p=plan(exported());
-  assertThat(p.issues()).isEmpty();assertThat(p.orders()).isEmpty();assertThat(p.fingerprint()).isNotNull();assertThat(p.alreadyImported()).isFalse();
+  var p=plan(exported(),s->{var r=s.getRow(1);r.getCell(7).setCellValue("Lô 2");r.getCell(8).setCellValue("14/11/26");r.getCell(9).setCellValue("picture book");r.getCell(10).setCellValue("Alpha 2");r.getCell(11).setCellValue(2);r.getCell(12).setCellValue(900);r.getCell(13).setCellValue(260);});
+  assertThat(p.issues()).isEmpty();
+  assertThat(changes(p)).singleElement().satisfies(c->{
+   assertThat(c.diffs()).containsExactlyInAnyOrder(diff("soldOn",DAY,DAY.minusDays(1)),diff("quantity",1,2),diff("unitPrice",1000,900),diff("weight",250,260),diff("title","Alpha","Alpha 2"),diff("lot","L","Lô 2"),diff("category",null,"Picture book"));
+   assertThat(c.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(c.lot()).isEqualTo("Lô 2");assertThat(c.title()).isEqualTo("Alpha 2");assertThat(c.weight()).isEqualTo(260);});
  }
- @Test void classifiesUpdateRemoveAdd(){
-  long o=draft();long a=line(o,"Alpha",1000,1);long b=line(o,"Beta",2000,1);line(o,"Gamma",3000,1);status(o,"KEEPING");
-  var p=plan(exported(),s->{s.getRow(1).getCell(11).setCellValue(2);s.getRow(1).getCell(12).setCellValue(900);s.removeRow(s.getRow(2));add(s,10,code(o),null,"Outside","Lô 2","Picture book",1,60000,300);});
-  assertThat(p.issues()).isEmpty();assertThat(p.orders()).singleElement().satisfies(op->{assertThat(op.orderCode()).isEqualTo(code(o));assertThat(op.unchanged()).isEqualTo(1);assertThat(op.status()).isEqualTo(OrderDtos.Status.KEEPING);});
-  var c=changes(p);assertThat(c).extracting(Change::kind).containsExactly(Kind.REMOVE,Kind.UPDATE,Kind.ADD);
-  assertThat(c.get(0).itemId()).isEqualTo(b);assertThat(c.get(0).title()).isEqualTo("Beta");
-  assertThat(c.get(1).itemId()).isEqualTo(a);assertThat(c.get(1).beforeQuantity()).isEqualTo(1);assertThat(c.get(1).quantity()).isEqualTo(2);assertThat(c.get(1).beforePrice()).isEqualTo(1000);assertThat(c.get(1).unitPrice()).isEqualTo(900);
-  var add=c.get(2);assertThat(add.sourceType()).isEqualTo("MANUAL");assertThat(add.title()).isEqualTo("Outside");assertThat(add.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(add.lot()).isEqualTo("Lô 2");assertThat(add.weight()).isEqualTo(300);assertThat(add.row()).isEqualTo(11);
-  assertThat(p.fingerprint()).isNotNull();
+ @Test void blankCellsKeepWebValues(){
+  long o=draft();line(o,"Alpha",1000,2);
+  var p=plan(exported(),s->{for(int c:List.of(7,8,9,11,12,13))if(s.getRow(1).getCell(c)!=null)s.getRow(1).getCell(c).setBlank();});
+  assertThat(p.issues()).isEmpty();assertThat(p.orders()).isEmpty();
  }
- @Test void catalogAddUsesBookWeight(){
-  var web=ready();long o=draft();line(o,"Alpha",1000,1);
-  String bookCode=jdbc.queryForObject("select book_code from book_copy where id=?",String.class,Long.parseLong(web.id()));
-  var p=plan(exported(),s->add(s,5,code(o),bookCode,null,null,null,1,90000,null));
-  assertThat(p.issues()).isEmpty();var add=changes(p).getFirst();assertThat(add.sourceType()).isEqualTo("CATALOG");assertThat(add.bookCopyId()).isEqualTo(web.id());assertThat(add.weight()).isEqualTo(jdbc.queryForObject("select weight_g from book_copy where id=?",Long.class,Long.parseLong(web.id())));
+ @Test void ownSheetMatchesByTitle(){
+  long o=draft();line(o,"Alpha",1000,2);
+  var p=plan(OrderSheetReaderTest.file("So keep",0,List.of("Mã đơn","Tên sách","Ngày bán","Giá bán"),new Object[]{code(o),"ALPHA",DAY,900}));
+  assertThat(p.issues()).isEmpty();
+  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.diffs()).containsExactly(diff("unitPrice",1000,900));assertThat(c.quantity()).isEqualTo(2);assertThat(c.title()).isEqualTo("Alpha");assertThat(c.lot()).isEqualTo("L");});
  }
- @Test void readOnlyStatusRowsRejected(){
-  long o=draft();line(o,"Alpha",1000,1);status(o,"READY_TO_SHIP");
-  assertThat(messages(plan(exported(),s->s.getRow(1).getCell(11).setCellValue(3)))).containsExactly("Đơn "+code(o)+" chỉ để xem.");
-  assertThat(messages(plan(exported(),s->s.removeRow(s.getRow(1))))).containsExactly("Đơn "+code(o)+" chỉ để xem.");
-  assertThat(messages(plan(exported(),s->add(s,5,code(o),null,"X",null,null,1,1,1)))).containsExactly("Đơn "+code(o)+" chỉ để xem.");
+ @Test void lineMissingFromFileIsExtraNotRemoval(){
+  long o=draft();line(o,"Alpha",1000,1);long b=line(o,"Beta",2000,3);
+  var p=plan(exported(),s->s.removeRow(s.getRow(2)));
+  assertThat(changes(p)).isEmpty();assertThat(p.orders()).singleElement().satisfies(op->assertThat(op.extras()).containsExactly(new Extra(b,null,"Beta",DAY,3,2000)));
  }
- @Test void addRowValidation(){
-  long o=draft();line(o,"Alpha",1000,1);String c=code(o);
-  assertThat(messages(plan(exported(),s->add(s,5,"",null,"X",null,null,1,1,1)))).containsExactly("Nhập Mã đơn cho dòng thêm mới.");
-  assertThat(messages(plan(exported(),s->add(s,5,"DH-999999",null,"X",null,null,1,1,1)))).containsExactly("Mã đơn không có trong file xuất; chỉ thêm sách vào đơn đã có trong file.");
-  assertThat(messages(plan(exported(),s->add(s,5,c,"MM-999999",null,null,null,1,1,null)))).containsExactly("Không tìm thấy sách có mã này.");
-  assertThat(messages(plan(exported(),s->add(s,5,c,null,null,null,null,1,1,1)))).containsExactly("Nhập Tên sách cho sách ngoài.");
-  assertThat(messages(plan(exported(),s->add(s,5,c,null,"X",null,null,1,1,null)))).containsExactly("Nhập Trọng lượng cho sách ngoài.");
-  assertThat(messages(plan(exported(),s->add(s,5,c,null,"X",null,"Không có",1,1,1)))).containsExactly("Chọn thể loại trong danh sách.");
-  assertThat(messages(plan(exported(),s->add(s,5,c,null,"X",null,null,0,1,1)))).containsExactly("Số lượng phải là số nguyên từ 1.");
-  assertThat(messages(plan(exported(),s->add(s,5,c,null,"X",null,null,1,"1,5",1)))).containsExactly("Giá bán phải là số nguyên từ 0.");
- }
- @Test void lotOrCategoryOnCatalogRowRejected(){
-  var web=ready();long o=draft();line(o,"Alpha",1000,1);
-  String bookCode=jdbc.queryForObject("select book_code from book_copy where id=?",String.class,Long.parseLong(web.id()));
-  assertThat(messages(plan(exported(),s->add(s,5,code(o),bookCode,null,"Lô",null,1,1,null)))).containsExactly("Lô và Thể loại chỉ dành cho sách ngoài.");
- }
- @Test void editedReadOnlyColumnDuplicateOrUnknownItemId(){
-  long o=draft();long a=line(o,"Alpha",1000,1);line(o,"Beta",1000,1);
-  assertThat(messages(plan(exported(),s->s.getRow(1).getCell(10).setCellValue("Alpha 2")))).containsExactly("Cột này không sửa được ở dòng có sẵn. Sửa trên web, hoặc xóa dòng rồi thêm dòng mới.");
-  assertThat(messages(plan(exported(),s->s.getRow(2).getCell(0).setCellValue(Long.toString(a))))).contains("Mã dòng bị lặp.");
-  assertThat(messages(plan(exported(),s->s.getRow(2).getCell(0).setCellValue("123456789")))).contains("Mã dòng không có trong file xuất.");
- }
- @Test void spacesAroundStoredTextAreNotChanges(){
-  long o=draft();long a=line(o,"Alpha",1000,1);jdbc.update("update order_items set title_snapshot=' Alpha  ',lot_label='L ' where id=?",a);
-  var p=plan(exported());assertThat(p.issues()).isEmpty();assertThat(p.orders()).isEmpty();
- }
- @Test void editedOrderCodeOnExistingRowIsRejected(){
+ @Test void orderAbsentFromFileIsUntouched(){
   long o=draft();line(o,"Alpha",1000,1);long other=draft();line(other,"Beta",1000,1);
-  assertThat(messages(plan(exported(),s->s.getRow(1).getCell(4).setCellValue(code(other))))).containsExactly("Cột này không sửa được ở dòng có sẵn. Sửa trên web, hoặc xóa dòng rồi thêm dòng mới.");
+  var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán"),new Object[]{code(o),"Alpha",5}));
+  assertThat(p.orders()).extracting(OrderPlan::orderCode).containsExactly(code(o));
  }
- @Test void webEditAfterExportIsConflict(){
-  long o=draft();long a=line(o,"Alpha",1000,1);var file=exported();
-  jdbc.update("update order_items set quantity=5 where id=?",a);
-  var p=plan(file,s->s.getRow(1).getCell(12).setCellValue(800));
-  assertThat(messages(p)).singleElement().asString().startsWith("Đơn "+code(o)+" đã đổi trên web sau lúc xuất (").endsWith("). Xuất lại để đối chiếu.");
-  assertThat(p.fingerprint()).isNull();
+ @Test void nearTitleAddIsOptional(){
+  long o=draft();long web=line(o,"World History atlas",1000,1);
+  var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng"),new Object[]{code(o),"History atlas",1000,250}));
+  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.ADD);assertThat(c.optional()).isTrue();assertThat(c.warnings()).containsExactly("Có thể là \"World History atlas\" đã có trong đơn.");});
+  assertThat(p.orders().getFirst().extras()).extracting(Extra::itemId).containsExactly(web);
  }
- @Test void bookAddedOnWebAfterExportIsUntouched(){
-  long o=draft();line(o,"Alpha",1000,1);long b=line(o,"Beta",1000,1);var file=exported();
-  line(o,"Added on web",1000,1);
-  var p=plan(file,s->s.removeRow(s.getRow(2)));
-  assertThat(p.issues()).isEmpty();assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.REMOVE);assertThat(c.itemId()).isEqualTo(b);});
+ @Test void lineDeletedOnWebIsOptionalAdd(){
+  long o=draft();line(o,"Alpha",1000,1);long gone=line(o,"Zebra",1000,1);var file=exported();jdbc.update("delete from order_items where id=?",gone);
+  assertThat(changes(plan(file))).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.ADD);assertThat(c.optional()).isTrue();assertThat(c.itemId()).isNull();assertThat(c.title()).isEqualTo("Zebra");assertThat(c.warnings()).containsExactly("Dòng này đã bị xóa trên web. Tích nếu muốn thêm lại.");});
  }
- @Test void paymentOrOtherLineChangeAfterExportIsNotConflict(){
-  long o=draft();long a=line(o,"Alpha",1000,1);line(o,"Beta",1000,1);var file=exported();
-  jdbc.update("update orders set version=version+5 where id=?",o);jdbc.update("update order_items set quantity=4 where id=?",a);
-  assertThat(plan(file,s->s.getRow(2).getCell(11).setCellValue(2)).issues()).isEmpty();
+ @Test void newRowDefaults(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->add(s,10,code(o),null,"Outside","Lô 2","Picture book",null,60000,300));
+  assertThat(p.issues()).isEmpty();
+  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.ADD);assertThat(c.row()).isEqualTo(11);assertThat(c.optional()).isFalse();assertThat(c.sourceType()).isEqualTo("MANUAL");assertThat(c.quantity()).isEqualTo(1);assertThat(c.weight()).isEqualTo(300);assertThat(c.lot()).isEqualTo("Lô 2");assertThat(c.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(c.diffs()).isEmpty();
+   assertThat(c.soldOn()).isEqualTo(orders.clock.instant().atZone(OrderValidation.ZONE).toLocalDate());});
  }
- @Test void orderMovedToPackingOrTrashIsConflict(){
-  long o=draft();line(o,"Alpha",1000,1);var file=exported();
-  status(o,"READY_TO_SHIP");assertThat(messages(plan(file,s->s.getRow(1).getCell(11).setCellValue(2)))).singleElement().asString().contains("đã đổi trên web sau lúc xuất");
-  status(o,"DRAFT");jdbc.update("update orders set deleted_at=current_timestamp where id=?",o);
-  assertThat(messages(plan(file,s->s.getRow(1).getCell(11).setCellValue(2)))).singleElement().asString().contains("đã đổi trên web sau lúc xuất");
- }
- @Test void alreadyImportedDetected(){
-  long o=draft();line(o,"Alpha",1000,1);var file=exported();
-  var exportId=reader.read(file).meta().exportId();
-  jdbc.update("insert into order_action_notes(order_id,operation,reason,order_version,request_id,actor_id) values(?,'RECONCILE_IMPORT','x',1,?,?)",o,exportId,owner.getId());
-  var p=plan(file,s->s.getRow(1).getCell(11).setCellValue(2));
-  assertThat(p.alreadyImported()).isTrue();assertThat(p.fingerprint()).isNull();
+ @Test void catalogAddUsesBookWeightAndWarnsAboutPrice(){
+  var web=ready();long o=draft();line(o,"Alpha",1000,1);jdbc.update("update listing set price_min_vnd=80000,price_max_vnd=80000 where book_copy_id=?",Long.parseLong(web.id()));
+  var p=plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,null,null,1,90000,null));
+  assertThat(p.issues()).isEmpty();var c=changes(p).getFirst();assertThat(c.sourceType()).isEqualTo("CATALOG");assertThat(c.bookCopyId()).isEqualTo(web.id());
+  assertThat(c.weight()).isEqualTo(jdbc.queryForObject("select weight_g from book_copy where id=?",Long.class,Long.parseLong(web.id())));
+  assertThat(c.warnings()).singleElement().asString().startsWith("Giá khác giá hiện tại trên web (80.000đ");
  }
  @Test void duplicateManualTitleWarns(){
-  var web=ready();long o=draft();line(o,"Alpha",1000,1);
-  String title=jdbc.queryForObject("select title from book_copy where id=?",String.class,Long.parseLong(web.id()));
-  var p=plan(exported(),s->add(s,5,code(o),null,title,null,null,1,1000,200));
-  assertThat(p.issues()).isEmpty();assertThat(changes(p).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
+  var web=ready();long o=draft();line(o,"Alpha",1000,1);String title=jdbc.queryForObject("select title from book_copy where id=?",String.class,Long.parseLong(web.id()));
+  assertThat(changes(plan(exported(),s->add(s,5,code(o),null,title,null,null,1,1000,200))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
+  assertThat(changes(plan(exported(),s->s.getRow(1).getCell(10).setCellValue(title))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
  }
- @Test void fingerprintChangesWithContent(){
-  long o=draft();line(o,"Alpha",1000,1);var file=exported();
-  var p1=plan(file,s->s.getRow(1).getCell(11).setCellValue(2));var p2=plan(file,s->s.getRow(1).getCell(11).setCellValue(3));var p3=plan(file,s->s.getRow(1).getCell(11).setCellValue(2));
-  assertThat(p1.fingerprint()).isNotEqualTo(p2.fingerprint()).isEqualTo(p3.fingerprint());
+ @Test void catalogLineKeepsTitleLotAndCategory(){
+  var web=ready();long o=draft();catalogLine(o,web.id());
+  var p=plan(exported(),s->{s.getRow(1).getCell(10).setCellValue("Other name");s.getRow(1).getCell(7).setCellValue("Lô");});
+  assertThat(changes(p)).isEmpty();assertThat(p.issues()).isEmpty();assertThat(p.orders().getFirst().warnings()).containsExactly("Dòng 2: Tên sách, Lô và Thể loại của sách MM giữ theo kho sách.");
  }
- private void status(long id,String s){jdbc.update("update orders set status=? where id=?",s,id);}
+ @Test void unknownCategoryWarnsAndKeeps(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->s.getRow(1).getCell(9).setCellValue("Pic mới"));
+  assertThat(changes(p)).isEmpty();assertThat(p.orders().getFirst().warnings()).containsExactly("Dòng 2: Không có thể loại \"Pic mới\", giữ thể loại trên web.");
+ }
+ @Test void customerCodeMismatchSkipsRowButNotExtra(){
+  long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);
+  var p=plan(exported(),s->{s.getRow(1).getCell(1).setCellValue("KH-999999");s.getRow(1).getCell(12).setCellValue(5);s.getRow(2).getCell(12).setCellValue(7);});
+  assertThat(messages(p)).containsExactly("Mã khách không phải khách của đơn "+code(o)+".");
+  assertThat(changes(p)).singleElement().satisfies(c->assertThat(c.title()).isEqualTo("Beta"));
+  assertThat(p.orders().getFirst().extras()).isEmpty();assertThat(p.fingerprint()).isNotBlank();
+ }
+ @Test void customerNameMismatchOnlyWarns(){
+  long o=draft();line(o,"Alpha",1000,1);jdbc.update("update customer set tiktok_id='nick-a',zalo_name='Zalo A' where id=(select customer_id from orders where id=?)",o);
+  for(String known:List.of("synthetic CUSTOMER","nick-a","Zalo A",""))assertThat(named(o,known).orders().getFirst().warnings()).as(known).isEmpty();
+  var p=named(o,"Someone");assertThat(p.orders().getFirst().warnings()).containsExactly("Tên khách trong file là \"Someone\".");assertThat(changes(p)).hasSize(1);
+ }
+ private Preview named(long o,String name){return plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên khách","Tên sách","Giá bán"),new Object[]{code(o),name,"Alpha",5}));}
+ @Test void badRowsAreSkippedWithReasonAndGoodOnesStay(){
+  long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);String c=code(o);
+  one("Đơn DH-999999 không tồn tại.",s->add(s,5,"DH-999999",null,"X",null,null,1,1,1));
+  one("Nhập Mã đơn.",s->add(s,5,"",null,"X",null,null,1,1,1));
+  one("Mã dòng bị lặp.",s->{add(s,5,c,null,"Alpha",null,null,1,1,1);s.getRow(5).createCell(0).setCellValue(s.getRow(1).getCell(0).getStringCellValue());});
+  one("Mã dòng không hợp lệ.",s->{add(s,5,c,null,"X",null,null,1,1,1);s.getRow(5).createCell(0).setCellValue("abc");});
+  one("Số lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(11).setCellValue(0));
+  one("Giá bán phải là số nguyên từ 0.",s->s.getRow(1).getCell(12).setCellValue("1,5"));
+  one("Trọng lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(13).setCellValue(0));
+  one("Ngày bán không hợp lệ.",s->s.getRow(1).getCell(8).setCellValue("mai"));
+  one("Ngày bán không được sau hôm nay.",s->s.getRow(1).getCell(8).setCellValue("2999-01-01"));
+  one("Không đổi được Mã sách của dòng có sẵn.",s->s.getRow(1).getCell(6).setCellValue("MM-000001"));
+  one("Không tìm thấy sách có mã này.",s->add(s,5,c,"MM-999999",null,null,null,1,1,null));
+  one("Nhập Giá bán cho dòng thêm mới.",s->add(s,5,c,null,"X",null,null,1,null,1));
+  one("Nhập Tên sách cho sách ngoài.",s->{add(s,5,c,null,null,null,null,1,1,1);});
+  one("Nhập Trọng lượng cho sách ngoài.",s->add(s,5,c,null,"X",null,null,1,1,null));
+  one("Lô tối đa 60 ký tự.",s->s.getRow(1).getCell(7).setCellValue("x".repeat(61)));
+  one("Tên sách tối đa 300 ký tự.",s->s.getRow(1).getCell(10).setCellValue("x".repeat(301)));
+  one("Số lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(11).setCellValue(1000000));
+ }
+ /** The change under test is skipped with this reason while Beta's new price still goes through. */
+ private void one(String message,Consumer<Sheet> change){
+  var p=plan(exported(),s->{change.accept(s);s.getRow(2).getCell(12).setCellValue(7);});
+  assertThat(messages(p)).containsExactly(message);assertThat(changes(p)).as(message).singleElement().satisfies(c->assertThat(c.title()).isEqualTo("Beta"));
+  assertThat(p.orders().getFirst().extras()).as(message).isEmpty();
+ }
+ @Test void itemIdOfAnotherOrderIsSkipped(){
+  long a=draft();line(a,"Alpha",1000,1);long b=draft();line(b,"Beta",1000,1);
+  var p=plan(exported(),s->s.getRow(1).getCell(4).setCellValue(code(b)));
+  assertThat(messages(p)).containsExactly("Mã dòng thuộc đơn khác.");assertThat(changes(p)).isEmpty();
+ }
+ @Test void cancelledOrTrashedOrderIsSkipped(){
+  long o=draft();line(o,"Alpha",1000,1);var file=exported();String message="Đơn "+code(o)+" đã hủy, đã hoàn hoặc trong Thùng rác.";
+  status(o,"CANCELLED");assertThat(messages(plan(file))).containsExactly(message);
+  status(o,"DRAFT");jdbc.update("update orders set deleted_at=current_timestamp where id=?",o);var p=plan(file);assertThat(messages(p)).containsExactly(message);assertThat(p.orders()).isEmpty();
+ }
+ @Test void packingAndCompletedAreReadOnly(){
+  long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);
+  for(var e:Map.of("READY_TO_SHIP","Đang đóng gói","COMPLETED","Hoàn tất").entrySet()){
+   status(o,e.getKey());String message="Đơn "+code(o)+" đang ở trạng thái "+e.getValue()+", chỉ để xem.";
+   assertThat(plan(exported()).issues()).isEmpty();
+   var p=plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(5);s.removeRow(s.getRow(2));add(s,6,code(o),null,"X",null,null,1,1,1);});
+   assertThat(messages(p)).containsExactly(message,message);assertThat(p.orders()).isEmpty();
+  }
+ }
+ @Test void staleFileShowsCurrentWebValue(){
+  long o=draft();long a=line(o,"Alpha",1000,1);var file=exported();jdbc.update("update order_items set unit_price_vnd=1500 where id=?",a);
+  assertThat(changes(plan(file))).singleElement().satisfies(c->assertThat(c.diffs()).containsExactly(diff("unitPrice",1500,1000)));
+ }
+ @Test void fingerprintCoversVersionAndExtras(){
+  long o=draft();line(o,"Alpha",1000,1);var file=OrderSheetReaderTest.edit(exported(),wb->wb.getSheetAt(0).getRow(1).getCell(12).setCellValue(5));
+  String first=plan(file).fingerprint();assertThat(plan(file).fingerprint()).isEqualTo(first);
+  jdbc.update("update orders set version=version+1 where id=?",o);String second=plan(file).fingerprint();assertThat(second).isNotEqualTo(first);
+  manual(o,1,1,1);assertThat(plan(file).fingerprint()).isNotEqualTo(second);
+ }
 }

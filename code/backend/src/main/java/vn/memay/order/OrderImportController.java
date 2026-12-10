@@ -7,7 +7,8 @@ import vn.memay.catalogue.BookImportException;
 import vn.memay.common.AdminActorResolver;
 import vn.memay.order.OrderImportDtos.*;
 import java.io.IOException;
-/** OWNER-only re-import of the order Excel file: preview (read-only) then confirm with the preview fingerprint. */
+import java.util.List;
+/** OWNER-only re-import of an order Excel file by order code: preview (read-only) then confirm with the preview fingerprint and the ticked rows. */
 @RestController
 @RequestMapping("/api/v1/admin/orders/reconcile-import")
 public class OrderImportController {
@@ -19,8 +20,8 @@ public class OrderImportController {
   var actor=actors.current(a);return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(imports.preview(actor,bytes(file)));
  }
  @PostMapping(value="/confirm",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
- public ResponseEntity<Result> confirm(Authentication a,@RequestParam MultipartFile file,@RequestParam String fingerprint)throws IOException{
-  var actor=actors.current(a);return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(imports.confirm(actor,bytes(file),fingerprint));
+ public ResponseEntity<Result> confirm(Authentication a,@RequestParam MultipartFile file,@RequestParam String fingerprint,@RequestParam(required=false) List<Long> removeItemIds,@RequestParam(required=false) List<Integer> addRows)throws IOException{
+  var actor=actors.current(a);return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(imports.confirm(actor,bytes(file),fingerprint,removeItemIds==null?List.of():removeItemIds,addRows==null?List.of():addRows));
  }
  private static byte[] bytes(MultipartFile file)throws IOException{
   if(file.getSize()>MAX_UPLOAD_BYTES)throw BookImportException.file(413,"file_limit","File tối đa 10 MiB.");
