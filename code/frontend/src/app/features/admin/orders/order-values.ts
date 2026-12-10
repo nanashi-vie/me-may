@@ -17,6 +17,7 @@ export function orderError(e: HttpErrorResponse): string {
     stock_conflict: 'Sách không còn đủ số lượng. Kiểm tra tồn trước khi thử lại.',
     stock_capacity_conflict: 'Chưa thể nhập lại tồn vì vượt sức chứa. Kiểm tra số tồn của sách.',
     deposit_required: 'Chưa đủ tiền cọc yêu cầu. Ghi nhận tiền đã nhận hoặc xác nhận ngoại lệ.',
+    books_unchecked: 'Cần đối chiếu đủ sách trước khi bàn giao.',
     cod_review_required: 'Cần xem lại và xác nhận COD trước khi bàn giao.',
     parcel_weight_review_required: 'Cần xác nhận lại trọng lượng kiện.',
     reservation_conflict: 'Tồn đang giữ không khớp với đơn. Tải lại và kiểm tra.',

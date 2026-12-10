@@ -85,7 +85,7 @@ revision backend/frontend, image digest, tên môi trường và phiên bản Fl
 ## Mở lại đơn Hoàn tất (02/12, không migration)
 
 Deploy backend trước frontend. Smoke trên đơn thử: Hoàn tất (J&T) → menu ⋮ có "Mở lại đơn đã chốt" →
-nhập lý do → đơn về Nháp/Đang keep, mã vận đơn trống, tồn đúng (keep giữ nguyên, giao ngay cộng lại).
+nhập lý do → đơn về Đang keep (từ V51), mã vận đơn trống, tồn giữ nguyên.
 Chốt lại, Hoàn tất bằng mã cũ bị chặn, mã mới đạt. Đơn Khách tự lấy và đơn đã Hoàn đơn không có nút.
 
 ## Đồng bộ hồ sơ khách và cọc keep (02/12, không migration)
@@ -179,3 +179,14 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 2. Deploy backend trước, frontend ngay sau (frontend mới gọi `/orders/sales-summary`, gửi `soldFrom/soldTo`, `sort=sold_*`; backend cũ trả 400 cho các tham số này). Jar cũ không chạy được trên DB đã V50 (còn đọc `discount_amount`): rollback code phải kèm restore backup.
 3. Smoke OWNER `/admin/orders`: 3 card trên ô tìm ghi "hôm nay"; thêm một cuốn vào đơn Nháp → Sách bán/Tổng tiền/Khối lượng tăng đúng; `Hôm qua ▾` → Thêm sách đổi card sang hôm qua; Bộ lọc `Lọc theo` có Ngày thêm sách; sort `Thêm sách` ở tab Chờ xử lý; so số card một ngày với Xuất Excel đơn hàng cùng ngày (bỏ Đã hủy/Đã hoàn đơn).
 4. Tổng quan: doanh thu không đổi trên dữ liệu không có giảm giá; ghi chú Bán chạy là "Doanh thu dòng không gồm phí ship."
+
+## PIN chủ khi xóa, đối chiếu sách, bỏ Giao ngay (10/12, V51)
+
+1. **Chủ đặt PIN chủ trước** (Hồ sơ nhân viên → PIN chủ tiệm); chưa có PIN thì không xóa được đơn, khách, sách.
+2. Backup DB. V51 thêm `order_items.checked_at/checked_by`, đánh dấu sẵn đơn Đang đóng gói/Hoàn tất, đổi mọi đơn thành KEEP. Kiểm Flyway đạt 51.
+3. Deploy backend rồi frontend **liền nhau**: giữa hai bước, nút xóa của frontend cũ báo lỗi vì chưa gửi PIN. Dấu đối chiếu cũ trên trình duyệt không chuyển sang; đơn Nháp/Đang keep dò lại.
+4. Smoke OWNER trên dữ liệu thử:
+   - Xóa một đơn Nháp: PIN sai thì hộp thoại còn mở, PIN đúng thì vào Thùng rác; khôi phục không hỏi PIN.
+   - Đơn Nháp chưa đối chiếu → Chuyển sang đóng gói được, tồn giảm; nút bàn giao khóa tới khi đủ dòng; danh sách đổi sang dòng xanh; mở máy khác vẫn thấy dấu.
+   - Mở lại đơn đó → Đang keep, tồn giữ nguyên, hạn 14 ngày. Tổng quan hiện "(N chưa đối chiếu)".
+5. Rollback code không đảo V51: jar cũ chạy được nhưng không chặn bàn giao; loại Giao ngay cũ không khôi phục được nếu không restore backup.

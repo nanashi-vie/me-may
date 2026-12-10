@@ -22,7 +22,7 @@ do chủ gom các bản; vị trí chỉ xuất hiện trong quản trị.
 
 Chủ chọn khách, ghi từng dòng hàng và giá chốt. Dòng catalogue có thể giữ
 tồn của mã MM. Dòng thủ công ghi nhận hàng ngoài catalogue, chẳng hạn sách
-từ kho livestream. Đơn giao ngay và đơn keep có trình tự riêng. Tiền khách
+từ kho livestream. Mọi đơn là đơn keep, gấp thì vào thẳng đóng gói. Tiền khách
 trả, hoàn tiền, số cần thu và thông tin kiện hàng có lịch sử riêng. Khi
 đơn bị hoàn về, chủ bấm Hoàn đơn (không gửi lại). Chủ xác nhận số
 sách thực nhận trước khi nhập lại tồn cho dòng catalogue.

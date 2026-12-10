@@ -313,25 +313,17 @@ describe('OrderShippingForm', () => {
       expect(t.c.model.codAmount).toBe(170000 + 30000);
     });
   });
-  it('blocks finalizing when books are unchecked while keeping draft save available and emitting checkItemsRequested', async () => {
+  it('reminds of unchecked books without blocking packing', async () => {
     const t = await shown(order());
     t.f.componentRef.setInput('uncheckedItems', 2);
     t.f.componentRef.setInput('totalItems', 3);
     t.f.detectChanges();
     const el = t.f.nativeElement as HTMLElement;
-    const btn = (label: string) =>
-      Array.from(el.querySelectorAll('.form-footer button') as NodeListOf<HTMLButtonElement>).find(
-        (b) => b.textContent!.trim() === label,
-      )!;
-    expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
-    expect(el.querySelector('.check-missing')?.textContent).toContain('đã kiểm 1/3 dòng');
-
-    // Draft saving stays available even when books are not yet verified.
-    t.c.model.shippingFee = 25000;
-    t.c.emitChange();
-    t.f.detectChanges();
-    expect(btn('Lưu bill').disabled).toBe(false);
-    expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
+    const packing = Array.from(el.querySelectorAll<HTMLButtonElement>('.form-footer button')).find(
+      (b) => b.textContent!.trim() === 'Chuyển sang đóng gói',
+    )!;
+    expect(packing.disabled).toBe(false);
+    expect(el.querySelector('.check-missing')?.textContent).toContain('Đã đối chiếu 1/3');
 
     let requested = 0;
     t.c.checkItemsRequested.subscribe(() => requested++);
@@ -341,7 +333,6 @@ describe('OrderShippingForm', () => {
     t.f.componentRef.setInput('uncheckedItems', 0);
     t.f.detectChanges();
     expect(el.querySelector('.check-missing')).toBeNull();
-    expect(btn('Chuyển sang đóng gói').disabled).toBe(false);
   });
   describe('bidirectional customer profile sync', () => {
     it('shows an auto-fill hint when customer phone or address is blank', async () => {

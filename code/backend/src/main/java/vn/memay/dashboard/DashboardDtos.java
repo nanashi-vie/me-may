@@ -23,7 +23,7 @@ public final class DashboardDtos {
 
     public record TopViewed(String bookCode, String bookCopyId, String title, String coverUrl, long views) {}
 
-    public record Todo(long keepAttention, long keepOverdue, long readyToShip) {}
+    public record Todo(long keepAttention, long keepOverdue, long readyToShip, long readyUnchecked) {}
 
     public record Dashboard(LocalDate from, LocalDate to, LocalDate previousFrom, LocalDate previousTo, boolean weekly,
             Metric revenue, Metric customers, Metric orders, Metric visits, Books books,

@@ -12,6 +12,10 @@ liệu đơn" trước đây, chỉ trong đúng các điều kiện dưới đ�
 | Đơn hàng | Nháp chưa từng có giao dịch tiền (kể cả đã vô hiệu); hoặc Đã hủy/Đã hoàn đơn có tiền còn giữ bằng 0 | Trạng thái trước đó |
 
 - Giữ 7 ngày rồi job xóa vĩnh viễn; OWNER có thể Dọn sớm. Không nhập lý do.
+- **PIN chủ** (owner 10/12/2026): chuyển vào Thùng rác, Dọn và Dọn tất cả đều nhập PIN chủ ngay trong hộp
+  thoại, mỗi lần một PIN (một lô cũng một PIN). Khôi phục và job 7 ngày không cần PIN; hủy đơn, hoàn đơn,
+  xóa dòng sách, lưu trữ khách cũng không. Chưa đặt PIN thì bị chặn, có link sang Hồ sơ nhân viên. Sai PIN
+  giữ hộp thoại mở; 5 lần sai khóa 5 phút, chung bộ đếm với [Chấm công §7a](ATTENDANCE.md#7a-pin-chủ-tiệm).
 - Trong Thùng rác, khách và đơn không có ở danh sách, tìm kiếm, thống kê, số đơn,
   tra trùng SĐT, chọn khách; mở hoặc sửa theo ID trả 404.
 - Tiền còn giữ = thu − hoàn, không tính giao dịch đã vô hiệu. Đơn còn giữ tiền, đơn
@@ -31,9 +35,10 @@ Prefix `/api/v1/admin/customers` và `/api/v1/admin/orders`, cùng một dạng:
 |---|---|---|
 | GET | `/trash?page&size` | Page `{id, code, name, version, deletedAt, expiresAt}` |
 | GET | `/trash/selection` | `[{id, version}]` mọi trang, dùng cho Dọn tất cả |
-| PATCH | `/{id}/trash` | `{version, trashed}` → 204 |
-| POST | `/trash/purge` | `{items: [{id, version}]}` → 204, cùng thành công hoặc cùng thất bại |
+| PATCH | `/{id}/trash` | `{version, trashed, ownerPin}` → 204; `ownerPin` chỉ cần khi `trashed=true` |
+| POST | `/trash/purge` | `{items: [{id, version}], ownerPin}` → 204, cùng thành công hoặc cùng thất bại |
 
+PIN: 400 thiếu/sai dạng (không tính lần sai), 422 `incorrect_pin`, 429 `pin_locked`, 423 `owner_pin_missing`.
 409: `version_conflict`, `customer_not_archived`, `customer_has_orders`,
 `order_not_trashable`, `order_has_payments` (Nháp), `order_holds_money`, `trash_expired`, `trash_changed`.
 Danh sách khách/đơn trả `trashable` cho OWNER; STAFF luôn `false`.
@@ -48,7 +53,7 @@ mục trong Thùng rác hiện lại ở danh sách; không drop cột khi còn 
   Trang Sách không có nút Thùng rác riêng.
 - Danh sách Khách và Đơn có cột Thao tác căn giữa, chỉ OWNER; dòng không đủ điều
   kiện hiện "—"; đơn hủy/hoàn còn giữ tiền hiện thùng rác xám,
-  bấm vào chỉ nêu số tiền cần hoàn trước. Bấm thùng rác mở hộp thoại, nút Hủy được focus sẵn; lỗi báo ngay
+  bấm vào chỉ nêu số tiền cần hoàn trước. Bấm thùng rác mở hộp thoại, ô PIN chủ được focus sẵn; lỗi báo ngay
   trong hộp thoại và danh sách tự tải lại. Không có nút xóa ở trang chi tiết.
 - Danh sách Đơn bỏ link Xem: bấm cả dòng mở chi tiết, Ctrl/Cmd mở tab mới, đang bôi
   chữ thì không chuyển trang; mã đơn vẫn là link cho bàn phím.
@@ -57,7 +62,7 @@ mục trong Thùng rác hiện lại ở danh sách; không drop cột khi còn 
 
 - OWNER chuyển vào Thùng rác tại `/admin/sach`. API
   `GET /api/v1/admin/books/trash` phân trang. `PATCH /api/v1/admin/books/{id}/trash`
-  nhận `{version, trashed}`. Cập nhật version, audit và cache cùng luồng ghi.
+  nhận `{version, trashed, ownerPin}`. Cập nhật version, audit và cache cùng luồng ghi.
 - Xóa mềm chuyển listing sang Ẩn và loại khỏi danh sách thường. Khôi phục
   trước hạn đưa về Ẩn, giữ ngày xuất bản đầu tiên, ghim và Flash Sale.
 - Hạn là bảy ngày kể từ lúc xóa. Job mặc định chạy mỗi mười phút, khóa dòng
@@ -68,7 +73,7 @@ mục trong Thùng rác hiện lại ở danh sách; không drop cột khi còn 
   Thùng rác. Trong Thùng rác, **Dọn** áp dụng cho sách đã chọn. **Dọn tất
   cả** tải danh sách mọi trang qua `GET /api/v1/admin/books/trash/selection`.
   Hộp thoại xác nhận số cuốn, phạm vi và xóa ảnh vĩnh viễn, kể cả trước hạn.
-- `POST /api/v1/admin/books/trash/bulk` nhận `{items: [{id, version}], permanent}`.
+- `POST /api/v1/admin/books/trash/bulk` nhận `{items: [{id, version}], permanent, ownerPin}`.
   Ghi theo lô trong một giao dịch. Dọn vĩnh viễn chỉ nhận sách còn trong
   Thùng rác với đúng version. Sách vào Thùng rác sau khi mở hộp thoại
   không thuộc lần dọn đó. DB xóa sách khi xác nhận thành công và tác vụ

@@ -70,11 +70,17 @@ class OrderDraftTest extends OrderTestSupport {
   assertThatThrownBy(()->drafts.addItem(id,item(1,"MANUAL",null,"Other",null,1,250L,null),owner)).isInstanceOf(AdminApiException.class);
   assertThatThrownBy(()->drafts.addItem(id,item(1,"MANUAL",null,"Other",100L,1,null,null),owner)).isInstanceOf(AdminApiException.class);
  }
+ @Test void everyOrderIsAKeepOrder(){
+  long id=Long.parseLong(drafts.create(new CreateRequest(Long.toString(customer()),null,UUID.randomUUID()),owner).id());
+  assertThat(orders.require(id,false).fulfillmentType()).isEqualTo("KEEP");
+  assertThatThrownBy(()->drafts.create(new CreateRequest(Long.toString(customer()),"IMMEDIATE",UUID.randomUUID()),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.fieldErrors).containsKey("fulfillmentType"));
+  assertThatThrownBy(()->drafts.update(id,new UpdateRequest(0L,UUID.randomUUID(),null,"IMMEDIATE",null,null,null,null,null,false),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.fieldErrors).containsKey("fulfillmentType"));
+ }
  @Test void archivedCustomerAndSwitchAfterPaymentAreBlocked(){
   long archived=customer();jdbc.update("update customer set status='ARCHIVED' where id=?",archived);
-  assertThatThrownBy(()->drafts.create(new CreateRequest(Long.toString(archived),"IMMEDIATE",UUID.randomUUID()),owner)).isInstanceOf(AdminApiException.class);
+  assertThatThrownBy(()->drafts.create(new CreateRequest(Long.toString(archived),"KEEP",UUID.randomUUID()),owner)).isInstanceOf(AdminApiException.class);
   long id=draft();jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',100000,current_timestamp,?)",id,owner.getId());
-  assertThatThrownBy(()->drafts.update(id,new UpdateRequest(0L,UUID.randomUUID(),Long.toString(customer()),"IMMEDIATE",null,null,null,null,null,false),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(409));
+  assertThatThrownBy(()->drafts.update(id,new UpdateRequest(0L,UUID.randomUUID(),Long.toString(customer()),"KEEP",null,null,null,null,null,false),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(409));
  }
  @Test void manualConfirmationIsBoundToCurrentMatchesAndTitle(){
   var b=ready();long id=draft();var matches=matching.match(b.title());

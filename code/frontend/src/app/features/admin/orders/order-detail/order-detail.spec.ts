@@ -4,8 +4,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { OrderDetailPage } from './order-detail';
-import { ORDER_ITEM_CHECKS_KEY } from './order-item-checks';
 import { OrderApi } from '../order-api';
+import { Toast } from '../../../../shared/toast/toast';
 import { CustomerApi } from '../../customers/customer-api';
 import { AuthService } from '../../../../core/auth/auth.service';
 export const detail: any = {
@@ -39,13 +39,13 @@ export const detail: any = {
 const reader: any = { id: '7', customerCode: 'KH-000007', fullName: 'Yến Nhi', phone: '0985642424', status: 'ACTIVE' };
 const readers = { items: [reader], page: 0, size: 20, totalElements: 41, totalPages: 3 };
 async function setup(id = '1', queryParams: Record<string, string> = {}, page: any = { items: [], totalPages: 0 }) {
-  localStorage.removeItem(ORDER_ITEM_CHECKS_KEY);
   const api = {
     detail: vi.fn(() => of(detail)),
     command: vi.fn((..._args: any[]) => of({ id: '1', version: 4, status: 'KEEPING' })),
     recordPayment: vi.fn((..._args: any[]) => of({ id: '1', version: 4, status: 'KEEPING' })),
     proofUrl: vi.fn((id: string, p: string) => '/proof/' + id + '/' + p),
     removeItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 })),
+    checkItem: vi.fn((..._args: any[]) => of(undefined) as any),
     create: vi.fn(() => of({ id: '2', version: 0 })),
     list: vi.fn(() => of({ items: [], totalPages: 0 })),
     catalog: vi.fn(() => of({ items: [], totalPages: 0 })),
@@ -420,7 +420,6 @@ describe('OrderDetail', () => {
   it('lets the bill follow the form and keeps typing across tabs', async () => {
     const { f, c } = await setup();
     c.order.set(billable());
-    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     const fee = f.nativeElement.querySelector('input[name=fee]') as HTMLInputElement;
@@ -487,7 +486,6 @@ describe('OrderDetail', () => {
   it('saves the bill from the tab and stays there with the saved values', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
-    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.shippingFee = 30000;
@@ -621,7 +619,6 @@ describe('OrderDetail', () => {
   it('keeps typed bill text when a deposit reloads the order, and asks to recheck', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
-    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
@@ -639,7 +636,6 @@ describe('OrderDetail', () => {
   it('reloads saved bill values after a confirmed command', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
-    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
@@ -658,7 +654,6 @@ describe('OrderDetail', () => {
   it('does not wipe later typing when the reload after a command failed', async () => {
     const { f, c, api } = await setup();
     c.order.set(billable());
-    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -678,7 +673,6 @@ describe('OrderDetail', () => {
   it('keeps the bill form and its typing while the last book is removed and added back', async () => {
     const { f, c } = await setup();
     c.order.set(billable());
-    c.toggleItemCheck(billable().items[0]);
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
@@ -757,16 +751,14 @@ describe('OrderDetail', () => {
     expect(el.querySelector('table.ledger')!.closest('details')).toBeNull();
     expect(el.querySelector('app-order-timeline')).not.toBeNull();
   });
-  it('shows the keep deadline only for keep orders', async () => {
+  it('shows the keep deadline on every order and no order type', async () => {
     const { f, c } = await setup();
     const basics = () => text(f.nativeElement.querySelector('.basics'));
     c.order.set(billable());
     await settle(f);
     expect(basics()).toContain('Hạn keep');
-    c.order.set(billable({ fulfillmentType: 'IMMEDIATE' }));
-    await settle(f);
-    expect(basics()).toContain('Giao ngay');
-    expect(basics()).not.toContain('Hạn keep');
+    expect(basics()).not.toContain('Hình thức');
+    expect(f.nativeElement.textContent).not.toContain('Giao ngay');
   });
   it('asks to refund what a cancelled order still holds instead of collecting the rest', async () => {
     const { f, c } = await setup();
@@ -943,17 +935,16 @@ describe('OrderDetail', () => {
       expectCollapsed(el);
       expect(document.activeElement).toBe(document.body);
     });
-    it('reopens with the same query, page and order type but no customer', async () => {
+    it('reopens with the same query and page but no customer', async () => {
       const { c, el, button, settle } = await picker();
       c.customerQ = 'nhi';
       c.searchCustomers(2);
       await wait(400);
-      c.fulfillmentType = 'IMMEDIATE';
       button('KH-000007')!.click();
       await settle();
       button('Đổi khách')!.click();
       await settle();
-      expect([c.selectedCustomer(), c.customerQ, c.customerPageNumber, c.fulfillmentType]).toEqual([null, 'nhi', 2, 'IMMEDIATE']);
+      expect([c.selectedCustomer(), c.customerQ, c.customerPageNumber]).toEqual([null, 'nhi', 2]);
       expect(el.querySelector('.catalog-results')!.textContent).toContain('KH-000007');
       expect(document.activeElement?.getAttribute('type')).toBe('search');
       expect(el.textContent).not.toContain('Tạo đơn nháp cho khách');
@@ -1058,122 +1049,139 @@ describe('OrderDetail', () => {
     });
   });
 
-  describe('book verification before packing', () => {
-    const twoItems = (over: object = {}) =>
+  describe('book checks', () => {
+    const at = '2026-12-10T03:00:00Z';
+    const twoItems = (over: object = {}, first: object = {}, second: object = {}) =>
       billable({
         status: 'KEEPING',
         items: [
-          { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 1 },
-          { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1 },
+          { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 1, checkedAt: null, ...first },
+          { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1, checkedAt: null, ...second },
         ],
         ...over,
       });
+    const planned = { status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] };
+    const parts = (f: any) => {
+      const el = f.nativeElement as HTMLElement;
+      return {
+        el,
+        button: () => el.querySelector('button.check-books') as HTMLButtonElement | null,
+        row: (id: string) => el.querySelector(`tr[data-item="${id}"]`) as HTMLTableRowElement,
+        checked: (id: string) => el.querySelector(`tr[data-item="${id}"]`)!.classList.contains('checked'),
+      };
+    };
 
-    it('toggles orange checked rows only in check mode, persists in localStorage, and hides Sửa/Xóa while active', async () => {
+    it('ticks rows only in check mode, saving each tick on the server', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(twoItems({}, { checkedAt: at }));
+      await settle(f);
+      const p = parts(f);
+      expect(text(p.button()!)).toBe('Đối chiếu sách (1/2)');
+      expect(p.checked('i1')).toBe(true);
+      p.row('i2').click();
+      expect(api.checkItem).not.toHaveBeenCalled();
+
+      p.button()!.click();
+      await settle(f);
+      expect(p.el.querySelectorAll('.item-table button')).toHaveLength(0);
+      p.row('i2').click();
+      p.row('i1').click();
+      await settle(f);
+      expect(api.checkItem.mock.calls).toEqual([
+        ['1', 'i2', 3, true],
+        ['1', 'i1', 3, false],
+      ]);
+      expect([p.checked('i1'), p.checked('i2')]).toEqual([false, true]);
+      expect(text(p.button()!)).toBe('Đang đối chiếu (1/2)');
+
+      p.button()!.click();
+      await settle(f);
+      expect(p.el.querySelectorAll('.item-table button').length).toBe(4);
+      // A reload shows what the server holds.
+      c.order.set(twoItems({ version: 4 }, { checkedAt: at }, { checkedAt: at }));
+      await settle(f);
+      expect(text(p.button()!)).toBe('Đối chiếu sách (2/2) ✓');
+    });
+
+    it('sends ticks one after another so the last click wins', async () => {
+      const { f, c, api } = await setup();
+      const first = new Subject<void>();
+      api.checkItem.mockReturnValueOnce(first);
+      c.order.set(twoItems());
+      await settle(f);
+      c.checkingBooks.set(true);
+      c.toggleItemCheck(c.order()!.items[0]);
+      c.toggleItemCheck(c.order()!.items[0]);
+      expect(api.checkItem).toHaveBeenCalledTimes(1);
+      first.next();
+      first.complete();
+      expect(api.checkItem.mock.calls.at(-1)).toEqual(['1', 'i1', 3, false]);
+      await settle(f);
+      expect(parts(f).checked('i1')).toBe(false);
+    });
+
+    it('takes the tick back and reloads when the server refuses it', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(twoItems());
+      await settle(f);
+      api.checkItem.mockReturnValueOnce(throwError(() => ({ status: 409, error: { error: 'version_conflict' } })));
+      api.detail.mockReturnValue(of(twoItems({ version: 4 })));
+      c.toggleItemCheck(c.order()!.items[0]);
+      await settle(f);
+      expect(parts(f).checked('i1')).toBe(false);
+      expect(c.order()!.version).toBe(4);
+      expect(TestBed.inject(Toast).message()).toContain('Chưa lưu được đối chiếu');
+    });
+
+    it('does not disturb what is typed in the bill', async () => {
       const { f, c } = await setup();
       c.order.set(twoItems());
       await settle(f);
-      const el = f.nativeElement as HTMLElement;
-      const checkBtn = () => el.querySelector('button.check-books') as HTMLButtonElement | null;
-      const row = (id: string) => el.querySelector(`tr[data-item="${id}"]`) as HTMLTableRowElement;
-
-      expect(text(checkBtn()!)).toBe('Đối chiếu sách (0/2)');
-      expect(el.querySelectorAll('.item-table button').length).toBe(4);
-
-      // Clicking a row outside check mode does nothing.
-      row('i1').click();
+      c.shippingForm()!.model.recipientName = 'Typed name';
+      c.toggleItemCheck(c.order()!.items[0]);
       await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(false);
-
-      // Turning check mode ON enables row click and hides Sửa / Xóa.
-      checkBtn()!.click();
-      await settle(f);
-      expect(text(checkBtn()!)).toBe('Đang đối chiếu (0/2)');
-      expect(el.querySelectorAll('.item-table button')).toHaveLength(0);
-
-      row('i1').click();
-      await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(true);
-      expect(text(checkBtn()!)).toBe('Đang đối chiếu (1/2)');
-
-      // Clicking a checked row unchecks it; clicking again checks it back.
-      row('i1').click();
-      await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(false);
-      row('i1').click();
-      await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(true);
-
-      // Turning check mode OFF keeps orange highlights and restores Sửa / Xóa.
-      checkBtn()!.click();
-      await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(true);
-      expect(el.querySelectorAll('.item-table button').length).toBe(4);
-      expect(JSON.parse(localStorage.getItem(ORDER_ITEM_CHECKS_KEY)!)['1']).toEqual({
-        i1: { qty: 1, title: 'French' },
-      });
-
-      // Increasing quantity or changing title auto-unchecks that row; editing price keeps it checked.
-      c.order.set(
-        twoItems({
-          items: [
-            { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 1, unitPriceVnd: 150000 },
-            { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1 },
-          ],
-        }),
-      );
-      await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(true);
-
-      c.order.set(
-        twoItems({
-          items: [
-            { ...billable().items[0], id: 'i1', titleSnapshot: 'French', quantity: 2 },
-            { ...billable().items[0], id: 'i2', titleSnapshot: 'Queen Elizabeth', quantity: 1 },
-          ],
-        }),
-      );
-      await settle(f);
-      expect(row('i1').classList.contains('checked')).toBe(false);
-      expect(text(checkBtn()!)).toBe('Đối chiếu sách (0/2)');
+      expect(c.shippingForm()!.model.recipientName).toBe('Typed name');
+      expect(c.shippingForm()!.reviewRequired).toBe(false);
     });
 
-    it('blocks finalizing until all items are checked, jumps from bill tab, and clears checks on finalize/reopen', async () => {
-      const { f, c, api } = await setup();
+    it('packs without checks, then keeps hand-over locked until every book is checked', async () => {
+      const { f, c } = await setup();
       c.order.set(twoItems());
       c.selectTab('bill');
       await settle(f);
-      const el = f.nativeElement as HTMLElement;
-
-      expect(buttonNamed(f, 'Chuyển sang đóng gói')!.disabled).toBe(true);
-      expect(el.querySelector('.check-missing')?.textContent).toContain('đã kiểm 0/2 dòng');
-
-      // Draft bill saving remains enabled without book verification.
       c.shippingForm()!.model.shippingFee = 25000;
       c.shippingForm()!.emitChange();
       await settle(f);
-      expect(buttonNamed(f, 'Lưu bill')!.disabled).toBe(false);
+      expect(buttonNamed(f, 'Chuyển sang đóng gói')!.disabled).toBe(false);
 
-      // Clicking "Mở đối chiếu sách →" switches to detail tab and activates check mode.
-      (el.querySelector('.check-missing button') as HTMLButtonElement).click();
+      c.order.set(twoItems({ ...planned, version: 4 }, { checkedAt: at }));
+      await settle(f);
+      const p = parts(f);
+      const ship = () => buttonNamed(f, 'Đã bàn giao vận chuyển')!;
+      expect(ship().disabled).toBe(true);
+      expect(text(p.el.querySelector('.check-gate')!)).toContain('Đã đối chiếu 1/2');
+      expect(buttonNamed(f, '＋ Thêm sách')).toBeUndefined();
+
+      (p.el.querySelector('.check-gate button') as HTMLButtonElement).click();
       await settle(f);
       expect(c.tab()).toBe('detail');
       expect(c.checkingBooks()).toBe(true);
-
-      // Check both items -> Chuyển sang đóng gói unlocks.
-      for (const item of c.order()!.items) c.toggleItemCheck(item);
-      c.selectTab('bill');
+      p.row('i2').click();
       await settle(f);
-      expect(text(el.querySelector('button.check-books')!)).toContain('2/2) ✓');
-      expect(buttonNamed(f, 'Chuyển sang đóng gói')!.disabled).toBe(false);
+      expect(p.el.querySelector('.check-gate')).toBeNull();
+      expect(ship().disabled).toBe(false);
+    });
 
-      // Finalizing clears stored checks and hides the button on READY_TO_SHIP.
-      api.command.mockReturnValueOnce(of({ id: '1', version: 4, status: 'READY_TO_SHIP' }));
-      api.detail.mockReturnValue(of(twoItems({ status: 'READY_TO_SHIP', version: 4, shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] })));
-      buttonNamed(f, 'Chuyển sang đóng gói')!.click();
-      await settle(f);
-      expect(localStorage.getItem(ORDER_ITEM_CHECKS_KEY)).toBeNull();
-      expect(el.querySelector('button.check-books')).toBeNull();
+    it('has nothing to check once the order is finished', async () => {
+      const { f, c, api } = await setup();
+      for (const status of ['COMPLETED', 'CANCELLED']) {
+        c.order.set(twoItems({ status }, { checkedAt: at }));
+        await settle(f);
+        expect(parts(f).button(), status).toBeNull();
+        expect(parts(f).checked('i1'), status).toBe(false);
+        c.toggleItemCheck(c.order()!.items[0]);
+      }
+      expect(api.checkItem).not.toHaveBeenCalled();
     });
   });
   it('shows a dismissible non-blocking duplicate phone notice when mutation returns matches and sends syncCustomerProfile on edit', async () => {

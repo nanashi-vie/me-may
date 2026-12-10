@@ -24,12 +24,12 @@ describe('TrashApi', () => {
     http.verify();
   });
   it.each([
-    ['books', '/api/v1/admin/books/trash/bulk', { items: [{ id: '7', version: 3 }], permanent: true }],
-    ['customers', '/api/v1/admin/customers/trash/purge', { items: [{ id: '7', version: 3 }] }],
-    ['orders', '/api/v1/admin/orders/trash/purge', { items: [{ id: '7', version: 3 }] }],
+    ['books', '/api/v1/admin/books/trash/bulk', { items: [{ id: '7', version: 3 }], permanent: true, ownerPin: '246810' }],
+    ['customers', '/api/v1/admin/customers/trash/purge', { items: [{ id: '7', version: 3 }], ownerPin: '246810' }],
+    ['orders', '/api/v1/admin/orders/trash/purge', { items: [{ id: '7', version: 3 }], ownerPin: '246810' }],
   ] as [TrashKind, string, unknown][])('purges %s through its own endpoint', (kind, url, body) => {
     const { api, http } = setup();
-    api.purge(kind, [{ id: '7', version: 3 }]).subscribe();
+    api.purge(kind, [{ id: '7', version: 3 }], '246810').subscribe();
     http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
     const request = http.expectOne(url);
     expect(request.request.method).toBe('POST');
@@ -37,14 +37,14 @@ describe('TrashApi', () => {
     request.flush(null);
     http.verify();
   });
-  it('moves and restores with the expected version', () => {
+  it('moves with the owner PIN and restores without one', () => {
     const { api, http } = setup();
     for (const trashed of [true, false]) {
-      api.change('customers', '9007199254740993', 4, trashed).subscribe();
+      api.change('customers', '9007199254740993', 4, trashed, trashed ? '246810' : undefined).subscribe();
       if (trashed) http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
       const request = http.expectOne('/api/v1/admin/customers/9007199254740993/trash');
       expect(request.request.method).toBe('PATCH');
-      expect(request.request.body).toEqual({ version: 4, trashed });
+      expect(request.request.body).toEqual(trashed ? { version: 4, trashed, ownerPin: '246810' } : { version: 4, trashed });
       request.flush(null);
     }
     http.verify();

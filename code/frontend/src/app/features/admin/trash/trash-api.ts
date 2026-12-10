@@ -41,12 +41,12 @@ export class TrashApi {
   selection(kind: TrashKind) {
     return this.http.get<TrashSelection[]>(`/${kind}/trash/selection`);
   }
-  change(kind: TrashKind, id: string, version: number, trashed: boolean) {
-    return this.http.mutate<void>('PATCH', `/${kind}/${encodeURIComponent(id)}/trash`, { version, trashed });
+  change(kind: TrashKind, id: string, version: number, trashed: boolean, ownerPin?: string) {
+    return this.http.mutate<void>('PATCH', `/${kind}/${encodeURIComponent(id)}/trash`, { version, trashed, ...(ownerPin && { ownerPin }) });
   }
-  purge(kind: TrashKind, items: readonly TrashSelection[]) {
+  purge(kind: TrashKind, items: readonly TrashSelection[], ownerPin: string) {
     return kind === 'books'
-      ? this.http.mutate<void>('POST', '/books/trash/bulk', { items, permanent: true })
-      : this.http.mutate<void>('POST', `/${kind}/trash/purge`, { items });
+      ? this.http.mutate<void>('POST', '/books/trash/bulk', { items, permanent: true, ownerPin })
+      : this.http.mutate<void>('POST', `/${kind}/trash/purge`, { items, ownerPin });
   }
 }

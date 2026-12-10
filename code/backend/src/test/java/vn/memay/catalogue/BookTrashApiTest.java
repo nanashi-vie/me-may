@@ -24,17 +24,17 @@ class BookTrashApiTest extends CatalogueTestSupport {
         String root="/api/v1/admin/books/trash";
         var selected=java.util.List.of(Map.of("id",first.id(),"version",first.version()),
                 Map.of("id",second.id(),"version",second.version()));
-        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",selected,"permanent",true)),true).statusCode()).isEqualTo(409);
-        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",selected,"permanent",false)),true).statusCode()).isEqualTo(204);
+        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",selected,"permanent",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(409);
+        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",selected,"permanent",false, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(204);
         var snapshot=tree(api.send("GET",root+"/selection",null,false));
         assertThat(snapshot.size()).isEqualTo(2);
-        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",selected,"permanent",true)),true).statusCode()).isEqualTo(409);
+        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",selected,"permanent",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(409);
         assertThat(api.send("PATCH","/api/v1/admin/books/"+later.id()+"/trash",
-                json(Map.of("version",later.version(),"trashed",true)),true).statusCode()).isEqualTo(204);
+                json(Map.of("version",later.version(),"trashed",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(204);
         api.login("staff@catalogue.test");
-        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",snapshot,"permanent",true)),true).statusCode()).isEqualTo(403);
+        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",snapshot,"permanent",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(403);
         api.login("owner@catalogue.test");
-        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",snapshot,"permanent",true)),true).statusCode()).isEqualTo(204);
+        assertThat(api.send("POST",root+"/bulk",json(Map.of("items",snapshot,"permanent",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(204);
         assertThat(jdbc.queryForList("select id::text from book_copy",String.class)).containsExactly(later.id());
         assertThat(jdbc.queryForObject("select count(*) from book_media where book_copy_id is null and state='DELETE_PENDING'",Long.class)).isEqualTo(6);
     }
@@ -50,9 +50,9 @@ class BookTrashApiTest extends CatalogueTestSupport {
         assertThat(published.statusCode()).isEqualTo(200);
         var version=tree(published).path("version").asLong();
         api.login("staff@catalogue.test");
-        assertThat(api.send("PATCH",path+"/trash",json(Map.of("version",version,"trashed",true)),true).statusCode()).isEqualTo(403);
+        assertThat(api.send("PATCH",path+"/trash",json(Map.of("version",version,"trashed",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(403);
         api.login("owner@catalogue.test");
-        assertThat(api.send("PATCH",path+"/trash",json(Map.of("version",version,"trashed",true)),true).statusCode()).isEqualTo(204);
+        assertThat(api.send("PATCH",path+"/trash",json(Map.of("version",version,"trashed",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(204);
         assertThat(api.send("GET",path,null,false).statusCode()).isEqualTo(404);
         assertThat(api.send("GET","/api/v1/books/"+book.slug(),null,false).statusCode()).isEqualTo(404);
         assertThat(api.send("GET","/api/v1/books/"+book.slug()+"/media/FRONT",null,false).statusCode()).isEqualTo(404);
@@ -63,7 +63,7 @@ class BookTrashApiTest extends CatalogueTestSupport {
         var restored=tree(api.send("GET",path,null,false));
         assertThat(restored.path("publishedAt")).isEqualTo(tree(published).path("publishedAt"));
         assertThat(restored.path("publication").asString()).isEqualTo("ARCHIVED");
-        assertThat(api.send("PATCH",path+"/trash",json(Map.of("version",version+2,"trashed",true)),true).statusCode()).isEqualTo(204);
+        assertThat(api.send("PATCH",path+"/trash",json(Map.of("version",version+2,"trashed",true, "ownerPin", OWNER_PIN)),true).statusCode()).isEqualTo(204);
         var deleted=Instant.parse("2020-01-01T00:00:00Z");
         jdbc.update("update book_copy set deleted_at=? where id=?",Timestamp.from(deleted),id);
         var batch=java.util.UUID.randomUUID();

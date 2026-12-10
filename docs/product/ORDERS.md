@@ -1,7 +1,6 @@
 # Quản lý đơn hàng nội bộ — contract hiện hành
 
-Chuẩn hóa16/11, cập nhật17/11/2026 từ Order Management v1.0 do owner cung cấp.
-**Trạng thái:** duyệt và triển khai local17/11/2026, gồm các quyết định mục15.
+Chuẩn hóa16/11 từ Order Management v1.0 do owner cung cấp; duyệt17/11/2026, gồm các quyết định mục15.
 Bằng chứng và giới hạn: [ORDER_VERIFICATION](../verification/ORDER_VERIFICATION.md); gate ở PROGRESS.
 Đây là mở rộng riêng sau catalogue MVP, không đổi wishlist thành giỏ hàng.
 Spec này thay giới hạn không có đơn/giữ tồn/thanh toán trong MASTER_PLAN cho
@@ -9,12 +8,11 @@ khu admin; public và các gate release hiện hành giữ nguyên.
 
 ## 1. Mục tiêu, phạm vi và hướng triển khai
 
-Thay dần Excel theo dõi đơn nội bộ: chọn/tạo khách, đơn giao ngay hoặc keep,
+Thay dần Excel theo dõi đơn nội bộ: chọn/tạo khách, đơn keep,
 CATALOG/MANUAL, giữ tồn, cọc/thanh toán/hoàn tiền, cân kiện và ghi vận đơn J&T.
 Mỗi lần giao một kiện; đơn bị hoàn về đóng một bước bằng Hoàn đơn và nhập lại
 tồn bằng tay (owner chốt 26/11, bỏ ghi không thành công/gửi lại).
-Không public checkout, payment gateway,
-thông báo tự động, đồng bộ kho livestream, tự đối soát COD/ngân hàng,
+Không public checkout, payment gateway, thông báo tự động, đồng bộ kho livestream, tự đối soát COD/ngân hàng,
 chia kiện đồng thời hoặc xuất Excel/API J&T trong bản đầu.
 
 Hướng phù hợp code hiện có: Angular standalone, Spring Boot modular monolith,
@@ -44,24 +42,24 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 |---|---|
 | DRAFT — Nháp | Chọn khách, thêm/sửa/xóa item, chưa giữ tồn |
 | KEEPING — Đang keep | Giữ tồn, thêm/sửa/xóa item và ghi nhận tiền |
-| READY_TO_SHIP — Đang đóng gói | Đã chốt item, người nhận, kiện/COD/khai giá; còn giữ tồn |
+| READY_TO_SHIP — Đang đóng gói | Đã chốt item, người nhận, kiện/COD/khai giá; còn giữ tồn; đối chiếu đủ sách mới bàn giao |
 | COMPLETED — Hoàn tất | Admin xác nhận đã bàn giao vận chuyển; khóa item, không trừ tồn nữa |
 | CANCELLED — Đã hủy hoặc Đã hoàn đơn | Nhãn Đã hoàn đơn khi có `order_returns`, còn lại Đã hủy; lọc riêng (RETURNED); xóa theo [TRASH](TRASH.md) |
 
-- Giao ngay: DRAFT → READY_TO_SHIP → COMPLETED; keep thêm KEEPING sau DRAFT.
+- Một loại đơn duy nhất (owner 10/12, bỏ Giao ngay): DRAFT → KEEPING → READY_TO_SHIP → COMPLETED; từ DRAFT
+  được vào thẳng READY_TO_SHIP, trừ tồn ngay, không kiểm cọc. API từ chối `IMMEDIATE`.
+- **Đối chiếu sách** (10/12): theo [ORDER_BILL](ORDER_BILL.md#tab-xuất-bill); chặn COMPLETED bằng `409 books_unchecked`, không có ngoại lệ.
 - COMPLETED → CANCELLED bằng **Hoàn đơn** (26/11): lý do, nhập lại tồn thực nhận,
   lần giao cuối thành FAILED; không tự hoàn tiền. V39 chuyển đơn UNSUCCESSFUL thử về COMPLETED.
 - Hủy thường từ DRAFT/KEEPING/READY_TO_SHIP trước lần gửi đầu; sau bàn giao
   dùng Hoàn đơn. Không giữ SHIPPED làm trạng thái riêng.
 - Không EXPIRED; quá hạn là thuộc tính tính từ thời gian, không tự hủy/nhả tồn.
-- READY trước lần gửi đầu được reopen có lý do: KEEP về KEEPING giữ hạn cũ;
-  IMMEDIATE về DRAFT và hoàn tồn; KEEP chưa từng bắt đầu giữ cũng về DRAFT/nhả tồn.
-  Chỉ keep đã có start/until mới về KEEPING; lần keep đầu vẫn kiểm cọc/khởi tạo hạn.
+- READY trước lần gửi đầu được reopen có lý do: luôn về KEEPING, giữ tồn và dấu đối chiếu; đã keep
+  thì giữ hạn cũ, chưa từng keep thì hạn 14 ngày từ ngày mở lại.
 - **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối là lần
   HANDED_OVER duy nhất còn hiệu lực (đơn gửi lại cũ không mở), không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
   Hoàn tất lại bắt mã mới. Lần giao ABORTED không tính là "đã gửi": đơn hủy thường/chốt lại được.
-- COMPLETED khóa item/giá.
-  Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
+- COMPLETED khóa item/giá. Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
 
 ## 4. Danh sách, tạo đơn và khách hàng
 
@@ -77,7 +75,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
 | Tất cả (trống, `ALL`) | Mọi đơn chưa vào Thùng rác | Không | `created_at` giảm (hoặc `completed_at` giảm khi lọc ngày bàn giao) |
 | Chờ xử lý (`cho-xu-ly`, `ACTION`) | DRAFT | Không | `created_at` tăng |
 | Đang keep (`dang-keep`, `KEEPING`) | KEEPING | Quá hạn, Đến hạn hôm nay, Sắp hết hạn | `created_at` giảm (mới nhất trước) |
-| Đang đóng gói (`dang-dong-goi`, `PACKING`) | READY_TO_SHIP | Không | `created_at` tăng |
+| Đang đóng gói (`dang-dong-goi`, `PACKING`) | READY_TO_SHIP | Chưa đối chiếu, Đã đối chiếu (`packing`) | Chưa đối chiếu đủ trước, rồi chờ lâu nhất từ lúc vào đóng gói |
 | Hoàn tất (`hoan-tat`, `COMPLETED`) | COMPLETED | Không | `completed_at` giảm |
 | Hủy/Hoàn (`huy-hoan`, `CLOSED`) | CANCELLED gồm RETURNED | Đã hủy, Đã hoàn đơn | `cancelled_at` giảm |
 
@@ -102,6 +100,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   snapshot, không có SĐT thì "Chưa có SĐT". Mã đơn là chữ, không phải link.
 - Badge: Nháp xám, Đang keep xanh dương, Đang đóng gói cam, Hoàn tất xanh lá, Đã hủy/Đã hoàn
   đơn đỏ. Hạn keep ngoài KEEPING là "—"; cảnh báo hạn nằm dưới badge.
+  Đơn Đang đóng gói (tab đó và Tất cả): đủ sách thì cả dòng xanh lá nhạt + `Đã đối chiếu`, chưa đủ thì nền trắng + `Đối chiếu 3/5 · Chờ N ngày`.
 - Bấm dòng mở đơn, Ctrl/Cmd+click mở tab mới, bôi chọn chữ không mở; dòng Tab tới được,
   Enter mở ("Mở đơn DH-…"). Menu ⋮ chỉ có Xóa theo [TRASH](TRASH.md): đơn hủy còn giữ tiền
   vẫn có ⋮ để xem giải thích; đơn không thuộc diện xóa hiện "—". Menu mở cạnh nút, Esc/bấm
@@ -154,8 +153,8 @@ Backend dùng checked arithmetic, UI không mất chính xác; giá0 được b�
 
 ## 8. Keep và gia hạn
 
-fulfillmentType IMMEDIATE/KEEP. KEEP cần cọc thực nhận ≥ min(100.000đ, tiền sách) (02/12);
-không yêu cầu thanh toán dự kiến, không bắt đủ tiền hàng để giữ/giao ngay.
+Bắt đầu keep cần cọc thực nhận ≥ min(100.000đ, tiền sách) (02/12);
+không yêu cầu thanh toán dự kiến, không bắt đủ tiền hàng để giữ.
 OWNER có thể xác nhận thiếu cọc kèm lý do và số thiếu; audit cùng giữ tồn.
 keepStartedAt do server ghi ở lần xác nhận KEEPING đầu tiên, không reset do thêm sách.
 Múi giờ Asia/Ho_Chi_Minh; chuẩn hóa hạn thành mốc kết thúc **không bao gồm**:
@@ -188,8 +187,8 @@ DRAFT chỉ kiểm/thông báo tồn hiện tại, không đảm bảo giữ; ph
 | KEEPING giảm/xóa item | Cộng S phần bỏ, giảm/đóng reservation đúng một lần |
 | KEEPING → READY | Giữ reservation hiện có, không giữ lần hai |
 | Cancel trước ship | Reservation RELEASED, cộng S phần đã trừ chưa hoàn đúng một lần |
-| READY → COMPLETED | Reservation CONSUMED; S không đổi vì đã trừ lúc keep/chốt giao ngay |
-| Mở lại từ Hoàn tất | CONSUMED → ACTIVE; về KEEPING giữ nguyên S, về DRAFT thì RELEASED và cộng S đúng một lần |
+| READY → COMPLETED | Reservation CONSUMED; S không đổi vì đã trừ lúc keep/chốt đơn |
+| Mở lại từ Hoàn tất | CONSUMED → ACTIVE; về KEEPING, giữ nguyên S |
 | Hoàn đơn từ Hoàn tất | Chủ xác nhận hàng thực nhập và cộng tồn CATALOG đúng một lần; không tự hoàn tiền |
 | Retry ship/cancel/return | Không trừ/nhả tồn thêm |
 
@@ -284,7 +283,7 @@ Chưa có template gốc để kiểm mapping/mã dịch vụ/kích thước tr�
 | orders | BIGINT id; order_code UNIQUE DH-000001 theo identity/sequence, không MAX+1; customer_id FK; customer_code/name/phone_snapshot; status/fulfillment_type CHECK; version≥0; actor/time |
 | orders — keep | keep_started_at/keep_until TIMESTAMPTZ; keep_extension_count; required_deposit_vnd; deposit_override_reason/actor/time; không unique keep/customer |
 | orders — giao | recipient_name/phone/shipping_address; shipping_provider/service/payment_type; shipping_fee nullable trước chốt; parcel_weight_grams/overridden/needs_review; parcel_count=1; cod_amount/cod_needs_review; declared_value; tracking_code hiện tại; completed/failed/cancelled actor/time/reason |
-| order_items | id/order_id; source_type; book_copy_id/listing_id nullable theo source; book_code/title_snapshot; unit_price_vnd NOT NULL≥0; quantity>0; unit_weight_grams nullable khi draft; manual_match_override_reason/evidence; created_by/added_at; không unique(order,book) |
+| order_items | id/order_id; source_type; book_copy_id/listing_id nullable theo source; book_code/title_snapshot; unit_price_vnd NOT NULL≥0; quantity>0; unit_weight_grams nullable khi draft; manual_match_override_reason/evidence; created_by/added_at; checked_at/checked_by (V51); không unique(order,book) |
 | order_reservation | id/order_id/book_copy_id; quantity>0 khi ACTIVE, RELEASED cho0; state ACTIVE/RELEASED/CONSUMED; timestamps; returned_quantity/restocked_quantity; UNIQUE(order_id,book_copy_id), không nhập lại quá phần đã trừ |
 | order_shipments | id/order_id/attempt_no UNIQUE; state PLANNED/HANDED_OVER/FAILED/ABORTED; snapshot người nhận, fee/COD/weight/provider/service/payment_type/tracking; actor/time/reason; một lần giao hiện hành, một kiện/lần |
 | order_returns | order_id/item_id/quantity_received/quantity_restocked/reason/actor/time/request_id; giữ xác nhận thực nhập và chống nhập trùng, MANUAL không restock web |
@@ -308,10 +307,11 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 |---|---|
 | GET rỗng, /stats, /{id} | Danh sách/thống kê/detail; stats không bị giới hạn page |
 | GET /catalog, /catalog-match | Tìm chọn CATALOG/tương tự MANUAL, không dùng API public |
-| POST rỗng | customerId/fulfillmentType/requestId →201 DRAFT, mã server |
+| POST rỗng | customerId/requestId →201 DRAFT, mã server |
 | PUT /{id} | Field whitelist của trạng thái chỉnh được + version/requestId |
 | POST /{id}/items | CATALOG refs hoặc MANUAL fields, giá cụ thể + version/requestId |
 | PATCH /{id}/items/{itemId} | quantity/giá/weight + version/requestId; giảm quantity khi KEEPING phải có reason |
+| PUT /{id}/items/{itemId}/check | `{version, checked}` → 204; lưu người/giờ, không tăng version; 409 khi version cũ hoặc đơn đã bàn giao/hủy |
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
 | GET /sales-export?from&to | OWNER; .xlsx sách đã bán theo ngày bán, tối đa 366 ngày, 400 field `range`, no-store; xem [ORDER_ITEMS §6](ORDER_ITEMS.md) |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
@@ -371,7 +371,7 @@ AC gốc01–20 được giữ qua nhóm kiểm tra sau và bổ sung các case 
 - 20: race edit stock↔reserve/ship, metadata editor cũ, trash/purge có FK,
   giữ legacy variant UUID/tên/thứ tự; public/Home/sale/wishlist/SEO/cache nhất quán.
 - Bổ sung16/11, sửa 26/11: bàn giao→COMPLETED dù tiền chưa đủ; Hoàn đơn nhập thực tế, retry
-  không nhập trùng, không tự hoàn tiền; reopen trước gửi theo đúng loại đơn.
+  không nhập trùng, không tự hoàn tiền; reopen trước gửi về KEEPING giữ tồn.
 
 DoD: PostgreSQL integration thật cho transaction/concurrency/migration/RBAC,
 frontend test tính tiền/weight/review/errors/permissions; build SSR/Workers;

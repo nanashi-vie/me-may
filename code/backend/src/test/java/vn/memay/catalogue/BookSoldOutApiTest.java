@@ -103,7 +103,7 @@ class BookSoldOutApiTest extends CatalogueTestSupport {
         assertThat(detail(book).totalStock()).isEqualTo(1);
 
         assertThat(api.send("PATCH", "/api/v1/admin/books/" + book.id() + "/trash",
-                json(Map.of("version", book.version(), "trashed", true)), true).statusCode()).isEqualTo(204);
+                json(Map.of("version", book.version(), "trashed", true, "ownerPin", OWNER_PIN)), true).statusCode()).isEqualTo(204);
         var trashed = api.send("POST", PATH,
                 json(Map.of("items", List.of(Map.of("id", book.id(), "version", book.version() + 1)))), true);
         assertThat(trashed.statusCode()).isEqualTo(409);

@@ -17,7 +17,7 @@ import { DatePipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Subject, catchError, combineLatest, of, switchMap, timer } from 'rxjs';
+import { Subject, catchError, combineLatest, concatMap, map, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CustomerApi } from '../../customers/customer-api';
 import { CustomerForm } from '../../customers/customer-form/customer-form';
@@ -61,14 +61,6 @@ import {
 import { OrderTimeline } from './order-timeline';
 import { OrderActionsMenu } from './order-actions-menu';
 import { FileUpload } from '../../../../shared/file-upload/file-upload';
-import {
-  OrderItemChecks,
-  clearOrderChecks,
-  readOrderChecks,
-  reconcileOrderChecks,
-  toggleOrderItemCheck,
-  writeOrderChecks,
-} from './order-item-checks';
 import { Toast } from '../../../../shared/toast/toast';
 type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
@@ -155,23 +147,22 @@ export class OrderDetailPage {
   readonly proofError = signal('');
   readonly viewing = signal<OrderPayment | null>(null);
   readonly checkingBooks = signal(false);
-  readonly itemChecks = signal<OrderItemChecks>({});
+  /** Ticks clicked since this order was loaded; they win over what it says. */
+  private readonly ticks = signal<Record<string, boolean>>({});
+  /** One request at a time, so quick clicks on a row reach the server in order. */
+  private readonly tickQueue = new Subject<{ orderId: string; itemId: string; version: number; checked: boolean }>();
   private checkedOrderId: string | null = null;
-  readonly checkedItemCount = computed(() => {
+  readonly checkable = computed(() => {
     const d = this.order();
-    if (!d || !this.editable()) return 0;
-    const checks = this.itemChecks();
-    return d.items.filter((i) => !!checks[i.id]).length;
+    return !!d && d.items.length > 0 && ['DRAFT', 'KEEPING', 'READY_TO_SHIP'].includes(d.status);
   });
-  readonly uncheckedItemCount = computed(() => {
-    const d = this.order();
-    if (!d || !this.editable()) return 0;
-    return Math.max(0, d.items.length - this.checkedItemCount());
-  });
-  readonly allItemsChecked = computed(() => {
-    const d = this.order();
-    return !!d && d.items.length > 0 && this.checkedItemCount() === d.items.length;
-  });
+  readonly checkedItemCount = computed(
+    () => this.order()?.items.filter((i) => this.isItemChecked(i)).length ?? 0,
+  );
+  readonly uncheckedItemCount = computed(() =>
+    this.checkable() ? this.order()!.items.length - this.checkedItemCount() : 0,
+  );
+  readonly allItemsChecked = computed(() => this.checkable() && this.uncheckedItemCount() === 0);
   readonly panel = signal<Panel>('');
   readonly money = vnd;
   readonly keepDeposit = keepDeposit;
@@ -332,7 +323,6 @@ export class OrderDetailPage {
   private pageGeneration = 0;
   customerQ = '';
   customerPageNumber = 0;
-  fulfillmentType: 'KEEP' | 'IMMEDIATE' = 'KEEP';
   newId = true;
   actionReason = '';
   actionTarget: OrderItem | OrderPayment | null = null;
@@ -394,38 +384,36 @@ export class OrderDetailPage {
     this.route.queryParamMap
       ?.pipe(takeUntilDestroyed(this.destroy))
       .subscribe((q) => this.tab.set(tabOf(q.get('tab'))));
+    this.tickQueue
+      .pipe(
+        concatMap((t) =>
+          this.api.checkItem(t.orderId, t.itemId, t.version, t.checked).pipe(
+            map(() => true),
+            catchError(() => of(false)),
+            map((saved) => ({ ...t, saved })),
+          ),
+        ),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe(({ orderId, itemId, checked, saved }) => {
+        if (this.order()?.id !== orderId) return;
+        if (saved) {
+          // The order may have been reloaded from before this tick was saved.
+          this.ticks.update((all) => (itemId in all ? all : { ...all, [itemId]: checked }));
+          return;
+        }
+        this.ticks.update(({ [itemId]: _, ...rest }) => rest);
+        this.toast.show('Chưa lưu được đối chiếu. Đơn đã được tải lại, kiểm tra rồi dò lại dòng đó.');
+        this.refresh();
+      });
     // Each new order reaches the bill form: saved values when nothing is typed or after a
     // save, otherwise a rebase that keeps the typing and asks to recheck COD and weight.
     effect(() => {
       const d = this.order();
       untracked(() => {
-        if (!d) {
-          this.checkedOrderId = null;
-          this.itemChecks.set({});
-          this.checkingBooks.set(false);
-          return;
-        }
-        if (!['DRAFT', 'KEEPING'].includes(d.status)) {
-          clearOrderChecks(d.id);
-          this.checkedOrderId = d.id;
-          this.itemChecks.set({});
-          this.checkingBooks.set(false);
-          return;
-        }
-        if (this.checkedOrderId !== d.id) {
-          this.checkedOrderId = d.id;
-          this.checkingBooks.set(false);
-          const { next, changed } = reconcileOrderChecks(d.items, readOrderChecks(d.id));
-          this.itemChecks.set(next);
-          if (changed) writeOrderChecks(d.id, next);
-        } else {
-          const { next, changed } = reconcileOrderChecks(d.items, this.itemChecks());
-          if (changed) {
-            this.itemChecks.set(next);
-            writeOrderChecks(d.id, next);
-          }
-        }
-        if (!d.items.length) this.checkingBooks.set(false);
+        this.ticks.set({});
+        if (this.checkedOrderId !== (d?.id ?? null) || !this.checkable()) this.checkingBooks.set(false);
+        this.checkedOrderId = d?.id ?? null;
       });
     });
     effect(() => {
@@ -645,7 +633,6 @@ export class OrderDetailPage {
       kind: 'create',
       body: {
         customerId: c.id,
-        fulfillmentType: this.fulfillmentType,
         requestId: crypto.randomUUID(),
       },
     });
@@ -747,11 +734,6 @@ export class OrderDetailPage {
         this.selectedCustomer.set(null);
         this.itemForm()?.close();
         if (p.kind === 'payment') this.chooseProof(null);
-        if (p.kind === 'command' && (p.action === 'finalize' || p.action === 'reopen')) {
-          clearOrderChecks(id);
-          this.itemChecks.set({});
-          this.checkingBooks.set(false);
-        }
         if (p.kind === 'command' || p.kind === 'update') this.reloadBill = true;
         this.duplicatePhoneWarning.set(r.duplicatePhoneMatches ?? []);
         this.toast.show('Đã lưu thao tác.');
@@ -841,7 +823,6 @@ export class OrderDetailPage {
     this.panel.set(panel);
     const d = this.order();
     if (d) {
-      this.fulfillmentType = d.fulfillmentType;
       this.edit = {
         requiredDepositVnd: d.requiredDepositVnd,
         recipientName: d.recipientName ?? '',
@@ -1013,7 +994,6 @@ export class OrderDetailPage {
         body: {
           ...meta,
           customerId: this.selectedCustomer()?.id ?? d.customerId,
-          fulfillmentType: this.fulfillmentType,
           recipientName: this.edit.recipientName,
           recipientPhone: this.edit.recipientPhone,
           shippingAddress: this.edit.shippingAddress,
@@ -1102,33 +1082,32 @@ export class OrderDetailPage {
   }
   readonly editable = computed(() => ['DRAFT', 'KEEPING'].includes(this.order()?.status ?? ''));
   toggleCheckMode() {
-    const d = this.order();
-    if (!d || !this.editable() || !d.items.length) return;
+    if (!this.checkable()) return;
     this.checkingBooks.update((v) => !v);
   }
-  isItemChecked(itemId: string): boolean {
-    return this.editable() && !!this.itemChecks()[itemId];
+  isItemChecked(item: OrderItem): boolean {
+    return this.checkable() && (this.ticks()[item.id] ?? !!item.checkedAt);
   }
   toggleItemCheck(item: OrderItem) {
     const d = this.order();
-    if (!d || !this.editable()) return;
-    const next = toggleOrderItemCheck(this.itemChecks(), item);
-    this.itemChecks.set(next);
-    writeOrderChecks(d.id, next);
+    if (!d || !this.checkable() || this.busy() || this.pending()) return;
+    const checked = !this.isItemChecked(item);
+    this.ticks.update((all) => ({ ...all, [item.id]: checked }));
+    this.tickQueue.next({ orderId: d.id, itemId: item.id, version: d.version, checked });
   }
   onItemRowClick(event: MouseEvent, item: OrderItem) {
-    if (!this.checkingBooks() || !this.editable()) return;
+    if (!this.checkingBooks()) return;
     if ((event.target as Element).closest('a, button')) return;
     this.toggleItemCheck(item);
   }
   onItemRowKey(event: Event, item: OrderItem) {
-    if (!this.checkingBooks() || !this.editable() || event.target !== event.currentTarget) return;
+    if (!this.checkingBooks() || event.target !== event.currentTarget) return;
     event.preventDefault();
     this.toggleItemCheck(item);
   }
   openBookCheck() {
     this.selectTab('detail');
-    if (this.editable() && (this.order()?.items.length ?? 0) > 0) this.checkingBooks.set(true);
+    if (this.checkable()) this.checkingBooks.set(true);
     setTimeout(() => {
       document.getElementById('items-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }, 0);

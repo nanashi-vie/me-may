@@ -16,9 +16,9 @@ import vn.memay.audit.AuditService;
 import vn.memay.auth.AdminUser;
 import vn.memay.common.AdminApiException;
 
-/** Owner PIN guarding owner-only attendance pages; the unlock lives in the HttpSession and slides 5 minutes. */
+/** Owner PIN guarding owner-only attendance pages and every delete; the unlock lives in the HttpSession and slides 5 minutes. */
 @Service
-class OwnerPinService {
+public class OwnerPinService {
     static final String UNLOCK = OwnerPinService.class.getName() + ".unlock";
     private static final int LIMIT = 5;
     private static final long IDLE_MINUTES = 5;
@@ -118,6 +118,17 @@ class OwnerPinService {
     @Transactional(noRollbackFor = AdminApiException.class)
     public void checkPin(AdminUser owner, String pin) {
         verify(owner, pin);
+    }
+
+    /**
+     * Guard for moving a book, customer or order to the trash and for purging it. Call it before the delete's own
+     * transaction so a wrong PIN is still counted. A malformed PIN is refused without counting as a guess.
+     */
+    @Transactional(noRollbackFor = AdminApiException.class)
+    public void checkDelete(AdminUser actor, String pin) {
+        if (actor.getRole() != AdminUser.Role.OWNER) throw new AdminApiException(403, "forbidden");
+        if (pin == null || !pin.matches("[0-9]{6}")) throw AdminApiException.field("ownerPin", "Nhập PIN chủ gồm 6 chữ số");
+        verify(actor, pin);
     }
 
     private long verify(AdminUser owner, String pin) {

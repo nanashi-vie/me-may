@@ -11,7 +11,7 @@ public class OrderKeepService {
  private final OrderRepository db;private final OrderMutations mutations;private final OrderInventory inventory;
  public OrderKeepService(OrderRepository db,OrderMutations mutations,OrderInventory inventory){this.db=db;this.mutations=mutations;this.inventory=inventory;}
  public MutationResult keep(long id,KeepRequest r,AdminUser actor){return mutations.run(actor,"KEEP",id,r.meta(),r,()->{
-  var d=db.require(id,false);transition(d.status()==Status.DRAFT&&d.fulfillmentType().equals("KEEP"));requireItems(d);
+  var d=db.require(id,false);transition(d.status()==Status.DRAFT);requireItems(d);
   // A keep needs the standard deposit, or the whole book total when the books cost less (02/12/2026).
   if(d.totals().paidAmount()<Math.min(d.requiredDepositVnd(),d.totals().goodsTotal())){
    if(!Boolean.TRUE.equals(r.allowInsufficientDeposit()))throw new AdminApiException(409,"deposit_required");
@@ -32,8 +32,9 @@ public class OrderKeepService {
    db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='HANDED_OVER'",id);
    db.jdbc.update("update orders set tracking_code=null,completed_at=null,completed_by=null where id=?",id);
   }
-  if(d.fulfillmentType().equals("KEEP")&&d.keepStartedAt()!=null&&d.keepUntil()!=null){inventory.verify(id,"ACTIVE");db.jdbc.update("update orders set status='KEEPING',declared_value=null,cod_needs_review=true where id=?",id);}
-  else{inventory.release(id,actor);db.jdbc.update("update orders set status='DRAFT',declared_value=null,cod_needs_review=true where id=?",id);}
+  // Always back to keeping with the stock still held; an order packed straight from a draft starts its 14 days now.
+  inventory.verify(id,"ACTIVE");var started=db.clock.instant();boolean kept=d.keepStartedAt()!=null&&d.keepUntil()!=null;
+  db.jdbc.update("update orders set status='KEEPING',keep_started_at=?,keep_until=?,declared_value=null,cod_needs_review=true where id=?",Timestamp.from(kept?d.keepStartedAt():started),Timestamp.from(kept?d.keepUntil():keepUntil(started,14)),id);
   db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='PLANNED'",id);db.note(id,"REOPEN",reason,r.meta(),actor);return id;
  });}
  public MutationResult cancel(long id,ReasonRequest r,AdminUser actor){return mutations.run(actor,"CANCEL",id,r.meta(),r,()->{

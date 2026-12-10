@@ -302,6 +302,8 @@ V43 thêm `order_items.category_id` (FK `category`, nullable, CHECK chỉ MANUAL
 CATALOG luôn NULL, dòng MANUAL cũ giữ NULL. Contract: [ORDER_ITEMS §5](../product/ORDER_ITEMS.md#5-thể-loại-sách-ngoài-owner-duyệt-01122026).
 V50 (09/12/2026) xóa `orders.discount_amount` (giảm giá đơn chưa từng dùng); migration dừng nếu còn đơn
 `discount_amount<>0`. Tổng đơn = tiền sách + phí ship. Không migration cho ngày bán: `order_items_sold_on_idx` (V41).
+V51 (10/12/2026) thêm `order_items.checked_at/checked_by` (dấu đối chiếu, nullable), đánh dấu sẵn mọi dòng của đơn
+Đang đóng gói/Hoàn tất, và đổi mọi `orders.fulfillment_type` thành KEEP (mặc định KEEP; CHECK cũ giữ nguyên).
 Customer.orderCount là read aggregate OWNER, không lưu cột counter; STAFF null.
 Bằng chứng transaction/concurrency/privacy: [ORDER_VERIFICATION](../verification/ORDER_VERIFICATION.md).
 

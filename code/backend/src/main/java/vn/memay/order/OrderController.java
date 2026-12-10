@@ -2,6 +2,7 @@ package vn.memay.order;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import vn.memay.attendance.OwnerPinService;
 import vn.memay.common.AdminActorResolver;
 import vn.memay.common.AdminApiException;
 import vn.memay.common.RecordTrash;
@@ -15,8 +16,8 @@ import static vn.memay.order.OrderDtos.*;
 @RestController
 @RequestMapping("/api/v1/admin/orders")
 public class OrderController {
- private final OrderQueryService queries;private final OrderDraftService drafts;private final OrderKeepService keep;private final OrderPaymentService payments;private final OrderShippingService shipping;private final AdminActorResolver actors;private final OrderRepository db;private final OrderTrashService trash;private final OrderExcelExport sales;
- public OrderController(OrderQueryService queries,OrderDraftService drafts,OrderKeepService keep,OrderPaymentService payments,OrderShippingService shipping,AdminActorResolver actors,OrderRepository db,OrderTrashService trash,OrderExcelExport sales){this.sales=sales;this.trash=trash;this.queries=queries;this.drafts=drafts;this.keep=keep;this.payments=payments;this.shipping=shipping;this.actors=actors;this.db=db;}
+ private final OrderQueryService queries;private final OrderDraftService drafts;private final OrderKeepService keep;private final OrderPaymentService payments;private final OrderShippingService shipping;private final AdminActorResolver actors;private final OrderRepository db;private final OrderTrashService trash;private final OrderExcelExport sales;private final OwnerPinService pins;
+ public OrderController(OrderQueryService queries,OrderDraftService drafts,OrderKeepService keep,OrderPaymentService payments,OrderShippingService shipping,AdminActorResolver actors,OrderRepository db,OrderTrashService trash,OrderExcelExport sales,OwnerPinService pins){this.pins=pins;this.sales=sales;this.trash=trash;this.queries=queries;this.drafts=drafts;this.keep=keep;this.payments=payments;this.shipping=shipping;this.actors=actors;this.db=db;}
  @GetMapping public Page<OrderSummary> list(Authentication a,@RequestParam Map<String,String> params){return queries.list(filter(params),actors.current(a));}
  @GetMapping("/sales-summary") public SalesSummary salesSummary(Authentication a,@RequestParam(required=false) String soldFrom,@RequestParam(required=false) String soldTo){return queries.salesSummary(soldFrom,soldTo,actors.current(a));}
  @GetMapping("/stats") public OrderStats stats(Authentication a,@RequestParam Map<String,String> params){return queries.stats(filter(params),actors.current(a));}
@@ -36,18 +37,19 @@ public class OrderController {
  private static java.time.LocalDate day(String v){try{return java.time.LocalDate.parse(v);}catch(RuntimeException e){throw AdminApiException.field("range","Chọn đủ ngày bắt đầu và ngày kết thúc hợp lệ");}}
  @GetMapping("/lots") public List<String> lots(Authentication a){return queries.recentLots(actors.current(a));}
  @GetMapping("/catalog-match") public MatchResult match(Authentication a,@RequestParam String title){return queries.matches(title,actors.current(a));}
- public record TrashChange(@NotNull @PositiveOrZero Long version,@NotNull Boolean trashed){}
- public record TrashPurge(@NotEmpty List<VersionedItem> items){}
+ public record TrashChange(@NotNull @PositiveOrZero Long version,@NotNull Boolean trashed,String ownerPin){}
+ public record TrashPurge(@NotEmpty List<VersionedItem> items,String ownerPin){}
  @GetMapping("/trash") public RecordTrash.Listing trash(Authentication a,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){return trash.list(actors.current(a),page,size);}
  @GetMapping("/trash/selection") public List<VersionedItem> trashSelection(Authentication a){return trash.selection(actors.current(a));}
- @PostMapping("/trash/purge") public ResponseEntity<Void> purge(Authentication a,@Valid @RequestBody TrashPurge r){trash.purge(actors.current(a),r.items());return ResponseEntity.noContent().build();}
- @PatchMapping("/{id}/trash") public ResponseEntity<Void> changeTrash(Authentication a,@PathVariable long id,@Valid @RequestBody TrashChange r){trash.change(actors.current(a),id,r.version(),r.trashed());return ResponseEntity.noContent().build();}
+ @PostMapping("/trash/purge") public ResponseEntity<Void> purge(Authentication a,@Valid @RequestBody TrashPurge r){var actor=actors.current(a);pins.checkDelete(actor,r.ownerPin());trash.purge(actor,r.items());return ResponseEntity.noContent().build();}
+ @PatchMapping("/{id}/trash") public ResponseEntity<Void> changeTrash(Authentication a,@PathVariable long id,@Valid @RequestBody TrashChange r){var actor=actors.current(a);if(r.trashed())pins.checkDelete(actor,r.ownerPin());trash.change(actor,id,r.version(),r.trashed());return ResponseEntity.noContent().build();}
  @GetMapping("/{id}/shipping-quote") public JntFees.Quote quote(Authentication a,@PathVariable long id,@RequestParam(required=false) Long weightGrams,@RequestParam(required=false) Long shippingFee,@RequestParam(required=false) String provider,@RequestParam(required=false) String mode){return queries.shippingQuote(id,weightGrams,shippingFee,provider,mode,actors.current(a));}
  @GetMapping("/{id}") public OrderDetail detail(Authentication a,@PathVariable long id){return queries.detail(id,actors.current(a));}
  @PostMapping public ResponseEntity<MutationResult> create(Authentication a,@RequestBody JsonNode body){var result=drafts.create(decode(body,CreateRequest.class),actors.current(a));return ResponseEntity.created(URI.create("/api/v1/admin/orders/"+result.id())).body(result);}
  @PutMapping("/{id}") public MutationResult update(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return drafts.update(id,decode(body,UpdateRequest.class),actors.current(a));}
  @PostMapping("/{id}/items") public MutationResult add(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return drafts.addItem(id,decode(body,ItemRequest.class),actors.current(a));}
  @PatchMapping("/{id}/items/{itemId}") public MutationResult item(Authentication a,@PathVariable long id,@PathVariable long itemId,@RequestBody JsonNode body){return drafts.updateItem(id,itemId,decode(body,ItemRequest.class),actors.current(a));}
+ @PutMapping("/{id}/items/{itemId}/check") public ResponseEntity<Void> check(Authentication a,@PathVariable long id,@PathVariable long itemId,@RequestBody JsonNode body){drafts.checkItem(id,itemId,decode(body,CheckRequest.class),actors.current(a));return ResponseEntity.noContent().build();}
  @DeleteMapping("/{id}/items/{itemId}") public MutationResult remove(Authentication a,@PathVariable long id,@PathVariable long itemId,@RequestBody JsonNode body){return drafts.removeItem(id,itemId,decode(body,ReasonRequest.class),actors.current(a));}
  @PostMapping("/{id}/keep") public MutationResult keep(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return keep.keep(id,decode(body,KeepRequest.class),actors.current(a));}
  @PostMapping("/{id}/extend-keep") public MutationResult extend(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return keep.extend(id,decode(body,ExtendRequest.class),actors.current(a));}
@@ -69,11 +71,11 @@ public class OrderController {
  @PostMapping("/{id}/ship") public MutationResult ship(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return shipping.ship(id,decode(body,ShipRequest.class),actors.current(a));}
  @PostMapping("/{id}/return") public MutationResult returnOrder(Authentication a,@PathVariable long id,@RequestBody JsonNode body){return shipping.returnOrder(id,decode(body,ReturnRequest.class),actors.current(a));}
  @ExceptionHandler(CatalogMatchService.ManualMatchException.class) public ResponseEntity<?> matches(CatalogMatchService.ManualMatchException e){return ResponseEntity.status(409).header("Cache-Control","no-store").body(Map.of("error",e.error,"message","Kiểm tra sách tương tự và xác nhận sách ngoài.","matches",e.matches));}
- private static OrderFilter filter(Map<String,String> p){try{return new OrderFilter(p.getOrDefault("q",""),p.getOrDefault("status","ALL"),p.get("customerId"),p.get("createdFrom"),p.get("createdTo"),p.get("completedFrom"),p.get("completedTo"),p.get("soldFrom"),p.get("soldTo"),p.getOrDefault("keepWarning","ALL"),Integer.parseInt(p.getOrDefault("page","0")),Integer.parseInt(p.getOrDefault("size","20")),p.getOrDefault("group","ALL"),p.get("sort"));}catch(NumberFormatException e){throw new AdminApiException(400,"invalid_request");}}
+ private static OrderFilter filter(Map<String,String> p){try{return new OrderFilter(p.getOrDefault("q",""),p.getOrDefault("status","ALL"),p.get("customerId"),p.get("createdFrom"),p.get("createdTo"),p.get("completedFrom"),p.get("completedTo"),p.get("soldFrom"),p.get("soldTo"),p.getOrDefault("keepWarning","ALL"),Integer.parseInt(p.getOrDefault("page","0")),Integer.parseInt(p.getOrDefault("size","20")),p.getOrDefault("group","ALL"),p.get("sort"),p.get("packing"));}catch(NumberFormatException e){throw new AdminApiException(400,"invalid_request");}}
  private JsonNode readTree(String body){try{return db.json.readTree(body);}catch(tools.jackson.core.JacksonException e){throw new AdminApiException(400,"invalid_request");}}
  private <T>T decode(JsonNode body,Class<T> type){strict(body);try{return db.json.readerFor(type).with(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(body.toString());}catch(tools.jackson.core.JacksonException e){throw new AdminApiException(400,"invalid_request");}}
  private static final Set<String> INTEGERS=Set.of("version","unitPriceVnd","quantity","unitWeightGrams","shippingFee","parcelWeightGrams","codAmount","amount","additionalShippingFee","quantityReceived","quantityRestocked");
- private static final Set<String> FLAGS=Set.of("actualConfirmed","codConfirmed","parcelWeightConfirmed","parcelWeightOverridden","allowInsufficientDeposit","syncCustomerProfile");
+ private static final Set<String> FLAGS=Set.of("actualConfirmed","codConfirmed","parcelWeightConfirmed","parcelWeightOverridden","allowInsufficientDeposit","syncCustomerProfile","checked");
  private static final Set<String> TEXTS=Set.of("customerId","bookCopyId","itemId","requestId","transactionType","fulfillmentType","sourceType","shippingProvider","shippingPaymentType","customerPaymentMode","trackingCode","reason","recipientName","recipientPhone","shippingAddress","title","note","occurredAt","keepUntilDate","normalizedTitle","fingerprint");
  private static void strict(JsonNode n){
   if(n==null||!n.isObject())throw AdminApiException.field("body","Nội dung phải là object");

@@ -34,7 +34,7 @@ export function rangeOf(f: OrderFilter, field: OrderDateField): { from: string; 
   return { from: f[a] as string, to: f[b] as string };
 }
 export interface OrderSub {
-  key: 'status' | 'keepWarning';
+  key: 'status' | 'keepWarning' | 'packing';
   value: string;
   label: string;
   count(s: OrderStats): number;
@@ -89,7 +89,10 @@ export const ORDER_TABS: readonly OrderTab[] = [
     group: 'PACKING',
     slug: 'dang-dong-goi',
     label: 'Đang đóng gói',
-    subs: [],
+    subs: [
+      { key: 'packing', value: 'UNCHECKED', label: 'Chưa đối chiếu', count: (s) => s.readyUnchecked },
+      { key: 'packing', value: 'CHECKED', label: 'Đã đối chiếu', count: (s) => s.readyToShip - s.readyUnchecked },
+    ],
     count: (s) => s.readyToShip,
   },
   {
@@ -152,6 +155,7 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     q: (p.get('q') || '').trim().replace(/\s+/g, ' '),
     status: sub('status') as OrderFilter['status'],
     keepWarning: sub('keepWarning') as OrderFilter['keepWarning'],
+    packing: sub('packing') as OrderFilter['packing'],
     createdFrom: byHandover || bySold ? '' : p.get('createdFrom') || '',
     createdTo: byHandover || bySold ? '' : p.get('createdTo') || '',
     completedFrom,
@@ -165,12 +169,13 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
   return f;
 }
 export function orderQuery(f: OrderFilter): Params {
-  const { group, page, size, status, keepWarning, ...rest } = f;
+  const { group, page, size, status, keepWarning, packing, ...rest } = f;
   const query: Params = {};
   const slug = tabOf(group).slug;
   if (slug) query['nhom'] = slug;
   if (status !== 'ALL') query['status'] = status;
   if (keepWarning !== 'ALL') query['keepWarning'] = keepWarning;
+  if (packing && packing !== 'ALL') query['packing'] = packing;
   for (const [key, value] of Object.entries(rest)) if (value) query[key] = value;
   if (page) query['page'] = page;
   if (size !== 20) query['size'] = size;

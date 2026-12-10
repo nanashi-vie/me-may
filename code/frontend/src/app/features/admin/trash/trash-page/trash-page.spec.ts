@@ -31,12 +31,17 @@ describe('TrashPage', () => {
     const root = f.nativeElement as HTMLElement;
     const dialog = root.querySelector('dialog') as HTMLDialogElement;
     let focused: string | undefined;
-    dialog.showModal = vi.fn(() => { focused = dialog.querySelector('[autofocus]')?.textContent?.trim(); });
+    dialog.showModal = vi.fn(() => { const el = dialog.querySelector('[autofocus]'); focused = el?.getAttribute('name') ?? el?.textContent?.trim(); });
     dialog.close = vi.fn();
     const button = (text: string, scope: Element = root) =>
       Array.from(scope.querySelectorAll('button')).find((b) => b.textContent!.trim() === text);
     const click = (b?: HTMLElement | null) => { b!.click(); f.detectChanges(); };
-    return { f, root, dialog, api, query, button, click, focused: () => focused };
+    const pin = (value = '246810') => {
+      const input = dialog.querySelector<HTMLInputElement>('input[name="ownerPin"]')!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    return { f, pin, root, dialog, api, query, button, click, focused: () => focused };
   }
   it('opens the book tab by default and switches kind from the URL', () => {
     const t = setup();
@@ -73,11 +78,12 @@ describe('TrashPage', () => {
     expect(t.button('Dọn (0)')!.disabled).toBe(true);
     t.click(t.root.querySelector<HTMLInputElement>('[aria-label="Chọn KH-000003"]'));
     t.click(t.button('Dọn (1)'));
-    expect(t.focused()).toBe('Hủy');
+    expect(t.focused()).toBe('ownerPin');
     expect(t.dialog.textContent).toContain('1 khách hàng');
     expect(t.api.purge).not.toHaveBeenCalled();
+    t.pin();
     t.click(t.button('Dọn vĩnh viễn', t.dialog));
-    expect(t.api.purge).toHaveBeenCalledExactlyOnceWith('customers', [{ id: '3', version: 2 }]);
+    expect(t.api.purge).toHaveBeenCalledExactlyOnceWith('customers', [{ id: '3', version: 2 }], '246810');
     expect(t.f.componentInstance.selected().size).toBe(0);
   });
   it('confirms the full snapshot rather than only the visible page', () => {
@@ -85,8 +91,9 @@ describe('TrashPage', () => {
     t.click(t.button('Dọn tất cả'));
     expect(t.dialog.textContent).toContain('2 cuốn sách');
     expect(t.dialog.textContent).toContain('kể cả các trang khác');
+    t.pin();
     t.click(t.button('Dọn vĩnh viễn', t.dialog));
-    expect(t.api.purge).toHaveBeenCalledExactlyOnceWith('books', [{ id: '7', version: 2 }, { id: '99', version: 5 }]);
+    expect(t.api.purge).toHaveBeenCalledExactlyOnceWith('books', [{ id: '7', version: 2 }, { id: '99', version: 5 }], '246810');
   });
   it('warns that purging orders also deletes their payment history', () => {
     const t = setup('don-hang');
@@ -110,9 +117,20 @@ describe('TrashPage', () => {
     const t = setup(null, { purge: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409, error: { error } }))) });
     t.click(t.root.querySelector<HTMLInputElement>('[aria-label="Chọn MM-000007"]'));
     t.click(t.button('Dọn (1)'));
+    t.pin();
     t.click(t.button('Dọn vĩnh viễn', t.dialog));
     expect(t.root.querySelector('[role="alert"]')?.textContent).toContain(text);
     expect(t.api.list).toHaveBeenCalledTimes(2);
+  });
+  it('keeps the purge dialog open after a wrong owner PIN', () => {
+    const t = setup(null, { purge: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 422, error: { error: 'incorrect_pin' } }))) });
+    t.click(t.button('Dọn tất cả'));
+    t.pin('000000');
+    t.click(t.button('Dọn vĩnh viễn', t.dialog));
+    expect(t.dialog.querySelector('[role="alert"]')?.textContent).toContain('PIN không đúng');
+    expect(t.button('Dọn vĩnh viễn', t.dialog)!.disabled).toBe(false);
+    expect(t.dialog.close).not.toHaveBeenCalled();
+    expect(t.api.list).toHaveBeenCalledTimes(1);
   });
   it('steps back when the last page empties and shows an empty state', () => {
     const t = setup(null, { list: vi.fn((_kind: TrashKind, n: number) => of({ ...page([], n ? 1 : 0), page: n })) });

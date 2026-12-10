@@ -281,6 +281,7 @@ export class OrderList {
       group: t.group,
       status: 'ALL',
       keepWarning: 'ALL',
+      packing: 'ALL',
       sort: '',
       page: 0,
     });
@@ -316,6 +317,7 @@ export class OrderList {
     this.navigate({
       status: 'ALL',
       keepWarning: 'ALL',
+      packing: 'ALL',
       page: 0,
       ...(s ? { [s.key]: s.value } : {}),
     });
@@ -333,6 +335,7 @@ export class OrderList {
       group: 'ALL',
       status: 'ALL',
       keepWarning: 'ALL',
+      packing: 'ALL',
       sort: '',
       page: 0,
     });
@@ -391,6 +394,17 @@ export class OrderList {
     return fee === 0 ? 'Miễn phí ship' : 'Phí ship ' + vnd(fee);
   }
   readonly badgeClass = statusTone;
+  booksChecked(o: OrderSummary): boolean {
+    return o.status === 'READY_TO_SHIP' && !!o.itemLines && o.checkedLines === o.itemLines;
+  }
+  /** How far a packing order is, and for how many shop days it has waited while books are unchecked. */
+  checkLine(o: OrderSummary): string | null {
+    if (o.status !== 'READY_TO_SHIP' || !o.itemLines) return null;
+    if (this.booksChecked(o)) return 'Đã đối chiếu';
+    const day = (at: Date) => Date.parse(shopDay(at));
+    const days = o.packingSince ? Math.round((day(new Date()) - day(new Date(o.packingSince))) / 86400000) : 0;
+    return `Đối chiếu ${o.checkedLines ?? 0}/${o.itemLines}${days > 0 ? ` · Chờ ${days} ngày` : ''}`;
+  }
   overpaidAmount(o: OrderSummary): number {
     if (
       o.status !== 'COMPLETED' ||

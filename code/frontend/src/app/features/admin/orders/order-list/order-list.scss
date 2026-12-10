@@ -188,6 +188,15 @@
   color: #b45309;
   font-weight: 600;
 }
+.order-row.books-checked {
+  background: #ecfdf3;
+}
+.order-row.books-checked:hover {
+  background: #d1fadf;
+}
+.order-row.books-checked .check-line {
+  color: #15803d;
+}
 .order-row:focus-visible {
   outline: 2px solid var(--admin-primary, #2563eb);
   outline-offset: -2px;

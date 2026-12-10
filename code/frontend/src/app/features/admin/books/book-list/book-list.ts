@@ -1,4 +1,5 @@
 import { Pagination } from '../../../../shared/pagination/pagination';
+import { OwnerPinField } from '../../trash/owner-pin-field/owner-pin-field';
 import { TrashIcon } from '../../../../shared/trash-icon/trash-icon';
 import {AuthService} from '../../../../core/auth/auth.service';
 import { formatAdminPriceRange } from '../book-copy';
@@ -31,7 +32,7 @@ function createFilters() { return new FormGroup({
 
 @Component({
   selector: 'app-book-list',
-  imports: [Pagination, RouterLink, TrashIcon, ReactiveFormsModule, DatePipe],
+  imports: [Pagination, RouterLink, TrashIcon, OwnerPinField, ReactiveFormsModule, DatePipe],
   templateUrl: './book-list.html',
   styleUrl: './book-list.scss',
 })
@@ -325,13 +326,16 @@ export class BookList {
     this.bulkTarget.set(items);
     this.openDialog(dialog);
   }
-  confirmBulk(dialog:HTMLDialogElement) {
+  confirmBulk(dialog:HTMLDialogElement, field:OwnerPinField) {
     const items=this.bulkTarget();
     if (!items || this.mutationBusy()) return;
+    const pin=field.take();
+    if (!pin) return;
     this.mutationBusy.set(true);
-    this.api.bulkTrash(items).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.bulkTrash(items,pin).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: ()=>this.finishBulk(dialog),
       error: error=>{
+        if (field.refused(error)) { this.mutationBusy.set(false); return; }
         this.finishBulk(dialog);
         this.error.set(error.status===409
           ? 'Danh sách đã thay đổi. Hãy chọn và xác nhận lại.'
@@ -353,11 +357,13 @@ export class BookList {
     this.target.set(book);
     this.openDialog(dialog);
   }
-  moveToTrash(book:BookSummary, dialog:HTMLDialogElement) {
+  moveToTrash(book:BookSummary, dialog:HTMLDialogElement, field:OwnerPinField) {
     if (this.mutationBusy()) return;
+    const pin=field.take();
+    if (!pin) return;
     this.mutationBusy.set(true);
     this.error.set('');
-    this.api.changeTrash(book.id,book.version).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.changeTrash(book.id,book.version,pin).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => {
         this.mutationBusy.set(false);
         dialog.close();
@@ -365,6 +371,7 @@ export class BookList {
       },
       error: error => {
         this.mutationBusy.set(false);
+        if (field.refused(error)) return;
         dialog.close();
         this.loadBooks();
         this.error.set(error.status !== 409 ? 'Chưa xác nhận được thao tác. Kiểm tra danh sách rồi thử lại.'

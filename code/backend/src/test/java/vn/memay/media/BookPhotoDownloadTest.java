@@ -83,7 +83,7 @@ class BookPhotoDownloadTest extends MediaTestSupport {
         assertThat(failure.statusCode()).isEqualTo(502);
         assertThat(failure.headers().firstValue("Content-Disposition")).isEmpty();
         assertThat(api.send("PATCH", "/api/v1/admin/books/" + book.id() + "/trash",
-                json(Map.of("version", uploaded.version(), "trashed", true)), true).statusCode()).isEqualTo(204);
+                json(Map.of("version", uploaded.version(), "trashed", true, "ownerPin", OWNER_PIN)), true).statusCode()).isEqualTo(204);
         assertThat(api.download(DOWNLOAD + book.id()).statusCode()).isEqualTo(404);
     }
 }

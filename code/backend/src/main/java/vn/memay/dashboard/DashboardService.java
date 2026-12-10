@@ -230,7 +230,7 @@ public class DashboardService {
 
     private Todo todo(AdminUser actor) {
         OrderStats s = orderQueries.stats(new OrderFilter("", "ALL", null, null, null, null, null, "ALL", 0, 1, "ALL"), actor);
-        return new Todo(s.soon() + s.due() + s.overdue(), s.overdue(), s.readyToShip());
+        return new Todo(s.soon() + s.due() + s.overdue(), s.overdue(), s.readyToShip(), s.readyUnchecked());
     }
 
     private LocalDate countingSince() {

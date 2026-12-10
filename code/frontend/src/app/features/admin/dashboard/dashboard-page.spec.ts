@@ -23,7 +23,7 @@ const dashboard = (patch: Partial<Dashboard> = {}): Dashboard => ({
     { bookCode: null, bookCopyId: null, title: 'Sách lạ', outside: true, coverUrl: null, quantity: 1, revenue: 50000 },
   ],
   topViewed: [{ bookCode: 'MM002', bookCopyId: '78', title: 'Tấm Cám', coverUrl: null, views: 12 }],
-  todo: { keepAttention: 5, keepOverdue: 2, readyToShip: 8 },
+  todo: { keepAttention: 5, keepOverdue: 2, readyToShip: 8, readyUnchecked: 5 },
   countingSince: '2026-12-01',
   ...patch,
 });
@@ -141,7 +141,7 @@ describe('DashboardPage', () => {
     const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('.todo a'));
     expect(links[0].textContent!.replace(/\s+/g, ' ')).toContain('5 đơn keep cần chú ý (2 quá hạn)');
     expect(links[0].getAttribute('href')).toBe('/admin/orders?nhom=dang-keep');
-    expect(links[1].textContent!.replace(/\s+/g, ' ')).toContain('8 đơn đang đóng gói');
+    expect(links[1].textContent!.replace(/\s+/g, ' ')).toContain('8 đơn đang đóng gói (5 chưa đối chiếu)');
     expect(links[1].getAttribute('href')).toBe('/admin/orders?nhom=dang-dong-goi');
   });
 

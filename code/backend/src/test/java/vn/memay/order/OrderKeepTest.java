@@ -64,14 +64,14 @@ class OrderKeepTest extends OrderTestSupport {
   assertThat(orders.require(id,false).status()).isEqualTo(Status.DRAFT);assertThat(queries.detail(Long.parseLong(first.bookCopyId()),owner).totalStock()).isEqualTo(2);
   assertThat(jdbc.queryForObject("select count(*) from order_reservation where order_id=?",Integer.class,id)).isZero();
  }
- @Test void reopenKeepsKeepDeadlineButImmediateReleasesStock(){
-  for(String type:List.of("KEEP","IMMEDIATE")){
-   long id=populated(type,2);deposit(id);if(type.equals("KEEP"))keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);
+ @Test void reopenHoldsStockAndStartsAKeepOnlyWhenNoneWasStarted(){
+  for(boolean kept:List.of(true,false)){
+   long id=populated("KEEP",2);deposit(id);if(kept)keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);
    else{jdbc.update("update book_variant set stock=0 where book_copy_id=?",Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId()));jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,2,'ACTIVE')",id,Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId()));}
    var before=orders.require(id,false);jdbc.update("update orders set status='READY_TO_SHIP' where id=?",id);
    keep.reopen(id,new ReasonRequest(before.version(),UUID.randomUUID(),"Add another book"),owner);var after=orders.require(id,false);
-   assertThat(after.status()).isEqualTo(type.equals("KEEP")?Status.KEEPING:Status.DRAFT);assertThat(after.keepUntil()).isEqualTo(before.keepUntil());
-   assertThat(queries.detail(Long.parseLong(after.items().getFirst().bookCopyId()),owner).totalStock()).isEqualTo(type.equals("KEEP")?0:2);
+   assertThat(after.status()).isEqualTo(Status.KEEPING);assertThat(after.keepUntil()).isEqualTo(kept?before.keepUntil():Instant.parse("2026-11-30T17:00:00Z"));
+   assertThat(queries.detail(Long.parseLong(after.items().getFirst().bookCopyId()),owner).totalStock()).isZero();
   }
  }
  @Test void twoOrdersCannotKeepSameLastCopies()throws Exception{

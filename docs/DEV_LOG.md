@@ -6389,3 +6389,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: test mới đỏ trước rồi xanh; `bash code/backend/run-local.sh -B -ntp test` (root) → 706 test, 0 fail, 3 skip (live test). Xem ảnh file mẫu bằng Quick Look macOS. Chưa chạy: tải file qua trình duyệt, mở bằng Excel thật.
 - **Giới hạn**: xem nhanh trên macOS (Quick Look) không hiểu thời lượng trên 24 giờ: dòng Tổng 24:30 hiện `[00]:30`. Đã thử `[h]:mm` và `[h]:mm:ss`, vẫn mất phần ngày; giữ `[hh]:mm` (giá trị ô đúng, Excel hiện đúng theo chuẩn).
 - **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy. Deploy chỉ cần backend; sau deploy tải thử một file và mở bằng Excel.
+
+### 2026-12-10 — ORDER-PACK-PIN-01 — PIN chủ khi xóa, đối chiếu sách trước bàn giao, bỏ loại Giao ngay
+
+- **Mục tiêu (owner chốt qua `/grill-me` 4 vòng và duyệt thiết kế 10/12, Asia/Ho_Chi_Minh)**: (1) chuyển vào Thùng rác/Dọn đơn, khách, sách cần PIN chủ mỗi lần; (2) không thêm trạng thái "Chờ đóng gói": cho vào Đang đóng gói khi chưa đối chiếu, đối chiếu đủ mới bàn giao, dấu lưu ở backend; (3) bỏ loại đơn Giao ngay, mở lại đơn luôn về Đang keep và giữ tồn.
+- **Trạng thái**: xong code, test và tài liệu; owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy.
+- **Backend**: `OwnerPinService.checkDelete` dùng ở `OrderController`, `CustomerController`, `AdminBookController`; V51 (`checked_at/checked_by`, mọi đơn thành KEEP); `PUT /orders/{id}/items/{itemId}/check`, tham số `packing`, `readyUnchecked`, `books_unchecked`; `OrderKeepService.reopen` luôn về KEEPING.
+- **Frontend**: `trash/owner-pin-field`; hộp thoại xóa/dọn gửi PIN; chi tiết đơn lưu dấu qua API (gửi lần lượt để bấm nhanh không lệch), khóa nút bàn giao; danh sách dòng xanh, nút phụ; Tổng quan; xóa `order-item-checks.ts` (localStorage).
+- **Quyết định**: đánh dấu không tăng version đơn để không làm bill đang gõ bị báo cũ; giữ CHECK `fulfillment_type` cũ để bản jar cũ còn chạy được.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root): 724 chạy, 0 lỗi, 3 bỏ qua. `npx ng test --watch=false` (`code/frontend`): 103 file, 975 test đạt. `ng build` và `npm run build:workers` đạt, còn 2 cảnh báo dung lượng SCSS ở `search-bar.scss`, `book-detail.scss` (không sửa trong phiên này). Test PIN chạy đỏ trước khi viết code; test đối chiếu backend/frontend viết trước nhưng chưa chạy đỏ riêng.
+- **Trình duyệt local** (`me_may_dev`, đã lên V51): bỏ/đánh dấu dòng lưu được sau khi tải lại, nút bàn giao khóa/mở, nút phụ và dòng xanh, Tổng quan, PIN sai bị từ chối và hộp thoại còn mở. Chưa thử trên trình duyệt: xóa bằng PIN đúng, bàn giao thật, vào thẳng đóng gói, mở lại đơn (có test tự động).
+- **Bước tiếp**: owner merge `main`; rollout theo mục V51 trong ROLLOUT_CHECKS.

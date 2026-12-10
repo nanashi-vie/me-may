@@ -18,7 +18,9 @@ public class OrderQueryService {
  private static final String END_DATE="((o.keep_until at time zone 'Asia/Ho_Chi_Minh')::date-1)";
  /** A cancelled order with return rows was closed after delivery, not cancelled before it. */
  private static final String RETURNED="(o.status='CANCELLED' and exists(select 1 from order_returns x where x.order_id=o.id))";
- private static final String AGGREGATES=" from orders o left join lateral (select coalesce(sum(quantity),0) qty,coalesce(sum(unit_price_vnd::numeric*quantity),0) subtotal,case when count(*) filter(where unit_weight_grams is null)>0 then null else coalesce(sum(unit_weight_grams::numeric*quantity),0) end weight,max(sold_on) last_sold from order_items where order_id=o.id) i on true left join lateral(select coalesce(sum(case when transaction_type='REFUND' then -amount else amount end),0) paid from order_payments where order_id=o.id and voided_at is null) p on true";
+ private static final String AGGREGATES=" from orders o left join lateral (select coalesce(sum(quantity),0) qty,coalesce(sum(unit_price_vnd::numeric*quantity),0) subtotal,case when count(*) filter(where unit_weight_grams is null)>0 then null else coalesce(sum(unit_weight_grams::numeric*quantity),0) end weight,max(sold_on) last_sold,count(*) item_lines,count(checked_at) checked_lines from order_items where order_id=o.id) i on true left join lateral(select coalesce(sum(case when transaction_type='REFUND' then -amount else amount end),0) paid from order_payments where order_id=o.id and voided_at is null) p on true left join lateral(select max(created_at) packing_since from order_shipments where order_id=o.id and state='PLANNED') pk on true";
+ /** Packing order with a book nobody has ticked yet; it cannot be handed over. */
+ private static final String UNCHECKED="(o.status='READY_TO_SHIP' and exists(select 1 from order_items x where x.order_id=o.id and x.checked_at is null))";
  private static final String CHANNEL=OrderRepository.CHANNEL;
  private static final String ITEM_TEXT=
   "regexp_replace(replace(normalize(lower(concat_ws(' ',oi.title_snapshot,oi.book_code_snapshot,oi.lot_label,b.title,b.book_code)),NFD),'đ','d'),U&'[\\0300-\\036F]','','g')";
@@ -28,12 +30,12 @@ public class OrderQueryService {
   boolean bySold=(f.soldFrom()!=null&&!f.soldFrom().isBlank())||(f.soldTo()!=null&&!f.soldTo().isBlank());
   String explicit=sortOrder(f.sort());
   String order=explicit!=null?explicit:g==Group.ALL&&byHandover?Group.COMPLETED.order:g==Group.ALL&&bySold?sortOrder("sold_desc"):g.order;
-  var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,i.last_sold,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+order+" limit ? offset ?",(r,n)->{
+  var rows=db.jdbc.query("select o.*,i.qty item_qty,i.subtotal item_subtotal,i.weight book_weight,i.last_sold,i.item_lines,i.checked_lines,pk.packing_since,p.paid paid_amount,"+OrderTrashService.trashable("o")+" trashable,"+RETURNED+" returned,"+CHANNEL+AGGREGATES+" left join customer c on c.id=o.customer_id"+w.sql()+" order by "+order+" limit ? offset ?",(r,n)->{
    long subtotal=checked(r.getBigDecimal("item_subtotal").toBigIntegerExact(),"subtotal"),paid=checked(r.getBigDecimal("paid_amount").toBigIntegerExact(),"paidAmount");var weight=r.getBigDecimal("book_weight");
    Long shippingFee=r.getObject("shipping_fee",Long.class);
    var total=aggregate(subtotal,shippingFee,paid,weight==null?null:checked(weight.toBigIntegerExact(),"totalBookWeightGrams"));
    Status status=Status.valueOf(r.getString("status"));Instant until=instant(r,"keep_until");
-   return new OrderSummary(r.getString("id"),r.getString("order_code"),r.getString("customer_id"),r.getString("customer_name_snapshot"),r.getString("customer_phone_snapshot"),status,r.getString("fulfillment_type"),r.getTimestamp("created_at").toInstant(),until,r.getLong("item_qty"),total,r.getLong("version"),warning(status,until,now),r.getBoolean("trashable"),r.getBoolean("returned"),instant(r,"completed_at"),instant(r,"cancelled_at"),r.getString("channel_type")==null?null:new CustomerChannel(r.getString("channel_type"),r.getString("channel_value")),shippingFee,r.getString("shipping_provider"),List.of(),r.getObject("last_sold",LocalDate.class));
+   return new OrderSummary(r.getString("id"),r.getString("order_code"),r.getString("customer_id"),r.getString("customer_name_snapshot"),r.getString("customer_phone_snapshot"),status,r.getString("fulfillment_type"),r.getTimestamp("created_at").toInstant(),until,r.getLong("item_qty"),total,r.getLong("version"),warning(status,until,now),r.getBoolean("trashable"),r.getBoolean("returned"),instant(r,"completed_at"),instant(r,"cancelled_at"),r.getString("channel_type")==null?null:new CustomerChannel(r.getString("channel_type"),r.getString("channel_value")),shippingFee,r.getString("shipping_provider"),List.of(),r.getObject("last_sold",LocalDate.class),r.getLong("item_lines"),r.getLong("checked_lines"),status==Status.READY_TO_SHIP?instant(r,"packing_since"):null);
   },args.toArray());
   String q=text(f.q(),"q",200,false);
   var tokens=q==null?List.<String>of():itemTokens(q);
@@ -43,7 +45,7 @@ public class OrderQueryService {
    if(!matched.isEmpty()){
     rows=rows.stream().map(row->{
      var list=matched.get(row.id());
-     return list==null?row:new OrderSummary(row.id(),row.orderCode(),row.customerId(),row.customerNameSnapshot(),row.customerPhoneSnapshot(),row.status(),row.fulfillmentType(),row.createdAt(),row.keepUntil(),row.totalQuantity(),row.totals(),row.version(),row.keepWarning(),row.trashable(),row.returned(),row.completedAt(),row.cancelledAt(),row.customerChannel(),row.shippingFee(),row.shippingProvider(),list,row.lastSoldOn());
+     return list==null?row:new OrderSummary(row.id(),row.orderCode(),row.customerId(),row.customerNameSnapshot(),row.customerPhoneSnapshot(),row.status(),row.fulfillmentType(),row.createdAt(),row.keepUntil(),row.totalQuantity(),row.totals(),row.version(),row.keepWarning(),row.trashable(),row.returned(),row.completedAt(),row.cancelledAt(),row.customerChannel(),row.shippingFee(),row.shippingProvider(),list,row.lastSoldOn(),row.itemLines(),row.checkedLines(),row.packingSince());
     }).toList();
    }
   }
@@ -66,9 +68,9 @@ public class OrderQueryService {
  }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */
  public OrderStats stats(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();where(f,now);sortOrder(f.sort());
-  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),"ALL",0,1,"ALL",null),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
-  String sql="with t as(select cast(? as timestamptz) moment,cast(? as date) today) select count(*) filter(where status='KEEPING'),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+" between t.today+1 and t.today+3),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+"=t.today),count(*) filter(where status='KEEPING' and keep_until<=t.moment),count(*) filter(where status='READY_TO_SHIP'),count(*) filter(where status='COMPLETED'),count(*) filter(where status='DRAFT'),count(*) filter(where status='CANCELLED' and not "+RETURNED+"),count(*) filter(where "+RETURNED+") from orders o cross join t"+w.sql();
-  return db.jdbc.queryForObject(sql,(r,n)->new OrderStats(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9)),args.toArray());
+  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),"ALL",0,1,"ALL",null,null),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
+  String sql="with t as(select cast(? as timestamptz) moment,cast(? as date) today) select count(*) filter(where status='KEEPING'),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+" between t.today+1 and t.today+3),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+"=t.today),count(*) filter(where status='KEEPING' and keep_until<=t.moment),count(*) filter(where status='READY_TO_SHIP'),count(*) filter(where status='COMPLETED'),count(*) filter(where status='DRAFT'),count(*) filter(where status='CANCELLED' and not "+RETURNED+"),count(*) filter(where "+RETURNED+"),count(*) filter(where "+UNCHECKED+") from orders o cross join t"+w.sql();
+  return db.jdbc.queryForObject(sql,(r,n)->new OrderStats(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9),r.getLong(10)),args.toArray());
  }
  public OrderDetail detail(long id,AdminUser actor){access.requireOwner(actor,false);return db.requireDetail(id);}
  /** J&T fees, suggested customer fee and COD for what the bill form is typing; goods and paid money come from the saved order. */
@@ -86,6 +88,8 @@ public class OrderQueryService {
    else{try{Status.valueOf(f.status());}catch(IllegalArgumentException e){throw new AdminApiException(400,"invalid_request");}sql.append(" and o.status=?");args.add(f.status());
     if(f.status().equals("CANCELLED"))sql.append(" and not ").append(RETURNED);}
   }
+  String packing=f.packing()==null||f.packing().isBlank()?"ALL":f.packing();if(!Set.of("ALL","UNCHECKED","CHECKED").contains(packing))throw new AdminApiException(400,"invalid_request");
+  if(packing.equals("UNCHECKED"))sql.append(" and ").append(UNCHECKED);else if(packing.equals("CHECKED"))sql.append(" and o.status='READY_TO_SHIP' and not ").append(UNCHECKED);
   if(f.customerId()!=null&&!f.customerId().isBlank()){sql.append(" and o.customer_id=?");args.add(id(f.customerId(),"customerId"));}
   if(q!=null){String token="%"+literal(q.toLowerCase(Locale.ROOT))+"%";String phone=q.replaceAll("[\\s.\\-]","");if(phone.startsWith("+84"))phone="0"+phone.substring(3);String pt="%"+literal(phone)+"%";
    sql.append(" and (lower(o.order_code) like ? escape '!' or lower(o.customer_code_snapshot) like ? escape '!' or lower(o.customer_name_snapshot) like ? escape '!' or o.customer_phone_snapshot like ? escape '!' or exists(select 1 from customer c where c.id=o.customer_id and (lower(c.customer_code) like ? escape '!' or lower(c.full_name) like ? escape '!' or c.phone like ? escape '!' or lower(regexp_replace(c.zalo_name,'^@','')) like ? escape '!' or lower(regexp_replace(c.tiktok_id,'^@','')) like ? escape '!' or lower(regexp_replace(c.threads_id,'^@','')) like ? escape '!' or lower(regexp_replace(c.facebook_name,'^@','')) like ? escape '!' or lower(regexp_replace(c.instagram_id,'^@','')) like ? escape '!'))");String handle=q.startsWith("@")?q.substring(1):q;String ht="%"+literal(handle.toLowerCase(Locale.ROOT))+"%";Collections.addAll(args,token,token,token,pt,token,token,pt,ht,ht,ht,ht,ht);

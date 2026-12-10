@@ -31,11 +31,11 @@ class CustomerTrashApiTest extends OrderTestSupport {
     }
 
     private int change(long id, long version, boolean trashed) throws Exception {
-        return api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", version, "trashed", trashed)), true).statusCode();
+        return api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", version, "trashed", trashed, "ownerPin", OWNER_PIN)), true).statusCode();
     }
 
     private String error(long id, long version) throws Exception {
-        var r = api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", version, "trashed", true)), true);
+        var r = api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", version, "trashed", true, "ownerPin", OWNER_PIN)), true);
         assertThat(r.statusCode()).isEqualTo(409);
         return tree(r).path("error").asString();
     }
@@ -98,10 +98,10 @@ class CustomerTrashApiTest extends OrderTestSupport {
         long first = archived(), second = archived(), later = archived();
         for (long id : List.of(first, second, later)) assertThat(change(id, 0, true)).isEqualTo(204);
         assertThat(tree(api.send("GET", BASE + "/trash/selection", null, false)).size()).isEqualTo(3);
-        var stale = json(Map.of("items", List.of(Map.of("id", Long.toString(first), "version", 1), Map.of("id", Long.toString(second), "version", 9))));
+        var stale = json(Map.of("items", List.of(Map.of("id", Long.toString(first), "version", 1), Map.of("id", Long.toString(second), "version", 9)), "ownerPin", OWNER_PIN));
         assertThat(api.send("POST", BASE + "/trash/purge", stale, true).statusCode()).isEqualTo(409);
         assertThat(jdbc.queryForObject("select count(*) from customer", Long.class)).isEqualTo(3);
-        var good = json(Map.of("items", List.of(Map.of("id", Long.toString(first), "version", 1))));
+        var good = json(Map.of("items", List.of(Map.of("id", Long.toString(first), "version", 1)), "ownerPin", OWNER_PIN));
         assertThat(api.send("POST", BASE + "/trash/purge", good, true).statusCode()).isEqualTo(204);
         assertThat(api.send("POST", BASE + "/trash/purge", good, true).statusCode()).isEqualTo(409);
 
@@ -117,17 +117,17 @@ class CustomerTrashApiTest extends OrderTestSupport {
 
     @Test void liveCustomersCannotBePurgedAndStaffIsForbidden() throws Exception {
         long id = archived();
-        var body = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 0))));
+        var body = json(Map.of("items", List.of(Map.of("id", Long.toString(id), "version", 0)), "ownerPin", OWNER_PIN));
         assertThat(api.send("POST", BASE + "/trash/purge", body, true).statusCode()).isEqualTo(409);
-        assertThat(api.send("POST", BASE + "/trash/purge", json(Map.of("items", List.of())), true).statusCode()).isEqualTo(400);
+        assertThat(api.send("POST", BASE + "/trash/purge", json(Map.of("items", List.of(), "ownerPin", OWNER_PIN)), true).statusCode()).isEqualTo(400);
         var staffApi = new AdminHttpClient(port);
         staffApi.login("staff@catalogue.test");
         for (String path : List.of("/trash", "/trash/selection"))
             assertThat(staffApi.send("GET", BASE + path, null, false).statusCode()).isEqualTo(403);
         assertThat(staffApi.send("POST", BASE + "/trash/purge", body, true).statusCode()).isEqualTo(403);
-        assertThat(staffApi.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", 0, "trashed", true)), true).statusCode()).isEqualTo(403);
+        assertThat(staffApi.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", 0, "trashed", true, "ownerPin", OWNER_PIN)), true).statusCode()).isEqualTo(403);
         assertThat(tree(staffApi.send("GET", BASE + "?status=ALL", null, false)).path("items").get(0).path("trashable").asBoolean()).isFalse();
-        assertThat(api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", 0, "trashed", true)), false).statusCode()).isEqualTo(403);
+        assertThat(api.send("PATCH", BASE + "/" + id + "/trash", json(Map.of("version", 0, "trashed", true, "ownerPin", OWNER_PIN)), false).statusCode()).isEqualTo(403);
         assertThat(jdbc.queryForObject("select deleted_at is null from customer where id=?", Boolean.class, id)).isTrue();
     }
 }

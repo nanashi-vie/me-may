@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
 import java.net.URI;
+import vn.memay.attendance.OwnerPinService;
 import vn.memay.common.AdminActorResolver;
 import vn.memay.catalogue.BookDtos.*;
 
@@ -19,14 +20,16 @@ public class AdminBookController {
     private final BookStatusService status;
     private final BookQueryService queries;
     private final BookTrashService trash;
+    private final OwnerPinService pins;
 
     public AdminBookController(AdminActorResolver actors, BookCommandService commands, BookStatusService status,
-            BookQueryService queries, BookTrashService trash) {
+            BookQueryService queries, BookTrashService trash, OwnerPinService pins) {
         this.actors = actors;
         this.commands = commands;
         this.status = status;
         this.queries = queries;
         this.trash = trash;
+        this.pins = pins;
     }
 
     @org.springframework.beans.factory.annotation.Autowired private BookStorageBoxes storageBoxes;
@@ -69,7 +72,7 @@ public class AdminBookController {
     }
 
     public record TrashChange(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.PositiveOrZero Long version,
-            @jakarta.validation.constraints.NotNull Boolean trashed) {}
+            @jakarta.validation.constraints.NotNull Boolean trashed, String ownerPin) {}
 
     @GetMapping("/trash")
     public Page<BookTrashService.TrashBook> trash(Authentication a, @RequestParam(defaultValue="0") int page,
@@ -78,7 +81,7 @@ public class AdminBookController {
     }
 
     public record TrashBulk(@jakarta.validation.constraints.NotEmpty java.util.List<vn.memay.common.VersionedItem> items,
-            @jakarta.validation.constraints.NotNull Boolean permanent) {}
+            @jakarta.validation.constraints.NotNull Boolean permanent, String ownerPin) {}
 
     @GetMapping("/trash/selection")
     public java.util.List<vn.memay.common.VersionedItem> trashSelection(Authentication a) {
@@ -87,7 +90,9 @@ public class AdminBookController {
 
     @PostMapping("/trash/bulk")
     public ResponseEntity<Void> bulkTrash(Authentication a, @Valid @RequestBody TrashBulk body) {
-        trash.bulk(actors.current(a),body.items(),body.permanent());
+        var actor = actors.current(a);
+        pins.checkDelete(actor, body.ownerPin());
+        trash.bulk(actor, body.items(), body.permanent());
         return ResponseEntity.noContent().build();
     }
 
@@ -102,7 +107,9 @@ public class AdminBookController {
 
     @PatchMapping("/{id}/trash")
     public ResponseEntity<Void> changeTrash(Authentication a, @PathVariable long id, @Valid @RequestBody TrashChange body) {
-        trash.change(actors.current(a), id, body.version(), body.trashed());
+        var actor = actors.current(a);
+        if (body.trashed()) pins.checkDelete(actor, body.ownerPin());
+        trash.change(actor, id, body.version(), body.trashed());
         return ResponseEntity.noContent().build();
     }
 

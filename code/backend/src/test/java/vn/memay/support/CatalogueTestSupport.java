@@ -12,7 +12,10 @@ public abstract class CatalogueTestSupport {
  @DynamicPropertySource static void db(DynamicPropertyRegistry p){p.add("spring.datasource.url",()->PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")));}
  @Autowired protected JdbcTemplate jdbc; @Autowired protected AdminUserRepository users; @Autowired protected BookCommandService commands; @Autowired protected BookQueryService queries;
  protected AdminUser owner,staff;
- @BeforeEach void catalogueSetup(){PgTestData.clean(jdbc);var hash=PgTestData.TEST_PASSWORD_HASH;owner=users.save(new AdminUser("owner@catalogue.test",hash,AdminUser.Role.OWNER));staff=users.save(new AdminUser("staff@catalogue.test",hash,AdminUser.Role.STAFF));}
+ /** PIN chủ of {@link #owner}; every move to the trash and every purge needs it. */
+ public static final String OWNER_PIN="246810";
+ private static final String OWNER_PIN_HASH=new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode(OWNER_PIN);
+ @BeforeEach void catalogueSetup(){PgTestData.clean(jdbc);var hash=PgTestData.TEST_PASSWORD_HASH;owner=users.save(new AdminUser("owner@catalogue.test",hash,AdminUser.Role.OWNER));staff=users.save(new AdminUser("staff@catalogue.test",hash,AdminUser.Role.STAFF));jdbc.update("insert into owner_pin_credential(admin_user_id,pin_hash) values(?,?)",owner.getId(),OWNER_PIN_HASH);}
  protected BookDtos.BookDetail seed(AdminUser actor,BookDtos.BookWrite w){return BookTestData.seed(jdbc,queries,actor,w);}
  protected BookDtos.BookDetail update(long id,long version,AdminUser actor,BookDtos.BookWrite w){return commands.update(id,version,actor,BookFixtures.variants(w,queries.detail(id,owner).variants()));}
  protected BookDtos.BookDetail ready(){

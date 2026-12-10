@@ -109,7 +109,7 @@ class OrderApiTest extends OrderTestSupport {
 
  @Test void updateRejectsDiscountAmount()throws Exception{
   var a=api();long id=draft();
-  var r=a.send("PUT",BASE+"/"+id,json(Map.of("version",0,"requestId",UUID.randomUUID(),"fulfillmentType","IMMEDIATE","discountAmount",0)),true);
+  var r=a.send("PUT",BASE+"/"+id,json(Map.of("version",0,"requestId",UUID.randomUUID(),"fulfillmentType","KEEP","discountAmount",0)),true);
   assertThat(r.statusCode()).isEqualTo(400);
  }
 }

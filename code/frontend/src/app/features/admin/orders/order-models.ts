@@ -2,7 +2,6 @@ export type OrderStatus =
   'DRAFT' | 'KEEPING' | 'READY_TO_SHIP' | 'COMPLETED' | 'CANCELLED';
 /** What staff see: a cancelled order closed after delivery is shown as RETURNED. */
 export type OrderDisplayStatus = OrderStatus | 'RETURNED';
-export type FulfillmentType = 'IMMEDIATE' | 'KEEP';
 export type PaymentType = 'DEPOSIT' | 'REFUND';
 export type CustomerPaymentMode = 'RECIPIENT' | 'MONTHLY';
 export type ShippingPaymentType = 'PP_CASH' | 'CC_CASH' | 'PP_PM';
@@ -34,6 +33,8 @@ export interface OrderFilter {
   soldFrom: string;
   soldTo: string;
   keepWarning: 'ALL' | 'SOON' | 'DUE' | 'OVERDUE';
+  /** Packing orders by whether every book was checked. */
+  packing?: 'ALL' | 'UNCHECKED' | 'CHECKED';
   sort?: OrderSort | '';
   page: number;
   size: number;
@@ -58,6 +59,8 @@ export interface OrderStats {
   draft: number;
   cancelled: number;
   returned: number;
+  /** Part of readyToShip with a book still unchecked. */
+  readyUnchecked: number;
 }
 export interface Totals {
   subtotal: number;
@@ -84,7 +87,6 @@ export interface OrderSummary {
   customerNameSnapshot: string;
   customerPhoneSnapshot: string | null;
   status: OrderStatus;
-  fulfillmentType: FulfillmentType;
   createdAt: string;
   keepUntil: string | null;
   completedAt?: string | null;
@@ -100,6 +102,11 @@ export interface OrderSummary {
   shippingFee?: number | null;
   shippingProvider?: string | null;
   matchedItems?: MatchedOrderItem[];
+  /** Book lines and how many of them were checked. */
+  itemLines?: number;
+  checkedLines?: number;
+  /** When the order was moved to packing; null for any other status. */
+  packingSince?: string | null;
 }
 export interface OrderItem {
   id: string;
@@ -125,6 +132,8 @@ export interface OrderItem {
   categoryName: string | null;
   /** Admin cover image of a website book; null for outside books or books without a front image. */
   coverUrl?: string | null;
+  /** When the owner found this book while checking the order; null until then. */
+  checkedAt?: string | null;
 }
 export interface OrderPayment {
   id: string;

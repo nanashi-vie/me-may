@@ -66,6 +66,7 @@ public class OrderShippingService {
  });}
  public MutationResult ship(long id,ShipRequest r,AdminUser actor){return mutations.run(actor,"SHIP",id,r.meta(),r,()->{
   var d=db.require(id,false);transition(d.status()==Status.READY_TO_SHIP);OrderKeepService.requireItems(d);var current=planned(d);
+  if(d.items().stream().anyMatch(i->i.checkedAt()==null))throw new AdminApiException(409,"books_unchecked");
   String provider=carrier(r.shippingProvider(),d.shippingProvider());
   if(!provider.equals(d.shippingProvider())&&(PICKUP.equals(provider)||PICKUP.equals(d.shippingProvider())))throw AdminApiException.field("shippingProvider","Đổi Khách tự lấy ở tab Xuất bill rồi lưu lại");
   String code=null;

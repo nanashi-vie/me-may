@@ -44,7 +44,8 @@ export function timeline(d: OrderDetail): TimelineStep[] {
   const billed = cancelled ? d.shipments.at(-1) : d.shipments.filter((s) => s.state !== 'ABORTED').at(-1);
   const handed = d.shipments.filter(liveHandover).at(-1);
   const steps: TimelineStep[] = [step('created', 'Tạo đơn', true, d.createdAt)];
-  if (d.fulfillmentType === 'KEEP') steps.push(step('keep', 'Bắt đầu keep', !!d.keepStartedAt, d.keepStartedAt));
+  // An order packed straight from a draft never had a keep, so it shows no missing step.
+  if (d.keepStartedAt || d.status === 'DRAFT') steps.push(step('keep', 'Bắt đầu keep', !!d.keepStartedAt, d.keepStartedAt));
   steps.push(step('finalized', 'Chốt đơn', !!billed, billed?.createdAt));
   const pickedUp = d.shippingProvider === 'PICKUP';
   steps.push(step('completed', pickedUp ? 'Khách đã lấy · Hoàn tất' : 'Đã bàn giao · Hoàn tất', !!handed, handed?.handedOverAt));
@@ -101,7 +102,7 @@ export const ACTION_LABELS: Record<HeaderAction, string> = {
 };
 
 export function primaryAction(d: OrderDetail): HeaderAction | null {
-  if (d.status === 'DRAFT' && d.fulfillmentType === 'KEEP') return 'keep';
+  if (d.status === 'DRAFT') return 'keep';
   if (d.status === 'READY_TO_SHIP') return 'ship';
   if (d.status === 'COMPLETED') return 'return';
   return null;

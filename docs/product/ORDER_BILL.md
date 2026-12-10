@@ -14,9 +14,9 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 
 | Trạng thái | Nút chính | Mục trong ⋮ |
 |---|---|---|
-| Nháp, keep | Bắt đầu keep & trừ tồn | Sửa thông tin, Hủy đơn |
-| Nháp giao ngay / Đang keep | (không; Xuất bill mang màu nút chính) | Sửa thông tin, Gia hạn keep (Đang keep, còn gia hạn được), Hủy đơn |
-| Đang đóng gói | Đã bàn giao vận chuyển | Mở lại đơn đã chốt, Hủy đơn (cả hai khi chưa từng bàn giao) |
+| Nháp | Bắt đầu keep & trừ tồn | Sửa thông tin, Hủy đơn |
+| Đang keep | (không; Xuất bill mang màu nút chính) | Sửa thông tin, Gia hạn keep (còn gia hạn được), Hủy đơn |
+| Đang đóng gói | Đã bàn giao vận chuyển (khóa tới khi đối chiếu đủ, kèm dòng "Đã đối chiếu 3/5" và link mở đối chiếu) | Mở lại đơn đã chốt, Hủy đơn (cả hai khi chưa từng bàn giao) |
 | Hoàn tất | Hoàn đơn | Sửa mã vận đơn |
 | Đã hủy / Đã hoàn đơn | (không) | (không có ⋮) |
 
@@ -35,7 +35,7 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 
 2 cột (trái 2/3, phải 1/3); dưới 1024px còn 1 cột, không cuộn ngang trang.
 
-- **Trái:** Thông tin cơ bản (Hình thức, Hạn keep chỉ với đơn Keep — ngày khi Đang keep,
+- **Trái:** Thông tin cơ bản (Hạn keep — ngày khi Đang keep,
   "—" khi khác —, Mã vận đơn; mã đơn và ngày tạo chỉ ở header) · Sách trong đơn (nút nhỏ
   "＋ Thêm sách" nền đen ở góc phải tiêu đề khi sửa được; ảnh bìa 40×53 cho sách website có ảnh FRONT,
   khung xám cho sách ngoài; Sửa chữ thường, Xóa chữ đỏ; "n quyển · m g" căn phải dưới bảng) ·
@@ -59,7 +59,7 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 | Còn thu ≤ 0 (chưa chốt: tiền sách − đã nhận; đã chốt: `balance`) | xanh lá "Đã thanh toán đủ" |
 | Còn lại | xanh lá "Đã cọc" |
 
-Timeline: Tạo đơn → Bắt đầu keep (đơn Keep) → Chốt đơn (ngày tạo lần giao mới nhất không
+Timeline: Tạo đơn → Bắt đầu keep (ẩn ở đơn vào thẳng đóng gói, chưa từng keep) → Chốt đơn (ngày tạo lần giao mới nhất không
 ABORTED) → Đã bàn giao · Hoàn tất. Đơn hủy chỉ giữ các mốc đã qua (đã từng chốt bill thì vẫn có
 Chốt đơn, theo lần chốt mới nhất) rồi "Đã hủy" đỏ; đơn hoàn
 thêm "Đã hoàn đơn" đỏ sau mốc bàn giao. Mở lại đơn làm mốc Chốt đơn về xám; lý do mở lại
@@ -80,7 +80,7 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 |---|---|
 | Chưa có sách | "Đơn chưa có sách." và nút về tab Chi tiết đơn; form vẫn giữ chữ đang gõ (ẩn) |
 | Đã hủy | "Đơn đã hủy, không xuất bill." |
-| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút cam pastel `#fed7aa`/`#b45309` khớp màu tab Đang đóng gói, bị khóa nếu chưa đối chiếu đủ 100% dòng sách ở tab Chi tiết đơn và hiện link `Mở đối chiếu sách →`) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
+| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, chưa trừ tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút cam pastel `#fed7aa`/`#b45309` khớp màu tab Đang đóng gói, không cần đối chiếu trước; còn dòng chưa đối chiếu thì nhắc kèm link `Mở đối chiếu sách →`) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
 | Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
 
@@ -88,7 +88,13 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
   - Nếu hồ sơ khách đang trống SĐT hoặc Địa chỉ (trừ `PICKUP` không động địa chỉ), hệ thống **tự điền** giá trị vừa nhập vào hồ sơ khách và lan sang các đơn Nháp/Đang keep/Đang đóng gói khác còn trống hoặc trùng giá trị cũ.
   - Nếu hồ sơ khách đã có sẵn Tên, SĐT hoặc Địa chỉ khác với giá trị đang nhập, hiện ô tick **"Cập nhật thông tin người nhận vào hồ sơ khách hàng"** (mặc định tắt; `syncCustomerProfile=true` khi chọn) để tránh đơn gửi tặng ghi đè hồ sơ gốc.
   - Nếu SĐT đồng bộ về bị trùng với khách khác, không chặn lưu bill; `MutationResult.duplicatePhoneMatches` trả danh sách trùng và chi tiết đơn hiện thông báo nhắc (đóng được) kèm link tới hồ sơ trùng.
-- **Đối chiếu sách trước khi đóng gói** (chốt 01/12/2026): trên đơn `Nháp`/`Đang keep` có `≥ 1` sách, card Sách trong đơn có nút bật/tắt `Đối chiếu sách (X/Y)` cạnh `+ Thêm sách` (lưu `localStorage` theo đơn, khóa tạm `Sửa · Xóa` khi đang bật, click dòng để bật/tắt tô nền cam `#ffedd5` và giữ nguyên màu cam khi tắt chế độ; không có nút Chọn tất cả). Thêm dòng mới chưa check; sửa tăng `SL` hoặc đổi tên sách tự bỏ cam dòng đó để kiểm lại; chuyển sang đóng gói hoặc mở lại đơn xóa trạng thái check cũ.
+- **Đối chiếu sách trước khi bàn giao** (owner 10/12/2026, thay bản 01/12): card Sách trong đơn có nút bật/tắt
+  `Đối chiếu sách (X/Y)` ở Nháp, Đang keep và Đang đóng gói. Đang bật thì tạm ẩn `Sửa · Xóa`; bấm dòng (hoặc
+  Enter/Space) để đánh dấu, nền cam `#ffedd5` giữ nguyên khi tắt chế độ; không có nút chọn tất cả.
+  - Dấu lưu ở backend từng dòng kèm người và giờ, thấy được trên mọi máy. Lưu lỗi thì bỏ dấu, báo và tải lại đơn.
+  - Thêm dòng, tăng `SL` hoặc đổi tên sách (kể cả nhập Excel) thì dòng đó phải đối chiếu lại. Giảm `SL`, đổi
+    giá/gram, chuyển sang đóng gói, mở lại đơn đều giữ dấu.
+  - Đủ mọi dòng mới bàn giao được, gồm Khách tự lấy; backend chặn bằng `409 books_unchecked`, không có ngoại lệ.
 - **Giao hàng** (owner 27/11): 3 nút J&T Express (mặc định) / Shopee Express / Khách tự lấy
   ở đầu phần Nội bộ. Shopee Express cùng luật J&T. Khách tự lấy: bill ẩn Địa chỉ, Phí ship ghi
   "Khách tự lấy" (phí 0, Tổng tiền = tiền sách); Nội bộ ẩn phương thức/cân/COD; lưu chỉ cần
