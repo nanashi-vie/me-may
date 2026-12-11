@@ -39,6 +39,7 @@ public class OrderMutations {
    map.remove("syncCustomerProfile");
   if (payload instanceof OrderDtos.ItemRequest && fields instanceof Map<?,?> map){ // Retain fingerprints of pre-V41 requests.
    if(map.get("soldOn")==null)map.remove("soldOn");if(map.get("lotLabel")==null)map.remove("lotLabel");if(map.get("categoryCode")==null)map.remove("categoryCode");
+   if(map.get("addStock")==null)map.remove("addStock");if(map.get("expectedStock")==null)map.remove("expectedStock");
   }
   String fingerprint=hash(Arrays.asList(orderId,meta.version(),canonical(fields)));
   db.jdbc.update("insert into order_mutation_receipt(actor_id,operation,request_id,fingerprint) values(?,?,?,?) on conflict do nothing",actor.getId(),operation,meta.requestId(),fingerprint);

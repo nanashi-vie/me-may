@@ -62,6 +62,13 @@ class OrderApiTest extends OrderTestSupport {
   assertThat(a.send("POST",BASE,json(Map.of("customerId",Long.toString(customer()),"requestId",UUID.randomUUID(),"status","COMPLETED")),true).statusCode()).isEqualTo(400);
   assertThat(jdbc.queryForObject("select count(*) from order_items",Integer.class)).isZero();
  }
+ @Test void restockFieldsMustBeIntegers()throws Exception{
+  var a=api();var b=ready();long id=draft();
+  for(Object bad:List.of("1",1.5)){
+   var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"unitPriceVnd",1000,"quantity",2,"unitWeightGrams",250,"expectedStock",1));body.put("addStock",bad);
+   var r=a.send("POST",BASE+"/"+id+"/items",json(body),true);assertThat(r.statusCode()).isEqualTo(400);assertThat(tree(r).path("fieldErrors").has("addStock")).isTrue();
+  }
+ }
  @Test void manualMatchResponseAndCrossOrderIds()throws Exception{
   var a=api();var b=ready();long id=draft(),other=draft();long foreign=manual(other,1,1,1);
   var body=Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title",b.title(),"unitPriceVnd",100,"quantity",1,"unitWeightGrams",250);

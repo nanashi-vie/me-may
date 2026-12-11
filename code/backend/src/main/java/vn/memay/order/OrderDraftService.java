@@ -71,15 +71,18 @@ public class OrderDraftService {
   if(correcting&&quantity!=old.quantity())throw AdminApiException.field("quantity","Không đổi số lượng của đơn đã hoàn tất");
   boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=text(r.reason(),"reason",correcting?CORRECTION_REASON_MAX:1000,correcting||reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
+  boolean restock=r.addStock()!=null||r.expectedStock()!=null;
+  if(restock&&(old!=null||!source.equals("CATALOG")||r.addStock()==null||r.addStock()<1||r.expectedStock()==null||r.expectedStock()<0))throw AdminApiException.field("addStock","Số cuốn tăng thêm không hợp lệ");
   Long book=null,listing=null,campaign=null;String code=null,title,evidence=null;
   if(source.equals("CATALOG")){
    book=id(r.bookCopyId()==null&&old!=null?old.bookCopyId():r.bookCopyId(),"bookCopyId");
    if(old!=null&&!book.toString().equals(old.bookCopyId()))throw AdminApiException.field("bookCopyId","Không đổi sách của dòng đã thêm");
    if(correcting)title=old.titleSnapshot(); // Stock is settled and the website book may be trashed by now: leave it alone.
    else{
-    var locks=new ArrayList<>(inventory.desired(id).keySet());locks.add(book);stock.lockAll(locks);
+    var inOrder=inventory.desired(id);var locks=new ArrayList<>(inOrder.keySet());locks.add(book);stock.lockAll(locks);
     var candidate=match.catalog(book);listing=Long.parseLong(candidate.listingId());code=old==null?candidate.bookCode():old.bookCodeSnapshot();title=text(old==null?candidate.title():old.titleSnapshot(),"title",300,true);
     if(old==null&&weight==null)weight=candidate.weightG();
+    if(restock)restock(id,r,actor,candidate,quantity+(d.status()==Status.DRAFT?inOrder.getOrDefault(book,0L):0));
     if(candidate.salePriceVnd()!=null&&candidate.salePriceVnd()==price)campaign=Long.parseLong(candidate.flashSaleCampaignId());
    }
    if(old!=null&&price==old.unitPriceVnd())campaign=old.flashSaleCampaignId()==null?null:Long.parseLong(old.flashSaleCampaignId());
@@ -109,6 +112,13 @@ public class OrderDraftService {
   }
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
+ }
+ /** wanted: copies this order needs from the sellable stock; a kept order already took its other lines out. */
+ private void restock(long id,ItemRequest r,AdminUser actor,CatalogCandidate book,long wanted){
+  if(book.stock()!=r.expectedStock())throw new AdminApiException(409,"stock_changed");
+  if(r.addStock()!=wanted-book.stock())throw AdminApiException.field("addStock","Số cuốn tăng thêm không khớp số đang thiếu");
+  stock.restock(Long.parseLong(book.id()),r.expectedStock(),r.addStock(),actor);
+  db.note(id,"ORDER_RESTOCK","Tăng tồn nhanh "+book.bookCode()+": "+book.stock()+" → "+(book.stock()+r.addStock()),r.meta(),actor);
  }
  void refresh(long id,boolean weightChanged,boolean moneyChanged){var d=db.require(id,false);
   if(!d.parcelWeightOverridden())db.jdbc.update("update orders set parcel_weight_grams=?,parcel_weight_needs_review=false where id=?",d.totals().totalBookWeightGrams()==null||d.totals().totalBookWeightGrams()==0?null:d.totals().totalBookWeightGrams(),id);
