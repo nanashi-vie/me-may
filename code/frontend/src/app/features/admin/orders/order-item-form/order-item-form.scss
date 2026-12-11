@@ -3,3 +3,21 @@ label > span,
   color: var(--ink);
   font-weight: 700;
 }
+.restock {
+  flex: 1 1 100%;
+}
+.restock button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.restock button[aria-pressed='true'] {
+  border-color: #067647;
+  background: #ecfdf3;
+  color: #067647;
+}
+.restock small {
+  display: block;
+  margin-top: 6px;
+  color: #b45309;
+}

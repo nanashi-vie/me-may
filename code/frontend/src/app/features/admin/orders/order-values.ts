@@ -22,6 +22,7 @@ export function orderError(e: HttpErrorResponse): string {
   const errors: Record<string, string> = {
     version_conflict: 'Đơn đã thay đổi. Tải lại dữ liệu trước khi lưu.',
     stock_conflict: 'Sách không còn đủ số lượng. Kiểm tra tồn trước khi thử lại.',
+    stock_changed: 'Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.',
     stock_capacity_conflict: 'Chưa thể nhập lại tồn vì vượt sức chứa. Kiểm tra số tồn của sách.',
     deposit_required: 'Chưa đủ tiền cọc yêu cầu. Ghi nhận tiền đã nhận hoặc xác nhận ngoại lệ.',
     books_unchecked: 'Cần đối chiếu đủ sách trước khi bàn giao.',

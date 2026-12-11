@@ -77,6 +77,8 @@ export class OrderItemForm {
   readonly matchState = signal<'idle' | 'checking' | 'ready' | 'failed'>('idle');
   /** Catalogue book picked in this form; the search list collapses into it. */
   readonly chosen = signal<CatalogCandidate | null>(null);
+  /** Extra copies the owner confirmed, for exactly this book and stock. */
+  private readonly restock = signal<{ bookId: string; add: number; expectedStock: number } | null>(null);
   /** Manual line replaced by a suggestion, restored when switching back. */
   private manualDraft: {
     title: string;
@@ -153,6 +155,7 @@ export class OrderItemForm {
     this.conflict.set(false);
     this.refreshing.set(false);
     this.chosen.set(null);
+    this.restock.set(null);
     this.manualDraft = null;
     this.manualLot = lastLot(order);
     this.model = {
@@ -192,6 +195,7 @@ export class OrderItemForm {
     if (item?.sourceType !== 'MANUAL') this.search();
   }
   sourceChanged() {
+    this.restock.set(null);
     this.model.bookCopyId = null;
     this.chosen.set(null);
     if (this.model.sourceType === 'MANUAL') {
@@ -237,13 +241,55 @@ export class OrderItemForm {
     this.showChosen(book);
   }
   changeBook() {
+    this.restock.set(null);
     this.model.bookCopyId = null;
     this.chosen.set(null);
     this.focusAfterRender('input[name=q]');
   }
   private showChosen(book: CatalogCandidate) {
+    this.restock.set(null);
     this.chosen.set(book);
     this.focusAfterRender('.picked button');
+  }
+  /** Copies missing to add this line; a kept order already took its other lines out of the stock. */
+  shortage(): number {
+    const book = this.chosen();
+    const quantity = this.model.quantity;
+    if (this.item || this.model.sourceType !== 'CATALOG' || !book || !integer(quantity, 1, 999999)) return 0;
+    const inDraft =
+      this.order?.status === 'DRAFT'
+        ? this.order.items.reduce((n, i) => (i.bookCopyId === book.id ? n + i.quantity : n), 0)
+        : 0;
+    return Math.max(0, quantity + inDraft - book.stock);
+  }
+  restocking(): boolean {
+    const r = this.restock();
+    const book = this.chosen();
+    return !!r && !!book && r.bookId === book.id && r.expectedStock === book.stock && r.add === this.shortage();
+  }
+  toggleRestock() {
+    const book = this.chosen();
+    const add = this.shortage();
+    this.restock.set(this.restocking() || !book || !add ? null : { bookId: book.id, add, expectedStock: book.stock });
+  }
+  quantityChanged() {
+    this.restock.set(null);
+  }
+  /** The server refused the stock this form was showing: read it again and let the owner confirm the new number. */
+  stockChanged() {
+    const book = this.chosen();
+    if (!book) return;
+    this.restock.set(null);
+    this.api
+      .catalog(book.bookCode)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((page) => {
+        const fresh = page?.items.find((b) => b.id === book.id);
+        if (fresh && this.chosen()?.id === book.id) this.chosen.set(fresh);
+      });
   }
   private focusAfterRender(selector: string) {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
@@ -425,6 +471,7 @@ export class OrderItemForm {
   submit() {
     if (!this.valid() || this.locked()) return;
     const m = this.model;
+    const restock = this.restocking() ? this.restock() : null;
     this.saved.emit({
       sourceType: m.sourceType,
       bookCopyId: m.sourceType === 'CATALOG' ? m.bookCopyId : null,
@@ -436,6 +483,8 @@ export class OrderItemForm {
       soldOn: this.item ? m.soldOn : null,
       lotLabel: m.lotLabel.trim() || null,
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
+      addStock: restock?.add ?? null,
+      expectedStock: restock?.expectedStock ?? null,
       matchConfirmation:
         m.sourceType === 'MANUAL' && this.exactMatches().length
           ? {

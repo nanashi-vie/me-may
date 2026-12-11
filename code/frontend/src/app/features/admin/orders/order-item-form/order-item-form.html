@@ -85,6 +85,28 @@
             <div class="notice picked">
               <ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ $implicit: book }" />
               <button type="button" class="secondary" (click)="changeBook()">Đổi sách</button>
+              @if (shortage(); as missing) {
+                <div class="restock">
+                  <button
+                    type="button"
+                    class="secondary"
+                    [attr.aria-pressed]="restocking()"
+                    (click)="toggleRestock()"
+                  >
+                    @if (restocking()) {
+                      Sẽ tăng tồn {{ book.stock }} → {{ book.stock + missing }} khi thêm vào đơn · Bỏ
+                    } @else {
+                      Có thêm {{ missing }} cuốn, tăng tồn {{ book.stock }} → {{ book.stock + missing }}
+                    }
+                  </button>
+                  @if (book.reservedQuantity > 0) {
+                    <small
+                      >Đang giữ {{ book.reservedQuantity }} cuốn cho đơn keep. Chỉ tăng khi có thêm cuốn ngoài số
+                      này.</small
+                    >
+                  }
+                </div>
+              }
             </div>
             <p class="muted">Nhập giá chốt cụ thể cho khách.</p>
           } @else if (model.bookCopyId) {
@@ -154,7 +176,8 @@
               step="1"
               required
               [disabled]="correcting()"
-              [(ngModel)]="model.quantity" /></label
+              [(ngModel)]="model.quantity"
+              (ngModelChange)="quantityChanged()" /></label
           ><label
             ><span>Trọng lượng mỗi quyển (gram) {{ model.sourceType === 'MANUAL' ? '*' : '' }}</span
             ><input
