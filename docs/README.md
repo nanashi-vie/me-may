@@ -50,6 +50,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
 - [Spec Sách bán trong ngày ở Đơn hàng (`ORDER-DAY-SALES-01`, đã triển khai — chờ kiểm trình duyệt và nghiệm thu; contract đã gộp vào [ORDER_ITEMS §4.1](product/ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026))](specs/ORDER_DAY_SALES.md) — dải 3 card Sách bán/Tiền sách/Khối lượng theo Ngày bán trên `/admin/orders`, lọc và sắp đơn theo ngày thêm sách.
 - [Spec Mục Chủ đề (`TOPICS-01`, đã triển khai — chờ nghiệm thu)](specs/TOPICS.md) — thêm danh mục `"Khám phá sách theo chủ đề"` (`V49`), khối Fahasa 8 ô desktop cuộn ngang có mũi tên trên Trang chủ, nav ẩn chủ đề rỗng, xóa chủ đề cho OWNER, lọc/SEO và `/admin/chu-de`.
+- [Spec Lô hàng, tăng tồn nhanh, gợi ý tên sách (`ORDER-LOT-STOCK-01`, owner đã duyệt spec, plan chờ duyệt, chưa code)](specs/ORDER_LOT_STOCK.md), [plan](specs/ORDER_LOT_STOCK_PLAN.md) — ô Lô hàng cho sách website và file Excel, tăng tồn ngay khi thêm sách vào đơn, chia lô trên 3 card Sách bán và lọc đơn theo lô, gợi ý tên sách ngoài đã nhập.
 - [Spec Nhập lại đơn theo mã DH (`ORDER-IMPORT-DH-01`, đã code, giữ tới khi owner nghiệm thu)](specs/ORDER_IMPORT_BY_CODE.md), [plan](specs/ORDER_IMPORT_BY_CODE_PLAN.md) — "Nhập lại" so file Excel thẳng với đơn trên web theo mã `DH-…`, nhận sửa Ngày bán và các cột khác, giữ cuốn web có mà file không có.
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở

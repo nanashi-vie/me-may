@@ -6448,3 +6448,21 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local** (`me_may_dev`, đăng nhập OWNER thử): nền cam và nhãn trắng ở tab Đang đóng gói; bill xanh lá; đơn mẫu DH-000015 bàn giao rồi sửa giá 120.000đ → 135.000đ, Còn thu 15.000đ, ghi chú đúng. Pane không hiện `confirm()` nên đã cho trang tự trả lời Đồng ý. DH-000015 nay là Hoàn tất, còn thu 15.000đ.
 - **Giới hạn đã biết**: đơn gửi hãng vận chuyển đã rời tiệm không có cách sửa giá/gram đúng quy định, vì Mở lại đơn chỉ dành cho kiện còn ở tiệm và bắt mã vận đơn mới.
 - **Bước tiếp**: owner merge `main`; deploy backend trước frontend rồi chủ sửa đơn đang mắc.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01 — Chốt yêu cầu và viết spec lô hàng, tăng tồn nhanh, gợi ý tên sách
+
+- **Mục tiêu (owner yêu cầu 11/12, Asia/Ho_Chi_Minh)**: chủ ghi được lô của sách website, tăng tồn ngay trong form thêm sách vào đơn, xem và lọc theo lô, nhập tên sách ngoài nhanh hơn.
+- **Đã làm**: `/grill-me` 3 vòng, 18 câu, owner chốt hết và xác nhận bản tổng hợp; viết `docs/specs/ORDER_LOT_STOCK.md`, đăng ký ở `docs/README.md` và `docs/PROGRESS.md`.
+- **Đổi hướng trong lúc chốt**: yêu cầu ban đầu là ô "Ghi chú" lưu vào sách; owner chọn lưu Lô hàng theo từng dòng đơn vì cùng một cuốn có thể thuộc lô khác nhau. Cột Excel là "Lô hàng", không đọc "Ghi chú".
+- **Owner cho biết**: chủ có lúc nhập cả thùng thành một dòng, nên giá và gram rất lớn là hợp lệ; chủ tự chuẩn hóa tên lô.
+- **Bẫy đã thấy khi đọc code**: `OrderImportService.update` gửi lô trống cho sách website, nếu giữ nguyên thì nhập Excel sẽ xóa lô; `lower()` với locale `C` không hạ chữ có dấu nên khóa lô phải tách dấu trước; `rangeWords` coi khoảng ngày trống là "hôm nay"; mỗi card đang là một nút nên dòng lô phải tách ra ngoài.
+- **Kiểm tra**: chưa chạy test vì chưa sửa code.
+- **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Chờ owner duyệt spec, rồi viết plan và code trên `claude/order-lot-stock`.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01-C02 — Owner duyệt spec, viết plan
+
+- **Mục tiêu**: viết plan triển khai theo spec owner duyệt 11/12 ("Duyệt, viết plan").
+- **Đã làm**: `docs/specs/ORDER_LOT_STOCK_PLAN.md`, 9 task theo TDD: form lô, Excel, tăng tồn backend, nút tăng tồn, lọc/cộng theo lô backend, card và Bộ lọc, API tên sách, ô gợi ý, kiểm chứng và tài liệu. Cập nhật trạng thái ở spec, README, PROGRESS.
+- **Quyết định trong plan**: một lớp `OrderLots` giữ quy tắc "cùng một lô" cho cả Java và SQL; tổng và số theo lô đọc trong cùng một giao dịch để luôn cộng khớp; ô Tên sách tách thành component riêng `app-title-suggest`.
+- **Kiểm tra**: đối chiếu plan với spec và tên hàm/ràng buộc trong code; chưa chạy test vì chưa sửa code.
+- **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Chờ owner duyệt plan và chọn cách thực thi, rồi tạo `claude/order-lot-stock` từ `dev`.
