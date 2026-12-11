@@ -56,14 +56,14 @@ public class OrderImportPlanner {
    Long qty=amount(r,"Số lượng",r.quantity(),line.quantity(),1,999999),price=amount(r,"Giá bán",r.unitPrice(),line.unitPrice(),0,OrderValidation.MAX_PRICE),weight=amount(r,"Trọng lượng",r.weight(),line.weight(),1,OrderValidation.MAX);
    var soldOn=day(r,line.soldOn());
    String title=line.title(),lot=line.lot(),categoryCode=line.categoryCode(),category=line.category();
+   if(!r.lot().isEmpty()&&!r.lot().equals(s(line.lot()).trim())&&fits(r,OrderExcelFormat.LOT,r.lot(),60))lot=r.lot();
    if(line.manual()){
     if(by==By.ITEM_ID&&!r.title().isEmpty()&&!r.title().equals(s(line.title()).trim())&&fits(r,"Tên sách",r.title(),300))title=r.title();
-    if(!r.lot().isEmpty()&&!r.lot().equals(s(line.lot()).trim())&&fits(r,"Lô",r.lot(),60))lot=r.lot();
    }
    if(issues.size()>before)return;
    if(line.manual()){
     var c=r.category().equalsIgnoreCase(s(line.category()))?null:category(r);if(c!=null){categoryCode=c.code();category=c.name();}
-   }else if(!r.title().isEmpty()&&!TitleMatch.normalize(r.title()).equals(TitleMatch.normalize(line.title()))||!r.lot().isEmpty()||!r.category().isEmpty()&&!r.category().equalsIgnoreCase(s(line.category())))keptByCatalogue(r);
+   }else if(!r.title().isEmpty()&&!TitleMatch.normalize(r.title()).equals(TitleMatch.normalize(line.title()))||!r.category().isEmpty()&&!r.category().equalsIgnoreCase(s(line.category())))keptByCatalogue(r);
    var diffs=new ArrayList<FieldDiff>();
    diff(diffs,"soldOn",line.soldOn(),soldOn);diff(diffs,"quantity",line.quantity(),qty);diff(diffs,"unitPrice",line.unitPrice(),price);diff(diffs,"weight",line.weight(),weight);
    diff(diffs,"title",line.title(),title);diff(diffs,"lot",line.lot(),lot);diff(diffs,"category",line.category(),category);
@@ -76,7 +76,7 @@ public class OrderImportPlanner {
    int before=issues.size();var warnings=new ArrayList<String>();
    Long qty=amount(r,"Số lượng",r.quantity(),1L,1,999999),price=amount(r,"Giá bán",r.unitPrice(),null,0,OrderValidation.MAX_PRICE),weight=amount(r,"Trọng lượng",r.weight(),null,1,OrderValidation.MAX);
    if(r.unitPrice().isEmpty())issue(r,"Giá bán","Nhập Giá bán cho dòng thêm mới.");
-   var soldOn=day(r,today);String source,bookId=null,bookCode=null,title=null,lot=null,categoryCode=null;
+   var soldOn=day(r,today);String source,bookId=null,bookCode=null,title=null,lot=r.lot().isEmpty()?null:r.lot(),categoryCode=null;fits(r,OrderExcelFormat.LOT,r.lot(),60);
    if(!r.bookCode().isEmpty()){
     source="CATALOG";var book=book(r.bookCode());
     if(book==null)issue(r,"Mã sách","Không tìm thấy sách có mã này.");
@@ -89,19 +89,19 @@ public class OrderImportPlanner {
       warnings.add("Giá khác giá hiện tại trên web ("+vnd(c.priceMinVnd())+(c.priceMaxVnd()!=null&&!c.priceMaxVnd().equals(c.priceMinVnd())?"–"+vnd(c.priceMaxVnd()):"")+").");
     }
    }else{
-    source="MANUAL";title=r.title();lot=r.lot().isEmpty()?null:r.lot();fits(r,"Lô",r.lot(),60);
+    source="MANUAL";title=r.title();
     if(title.isEmpty())issue(r,"Tên sách","Nhập Tên sách cho sách ngoài.");
     else if(fits(r,"Tên sách",title,300)&&r.weight().isEmpty())issue(r,"Trọng lượng","Nhập Trọng lượng cho sách ngoài.");
    }
    if(issues.size()>before)return;
-   if("CATALOG".equals(source)){if(!r.lot().isEmpty()||!r.category().isEmpty())keptByCatalogue(r);}
+   if("CATALOG".equals(source)){if(!r.category().isEmpty())keptByCatalogue(r);}
    else{var c=category(r);if(c!=null)categoryCode=c.code();warnings.addAll(sameTitle(title));}
    boolean deleted=!r.itemId().isEmpty();
    if(deleted)warnings.add("Dòng này đã bị xóa trên web. Tích nếu muốn thêm lại.");
    if(similar!=null)warnings.add("Có thể là \""+similar.title()+"\" đã có trong đơn.");
    changes.add(new Change(Kind.ADD,r.row(),null,source,bookId,bookCode,title,lot,categoryCode,soldOn,weight,qty,price,List.of(),deleted||similar!=null,List.copyOf(warnings)));
   }
-  private void keptByCatalogue(FileRow r){note(r,"Tên sách, Lô và Thể loại của sách MM giữ theo kho sách.");}
+  private void keptByCatalogue(FileRow r){note(r,"Tên sách và Thể loại của sách MM giữ theo kho sách.");}
  }
  public Preview plan(Parsed p){
   var issues=new ArrayList<ImportIssue>(p.issues());var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
@@ -127,8 +127,8 @@ public class OrderImportPlanner {
  private OrderPlan plan(Draft d,List<FileRow> rows,Map<Long,Integer> ids){
   var o=d.order;var lines=new LinkedHashMap<Long,Line>();for(var l:lines(o.id()))lines.put(l.id(),l);
   // Every row claims its line first, so a row left out for an error never makes its book look missing from the file.
-  var found=OrderLineMatcher.match(lines.values().stream().map(l->new Web(l.id(),l.bookCode(),l.title(),l.unitPrice(),l.soldOn())).toList(),
-   rows.stream().map(r->new Row(r.row(),whole(r.itemId()),r.bookCode(),r.title(),whole(r.unitPrice()),date(r.soldOn()))).toList());
+  var found=OrderLineMatcher.match(lines.values().stream().map(l->new Web(l.id(),l.bookCode(),l.title(),l.unitPrice(),l.soldOn(),l.lot())).toList(),
+   rows.stream().map(r->new Row(r.row(),whole(r.itemId()),r.bookCode(),r.title(),whole(r.unitPrice()),date(r.soldOn()),r.lot())).toList());
   for(var r:rows){
    if(r.broken())continue;
    var pair=found.pairs().get(r.row());boolean byId=pair!=null&&pair.by()==By.ITEM_ID;

@@ -6,7 +6,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { FileUpload } from '../../../../shared/file-upload/file-upload';
 import { OrderApi } from '../order-api';
 import { ReconcileChange, ReconcileDiff, ReconcileExtra, ReconcileIssue, ReconcileOrderPlan, ReconcilePreview, ReconcileResult } from '../order-models';
-import { vnd } from '../order-values';
+import { lotName, vnd } from '../order-values';
 
 /** dd/MM/yyyy from yyyy-MM-dd. */
 const day = (iso: string) => iso.split('-').reverse().join('/');
@@ -17,7 +17,7 @@ const DIFFS: Record<ReconcileDiff['field'], [string, (value: string) => string]>
   unitPrice: ['Giá', (v) => vnd(Number(v))],
   weight: ['Trọng lượng', (v) => v + 'g'],
   title: ['Tên', (v) => `"${v}"`],
-  lot: ['Lô', (v) => v],
+  lot: ['Lô hàng', (v) => v],
   category: ['Thể loại', (v) => v],
 };
 
@@ -170,8 +170,8 @@ export class OrderImport {
       const renamed = c.diffs.find((d) => d.field === 'title');
       return `${renamed ? renamed.before : c.title}${c.bookCode ? ' · ' + c.bookCode : ''}`;
     }
-    const name = c.sourceType === 'MANUAL' ? `Sách ngoài "${c.title ?? ''}"${c.lot ? ' · Lô ' + c.lot : ''}` : `${c.title ?? ''}${c.bookCode ? ' · ' + c.bookCode : ''}`;
-    return `${name} ${this.line(c)}`;
+    const name = c.sourceType === 'MANUAL' ? `Sách ngoài "${c.title ?? ''}"` : `${c.title ?? ''}${c.bookCode ? ' · ' + c.bookCode : ''}`;
+    return `${name}${c.lot ? ' · ' + lotName(c.lot) : ''} ${this.line(c)}`;
   }
   describeExtra(e: ReconcileExtra) {
     return `${e.title}${e.bookCode ? ' · ' + e.bookCode : ''} ${this.line(e)}`;

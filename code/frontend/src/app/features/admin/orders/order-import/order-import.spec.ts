@@ -114,11 +114,17 @@ describe('OrderImport', () => {
     ];
     checked(t, preview([order({ changes: [change('UPDATE', { title: 'B', diffs }), change('ADD')] })]));
     const rows = Array.from(t.el.querySelectorAll('.change'), (e) => t.text(e));
-    for (const part of ['Ngày bán 30/11/2026 → 18/11/2026', 'SL 1 → 2', 'Giá 45.000đ → 40.000đ', 'Trọng lượng 200g → 210g', 'Tên "A" → "B"', 'Lô (trống) → T11', 'Thể loại Board book → Picture book']) expect(rows[0]).toContain(part);
+    for (const part of ['Ngày bán 30/11/2026 → 18/11/2026', 'SL 1 → 2', 'Giá 45.000đ → 40.000đ', 'Trọng lượng 200g → 210g', 'Tên "A" → "B"', 'Lô hàng (trống) → T11', 'Thể loại Board book → Picture book']) expect(rows[0]).toContain(part);
     expect(rows[1]).toContain('Sách ngoài "Totoro" · Lô T11 ×1 60.000đ · Ngày bán 18/11/2026');
     expect(t.text(t.el)).toContain('Khách Một · Zalo · nick-mot · KH-000110');
     expect(t.text(t.el)).toContain('DH-000123 · Đang keep');
     expect(t.text(t.el)).toContain('Không đổi: 14 dòng');
+  });
+
+  it('shows the lot of a new website book', () => {
+    const t = setup();
+    checked(t, preview([order({ changes: [change('ADD', { sourceType: 'CATALOG', bookCode: 'MM-000001', title: 'Alpha' })] })]));
+    expect(t.text(t.el.querySelector('.change'))).toContain('Alpha · MM-000001 · Lô T11 ×1 ');
   });
 
   it('counts ticks in the summary and on the button', () => {

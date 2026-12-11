@@ -5,9 +5,9 @@ import java.util.function.BiPredicate;
 /** Pairs the Excel rows of one order with its lines on the web. Each line takes at most one row. */
 final class OrderLineMatcher {
  private OrderLineMatcher(){}
- record Web(long itemId,String bookCode,String title,long unitPrice,LocalDate soldOn){}
+ record Web(long itemId,String bookCode,String title,long unitPrice,LocalDate soldOn,String lot){}
  /** itemId, unitPrice and soldOn are null when the file does not have them or they cannot be read. */
- record Row(int row,Long itemId,String bookCode,String title,Long unitPrice,LocalDate soldOn){}
+ record Row(int row,Long itemId,String bookCode,String title,Long unitPrice,LocalDate soldOn,String lot){}
  enum By{ITEM_ID,BOOK_CODE,TITLE}
  record Pair(Web web,By by){}
  /** pairs and similar are keyed by Excel row; similar is a leftover line whose title is close to an unpaired row. */
@@ -32,10 +32,10 @@ final class OrderLineMatcher {
   }
   return new Result(pairs,similar,List.copyOf(left));
  }
- /** Best fit first: same price, then same sale date, then the older line. */
+ /** Best fit first: same price, then same lot, then same sale date, then the older line. */
  private static void take(By by,Map<Integer,Pair> pairs,List<Web> left,List<Row> open,BiPredicate<Row,Web> same){
   var all=new ArrayList<Candidate>();
-  for(var r:open)for(var w:left)if(same.test(r,w))all.add(new Candidate(r,w,(r.unitPrice()!=null&&r.unitPrice()==w.unitPrice()?2:0)+(r.soldOn()!=null&&r.soldOn().equals(w.soldOn())?1:0)));
+  for(var r:open)for(var w:left)if(same.test(r,w))all.add(new Candidate(r,w,(r.unitPrice()!=null&&r.unitPrice()==w.unitPrice()?4:0)+(!blank(r.lot())&&OrderLots.key(r.lot()).equals(OrderLots.key(w.lot()))?2:0)+(r.soldOn()!=null&&r.soldOn().equals(w.soldOn())?1:0)));
   all.sort(Comparator.comparingInt(Candidate::fit).reversed().thenComparingInt(c->c.row().row()).thenComparingLong(c->c.web().itemId()));
   for(var c:all)if(open.contains(c.row())&&left.remove(c.web())){open.remove(c.row());pairs.put(c.row().row(),new Pair(c.web(),by));}
  }

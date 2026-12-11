@@ -45,7 +45,7 @@ public class OrderSheetReader {
    if(broken.stream().noneMatch(b->IDENTITY.contains(b.column()))&&IDENTITY.stream().allMatch(h->v.getOrDefault(h,"").isEmpty()))continue; // blank or the owner's own total row
    if(rows.size()>=MAX_ROWS)throw BookImportException.file(413,"order_import_limit","Tối đa "+MAX_ROWS+" dòng dữ liệu.");
    issues.addAll(broken);
-   rows.add(new FileRow(number,get(v,"Mã dòng"),get(v,"Mã khách"),get(v,"Tên khách"),orderCode(get(v,"Mã đơn")),get(v,"Mã sách"),get(v,"Lô"),get(v,"Ngày bán"),get(v,"Thể loại"),get(v,"Tên sách"),get(v,"Số lượng"),get(v,"Giá bán"),get(v,"Trọng lượng"),!broken.isEmpty()));
+   rows.add(new FileRow(number,get(v,"Mã dòng"),get(v,"Mã khách"),get(v,"Tên khách"),orderCode(get(v,"Mã đơn")),get(v,"Mã sách"),get(v,OrderExcelFormat.LOT),get(v,"Ngày bán"),get(v,"Thể loại"),get(v,"Tên sách"),get(v,"Số lượng"),get(v,"Giá bán"),get(v,"Trọng lượng"),!broken.isEmpty()));
   }
   return new Parsed(sheet,List.copyOf(rows),List.copyOf(issues));
  }
@@ -60,11 +60,13 @@ public class OrderSheetReader {
  private static Table header(XSSFSheet sheet){
   for(int i=0;i<HEADER_ROWS;i++){
    var row=sheet.getRow(i);if(row==null)continue;
-   var columns=new LinkedHashMap<String,Integer>();
+   var columns=new LinkedHashMap<String,Integer>();Integer oldLot=null;
    for(var cell:row)if(cell.getCellType()==CellType.STRING){
     String text=TitleMatch.normalize(cell.getStringCellValue());
     for(String h:OrderExcelFormat.HEADERS)if(TitleMatch.normalize(h).equals(text))columns.putIfAbsent(h,cell.getColumnIndex());
+    if(oldLot==null&&TitleMatch.normalize(OrderExcelFormat.OLD_LOT).equals(text))oldLot=cell.getColumnIndex();
    }
+   if(oldLot!=null)columns.putIfAbsent(OrderExcelFormat.LOT,oldLot);
    if(columns.containsKey("Mã đơn")&&(columns.containsKey("Tên sách")||columns.containsKey("Mã sách")||columns.containsKey("Mã dòng")))return new Table(sheet,i,columns);
   }
   return null;
