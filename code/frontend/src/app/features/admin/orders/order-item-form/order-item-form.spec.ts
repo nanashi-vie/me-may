@@ -462,6 +462,7 @@ describe('OrderItemForm', () => {
       const { c, f, api } = setup();
       c.open(withLots);
       c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
       f.detectChanges();
       expect(api.lots).toHaveBeenCalled();
       expect(c.model.lotLabel).toBe('Lô Mỹ 11');
@@ -475,11 +476,46 @@ describe('OrderItemForm', () => {
       c.submit();
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô 12', soldOn: null }));
     });
-    it('has no lot box for website books', () => {
+    it('offers an empty lot box for website books and sends what was typed', () => {
       const { c, f } = setup();
       c.open(withLots);
       f.detectChanges();
-      expect(f.nativeElement.querySelector('input[name="lot"]')).toBeNull();
+      expect(c.model.lotLabel).toBe('');
+      expect((f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement).getAttribute('list')).toBe('order-lots');
+      c.choose(book);
+      Object.assign(c.model, { unitPriceVnd: 1000, lotLabel: '  Lô 12 ' });
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ sourceType: 'CATALOG', lotLabel: 'Lô 12' }));
+    });
+    it('gives each source its own lot', () => {
+      const { c } = setup();
+      c.open(withLots);
+      const pick = (source: 'CATALOG' | 'MANUAL') => {
+        c.model.sourceType = source;
+        c.sourceChanged();
+        return c.model.lotLabel;
+      };
+      expect([pick('MANUAL'), pick('CATALOG'), pick('MANUAL')]).toEqual(['Lô Mỹ 11', '', 'Lô Mỹ 11']);
+    });
+    it('keeps the typed lot when an outside book turns into a suggested website book', () => {
+      const { c } = setup();
+      c.open(withLots);
+      c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
+      c.model.lotLabel = 'Lô 9';
+      c.pickSuggestion(book);
+      expect(c.model.lotLabel).toBe('Lô 9');
+    });
+    it('keeps the lot of a saved website line when another field changes', () => {
+      const { c } = setup();
+      c.open(withLots, { ...item, sourceType: 'CATALOG', bookCopyId: '6', soldOn: '2026-11-20', lotLabel: 'Lô 3' } as OrderItem);
+      c.model.unitPriceVnd = 80000;
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ unitPriceVnd: 80000, lotLabel: 'Lô 3' }));
     });
     it('edits the sale date of a saved line but never into the future', () => {
       const { c, f } = setup();

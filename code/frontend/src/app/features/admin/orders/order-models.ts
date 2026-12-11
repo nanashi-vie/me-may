@@ -121,7 +121,7 @@ export interface OrderItem {
   addedAt: string;
   /** Sale date (yyyy-MM-dd, shop clock); starts as the day the line was added. */
   soldOn: string;
-  /** Stock lot an outside book came from, in the owner's own words; null for website books. */
+  /** Stock lot this copy came from, in the owner's own words. */
   lotLabel: string | null;
   /** Running campaign this line's price came from; null otherwise. */
   flashSaleCampaignId: string | null;

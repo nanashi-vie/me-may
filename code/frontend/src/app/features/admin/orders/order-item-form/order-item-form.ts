@@ -85,6 +85,8 @@ export class OrderItemForm {
     categoryCode: string | null;
     categoryText: string;
   } | null = null;
+  /** Lot of the outside-book side, put back when the source switches to it. */
+  private manualLot = '';
   model = {
     sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL',
     bookCopyId: null as string | null,
@@ -152,6 +154,7 @@ export class OrderItemForm {
     this.refreshing.set(false);
     this.chosen.set(null);
     this.manualDraft = null;
+    this.manualLot = lastLot(order);
     this.model = {
       sourceType: item?.sourceType ?? 'CATALOG',
       bookCopyId: item?.bookCopyId ?? null,
@@ -162,7 +165,7 @@ export class OrderItemForm {
       reason: '',
       confirmed: false,
       soldOn: item?.soldOn ?? shopDay(),
-      lotLabel: item ? (item.lotLabel ?? '') : lastLot(order),
+      lotLabel: item?.lotLabel ?? '',
       categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
       categoryText: '',
     };
@@ -194,10 +197,13 @@ export class OrderItemForm {
     if (this.model.sourceType === 'MANUAL') {
       if (this.manualDraft) Object.assign(this.model, this.manualDraft);
       else this.model.unitPriceVnd = null;
+      this.model.lotLabel = this.manualLot;
       this.categoryTouched.set(false);
       this.manualDraft = null;
       this.titleChanged(this.model.title);
     } else {
+      this.manualLot = this.model.lotLabel;
+      this.model.lotLabel = '';
       this.model.unitPriceVnd = null;
       this.check('');
       this.search();
@@ -219,6 +225,7 @@ export class OrderItemForm {
   pickSuggestion(book: CatalogCandidate) {
     const { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText } = this.model;
     this.manualDraft = { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText };
+    this.manualLot = this.model.lotLabel;
     this.model.categoryCode = null;
     this.model.categoryText = '';
     this.categoryOpen.set(false);
@@ -427,7 +434,7 @@ export class OrderItemForm {
       unitWeightGrams: m.unitWeightGrams,
       reason: m.reason.trim() || null,
       soldOn: this.item ? m.soldOn : null,
-      lotLabel: m.sourceType === 'MANUAL' ? m.lotLabel.trim() || null : null,
+      lotLabel: m.lotLabel.trim() || null,
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
       matchConfirmation:
         m.sourceType === 'MANUAL' && this.exactMatches().length

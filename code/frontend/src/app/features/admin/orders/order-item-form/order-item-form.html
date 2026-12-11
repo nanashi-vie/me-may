@@ -163,24 +163,20 @@
               min="1"
               step="1"
               [(ngModel)]="model.unitWeightGrams" /></label
-          >@if (model.sourceType === 'MANUAL') {
-            <label
-              ><span>Lô hàng</span
-              ><input
-                name="lot"
-                maxlength="60"
-                autocomplete="off"
-                list="order-lots"
-                placeholder="Không bắt buộc"
-                [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
-                @for (lot of lots(); track lot) {
-                  <option [value]="lot"></option>
-                }
-              </datalist></label
-            >
-          } @else {
-            <span aria-hidden="true"></span>
-          }
+          ><label
+            ><span>Lô hàng</span
+            ><input
+              name="lot"
+              maxlength="60"
+              autocomplete="off"
+              list="order-lots"
+              placeholder="Không bắt buộc"
+              [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
+              @for (lot of lots(); track lot) {
+                <option [value]="lot"></option>
+              }
+            </datalist></label
+          >
           @if (model.sourceType === 'MANUAL') {
             <div class="category-box full">
               <label for="item-category"><span>Thể loại</span></label>

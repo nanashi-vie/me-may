@@ -92,8 +92,7 @@ public class OrderDraftService {
   }
   if(weight!=null)number(weight,"unitWeightGrams",1,MAX);
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
-  String lot=source.equals("MANUAL")?text(r.lotLabel(),"lotLabel",60,false):null;
-  if(lot==null&&source.equals("CATALOG")&&r.lotLabel()!=null&&!r.lotLabel().isBlank())throw AdminApiException.field("lotLabel","Lô hàng chỉ dành cho sách ngoài");
+  String lot=text(r.lotLabel(),"lotLabel",60,false);
   var catCode=r.categoryCode()==null?"":r.categoryCode().trim();Long category=null;
   if(!catCode.isEmpty()){
    if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");

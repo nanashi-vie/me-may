@@ -91,4 +91,23 @@ class OrderMigrationTest {
    assertThat(jdbc.queryForList("select distinct fulfillment_type from orders",String.class)).containsExactly("KEEP");
   }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
  }
+ @Test void v52AllowsLotsOnWebsiteBooksAndKeepsOldOnes(){
+  String schema="order_"+UUID.randomUUID().toString().replace("-","");var jdbc=PgTestData.jdbc(schema);
+  var cfg=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
+  try{
+   cfg.target("51").load().migrate();
+   long admin=jdbc.queryForObject("insert into admin_user(email,password_hash,role) values('owner@v52.test','x','OWNER') returning id",Long.class);
+   long customer=jdbc.queryForObject("insert into customer(full_name) values('Synthetic customer') returning id",Long.class);
+   long order=jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot) values(?,'KH-TEST','Synthetic customer') returning id",Long.class,customer);
+   jdbc.update("insert into order_items(order_id,source_type,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by,lot_label) values(?,'MANUAL','Outside',1000,1,100,?,'Lô 1')",order,admin);
+   long book=jdbc.queryForObject("insert into book_copy(book_code,title) values('MM-TEST','Website') returning id",Long.class);
+   long listing=jdbc.queryForObject("insert into listing(book_copy_id,slug) values(?,'website') returning id",Long.class,book);
+   jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'CATALOG',?,?,'MM-TEST','Website',1000,1,100,?)",order,book,listing,admin);
+   assertThatThrownBy(()->jdbc.update("update order_items set lot_label='Lô 2' where source_type='CATALOG'")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+   cfg.target("52").load().migrate();
+   jdbc.update("update order_items set lot_label='Lô 2' where source_type='CATALOG'");
+   assertThat(jdbc.queryForList("select lot_label from order_items order by id",String.class)).containsExactly("Lô 1","Lô 2");
+   assertThatThrownBy(()->jdbc.update("update order_items set category_id=(select min(id) from category) where source_type='CATALOG'")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
+ }
 }
