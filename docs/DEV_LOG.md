@@ -6435,3 +6435,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: gỡ nhãn ở thẻ sách, chi tiết, gợi ý tìm kiếm, danh sách quan tâm; bỏ `showStock`. Để không lộ gián tiếp: nút, tiêu đề hộp thoại và nội dung nhắn luôn là "Liên hệ", danh sách quan tâm cho chọn và hỏi cả sách đã hết. API vẫn trả `availability`; backend và admin không đổi.
 - **Kiểm tra** (`code/frontend`): 7 test đỏ trước rồi xanh; `npx ng test --watch=false` 103 file, 979 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Trình duyệt local với sách hết hàng MM-000012: chi tiết, hộp thoại Liên hệ, danh sách quan tâm, gợi ý tìm kiếm, `/sach`. Popup Thêm sách vẫn chưa xem trên trình duyệt.
 - **Git & tiếp theo**: owner yêu cầu commit + push `dev` (10/12); chưa merge `main`, chưa deploy; deploy chỉ cần frontend.
+
+### 2026-12-11 — ORDER-PICKUP-FIX-01 — Sửa sách trên đơn Khách tự lấy đã hoàn tất, đổi hai chỗ màu
+
+- **Mục tiêu (owner chốt qua `/grill-me` 2 vòng, 11/12, Asia/Ho_Chi_Minh)**: (1) đơn Khách tự lấy đã Hoàn tất sửa được dòng sách nhập sai ngay trên đơn, không xóa/sao chép hay mở lại; (2) dòng đơn đã đối chiếu nền cam; (3) "Đã thanh toán đủ" trên bill chữ xanh lá.
+- **Owner chốt**: chỉ áp cho Khách tự lấy (đơn gửi hãng vận chuyển dùng Mở lại đơn); sửa giá, gram/quyển, ngày bán, lô, thể loại, tên sách ngoài; khóa số lượng, thêm, xóa, đổi sách; lý do bắt buộc, lịch sử có giá trị cũ → mới, không cần PIN; lệch tiền vẫn cho lưu, chủ tự Nhận cọc/Hoàn tiền.
+- **Phương án bỏ**: xóa rồi sao chép đơn (phải ghi hoàn đơn không có thật, đổi mã và ngày doanh thu, nhập lại cọc).
+- **Trạng thái**: xong code, test và tài liệu; owner yêu cầu commit + push `dev` (11/12); chưa merge `main`, chưa deploy.
+- **Thay đổi**: `OrderDraftService.writeItem` nhận đơn COMPLETED + PICKUP khi sửa dòng có sẵn, ghi chú `ITEM_CORRECTED`, bỏ qua tồn/COD/cân; `OrderPickupCorrectionTest` mới. Frontend: `order-values.correctable`, form sách (khóa SL, lý do, tổng cũ → mới), nút Sửa ở chi tiết đơn, màu ở `order-list.scss` và `order-bill.scss`.
+- **Quyết định khi làm**: lý do tối đa 300 ký tự vì ghi chú giới hạn 1000 và còn chứa giá trị cũ → mới; không đọc sách website để vẫn sửa được khi sách đã vào Thùng rác; từ chối lưu khi không có gì đổi.
+- **Kiểm tra**: test backend và frontend mới chạy đỏ trước rồi xanh. `bash code/backend/run-local.sh -B -ntp test` (root): 772 chạy, 0 lỗi, 3 bỏ qua. `npx ng test --watch=false` (`code/frontend`): 103 file, 984 test đạt. `npx ng build` đạt, 2 cảnh báo SCSS có sẵn.
+- **Trình duyệt local** (`me_may_dev`, đăng nhập OWNER thử): nền cam và nhãn trắng ở tab Đang đóng gói; bill xanh lá; đơn mẫu DH-000015 bàn giao rồi sửa giá 120.000đ → 135.000đ, Còn thu 15.000đ, ghi chú đúng. Pane không hiện `confirm()` nên đã cho trang tự trả lời Đồng ý. DH-000015 nay là Hoàn tất, còn thu 15.000đ.
+- **Giới hạn đã biết**: đơn gửi hãng vận chuyển đã rời tiệm không có cách sửa giá/gram đúng quy định, vì Mở lại đơn chỉ dành cho kiện còn ở tiệm và bắt mã vận đơn mới.
+- **Bước tiếp**: owner merge `main`; deploy backend trước frontend rồi chủ sửa đơn đang mắc.

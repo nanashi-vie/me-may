@@ -27,7 +27,7 @@ import {
   OrderItem,
   Page,
 } from '../order-models';
-import { integer, product, vnd } from '../order-values';
+import { correctable, integer, product, vnd } from '../order-values';
 import { fold, matchCategories } from './category-match';
 /** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail) {
@@ -343,7 +343,7 @@ export class OrderItemForm {
           'Dòng sách đã bị xóa. Nội dung nhập được giữ để bạn kiểm tra trước khi đóng.',
         );
     }
-    if (!['DRAFT', 'KEEPING'].includes(order.status))
+    if (!this.writable())
       this.error.set('Đơn đã khóa sửa sách. Nội dung nhập vẫn được giữ để kiểm tra.');
   }
   totalPrice() {
@@ -352,7 +352,36 @@ export class OrderItemForm {
   totalWeight() {
     return product(this.model.unitWeightGrams, this.model.quantity);
   }
+  /** Fixing a typing mistake on a completed pickup order; the quantity is settled. */
+  correcting() {
+    return !!this.item && !!this.order && correctable(this.order);
+  }
+  private writable() {
+    return ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '') || this.correcting();
+  }
+  private changed() {
+    const m = this.model;
+    const i = this.item!;
+    return (
+      m.title.trim() !== i.titleSnapshot ||
+      m.unitPriceVnd !== i.unitPriceVnd ||
+      m.unitWeightGrams !== i.unitWeightGrams ||
+      m.soldOn !== i.soldOn ||
+      m.lotLabel.trim() !== (i.lotLabel ?? '') ||
+      m.categoryCode !== (i.categoryCode ?? null)
+    );
+  }
+  /** Order total before and after the correction, and what is then left to collect (negative: to refund). */
+  correctedTotal() {
+    const line = this.totalPrice();
+    if (!this.correcting() || line === null) return null;
+    const { orderTotal, goodsTotal, paidAmount } = this.order!.totals;
+    const before = orderTotal ?? goodsTotal;
+    const after = before - this.item!.unitPriceVnd * this.item!.quantity + line;
+    return { before, after, due: after - paidAmount };
+  }
   requiresReason() {
+    if (this.correcting()) return true;
     return (
       this.order?.status === 'KEEPING' &&
       !!this.item &&
@@ -362,7 +391,7 @@ export class OrderItemForm {
   valid() {
     if (
       !this.order ||
-      !['DRAFT', 'KEEPING'].includes(this.order.status) ||
+      !this.writable() ||
       (this.item && !this.order.items.some((i) => i.id === this.item!.id))
     )
       return false;
@@ -375,6 +404,7 @@ export class OrderItemForm {
         ? m.sourceType === 'CATALOG' && this.order?.status === 'DRAFT'
         : integer(m.unitWeightGrams, 1)) &&
       (!this.requiresReason() || !!m.reason.trim()) &&
+      (!this.correcting() || this.changed()) &&
       (!this.item || (!!m.soldOn && m.soldOn <= shopDay())) &&
       m.lotLabel.trim().length <= 60 &&
       !this.categoryInvalid() &&

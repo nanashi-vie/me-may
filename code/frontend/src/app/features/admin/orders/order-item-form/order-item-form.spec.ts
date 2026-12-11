@@ -72,6 +72,64 @@ describe('OrderItemForm', () => {
     ]);
     for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
   });
+  describe('on a completed pickup order', () => {
+    const done = {
+      status: 'COMPLETED', shippingProvider: 'PICKUP', version: 5,
+      items: [{ ...item, soldOn: '2026-12-01' }],
+      totals: { orderTotal: 225000, goodsTotal: 225000, paidAmount: 225000, balance: 0 },
+    } as OrderDetail;
+    const opened = async (over: Partial<OrderDetail> = {}) => {
+      const t = setup();
+      const order = { ...done, ...over } as OrderDetail;
+      t.c.open(order, order.items[0]);
+      const render = async () => {
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      await render();
+      const text = () => (t.f.nativeElement.textContent as string).replace(/\s+/g, ' ');
+      return { ...t, render, text };
+    };
+    it('locks the quantity and needs a change plus a reason', async () => {
+      const { c, f, render } = await opened();
+      expect(f.nativeElement.textContent).not.toContain('thêm dòng mới');
+      expect((f.nativeElement.querySelector('input[name=quantity]') as HTMLInputElement).disabled).toBe(true);
+      c.model.reason = 'Gõ nhầm';
+      expect(c.valid()).toBe(false);
+      c.model.unitPriceVnd = 80000;
+      c.model.reason = ' ';
+      expect(c.valid()).toBe(false);
+      c.model.reason = 'Gõ nhầm giá';
+      await render();
+      expect(c.valid()).toBe(true);
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ unitPriceVnd: 80000, quantity: 3, reason: 'Gõ nhầm giá' }));
+    });
+    it('shows the total before and after and what is left to settle', async () => {
+      const { c, render, text } = await opened();
+      c.model.unitPriceVnd = 80000;
+      await render();
+      expect(text()).toContain('Tổng đơn225.000đ → 240.000đ');
+      expect(text()).toContain('Còn thu15.000đ');
+      c.model.unitPriceVnd = 70000;
+      await render();
+      expect(text()).toContain('Cần hoàn15.000đ');
+    });
+    it('stays locked for a carrier order and after a reload that returned the order', async () => {
+      const { c } = await opened({ shippingProvider: 'JNT' });
+      Object.assign(c.model, { unitPriceVnd: 80000, reason: 'Gõ nhầm' });
+      expect(c.valid()).toBe(false);
+      c.rebase(done);
+      expect(c.error()).toBe('');
+      expect(c.valid()).toBe(true);
+      c.rebase({ ...done, status: 'CANCELLED' } as OrderDetail);
+      expect(c.valid()).toBe(false);
+    });
+  });
   it('pages the catalogue without submitting the form and blocks busy lookup clicks', async () => {
     vi.useFakeTimers();
     try {

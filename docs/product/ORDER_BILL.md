@@ -188,7 +188,7 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 | Có phí ship | Tiền sách, Phí ship, Tổng tiền, Đã thanh toán, dòng cuối |
 | Phí ship bằng 0 | Phí ship Miễn phí |
 | Ô phí ship trống | "Tạm tính, chưa gồm phí ship"; ô Phí ship "nhập phí", dòng tổng là Tạm tính |
-| Dòng cuối | Cần thanh toán / Đã thanh toán đủ / Tiền thừa |
+| Dòng cuối | Cần thanh toán / Đã thanh toán đủ (xanh lá, 11/12) / Tiền thừa; hai dòng còn lại đỏ |
 
 - Tiền sách là `goodsTotal` (= tổng tiền các dòng; không còn giảm giá đơn từ V50).
 - Khung 560px, màu cố định, nút ‹ Trước / Sau › nằm ngoài khung. 12 dòng mỗi trang, có

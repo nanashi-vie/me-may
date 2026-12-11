@@ -1,4 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { OrderDetail } from './order-models';
+/** A completed pickup order cannot be reopened, so typing mistakes on its books are fixed in place. */
+export const correctable = (d: OrderDetail) => d.status === 'COMPLETED' && d.shippingProvider === 'PICKUP';
 export const MAX_ORDER_VALUE = Number.MAX_SAFE_INTEGER;
 export const vnd = (value: number | null | undefined) =>
   value == null

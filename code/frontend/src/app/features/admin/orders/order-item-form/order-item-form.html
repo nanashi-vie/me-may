@@ -153,6 +153,7 @@
               max="999999"
               step="1"
               required
+              [disabled]="correcting()"
               [(ngModel)]="model.quantity" /></label
           ><label
             ><span>Trọng lượng mỗi quyển (gram) {{ model.sourceType === 'MANUAL' ? '*' : '' }}</span
@@ -223,7 +224,7 @@
             </div>
           }
           <small class="full"
-            >Trọng lượng lưu riêng cho dòng sách. Khác giá hoặc gram: thêm dòng mới.</small
+            >Trọng lượng lưu riêng cho dòng sách.{{ correcting() ? '' : ' Khác giá hoặc gram: thêm dòng mới.' }}</small
           >
           @if (item) {
             <label
@@ -239,11 +240,11 @@
         </div>
         @if (requiresReason()) {
           <label
-            ><span>Lý do giảm số lượng *</span
+            ><span>{{ correcting() ? 'Lý do sửa *' : 'Lý do giảm số lượng *' }}</span
             ><textarea
               name="reason"
               required
-              maxlength="1000"
+              [attr.maxlength]="correcting() ? 300 : 1000"
               [(ngModel)]="model.reason"
             ></textarea>
           </label>
@@ -254,6 +255,19 @@
         <p class="split-line">
           <span>Tổng trọng lượng</span><strong>{{ totalWeight() ?? 'Chưa đủ' }} g</strong>
         </p>
+        @if (correctedTotal(); as t) {
+          <p class="split-line">
+            <span>Tổng đơn</span
+            ><strong>{{ t.after === t.before ? money(t.after) : money(t.before) + ' → ' + money(t.after) }}</strong>
+          </p>
+          <p class="split-line">
+            <span>{{ t.due > 0 ? 'Còn thu' : t.due < 0 ? 'Cần hoàn' : 'Đã thanh toán đủ' }}</span
+            >@if (t.due) {<strong>{{ money(t.due < 0 ? -t.due : t.due) }}</strong>}
+          </p>
+          @if (t.due) {
+            <p class="muted">Lưu xong, ghi Nhận cọc hoặc Hoàn tiền ở phần Thanh toán của đơn.</p>
+          }
+        }
         <footer class="form-footer">
           <button type="button" class="secondary" (click)="requestClose()">Hủy</button
           ><button class="primary" [disabled]="!valid() || form.invalid">
