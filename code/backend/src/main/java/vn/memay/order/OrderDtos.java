@@ -61,12 +61,14 @@ public final class OrderDtos {
  }
  /** One contact handle for the list, TikTok, Threads, Zalo, Facebook, then Instagram; read from the live profile. */
  public record CustomerChannel(String type,String value){}
- public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String soldFrom,String soldTo,String keepWarning,int page,int size,String group,String sort,String packing){
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,null,null,keepWarning,page,size,group,null,null);}
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,null,null,keepWarning,page,size,group,null,null);}
+ public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String soldFrom,String soldTo,String keepWarning,int page,int size,String group,String sort,String packing,String lot,Boolean noLot){
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,null,null,keepWarning,page,size,group,null,null,null,null);}
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,null,null,keepWarning,page,size,group,null,null,null,null);}
  }
  /** Books sold on the given Vietnam days, by line sale date; cancelled, returned and trashed orders excluded. */
- public record SalesSummary(LocalDate soldFrom,LocalDate soldTo,long books,long orders,long bookAmountVnd,long weightGrams,long booksMissingWeight){}
+ public record SalesSummary(LocalDate soldFrom,LocalDate soldTo,long books,long orders,long bookAmountVnd,long weightGrams,long booksMissingWeight,boolean allDates,List<LotSales> lots){}
+ /** Part of a SalesSummary; label is null for books without a lot. */
+ public record LotSales(String label,long books,long bookAmountVnd,long weightGrams,long booksMissingWeight){}
  public record OrderStats(long keeping,long soon,long due,long overdue,long readyToShip,long completed,long draft,long cancelled,long returned,long readyUnchecked){}
  public record Page<T>(List<T> items,int page,int size,long totalElements,long totalPages){}
  public record CatalogCandidate(String id,String listingId,String bookCode,String title,Long weightG,Long priceMinVnd,Long priceMaxVnd,long stock,String publication,long version,String coverUrl,Long salePriceVnd,String flashSaleCampaignId,long reservedQuantity,long totalStock,boolean exact){

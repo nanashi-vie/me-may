@@ -39,7 +39,7 @@ class OrderDraftTest extends OrderTestSupport {
   long id=draft();
   drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Lot synthetic",1000L,1L,100L,null,null,null,"  Lô Mỹ 11/26 "),owner);
   var line=orders.require(id,false).items().getFirst();assertThat(line.lotLabel()).isEqualTo("Lô Mỹ 11/26");
-  assertThat(orderQueries.recentLots(owner)).first().isEqualTo("Lô Mỹ 11/26");
+  assertThat(orderQueries.lots(false,owner)).first().isEqualTo("Lô Mỹ 11/26");
   drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,""),owner);
   assertThat(orders.require(id,false).items().getFirst().lotLabel()).isNull();
   assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Long lot",1000L,1L,100L,null,null,null,"x".repeat(61)),owner)).isInstanceOf(AdminApiException.class);

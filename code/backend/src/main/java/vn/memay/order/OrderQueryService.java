@@ -39,9 +39,9 @@ public class OrderQueryService {
   },args.toArray());
   String q=text(f.q(),"q",200,false);
   var tokens=q==null?List.<String>of():itemTokens(q);
-  LocalDate soldFrom=date(f.soldFrom(),"soldFrom"),soldTo=date(f.soldTo(),"soldTo");
-  if((!tokens.isEmpty()||soldFrom!=null||soldTo!=null)&&!rows.isEmpty()){
-   var matched=matchedItems(rows,tokens,soldFrom,soldTo);
+  LocalDate soldFrom=date(f.soldFrom(),"soldFrom"),soldTo=date(f.soldTo(),"soldTo");var lot=OrderLots.filter(f.lot(),f.noLot());
+  if((!tokens.isEmpty()||soldFrom!=null||soldTo!=null||lot!=null)&&!rows.isEmpty()){
+   var matched=matchedItems(rows,tokens,soldFrom,soldTo,lot);
    if(!matched.isEmpty()){
     rows=rows.stream().map(row->{
      var list=matched.get(row.id());
@@ -51,24 +51,30 @@ public class OrderQueryService {
   }
   return new Page<>(rows,f.page(),f.size(),count,(count+f.size()-1)/f.size());
  }
- /** Day sales cards: no dates means today in Vietnam; only lines whose sale date is in range count. */
- public SalesSummary salesSummary(String soldFrom,String soldTo,AdminUser actor){access.requireOwner(actor,false);
+ /** Day sales cards: no dates means today in Vietnam unless all is set; only lines whose sale date is in range count. */
+ @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ) // The lots must add up to the totals.
+ public SalesSummary salesSummary(String soldFrom,String soldTo,boolean all,String lot,Boolean noLot,AdminUser actor){access.requireOwner(actor,false);
   LocalDate from=date(soldFrom,"soldFrom"),to=date(soldTo,"soldTo");
-  if(from==null&&to==null)from=to=db.clock.instant().atZone(ZONE).toLocalDate();
+  if(all&&(from!=null||to!=null))throw AdminApiException.field("soldFrom","Chọn ngày hoặc tất cả các ngày");
+  if(!all&&from==null&&to==null)from=to=db.clock.instant().atZone(ZONE).toLocalDate();
   if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("soldFrom","Ngày bắt đầu phải trước ngày kết thúc");
-  var sql=new StringBuilder("select coalesce(sum(i.quantity),0) books,count(distinct o.id) orders,coalesce(sum(i.unit_price_vnd::numeric*i.quantity),0) amount,"
-   +"coalesce(sum(i.unit_weight_grams::numeric*i.quantity) filter(where i.unit_weight_grams is not null),0) grams,coalesce(sum(i.quantity) filter(where i.unit_weight_grams is null),0) missing "
-   +"from order_items i join orders o on o.id=i.order_id where o.deleted_at is null and o.status in ('DRAFT','KEEPING','READY_TO_SHIP','COMPLETED')");
+  var only=OrderLots.filter(lot,noLot);
+  String figures="coalesce(sum(i.quantity),0) books,count(distinct o.id) orders,coalesce(sum(i.unit_price_vnd::numeric*i.quantity),0) amount,"
+   +"coalesce(sum(i.unit_weight_grams::numeric*i.quantity) filter(where i.unit_weight_grams is not null),0) grams,coalesce(sum(i.quantity) filter(where i.unit_weight_grams is null),0) missing";
+  var lines=new StringBuilder(" from order_items i join orders o on o.id=i.order_id where o.deleted_at is null and o.status in ('DRAFT','KEEPING','READY_TO_SHIP','COMPLETED')");
   var args=new ArrayList<Object>();
-  if(from!=null){sql.append(" and i.sold_on>=?");args.add(java.sql.Date.valueOf(from));}
-  if(to!=null){sql.append(" and i.sold_on<=?");args.add(java.sql.Date.valueOf(to));}
+  if(from!=null){lines.append(" and i.sold_on>=?");args.add(java.sql.Date.valueOf(from));}
+  if(to!=null){lines.append(" and i.sold_on<=?");args.add(java.sql.Date.valueOf(to));}
+  if(only!=null)only.append(lines,args,"i.lot_label");
+  List<LotSales> lots=only!=null?List.of():db.jdbc.query("select (array_agg(i.lot_label order by i.added_at desc,i.id desc))[1] label,"+figures+lines+" group by "+OrderLots.sql("i.lot_label")+" order by ("+OrderLots.sql("i.lot_label")+" is null),books desc,amount desc,"+OrderLots.sql("i.lot_label"),
+   (r,n)->new LotSales(r.getString("label"),r.getLong("books"),checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing")),args.toArray());
   LocalDate f=from,t=to;
-  return db.jdbc.queryForObject(sql.toString(),(r,n)->new SalesSummary(f,t,r.getLong("books"),r.getLong("orders"),
-   checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing")),args.toArray());
+  return db.jdbc.queryForObject("select "+figures+lines,(r,n)->new SalesSummary(f,t,r.getLong("books"),r.getLong("orders"),
+   checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing"),all,lots),args.toArray());
  }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */
  public OrderStats stats(OrderFilter f,AdminUser actor){access.requireOwner(actor,false);Instant now=db.clock.instant();where(f,now);sortOrder(f.sort());
-  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),"ALL",0,1,"ALL",null,null),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
+  var w=where(new OrderFilter(f.q(),"ALL",f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),"ALL",0,1,"ALL",null,null,f.lot(),f.noLot()),now);var args=new ArrayList<Object>();args.add(Timestamp.from(now));args.add(java.sql.Date.valueOf(now.atZone(ZONE).toLocalDate()));args.addAll(w.args());
   String sql="with t as(select cast(? as timestamptz) moment,cast(? as date) today) select count(*) filter(where status='KEEPING'),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+" between t.today+1 and t.today+3),count(*) filter(where status='KEEPING' and keep_until>t.moment and "+END_DATE+"=t.today),count(*) filter(where status='KEEPING' and keep_until<=t.moment),count(*) filter(where status='READY_TO_SHIP'),count(*) filter(where status='COMPLETED'),count(*) filter(where status='DRAFT'),count(*) filter(where status='CANCELLED' and not "+RETURNED+"),count(*) filter(where "+RETURNED+"),count(*) filter(where "+UNCHECKED+") from orders o cross join t"+w.sql();
   return db.jdbc.queryForObject(sql,(r,n)->new OrderStats(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9),r.getLong(10)),args.toArray());
  }
@@ -78,8 +84,8 @@ public class OrderQueryService {
   var d=db.requireDetail(id);Long weight=weightGrams==null?null:number(weightGrams,"weightGrams",1,MAX);Long fee=shippingFee==null?null:number(shippingFee,"shippingFee",0,MAX);
   return JntFees.quote(provider==null||provider.isBlank()?d.shippingProvider():provider,mode,d.totals().goodsTotal(),d.totals().paidAmount(),weight,fee);}
  public Page<CatalogCandidate> catalog(String q,int page,int size,AdminUser actor){access.requireOwner(actor,false);paging(page,size);return catalog.catalogList(q,page,size);}
- /** Up to ten lot names last used on outside books, newest first, to save retyping. */
- public List<String> recentLots(AdminUser actor){access.requireOwner(actor,false);return db.jdbc.queryForList("select lot_label from order_items where lot_label is not null group by lot_label order by max(added_at) desc,lot_label limit 10",String.class);}
+ /** Lot names newest first, one spelling per lot: ten to save retyping, or all of them for the filter. */
+ public List<String> lots(boolean all,AdminUser actor){access.requireOwner(actor,false);return db.jdbc.queryForList("select (array_agg(lot_label order by added_at desc,id desc))[1] from order_items where lot_label is not null group by "+OrderLots.sql("lot_label")+" order by max(added_at) desc,max(id) desc limit "+(all?500:10),String.class);}
  public MatchResult matches(String title,AdminUser actor){access.requireOwner(actor,false);return catalog.match(title);}
  private Where where(OrderFilter f,Instant now){paging(f.page(),f.size());var sql=new StringBuilder(" where o.deleted_at is null");var args=new ArrayList<Object>();String q=text(f.q(),"q",200,false);
   var group=group(f);if(!group.condition.isEmpty())sql.append(" and ").append(group.condition);
@@ -111,8 +117,14 @@ public class OrderQueryService {
   LocalDate sFrom=date(f.soldFrom(),"soldFrom"),sTo=date(f.soldTo(),"soldTo");if(sFrom!=null&&sTo!=null&&sFrom.isAfter(sTo))throw AdminApiException.field("soldFrom","Ngày bắt đầu phải trước ngày kết thúc");
   int kinds=(from!=null||to!=null?1:0)+(cFrom!=null||cTo!=null?1:0)+(sFrom!=null||sTo!=null?1:0);
   if(kinds>1)throw AdminApiException.field(sFrom!=null||sTo!=null?"soldFrom":"completedFrom","Chỉ lọc theo một loại ngày");
-  if(sFrom!=null){sql.append(" and exists(select 1 from order_items si where si.order_id=o.id and si.sold_on>=?").append(sTo!=null?" and si.sold_on<=?)":")");args.add(java.sql.Date.valueOf(sFrom));if(sTo!=null)args.add(java.sql.Date.valueOf(sTo));}
-  else if(sTo!=null){sql.append(" and exists(select 1 from order_items si where si.order_id=o.id and si.sold_on<=?)");args.add(java.sql.Date.valueOf(sTo));}
+  var lot=OrderLots.filter(f.lot(),f.noLot());
+  if(sFrom!=null||sTo!=null||lot!=null){ // One line must meet both the dates and the lot.
+   sql.append(" and exists(select 1 from order_items si where si.order_id=o.id");
+   if(sFrom!=null){sql.append(" and si.sold_on>=?");args.add(java.sql.Date.valueOf(sFrom));}
+   if(sTo!=null){sql.append(" and si.sold_on<=?");args.add(java.sql.Date.valueOf(sTo));}
+   if(lot!=null)lot.append(sql,args,"si.lot_label");
+   sql.append(')');
+  }
   if(from!=null){sql.append(" and o.created_at>=?");args.add(Timestamp.from(from.atStartOfDay(ZONE).toInstant()));}if(to!=null){sql.append(" and o.created_at<?");args.add(Timestamp.from(to.plusDays(1).atStartOfDay(ZONE).toInstant()));}
   if(cFrom!=null){sql.append(" and o.completed_at>=?");args.add(Timestamp.from(cFrom.atStartOfDay(ZONE).toInstant()));}if(cTo!=null){sql.append(" and o.completed_at<?");args.add(Timestamp.from(cTo.plusDays(1).atStartOfDay(ZONE).toInstant()));}
   String warning=f.keepWarning()==null||f.keepWarning().isBlank()?"ALL":f.keepWarning();if(!Set.of("ALL","SOON","DUE","OVERDUE").contains(warning))throw new AdminApiException(400,"invalid_request");
@@ -121,8 +133,8 @@ public class OrderQueryService {
    else if(warning.equals("DUE")){sql.append(" and ").append(END_DATE).append("=?");args.add(java.sql.Date.valueOf(today));}
   }return new Where(sql.toString(),args);
  }
- /** Lines shown under the customer: those matching every search word and lying in the sale-date range. */
- private Map<String,List<MatchedItem>> matchedItems(List<OrderSummary> rows,List<String> tokens,LocalDate soldFrom,LocalDate soldTo){
+ /** Lines shown under the customer: those matching every search word, lying in the sale-date range and of the asked lot. */
+ private Map<String,List<MatchedItem>> matchedItems(List<OrderSummary> rows,List<String> tokens,LocalDate soldFrom,LocalDate soldTo,OrderLots.Filter lot){
   if(rows.isEmpty())return Map.of();
   var sql=new StringBuilder("select oi.order_id,oi.title_snapshot,oi.quantity,coalesce(b.book_code,oi.book_code_snapshot) book_code,oi.lot_label from order_items oi left join book_copy b on b.id=oi.book_copy_id where oi.order_id in (");
   var args=new ArrayList<Object>();
@@ -131,6 +143,7 @@ public class OrderQueryService {
   if(!tokens.isEmpty()){sql.append(" and ");appendItemMatch(sql,args,tokens);}
   if(soldFrom!=null){sql.append(" and oi.sold_on>=?");args.add(java.sql.Date.valueOf(soldFrom));}
   if(soldTo!=null){sql.append(" and oi.sold_on<=?");args.add(java.sql.Date.valueOf(soldTo));}
+  if(lot!=null)lot.append(sql,args,"oi.lot_label");
   sql.append(" order by oi.order_id,oi.sold_on,oi.id");
   var out=new LinkedHashMap<String,List<MatchedItem>>();
   db.jdbc.query(sql.toString(),r->{
