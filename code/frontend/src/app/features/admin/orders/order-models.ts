@@ -316,9 +316,10 @@ export interface ItemWrite extends MutationMeta {
   lotLabel?: string | null;
   /** Outside books only; must be sent every save, a missing code clears it. */
   categoryCode?: string | null;
-  /** New website-book lines only: copies just found at the shop, and the stock the owner saw when confirming. */
+  /** New website-book lines only: copies just found at the shop, and the sellable and held copies the owner saw. */
   addStock?: number | null;
   expectedStock?: number | null;
+  expectedReserved?: number | null;
 }
 export interface PaymentWrite {
   transactionType: PaymentType;

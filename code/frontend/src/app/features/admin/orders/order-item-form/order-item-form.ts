@@ -80,7 +80,7 @@ export class OrderItemForm {
   /** Catalogue book picked in this form; the search list collapses into it. */
   readonly chosen = signal<CatalogCandidate | null>(null);
   /** Extra copies the owner confirmed, for exactly this book and stock. */
-  private readonly restock = signal<{ bookId: string; add: number; expectedStock: number } | null>(null);
+  private readonly restock = signal<{ bookId: string; add: number; stock: number; reserved: number } | null>(null);
   /** Price of the outside book picked from earlier orders, only shown as a reminder. */
   readonly lastPrice = signal<number | null>(null);
   /** Manual line replaced by a suggestion, restored when switching back. */
@@ -272,17 +272,21 @@ export class OrderItemForm {
   restocking(): boolean {
     const r = this.restock();
     const book = this.chosen();
-    return !!r && !!book && r.bookId === book.id && r.expectedStock === book.stock && r.add === this.shortage();
+    return !!r && !!book && r.bookId === book.id && r.stock === book.stock && r.reserved === book.reservedQuantity && r.add === this.shortage();
   }
   toggleRestock() {
     const book = this.chosen();
     const add = this.shortage();
-    this.restock.set(this.restocking() || !book || !add ? null : { bookId: book.id, add, expectedStock: book.stock });
+    this.restock.set(
+      this.restocking() || !book || !add
+        ? null
+        : { bookId: book.id, add, stock: book.stock, reserved: book.reservedQuantity },
+    );
   }
   quantityChanged() {
     this.restock.set(null);
   }
-  /** The server refused the stock this form was showing: read it again and let the owner confirm the new number. */
+  /** The stock this form shows may be old (refused save, reloaded order): read it again and let the owner confirm the new number. */
   stockChanged() {
     const book = this.chosen();
     if (!book) return;
@@ -407,6 +411,7 @@ export class OrderItemForm {
     this.order = order;
     this.conflict.set(false);
     this.error.set('');
+    this.stockChanged();
     if (this.item) {
       const current = order.items.find((i) => i.id === this.item!.id);
       if (current) this.item = current;
@@ -503,7 +508,8 @@ export class OrderItemForm {
       lotLabel: m.lotLabel.trim() || null,
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
       addStock: restock?.add ?? null,
-      expectedStock: restock?.expectedStock ?? null,
+      expectedStock: restock?.stock ?? null,
+      expectedReserved: restock?.reserved ?? null,
       matchConfirmation:
         m.sourceType === 'MANUAL' && this.exactMatches().length
           ? {

@@ -561,18 +561,18 @@ describe('OrderItemForm', () => {
     it('sends the restock only after it was confirmed', async () => {
       const { c, render, button, text, saved } = await opened();
       c.submit();
-      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: null, expectedStock: null }));
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: null, expectedStock: null, expectedReserved: null }));
       expect(button()!.getAttribute('aria-pressed')).toBe('false');
       button()!.click();
       await render();
       expect(button()!.getAttribute('aria-pressed')).toBe('true');
       expect(text()).toBe('Sẽ tăng tồn 0 → 1 khi thêm vào đơn · Bỏ');
       c.submit();
-      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: 1, expectedStock: 0 }));
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: 1, expectedStock: 0, expectedReserved: 0 }));
       button()!.click();
       await render();
       c.submit();
-      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: null, expectedStock: null }));
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: null, expectedStock: null, expectedReserved: null }));
     });
     it('forgets the confirmation when the quantity or the book changes', async () => {
       const { c, quantity } = await opened();
@@ -616,6 +616,16 @@ describe('OrderItemForm', () => {
       expect(c.restocking()).toBe(false);
       expect(c.shortage()).toBe(1);
       expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000, quantity: 2, lotLabel: 'Lô 9' });
+    });
+    it('asks again after the order was reloaded, with the copies now held', async () => {
+      const { c, api, render, text } = await opened();
+      c.toggleRestock();
+      api.catalog.mockReturnValue(of({ items: [{ ...book, stock: 0, reservedQuantity: 1 }], page: 0, size: 20, totalElements: 1, totalPages: 1 }) as any);
+      c.rebase({ ...order, version: 3 } as OrderDetail);
+      await render();
+      expect(c.restocking()).toBe(false);
+      expect(text()).toContain('Đang giữ 1 cuốn cho đơn keep');
+      expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000 });
     });
     it('ignores a late stock answer for a book no longer chosen', async () => {
       const { c, api } = await opened();

@@ -1,6 +1,6 @@
 # Spec Lô hàng, tăng tồn nhanh và gợi ý tên sách trong đơn (`ORDER-LOT-STOCK-01`)
 
-Trạng thái: **owner duyệt 11/12/2026, chưa viết code**. [Plan](ORDER_LOT_STOCK_PLAN.md). Khi xong, gộp vào
+Trạng thái: **owner duyệt 11/12/2026, đã code trên `claude/order-lot-stock`, chờ owner nghiệm thu**. [Plan](ORDER_LOT_STOCK_PLAN.md). Khi xong, gộp vào
 [ORDER_ITEMS](../product/ORDER_ITEMS.md), bằng chứng vào VERIFICATION/DEV_LOG rồi xóa file này.
 
 Dấu **[owner]** là điều owner đã chốt qua ba vòng `/grill-me` 11/12. Dấu **[đề xuất]** là lựa chọn
@@ -102,22 +102,24 @@ Tham khảo 50.000đ–60.000đ · Còn bán 0  [Hết hàng]          [Đổi s
 
 ### 3.3 API
 
-`POST /orders/{id}/items` thêm hai trường số nguyên tùy chọn:
+`POST /orders/{id}/items` thêm ba trường số nguyên tùy chọn:
 
 | Trường | Nghĩa |
 |---|---|
 | `addStock` | Số cuốn tăng thêm, từ 1 |
 | `expectedStock` | Số còn bán mà chủ đã thấy khi bấm nút, từ 0 |
+| `expectedReserved` | Số đang giữ cho đơn keep mà chủ đã thấy, từ 0 (thêm sau review 11/12) |
 
-- Phải gửi cả hai hoặc không gửi. Gửi một trường, gửi cho sách ngoài, gửi ở lệnh sửa dòng, hoặc
+- Phải gửi cả ba hoặc không gửi. Gửi một trường, gửi cho sách ngoài, gửi ở lệnh sửa dòng, hoặc
   `addStock` khác phần thiếu thật: 400 field `addStock`.
-- Trong giao dịch thêm dòng, sau khi khóa sách: tồn hiện tại khác `expectedStock` thì trả 409
-  `stock_changed`, không ghi gì. Đúng thì tăng tồn qua `BookStockService`, rồi thêm dòng và giữ tồn
+- Trong giao dịch thêm dòng, sau khi khóa sách: tồn hiện tại khác `expectedStock` hoặc số đang giữ khác
+  `expectedReserved` thì trả 409 `stock_changed`, không ghi gì. Cần số đang giữ vì đơn Đang keep lấy cuốn mới
+  ngay, còn bán lại về 0, nên chỉ so số còn bán thì hai tab cùng tăng được hai lần. Đúng thì tăng tồn qua `BookStockService`, rồi thêm dòng và giữ tồn
   như hiện nay.
 - Tồn tăng ghi audit riêng `ORDER_RESTOCK` (trước/sau) để phân biệt với tăng giảm do giữ/nhả đơn, và
   ghi chú trong đơn "Tăng tồn nhanh MM-000012: 0 → 1". Sách còn hàng trở lại, cache public làm mới như
   luồng giữ tồn hiện có. [đề xuất]
-- Hai trường trống bị loại khỏi dấu vân tay chống trùng, để yêu cầu cũ vẫn khớp. Gửi lại cùng yêu cầu
+- Các trường trống bị loại khỏi dấu vân tay chống trùng, để yêu cầu cũ vẫn khớp. Gửi lại cùng yêu cầu
   không tăng tồn lần hai.
 - Frontend gặp 409 `stock_changed` hoặc `stock_conflict` khi thêm sách: giữ nguyên nội dung đã nhập,
   đọc lại tồn của cuốn đó, bỏ xác nhận cũ và hiện phần thiếu mới. Thông báo: "Tồn vừa thay đổi. Kiểm

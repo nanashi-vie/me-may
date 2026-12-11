@@ -193,3 +193,17 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Đơn Nháp chưa đối chiếu → Chuyển sang đóng gói được, tồn giảm; nút bàn giao khóa tới khi đủ dòng; danh sách đổi sang dòng xanh; mở máy khác vẫn thấy dấu.
    - Mở lại đơn đó → Đang keep, tồn giữ nguyên, hạn 14 ngày. Tổng quan hiện "(N chưa đối chiếu)".
 5. Rollback code không đảo V51: jar cũ chạy được nhưng không chặn bàn giao; loại Giao ngay cũ không khôi phục được nếu không restore backup.
+
+## Lô hàng sách website, tăng tồn nhanh, gợi ý tên sách (11/12, V52)
+
+1. Backup DB. V52 chỉ bỏ ràng buộc `order_items_lot_manual_check`, không đổi dữ liệu. Kiểm Flyway đạt 52.
+2. Deploy **backend trước, frontend ngay sau**, rồi tải lại các tab quản trị đang mở.
+3. Smoke OWNER trên đơn Nháp thử:
+   - Sách website hết hàng: nút "Có thêm 1 cuốn…" → Thêm vào đơn; tồn sách tăng 1, đơn có ghi chú Tăng tồn nhanh. Mở form
+     rồi hủy: tồn không đổi. Trả lại tồn cũ ở trang Sách sau khi thử.
+   - Ghi lô cho sách website; 3 card hiện dòng theo lô, cộng lại bằng số lớn; bấm một lô thì danh sách lọc đúng; Bộ lọc →
+     Lô hàng → Chưa có lô; Xóa lọc.
+   - Thêm Sách ngoài: bấm ô Tên sách hiện tên đã nhập, chọn thì giá và lô không đổi.
+   - Xuất Excel, mở và lưu bằng Excel thật, sửa Lô hàng của một sách website, Nhập lại → đúng một thay đổi.
+4. Rollback: chỉ code, V52 giữ nguyên. Sau khi đã ghi lô cho sách website **không quay lại backend cũ**: nhập Excel bằng
+   bản cũ sẽ xóa các lô đó.

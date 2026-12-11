@@ -6466,3 +6466,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Quyết định trong plan**: một lớp `OrderLots` giữ quy tắc "cùng một lô" cho cả Java và SQL; tổng và số theo lô đọc trong cùng một giao dịch để luôn cộng khớp; ô Tên sách tách thành component riêng `app-title-suggest`.
 - **Kiểm tra**: đối chiếu plan với spec và tên hàm/ràng buộc trong code; chưa chạy test vì chưa sửa code.
 - **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Chờ owner duyệt plan và chọn cách thực thi, rồi tạo `claude/order-lot-stock` từ `dev`.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01-C03 — Code, kiểm thử và review lô hàng, tăng tồn nhanh, gợi ý tên sách
+
+- **Mục tiêu (owner duyệt plan, "Duyệt, làm luôn", 11/12, Asia/Ho_Chi_Minh)**: Task 1–9 của `docs/specs/ORDER_LOT_STOCK_PLAN.md` trên branch `claude/order-lot-stock` (từ `dev` `ab85e17`), làm ở checkout chính vì `.env` và `.claude` bị Git bỏ qua.
+- **Backend**: V52; `OrderLots` (khóa lô Java/SQL, bộ lọc); `BookStockService.restock`; `OrderDraftService` nhận lô cho cả hai nguồn và tăng tồn; `lot/noLot/all` ở danh sách, stats, sales-summary; `GET /orders/manual-titles`. **Frontend**: form sách, `title-suggest`, 3 card, Bộ lọc, màn Nhập lại.
+- **Quyết định khi làm**: (1) thêm `expectedReserved` ngoài spec ban đầu, vì đơn Đang keep lấy cuốn mới ngay nên chỉ so số còn bán thì hai tab tăng được hai lần; (2) khối lượng từng lô ghi tới gram, số lớn giữ một số lẻ như cũ; (3) tải lại đơn khi form đang mở thì đọc lại tồn và bỏ xác nhận tăng tồn.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root) → 810 chạy, 0 lỗi, 3 bỏ qua; `npx ng test --watch=false` (`code/frontend`) → 105 file, 1032 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Trình duyệt local, Excel qua API, review: [bằng chứng](verification/ORDER_ITEMS_VERIFICATION.md).
+- **Chưa chạy**: mở–lưu bằng Excel thật; production.
+- **Để sau (Minor từ review)**: danh sách gợi ý tên (và ô Thể loại có sẵn) không tự cuộn theo mũi tên từ khoảng dòng thứ sáu; bấm mũi tên đúng lúc kết quả mới về thì mất dòng đang tô; lỗi `stock_conflict` vẫn dùng câu "Sách không còn đủ số lượng…" thay vì câu "Tồn vừa thay đổi…" trong spec §3.3.
+- **Dữ liệu local** (`me_may_dev`, đã lên V52): đơn giả DH-000019, thêm dòng ở DH-000017 và DH-000018; tồn MM-000010, MM-000011 tăng do thử.
+- **Git & tiếp theo**: commit trên branch, chưa push, chưa merge. Owner chọn gộp `dev`; sau đó kiểm theo ROLLOUT_CHECKS mục V52. Giữ spec và plan tới khi owner nghiệm thu.

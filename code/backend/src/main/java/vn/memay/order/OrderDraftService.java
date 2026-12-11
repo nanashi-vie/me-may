@@ -71,8 +71,8 @@ public class OrderDraftService {
   if(correcting&&quantity!=old.quantity())throw AdminApiException.field("quantity","Không đổi số lượng của đơn đã hoàn tất");
   boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=text(r.reason(),"reason",correcting?CORRECTION_REASON_MAX:1000,correcting||reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
-  boolean restock=r.addStock()!=null||r.expectedStock()!=null;
-  if(restock&&(old!=null||!source.equals("CATALOG")||r.addStock()==null||r.addStock()<1||r.expectedStock()==null||r.expectedStock()<0))throw AdminApiException.field("addStock","Số cuốn tăng thêm không hợp lệ");
+  boolean restock=r.addStock()!=null||r.expectedStock()!=null||r.expectedReserved()!=null;
+  if(restock&&(old!=null||!source.equals("CATALOG")||r.addStock()==null||r.addStock()<1||r.expectedStock()==null||r.expectedStock()<0||r.expectedReserved()==null||r.expectedReserved()<0))throw AdminApiException.field("addStock","Số cuốn tăng thêm không hợp lệ");
   Long book=null,listing=null,campaign=null;String code=null,title,evidence=null;
   if(source.equals("CATALOG")){
    book=id(r.bookCopyId()==null&&old!=null?old.bookCopyId():r.bookCopyId(),"bookCopyId");
@@ -115,7 +115,8 @@ public class OrderDraftService {
  }
  /** wanted: copies this order needs from the sellable stock; a kept order already took its other lines out. */
  private void restock(long id,ItemRequest r,AdminUser actor,CatalogCandidate book,long wanted){
-  if(book.stock()!=r.expectedStock())throw new AdminApiException(409,"stock_changed");
+  // A kept order takes its copy at once, so the sellable stock can read the same after someone else restocked.
+  if(book.stock()!=r.expectedStock()||book.reservedQuantity()!=r.expectedReserved())throw new AdminApiException(409,"stock_changed");
   if(r.addStock()!=wanted-book.stock())throw AdminApiException.field("addStock","Số cuốn tăng thêm không khớp số đang thiếu");
   stock.restock(Long.parseLong(book.id()),r.expectedStock(),r.addStock(),actor);
   db.note(id,"ORDER_RESTOCK","Tăng tồn nhanh "+book.bookCode()+": "+book.stock()+" → "+(book.stock()+r.addStock()),r.meta(),actor);

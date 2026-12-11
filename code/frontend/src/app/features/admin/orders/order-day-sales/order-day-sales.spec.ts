@@ -211,6 +211,12 @@ describe('OrderDaySales', () => {
       for (const card of t.lots()) expect(card).toHaveLength(7);
       expect(t.lots()[0].slice(3)).toEqual(['Lô D 6', 'Lô E 5', 'Thu gọn', 'Chưa có lô 20']);
     });
+    it('shows lot weights to the gram so they add up to the figure', () => {
+      const w = (label: string, weightGrams: number) => ({ ...row(label, 1), weightGrams });
+      const t = setup(null, () => of(summary({ weightGrams: 2505, lots: [w('Lô A', 1250), w('Lô B', 1255)] })));
+      expect(t.lots()[2]).toEqual(['Lô A 1,25 kg', 'Lô B 1,255 kg']);
+      expect(t.cards()[2]).toContain('2,5 kg');
+    });
     it('shows no lots when none was recorded', () => {
       expect(setup(null, withLots(row(null, 4))).el.querySelector('.card-lots')).toBeNull();
       TestBed.resetTestingModule();

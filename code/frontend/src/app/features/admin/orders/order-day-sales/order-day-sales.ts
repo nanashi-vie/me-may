@@ -15,6 +15,8 @@ const SHOWN_LOTS = 3;
 const day = (iso: string) => iso.split('-').reverse().join('/');
 const grams = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const kilos = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+/** To the gram, so the lots on the card add up to its weight. */
+const exactKilos = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
 
 /** Words after the card name: "hôm nay", "hôm qua", "ngày 05/12/2026", "01/12 – 05/12/2026", "từ …", "đến …". */
 export function rangeWords(r: DayRange | null): string {
@@ -79,7 +81,7 @@ export class OrderDaySales {
   readonly figures: readonly ((l: LotSales) => string)[] = [
     (l) => String(l.books),
     (l) => vnd(l.bookAmountVnd),
-    (l) => weightText(l.weightGrams),
+    (l) => (l.weightGrams < 1000 ? weightText(l.weightGrams) : exactKilos.format(l.weightGrams / 1000) + ' kg'),
   ];
   readonly lotName = lotName;
   readonly money = vnd;

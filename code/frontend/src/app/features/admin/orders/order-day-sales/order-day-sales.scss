@@ -110,9 +110,21 @@
   .day-card-body {
     flex-direction: row;
   }
+  /* The figure never gives way: long titles wrap and long lot names are cut instead. */
+  .day-card {
+    flex: 1 0 auto;
+  }
+  .card-title,
+  .note {
+    width: 0;
+    min-width: 100%;
+  }
+  .figure {
+    white-space: nowrap;
+  }
   .card-lots {
-    flex: 0 0 auto;
-    min-width: 40%;
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 55%;
     padding: 14px 10px 10px 0;
   }

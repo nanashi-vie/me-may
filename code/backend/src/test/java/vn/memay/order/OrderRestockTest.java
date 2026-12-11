@@ -43,7 +43,11 @@ class OrderRestockTest extends OrderTestSupport {
     }
 
     private ItemRequest request(long order, long quantity, Long weight, Long add, Long expected) {
-        return new ItemRequest(orders.require(order, false).version(), UUID.randomUUID(), "CATALOG", Long.toString(book), null, 50000L, quantity, weight, null, null, null, null, null, add, expected);
+        return new ItemRequest(orders.require(order, false).version(), UUID.randomUUID(), "CATALOG", Long.toString(book), null, 50000L, quantity, weight, null, null, null, null, null, add, expected, add == null && expected == null ? null : reserved());
+    }
+
+    private long reserved() {
+        return jdbc.queryForObject("select coalesce(sum(quantity),0) from order_reservation where book_copy_id=? and state='ACTIVE'", Long.class, book);
     }
 
     private void add(long order, long quantity, Long add, Long expected) {
@@ -131,8 +135,26 @@ class OrderRestockTest extends OrderTestSupport {
         assertThat(orders.require(id, false).items()).hasSize(1);
     }
 
-    @Test void twoTabsRestockingTheSameBookHaveOneWinner() throws Exception {
-        long a = draft(), b = draft();
+    @Test void twoDraftTabsRestockingTheSameBookHaveOneWinner() throws Exception {
+        raceForOneCopy(draft(), draft());
+        assertThat(stock()).isEqualTo(1);
+        assertThat(reserved()).isZero();
+    }
+
+    /** A kept order takes the copy at once, so the sellable stock reads 0 again: the held copies must give it away. */
+    @Test void twoKeepingTabsRestockingTheSameBookHaveOneWinner() throws Exception {
+        raceForOneCopy(keeping(), keeping());
+        assertThat(stock()).isZero();
+        assertThat(reserved()).isEqualTo(1);
+    }
+
+    @Test void restockNeedsTheHeldCopiesTheOwnerSaw() {
+        long id = draft();
+        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "CATALOG", Long.toString(book), null, 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, null), owner));
+        assertThat(stock()).isZero();
+    }
+
+    private void raceForOneCopy(long a, long b) throws Exception {
         var barrier = new CyclicBarrier(2);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var calls = List.of(a, b).stream().map(id -> (Callable<String>) () -> {
@@ -143,7 +165,6 @@ class OrderRestockTest extends OrderTestSupport {
             var results = pool.invokeAll(calls);
             assertThat(List.of(results.get(0).get(), results.get(1).get())).containsExactlyInAnyOrder("ok", "stock_changed");
         }
-        assertThat(stock()).isEqualTo(1);
     }
 
     @Test void hiddenBookStaysHidden() {
@@ -169,7 +190,7 @@ class OrderRestockTest extends OrderTestSupport {
         refusedField(() -> add(id, 1, null, 0L));
         refusedField(() -> add(id, 1, 0L, 0L));
         refusedField(() -> add(id, 1, 1L, -1L));
-        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Outside", 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L), owner));
+        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Outside", 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, 0L), owner));
         stock(1);
         add(id, 1, null, null);
         var d = orders.require(id, false);
