@@ -6477,3 +6477,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để sau (Minor từ review)**: danh sách gợi ý tên (và ô Thể loại có sẵn) không tự cuộn theo mũi tên từ khoảng dòng thứ sáu; bấm mũi tên đúng lúc kết quả mới về thì mất dòng đang tô; lỗi `stock_conflict` vẫn dùng câu "Sách không còn đủ số lượng…" thay vì câu "Tồn vừa thay đổi…" trong spec §3.3.
 - **Dữ liệu local** (`me_may_dev`, đã lên V52): đơn giả DH-000019, thêm dòng ở DH-000017 và DH-000018; tồn MM-000010, MM-000011 tăng do thử.
 - **Git & tiếp theo**: owner yêu cầu gộp và push `dev` (11/12), merge fast-forward; chưa merge `main`, chưa deploy. Owner merge `main`, backup DB, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52. Giữ spec và plan tới khi owner nghiệm thu.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01-C04 — Owner nghiệm thu, dọn spec và plan
+
+- **Mục tiêu (owner yêu cầu 11/12, Asia/Ho_Chi_Minh)**: owner báo đã test ổn và yêu cầu dọn.
+- **Đã làm**: chuyển nốt quy tắc còn giá trị vào `docs/product/ORDER_ITEMS.md` và `docs/context/DECISIONS.md`; xóa `docs/specs/ORDER_LOT_STOCK.md`, `docs/specs/ORDER_LOT_STOCK_PLAN.md` (xem lại bằng Git ở `ad99ed2`) và liên kết tới chúng; xóa branch local `claude/order-lot-stock` đã gộp.
+- **Kiểm tra**: chỉ đổi tài liệu, không chạy lại test; đã kiểm liên kết local và giới hạn 400 dòng.
+- **Còn mở**: các Minor ghi ở C03; dữ liệu thử trong `me_may_dev` còn nguyên. Agent chưa tự mở–lưu bằng Excel thật.
+- **Git & tiếp theo**: push `dev`. Owner merge `main`, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52.

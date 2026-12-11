@@ -129,7 +129,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - Cộng theo **dòng** có Ngày bán trong khoảng; đơn Nháp, Đang keep, Đang đóng gói, Hoàn tất;
   bỏ Đã hủy, Đã hoàn đơn, Thùng rác (hủy sau đó làm số ngày cũ giảm). Khác doanh thu Tổng quan
   (theo ngày Hoàn tất). Card theo khoảng lọc **Thêm sách**; không lọc/lọc Tạo đơn/Bàn giao thì
-  là hôm nay; không đổi theo ô tìm, tab, nút phụ, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
+  là hôm nay (đang lọc lô: §4.2); không đổi theo ô tìm, tab, nút phụ, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
   ghi "Không tải được số sách bán." + Thử lại, danh sách vẫn dùng; đổi phiên xóa số.
 - `GET /orders/sales-summary?soldFrom&soldTo` (OWNER, `STAFF` 403): trống cả hai = hôm nay giờ
   VN; một đầu = không chặn đầu kia; sai/ngược 400 `soldFrom`. Trả `soldFrom, soldTo, books,
@@ -155,7 +155,8 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 
 - **Cùng một lô**: khác hoa/thường, khoảng trắng thừa hay cách mã hóa Unicode vẫn là một lô; khác dấu là lô
   khác ("Lô Á", "A" không phải "Lô A"). `OrderLots` giữ một quy tắc cho cả Java và SQL: tách dấu (NFD)
-  trước khi hạ chữ vì database dùng locale `C`. Tên hiện ra là cách viết dùng gần nhất; dữ liệu không bị sửa.
+  trước khi hạ chữ vì database dùng locale `C`. Tên hiện ra là cách viết dùng gần nhất, thêm "Lô " phía trước nếu
+  tên chưa bắt đầu bằng chữ đó; dữ liệu không bị sửa. Chủ tự chuẩn hóa các cách viết khác.
 - **Dòng lô trên 3 card**: cùng thứ tự ở cả 3 card (nhiều cuốn trước, rồi tiền, rồi tên), tối đa 3 lô, "Xem
   thêm N lô" mở cả 3 card cùng lúc, "Chưa có lô" ở cuối. Các dòng luôn cộng lại bằng số lớn (đọc chung một
   transaction); khối lượng từng lô ghi tới gram, số lớn giữ một số lẻ. Không có lô nào thì không hiện. Card rộng từ 340px: lô ở bên phải số lớn; hẹp hơn: bên dưới.
@@ -207,7 +208,7 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
   lượng. Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
   chỉ có một sheet này. **Ô trắng = Nhập lại nhận sửa**, ô xám = không: đơn Nháp/Đang keep để trắng
   Lô hàng, Ngày bán, Số lượng, Giá bán, Trọng lượng; sách ngoài thêm Thể loại, Tên sách. File cũ có cột `Lô` vẫn
-  nhận; không đọc cột Ghi chú.
+  nhận (có cả hai thì dùng `Lô hàng`); không đọc cột Ghi chú.
 - **Nhập lại** `/admin/orders/nhap-doi-chieu`: tìm đơn theo **Mã đơn `DH-…`** rồi so thẳng với đơn trên
   web lúc kiểm tra, không cần đúng file đã xuất. File nhận được là file xuất hoặc sổ của chủ có cột
   Mã đơn và Tên sách hoặc Mã sách (đọc theo tên cột, tự tìm dòng tiêu đề). File ≤ 10 MiB, ≤ 2000
@@ -242,6 +243,8 @@ nhập Excel.
   thì nhắc "Đang giữ N cuốn cho đơn keep…".
 - Bấm nút mới chỉ là chọn (`aria-pressed`, bấm lại để bỏ). Tồn tăng **cùng transaction** với Thêm vào đơn: hủy hoặc
   lưu lỗi thì tồn không đổi, gửi lại cùng yêu cầu chỉ tăng một lần. Đổi sách, số lượng hoặc nguồn thì bỏ chọn.
+- Đơn Nháp chưa giữ sách nên cuốn vừa tăng vẫn còn bán tới khi đơn chuyển sang keep; xóa dòng thì cuốn đó vẫn ở trong
+  kho. Sách Ẩn tăng tồn vẫn Ẩn.
 - API: `POST /{id}/items` nhận `addStock` (≥ 1), `expectedStock` và `expectedReserved` (số còn bán, số đang giữ chủ đã thấy), phải gửi
   cả ba. Một trong hai số đã khác (kể cả tab khác vừa tăng tồn cho một đơn keep) →
   409 `stock_changed`, form giữ nội dung và đọc lại tồn; số thêm khác phần thiếu thật, gửi cho sách ngoài hoặc
@@ -259,3 +262,6 @@ nhập Excel.
   ý thì ô vẫn nhập bình thường.
 - `GET /orders/manual-titles?q=` (OWNER, `q` ≤ 300): `[{title, unitPriceVnd, unitWeightGrams, categoryCode,
   categoryName, lotLabel}]`.
+
+Ngoài phạm vi của §4.2, §7, §8 (owner 11/12): lô trên bill và Tổng quan, lọc lô khi xuất Excel, trang quản lý lô, ghi lô
+cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và gram rất lớn là hợp lệ, không cảnh báo.
