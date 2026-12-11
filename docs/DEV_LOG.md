@@ -6476,4 +6476,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa chạy**: mở–lưu bằng Excel thật; production.
 - **Để sau (Minor từ review)**: danh sách gợi ý tên (và ô Thể loại có sẵn) không tự cuộn theo mũi tên từ khoảng dòng thứ sáu; bấm mũi tên đúng lúc kết quả mới về thì mất dòng đang tô; lỗi `stock_conflict` vẫn dùng câu "Sách không còn đủ số lượng…" thay vì câu "Tồn vừa thay đổi…" trong spec §3.3.
 - **Dữ liệu local** (`me_may_dev`, đã lên V52): đơn giả DH-000019, thêm dòng ở DH-000017 và DH-000018; tồn MM-000010, MM-000011 tăng do thử.
-- **Git & tiếp theo**: commit trên branch, chưa push, chưa merge. Owner chọn gộp `dev`; sau đó kiểm theo ROLLOUT_CHECKS mục V52. Giữ spec và plan tới khi owner nghiệm thu.
+- **Git & tiếp theo**: owner yêu cầu gộp và push `dev` (11/12), merge fast-forward; chưa merge `main`, chưa deploy. Owner merge `main`, backup DB, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52. Giữ spec và plan tới khi owner nghiệm thu.

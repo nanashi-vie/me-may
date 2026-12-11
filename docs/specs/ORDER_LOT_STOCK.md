@@ -1,6 +1,6 @@
 # Spec Lô hàng, tăng tồn nhanh và gợi ý tên sách trong đơn (`ORDER-LOT-STOCK-01`)
 
-Trạng thái: **owner duyệt 11/12/2026, đã code trên `claude/order-lot-stock`, chờ owner nghiệm thu**. [Plan](ORDER_LOT_STOCK_PLAN.md). Khi xong, gộp vào
+Trạng thái: **owner duyệt 11/12/2026, đã vào `dev`, chờ owner nghiệm thu**. [Plan](ORDER_LOT_STOCK_PLAN.md). Khi xong, gộp vào
 [ORDER_ITEMS](../product/ORDER_ITEMS.md), bằng chứng vào VERIFICATION/DEV_LOG rồi xóa file này.
 
 Dấu **[owner]** là điều owner đã chốt qua ba vòng `/grill-me` 11/12. Dấu **[đề xuất]** là lựa chọn
