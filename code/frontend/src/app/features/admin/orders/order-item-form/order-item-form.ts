@@ -22,12 +22,14 @@ import { OrderApi } from '../order-api';
 import {
   CatalogCandidate,
   ItemWrite,
+  ManualTitle,
   MatchResult,
   OrderDetail,
   OrderItem,
   Page,
 } from '../order-models';
 import { correctable, integer, product, vnd } from '../order-values';
+import { TitleSuggest } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 /** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail) {
@@ -44,7 +46,7 @@ function lastCategory(order: OrderDetail) {
 type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
 @Component({
   selector: 'app-order-item-form',
-  imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput],
+  imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
   templateUrl: './order-item-form.html',
   styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
@@ -79,6 +81,8 @@ export class OrderItemForm {
   readonly chosen = signal<CatalogCandidate | null>(null);
   /** Extra copies the owner confirmed, for exactly this book and stock. */
   private readonly restock = signal<{ bookId: string; add: number; expectedStock: number } | null>(null);
+  /** Price of the outside book picked from earlier orders, only shown as a reminder. */
+  readonly lastPrice = signal<number | null>(null);
   /** Manual line replaced by a suggestion, restored when switching back. */
   private manualDraft: {
     title: string;
@@ -156,6 +160,7 @@ export class OrderItemForm {
     this.refreshing.set(false);
     this.chosen.set(null);
     this.restock.set(null);
+    this.lastPrice.set(null);
     this.manualDraft = null;
     this.manualLot = lastLot(order);
     this.model = {
@@ -196,6 +201,7 @@ export class OrderItemForm {
   }
   sourceChanged() {
     this.restock.set(null);
+    this.lastPrice.set(null);
     this.model.bookCopyId = null;
     this.chosen.set(null);
     if (this.model.sourceType === 'MANUAL') {
@@ -233,6 +239,7 @@ export class OrderItemForm {
     this.model.categoryCode = null;
     this.model.categoryText = '';
     this.categoryOpen.set(false);
+    this.lastPrice.set(null);
     this.model.sourceType = 'CATALOG';
     this.model.bookCopyId = book.id;
     this.model.title = book.title;
@@ -361,7 +368,19 @@ export class OrderItemForm {
     const m = this.model;
     return m.sourceType === 'MANUAL' && !!m.categoryText.trim() && !m.categoryCode;
   }
+  /** An outside book entered before: the book itself is filled in, what was agreed this time (price, lot) is not. */
+  titlePicked(t: ManualTitle) {
+    this.titleChanged(t.title);
+    this.model.unitWeightGrams = t.unitWeightGrams;
+    this.model.categoryCode = t.categoryCode;
+    this.model.categoryText = t.categoryCode
+      ? (this.categories().find((o) => o.code === t.categoryCode)?.label ?? t.categoryName ?? '')
+      : '';
+    this.categoryOpen.set(false);
+    this.lastPrice.set(t.unitPriceVnd);
+  }
   titleChanged(title: string) {
+    this.lastPrice.set(null);
     this.model.title = title;
     this.model.confirmed = false;
     this.check(this.sameTitle() ? '' : title.trim());

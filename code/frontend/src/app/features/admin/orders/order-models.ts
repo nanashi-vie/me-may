@@ -42,6 +42,15 @@ export interface OrderFilter {
   page: number;
   size: number;
 }
+/** An outside book entered before, with the values of its latest line. */
+export interface ManualTitle {
+  title: string;
+  unitPriceVnd: number;
+  unitWeightGrams: number | null;
+  categoryCode: string | null;
+  categoryName: string | null;
+  lotLabel: string | null;
+}
 export type LotPick = { lot: string } | { noLot: true };
 /** Part of a SalesSummary; label is null for books without a lot. */
 export interface LotSales {

@@ -10,6 +10,7 @@ function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
     lots: vi.fn(() => of(['Lô Mỹ 11'])),
+    manualTitles: vi.fn((_q: string): Observable<any[]> => of([])),
     matches: vi.fn(() => of({ normalizedTitle: 'outside', fingerprint: 'fp', items: [] })),
   };
   const books = {
@@ -447,6 +448,72 @@ describe('OrderItemForm', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  describe('outside titles entered before', () => {
+    const before = { title: 'Bé Học Chữ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: 'HISTORY', categoryName: 'Lịch sử', lotLabel: 'Lô A' };
+    const manual = async () => {
+      const t = setup();
+      t.api.manualTitles.mockReturnValue(of([before]));
+      const render = async () => {
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      t.c.open(order);
+      t.c.model.sourceType = 'MANUAL';
+      t.c.sourceChanged();
+      Object.assign(t.c.model, { unitPriceVnd: 50000, unitWeightGrams: 100, lotLabel: 'Lô 9', categoryCode: 'BOARD_BOOK', categoryText: 'Board book' });
+      await render();
+      const hint = () => (t.f.nativeElement.querySelector('.last-price')?.textContent ?? null) as string | null;
+      const box = () => t.f.nativeElement.querySelector('input[name=title]') as HTMLInputElement;
+      return { ...t, render, hint, box };
+    };
+    it('fills title, weight and category but not price or lot', async () => {
+      const { c, f, api, box, render, hint } = await manual();
+      box().dispatchEvent(new Event('focus'));
+      await render();
+      (f.nativeElement.querySelector('#item-title-list [role=option]') as HTMLElement).click();
+      await render();
+      expect(c.model).toMatchObject({
+        title: 'Bé Học Chữ', unitWeightGrams: 250, categoryCode: 'HISTORY', categoryText: 'Lịch sử', unitPriceVnd: 50000, lotLabel: 'Lô 9',
+      });
+      expect(box().value).toBe('Bé Học Chữ');
+      expect(hint()).toBe('Lần trước: 45.000đ');
+      await new Promise((r) => setTimeout(r, 400));
+      expect(api.matches).toHaveBeenLastCalledWith('Bé Học Chữ');
+      c.titlePicked({ ...before, categoryCode: null, categoryName: null });
+      expect(c.model).toMatchObject({ categoryCode: null, categoryText: '' });
+      expect(c.categoryInvalid()).toBe(false);
+    });
+    it('drops the last price once the title is edited, the source changes or the form reopens', async () => {
+      const { c, render, hint } = await manual();
+      c.titlePicked(before);
+      await render();
+      expect(hint()).not.toBeNull();
+      c.titleChanged('Bé Học');
+      await render();
+      expect(hint()).toBeNull();
+      c.titlePicked(before);
+      c.model.sourceType = 'CATALOG';
+      c.sourceChanged();
+      expect(c.lastPrice()).toBeNull();
+      c.titlePicked(before);
+      c.pickSuggestion(book);
+      expect(c.lastPrice()).toBeNull();
+      c.titlePicked(before);
+      c.open(order);
+      expect(c.lastPrice()).toBeNull();
+    });
+    it('does not suggest while editing a line', async () => {
+      const { c, api, box, render } = await manual();
+      c.open(order, item);
+      await render();
+      box().dispatchEvent(new Event('focus'));
+      await render();
+      expect(api.manualTitles).not.toHaveBeenCalled();
+      expect(box().value).toBe('Outside');
+    });
   });
   describe('restocking a sold-out website book', () => {
     const opened = async (over: Partial<CatalogCandidate> = {}, to: Partial<OrderDetail> = {}) => {

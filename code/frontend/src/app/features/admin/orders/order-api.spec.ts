@@ -52,6 +52,13 @@ describe('OrderApi', () => {
     api.salesSummary('2026-12-01', '', { noLot: true }).subscribe();
     expect(params()).toBe('noLot=true&soldFrom=2026-12-01');
   });
+  it('asks for outside titles entered before', () => {
+    const { api, http } = setup();
+    api.manualTitles('bé & 100%').subscribe();
+    const r = http.expectOne((r) => r.url === '/api/v1/admin/orders/manual-titles');
+    expect(r.request.params.get('q')).toBe('bé & 100%');
+    r.flush([]);
+  });
   it('DELETE sends reason in body and retry keeps the same immutable command', () => {
     const { api, http } = setup();
     const body = {

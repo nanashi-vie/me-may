@@ -113,16 +113,12 @@
             <p class="notice">Đã chọn: {{ model.title }}. Nhập giá chốt cụ thể cho khách.</p>
           }
         } @else {
-          <label
-            ><span>Tên sách *</span
-            ><input
-              name="title"
-              maxlength="300"
-              required
-              [ngModel]="model.title"
-              (ngModelChange)="titleChanged($event)"
-              placeholder="Nhập tên sách…"
-          /></label>
+          <app-title-suggest
+            [value]="model.title"
+            [suggest]="!item"
+            (valueChange)="titleChanged($event)"
+            (picked)="titlePicked($event)"
+          />
           <div aria-live="polite">
             @if (matchState() === 'checking') {
               <p class="muted">Đang kiểm tra sách tương tự…</p>
@@ -165,7 +161,7 @@
               name="price"
               inputmode="numeric"
               required
-              [(ngModel)]="model.unitPriceVnd" /></label
+              [(ngModel)]="model.unitPriceVnd" />@if (lastPrice() !== null) {<small class="last-price">Lần trước: {{ money(lastPrice()) }}</small>}</label
           ><label
             ><span>Số lượng *</span
             ><input

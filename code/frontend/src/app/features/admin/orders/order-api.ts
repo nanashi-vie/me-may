@@ -10,6 +10,7 @@ import {
   JntQuote,
   JntQuoteQuery,
   LotPick,
+  ManualTitle,
   MatchResult,
   MutationResult,
   OrderAction,
@@ -79,6 +80,10 @@ export class OrderApi {
       '/orders/catalog',
       new HttpParams({ fromObject: { q, page, size } }),
     );
+  }
+  /** Outside books entered before, newest first; empty text gives the last ten. */
+  manualTitles(q: string) {
+    return this.http.get<ManualTitle[]>('/orders/manual-titles', new HttpParams().set('q', q));
   }
   /** Lot names newest first: the last ten, or every one for the filter. */
   lots(all = false) {
