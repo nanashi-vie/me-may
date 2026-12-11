@@ -59,7 +59,7 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 - **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối là lần
   HANDED_OVER duy nhất còn hiệu lực (đơn gửi lại cũ không mở), không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
   Hoàn tất lại bắt mã mới. Lần giao ABORTED không tính là "đã gửi": đơn hủy thường/chốt lại được.
-- COMPLETED khóa item/giá. Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
+- COMPLETED khóa item/giá, trừ đơn Khách tự lấy [sửa nhập sai tại chỗ](ORDER_ITEMS.md#11-sửa-nhập-sai-trên-đơn-khách-tự-lấy-đã-hoàn-tất-owner-duyệt-11122026). Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
 
 ## 4. Danh sách, tạo đơn và khách hàng
 
@@ -100,7 +100,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   snapshot, không có SĐT thì "Chưa có SĐT". Mã đơn là chữ, không phải link.
 - Badge: Nháp xám, Đang keep xanh dương, Đang đóng gói cam, Hoàn tất xanh lá, Đã hủy/Đã hoàn
   đơn đỏ. Hạn keep ngoài KEEPING là "—"; cảnh báo hạn nằm dưới badge.
-  Đơn Đang đóng gói (tab đó và Tất cả): đủ sách thì cả dòng xanh lá nhạt + `Đã đối chiếu`, chưa đủ thì nền trắng + `Đối chiếu 3/5 · Chờ N ngày`.
+  Đơn Đang đóng gói (tab đó và Tất cả): đủ sách thì cả dòng nền cam `#ffedd5`, nhãn trạng thái nền trắng + `Đã đối chiếu` (11/12), chưa đủ thì nền trắng + `Đối chiếu 3/5 · Chờ N ngày`.
 - Bấm dòng mở đơn, Ctrl/Cmd+click mở tab mới, bôi chọn chữ không mở; dòng Tab tới được,
   Enter mở ("Mở đơn DH-…"). Menu ⋮ chỉ có Xóa theo [TRASH](TRASH.md): đơn hủy còn giữ tiền
   vẫn có ⋮ để xem giải thích; đơn không thuộc diện xóa hiện "—". Menu mở cạnh nút, Esc/bấm

@@ -846,6 +846,10 @@ describe('OrderList', () => {
       'Đối chiếu 0/5',
       null,
     ]);
+    document.body.appendChild(f.nativeElement);
+    expect(getComputedStyle(rows[0]).backgroundColor).toBe('rgb(255, 237, 213)');
+    expect(getComputedStyle(rows[0].querySelector('.badge')!).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(rows[0].querySelector('.check-line')!).color).toBe('rgb(154, 52, 18)');
   });
   it('switches between checked and unchecked packing orders', async () => {
     const { f, api, params } = await setup('OWNER', { nhom: 'dang-dong-goi', packing: 'UNCHECKED' });

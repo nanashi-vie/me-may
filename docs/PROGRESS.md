@@ -1,9 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 10/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 11/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `ORDER-PICKUP-FIX-01` (11/12, **đã commit & push `origin/dev`, chưa merge `main`, chưa deploy**; không migration): đơn Khách tự lấy đã Hoàn tất có nút Sửa từng dòng sách (khóa số lượng, bắt lý do); dòng đơn đã đối chiếu nền cam; "Đã thanh toán đủ" trên bill xanh lá. Backend 772 test (3 bỏ qua), frontend 984 test, build đạt. Deploy backend trước frontend. [Contract](product/ORDER_ITEMS.md#11-sửa-nhập-sai-trên-đơn-khách-tự-lấy-đã-hoàn-tất-owner-duyệt-11122026)
 - `HOME-STOCK-LABEL-01` (10/12, **đã commit & push `origin/dev`, chưa merge `main`, chưa deploy**; chỉ frontend, không migration): mọi trang khách không còn báo Còn hàng/Hết hàng, nút luôn là Liên hệ, danh sách quan tâm chọn được cả sách đã hết; in đậm tiêu đề trong popup Thêm/Sửa sách của đơn. Frontend 979 test, build đạt. [Thiết kế](product/DESIGN.md)
 - `ORDER-IMPORT-DH-01` (10/12, **đã merge và push `dev`, chưa merge `main`, chưa deploy**; không migration): Nhập lại đơn theo mã `DH-…`, nhận mọi cột sửa được, bỏ sheet gốc ẩn; sách ngoài trùng tên sách web không hỏi lý do nữa. Backend 766 test (0 lỗi, 3 bỏ qua vì cần dịch vụ thật), frontend 103 file / 977 test, `ng build` đạt. Deploy backend trước frontend, rồi chủ nhập file 65 Ngày bán theo [rollout](runbooks/ROLLOUT_CHECKS.md#xuất-excel-và-nhập-lại-đơn-theo-mã-dh-1012-không-migration). [Contract](product/ORDER_ITEMS.md#6-xuất-excel-đơn-hàng-và-nhập-lại-theo-mã-dh-owner-duyệt-0812-thay-phần-nhập-10122026) · [Spec](specs/ORDER_IMPORT_BY_CODE.md)
 - `ORDER-PACK-PIN-01` (10/12, **đã commit & push `origin/dev`, chưa merge `main`, chưa deploy**; migration V51): xóa/dọn đơn, khách, sách cần PIN chủ mỗi lần; đối chiếu sách lưu ở backend, vào đóng gói không cần đối chiếu nhưng đủ sách mới bàn giao, tab Đang đóng gói có Chưa/Đã đối chiếu và dòng xanh; bỏ loại Giao ngay, mở lại đơn luôn về Đang keep. Backend 724 test (3 bỏ qua), frontend 975 test, hai bản build đạt; đã thử trình duyệt local. [Thùng rác](product/TRASH.md) · [Đơn](product/ORDERS.md) · [Bill](product/ORDER_BILL.md#tab-xuất-bill) · [Rollout](runbooks/ROLLOUT_CHECKS.md#pin-chủ-khi-xóa-đối-chiếu-sách-bỏ-giao-ngay-1012-v51)

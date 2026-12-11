@@ -105,6 +105,16 @@ describe('OrderBill', () => {
     expect(last(180000)).toBe('Đã thanh toán đủ');
     expect(last(200000)).toBe('Tiền thừa 20.000đ');
   });
+  it('shows only a fully paid bill in green', () => {
+    const colour = (paidAmount: number) => {
+      const t = setup(order(1, { paidAmount }));
+      document.body.appendChild(t.f.nativeElement);
+      return getComputedStyle(t.f.nativeElement.querySelector('.due')!).color;
+    };
+    expect(colour(180000)).toBe('rgb(29, 107, 58)');
+    expect(colour(100000)).toBe('rgb(179, 38, 53)');
+    expect(colour(200000)).toBe('rgb(179, 38, 53)');
+  });
   it('is provisional without shipping until a fee is entered', () => {
     for (const draft of [null, { ...saved, shippingFee: null }]) {
       const t = setup(order(1, {}, { status: 'KEEPING' }), draft);

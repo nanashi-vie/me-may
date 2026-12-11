@@ -69,7 +69,7 @@
         <span>Đã thanh toán</span>
         <span>{{ money(o.totals.paidAmount) }}</span>
       </p>
-      <p class="split due">
+      <p class="split due" [class.settled]="balance() === 0">
         @if (balance() === 0) {
           <strong>Đã thanh toán đủ</strong>
         } @else {

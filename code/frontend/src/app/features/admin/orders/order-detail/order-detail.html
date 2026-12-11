@@ -729,21 +729,24 @@
                           {{ isItemChecked(item) ? 'Đã kiểm' : 'Chưa kiểm' }}
                         </span>
                       } @else {
-                        @if (editable()) {
+                        @if (editable() || correctable()) {
                           <div class="actions">
                             <button
                               class="text-button neutral"
                               [disabled]="busy() || !!pending()"
                               (click)="itemForm()?.open(d, item)"
                             >
-                              Sửa</button
-                            ><button
-                              class="text-button danger-text"
-                              [disabled]="busy() || !!pending()"
-                              (click)="remove(item)"
-                            >
-                              Xóa
+                              Sửa
                             </button>
+                            @if (editable()) {
+                              <button
+                                class="text-button danger-text"
+                                [disabled]="busy() || !!pending()"
+                                (click)="remove(item)"
+                              >
+                                Xóa
+                              </button>
+                            }
                           </div>
                         }
                       }

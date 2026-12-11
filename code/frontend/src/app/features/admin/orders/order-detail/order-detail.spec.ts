@@ -97,6 +97,22 @@ describe('OrderDetail', () => {
       expect(buttonNamed(f, 'Ghi nhận thu tiền')).toBeUndefined();
     }
   });
+  it('edits but never removes or adds books on a completed pickup order only', async () => {
+    const { f, c } = await setup();
+    const line = { id: '9', sourceType: 'MANUAL', titleSnapshot: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-01' };
+    for (const [status, shippingProvider, edit, remove] of [
+      ['KEEPING', 'JNT', true, true],
+      ['COMPLETED', 'PICKUP', true, false],
+      ['COMPLETED', 'JNT', false, false],
+      ['CANCELLED', 'PICKUP', false, false],
+    ] as const) {
+      c.order.set({ ...detail, status, shippingProvider, items: [line] });
+      f.detectChanges();
+      expect(!!buttonNamed(f, 'Sửa'), status + shippingProvider).toBe(edit);
+      expect(!!buttonNamed(f, 'Xóa'), status + shippingProvider).toBe(remove);
+      expect(!!buttonNamed(f, '＋ Thêm sách'), status + shippingProvider).toBe(remove);
+    }
+  });
   it('asks only amount, receipt image and note, and needs the image before sending', async () => {
     const { f, c, api } = await setup();
     c.openPayment('DEPOSIT');

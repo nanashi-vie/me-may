@@ -32,6 +32,20 @@ Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng trans
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
 
+### 1.1 Sửa nhập sai trên đơn Khách tự lấy đã Hoàn tất (owner duyệt 11/12/2026)
+
+Đơn Khách tự lấy không mở lại được, nên dòng sách có nút **Sửa** ngay trên đơn COMPLETED (chỉ `PICKUP`). Đơn gửi
+hãng vận chuyển dùng Mở lại đơn; Đã hủy/Đã hoàn đơn vẫn khóa. Không có Xóa và Thêm sách, không cần PIN.
+
+- Sửa được: giá, gram/quyển, ngày bán; sách ngoài thêm tên, lô, thể loại. Số lượng khóa.
+- **Lý do sửa** bắt buộc (tối đa 300 ký tự) và phải có ít nhất một thay đổi. Ghi chú đơn lưu `ITEM_CORRECTED` với
+  giá trị cũ → mới và lý do; audit ghi như mọi lệnh sửa dòng.
+- Không đổi tồn, reservation, ngày hoàn tất, giao dịch tiền, dấu đối chiếu, snapshot lần giao hay sách website; vẫn
+  sửa được khi sách website đã vào Thùng rác. Doanh thu tự tính lại ở ngày hoàn tất cũ.
+- Giá mới làm lệch tiền vẫn lưu. Form hiện Tổng đơn cũ → mới và Còn thu/Cần hoàn; chủ tự ghi Nhận cọc/Hoàn tiền.
+- Dùng `PATCH /{id}/items/{itemId}` sẵn có: 400 field `reason`/`quantity`/`unitWeightGrams`, 409 `transition_conflict`
+  cho đơn hoàn tất loại khác.
+
 ## 2. Gợi ý và cảnh báo khi nhập sách ngoài
 
 Chờ 350ms, hủy lượt cũ, quá 8 giây coi là lỗi. Backend trả tối đa 5 kết quả, cả
