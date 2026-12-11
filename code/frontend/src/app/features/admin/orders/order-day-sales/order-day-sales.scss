@@ -84,6 +84,12 @@
     background: rgb(37 99 235 / 8%);
   }
 }
+/* Fingers need taller rows than a mouse. */
+@media (max-width: 800px) {
+  .card-lots button {
+    min-height: 40px;
+  }
+}
 .lot-name {
   min-width: 0;
   overflow: hidden;
@@ -105,7 +111,7 @@
     flex-direction: row;
   }
   .card-lots {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     min-width: 40%;
     max-width: 55%;
     padding: 14px 10px 10px 0;
