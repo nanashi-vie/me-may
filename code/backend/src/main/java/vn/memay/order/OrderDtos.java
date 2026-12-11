@@ -74,6 +74,8 @@ public final class OrderDtos {
  public record CatalogCandidate(String id,String listingId,String bookCode,String title,Long weightG,Long priceMinVnd,Long priceMaxVnd,long stock,String publication,long version,String coverUrl,Long salePriceVnd,String flashSaleCampaignId,long reservedQuantity,long totalStock,boolean exact){
   public CatalogCandidate asExact(){return new CatalogCandidate(id,listingId,bookCode,title,weightG,priceMinVnd,priceMaxVnd,stock,publication,version,coverUrl,salePriceVnd,flashSaleCampaignId,reservedQuantity,totalStock,true);}
  }
+ /** An outside book sold before, with the values of its latest line. */
+ public record ManualTitle(String title,long unitPriceVnd,Long unitWeightGrams,String categoryCode,String categoryName,String lotLabel){}
  public record MatchResult(String normalizedTitle,String fingerprint,List<CatalogCandidate> items){}
  /** A browser tab opened before 10/12/2026 still sends a reason; it is ignored. */
  @com.fasterxml.jackson.annotation.JsonIgnoreProperties("reason")

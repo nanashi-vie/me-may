@@ -36,6 +36,7 @@ public class OrderController {
  }
  private static java.time.LocalDate day(String v){try{return java.time.LocalDate.parse(v);}catch(RuntimeException e){throw AdminApiException.field("range","Chọn đủ ngày bắt đầu và ngày kết thúc hợp lệ");}}
  @GetMapping("/lots") public List<String> lots(Authentication a,@RequestParam(defaultValue="false") boolean all){return queries.lots(all,actors.current(a));}
+ @GetMapping("/manual-titles") public List<ManualTitle> manualTitles(Authentication a,@RequestParam(defaultValue="") String q){return queries.manualTitles(q,actors.current(a));}
  @GetMapping("/catalog-match") public MatchResult match(Authentication a,@RequestParam String title){return queries.matches(title,actors.current(a));}
  public record TrashChange(@NotNull @PositiveOrZero Long version,@NotNull Boolean trashed,String ownerPin){}
  public record TrashPurge(@NotEmpty List<VersionedItem> items,String ownerPin){}

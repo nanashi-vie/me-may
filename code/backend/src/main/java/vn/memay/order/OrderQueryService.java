@@ -86,6 +86,17 @@ public class OrderQueryService {
  public Page<CatalogCandidate> catalog(String q,int page,int size,AdminUser actor){access.requireOwner(actor,false);paging(page,size);return catalog.catalogList(q,page,size);}
  /** Lot names newest first, one spelling per lot: ten to save retyping, or all of them for the filter. */
  public List<String> lots(boolean all,AdminUser actor){access.requireOwner(actor,false);return db.jdbc.queryForList("select (array_agg(lot_label order by added_at desc,id desc))[1] from order_items where lot_label is not null group by "+OrderLots.sql("lot_label")+" order by max(added_at) desc,max(id) desc limit "+(all?500:10),String.class);}
+ /** Up to ten outside-book titles entered before, newest first; every typed word must start a word of the title. */
+ public List<ManualTitle> manualTitles(String query,AdminUser actor){access.requireOwner(actor,false);
+  String q=text(query,"q",300,false),words=TitleMatch.normalize(q);if(q!=null&&words.isEmpty())return List.of();
+  var args=new ArrayList<Object>(CatalogMatchService.TITLE_ARGS);var typed=new StringBuilder();
+  // Normalized words hold no LIKE wildcards.
+  if(q!=null)Arrays.stream(words.split(" ")).distinct().limit(12).forEach(w->{typed.append(" and ' '||n like ?");args.add("% "+w+"%");});
+  return db.jdbc.query("with lines as(select oi.*,"+CatalogMatchService.titleSql("oi.title_snapshot")+" n from order_items oi join orders o on o.id=oi.order_id where oi.source_type='MANUAL' and o.deleted_at is null),"
+   +"latest as(select distinct on(n) * from lines where n<>''"+typed+" order by n,added_at desc,id desc) "
+   +"select t.title_snapshot,t.unit_price_vnd,t.unit_weight_grams,c.code,c.name,t.lot_label from latest t left join category c on c.id=t.category_id order by t.added_at desc,t.id desc limit 10",
+   (r,n)->new ManualTitle(r.getString(1),r.getLong(2),r.getObject(3,Long.class),r.getString(4),r.getString(5),r.getString(6)),args.toArray());
+ }
  public MatchResult matches(String title,AdminUser actor){access.requireOwner(actor,false);return catalog.match(title);}
  private Where where(OrderFilter f,Instant now){paging(f.page(),f.size());var sql=new StringBuilder(" where o.deleted_at is null");var args=new ArrayList<Object>();String q=text(f.q(),"q",200,false);
   var group=group(f);if(!group.condition.isEmpty())sql.append(" and ").append(group.condition);
