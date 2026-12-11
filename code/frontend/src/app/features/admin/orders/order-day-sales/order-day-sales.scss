@@ -10,39 +10,106 @@
   gap: 12px;
   overflow-x: auto;
 }
-/* Each card is a toggle: click filters the list by the card's days, click again clears it. */
-.day-card {
+/* The card measures itself, so its lots sit beside the figure whenever there is room. */
+.day-card-box {
   @include sheet.card;
+  container-type: inline-size;
   position: relative;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 16px 18px 14px;
   min-height: 104px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  &:hover {
+  &:has(.day-card:hover) {
     border-color: color-mix(in srgb, var(--admin-primary, #2563eb) 40%, transparent);
   }
-  &:focus-visible {
-    outline: 2px solid var(--admin-primary, #2563eb);
-    outline-offset: 2px;
-  }
-  &[aria-pressed='true'] {
+  &.pressed {
     border-color: var(--admin-primary, #2563eb);
     background: #eff6ff;
   }
 }
 /* Blue bar across the top (owner 09/12); clipped by the card's rounded corners. */
-.day-card::before {
+.day-card-box::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
   background: var(--admin-primary, #2563eb);
+}
+.day-card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+/* Click filters the list by the card's days, click again clears it. */
+.day-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px 18px 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.day-card:focus-visible,
+.card-lots button:focus-visible {
+  outline: 2px solid var(--admin-primary, #2563eb);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+.card-lots {
+  margin: 0;
+  padding: 0 10px 10px;
+  list-style: none;
+}
+.card-lots button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: rgb(37 99 235 / 8%);
+  }
+}
+.lot-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-lots strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.card-lots .no-lot {
+  color: #b45309;
+}
+.card-lots .more-lots {
+  color: var(--admin-primary, #2563eb);
+}
+@container (min-width: 340px) {
+  .day-card-body {
+    flex-direction: row;
+  }
+  .card-lots {
+    flex: 0 1 auto;
+    min-width: 40%;
+    max-width: 55%;
+    padding: 14px 10px 10px 0;
+  }
 }
 .card-title {
   margin: 0 0 6px;

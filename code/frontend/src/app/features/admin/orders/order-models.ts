@@ -35,9 +35,21 @@ export interface OrderFilter {
   keepWarning: 'ALL' | 'SOON' | 'DUE' | 'OVERDUE';
   /** Packing orders by whether every book was checked. */
   packing?: 'ALL' | 'UNCHECKED' | 'CHECKED';
+  /** One lot by name, or lines without a lot; never both. */
+  lot?: string;
+  noLot?: '' | 'true';
   sort?: OrderSort | '';
   page: number;
   size: number;
+}
+export type LotPick = { lot: string } | { noLot: true };
+/** Part of a SalesSummary; label is null for books without a lot. */
+export interface LotSales {
+  label: string | null;
+  books: number;
+  bookAmountVnd: number;
+  weightGrams: number;
+  booksMissingWeight: number;
 }
 /** Books sold on the asked days (by line sale date), from GET /orders/sales-summary. */
 export interface SalesSummary {
@@ -48,6 +60,9 @@ export interface SalesSummary {
   bookAmountVnd: number;
   weightGrams: number;
   booksMissingWeight: number;
+  /** Missing from an older server. */
+  allDates?: boolean;
+  lots?: LotSales[];
 }
 export interface OrderStats {
   keeping: number;
@@ -377,6 +392,8 @@ export const defaultOrderFilter = (): OrderFilter => ({
   soldFrom: '',
   soldTo: '',
   keepWarning: 'ALL',
+  lot: '',
+  noLot: '',
   sort: '',
   page: 0,
   size: 20,

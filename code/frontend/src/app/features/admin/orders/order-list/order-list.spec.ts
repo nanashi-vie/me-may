@@ -61,6 +61,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
     list: vi.fn((): Observable<any> => of(page('DH-000001'))),
     stats: vi.fn((): Observable<any> => of(stats)),
     excelExport: vi.fn((_q?: unknown): Observable<any> => NEVER),
+    lots: vi.fn((_all?: boolean): Observable<string[]> => of(['Lô B', 'Lô A'])),
     salesSummary: vi.fn((_from?: string, _to?: string): Observable<any> =>
       of({ soldFrom: null, soldTo: null, books: 3, orders: 1, bookAmountVnd: 90000, weightGrams: 600, booksMissingWeight: 0 }),
     ),
@@ -781,7 +782,7 @@ describe('OrderList', () => {
     expect(cards).toBeTruthy();
     expect(cards.compareDocumentPosition(t.el.querySelector('.toolbar .search')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
-    expect(t.api.salesSummary).toHaveBeenLastCalledWith('', '');
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith('', '', null);
     await t.go({ nhom: 'dang-keep' });
     await t.go({ nhom: 'dang-keep', q: 'Lan' });
     await t.go({ nhom: 'dang-keep', q: 'Lan', page: '2', sort: 'created_asc' });
@@ -790,7 +791,7 @@ describe('OrderList', () => {
     expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
     await t.go({ soldFrom: yesterday, soldTo: yesterday });
     expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
-    expect(t.api.salesSummary).toHaveBeenLastCalledWith(yesterday, yesterday);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith(yesterday, yesterday, null);
   });
   it('filters the whole list by the days of the cards and clears on a second click', async () => {
     const t = await setup('OWNER', { nhom: 'dang-keep', status: 'KEEPING', q: 'Lan', sort: 'created_asc', createdFrom: '2026-12-01' });
@@ -806,6 +807,85 @@ describe('OrderList', () => {
     expect(card(2).getAttribute('aria-pressed')).toBe('true');
     card(0).click();
     expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan' });
+  });
+  describe('lot filter', () => {
+    const lotSelect = (t: Awaited<ReturnType<typeof setup>>) => t.el.querySelector<HTMLSelectElement>('select[name=lot]')!;
+    const chosen = (t: Awaited<ReturnType<typeof setup>>) => t.text(lotSelect(t).selectedOptions[0]);
+    const choose = (t: Awaited<ReturnType<typeof setup>>, label: string) => {
+      const s = lotSelect(t);
+      s.value = Array.from(s.options).find((o) => t.text(o) === label)!.value;
+      s.dispatchEvent(new Event('change'));
+    };
+    const spy = () => vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    it('filters by a lot clicked on a card', async () => {
+      const t = await setup('OWNER', { nhom: 'dang-keep', q: 'Lan', sort: 'created_asc', createdFrom: '2026-12-01' });
+      const navigate = spy();
+      const range = { from: '2026-12-01', to: '2026-12-02' };
+      t.c.pickCardLot({ range, lot: { lot: 'Lô A' } });
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan', lot: 'Lô A', soldFrom: range.from, soldTo: range.to });
+      await t.go({ lot: 'Lô B' });
+      t.c.pickCardLot({ range, lot: { noLot: true } });
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ noLot: 'true', soldFrom: range.from, soldTo: range.to });
+    });
+    it('adds a lot from the filter row without touching tab, dates or search', async () => {
+      const query = { nhom: 'dang-keep', q: 'Lan', createdFrom: '2026-12-01', createdTo: '2026-12-05' };
+      const t = await setup('OWNER', query);
+      const navigate = spy();
+      await t.settle();
+      expect(t.api.lots).toHaveBeenCalledWith(true);
+      expect(Array.from(lotSelect(t).options, (o) => t.text(o))).toEqual(['Tất cả lô', 'Chưa có lô', 'Lô B', 'Lô A']);
+      expect(chosen(t)).toBe('Tất cả lô');
+      choose(t, 'Lô A');
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ ...query, lot: 'Lô A' });
+      choose(t, 'Chưa có lô');
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ ...query, noLot: 'true' });
+      await t.go({ ...query, lot: 'Lô A' });
+      choose(t, 'Tất cả lô');
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual(query);
+    });
+    it('offers every lot and keeps one from the URL that differs in spelling', async () => {
+      const t = await setup('OWNER', { lot: 'lô  a' });
+      expect(t.api.lots).not.toHaveBeenCalled();
+      expect(lotSelect(t)).toBeNull();
+      t.button('Bộ lọc').click();
+      await t.settle();
+      expect(chosen(t)).toBe('Lô A');
+      await t.go({ lot: 'Lô cũ' });
+      expect(chosen(t)).toBe('Lô cũ');
+      await t.go({ noLot: 'true' });
+      expect(chosen(t)).toBe('Chưa có lô');
+    });
+    it('clears lot and book-added days from the card and from Xóa lọc', async () => {
+      const t = await setup('OWNER', { q: 'Lan', lot: 'Lô A' });
+      const navigate = spy();
+      const card = () => t.el.querySelector<HTMLButtonElement>('app-order-day-sales button.day-card')!;
+      expect(card().getAttribute('aria-pressed')).toBe('true');
+      card().click();
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan' });
+      await t.go({ q: 'Lan', noLot: 'true', soldFrom: '2026-12-01', soldTo: '2026-12-02' });
+      card().click();
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan' });
+      t.button('Xóa lọc').click();
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ q: 'Lan' });
+    });
+    it('keeps the order dates when the card only drops the lot', async () => {
+      const t = await setup('OWNER', { lot: 'Lô A', createdFrom: '2026-12-01', createdTo: '2026-12-05' });
+      const navigate = spy();
+      t.el.querySelector<HTMLButtonElement>('app-order-day-sales button.day-card')!.click();
+      expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ createdFrom: '2026-12-01', createdTo: '2026-12-05' });
+    });
+    it('counts all dates for a lot without a book-added range', async () => {
+      const t = await setup('OWNER', { lot: 'Lô A', createdFrom: '2026-12-01', createdTo: '2026-12-05' });
+      expect(t.api.salesSummary).toHaveBeenLastCalledWith('', '', { lot: 'Lô A' });
+      expect(t.api.list).toHaveBeenLastCalledWith(expect.objectContaining({ lot: 'Lô A' }));
+    });
+    it('marks the filter button while a lot is active', async () => {
+      const t = await setup('OWNER', { lot: 'Lô A' });
+      expect(t.el.querySelector('.filter-dot')).not.toBeNull();
+      expect(t.text(t.button('Bộ lọc'))).toBe('Bộ lọc (đang lọc lô)');
+      await t.go({ lot: 'Lô A', createdFrom: '2026-12-01', createdTo: '2026-12-05' });
+      expect(t.text(t.button('Bộ lọc'))).toBe('Bộ lọc (đang lọc ngày, lô)');
+    });
   });
   it('keeps the list usable when the day sales cards fail', async () => {
     const t = await setup();

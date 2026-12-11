@@ -4,7 +4,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { DATE_PRESETS, presetRange, shopDay } from '../../../../shared/date-presets/date-presets';
 import { OrderApi } from '../order-api';
-import { SalesSummary } from '../order-models';
+import { LotPick, SalesSummary } from '../order-models';
 import { OrderDaySales } from './order-day-sales';
 
 const summary = (patch: Partial<SalesSummary> = {}): SalesSummary => ({
@@ -23,10 +23,11 @@ const echo = (from: string, to: string) =>
   of(summary(from || to ? { soldFrom: from || null, soldTo: to || null } : {}));
 function setup(
   range: { from: string; to: string } | null = null,
-  reply: (from: string, to: string) => Observable<SalesSummary> = echo,
+  reply: (from: string, to: string, lot?: LotPick | null) => Observable<SalesSummary> = echo,
+  lot: LotPick | null = null,
 ) {
   const auth = { epoch: signal(0) };
-  const api = { salesSummary: vi.fn((from: string, to: string) => reply(from, to)) };
+  const api = { salesSummary: vi.fn((from: string, to: string, l: LotPick | null) => reply(from, to, l)) };
   TestBed.configureTestingModule({
     imports: [OrderDaySales],
     providers: [
@@ -36,6 +37,7 @@ function setup(
   });
   const f = TestBed.createComponent(OrderDaySales);
   f.componentRef.setInput('range', range);
+  f.componentRef.setInput('lot', lot);
   f.detectChanges();
   const el = f.nativeElement as HTMLElement;
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -46,6 +48,10 @@ function setup(
     el,
     cards: () => Array.from(el.querySelectorAll('.day-card'), (c) => Array.from(c.children, text).join(' ')),
     titles: () => Array.from(el.querySelectorAll('.day-card .card-title'), text),
+    lots: () =>
+      Array.from(el.querySelectorAll('.day-card-box'), (c) => Array.from(c.querySelectorAll('.card-lots button'), text)),
+    lotButton: (label: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.card-lots button')).find((b) => text(b).startsWith(label))!,
     set(r: { from: string; to: string } | null) {
       f.componentRef.setInput('range', r);
       f.detectChanges();
@@ -57,7 +63,7 @@ describe('OrderDaySales', () => {
   it('shows today by default from one call without dates', () => {
     const t = setup();
     expect(t.api.salesSummary).toHaveBeenCalledOnce();
-    expect(t.api.salesSummary).toHaveBeenCalledWith('', '');
+    expect(t.api.salesSummary).toHaveBeenCalledWith('', '', null);
     expect(t.titles()).toEqual(['Sách bán hôm nay', 'Tổng tiền sách bán hôm nay', 'Khối lượng hôm nay']);
     expect(t.cards()).toEqual([
       'Sách bán hôm nay 42 cuốn trong 9 đơn',
@@ -81,7 +87,7 @@ describe('OrderDaySales', () => {
     const r = range();
     const t = setup(r);
     expect(t.titles()[0]).toBe(title);
-    expect(t.api.salesSummary).toHaveBeenCalledWith(r.from, r.to);
+    expect(t.api.salesSummary).toHaveBeenCalledWith(r.from, r.to, null);
   });
 
   it.each([
@@ -182,5 +188,72 @@ describe('OrderDaySales', () => {
     t.f.detectChanges();
     expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
     expect(t.el.textContent).not.toContain('42 cuốn');
+  });
+
+  describe('lots', () => {
+    const row = (label: string | null, books: number) => ({ label, books, bookAmountVnd: books * 10000, weightGrams: books * 500, booksMissingWeight: 0 });
+    const withLots = (...lots: ReturnType<typeof row>[]) => () => of(summary({ lots }));
+    it('lists lots in the same order on every card', () => {
+      const t = setup(null, withLots(row('Lô A', 10), row('T11', 6), row(null, 3)));
+      expect(t.lots()).toEqual([
+        ['Lô A 10', 'Lô T11 6', 'Chưa có lô 3'],
+        ['Lô A 100.000đ', 'Lô T11 60.000đ', 'Chưa có lô 30.000đ'],
+        ['Lô A 5 kg', 'Lô T11 3 kg', 'Chưa có lô 1,5 kg'],
+      ]);
+    });
+    it('shows three lots, then all of them on every card at once', () => {
+      const t = setup(null, withLots(...['A', 'B', 'C', 'D', 'E'].map((l, i) => row('Lô ' + l, 9 - i)), row(null, 20)));
+      expect(t.lots()[0]).toEqual(['Lô A 9', 'Lô B 8', 'Lô C 7', 'Xem thêm 2 lô', 'Chưa có lô 20']);
+      const more = t.el.querySelectorAll('.day-card-box')[1].querySelector<HTMLButtonElement>('.more-lots')!;
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      more.click();
+      t.f.detectChanges();
+      for (const card of t.lots()) expect(card).toHaveLength(7);
+      expect(t.lots()[0].slice(3)).toEqual(['Lô D 6', 'Lô E 5', 'Thu gọn', 'Chưa có lô 20']);
+    });
+    it('shows no lots when none was recorded', () => {
+      expect(setup(null, withLots(row(null, 4))).el.querySelector('.card-lots')).toBeNull();
+      TestBed.resetTestingModule();
+      expect(setup().el.querySelector('.card-lots')).toBeNull();
+    });
+    it.each([
+      [{ lot: 'Lô A' }, false, 'Sách bán Lô A · hôm nay'],
+      [{ lot: 'T11' }, false, 'Sách bán Lô T11 · hôm nay'],
+      [{ lot: 'Lô A' }, true, 'Sách bán Lô A · tất cả các ngày'],
+      [{ noLot: true as const }, true, 'Sách bán chưa có lô · tất cả các ngày'],
+    ])('names the lot and the days it counted %#', (lot, allDates, title) => {
+      const days = allDates ? { soldFrom: null, soldTo: null } : {};
+      const t = setup(null, () => of(summary({ ...days, allDates, lots: [] })), lot);
+      expect(t.titles()[0]).toBe(title);
+      expect(t.api.salesSummary).toHaveBeenCalledWith('', '', lot);
+    });
+    it('keeps the old title until the numbers of the new lot arrive', () => {
+      let next = new Subject<SalesSummary>();
+      const t = setup(null, () => next);
+      next.next(summary());
+      next = new Subject<SalesSummary>();
+      t.f.componentRef.setInput('lot', { lot: 'Lô A' });
+      t.f.detectChanges();
+      expect(t.titles()[0]).toBe('Sách bán hôm nay');
+      next.next(summary({ soldFrom: null, soldTo: null, allDates: true, books: 5 }));
+      t.f.detectChanges();
+      expect(t.cards()[0]).toBe('Sách bán Lô A · tất cả các ngày 5 cuốn trong 9 đơn');
+      t.f.componentRef.setInput('lot', { lot: 'Lô A' });
+      t.f.detectChanges();
+      expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
+    });
+    it('hands over the lot with the days of the card, outside the card button', () => {
+      const t = setup({ from: '2026-12-01', to: '2026-12-05' }, (from, to) => of(summary({ soldFrom: from, soldTo: to, lots: [row('T11', 2), row(null, 1)] })));
+      const picked: unknown[] = [];
+      t.f.componentInstance.pickLot.subscribe((r) => picked.push(r));
+      const cardClicks: unknown[] = [];
+      t.f.componentInstance.pick.subscribe((r) => cardClicks.push(r));
+      t.lotButton('Lô T11').click();
+      t.lotButton('Chưa có lô').click();
+      const range = { from: '2026-12-01', to: '2026-12-05' };
+      expect(picked).toEqual([{ range, lot: { lot: 'T11' } }, { range, lot: { noLot: true } }]);
+      expect(cardClicks).toEqual([]);
+      expect(t.el.querySelector('button button')).toBeNull();
+    });
   });
 });

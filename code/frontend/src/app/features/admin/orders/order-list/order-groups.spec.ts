@@ -1,6 +1,6 @@
 import { convertToParamMap } from '@angular/router';
 import { OrderStats } from '../order-models';
-import { ORDER_TABS, orderQuery, parseOrderQuery, tabOf } from './order-groups';
+import { ORDER_TABS, lotOf, orderQuery, parseOrderQuery, tabOf } from './order-groups';
 
 const parse = (q: Record<string, string>) => parseOrderQuery(convertToParamMap(q));
 const stats: OrderStats = {
@@ -22,6 +22,19 @@ describe('order groups', () => {
     expect(f).toMatchObject({ soldFrom: '2026-12-09', soldTo: '2026-12-09', createdFrom: '', completedFrom: '', sort: 'sold_asc' });
     expect(orderQuery(f)).toEqual({ nhom: 'cho-xu-ly', soldFrom: '2026-12-09', soldTo: '2026-12-09', sort: 'sold_asc' });
     expect(parse({ soldFrom: '2026-12-09', createdFrom: '2026-12-01' })).toMatchObject({ soldFrom: '2026-12-09', createdFrom: '' });
+  });
+  it('round-trips a lot through the URL', () => {
+    const symbols = 'T7 100%_+&#';
+    const f = parse({ lot: symbols });
+    expect(lotOf(f)).toEqual({ lot: symbols });
+    expect(orderQuery(f)).toEqual({ lot: symbols });
+    const none = parse({ lot: 'Lô A', noLot: 'true' });
+    expect(lotOf(none)).toEqual({ noLot: true });
+    expect(orderQuery(none)).toEqual({ noLot: 'true' });
+    for (const bad of [{ lot: 'x'.repeat(61) }, { lot: '  ' }, { noLot: '1' }] as Record<string, string>[]) {
+      expect(lotOf(parse(bad))).toBeNull();
+      expect(orderQuery(parse(bad))).toEqual({});
+    }
   });
   it.each([
     [{}, 'ALL', 'ALL', 'ALL'],
@@ -73,6 +86,8 @@ describe('order groups', () => {
       completedTo: '',
       soldFrom: '',
       soldTo: '',
+      lot: '',
+      noLot: '',
       sort: '',
       page: 2,
       size: 50,

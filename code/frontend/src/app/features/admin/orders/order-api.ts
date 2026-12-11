@@ -9,6 +9,7 @@ import {
   ItemWrite,
   JntQuote,
   JntQuoteQuery,
+  LotPick,
   MatchResult,
   MutationResult,
   OrderAction,
@@ -30,9 +31,11 @@ export class OrderApi {
   stats(f: OrderFilter) {
     return this.http.get<OrderStats>('/orders/stats', this.params(f));
   }
-  /** Day sales cards; empty dates mean today on the server's clock. */
-  salesSummary(from: string, to: string) {
+  /** Day sales cards; empty dates mean today on the server's clock, or every date when one lot is asked for. */
+  salesSummary(from: string, to: string, lot: LotPick | null = null) {
     let p = new HttpParams();
+    if (lot) p = 'lot' in lot ? p.set('lot', lot.lot) : p.set('noLot', 'true');
+    if (lot && !from && !to) p = p.set('all', 'true');
     if (from) p = p.set('soldFrom', from);
     if (to) p = p.set('soldTo', to);
     return this.http.get<SalesSummary>('/orders/sales-summary', p);
@@ -77,9 +80,9 @@ export class OrderApi {
       new HttpParams({ fromObject: { q, page, size } }),
     );
   }
-  /** Lot names last used on outside books, newest first. */
-  lots() {
-    return this.http.get<string[]>('/orders/lots');
+  /** Lot names newest first: the last ten, or every one for the filter. */
+  lots(all = false) {
+    return this.http.get<string[]>('/orders/lots', all ? new HttpParams().set('all', 'true') : undefined);
   }
   matches(title: string) {
     return this.http.get<MatchResult>(
