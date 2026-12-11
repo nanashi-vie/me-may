@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+.category-box li {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.category-box small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}

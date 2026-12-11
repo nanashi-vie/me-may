@@ -1,27 +1,42 @@
 <section class="day-sales" aria-label="Sách bán trong ngày">
   <div class="day-cards" aria-live="polite">
-    <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
-      <span class="card-title">Sách bán {{ words() }}</span>
-      @if (summary(); as s) {
-        <span class="figure">{{ s.books }} cuốn</span>
-        <span class="note">trong {{ s.orders }} đơn</span>
-      }
-    </button>
-    <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
-      <span class="card-title">Tổng tiền sách bán {{ words() }}</span>
-      @if (summary(); as s) {
-        <span class="figure">{{ money(s.bookAmountVnd) }}</span>
-      }
-    </button>
-    <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
-      <span class="card-title">Khối lượng {{ words() }}</span>
-      @if (summary(); as s) {
-        <span class="figure">{{ weight(s.weightGrams) }}</span>
-        @if (s.booksMissingWeight > 0) {
-          <span class="note missing-weight">{{ s.booksMissingWeight }} cuốn chưa có khối lượng</span>
-        }
-      }
-    </button>
+    <div class="day-card-box" [class.pressed]="active()">
+      <div class="day-card-body">
+        <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
+          <span class="card-title">Sách bán {{ words() }}</span>
+          @if (summary(); as s) {
+            <span class="figure">{{ s.books }} cuốn</span>
+            <span class="note">trong {{ s.orders }} đơn</span>
+          }
+        </button>
+        <ng-container [ngTemplateOutlet]="lotList" [ngTemplateOutletContext]="{ $implicit: figures[0] }" />
+      </div>
+    </div>
+    <div class="day-card-box" [class.pressed]="active()">
+      <div class="day-card-body">
+        <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
+          <span class="card-title">Tổng tiền sách bán {{ words() }}</span>
+          @if (summary(); as s) {
+            <span class="figure">{{ money(s.bookAmountVnd) }}</span>
+          }
+        </button>
+        <ng-container [ngTemplateOutlet]="lotList" [ngTemplateOutletContext]="{ $implicit: figures[1] }" />
+      </div>
+    </div>
+    <div class="day-card-box" [class.pressed]="active()">
+      <div class="day-card-body">
+        <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
+          <span class="card-title">Khối lượng {{ words() }}</span>
+          @if (summary(); as s) {
+            <span class="figure">{{ weight(s.weightGrams) }}</span>
+            @if (s.booksMissingWeight > 0) {
+              <span class="note missing-weight">{{ s.booksMissingWeight }} cuốn chưa có khối lượng</span>
+            }
+          }
+        </button>
+        <ng-container [ngTemplateOutlet]="lotList" [ngTemplateOutletContext]="{ $implicit: figures[2] }" />
+      </div>
+    </div>
   </div>
   @if (failed()) {
     <p class="day-error" role="status">
@@ -30,3 +45,30 @@
     </p>
   }
 </section>
+<ng-template #lotList let-figure>
+  @if (lots().length) {
+    <ul class="card-lots" aria-label="Theo lô hàng">
+      @for (lot of lots(); track lot.label) {
+        <li>
+          <button type="button" [title]="lotName(lot.label!)" (click)="chooseLot(lot.label)">
+            <span class="lot-name">{{ lotName(lot.label!) }}</span>&ngsp;<strong>{{ figure(lot) }}</strong>
+          </button>
+        </li>
+      }
+      @if (moreLots(); as more) {
+        <li>
+          <button type="button" class="more-lots" [attr.aria-expanded]="allLots()" (click)="allLots.set(!allLots())">
+            {{ allLots() ? 'Thu gọn' : 'Xem thêm ' + more + ' lô' }}
+          </button>
+        </li>
+      }
+      @if (noLot(); as none) {
+        <li>
+          <button type="button" class="no-lot" (click)="chooseLot(null)">
+            <span class="lot-name">Chưa có lô</span>&ngsp;<strong>{{ figure(none) }}</strong>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

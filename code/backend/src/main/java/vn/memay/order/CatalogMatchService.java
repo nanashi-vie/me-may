@@ -14,16 +14,17 @@ public class CatalogMatchService {
  private CatalogCandidate candidate(java.sql.ResultSet r,int n)throws java.sql.SQLException{return new CatalogCandidate(r.getString("id"),r.getString("listing_id"),r.getString("book_code"),r.getString("title"),r.getObject("weight_g",Long.class),r.getObject("price_min_vnd",Long.class),r.getObject("price_max_vnd",Long.class),r.getLong("stock"),r.getString("publication_status"),r.getLong("version"),r.getBoolean("has_cover")?"/api/v1/admin/books/"+r.getString("id")+"/media/FRONT/content":null,r.getObject("sale_price_vnd",Long.class),r.getString("flash_sale_campaign_id"),r.getLong("reserved_quantity"),Math.addExact(r.getLong("stock"),r.getLong("reserved_quantity")),false);}
  public CatalogCandidate catalog(long id){return db.jdbc.query(SELECT+" and b.id=?",this::candidate,id).stream().findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));}
  /** Mirrors TitleMatch.normalize; the two arguments are the characters to replace and their replacement. */
- private static final String TITLE="btrim(regexp_replace(translate(lower(translate(regexp_replace(normalize(b.title,NFD),U&'[\\0300-\\036F]','','g'),'Đđ','dd')),?,?),' +',' ','g'))";
+ static String titleSql(String column){return "btrim(regexp_replace(translate(lower(translate(regexp_replace(normalize("+column+",NFD),U&'[\\0300-\\036F]','','g'),'Đđ','dd')),?,?),' +',' ','g'))";}
+ static final List<Object> TITLE_ARGS=List.of(TitleMatch.SPACED+TitleMatch.DROPPED," ".repeat(TitleMatch.SPACED.length()));
  private record Scored(long id,boolean exact,double score,int gap){}
  public List<CatalogCandidate> find(String title){
   String q=TitleMatch.normalize(text(title,"title",300,true));if(q.isEmpty())return List.of();
   var words=Arrays.stream(q.split(" ")).filter(w->w.length()>1).distinct().sorted(Comparator.comparingInt(String::length).reversed()).limit(12).toList();
-  var args=new ArrayList<Object>(List.of(TitleMatch.SPACED+TitleMatch.DROPPED," ".repeat(TitleMatch.SPACED.length())));
+  var args=new ArrayList<Object>(TITLE_ARGS);
   var hits=new StringBuilder("0");for(String w:words){hits.append("+case when ' '||n like ? then ").append(w.length()).append(" else 0 end");args.add("% "+w.substring(0,Math.min(3,w.length()))+"%");}
   Collections.addAll(args,q,q,q.length());
   // ponytail: cap fuzzy candidates at 200; exact matches rank first. A larger catalogue may need a measured indexed search upgrade.
-  var scored=db.jdbc.query("with titles as materialized(select b.id,"+TITLE+" n from book_copy b join listing l on l.book_copy_id=b.id where b.deleted_at is null),hits as(select id,n,"+hits+" hit from titles) select id,n from hits where hit>0 or n=? order by (n=?) desc,hit desc,abs(length(n)-?),id limit 200",
+  var scored=db.jdbc.query("with titles as materialized(select b.id,"+titleSql("b.title")+" n from book_copy b join listing l on l.book_copy_id=b.id where b.deleted_at is null),hits as(select id,n,"+hits+" hit from titles) select id,n from hits where hit>0 or n=? order by (n=?) desc,hit desc,abs(length(n)-?),id limit 200",
    (r,i)->{String n=r.getString("n");return new Scored(r.getLong("id"),n.equals(q),TitleMatch.score(q,n),Math.abs(n.length()-q.length()));},args.toArray());
   var best=scored.stream().filter(s->s.exact()||s.score()>=TitleMatch.THRESHOLD).sorted(Comparator.comparing(Scored::exact).reversed().thenComparing(Comparator.comparingDouble(Scored::score).reversed()).thenComparingInt(Scored::gap).thenComparingLong(Scored::id)).limit(5).toList();
   if(best.isEmpty())return List.of();

@@ -16,7 +16,7 @@ import static vn.memay.order.OrderDtos.*;
 @Service
 public class OrderImportService {
  static final String NOTE="RECONCILE_IMPORT";
- private static final Map<String,String> COLUMNS=Map.of("quantity","Số lượng","unitPriceVnd","Giá bán","unitWeightGrams","Trọng lượng","title","Tên sách","soldOn","Ngày bán","categoryCode","Thể loại","lotLabel","Lô","bookCopyId","Mã sách","reason","Mã đơn");
+ private static final Map<String,String> COLUMNS=Map.of("quantity","Số lượng","unitPriceVnd","Giá bán","unitWeightGrams","Trọng lượng","title","Tên sách","soldOn","Ngày bán","categoryCode","Thể loại","lotLabel",OrderExcelFormat.LOT,"bookCopyId","Mã sách","reason","Mã đơn");
  private final OrderSheetReader reader;private final OrderImportPlanner planner;private final OrderDraftService drafts;private final OrderRepository db;
  private final OrderMutations access;private final CatalogMatchService match;private final BookImportGate gate;private final TransactionTemplate tx;
  public OrderImportService(OrderSheetReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,PlatformTransactionManager transactions){
@@ -80,7 +80,7 @@ public class OrderImportService {
  }
  private void update(AdminUser actor,long orderId,Change c,UUID request,String reason){
   boolean manual="MANUAL".equals(c.sourceType()),renamed=c.diffs().stream().anyMatch(d->d.field().equals("title")),fewer=c.diffs().stream().anyMatch(d->d.field().equals("quantity")&&c.quantity()<Long.parseLong(d.before()));
-  drafts.updateItem(orderId,c.itemId(),new ItemRequest(version(orderId),request,null,null,manual?c.title():null,c.unitPrice(),c.quantity(),c.weight(),renamed?confirmed(c.title()):null,fewer?reason:null,c.soldOn().toString(),manual?c.lot():null,manual?c.categoryCode():null),actor);
+  drafts.updateItem(orderId,c.itemId(),new ItemRequest(version(orderId),request,null,null,manual?c.title():null,c.unitPrice(),c.quantity(),c.weight(),renamed?confirmed(c.title()):null,fewer?reason:null,c.soldOn().toString(),c.lot(),manual?c.categoryCode():null),actor);
  }
  private void add(AdminUser actor,long orderId,Change c,UUID request){
   boolean manual="MANUAL".equals(c.sourceType());

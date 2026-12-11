@@ -6448,3 +6448,40 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local** (`me_may_dev`, đăng nhập OWNER thử): nền cam và nhãn trắng ở tab Đang đóng gói; bill xanh lá; đơn mẫu DH-000015 bàn giao rồi sửa giá 120.000đ → 135.000đ, Còn thu 15.000đ, ghi chú đúng. Pane không hiện `confirm()` nên đã cho trang tự trả lời Đồng ý. DH-000015 nay là Hoàn tất, còn thu 15.000đ.
 - **Giới hạn đã biết**: đơn gửi hãng vận chuyển đã rời tiệm không có cách sửa giá/gram đúng quy định, vì Mở lại đơn chỉ dành cho kiện còn ở tiệm và bắt mã vận đơn mới.
 - **Bước tiếp**: owner merge `main`; deploy backend trước frontend rồi chủ sửa đơn đang mắc.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01 — Chốt yêu cầu và viết spec lô hàng, tăng tồn nhanh, gợi ý tên sách
+
+- **Mục tiêu (owner yêu cầu 11/12, Asia/Ho_Chi_Minh)**: chủ ghi được lô của sách website, tăng tồn ngay trong form thêm sách vào đơn, xem và lọc theo lô, nhập tên sách ngoài nhanh hơn.
+- **Đã làm**: `/grill-me` 3 vòng, 18 câu, owner chốt hết và xác nhận bản tổng hợp; viết `docs/specs/ORDER_LOT_STOCK.md`, đăng ký ở `docs/README.md` và `docs/PROGRESS.md`.
+- **Đổi hướng trong lúc chốt**: yêu cầu ban đầu là ô "Ghi chú" lưu vào sách; owner chọn lưu Lô hàng theo từng dòng đơn vì cùng một cuốn có thể thuộc lô khác nhau. Cột Excel là "Lô hàng", không đọc "Ghi chú".
+- **Owner cho biết**: chủ có lúc nhập cả thùng thành một dòng, nên giá và gram rất lớn là hợp lệ; chủ tự chuẩn hóa tên lô.
+- **Bẫy đã thấy khi đọc code**: `OrderImportService.update` gửi lô trống cho sách website, nếu giữ nguyên thì nhập Excel sẽ xóa lô; `lower()` với locale `C` không hạ chữ có dấu nên khóa lô phải tách dấu trước; `rangeWords` coi khoảng ngày trống là "hôm nay"; mỗi card đang là một nút nên dòng lô phải tách ra ngoài.
+- **Kiểm tra**: chưa chạy test vì chưa sửa code.
+- **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Chờ owner duyệt spec, rồi viết plan và code trên `claude/order-lot-stock`.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01-C02 — Owner duyệt spec, viết plan
+
+- **Mục tiêu**: viết plan triển khai theo spec owner duyệt 11/12 ("Duyệt, viết plan").
+- **Đã làm**: `docs/specs/ORDER_LOT_STOCK_PLAN.md`, 9 task theo TDD: form lô, Excel, tăng tồn backend, nút tăng tồn, lọc/cộng theo lô backend, card và Bộ lọc, API tên sách, ô gợi ý, kiểm chứng và tài liệu. Cập nhật trạng thái ở spec, README, PROGRESS.
+- **Quyết định trong plan**: một lớp `OrderLots` giữ quy tắc "cùng một lô" cho cả Java và SQL; tổng và số theo lô đọc trong cùng một giao dịch để luôn cộng khớp; ô Tên sách tách thành component riêng `app-title-suggest`.
+- **Kiểm tra**: đối chiếu plan với spec và tên hàm/ràng buộc trong code; chưa chạy test vì chưa sửa code.
+- **Git & tiếp theo**: tài liệu còn local trên `dev`, chưa commit. Chờ owner duyệt plan và chọn cách thực thi, rồi tạo `claude/order-lot-stock` từ `dev`.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01-C03 — Code, kiểm thử và review lô hàng, tăng tồn nhanh, gợi ý tên sách
+
+- **Mục tiêu (owner duyệt plan, "Duyệt, làm luôn", 11/12, Asia/Ho_Chi_Minh)**: Task 1–9 của `docs/specs/ORDER_LOT_STOCK_PLAN.md` trên branch `claude/order-lot-stock` (từ `dev` `ab85e17`), làm ở checkout chính vì `.env` và `.claude` bị Git bỏ qua.
+- **Backend**: V52; `OrderLots` (khóa lô Java/SQL, bộ lọc); `BookStockService.restock`; `OrderDraftService` nhận lô cho cả hai nguồn và tăng tồn; `lot/noLot/all` ở danh sách, stats, sales-summary; `GET /orders/manual-titles`. **Frontend**: form sách, `title-suggest`, 3 card, Bộ lọc, màn Nhập lại.
+- **Quyết định khi làm**: (1) thêm `expectedReserved` ngoài spec ban đầu, vì đơn Đang keep lấy cuốn mới ngay nên chỉ so số còn bán thì hai tab tăng được hai lần; (2) khối lượng từng lô ghi tới gram, số lớn giữ một số lẻ như cũ; (3) tải lại đơn khi form đang mở thì đọc lại tồn và bỏ xác nhận tăng tồn.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root) → 810 chạy, 0 lỗi, 3 bỏ qua; `npx ng test --watch=false` (`code/frontend`) → 105 file, 1032 test đạt; `npx ng build` đạt, 2 cảnh báo SCSS có sẵn. Trình duyệt local, Excel qua API, review: [bằng chứng](verification/ORDER_ITEMS_VERIFICATION.md).
+- **Chưa chạy**: mở–lưu bằng Excel thật; production.
+- **Để sau (Minor từ review)**: danh sách gợi ý tên (và ô Thể loại có sẵn) không tự cuộn theo mũi tên từ khoảng dòng thứ sáu; bấm mũi tên đúng lúc kết quả mới về thì mất dòng đang tô; lỗi `stock_conflict` vẫn dùng câu "Sách không còn đủ số lượng…" thay vì câu "Tồn vừa thay đổi…" trong spec §3.3.
+- **Dữ liệu local** (`me_may_dev`, đã lên V52): đơn giả DH-000019, thêm dòng ở DH-000017 và DH-000018; tồn MM-000010, MM-000011 tăng do thử.
+- **Git & tiếp theo**: owner yêu cầu gộp và push `dev` (11/12), merge fast-forward; chưa merge `main`, chưa deploy. Owner merge `main`, backup DB, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52. Giữ spec và plan tới khi owner nghiệm thu.
+
+### 2026-12-11 — ORDER-LOT-STOCK-01-C04 — Owner nghiệm thu, dọn spec và plan
+
+- **Mục tiêu (owner yêu cầu 11/12, Asia/Ho_Chi_Minh)**: owner báo đã test ổn và yêu cầu dọn.
+- **Đã làm**: chuyển nốt quy tắc còn giá trị vào `docs/product/ORDER_ITEMS.md` và `docs/context/DECISIONS.md`; xóa `docs/specs/ORDER_LOT_STOCK.md`, `docs/specs/ORDER_LOT_STOCK_PLAN.md` (xem lại bằng Git ở `ad99ed2`) và liên kết tới chúng; xóa branch local `claude/order-lot-stock` đã gộp.
+- **Kiểm tra**: chỉ đổi tài liệu, không chạy lại test; đã kiểm liên kết local và giới hạn 400 dòng.
+- **Còn mở**: các Minor ghi ở C03; dữ liệu thử trong `me_may_dev` còn nguyên. Agent chưa tự mở–lưu bằng Excel thật.
+- **Git & tiếp theo**: push `dev`. Owner merge `main`, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52.

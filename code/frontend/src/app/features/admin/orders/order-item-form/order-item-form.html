@@ -85,22 +85,40 @@
             <div class="notice picked">
               <ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ $implicit: book }" />
               <button type="button" class="secondary" (click)="changeBook()">Đổi sách</button>
+              @if (shortage(); as missing) {
+                <div class="restock">
+                  <button
+                    type="button"
+                    class="secondary"
+                    [attr.aria-pressed]="restocking()"
+                    (click)="toggleRestock()"
+                  >
+                    @if (restocking()) {
+                      Sẽ tăng tồn {{ book.stock }} → {{ book.stock + missing }} khi thêm vào đơn · Bỏ
+                    } @else {
+                      Có thêm {{ missing }} cuốn, tăng tồn {{ book.stock }} → {{ book.stock + missing }}
+                    }
+                  </button>
+                  @if (book.reservedQuantity > 0) {
+                    <small
+                      >Đang giữ {{ book.reservedQuantity }} cuốn cho đơn keep. Chỉ tăng khi có thêm cuốn ngoài số
+                      này.</small
+                    >
+                  }
+                </div>
+              }
             </div>
             <p class="muted">Nhập giá chốt cụ thể cho khách.</p>
           } @else if (model.bookCopyId) {
             <p class="notice">Đã chọn: {{ model.title }}. Nhập giá chốt cụ thể cho khách.</p>
           }
         } @else {
-          <label
-            ><span>Tên sách *</span
-            ><input
-              name="title"
-              maxlength="300"
-              required
-              [ngModel]="model.title"
-              (ngModelChange)="titleChanged($event)"
-              placeholder="Nhập tên sách…"
-          /></label>
+          <app-title-suggest
+            [value]="model.title"
+            [suggest]="!item"
+            (valueChange)="titleChanged($event)"
+            (picked)="titlePicked($event)"
+          />
           <div aria-live="polite">
             @if (matchState() === 'checking') {
               <p class="muted">Đang kiểm tra sách tương tự…</p>
@@ -143,7 +161,7 @@
               name="price"
               inputmode="numeric"
               required
-              [(ngModel)]="model.unitPriceVnd" /></label
+              [(ngModel)]="model.unitPriceVnd" />@if (lastPrice() !== null) {<small class="last-price">Lần trước: {{ money(lastPrice()) }}</small>}</label
           ><label
             ><span>Số lượng *</span
             ><input
@@ -154,7 +172,8 @@
               step="1"
               required
               [disabled]="correcting()"
-              [(ngModel)]="model.quantity" /></label
+              [(ngModel)]="model.quantity"
+              (ngModelChange)="quantityChanged()" /></label
           ><label
             ><span>Trọng lượng mỗi quyển (gram) {{ model.sourceType === 'MANUAL' ? '*' : '' }}</span
             ><input
@@ -163,24 +182,20 @@
               min="1"
               step="1"
               [(ngModel)]="model.unitWeightGrams" /></label
-          >@if (model.sourceType === 'MANUAL') {
-            <label
-              ><span>Lô hàng</span
-              ><input
-                name="lot"
-                maxlength="60"
-                autocomplete="off"
-                list="order-lots"
-                placeholder="Không bắt buộc"
-                [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
-                @for (lot of lots(); track lot) {
-                  <option [value]="lot"></option>
-                }
-              </datalist></label
-            >
-          } @else {
-            <span aria-hidden="true"></span>
-          }
+          ><label
+            ><span>Lô hàng</span
+            ><input
+              name="lot"
+              maxlength="60"
+              autocomplete="off"
+              list="order-lots"
+              placeholder="Không bắt buộc"
+              [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
+              @for (lot of lots(); track lot) {
+                <option [value]="lot"></option>
+              }
+            </datalist></label
+          >
           @if (model.sourceType === 'MANUAL') {
             <div class="category-box full">
               <label for="item-category"><span>Thể loại</span></label>

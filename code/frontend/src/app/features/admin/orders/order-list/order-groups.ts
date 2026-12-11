@@ -1,5 +1,5 @@
 import { ParamMap, Params } from '@angular/router';
-import { OrderDateField, OrderFilter, OrderGroup, OrderSort, OrderStats, STATUS_LABELS } from '../order-models';
+import { LotPick, OrderDateField, OrderFilter, OrderGroup, OrderSort, OrderStats, STATUS_LABELS } from '../order-models';
 const ORDER_SORTS: readonly OrderSort[] = [
   'created_desc',
   'created_asc',
@@ -33,6 +33,15 @@ export function rangeOf(f: OrderFilter, field: OrderDateField): { from: string; 
   const [a, b] = DATE_KEYS[field];
   return { from: f[a] as string, to: f[b] as string };
 }
+/** The lot the filter holds, if any. */
+export function lotOf(f: OrderFilter): LotPick | null {
+  return f.noLot ? { noLot: true } : f.lot ? { lot: f.lot } : null;
+}
+/** Filter fields for a lot; null drops it. */
+export const lotQuery = (lot: LotPick | null): Pick<OrderFilter, 'lot' | 'noLot'> => ({
+  lot: lot && 'lot' in lot ? lot.lot : '',
+  noLot: lot && 'noLot' in lot ? 'true' : '',
+});
 export interface OrderSub {
   key: 'status' | 'keepWarning' | 'packing';
   value: string;
@@ -144,6 +153,8 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     soldFrom = byHandover ? '' : p.get('soldFrom') || '',
     soldTo = byHandover ? '' : p.get('soldTo') || '',
     bySold = !!(soldFrom || soldTo);
+  const lot = (p.get('lot') || '').trim(),
+    noLot = p.get('noLot') === 'true';
   const rawSort = p.get('sort') || '';
   const handoverTab = ['ALL', 'COMPLETED', 'CLOSED'].includes(tab.group);
   const sort =
@@ -162,6 +173,8 @@ export function parseOrderQuery(p: ParamMap): OrderFilter {
     completedTo,
     soldFrom,
     soldTo,
+    lot: noLot || lot.length > 60 ? '' : lot,
+    noLot: noLot ? 'true' : '',
     sort,
     page: number('page', 0, 2147483647),
     size: number('size', 20, 100) || 20,

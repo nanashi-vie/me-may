@@ -10,6 +10,7 @@ function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
     lots: vi.fn(() => of(['Lô Mỹ 11'])),
+    manualTitles: vi.fn((_q: string): Observable<any[]> => of([])),
     matches: vi.fn(() => of({ normalizedTitle: 'outside', fingerprint: 'fp', items: [] })),
   };
   const books = {
@@ -448,6 +449,194 @@ describe('OrderItemForm', () => {
       vi.useRealTimers();
     }
   });
+  describe('outside titles entered before', () => {
+    const before = { title: 'Bé Học Chữ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: 'HISTORY', categoryName: 'Lịch sử', lotLabel: 'Lô A' };
+    const manual = async () => {
+      const t = setup();
+      t.api.manualTitles.mockReturnValue(of([before]));
+      const render = async () => {
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      t.c.open(order);
+      t.c.model.sourceType = 'MANUAL';
+      t.c.sourceChanged();
+      Object.assign(t.c.model, { unitPriceVnd: 50000, unitWeightGrams: 100, lotLabel: 'Lô 9', categoryCode: 'BOARD_BOOK', categoryText: 'Board book' });
+      await render();
+      const hint = () => (t.f.nativeElement.querySelector('.last-price')?.textContent ?? null) as string | null;
+      const box = () => t.f.nativeElement.querySelector('input[name=title]') as HTMLInputElement;
+      return { ...t, render, hint, box };
+    };
+    it('fills title, weight and category but not price or lot', async () => {
+      const { c, f, api, box, render, hint } = await manual();
+      box().dispatchEvent(new Event('focus'));
+      await render();
+      (f.nativeElement.querySelector('#item-title-list [role=option]') as HTMLElement).click();
+      await render();
+      expect(c.model).toMatchObject({
+        title: 'Bé Học Chữ', unitWeightGrams: 250, categoryCode: 'HISTORY', categoryText: 'Lịch sử', unitPriceVnd: 50000, lotLabel: 'Lô 9',
+      });
+      expect(box().value).toBe('Bé Học Chữ');
+      expect(hint()).toBe('Lần trước: 45.000đ');
+      await new Promise((r) => setTimeout(r, 400));
+      expect(api.matches).toHaveBeenLastCalledWith('Bé Học Chữ');
+      c.titlePicked({ ...before, categoryCode: null, categoryName: null });
+      expect(c.model).toMatchObject({ categoryCode: null, categoryText: '' });
+      expect(c.categoryInvalid()).toBe(false);
+    });
+    it('drops the last price once the title is edited, the source changes or the form reopens', async () => {
+      const { c, render, hint } = await manual();
+      c.titlePicked(before);
+      await render();
+      expect(hint()).not.toBeNull();
+      c.titleChanged('Bé Học');
+      await render();
+      expect(hint()).toBeNull();
+      c.titlePicked(before);
+      c.model.sourceType = 'CATALOG';
+      c.sourceChanged();
+      expect(c.lastPrice()).toBeNull();
+      c.titlePicked(before);
+      c.pickSuggestion(book);
+      expect(c.lastPrice()).toBeNull();
+      c.titlePicked(before);
+      c.open(order);
+      expect(c.lastPrice()).toBeNull();
+    });
+    it('does not suggest while editing a line', async () => {
+      const { c, api, box, render } = await manual();
+      c.open(order, item);
+      await render();
+      box().dispatchEvent(new Event('focus'));
+      await render();
+      expect(api.manualTitles).not.toHaveBeenCalled();
+      expect(box().value).toBe('Outside');
+    });
+  });
+  describe('restocking a sold-out website book', () => {
+    const opened = async (over: Partial<CatalogCandidate> = {}, to: Partial<OrderDetail> = {}) => {
+      const t = setup();
+      const render = async () => {
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      t.c.open({ ...order, ...to } as OrderDetail);
+      t.c.choose({ ...book, stock: 0, reservedQuantity: 0, ...over });
+      t.c.model.unitPriceVnd = 70000;
+      await render();
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      return {
+        ...t,
+        render,
+        saved,
+        button: () => t.f.nativeElement.querySelector('.restock button') as HTMLButtonElement | null,
+        text: () => ((t.f.nativeElement.querySelector('.restock')?.textContent ?? '') as string).replace(/\s+/g, ' ').trim(),
+        quantity: async (n: number) => {
+          const box = t.f.nativeElement.querySelector('input[name=quantity]') as HTMLInputElement;
+          box.value = String(n);
+          box.dispatchEvent(new Event('input'));
+          await render();
+        },
+      };
+    };
+    it('offers exactly the missing copies', async () => {
+      expect((await opened()).text()).toBe('Có thêm 1 cuốn, tăng tồn 0 → 1');
+      TestBed.resetTestingModule();
+      const two = await opened({ stock: 1 });
+      expect(two.button()).toBeNull();
+      await two.quantity(3);
+      expect(two.text()).toBe('Có thêm 2 cuốn, tăng tồn 1 → 3');
+    });
+    it('counts the same book already in a draft but not in a kept order', async () => {
+      const items = [{ id: '3', bookCopyId: '6', quantity: 1 }, { id: '4', bookCopyId: '7', quantity: 5 }] as OrderItem[];
+      expect((await opened({ stock: 1 }, { status: 'DRAFT', items })).c.shortage()).toBe(1);
+      TestBed.resetTestingModule();
+      expect((await opened({ stock: 1 }, { status: 'KEEPING', items })).c.shortage()).toBe(0);
+    });
+    it('sends the restock only after it was confirmed', async () => {
+      const { c, render, button, text, saved } = await opened();
+      c.submit();
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: null, expectedStock: null, expectedReserved: null }));
+      expect(button()!.getAttribute('aria-pressed')).toBe('false');
+      button()!.click();
+      await render();
+      expect(button()!.getAttribute('aria-pressed')).toBe('true');
+      expect(text()).toBe('Sẽ tăng tồn 0 → 1 khi thêm vào đơn · Bỏ');
+      c.submit();
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: 1, expectedStock: 0, expectedReserved: 0 }));
+      button()!.click();
+      await render();
+      c.submit();
+      expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ addStock: null, expectedStock: null, expectedReserved: null }));
+    });
+    it('forgets the confirmation when the quantity or the book changes', async () => {
+      const { c, quantity } = await opened();
+      c.toggleRestock();
+      await quantity(2);
+      await quantity(1);
+      expect(c.restocking()).toBe(false);
+      c.toggleRestock();
+      c.changeBook();
+      c.choose({ ...book, stock: 0 });
+      expect(c.restocking()).toBe(false);
+    });
+    it('warns about copies kept for orders', async () => {
+      expect((await opened({ reservedQuantity: 1 })).text()).toContain(
+        'Đang giữ 1 cuốn cho đơn keep. Chỉ tăng khi có thêm cuốn ngoài số này.',
+      );
+      TestBed.resetTestingModule();
+      expect((await opened()).text()).not.toContain('Đang giữ');
+    });
+    it('has no restock for outside books or when editing a line', async () => {
+      const { c, render, button } = await opened();
+      c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
+      await render();
+      expect(button()).toBeNull();
+      c.open(order, { ...item, sourceType: 'CATALOG', bookCopyId: '6', soldOn: '2026-11-20' } as OrderItem);
+      c.model.quantity = 99;
+      await render();
+      expect(button()).toBeNull();
+      expect(c.shortage()).toBe(0);
+    });
+    it('reads the new stock after a refusal and keeps the typing', async () => {
+      const { c, api, render } = await opened();
+      Object.assign(c.model, { lotLabel: 'Lô 9', quantity: 2 });
+      c.toggleRestock();
+      api.catalog.mockReturnValue(of({ items: [{ ...book, id: '60', stock: 9 }, { ...book, stock: 1, reservedQuantity: 0 }], page: 0, size: 20, totalElements: 2, totalPages: 1 }) as any);
+      c.stockChanged();
+      await render();
+      expect(api.catalog).toHaveBeenLastCalledWith('MM-000006');
+      expect(c.chosen()!.stock).toBe(1);
+      expect(c.restocking()).toBe(false);
+      expect(c.shortage()).toBe(1);
+      expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000, quantity: 2, lotLabel: 'Lô 9' });
+    });
+    it('asks again after the order was reloaded, with the copies now held', async () => {
+      const { c, api, render, text } = await opened();
+      c.toggleRestock();
+      api.catalog.mockReturnValue(of({ items: [{ ...book, stock: 0, reservedQuantity: 1 }], page: 0, size: 20, totalElements: 1, totalPages: 1 }) as any);
+      c.rebase({ ...order, version: 3 } as OrderDetail);
+      await render();
+      expect(c.restocking()).toBe(false);
+      expect(text()).toContain('Đang giữ 1 cuốn cho đơn keep');
+      expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000 });
+    });
+    it('ignores a late stock answer for a book no longer chosen', async () => {
+      const { c, api } = await opened();
+      const late = new Subject<any>();
+      api.catalog.mockReturnValue(late as any);
+      c.stockChanged();
+      c.changeBook();
+      late.next({ items: [{ ...book, stock: 1 }] });
+      expect(c.chosen()).toBeNull();
+    });
+  });
   describe('lot and sale date', () => {
     const withLots = {
       status: 'DRAFT',
@@ -462,6 +651,7 @@ describe('OrderItemForm', () => {
       const { c, f, api } = setup();
       c.open(withLots);
       c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
       f.detectChanges();
       expect(api.lots).toHaveBeenCalled();
       expect(c.model.lotLabel).toBe('Lô Mỹ 11');
@@ -475,11 +665,46 @@ describe('OrderItemForm', () => {
       c.submit();
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô 12', soldOn: null }));
     });
-    it('has no lot box for website books', () => {
+    it('offers an empty lot box for website books and sends what was typed', () => {
       const { c, f } = setup();
       c.open(withLots);
       f.detectChanges();
-      expect(f.nativeElement.querySelector('input[name="lot"]')).toBeNull();
+      expect(c.model.lotLabel).toBe('');
+      expect((f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement).getAttribute('list')).toBe('order-lots');
+      c.choose(book);
+      Object.assign(c.model, { unitPriceVnd: 1000, lotLabel: '  Lô 12 ' });
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ sourceType: 'CATALOG', lotLabel: 'Lô 12' }));
+    });
+    it('gives each source its own lot', () => {
+      const { c } = setup();
+      c.open(withLots);
+      const pick = (source: 'CATALOG' | 'MANUAL') => {
+        c.model.sourceType = source;
+        c.sourceChanged();
+        return c.model.lotLabel;
+      };
+      expect([pick('MANUAL'), pick('CATALOG'), pick('MANUAL')]).toEqual(['Lô Mỹ 11', '', 'Lô Mỹ 11']);
+    });
+    it('keeps the typed lot when an outside book turns into a suggested website book', () => {
+      const { c } = setup();
+      c.open(withLots);
+      c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
+      c.model.lotLabel = 'Lô 9';
+      c.pickSuggestion(book);
+      expect(c.model.lotLabel).toBe('Lô 9');
+    });
+    it('keeps the lot of a saved website line when another field changes', () => {
+      const { c } = setup();
+      c.open(withLots, { ...item, sourceType: 'CATALOG', bookCopyId: '6', soldOn: '2026-11-20', lotLabel: 'Lô 3' } as OrderItem);
+      c.model.unitPriceVnd = 80000;
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ unitPriceVnd: 80000, lotLabel: 'Lô 3' }));
     });
     it('edits the sale date of a saved line but never into the future', () => {
       const { c, f } = setup();

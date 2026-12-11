@@ -107,10 +107,18 @@ class OrderImportPlannerTest extends OrderTestSupport {
   assertThat(changes(plan(exported(),s->add(s,5,code(o),null,title,null,null,1,1000,200))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
   assertThat(changes(plan(exported(),s->s.getRow(1).getCell(10).setCellValue(title))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
  }
- @Test void catalogLineKeepsTitleLotAndCategory(){
+ @Test void catalogLineTakesLotButKeepsTitleAndCategory(){
   var web=ready();long o=draft();catalogLine(o,web.id());
-  var p=plan(exported(),s->{s.getRow(1).getCell(10).setCellValue("Other name");s.getRow(1).getCell(7).setCellValue("Lô");});
-  assertThat(changes(p)).isEmpty();assertThat(p.issues()).isEmpty();assertThat(p.orders().getFirst().warnings()).containsExactly("Dòng 2: Tên sách, Lô và Thể loại của sách MM giữ theo kho sách.");
+  var p=plan(exported(),s->{s.getRow(1).getCell(10).setCellValue("Other name");s.getRow(1).getCell(7).setCellValue("Lô 2");});
+  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.diffs()).containsExactly(diff("lot",null,"Lô 2"));assertThat(c.lot()).isEqualTo("Lô 2");});
+  assertThat(p.issues()).isEmpty();assertThat(p.orders().getFirst().warnings()).containsExactly("Dòng 2: Tên sách và Thể loại của sách MM giữ theo kho sách.");
+ }
+ @Test void newWebsiteLineTakesLotFromFile(){
+  var web=ready();long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,"Lô 4",null,1,80000,null));
+  assertThat(p.issues()).isEmpty();assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.lot()).isEqualTo("Lô 4");assertThat(c.sourceType()).isEqualTo("CATALOG");});assertThat(p.orders().getFirst().warnings()).isEmpty();
+  var tooLong=plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,"x".repeat(61),null,1,80000,null));
+  assertThat(tooLong.issues()).singleElement().satisfies(i->{assertThat(i.column()).isEqualTo("Lô hàng");assertThat(i.message()).isEqualTo("Lô hàng tối đa 60 ký tự.");});
  }
  @Test void unknownCategoryWarnsAndKeeps(){
   long o=draft();line(o,"Alpha",1000,1);
@@ -145,7 +153,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
   one("Nhập Giá bán cho dòng thêm mới.",s->add(s,5,c,null,"X",null,null,1,null,1));
   one("Nhập Tên sách cho sách ngoài.",s->{add(s,5,c,null,null,null,null,1,1,1);});
   one("Nhập Trọng lượng cho sách ngoài.",s->add(s,5,c,null,"X",null,null,1,1,null));
-  one("Lô tối đa 60 ký tự.",s->s.getRow(1).getCell(7).setCellValue("x".repeat(61)));
+  one("Lô hàng tối đa 60 ký tự.",s->s.getRow(1).getCell(7).setCellValue("x".repeat(61)));
   one("Tên sách tối đa 300 ký tự.",s->s.getRow(1).getCell(10).setCellValue("x".repeat(301)));
   one("Số lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(11).setCellValue(1000000));
  }

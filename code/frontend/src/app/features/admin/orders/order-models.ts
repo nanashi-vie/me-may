@@ -35,9 +35,30 @@ export interface OrderFilter {
   keepWarning: 'ALL' | 'SOON' | 'DUE' | 'OVERDUE';
   /** Packing orders by whether every book was checked. */
   packing?: 'ALL' | 'UNCHECKED' | 'CHECKED';
+  /** One lot by name, or lines without a lot; never both. */
+  lot?: string;
+  noLot?: '' | 'true';
   sort?: OrderSort | '';
   page: number;
   size: number;
+}
+/** An outside book entered before, with the values of its latest line. */
+export interface ManualTitle {
+  title: string;
+  unitPriceVnd: number;
+  unitWeightGrams: number | null;
+  categoryCode: string | null;
+  categoryName: string | null;
+  lotLabel: string | null;
+}
+export type LotPick = { lot: string } | { noLot: true };
+/** Part of a SalesSummary; label is null for books without a lot. */
+export interface LotSales {
+  label: string | null;
+  books: number;
+  bookAmountVnd: number;
+  weightGrams: number;
+  booksMissingWeight: number;
 }
 /** Books sold on the asked days (by line sale date), from GET /orders/sales-summary. */
 export interface SalesSummary {
@@ -48,6 +69,9 @@ export interface SalesSummary {
   bookAmountVnd: number;
   weightGrams: number;
   booksMissingWeight: number;
+  /** Missing from an older server. */
+  allDates?: boolean;
+  lots?: LotSales[];
 }
 export interface OrderStats {
   keeping: number;
@@ -121,7 +145,7 @@ export interface OrderItem {
   addedAt: string;
   /** Sale date (yyyy-MM-dd, shop clock); starts as the day the line was added. */
   soldOn: string;
-  /** Stock lot an outside book came from, in the owner's own words; null for website books. */
+  /** Stock lot this copy came from, in the owner's own words. */
   lotLabel: string | null;
   /** Running campaign this line's price came from; null otherwise. */
   flashSaleCampaignId: string | null;
@@ -292,6 +316,10 @@ export interface ItemWrite extends MutationMeta {
   lotLabel?: string | null;
   /** Outside books only; must be sent every save, a missing code clears it. */
   categoryCode?: string | null;
+  /** New website-book lines only: copies just found at the shop, and the sellable and held copies the owner saw. */
+  addStock?: number | null;
+  expectedStock?: number | null;
+  expectedReserved?: number | null;
 }
 export interface PaymentWrite {
   transactionType: PaymentType;
@@ -374,6 +402,8 @@ export const defaultOrderFilter = (): OrderFilter => ({
   soldFrom: '',
   soldTo: '',
   keepWarning: 'ALL',
+  lot: '',
+  noLot: '',
   sort: '',
   page: 0,
   size: 20,

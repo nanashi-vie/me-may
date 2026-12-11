@@ -7,8 +7,8 @@ import static org.assertj.core.api.Assertions.*;
 import static vn.memay.order.OrderLineMatcher.match;
 class OrderLineMatcherTest {
  private static final LocalDate D1=LocalDate.of(2026,11,1),D2=LocalDate.of(2026,11,2);
- private static Web w(long id,String code,String title,long price,LocalDate day){return new Web(id,code,title,price,day);}
- private static Row r(int row,Long id,String code,String title,Long price,LocalDate day){return new Row(row,id,code,title,price,day);}
+ private static Web w(long id,String code,String title,long price,LocalDate day){return new Web(id,code,title,price,day,null);}
+ private static Row r(int row,Long id,String code,String title,Long price,LocalDate day){return new Row(row,id,code,title,price,day,"");}
  @Test void itemIdWinsOverTitle(){
   var m=match(List.of(w(1,null,"Alpha",1000,D1),w(2,null,"Alpha",1000,D1)),List.of(r(5,2L,null,"Alpha",1000L,D1),r(6,1L,null,"Alpha",1000L,D1)));
   assertThat(m.pairs().get(5).web().itemId()).isEqualTo(2);assertThat(m.pairs().get(6).web().itemId()).isEqualTo(1);assertThat(m.extras()).isEmpty();
@@ -26,6 +26,13 @@ class OrderLineMatcherTest {
   assertThat(match(web,List.of(r(5,null,null,"Alpha",2000L,D2))).pairs().get(5).web().itemId()).isEqualTo(3);
   assertThat(match(web,List.of(r(5,null,null,"Alpha",2000L,null))).pairs().get(5).web().itemId()).isEqualTo(2);
   assertThat(match(web,List.of(r(5,null,null,"Alpha",null,null))).pairs().get(5).web().itemId()).isEqualTo(1);
+ }
+ @Test void sameBookPairsByPriceThenLotThenDate(){
+  var web=List.of(new Web(1,"MM-000001","Alpha",1000,D1,"Lô A"),new Web(2,"MM-000001","Alpha",1000,D2,"Lô B"),new Web(3,"MM-000001","Alpha",2000,D1,null));
+  assertThat(match(web,List.of(new Row(5,null,"MM-000001",null,1000L,D1,"LÔ  b"))).pairs().get(5).web().itemId()).isEqualTo(2);
+  assertThat(match(web,List.of(new Row(5,null,"MM-000001",null,2000L,D2,"Lô B"))).pairs().get(5).web().itemId()).isEqualTo(3);
+  assertThat(match(web,List.of(new Row(5,null,"MM-000001",null,1000L,D2,""))).pairs().get(5).web().itemId()).isEqualTo(2);
+  assertThat(match(List.of(new Web(1,"MM-000001","Alpha",1000,D1,null),new Web(2,"MM-000001","Alpha",1000,D2,"Lô A")),List.of(new Row(5,null,"MM-000001",null,1000L,null,""))).pairs().get(5).web().itemId()).isEqualTo(1);
  }
  /** The best copy goes to the row that fits it, whatever the row order in the file. */
  @Test void rowsWithTheSameTitleDoNotTakeEachOthersLine(){

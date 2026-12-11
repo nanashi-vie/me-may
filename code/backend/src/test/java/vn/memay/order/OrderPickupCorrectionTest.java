@@ -99,6 +99,16 @@ class OrderPickupCorrectionTest extends OrderShippingTestSupport {
     }
 
     @Test
+    void websiteLineLotCanBeCorrected() {
+        long id = pickedUp();
+        var line = order(id).items().getFirst();
+        jdbc.update("update order_items set lot_label='Lô 3' where id=?", Long.parseLong(line.id()));
+        drafts.updateItem(id, Long.parseLong(line.id()), new ItemRequest(order(id).version(), UUID.randomUUID(), null, null, null, 500000L, 1L, 250L, null, "Wrong lot", null, "Lô 5"), owner);
+        assertThat(order(id).items().getFirst().lotLabel()).isEqualTo("Lô 5");
+        assertThat(order(id).notes().getLast().reason()).contains("Lô hàng Lô 3 → Lô 5");
+    }
+
+    @Test
     void needsAReasonARealChangeAndTheSameQuantity() {
         long id = pickedUp();
         assertThatThrownBy(() -> correct(id, 520000L, 1L, 250L, " ")).satisfies(e -> assertThat(field(e)).isEqualTo("reason"));

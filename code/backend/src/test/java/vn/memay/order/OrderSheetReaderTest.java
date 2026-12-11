@@ -49,6 +49,12 @@ class OrderSheetReaderTest {
   assertThat(r.row()).isEqualTo(4);assertThat(r.orderCode()).isEqualTo("DH-000035");assertThat(r.title()).isEqualTo("Alpha");assertThat(r.unitPrice()).isEqualTo("45000");
   assertThat(r.soldOn()).isEqualTo(DAY.toString());assertThat(r.quantity()).isEmpty();assertThat(r.itemId()).isEmpty();assertThat(r.broken()).isFalse();
  }
+ @Test void readsBothLotHeadersAndPrefersTheNewOne(){
+  assertThat(reader.read(file("S",0,List.of("Mã đơn","Tên sách","Lô"),new Object[]{"DH-1","A","Lô 1"})).rows().getFirst().lot()).isEqualTo("Lô 1");
+  assertThat(reader.read(file("S",0,List.of("Mã đơn","Tên sách","Lô hàng"),new Object[]{"DH-1","A","Lô 2"})).rows().getFirst().lot()).isEqualTo("Lô 2");
+  assertThat(reader.read(file("S",0,List.of("Mã đơn","Tên sách","Lô","Lô hàng"),new Object[]{"DH-1","A","Lô 1","Lô 2"})).rows().getFirst().lot()).isEqualTo("Lô 2");
+  assertThat(reader.read(file("S",0,List.of("Mã đơn","Tên sách","Ghi chú"),new Object[]{"DH-1","A","Lô 1"})).rows().getFirst().lot()).isEmpty();
+ }
  @ParameterizedTest @CsvSource({"DH-000035,DH-000035","ĐH-000035,DH-000035","đh-35,DH-000035","dh 35,DH-000035","DH35,DH-000035","DH-1234567,DH-1234567","X1,X1","DH-X,DH-X"})
  void normalizesOrderCode(String raw,String expected){assertThat(OrderSheetReader.orderCode(raw)).isEqualTo(expected);}
  @Test void webLayoutReads(){

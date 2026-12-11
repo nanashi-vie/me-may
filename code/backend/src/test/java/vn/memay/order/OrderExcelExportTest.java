@@ -41,7 +41,7 @@ class OrderExcelExportTest extends OrderTestSupport {
   var s=sheet(export.render(range(FROM,TO),owner));
   var h=s.getRow(0);assertThat(h.getLastCellNum()).isEqualTo((short)14);
   assertThat(IntStream.range(0,14).mapToObj(c->text(h,c)).toList()).containsExactlyElementsOf(OrderExcelFormat.HEADERS);
-  assertThat(OrderExcelFormat.HEADERS).containsExactly("Mã dòng","Mã khách","Tên khách","Nguồn khách","Mã đơn","Trạng thái","Mã sách","Lô","Ngày bán","Thể loại","Tên sách","Số lượng","Giá bán","Trọng lượng");
+  assertThat(OrderExcelFormat.HEADERS).containsExactly("Mã dòng","Mã khách","Tên khách","Nguồn khách","Mã đơn","Trạng thái","Mã sách","Lô hàng","Ngày bán","Thể loại","Tên sách","Số lượng","Giá bán","Trọng lượng");
   assertThat(column(s,ORDER)).containsExactly(code(a2),code(a1),code(b));
   var r=s.getRow(2);assertThat(text(r,ID)).isEqualTo(Long.toString(first));assertThat(r.getCell(ID).getCellType()).isEqualTo(CellType.STRING);
   assertThat(text(r,CUSTOMER_CODE)).isEqualTo("KH-TEST");assertThat(text(r,CUSTOMER)).isEqualTo("a Khách");assertThat(text(r,STATUS)).isEqualTo("Hoàn tất");
@@ -82,7 +82,7 @@ class OrderExcelExportTest extends OrderTestSupport {
   var web=ready();long o=order("O");line(o,"MANUAL",null,"Book",5000,DAY.toString(),null,null);line(o,"CATALOG",web.id(),null,5000,DAY.toString(),null,null);
   jdbc.update("update order_items set unit_weight_grams=null where order_id=?",o);
   for(String editable:List.of("DRAFT","KEEPING")){status(o,editable);var s=sheet(export.render(range(FROM,TO),owner));
-   assertThat(white(s.getRow(1))).containsExactly(LOT,SOLD,CATEGORY,TITLE,QTY,PRICE,WEIGHT);assertThat(white(s.getRow(2))).containsExactly(SOLD,QTY,PRICE,WEIGHT);
+   assertThat(white(s.getRow(1))).containsExactly(LOT,SOLD,CATEGORY,TITLE,QTY,PRICE,WEIGHT);assertThat(white(s.getRow(2))).containsExactly(LOT,SOLD,QTY,PRICE,WEIGHT);
    assertThat(s.getRow(1).getCell(SOLD).getCellStyle().getDataFormatString()).isEqualTo("dd/MM/yy");}
   for(String locked:List.of("READY_TO_SHIP","COMPLETED")){status(o,locked);var s=sheet(export.render(range(FROM,TO),owner));assertThat(white(s.getRow(1))).isEmpty();assertThat(white(s.getRow(2))).isEmpty();}
  }

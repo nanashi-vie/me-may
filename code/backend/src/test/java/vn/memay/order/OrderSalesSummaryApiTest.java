@@ -140,9 +140,78 @@ class OrderSalesSummaryApiTest extends OrderTestSupport {
         assertThat(tree(api.send("GET", BASE + "?soldFrom=2026-12-10&soldTo=2026-12-09", null, false)).toString()).contains("soldFrom");
     }
 
+    private long lot(long order, String day, long price, long quantity, Long weight, String lot) {
+        long item = line(order, day, price, quantity, weight);
+        jdbc.update("update order_items set lot_label=? where id=?", lot, item);
+        return item;
+    }
+
+    private static String q(String text) {
+        return java.net.URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test void splitsEveryFigureByLotAndAddsUp() throws Exception {
+        long a = order("DRAFT"), b = order("KEEPING");
+        String day = "2026-12-09";
+        lot(a, day, 10000, 1, 100L, "LÔ  a");
+        lot(a, day, 20000, 1, 200L, java.text.Normalizer.normalize("Lô A", java.text.Normalizer.Form.NFD));
+        lot(a, day, 50000, 3, 300L, "Lô B");
+        lot(b, day, 30000, 2, null, "Lô A");
+        lot(b, day, 1000, 4, 50L, null);
+        lot(b, day, 1000, 2, null, null);
+        var s = get("");
+        expect(s, 13, 2, 246000, 1400, 4);
+        var lots = s.path("lots");
+        assertThat(lots).hasSize(3);
+        assertThat(lots.get(0).path("label").asString()).isEqualTo("Lô A");
+        assertThat(lots.get(1).path("label").asString()).isEqualTo("Lô B");
+        assertThat(lots.get(2).path("label").isNull()).isTrue();
+        long[][] want = {{4, 90000, 300, 2}, {3, 150000, 900, 0}, {6, 6000, 200, 2}};
+        for (int i = 0; i < 3; i++) {
+            var l = lots.get(i);
+            assertThat(new long[] {l.path("books").asLong(), l.path("bookAmountVnd").asLong(), l.path("weightGrams").asLong(), l.path("booksMissingWeight").asLong()}).as("lot " + i).isEqualTo(want[i]);
+        }
+    }
+
+    @Test void countsOneLotOnOneDayOrOnAllDates() throws Exception {
+        long a = order("DRAFT");
+        lot(a, "2026-12-09", 10000, 1, 100L, "Lô A");
+        lot(a, "2026-01-05", 20000, 2, 200L, "lô a");
+        lot(a, "2026-12-09", 90000, 9, 900L, "Lô B");
+        lot(order("CANCELLED"), "2026-12-09", 10000, 7, 100L, "Lô A");
+        var today = get("?lot=" + q("Lô A"));
+        expect(today, 1, 1, 10000, 100, 0);
+        assertThat(today.path("allDates").asBoolean(true)).isFalse();
+        assertThat(today.path("lots")).isEmpty();
+        var all = get("?all=true&lot=" + q("LÔ A"));
+        expect(all, 3, 1, 50000, 500, 0);
+        assertThat(all.path("allDates").asBoolean()).isTrue();
+        assertThat(all.path("soldFrom").isNull()).isTrue();
+        assertThat(all.path("soldTo").isNull()).isTrue();
+    }
+
+    @Test void countsLinesWithoutLot() throws Exception {
+        long a = order("DRAFT");
+        lot(a, "2026-12-09", 10000, 1, 100L, "Lô A");
+        lot(a, "2026-12-09", 20000, 2, 200L, null);
+        var s = get("?noLot=true");
+        expect(s, 2, 1, 40000, 400, 0);
+        assertThat(s.path("lots")).isEmpty();
+    }
+
+    @Test void refusesContradictingLotParameters() throws Exception {
+        var bad = java.util.Map.of("?all=true&soldFrom=2026-12-09", "soldFrom", "?noLot=true&lot=A", "lot", "?lot=" + "x".repeat(61), "lot");
+        for (var e : bad.entrySet()) {
+            var response = api.send("GET", BASE + e.getKey(), null, false);
+            assertThat(response.statusCode()).as(e.getKey()).isEqualTo(400);
+            assertThat(tree(response).path("fieldErrors").has(e.getValue())).as(e.getKey()).isTrue();
+        }
+    }
+
     @Test void staffIsForbidden() throws Exception {
         var staff = new AdminHttpClient(port);
         staff.login("staff@catalogue.test");
         assertThat(staff.send("GET", BASE, null, false).statusCode()).isEqualTo(403);
+        assertThat(staff.send("GET", BASE + "?all=true&lot=A", null, false).statusCode()).isEqualTo(403);
     }
 }

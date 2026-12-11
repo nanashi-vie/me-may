@@ -40,6 +40,14 @@ class OrderImportServiceTest extends OrderTestSupport {
   jdbc.update("update orders set fulfillment_type='KEEP' where id=?",order);
   keeps.keep(order,new OrderDtos.KeepRequest(v,UUID.randomUUID(),true,"Owner exception"),owner);
  }
+ @Test void websiteLotSurvivesOtherEditsAndImportsOnce(){
+  var web=ready();long o=draft();long id=catalogLine(o,web.id(),1);jdbc.update("update order_items set lot_label='Lô 3' where id=?",id);
+  confirm(edit(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(2))));
+  assertThat(itemRow(id)).containsEntry("lot_label","Lô 3").containsEntry("sold_on",java.sql.Date.valueOf(DAY.minusDays(2)));
+  var file=edit(exported(),s->s.getRow(1).getCell(7).setCellValue("Lô 5"));confirm(file);
+  assertThat(itemRow(id)).containsEntry("lot_label","Lô 5");
+  assertThat(imports.preview(owner,file).orders()).isEmpty();assertThat(imports.preview(owner,exported()).orders()).isEmpty();
+ }
  @Test void confirmAppliesAllKindsAndNotes(){
   long o=draft();line(o,"Alpha",1000,1);long beta=line(o,"Beta",2000,1);line(o,"Gamma",3000,1);
   var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(3);s.removeRow(s.getRow(2));add(s,10,code(o),null,"Outside","Lô 2","Picture book",1,60000,300);});

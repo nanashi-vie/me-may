@@ -50,6 +50,8 @@ async function setup(id = '1', queryParams: Record<string, string> = {}, page: a
     list: vi.fn(() => of({ items: [], totalPages: 0 })),
     catalog: vi.fn(() => of({ items: [], totalPages: 0 })),
     matches: vi.fn(() => of({ items: [] })),
+    addItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
+    updateItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
     lots: vi.fn(() => of([])),
     shippingQuote: vi.fn((..._args: any[]) =>
       of({ actualFee: null, insuranceFee: null, jntTotal: null, shopExtra: null, customerFeeSuggestion: null, codSuggestion: null, codShortfall: null } as any),
@@ -82,6 +84,22 @@ describe('OrderDetail', () => {
   const png = () => new File([new Uint8Array([137, 80, 78, 71])], 'bill.png', { type: 'image/png' });
   const buttonNamed = (f: any, name: string) =>
     (Array.from(f.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find((b) => b.textContent!.trim() === name);
+  it.each(['stock_changed', 'stock_conflict'])('asks the form to re-read stock when adding fails on %s', async (error) => {
+    const { c, api } = await setup();
+    const refusal = () => throwError(() => ({ status: 409, error: { error } }));
+    api.addItem.mockImplementation(refusal);
+    api.updateItem.mockImplementation(refusal);
+    const form = c.itemForm()!;
+    const read = vi.spyOn(form, 'stockChanged').mockImplementation(() => {});
+    form.open(c.order()!);
+    c.itemSaved({} as any);
+    expect(read).toHaveBeenCalledOnce();
+    if (error === 'stock_changed') expect(form.error()).toBe('Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.');
+    form.open(c.order()!, { id: '9', sourceType: 'CATALOG', bookCopyId: '6' } as any);
+    c.itemSaved({} as any);
+    expect(api.updateItem).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledOnce();
+  });
   it('offers a deposit while open and a refund only while the shop holds money', async () => {
     const { f, c } = await setup();
     for (const [status, paid, deposit, refund] of [

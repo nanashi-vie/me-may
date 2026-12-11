@@ -94,7 +94,7 @@
   @if (!owner()) {
     <p class="error" role="alert">Chỉ chủ tiệm được quản lý đơn hàng.</p>
   } @else {
-    <app-order-day-sales [range]="soldRange()" [active]="!!soldRange()" (pick)="toggleDaySales($event)" />
+    <app-order-day-sales [range]="soldRange()" [lot]="lot()" [active]="!!soldRange() || !!lot()" (pick)="toggleDaySales($event)" (pickLot)="pickCardLot($event)" />
     <div class="list-filters">
     <div class="toolbar">
       <label class="search"
@@ -125,8 +125,9 @@
         (click)="filterOpen.set(!filterOpen())"
       >
         Bộ lọc
-        @if (manualDated()) {
-          <span class="filter-dot" aria-hidden="true"></span><span class="sr-only">(đang lọc ngày)</span>
+        @if (manualDated() || lot()) {
+          <span class="filter-dot" aria-hidden="true"></span
+          ><span class="sr-only">(đang lọc {{ manualDated() ? (lot() ? 'ngày, lô' : 'ngày') : 'lô' }})</span>
         }
       </button>
     </div>
@@ -156,7 +157,17 @@
             [attr.aria-describedby]="datesReversed() ? 'order-date-error' : null"
             (change)="changeDate('to', $any($event.target).value)"
         /></label>
-        @if (dated()) {
+        <label
+          ><span>Lô hàng</span
+          ><select name="lot" (change)="changeLot($any($event.target).value)">
+            <option value="" [selected]="!lot()">Tất cả lô</option>
+            <option value="none" [selected]="!!filter().noLot">Chưa có lô</option>
+            @for (o of lotOptions(); track o.label) {
+              <option [value]="'lot:' + o.label" [selected]="o.selected">{{ o.label }}</option>
+            }
+          </select></label
+        >
+        @if (dated() || lot()) {
           <button type="button" class="secondary" (click)="clearFilters()">Xóa lọc</button>
         }
       }

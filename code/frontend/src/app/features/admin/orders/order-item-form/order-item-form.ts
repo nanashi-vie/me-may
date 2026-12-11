@@ -22,12 +22,14 @@ import { OrderApi } from '../order-api';
 import {
   CatalogCandidate,
   ItemWrite,
+  ManualTitle,
   MatchResult,
   OrderDetail,
   OrderItem,
   Page,
 } from '../order-models';
 import { correctable, integer, product, vnd } from '../order-values';
+import { TitleSuggest } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 /** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail) {
@@ -44,7 +46,7 @@ function lastCategory(order: OrderDetail) {
 type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
 @Component({
   selector: 'app-order-item-form',
-  imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput],
+  imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
   templateUrl: './order-item-form.html',
   styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
@@ -77,6 +79,10 @@ export class OrderItemForm {
   readonly matchState = signal<'idle' | 'checking' | 'ready' | 'failed'>('idle');
   /** Catalogue book picked in this form; the search list collapses into it. */
   readonly chosen = signal<CatalogCandidate | null>(null);
+  /** Extra copies the owner confirmed, for exactly this book and stock. */
+  private readonly restock = signal<{ bookId: string; add: number; stock: number; reserved: number } | null>(null);
+  /** Price of the outside book picked from earlier orders, only shown as a reminder. */
+  readonly lastPrice = signal<number | null>(null);
   /** Manual line replaced by a suggestion, restored when switching back. */
   private manualDraft: {
     title: string;
@@ -85,6 +91,8 @@ export class OrderItemForm {
     categoryCode: string | null;
     categoryText: string;
   } | null = null;
+  /** Lot of the outside-book side, put back when the source switches to it. */
+  private manualLot = '';
   model = {
     sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL',
     bookCopyId: null as string | null,
@@ -151,7 +159,10 @@ export class OrderItemForm {
     this.conflict.set(false);
     this.refreshing.set(false);
     this.chosen.set(null);
+    this.restock.set(null);
+    this.lastPrice.set(null);
     this.manualDraft = null;
+    this.manualLot = lastLot(order);
     this.model = {
       sourceType: item?.sourceType ?? 'CATALOG',
       bookCopyId: item?.bookCopyId ?? null,
@@ -162,7 +173,7 @@ export class OrderItemForm {
       reason: '',
       confirmed: false,
       soldOn: item?.soldOn ?? shopDay(),
-      lotLabel: item ? (item.lotLabel ?? '') : lastLot(order),
+      lotLabel: item?.lotLabel ?? '',
       categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
       categoryText: '',
     };
@@ -189,15 +200,20 @@ export class OrderItemForm {
     if (item?.sourceType !== 'MANUAL') this.search();
   }
   sourceChanged() {
+    this.restock.set(null);
+    this.lastPrice.set(null);
     this.model.bookCopyId = null;
     this.chosen.set(null);
     if (this.model.sourceType === 'MANUAL') {
       if (this.manualDraft) Object.assign(this.model, this.manualDraft);
       else this.model.unitPriceVnd = null;
+      this.model.lotLabel = this.manualLot;
       this.categoryTouched.set(false);
       this.manualDraft = null;
       this.titleChanged(this.model.title);
     } else {
+      this.manualLot = this.model.lotLabel;
+      this.model.lotLabel = '';
       this.model.unitPriceVnd = null;
       this.check('');
       this.search();
@@ -219,9 +235,11 @@ export class OrderItemForm {
   pickSuggestion(book: CatalogCandidate) {
     const { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText } = this.model;
     this.manualDraft = { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText };
+    this.manualLot = this.model.lotLabel;
     this.model.categoryCode = null;
     this.model.categoryText = '';
     this.categoryOpen.set(false);
+    this.lastPrice.set(null);
     this.model.sourceType = 'CATALOG';
     this.model.bookCopyId = book.id;
     this.model.title = book.title;
@@ -230,13 +248,59 @@ export class OrderItemForm {
     this.showChosen(book);
   }
   changeBook() {
+    this.restock.set(null);
     this.model.bookCopyId = null;
     this.chosen.set(null);
     this.focusAfterRender('input[name=q]');
   }
   private showChosen(book: CatalogCandidate) {
+    this.restock.set(null);
     this.chosen.set(book);
     this.focusAfterRender('.picked button');
+  }
+  /** Copies missing to add this line; a kept order already took its other lines out of the stock. */
+  shortage(): number {
+    const book = this.chosen();
+    const quantity = this.model.quantity;
+    if (this.item || this.model.sourceType !== 'CATALOG' || !book || !integer(quantity, 1, 999999)) return 0;
+    const inDraft =
+      this.order?.status === 'DRAFT'
+        ? this.order.items.reduce((n, i) => (i.bookCopyId === book.id ? n + i.quantity : n), 0)
+        : 0;
+    return Math.max(0, quantity + inDraft - book.stock);
+  }
+  restocking(): boolean {
+    const r = this.restock();
+    const book = this.chosen();
+    return !!r && !!book && r.bookId === book.id && r.stock === book.stock && r.reserved === book.reservedQuantity && r.add === this.shortage();
+  }
+  toggleRestock() {
+    const book = this.chosen();
+    const add = this.shortage();
+    this.restock.set(
+      this.restocking() || !book || !add
+        ? null
+        : { bookId: book.id, add, stock: book.stock, reserved: book.reservedQuantity },
+    );
+  }
+  quantityChanged() {
+    this.restock.set(null);
+  }
+  /** The stock this form shows may be old (refused save, reloaded order): read it again and let the owner confirm the new number. */
+  stockChanged() {
+    const book = this.chosen();
+    if (!book) return;
+    this.restock.set(null);
+    this.api
+      .catalog(book.bookCode)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((page) => {
+        const fresh = page?.items.find((b) => b.id === book.id);
+        if (fresh && this.chosen()?.id === book.id) this.chosen.set(fresh);
+      });
   }
   private focusAfterRender(selector: string) {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
@@ -308,7 +372,19 @@ export class OrderItemForm {
     const m = this.model;
     return m.sourceType === 'MANUAL' && !!m.categoryText.trim() && !m.categoryCode;
   }
+  /** An outside book entered before: the book itself is filled in, what was agreed this time (price, lot) is not. */
+  titlePicked(t: ManualTitle) {
+    this.titleChanged(t.title);
+    this.model.unitWeightGrams = t.unitWeightGrams;
+    this.model.categoryCode = t.categoryCode;
+    this.model.categoryText = t.categoryCode
+      ? (this.categories().find((o) => o.code === t.categoryCode)?.label ?? t.categoryName ?? '')
+      : '';
+    this.categoryOpen.set(false);
+    this.lastPrice.set(t.unitPriceVnd);
+  }
   titleChanged(title: string) {
+    this.lastPrice.set(null);
     this.model.title = title;
     this.model.confirmed = false;
     this.check(this.sameTitle() ? '' : title.trim());
@@ -335,6 +411,7 @@ export class OrderItemForm {
     this.order = order;
     this.conflict.set(false);
     this.error.set('');
+    this.stockChanged();
     if (this.item) {
       const current = order.items.find((i) => i.id === this.item!.id);
       if (current) this.item = current;
@@ -418,6 +495,7 @@ export class OrderItemForm {
   submit() {
     if (!this.valid() || this.locked()) return;
     const m = this.model;
+    const restock = this.restocking() ? this.restock() : null;
     this.saved.emit({
       sourceType: m.sourceType,
       bookCopyId: m.sourceType === 'CATALOG' ? m.bookCopyId : null,
@@ -427,8 +505,11 @@ export class OrderItemForm {
       unitWeightGrams: m.unitWeightGrams,
       reason: m.reason.trim() || null,
       soldOn: this.item ? m.soldOn : null,
-      lotLabel: m.sourceType === 'MANUAL' ? m.lotLabel.trim() || null : null,
+      lotLabel: m.lotLabel.trim() || null,
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
+      addStock: restock?.add ?? null,
+      expectedStock: restock?.stock ?? null,
+      expectedReserved: restock?.reserved ?? null,
       matchConfirmation:
         m.sourceType === 'MANUAL' && this.exactMatches().length
           ? {

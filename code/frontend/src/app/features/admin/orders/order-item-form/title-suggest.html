@@ -1,0 +1,38 @@
+<div class="category-box">
+  <label
+    ><span>Tên sách *</span
+    ><input
+      name="title"
+      maxlength="300"
+      required
+      autocomplete="off"
+      placeholder="Nhập tên sách…"
+      [attr.role]="suggest() ? 'combobox' : null"
+      [attr.aria-autocomplete]="suggest() ? 'list' : null"
+      [attr.aria-controls]="suggest() ? 'item-title-list' : null"
+      [attr.aria-expanded]="suggest() ? shown() : null"
+      [attr.aria-activedescendant]="shown() && active() >= 0 ? 'item-title-' + active() : null"
+      [value]="value()"
+      (input)="typed($any($event.target).value)"
+      (focus)="show()"
+      (click)="show()"
+      (blur)="close()"
+      (keydown)="key($event)"
+  /></label>
+  @if (shown()) {
+    <ul id="item-title-list" role="listbox" aria-label="Sách ngoài đã nhập">
+      @for (t of rows(); track $index) {
+        <li
+          role="option"
+          [id]="'item-title-' + $index"
+          [attr.aria-selected]="$index === active()"
+          [class.active]="$index === active()"
+          (mousedown)="$event.preventDefault()"
+          (click)="pick(t)"
+        >
+          {{ t.title }} <small>{{ details(t) }}</small>
+        </li>
+      }
+    </ul>
+  }
+</div>

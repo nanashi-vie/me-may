@@ -42,7 +42,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Giá, tồn kho, ghi chú nội bộ và nhập sách | [Nhập sách](verification/BOOK_ENTRY_VERIFICATION.md), [import](verification/BOOK_IMPORT_VERIFICATION.md), [hiệu năng publish](verification/BOOK_PUBLISH_PERFORMANCE_VERIFICATION.md) |
 | Ảnh, worker, migration, phục hồi | [Hệ ảnh](verification/IMAGE_VERIFICATION.md) |
 | Sao chép hỏi mua và switch sáng/tối | [Clipboard](verification/CONTACT_VERIFICATION.md), [theme](verification/THEME_VERIFICATION.md) |
-| Khách, đơn hàng và bill | [Khách hàng](verification/CUSTOMER_VERIFICATION.md), [đơn](verification/ORDER_VERIFICATION.md) |
+| Khách, đơn hàng và bill | [Khách hàng](verification/CUSTOMER_VERIFICATION.md), [đơn](verification/ORDER_VERIFICATION.md), [sách trong đơn, card Sách bán, nhập Excel](verification/ORDER_ITEMS_VERIFICATION.md) |
 | Dashboard Tổng quan và số đếm truy cập | [Dashboard](verification/DASHBOARD_VERIFICATION.md) |
 
 ## Duy trì tài liệu

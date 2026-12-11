@@ -34,6 +34,7 @@ import { OrderApi } from '../order-api';
 import {
   defaultOrderFilter,
   ExcelExportQuery,
+  LotPick,
   OrderDateField,
   OrderFilter,
   OrderGroup,
@@ -46,13 +47,15 @@ import {
   CHANNEL_LABELS,
   WARNING_LABELS,
 } from '../order-models';
-import { keepEnd, vnd } from '../order-values';
+import { keepEnd, lotKey, vnd } from '../order-values';
 import {
   ORDER_TABS,
   OrderSub,
   OrderTab,
   dateKindOf,
   dateRange,
+  lotOf,
+  lotQuery,
   orderQuery,
   parseOrderQuery,
   rangeOf,
@@ -60,7 +63,7 @@ import {
 } from './order-groups';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
-import { OrderDaySales } from '../order-day-sales/order-day-sales';
+import { DayRange, OrderDaySales } from '../order-day-sales/order-day-sales';
 import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
@@ -122,6 +125,16 @@ export class OrderList {
   readonly soldRange = computed(() => {
     const { soldFrom, soldTo } = this.filter();
     return soldFrom || soldTo ? { from: soldFrom, to: soldTo } : null;
+  });
+  readonly lot = computed(() => lotOf(this.filter()));
+  /** Every lot name, newest first; read when the filter row opens. */
+  private readonly lots = signal<string[]>([]);
+  /** The chosen lot stays selectable when the link spells it differently or it is no longer used. */
+  readonly lotOptions = computed(() => {
+    const current = this.filter().lot;
+    const key = current && lotKey(current);
+    const options = this.lots().map((label) => ({ label, selected: !!key && lotKey(label) === key }));
+    return current && !options.some((o) => o.selected) ? [...options, { label: current, selected: true }] : options;
   });
   readonly highlightSold = computed(
     () => !!this.soldRange() || (this.filter().sort || '').startsWith('sold_'),
@@ -237,6 +250,14 @@ export class OrderList {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe();
+    combineLatest([toObservable(this.filterOpen), toObservable(this.auth.epoch)])
+      .pipe(
+        switchMap(([open]) =>
+          open && this.owner() ? this.api.lots(true).pipe(catchError(() => of(this.lots()))) : of([]),
+        ),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((lots) => this.lots.set(lots));
     this.searches
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroy))
       .subscribe((q) => {
@@ -322,15 +343,29 @@ export class OrderList {
       ...(s ? { [s.key]: s.value } : {}),
     });
   }
-  /** Day sales card: show every order with books added on the cards' days, or drop that filter. */
-  toggleDaySales(r: { from: string; to: string }) {
-    if (this.soldRange()) {
-      this.dateField.set('CREATED');
-      this.navigate({ ...dateRange('SOLD', '', ''), page: 0 });
+  /** Day sales card: show every order with books added on the cards' days, or drop the day and lot filters. */
+  toggleDaySales(r: DayRange) {
+    if (this.soldRange() || this.lot()) {
+      const days = this.soldRange() ? dateRange('SOLD', '', '') : {};
+      if (this.soldRange()) this.dateField.set('CREATED');
+      this.navigate({ ...days, ...lotQuery(null), page: 0 });
       return;
     }
+    this.showSold(r, null);
+  }
+  /** A lot on a card: the orders with books of that lot added on the cards' days. */
+  pickCardLot({ range, lot }: { range: DayRange; lot: LotPick }) {
+    this.showSold(range, lot);
+  }
+  /** Value of the lot box: '', 'none' or 'lot:' and the name. */
+  changeLot(value: string) {
+    const lot: LotPick | null = !value ? null : value === 'none' ? { noLot: true } : { lot: value.slice(4) };
+    this.navigate({ ...lotQuery(lot), page: 0 });
+  }
+  private showSold(r: DayRange, lot: LotPick | null) {
     this.dateField.set('SOLD');
     this.navigate({
+      ...lotQuery(lot),
       ...dateRange('SOLD', r.from, r.to),
       group: 'ALL',
       status: 'ALL',
@@ -343,7 +378,7 @@ export class OrderList {
   clearFilters() {
     this.focusFilters();
     this.dateField.set('CREATED');
-    this.navigate({ ...dateRange('CREATED', '', ''), page: 0 });
+    this.navigate({ ...dateRange('CREATED', '', ''), ...lotQuery(null), page: 0 });
   }
   /** The clear buttons remove themselves, which would drop keyboard focus to the page. */
   private focusFilters() {

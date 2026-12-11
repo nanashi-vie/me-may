@@ -61,17 +61,21 @@ public final class OrderDtos {
  }
  /** One contact handle for the list, TikTok, Threads, Zalo, Facebook, then Instagram; read from the live profile. */
  public record CustomerChannel(String type,String value){}
- public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String soldFrom,String soldTo,String keepWarning,int page,int size,String group,String sort,String packing){
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,null,null,keepWarning,page,size,group,null,null);}
-  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,null,null,keepWarning,page,size,group,null,null);}
+ public record OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String soldFrom,String soldTo,String keepWarning,int page,int size,String group,String sort,String packing,String lot,Boolean noLot){
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String completedFrom,String completedTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,completedFrom,completedTo,null,null,keepWarning,page,size,group,null,null,null,null);}
+  public OrderFilter(String q,String status,String customerId,String createdFrom,String createdTo,String keepWarning,int page,int size,String group){this(q,status,customerId,createdFrom,createdTo,null,null,null,null,keepWarning,page,size,group,null,null,null,null);}
  }
  /** Books sold on the given Vietnam days, by line sale date; cancelled, returned and trashed orders excluded. */
- public record SalesSummary(LocalDate soldFrom,LocalDate soldTo,long books,long orders,long bookAmountVnd,long weightGrams,long booksMissingWeight){}
+ public record SalesSummary(LocalDate soldFrom,LocalDate soldTo,long books,long orders,long bookAmountVnd,long weightGrams,long booksMissingWeight,boolean allDates,List<LotSales> lots){}
+ /** Part of a SalesSummary; label is null for books without a lot. */
+ public record LotSales(String label,long books,long bookAmountVnd,long weightGrams,long booksMissingWeight){}
  public record OrderStats(long keeping,long soon,long due,long overdue,long readyToShip,long completed,long draft,long cancelled,long returned,long readyUnchecked){}
  public record Page<T>(List<T> items,int page,int size,long totalElements,long totalPages){}
  public record CatalogCandidate(String id,String listingId,String bookCode,String title,Long weightG,Long priceMinVnd,Long priceMaxVnd,long stock,String publication,long version,String coverUrl,Long salePriceVnd,String flashSaleCampaignId,long reservedQuantity,long totalStock,boolean exact){
   public CatalogCandidate asExact(){return new CatalogCandidate(id,listingId,bookCode,title,weightG,priceMinVnd,priceMaxVnd,stock,publication,version,coverUrl,salePriceVnd,flashSaleCampaignId,reservedQuantity,totalStock,true);}
  }
+ /** An outside book sold before, with the values of its latest line. */
+ public record ManualTitle(String title,long unitPriceVnd,Long unitWeightGrams,String categoryCode,String categoryName,String lotLabel){}
  public record MatchResult(String normalizedTitle,String fingerprint,List<CatalogCandidate> items){}
  /** A browser tab opened before 10/12/2026 still sends a reason; it is ignored. */
  @com.fasterxml.jackson.annotation.JsonIgnoreProperties("reason")
@@ -81,7 +85,8 @@ public final class OrderDtos {
   public UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden){this(version,requestId,customerId,fulfillmentType,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,null);}
   public MutationMeta meta(){return new MutationMeta(version,requestId);}
  }
- public record ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode){
+ public record ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode,Long addStock,Long expectedStock,Long expectedReserved){
+  public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,soldOn,lotLabel,categoryCode,null,null,null);}
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,soldOn,lotLabel,null);}
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,null,null,null,null);}
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,null,null,null);}

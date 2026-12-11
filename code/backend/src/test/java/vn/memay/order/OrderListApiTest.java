@@ -501,4 +501,76 @@ class OrderListApiTest extends OrderTestSupport {
             if (id == empty) assertThat(item.path("lastSoldOn").isNull()).isTrue();
         }
     }
+
+    private long lotLine(long order, String title, String day, String lot) {
+        long item = manual(order, 10000, 1, 100);
+        jdbc.update("update order_items set title_snapshot=?,sold_on=cast(? as date),lot_label=? where id=?", title, day, lot, item);
+        return item;
+    }
+
+    private static String q(String text) {
+        return java.net.URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test void filtersOrdersAndTabCountsByLot() throws Exception {
+        long a = order("KEEPING"), accent = order("KEEPING"), bare = order("DRAFT"), none = order("DRAFT");
+        lotLine(a, "One", "2026-12-09", "Lô A");
+        lotLine(accent, "Two", "2026-12-09", "Lô Á");
+        lotLine(bare, "Three", "2026-12-09", "A");
+        lotLine(bare, "Four", "2026-12-09", null);
+        lotLine(none, "Five", "2026-12-09", null);
+        assertThat(listed("?lot=" + q(" LÔ  a"))).containsExactly(a);
+        assertThat(listed("?noLot=true")).containsExactlyInAnyOrder(bare, none);
+        var stats = get("/stats?lot=" + q("lô a"));
+        assertThat(stats.path("keeping").asInt(-1)).isEqualTo(1);
+        assertThat(stats.path("draft").asInt(-1)).isZero();
+        assertThat(get("/stats?noLot=true").path("draft").asInt(-1)).isEqualTo(2);
+        assertThat(listed("?lot=&noLot=false")).hasSize(4);
+        for (String bad : List.of("?noLot=true&lot=A", "?lot=" + "x".repeat(61)))
+            assertThat(api.send("GET", BASE + bad, null, false).statusCode()).as(bad).isEqualTo(400);
+    }
+
+    @Test void lotAndSaleDateMustBeOnTheSameLine() throws Exception {
+        long split = order("KEEPING"), match = order("KEEPING");
+        lotLine(split, "Old", "2026-12-08", "Lô A");
+        lotLine(split, "New", "2026-12-09", "Lô B");
+        lotLine(match, "New", "2026-12-09", "Lô A");
+        assertThat(listed("?soldFrom=2026-12-09&soldTo=2026-12-09&lot=" + q("Lô A"))).containsExactly(match);
+        assertThat(listed("?soldFrom=2026-12-09&lot=" + q("Lô A"))).containsExactly(match);
+        assertThat(listed("?soldTo=2026-12-08&lot=" + q("Lô A"))).containsExactly(split);
+    }
+
+    @Test void matchedItemsAreTheBooksOfThatLot() throws Exception {
+        long id = order("KEEPING");
+        lotLine(id, "One", "2026-12-09", "Lô A");
+        lotLine(id, "Two", "2026-12-09", "Lô B");
+        lotLine(id, "Three", "2026-12-09", null);
+        assertThat(matchedTitles(get("?lot=" + q("lô a")), id)).containsExactly("One");
+        assertThat(matchedTitles(get("?noLot=true"), id)).containsExactly("Three");
+    }
+
+    @Test void lotNamesWithSymbolsMatchExactly() throws Exception {
+        long id = order("KEEPING"), other = order("KEEPING");
+        lotLine(id, "One", "2026-12-09", "T7 100%_+&#");
+        lotLine(other, "Two", "2026-12-09", "T7 1000_+&#");
+        assertThat(listed("?lot=" + q("T7 100%_+&#"))).containsExactly(id);
+    }
+
+    @Test void listsLotsOncePerKeyNewestFirst() throws Exception {
+        long id = order("KEEPING");
+        for (int i = 1; i <= 12; i++) {
+            long item = lotLine(id, "Book " + i, "2026-12-09", "Lô " + i);
+            jdbc.update("update order_items set added_at=cast(? as timestamptz) where id=?", String.format("2026-12-01T00:%02d:00Z", i), item);
+        }
+        jdbc.update("update order_items set added_at='2026-12-02T00:00:00Z',lot_label='LÔ  3' where id=?", lotLine(id, "Again", "2026-12-09", null));
+        var recent = get("/lots");
+        assertThat(recent).hasSize(10);
+        assertThat(recent.get(0).asString()).isEqualTo("LÔ  3");
+        assertThat(recent.get(1).asString()).isEqualTo("Lô 12");
+        assertThat(get("/lots?all=true")).hasSize(12);
+        var staff = new AdminHttpClient(port);
+        staff.login("staff@catalogue.test");
+        assertThat(staff.send("GET", BASE + "/lots?all=true", null, false).statusCode()).isEqualTo(403);
+        assertThat(staff.send("GET", BASE + "?lot=A", null, false).statusCode()).isEqualTo(403);
+    }
 }

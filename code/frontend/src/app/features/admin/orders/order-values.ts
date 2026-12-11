@@ -14,10 +14,15 @@ export function product(a: unknown, b: unknown): number | null {
   const n = BigInt(a) * BigInt(b);
   return n > BigInt(MAX_ORDER_VALUE) ? null : Number(n);
 }
+/** A lot name ready to read in a sentence: "T11" becomes "Lô T11", "Lô A" stays. */
+export const lotName = (label: string) => (/^lô(?!\p{L})/iu.test(label.normalize('NFC')) ? label : 'Lô ' + label);
+/** Same key for names the server counts as one lot: case, spaces and Unicode form do not matter, accents do. */
+export const lotKey = (label: string) => label.normalize('NFD').toLowerCase().replace(/\s+/g, ' ').trim();
 export function orderError(e: HttpErrorResponse): string {
   const errors: Record<string, string> = {
     version_conflict: 'Đơn đã thay đổi. Tải lại dữ liệu trước khi lưu.',
     stock_conflict: 'Sách không còn đủ số lượng. Kiểm tra tồn trước khi thử lại.',
+    stock_changed: 'Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.',
     stock_capacity_conflict: 'Chưa thể nhập lại tồn vì vượt sức chứa. Kiểm tra số tồn của sách.',
     deposit_required: 'Chưa đủ tiền cọc yêu cầu. Ghi nhận tiền đã nhận hoặc xác nhận ngoại lệ.',
     books_unchecked: 'Cần đối chiếu đủ sách trước khi bàn giao.',

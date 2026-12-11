@@ -755,6 +755,8 @@ export class OrderDetailPage {
         this.error.set(orderError(e));
         this.fieldErrors.set(e.error?.fieldErrors ?? {});
         if (e.error?.matches) this.itemForm()?.setMatches(e.error.matches);
+        if (p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error))
+          this.itemForm()?.stockChanged();
         const conflict = e.status === 409 && e.error?.error === 'version_conflict';
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);

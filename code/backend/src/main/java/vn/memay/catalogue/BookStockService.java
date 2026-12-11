@@ -26,6 +26,18 @@ public class BookStockService {
   write(id,current,next,book,actor,"ORDER_STOCK");
   return next;
  }
+ /** Adds copies the owner just found, only while the sellable stock is still what the owner saw. */
+ @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+ public void restock(long id,long expected,long add,AdminUser actor){
+  requireActiveOwner(actor);
+  lockAll(List.of(id));var book=jdbc.queryForMap("select version,availability,deleted_at from book_copy where id=?",id);
+  if(book.get("deleted_at")!=null)throw new AdminApiException(409,"book_trashed");
+  long current=variants.read(id).stream().mapToLong(BookDtos.VariantView::stock).sum();
+  if(current!=expected)throw new AdminApiException(409,"stock_changed");
+  if(add<1)throw new IllegalArgumentException("restock adds at least one copy");
+  if(add>variants.stockLimit(id)-current)throw new AdminApiException(409,"stock_capacity_conflict");
+  write(id,current,current+add,book,actor,"ORDER_RESTOCK");
+ }
  /** Zeroes sellable stock all-or-nothing; copies already kept in orders stay reserved. */
  @Transactional
  public List<SoldOut> soldOut(List<VersionedItem> items,AdminUser actor){

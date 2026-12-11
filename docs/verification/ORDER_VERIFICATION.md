@@ -369,31 +369,5 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
   30.000đ → popup "Cọc yêu cầu 30.000đ", không còn ô ngoại lệ, keep thành công không cần lý do.
 - Chưa chạy: kiểm trên môi trường deploy.
 
-## Xuất Excel và Nhập lại đơn theo mã DH — 10/12/2026
-
-`ORDER-IMPORT-DH-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6, thay phần nhập đối chiếu 08/12
-(`ORDER-RECONCILE-01`, bằng chứng cũ xem DEV_LOG).
-
-- Tự động: backend 766 test (0 lỗi, 3 bỏ qua vì cần dịch vụ thật), frontend 103 file / 977 test, `ng build` đạt.
-- API local (`me_may_dev`, backend `:18090`, OWNER, dữ liệu giả): xuất file, sửa Ngày bán hai dòng (một dòng thêm
-  giá), xóa một dòng, đổi tên gần giống, thêm dòng sai mã DH → đúng 2 sửa, 1 thêm cần tích, 2 cuốn chỉ có trên web, 1 dòng
-  bỏ qua; xác nhận có tích xóa một cuốn → đơn đúng; kiểm tra lại cùng file không còn sửa nào.
-- File 65 ngày của chủ đọc được hết trên local: 246 dòng đều bị bỏ qua đúng lý do vì đơn thật không có ở local; các đơn
-  local trùng mã nhưng khác khách bị chặn.
-- Giao diện 1280 và 375 px, dùng phản hồi đã lưu từ backend thật ở bước trên, không đăng nhập thật trong trình duyệt: đủ
-  trước → sau, tích, đếm, hỏi trước khi xóa, màn kết quả; sửa chữ "Xóa" đè tên sách ở 375 px.
-- Review độc lập toàn branch: không có lỗi nghiêm trọng; sửa 6 lỗi đều bằng test đỏ → xanh (sách của dòng sai Mã đơn bị mời
-  xóa; tích ≥ 49 ô bị máy chủ từ chối; bấm đúp bỏ qua câu hỏi xóa; dòng toàn công thức hỏng biến mất; Mã dòng lặp ghi đè
-  sách cũ; thêm theo mã MM không báo khi tên khác). Phần để sau ghi ở DEV_LOG.
-- **Chưa chạy (release gate):** mở, lưu bằng Excel thật rồi nhập; luồng liền mạch trên trình duyệt có đăng nhập; 65 sửa /
-  24 đơn trên production (mục 4 rollout).
-
-## Sách bán trong ngày và V50 — 09/12/2026
-
-- Backend `clean verify` (`me_may_test`, Flyway V50): 700 test, 0 lỗi, 3 skip live media. Mới: `OrderSalesSummaryApiTest` (4 trạng thái, bỏ hủy/hoàn/thùng rác, keep hai ngày, thiếu gram, 23:30/00:30 VN, 400, STAFF 403), `OrderListApiTest` lọc/sắp `sold_*`, `OrderMigrationTest` V50 xóa cột và dừng khi còn giảm giá.
-- Frontend: 104 file / 956 test, `build` đạt (cảnh báo budget có sẵn). Review độc lập: 1 Important (tiêu đề card lệch số khi tải chậm/lỗi) đã sửa bằng test đỏ→xanh.
-- Local 09/12 (owner đồng ý áp V50 lên `me_may_dev`: 11 đơn, 0 đơn có giảm giá → Flyway v50 đạt): card ngày 27/11 = 9 cuốn / 5 đơn / 583.000đ / 2,4 kg, ngày 02/12 = 3 / 2 / 180.000đ / 700 g, khớp tổng tự cộng từ từng dòng chi tiết đơn (bỏ đơn hủy); desktop 1440 và 375 px không tràn trang (card cuộn ngang trong dải); menu, Bộ lọc, tiêu đề cột đúng. **Chưa** đối chiếu bằng file Xuất Excel (tải file từ script trong trang lỗi `Failed to fetch`).
-
-## Sửa nhập sai trên đơn Khách tự lấy — 11/12/2026
-
-- Backend 772 test (3 bỏ qua), frontend 984 test, build đạt. Trình duyệt local: DH-000015 (mẫu) sửa giá sau Hoàn tất, Còn thu và ghi chú đúng; dòng đối chiếu cam, bill xanh lá. Chưa kiểm production.
+Từ 09/12/2026, phần sách trong đơn, card Sách bán và nhập Excel ghi ở
+[ORDER_ITEMS_VERIFICATION](ORDER_ITEMS_VERIFICATION.md).

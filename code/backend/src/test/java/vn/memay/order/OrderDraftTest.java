@@ -35,16 +35,24 @@ class OrderDraftTest extends OrderTestSupport {
   assertThat(orders.require(id,false).items().getFirst().soldOn()).isEqualTo(today.minusDays(3));
  }
  @Autowired OrderQueryService orderQueries;
- @Test void outsideBookLotIsTrimmedOptionalSuggestedAndRefusedForWebsiteBooks(){
+ @Test void outsideBookLotIsTrimmedOptionalAndSuggested(){
   long id=draft();
   drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Lot synthetic",1000L,1L,100L,null,null,null,"  Lô Mỹ 11/26 "),owner);
   var line=orders.require(id,false).items().getFirst();assertThat(line.lotLabel()).isEqualTo("Lô Mỹ 11/26");
-  assertThat(orderQueries.recentLots(owner)).first().isEqualTo("Lô Mỹ 11/26");
+  assertThat(orderQueries.lots(false,owner)).first().isEqualTo("Lô Mỹ 11/26");
   drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,""),owner);
   assertThat(orders.require(id,false).items().getFirst().lotLabel()).isNull();
   assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Long lot",1000L,1L,100L,null,null,null,"x".repeat(61)),owner)).isInstanceOf(AdminApiException.class);
-  var b=ready();
-  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,"Lô web"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(400));
+ }
+ @Test void websiteBookKeepsItsOwnLotPerLine(){
+  var b=ready();jdbc.update("update book_variant set stock=2 where book_copy_id=?",Long.parseLong(b.id()));long id=draft();
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,"Lô 3"),owner);
+  drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null," Lô 5 "),owner);
+  var lines=orders.require(id,false).items();assertThat(lines).extracting(OrderItem::lotLabel).containsExactly("Lô 3","Lô 5");long first=Long.parseLong(lines.getFirst().id());
+  drafts.updateItem(id,first,new ItemRequest(2L,UUID.randomUUID(),null,null,null,1500L,1L,100L,null,null,null,"Lô 3"),owner);
+  assertThat(orders.require(id,false).items().getFirst().lotLabel()).isEqualTo("Lô 3");
+  drafts.updateItem(id,first,new ItemRequest(3L,UUID.randomUUID(),null,null,null,1500L,1L,100L,null,null,null,""),owner);
+  assertThat(orders.require(id,false).items()).extracting(OrderItem::lotLabel).containsExactly(null,"Lô 5");
  }
  @Test void outsideBookCategoryIsOptionalValidatedAndRefusedForWebsiteBooks(){
   long id=draft();
