@@ -6505,3 +6505,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa chạy**: backend test (không đổi backend); production.
 - **Ngoài lề, còn local chưa commit trên `dev`**: spec/plan `HOME-FAQ-01` (`docs/specs/HOME_FAQ_POLICIES*.md`, README) — owner đã duyệt chữ và kế hoạch 6 phần việc, chờ chọn cách thực thi.
 - **Git & tiếp theo**: commit trên `claude/order-add-sold-on`, fast-forward vào `dev` local, chưa push. Owner merge `main` và deploy frontend.
+
+### 2026-12-14 — HOME-FAQ-01 — Ô Keep, FAQ trang chủ, 3 trang chính sách, Về chúng tôi
+
+- **Mục tiêu (owner duyệt chữ, cách A và kế hoạch 14/12, Asia/Ho_Chi_Minh; chọn làm thẳng trong phiên)**: spec `docs/specs/HOME_FAQ_POLICIES.md`, plan `docs/specs/HOME_FAQ_POLICIES_PLAN.md` (6 task). Branch `claude/home-faq` từ `dev` `5d3dd00`.
+- **Đã làm**: ô `Keep sách 14 ngày` + `KeepDialog` thay Cách hỏi mua sách (xoá dialog và ảnh cũ); FAQ 9 câu cuối trang chủ (`HOME_FAQ` một nguồn, JSON-LD FAQPage chữ thường); `/chinh-sach-bao-mat` (nút xoá 6 khoá localStorage, giữ `memay.admin.v1`), `/dieu-khoan-su-dung`, `/van-chuyen-doi-tra`; `/ve-chung-toi` thay `/lien-he` (worker 301 giữ query); footer nhóm Chính sách + câu giữ sách; sitemap thêm 4 trang; `check-ssr.mjs`; DESIGN, MASTER_PLAN, PROGRESS.
+- **Quyết định khi làm**: thêm h3 "Câu hỏi thường gặp"; test app "không có thanh toán" chỉ xét nút/link vì FAQ có câu "Thanh toán bằng cách nào?"; ô tìm kiếm đọc lại lịch sử từ storage mỗi lần focus/lưu để nút xoá không bị ghi đè.
+- **Kiểm tra**: `npm test` (`code/frontend`) → 112 file, 1064 test đạt; `npx ng build` đạt (2 cảnh báo SCSS có sẵn); `bash code/backend/run-local.sh -q test -Dtest=PublicCatalogueApiTest` (root) đạt; backend `:8080` + `npm run dev:workers`: `node scripts/check-ssr.mjs http://127.0.0.1:8787` mọi dòng PASS, sitemap có 4 trang. Trình duyệt: hộp Keep (link Zalo, cuộn FAQ — bắt và sửa lỗi focus quay về ô), nút xoá dữ liệu (badge mất ngay), `/lien-he` → `/ve-chung-toi`. Review độc lập (agent): 1 Important + 2 nâng mức đã sửa bằng test; minor để sau: chưa có redirect Angular cho `/lien-he` (chỉ ảnh hưởng `ng serve`), tiêu đề FAQ không viền focus, theme/ngôn ngữ giữ giá trị cũ tới khi tải lại.
+- **Chưa chạy**: full `verify` backend; production; Google Rich Results test.
+- **Git & tiếp theo**: commit trên `claude/home-faq`, fast-forward vào `dev` local, chưa push. Deploy backend (sitemap) rồi frontend; đổi `POLICY_EFFECTIVE_DATE` thành ngày đăng; gửi lại sitemap. Owner nghiệm thu thì gộp spec vào DESIGN và xoá spec/plan.

@@ -2,7 +2,7 @@
 
 Trạng thái: **đã duyệt toàn bộ, cách A** (14/12/2026). Kế hoạch:
 [HOME_FAQ_POLICIES_PLAN](HOME_FAQ_POLICIES_PLAN.md);
-chưa có code.
+đã code trên `claude/home-faq`, giữ tới khi owner nghiệm thu.
 
 Quy ước: `[CHỜ CHỦ: …]` là câu chưa được chủ tiệm xác nhận hoặc điền. Câu còn
 đánh dấu lúc triển khai **không được đăng** (MASTER_PLAN: chính sách chỉ công bố
