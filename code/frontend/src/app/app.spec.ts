@@ -16,7 +16,8 @@ describe('public shell', () => {
     expect(harness.routeNativeElement?.querySelector('a[href="/sach"]')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('button[role="switch"]')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('a[href^="/admin"]')).toBeNull();
-    expect(harness.routeNativeElement?.textContent).not.toContain('Thanh toán');
+    const actions = [...harness.routeNativeElement!.querySelectorAll('a, button')].map((e) => e.textContent ?? '');
+    expect(actions.some((t) => t.includes('Thanh toán'))).toBe(false);
 
     const root = harness.routeNativeElement!;
     const utilitySocials = Array.from(root.querySelectorAll<HTMLAnchorElement>('.utility-socials a')).map((a) => a.href);

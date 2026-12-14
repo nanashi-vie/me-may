@@ -38,7 +38,7 @@ describe('HomePage banner info boxes', () => {
 
     const titles = Array.from(el.querySelectorAll('.box-title')).map((t) => t.textContent?.replace(/\s+/g, ' ').trim());
     expect(titles).toContain('ƯU ĐÃI VẬN CHUYỂN');
-    expect(titles).toContain('CÁCH HỎI MUA SÁCH');
+    expect(titles).toContain('KEEP SÁCH 14 NGÀY');
     expect(titles).toContain('CỘNG ĐỒNG MẸ MÂY');
     expect(titles).toContain('HOTLINE:');
   });
@@ -156,14 +156,16 @@ describe('HomePage banner info boxes', () => {
     expect(openSpy).toHaveBeenCalledWith(button);
   });
 
-  it('opens how-to-buy dialog when clicking "Cách hỏi mua sách" box', () => {
+  it('opens keep dialog when clicking "Keep sách 14 ngày" box', () => {
     const { fixture, component } = setup();
     const el = fixture.nativeElement as HTMLElement;
-    const button = el.querySelector('button.info-box-item[aria-label="Cách hỏi mua sách"]') as HTMLButtonElement;
+    const button = el.querySelector('button.info-box-item[aria-label="Cách keep đơn tại Mẹ Mây"]') as HTMLButtonElement;
     expect(button).toBeTruthy();
+    expect(button.querySelector('.box-title')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('KEEP SÁCH 14 NGÀY');
+    expect(el.querySelector('app-how-to-buy-dialog')).toBeNull();
 
-    expect(component.howToBuyDialog).toBeTruthy();
-    const openSpy = vi.spyOn(component.howToBuyDialog!, 'open');
+    expect(component.keepDialog).toBeTruthy();
+    const openSpy = vi.spyOn(component.keepDialog!, 'open').mockImplementation(() => {});
 
     button.click();
     expect(openSpy).toHaveBeenCalledWith(button);
