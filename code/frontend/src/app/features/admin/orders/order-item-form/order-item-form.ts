@@ -114,7 +114,7 @@ export class OrderItemForm {
   readonly categoryOpen = signal(false);
   readonly categoryActive = signal(0);
   readonly categoryTouched = signal(false);
-  readonly today = shopDay();
+  today = shopDay();
   private initial = '';
   constructor() {
     this.titles
@@ -163,6 +163,7 @@ export class OrderItemForm {
     this.lastPrice.set(null);
     this.manualDraft = null;
     this.manualLot = lastLot(order);
+    this.today = shopDay();
     this.model = {
       sourceType: item?.sourceType ?? 'CATALOG',
       bookCopyId: item?.bookCopyId ?? null,
@@ -172,7 +173,7 @@ export class OrderItemForm {
       unitWeightGrams: item?.unitWeightGrams ?? null,
       reason: '',
       confirmed: false,
-      soldOn: item?.soldOn ?? shopDay(),
+      soldOn: item?.soldOn ?? this.today,
       lotLabel: item?.lotLabel ?? '',
       categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
       categoryText: '',
@@ -482,7 +483,7 @@ export class OrderItemForm {
         : integer(m.unitWeightGrams, 1)) &&
       (!this.requiresReason() || !!m.reason.trim()) &&
       (!this.correcting() || this.changed()) &&
-      (!this.item || (!!m.soldOn && m.soldOn <= shopDay())) &&
+      !!m.soldOn && m.soldOn <= shopDay() &&
       m.lotLabel.trim().length <= 60 &&
       !this.categoryInvalid() &&
       (m.sourceType === 'CATALOG'
@@ -504,7 +505,7 @@ export class OrderItemForm {
       quantity: m.quantity!,
       unitWeightGrams: m.unitWeightGrams,
       reason: m.reason.trim() || null,
-      soldOn: this.item ? m.soldOn : null,
+      soldOn: m.soldOn,
       lotLabel: m.lotLabel.trim() || null,
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
       addStock: restock?.add ?? null,

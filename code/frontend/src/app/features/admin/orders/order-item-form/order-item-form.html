@@ -241,17 +241,15 @@
           <small class="full"
             >Trọng lượng lưu riêng cho dòng sách.{{ correcting() ? '' : ' Khác giá hoặc gram: thêm dòng mới.' }}</small
           >
-          @if (item) {
-            <label
-              ><span>Ngày bán *</span
-              ><input
-                name="soldOn"
-                type="date"
-                required
-                [max]="today"
-                [(ngModel)]="model.soldOn"
-            /></label>
-          }
+          <label
+            ><span>Ngày bán *</span
+            ><input
+              name="soldOn"
+              type="date"
+              required
+              [max]="today"
+              [(ngModel)]="model.soldOn"
+          /></label>
         </div>
         @if (requiresReason()) {
           <label

@@ -97,8 +97,9 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 
 ## 4. Ngày bán, lô hàng và bảng sách (owner chốt 28/11/2026)
 
-- **Ngày bán** (`order_items.sold_on`, ngày giờ Việt Nam, V41): tự là ngày thêm dòng; chỉ hộp
-  Sửa dòng có ô "Ngày bán", không sau hôm nay (400 `soldOn`). Dòng cũ lấy theo `added_at`.
+- **Ngày bán** (`order_items.sold_on`, ngày giờ Việt Nam, V41): hộp Thêm và Sửa dòng đều có ô
+  "Ngày bán *" (owner yêu cầu 14/12); Thêm điền sẵn hôm nay, lấy lại "hôm nay" mỗi lần mở hộp,
+  sửa được về ngày trước, không sau hôm nay (400 `soldOn`). Dòng cũ lấy theo `added_at`.
   Doanh thu ở trang Tổng quan **không** dùng ngày bán: owner chốt 03/12 tính theo ngày Hoàn tất
   (`completed_at`) của đơn, cộng phí ship (xem [thiết kế dashboard](DASHBOARD.md)).
   Ngày bán vẫn dùng cho bảng Sách và các bộ lọc ở mục này.

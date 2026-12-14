@@ -6495,3 +6495,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Lỗi có sẵn, không do thay đổi này**: `scripts/check-ssr.mjs` đòi chữ "Khám phá thế giới lớn." ở `/` nhưng chữ này không còn trong code; bỏ đúng dòng đó thì mọi kiểm SSR còn lại PASS. Chưa sửa script.
 - **Chưa chạy**: full `verify` backend; production/staging; Google Search Console.
 - **Git & tiếp theo**: commit trên `claude/book-urls`, merge vào `dev` local, chưa push. Sau deploy: `curl -I` link cũ trên production, gửi sitemap lên Search Console; owner nghiệm thu thì gộp spec vào CATALOGUE, xóa spec/plan.
+
+### 2026-12-14 — ORDER-ADD-SOLD-ON-01 — Ô Ngày bán khi thêm sách vào đơn
+
+- **Mục tiêu (owner yêu cầu và duyệt 14/12, Asia/Ho_Chi_Minh)**: form "Thêm sách vào đơn" có ô Ngày bán, mặc định hôm nay, sửa được. Branch `claude/order-add-sold-on` từ `dev` `6f875db`.
+- **Quyết định**: chỉ sửa frontend vì backend đã nhận `soldOn` khi thêm dòng (dùng cho Nhập lại) và chặn ngày tương lai; mỗi lần thêm là dòng mới nên không lẫn ngày. Ô hiện cả khi Thêm lẫn Sửa, cùng vị trí; "hôm nay" lấy lại mỗi lần mở hộp để trang để qua đêm không bị kẹt ngày cũ.
+- **File**: `order-item-form.ts/.html/.spec.ts`, `docs/product/ORDER_ITEMS.md` §4, PROGRESS.
+- **Kiểm tra**: `npm test` (`code/frontend`) → 106 file, 1043 test đạt. Trình duyệt local (`backend-18080` + `frontend-4215`, OWNER local): hộp Thêm hiện Ngày bán 14/12/2026; đổi sang 10/12 rồi thêm sách ngoài vào DH-000018 → dòng lưu Ngày bán 10/12/2026, sắp đúng thứ tự; đã xoá dòng thử (lịch sử đơn còn ghi thao tác thêm/xoá).
+- **Chưa chạy**: backend test (không đổi backend); production.
+- **Ngoài lề, còn local chưa commit trên `dev`**: spec/plan `HOME-FAQ-01` (`docs/specs/HOME_FAQ_POLICIES*.md`, README) — owner đã duyệt chữ và kế hoạch 6 phần việc, chờ chọn cách thực thi.
+- **Git & tiếp theo**: commit trên `claude/order-add-sold-on`, fast-forward vào `dev` local, chưa push. Owner merge `main` và deploy frontend.
