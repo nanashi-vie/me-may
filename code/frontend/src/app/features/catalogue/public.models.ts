@@ -40,6 +40,8 @@ export interface PublicBook {
   id: string;
   bookCode: string;
   slug: string;
+  /** Readable public link segment `<title>-mm-…`; missing in data cached before BOOK-URL-01. */
+  urlSlug?: string;
   title: string;
   publisher: string | null;
   author: string | null;
@@ -62,6 +64,8 @@ export interface PublicBook {
 export interface BookSuggestion {
   bookCode: string;
   slug: string;
+  /** Readable public link segment `<title>-mm-…`; missing in data cached before BOOK-URL-01. */
+  urlSlug?: string;
   title: string;
   publisher: string | null;
   priceMinVnd: number | null;

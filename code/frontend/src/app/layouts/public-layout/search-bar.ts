@@ -223,7 +223,7 @@ export class SearchBar {
     if (term) this.saveHistory(term);
     this.close();
     this.inputRef()?.nativeElement.blur();
-    void this.router.navigate(['/sach', book.slug]);
+    void this.router.navigate(['/sach', book.urlSlug ?? book.slug]);
   }
 
   selectTopic(topic: TopicChip) {

@@ -1,6 +1,6 @@
 <article class="book-card">
   <div class="cover-wrap">
-  <a [routerLink]="['/sach', book().slug]" class="cover-link" tabindex="-1" aria-hidden="true">
+  <a [routerLink]="path(book())" class="cover-link" tabindex="-1" aria-hidden="true">
     @if (cover(); as picture) {
       <picture>
         @if (picture.webp) { <source type="image/webp"
@@ -24,7 +24,7 @@
   </div>
   @if (showCode()) {<p class="book-code">{{ book().bookCode }}</p>}
   <h3>
-    <a [routerLink]="['/sach', book().slug]">{{ book().title }}</a>
+    <a [routerLink]="path(book())">{{ book().title }}</a>
   </h3>
   <p class="price">
     <span>{{ price(current()) }}</span>

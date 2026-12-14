@@ -5,6 +5,7 @@ import { formatPriceRange } from '../../admin/books/book-copy';
 import { WishlistButton } from '../../wishlist/wishlist-button';
 import { bookPrice, discountPercent, effectiveBook } from '../catalogue-state';
 import { PublicBook } from '../public.models';
+import { bookPath } from '../book-url';
 
 @Component({
   selector: 'app-book-card',
@@ -26,6 +27,7 @@ export class BookCard {
   readonly current = computed(() => effectiveBook(this.book(), this.now()));
   readonly front = computed(() => this.book().media.find((m) => m.role === 'FRONT'));
   readonly range = formatPriceRange;
+  readonly path = bookPath;
   readonly price = bookPrice;
   readonly discount = discountPercent;
 }

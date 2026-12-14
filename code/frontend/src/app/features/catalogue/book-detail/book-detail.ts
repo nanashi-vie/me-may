@@ -14,8 +14,9 @@ import {
   Injector,
   afterNextRender,
 } from '@angular/core';
-import { isPlatformServer } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { isPlatformServer, Location } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { bookCodeFromParam, bookPath } from '../book-url';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, switchMap, combineLatest, Subject, startWith } from 'rxjs';
 import { PublicApi, PUBLIC_SITE_ORIGIN } from '../public-api';
@@ -468,13 +469,19 @@ export class BookDetail {
     if(!current) return '';
     const fresh=await firstValueFrom(this.api.detail(current.slug));
     if(this.book()?.id!==current.id || fresh.id!==current.id ||
-       fresh.slug!==this.route.snapshot.paramMap.get('slug')) return '';
+       fresh.slug!==this.routeCode()) return '';
     this.accept(fresh);
-    return enquiryText(effectiveBook(fresh,this.clock.now() || Date.now()),this.origin+'/sach/'+fresh.slug);
+    return enquiryText(effectiveBook(fresh,this.clock.now() || Date.now()),this.origin+bookPath(fresh));
   };
 
   readonly clock = inject(PublicClock);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  readonly path = bookPath;
+  private routeCode() {
+    return bookCodeFromParam(this.route.snapshot.paramMap.get('slug'));
+  }
   private readonly meta = inject(PageMetadata);
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   readonly origin = inject(PUBLIC_SITE_ORIGIN);
@@ -530,7 +537,7 @@ export class BookDetail {
     });
     const initial = this.state.get(this.stateKey, null);
     this.state.remove(this.stateKey);
-    if (initial?.slug === this.route.snapshot.paramMap.get('slug')) this.accept(initial);
+    if (initial && initial.slug === this.routeCode()) this.accept(initial);
     this.api
       .contact()
       .pipe(takeUntilDestroyed())
@@ -538,7 +545,8 @@ export class BookDetail {
     combineLatest([this.route.paramMap, this.refreshRequests.pipe(startWith(undefined))])
       .pipe(
         switchMap(([p]) => {
-          const slug = p.get('slug')!;
+          const slug = bookCodeFromParam(p.get('slug'));
+          if (!slug) return of({ b: null, rel: null, error: 404 });
           this.loading.set(!this.book() || this.book()?.slug !== slug);
           this.verifying.set(true);
           this.error.set(0);
@@ -607,15 +615,30 @@ export class BookDetail {
       this.meta.unavailable(error);
       return;
     }
-    if (b)
+    if (b) {
       this.meta.set(
         bookTitle(b) + ' | Mẹ Mây',
         b.description?.slice(0, 180) || b.title,
-        '/sach/' + b.slug,
+        bookPath(b),
         this.shareImage(b),
       );
+      this.redirectToCanonical(b);
+    }
   }
   refresh() {
     this.refreshRequests.next();
+  }
+  /** Old code-only, stale-title or upper-case links move to the readable link: 301 in SSR, replaceState in the browser. */
+  private redirectToCanonical(b: PublicBook) {
+    const target = bookPath(b);
+    const [current, query] = this.router.url.split(/\?(.*)/s);
+    if (current === target || b.slug !== this.routeCode()) return;
+    const url = target + (query ? '?' + query : '');
+    if (this.response) {
+      this.response.status = 301;
+      const headers = new Headers(this.response.headers);
+      headers.set('Location', url);
+      this.response.headers = headers;
+    } else this.location.replaceState(url);
   }
 }
