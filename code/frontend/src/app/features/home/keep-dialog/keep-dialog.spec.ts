@@ -82,6 +82,26 @@ describe('KeepDialog', () => {
     expect(scroll).toHaveBeenCalled();
   });
 
+  it('keeps focus on the FAQ heading when the browser fires close later', async () => {
+    const el = setup(config({}));
+    nativeDialog.close = vi.fn(() => {
+      nativeDialog.removeAttribute('open');
+      setTimeout(() => nativeDialog.dispatchEvent(new Event('close')));
+    });
+    const section = document.createElement('section');
+    section.id = 'cau-hoi-thuong-gap';
+    section.innerHTML = '<h2 tabindex="-1">FAQ</h2>';
+    section.scrollIntoView = vi.fn();
+    document.body.appendChild(section);
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    component.open(trigger);
+    (el.querySelector('button.secondary-cta') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(document.activeElement).toBe(section.querySelector('h2'));
+    trigger.remove();
+  });
+
   it('secondary CTA still closes when FAQ is missing', () => {
     const el = setup(config({}));
     component.open();

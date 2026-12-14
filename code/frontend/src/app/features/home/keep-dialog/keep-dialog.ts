@@ -58,6 +58,7 @@ export class KeepDialog {
   }
 
   showFaq(): void {
+    this.returnFocus = null; // focus moves to the FAQ, not back to the box
     this.close();
     const section = this.document.getElementById(FAQ_ANCHOR_ID);
     if (!section) return;
