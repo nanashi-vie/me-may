@@ -216,6 +216,34 @@ export async function handleWorkerRequest(
       new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }),
     );
   }
+  if (url.pathname === '/robots.txt') {
+    const robots = ['User-agent: *', 'Disallow: /admin', 'Disallow: /quan-tam', '', `Sitemap: ${url.origin}/sitemap.xml`, ''];
+    return noStore(new Response(robots.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
+  }
+  if (url.pathname === '/sitemap.xml') {
+    try {
+      const upstream = await fetch(new URL('/api/v1/sitemap', origins.MEMAY_API_ORIGIN), {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!upstream.ok) return backendUnavailable(upstream.status);
+      const entries = (await upstream.json()) as { path: string; lastModified: string | null }[];
+      const escape = (value: string) =>
+        value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const body = entries
+        .map(
+          (e) =>
+            `<url><loc>${escape(url.origin + e.path)}</loc>` +
+            (e.lastModified ? `<lastmod>${escape(e.lastModified)}</lastmod>` : '') +
+            '</url>',
+        )
+        .join('\n');
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
+      return noStore(new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } }));
+    } catch {
+      return backendUnavailable(0);
+    }
+  }
   // Never let an HTML asset or SPA fallback bypass Angular status/privacy/metadata.
   if (/\.[a-z0-9]+$/i.test(url.pathname) && !/\.html?$/i.test(url.pathname)) {
     const asset = await env.ASSETS.fetch(request);
