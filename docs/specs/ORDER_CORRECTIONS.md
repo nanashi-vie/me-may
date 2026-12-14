@@ -1,6 +1,6 @@
 # Spec Sửa sách trong đơn đã Hoàn tất (`ORDER-CORRECT-01`)
 
-Trạng thái: **chờ owner duyệt** (brainstorm 14/12/2026). Khi xong, gộp quy tắc vào
+Trạng thái: **owner duyệt 14/12/2026**, [plan](ORDER_CORRECTIONS_PLAN.md) chờ duyệt. Khi xong, gộp quy tắc vào
 [ORDER_ITEMS §1.1](../product/ORDER_ITEMS.md#11-sửa-nhập-sai-trên-đơn-khách-tự-lấy-đã-hoàn-tất-owner-duyệt-11122026)
 (thay toàn bộ mục đó) và [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác), bằng chứng vào
 VERIFICATION/DEV_LOG rồi xóa file này.

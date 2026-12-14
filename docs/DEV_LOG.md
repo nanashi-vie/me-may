@@ -6523,3 +6523,8 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `docs/specs/ORDER_CORRECTIONS.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
 - **Kiểm tra**: chỉ tài liệu; chưa chạy test.
 - **Tiếp theo**: owner duyệt spec → viết plan.
+
+### 2026-12-14 — ORDER-CORRECT-01-C02 — Plan
+
+- Owner duyệt spec 14/12. Viết `docs/specs/ORDER_CORRECTIONS_PLAN.md`: 6 task (lệnh backend `POST /{id}/corrections`, gỡ sửa từng dòng cũ, hàm thuần dòng nháp + API, form chế độ staged, chế độ sửa + hộp tóm tắt, tài liệu/trình duyệt). Quyết định khi viết plan: hộp tóm tắt hiện tồn +/− theo mã MM thay vì tồn cũ → mới.
+- Kiểm tra: chỉ tài liệu. Tiếp theo: owner duyệt plan, chọn cách thực thi.
