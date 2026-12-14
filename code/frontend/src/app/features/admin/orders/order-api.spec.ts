@@ -80,6 +80,22 @@ describe('OrderApi', () => {
     retry.flush({ id: '5', orderCode: 'DH-000005', version: 3, status: 'KEEPING' });
     http.verify();
   });
+  it('sends a completed-order correction in one request', () => {
+    const { api, http } = setup();
+    const body = {
+      version: 7,
+      requestId: '22222222-2222-4222-8222-222222222222',
+      reason: 'Forgot one book',
+      changes: [{ op: 'REMOVE' as const, itemId: '9' }],
+    };
+    api.correct('5', body).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const request = http.expectOne('/api/v1/admin/orders/5/corrections');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    request.flush({ id: '5', orderCode: 'DH-000005', version: 8, status: 'COMPLETED' });
+    http.verify();
+  });
   it('ticks one book line with the version on screen', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const api = TestBed.inject(OrderApi), http = TestBed.inject(HttpTestingController);

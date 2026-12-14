@@ -6,6 +6,7 @@ import {
   ExcelExportQuery,
   ReconcilePreview,
   ReconcileResult,
+  CorrectionWrite,
   ItemWrite,
   JntQuote,
   JntQuoteQuery,
@@ -106,6 +107,10 @@ export class OrderApi {
   }
   updateItem(id: string, itemId: string, body: ItemWrite) {
     return this.send('PATCH', this.path(id) + '/items/' + encodeURIComponent(itemId), body);
+  }
+  /** Books of a completed order corrected in one save with one reason. */
+  correct(id: string, body: CorrectionWrite) {
+    return this.send('POST', this.path(id) + '/corrections', body);
   }
   /** Ticks a book as found; the order version stays the same. */
   checkItem(id: string, itemId: string, version: number, checked: boolean) {

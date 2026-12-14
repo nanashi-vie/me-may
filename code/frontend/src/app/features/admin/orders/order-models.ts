@@ -321,6 +321,17 @@ export interface ItemWrite extends MutationMeta {
   expectedStock?: number | null;
   expectedReserved?: number | null;
 }
+/** A book line as the item form returns it, before version and request id are added. */
+export type ItemDraft = Omit<ItemWrite, 'version' | 'requestId' | 'reason'>;
+/** One change of a completed-order correction (owner 14/12/2026). */
+export type CorrectionChange =
+  | { op: 'ADD'; line: ItemDraft }
+  | { op: 'UPDATE'; itemId: string; line: ItemDraft }
+  | { op: 'REMOVE'; itemId: string };
+export interface CorrectionWrite extends MutationMeta {
+  reason: string;
+  changes: CorrectionChange[];
+}
 export interface PaymentWrite {
   transactionType: PaymentType;
   amount: number;
