@@ -115,12 +115,12 @@ describe('OrderDetail', () => {
       expect(buttonNamed(f, 'Ghi nhận thu tiền')).toBeUndefined();
     }
   });
-  it('edits but never removes or adds books on a completed pickup order only', async () => {
+  it('shows line buttons only on open orders; completed orders use the correction mode', async () => {
     const { f, c } = await setup();
     const line = { id: '9', sourceType: 'MANUAL', titleSnapshot: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-01' };
     for (const [status, shippingProvider, edit, remove] of [
       ['KEEPING', 'JNT', true, true],
-      ['COMPLETED', 'PICKUP', true, false],
+      ['COMPLETED', 'PICKUP', false, false],
       ['COMPLETED', 'JNT', false, false],
       ['CANCELLED', 'PICKUP', false, false],
     ] as const) {

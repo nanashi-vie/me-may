@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-/** A completed pickup order cannot be reopened, so typing mistakes on its books are fixed in place. */
 export const MAX_ORDER_VALUE = Number.MAX_SAFE_INTEGER;
 export const vnd = (value: number | null | undefined) =>
   value == null
