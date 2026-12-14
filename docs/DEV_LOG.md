@@ -6538,3 +6538,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Lưu ý môi trường**: có trình biên dịch ngoài (IDE) ghi đè class trong `code/backend/target/test-classes`; khi test báo "Unresolved compilation problems" thì xóa class đó rồi chạy lại.
 - **Dữ liệu local đổi**: DH-000016 bỏ dòng "Sách thử mở lại", thêm MM-000012 (tồn MM-000012 tăng rồi trừ, còn 0).
 - **Chưa chạy**: production; Excel thật. **Tiếp theo**: review toàn branch, sửa nếu cần, gộp `dev` local; owner nghiệm thu thì xóa spec/plan.
+
+### 2026-12-15 — ORDER-CORRECT-01-C04 — Review cuối và gộp dev
+
+- Review độc lập toàn branch (agent): không Critical; 2 Important đã sửa bằng test đỏ → xanh: (1) tải lại sau xung đột phiên bản giữ dòng nháp cũ, lưu tiếp có thể ghi đè lần sửa của tab khác → nay đặt lại dòng từ đơn mới và báo đã bỏ thay đổi; (2) chế độ sửa không tắt khi mở đơn khác → `clear()` đặt lại.
+- Để sau (minor): lỗi từng dòng chưa hiện ngay trên dòng (banner trang in khóa `changes[i].…`); hai dòng cùng sách cùng bật tăng tồn nhanh luôn lỗi `stock_changed`; `addStock` đã ghi có thể cũ khi sửa dòng khác cùng sách; request sai tay (sách ngoài kèm `addStock`) trả 500 thay 400; `stock_capacity_conflict` khi trả tồn báo chung chung; tóm tắt hiện −1 cho sách thêm kèm tăng tồn nhanh dù tồn cuối không đổi.
+- Kiểm tra: `npx ng test --watch=false` (`code/frontend`) → 114 file, 1084 test đạt; `npx ng build` đạt (2 cảnh báo có sẵn). Backend không đổi sau lần chạy 825 test.
+- Git: gộp `claude/order-corrections` vào `dev` local (fast-forward), chưa push. Tiếp theo: owner nghiệm thu, push `dev`, merge `main`, deploy backend trước frontend.
