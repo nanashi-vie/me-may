@@ -59,7 +59,7 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 - **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối là lần
   HANDED_OVER duy nhất còn hiệu lực (đơn gửi lại cũ không mở), không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
   Hoàn tất lại bắt mã mới. Lần giao ABORTED không tính là "đã gửi": đơn hủy thường/chốt lại được.
-- COMPLETED khóa item/giá, trừ đơn Khách tự lấy [sửa nhập sai tại chỗ](ORDER_ITEMS.md#11-sửa-nhập-sai-trên-đơn-khách-tự-lấy-đã-hoàn-tất-owner-duyệt-11122026). Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
+- COMPLETED khóa item/giá, chỉ sửa qua [Sửa sách trong đơn](ORDER_ITEMS.md#11-sửa-sách-trong-đơn-đã-hoàn-tất-owner-duyệt-14122026-thay-bản-1112) (một lý do, lưu một lần, tồn tính lại). Thanh toán độc lập: vẫn ghi thực nhận/hoàn tiền, không sửa tổng đã nhận bằng tay.
 
 ## 4. Danh sách, tạo đơn và khách hàng
 
@@ -313,6 +313,7 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | PATCH /{id}/items/{itemId} | quantity/giá/weight + version/requestId; giảm quantity khi KEEPING phải có reason |
 | PUT /{id}/items/{itemId}/check | `{version, checked}` → 204; lưu người/giờ, không tăng version; 409 khi version cũ hoặc đơn đã bàn giao/hủy |
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
+| POST /{id}/corrections | Chỉ COMPLETED: `{version,requestId,reason≤300,changes[{op ADD/UPDATE/REMOVE,itemId,line}]}`; tồn/reservation theo chênh lệch, một note `ORDER_CORRECTED` |
 | GET /sales-export?from&to | OWNER; .xlsx sách đã bán theo ngày bán, tối đa 366 ngày, 400 field `range`, no-store; xem [ORDER_ITEMS §6](ORDER_ITEMS.md) |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |

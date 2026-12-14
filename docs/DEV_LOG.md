@@ -6528,3 +6528,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - Owner duyệt spec 14/12. Viết `docs/specs/ORDER_CORRECTIONS_PLAN.md`: 6 task (lệnh backend `POST /{id}/corrections`, gỡ sửa từng dòng cũ, hàm thuần dòng nháp + API, form chế độ staged, chế độ sửa + hộp tóm tắt, tài liệu/trình duyệt). Quyết định khi viết plan: hộp tóm tắt hiện tồn +/− theo mã MM thay vì tồn cũ → mới.
 - Kiểm tra: chỉ tài liệu. Tiếp theo: owner duyệt plan, chọn cách thực thi.
+
+### 2026-12-15 — ORDER-CORRECT-01-C03 — Triển khai sửa sách trong đơn đã Hoàn tất
+
+- **Phạm vi**: plan `docs/specs/ORDER_CORRECTIONS_PLAN.md` (owner duyệt 14/12, chọn tự làm trong phiên). Branch `claude/order-corrections` từ `dev` `46af2f9`.
+- **File**: backend `OrderCorrectionService` (mới), `OrderDraftService` (`writeCompletedLine`, bỏ nhánh sửa đơn PICKUP), `OrderDtos`, `OrderController`; test `OrderCorrectionTest` (mới), xóa `OrderPickupCorrectionTest`. Frontend `order-correction.ts` (dòng nháp, tóm tắt), `order-detail/order-correction-dialog.*`, `order-correction.scss`, `order-detail.*`, `order-detail-view.ts`, `order-item-form.*` (chế độ staged), `order-api.ts`, `order-models.ts`, `order-values.ts` (bỏ `correctable`). Docs ORDER_ITEMS §1.1, ORDERS §3 + bảng API, DECISIONS, ORDER_ITEMS_VERIFICATION, ROLLOUT_CHECKS, README, spec.
+- **Quyết định khi làm**: `restock()` nhận meta của lần sửa; ô lý do dùng signal; style riêng để không vượt budget 6 kB; form ở chế độ sửa tạm ghi "Sửa dòng sách", "Cập nhật dòng", "Thêm dòng"; hộp tóm tắt hiện tồn +/−.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root) → 825 chạy, 0 lỗi, 3 bỏ qua; `npx ng test --watch=false` (`code/frontend`) → 114 file, 1082 test đạt; `npx ng build` đạt (2 cảnh báo SCSS có sẵn). Trình duyệt local và truy vấn rollout: xem ORDER_ITEMS_VERIFICATION.
+- **Lưu ý môi trường**: có trình biên dịch ngoài (IDE) ghi đè class trong `code/backend/target/test-classes`; khi test báo "Unresolved compilation problems" thì xóa class đó rồi chạy lại.
+- **Dữ liệu local đổi**: DH-000016 bỏ dòng "Sách thử mở lại", thêm MM-000012 (tồn MM-000012 tăng rồi trừ, còn 0).
+- **Chưa chạy**: production; Excel thật. **Tiếp theo**: review toàn branch, sửa nếu cần, gộp `dev` local; owner nghiệm thu thì xóa spec/plan.
