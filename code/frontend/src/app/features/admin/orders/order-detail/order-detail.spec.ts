@@ -205,6 +205,26 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).not.toBeNull();
       expect(f.nativeElement.querySelector('app-order-correction-dialog')?.textContent).toContain('Không đủ tồn MM-000008 (còn 0 cuốn)');
     });
+    it('starts over from the new order after a reload that found another save', async () => {
+      const { c, api } = await start();
+      c.removeRow('9');
+      const changed = { ...completed, version: 9, items: [{ ...lineA, quantity: 2 }, lineB] };
+      api.detail.mockReturnValue(of(changed));
+      c.refresh();
+      expect(c.correctionRows()!.map((r) => r.original!.quantity)).toEqual([2, 1]);
+      expect(c.correctionChanges()).toEqual([]);
+      expect(c.error()).toContain('Các thay đổi chưa lưu đã bỏ');
+    });
+    it('leaves the edit mode when another order opens', async () => {
+      const { c, params } = await start();
+      c.removeRow('9');
+      c.reviewCorrection();
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      params.next(convertToParamMap({ id: '2' }));
+      expect(c.correctionRows()).toBeNull();
+      expect(c.reviewing()).toBe(false);
+      vi.restoreAllMocks();
+    });
     it('asks before throwing staged changes away', async () => {
       const { c } = await start();
       c.removeRow('9');

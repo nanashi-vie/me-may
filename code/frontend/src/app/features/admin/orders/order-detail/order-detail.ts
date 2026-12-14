@@ -567,6 +567,8 @@ export class OrderDetailPage {
     this.duplicatePhoneWarning.set([]);
     this.itemForm()?.close();
     this.allNotes.set(false);
+    this.correctionRows.set(null);
+    this.reviewing.set(false);
     this.reloadBill = true;
   }
   searchCustomers(page = 0) {
@@ -679,6 +681,12 @@ export class OrderDetailPage {
               this.paymentConflict.set(false);
               if (this.itemForm()?.visible()) this.itemForm()?.rebase(v);
               this.error.set('');
+              // Saved elsewhere meanwhile: staged lines were cut from the old order, so they would undo that save.
+              if (this.correctionRows() && v.version !== d.version) {
+                this.correctionRows.set(startRows(v));
+                this.reviewing.set(false);
+                this.error.set('Đơn vừa được sửa ở nơi khác. Các thay đổi chưa lưu đã bỏ; sửa lại trên số mới.');
+              }
             }
             this.itemForm()?.refreshing.set(false);
             this.shippingForm()?.refreshing.set(false);
@@ -783,6 +791,8 @@ export class OrderDetailPage {
         if (p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error))
           this.itemForm()?.stockChanged();
         const conflict = e.status === 409 && e.error?.error === 'version_conflict';
+        if (p.kind === 'correct' && conflict)
+          this.error.set('Đơn vừa được sửa ở nơi khác. Tải lại dữ liệu sẽ bỏ các thay đổi chưa lưu.');
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
