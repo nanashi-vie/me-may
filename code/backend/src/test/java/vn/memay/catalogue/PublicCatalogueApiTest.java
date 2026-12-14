@@ -31,6 +31,7 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   var r=anon.send("GET","/api/v1/sitemap",null,false);assertThat(r.statusCode()).isEqualTo(200);
   var paths=new ArrayList<String>();tree(r).forEach(e->paths.add(e.path("path").asString()));
   assertThat(paths).contains("/","/sach","/sach/"+urlSlug);
+  assertThat(paths).contains("/chinh-sach-bao-mat","/dieu-khoan-su-dung","/van-chuyen-doi-tra","/ve-chung-toi").doesNotContain("/lien-he");
   assertThat(r.body()).doesNotContain(draft.bookCode().toLowerCase(Locale.ROOT),hidden.bookCode().toLowerCase(Locale.ROOT),deleted.bookCode().toLowerCase(Locale.ROOT));
   tree(r).forEach(e->{if(e.path("path").asString().startsWith("/sach/"))assertThat(e.path("lastModified").asString()).isNotEmpty();});
  }

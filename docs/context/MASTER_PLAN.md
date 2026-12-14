@@ -97,7 +97,7 @@ Home lấy bố cục từ ảnh `docs/assets/nxbkimdong.com.vn.png` do người
 | Collection | `/bo-suu-tap/:slug` | Tập sách chủ/nhân viên biên tập |
 | Detail | `/sach/:slug` | 2–8 ảnh thật, tiêu đề tên sách, giá tham khảo/mã/khả dụng, mô tả, mức đọc, link video đọc sách, trái tim và CTA Zalo |
 | Wishlist | `/quan-tam` | Danh sách lưu trên thiết bị; xóa sách; refresh trạng thái; copy danh sách |
-| About/How to buy | `/gioi-thieu`, `/cach-mua`, `/lien-he` | Nội dung và link thật do tiệm cung cấp |
+| About/Chính sách | `/ve-chung-toi` (thay `/lien-he`, 14/12), `/chinh-sach-bao-mat`, `/dieu-khoan-su-dung`, `/van-chuyen-doi-tra`; cách hỏi mua ở FAQ trang chủ | Nội dung và link thật do tiệm cung cấp/duyệt |
 | Admin | `/admin/...` | Login, dashboard thao tác, danh sách sản phẩm, editor, media, taxonomy |
 
 **Customer mobile-first:** thanh tìm kiếm dễ thấy; thẻ sách có ảnh nổi bật + giá, không có nhãn còn/hết hàng (10/12); lọc hiển thị qua bottom sheet; hình thực tế có thứ tự; nút hỏi mua/danh sách quan tâm ở vùng dễ bấm; không che ảnh sách bằng banner. Điều hướng qua lại giữ từ khóa và bộ lọc.

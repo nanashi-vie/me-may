@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 const origin = process.argv[2] ?? process.env.SSR_ORIGIN ?? 'http://127.0.0.1:4200';
 for (const [path, title, heading] of [
   ['/', 'Mẹ Mây — Sách ngoại văn cho bé', null],
-  ['/lien-he', 'Liên hệ | Mẹ Mây', 'Nhắn tiệm nhé.'],
+  ['/ve-chung-toi', 'Về chúng tôi | Mẹ Mây', 'Về Mẹ Mây'],
+  ['/chinh-sach-bao-mat', 'Chính sách bảo mật | Mẹ Mây', 'Chính sách bảo mật'],
+  ['/dieu-khoan-su-dung', 'Điều khoản sử dụng | Mẹ Mây', 'Điều khoản sử dụng'],
+  ['/van-chuyen-doi-tra', 'Vận chuyển, keep đơn và đổi trả | Mẹ Mây', 'Vận chuyển, keep đơn và đổi trả'],
 ]) {
   const response = await fetch(new URL(path, origin));
   assert.equal(response.status, 200, path);
@@ -18,6 +21,18 @@ for (const [path, title, heading] of [
   assert.ok(html.includes('rel="canonical"'), `Canonical missing: ${path}`);
   console.log(`PASS initial HTML: ${path}`);
 }
+const home = await (await fetch(new URL('/', origin))).text();
+assert.ok(home.includes('id="cau-hoi-thuong-gap"'), 'Home FAQ section missing from initial HTML');
+assert.ok(home.includes('Mua sách ngoại văn cũ tại Mẹ Mây'), 'Home FAQ title missing');
+assert.ok(home.includes('Câu hỏi thường gặp'), 'Home FAQ heading missing');
+assert.ok(home.includes('"@type":"FAQPage"'), 'FAQPage JSON-LD missing');
+console.log('PASS home FAQ + FAQPage JSON-LD');
+
+const oldContact = await fetch(new URL('/lien-he?utm_source=zalo', origin), { redirect: 'manual' });
+assert.equal(oldContact.status, 301, '/lien-he must redirect permanently');
+assert.ok((oldContact.headers.get('location') ?? '').endsWith('/ve-chung-toi?utm_source=zalo'));
+console.log('PASS /lien-he → /ve-chung-toi (301)');
+
 const missing = await fetch(new URL('/this-page-does-not-exist', origin));
 assert.equal(missing.status, 404, 'Unknown page must return a real HTTP 404');
 assert.ok((await missing.text()).includes('Không tìm thấy trang'));

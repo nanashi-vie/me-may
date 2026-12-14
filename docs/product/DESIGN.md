@@ -11,7 +11,8 @@ Cập nhật 22/10/2026. Phạm vi M0 và baseline MVP trước M2 đã duyệt;
 | `/bo-suu-tap/:slug` | Nhóm biên tập | Duyệt các cuốn thuộc nhóm |
 | `/sach/:slug` (`<tên>-mm-…`, [link sách](CATALOGUE.md#link-public-của-sách)) | Chi tiết một cuốn vật lý | Xem 2–8 ảnh và mô tả; trái tim wishlist; liên hệ qua Zalo; tham gia nhóm |
 | `/quan-tam` | Danh sách cục bộ trên thiết bị | Xem trạng thái mới; xóa; sao chép nhiều cuốn; mở kênh chat |
-| `/lien-he` | Nội dung cửa hàng | Đọc thông tin thật, chọn liên hệ |
+| `/ve-chung-toi` (thay `/lien-he`, link cũ 301) | Về Mẹ Mây | Giới thiệu, cam kết, Zalo/hotline/email/giờ trả lời, địa chỉ, mạng xã hội, link chính sách |
+| `/chinh-sach-bao-mat`, `/dieu-khoan-su-dung`, `/van-chuyen-doi-tra` | Chính sách | Đọc chữ chủ tiệm duyệt; trang bảo mật có nút xoá dữ liệu trên thiết bị |
 | `/admin/dang-nhap` | Đăng nhập quản trị | Xác thực Owner/Staff |
 | `/admin/customers`, `/admin/customers/:id` | Khách hàng | OWNER ghi, STAFF xem/tìm; form modal chung |
 | `/admin/sach` | Bảng quản trị | Tìm mã, mở editor, xem trạng thái |
@@ -64,10 +65,10 @@ Mẫu có nền trắng, màu đỏ làm điểm nhấn, header thấp, ô tìm 
 1. **Utility bar (cập nhật 29/11):** dải đỏ trên cùng (`.utility`, `--action: #b32635`): desktop (`>720px`) chia 3 vùng trong `.wrap` gồm 3 icon trắng MXH (`Facebook`: `sachngoaivanmemay`, `Threads`: `@sachngoaivanmemay`, `TikTok`: `@andamdaily`), thông điệp “Sách ngoại văn đã qua sử dụng cho bé · Ảnh thật từng cuốn” chạy ngang (`marquee`, dừng khi hover/reduced-motion), và email CSKH `support@memaybooks.com`; mobile (`≤720px`) giữ hiển thị 1 hàng gọn gồm 3 icon MXH trái + email phải, ẩn chữ chạy, đồng bộ `<meta name="theme-color" content="#b32635">` (trả về `#ffffff` khi rời sang `/admin*`). Không tự nhận freeship/giảm giá.
 2. **Header (cập nhật 29/11):** desktop giữ logo Mẹ Mây (`code/frontend/public/favicon/web-app-manifest-192x192.png`), search (`placeholder="Bạn đang tìm…"`, đồng bộ `q` từ URL), nút `Danh sách quan tâm` (icon `#icon-wishlist-heart`, badge số đỏ khi `> 0`), switch sáng/tối CSS 60×44px và `.lang-switcher` bên phải. Mobile (`≤720px`) chia 2 tầng gọn: hàng 1 cuộn theo trang gồm logo tròn + chữ `Mẹ Mây` (giữ hiện cả ở `≤420px`, ẩn dòng phụ) bên trái và switch sáng/tối thu gọn + switcher cờ gọn bên phải (ẩn `♡` khỏi header); hàng 2 dính cứng (`.header-search-row`, `position: sticky; top: 0`) nền đỏ `--action` gồm `☰` trắng trái + ô search bo tròn trắng full-width để bấm `Tìm kiếm` từ bottom nav focus thẳng không nhảy vị trí cuộn.
 3. **Navigation, Sidebar & Bottom Nav (cập nhật 29/11):**
-   - Desktop (>720px): hàng nav căn giữa, gap ngang `clamp(3rem, 5vw, 4.5rem)` (15/11), CHỮ IN HOA đậm, thứ tự `Trang chủ · Tất cả sách ▾ · Flash Sale · Bộ sưu tập ▾ · Liên hệ` (tablet 721–960px thu gọn khoảng cách/cỡ chữ; gỡ mục `Cách mua` vì đã tích hợp popup trực tiếp từ box tiện ích Home). Mục đang active tô `--red` (`Tất cả sách` active trên mọi `/sach`; `Bộ sưu tập` active trên `/bo-suu-tap/*`; `Trang chủ` chỉ ở `/`).
+   - Desktop (>720px): hàng nav căn giữa, gap ngang `clamp(3rem, 5vw, 4.5rem)` (15/11), CHỮ IN HOA đậm, thứ tự `Trang chủ · Tất cả sách ▾ · Flash Sale · Bộ sưu tập ▾ · Về chúng tôi` (tablet 721–960px thu gọn khoảng cách/cỡ chữ; gỡ mục `Cách mua` vì đã tích hợp popup trực tiếp từ box tiện ích Home). Mục đang active tô `--red` (`Tất cả sách` active trên mọi `/sach`; `Bộ sưu tập` active trên `/bo-suu-tap/*`; `Trang chủ` chỉ ở `/`).
    - Dropdown `Tất cả sách` (gồm `Tất cả thể loại` + 9 thể loại từ `/taxonomy`) và `Bộ sưu tập` mở khi hover, focus bàn phím hoặc bấm nút `▾` trên thiết bị chạm; nền xám nhạt, vạch chấm phân cách, gạch `--red` dưới đáy; `aria-expanded`/`aria-controls`, Escape đóng và trả focus về nút/link cha; bấm chữ `Tất cả sách` đi `/sach`, bấm `Bộ sưu tập` chỉ mở/đóng.
    - Mobile (`≤720px`): `<dialog>` native trượt từ trái (~80vw, tối đa 320px), nền `--red`, chữ trắng IN HOA, giữ luồng accordion/Escape cũ; thêm thanh **Bottom Nav** cố định đáy nền `--action` chữ/icon trắng (`safe-area-inset-bottom`, `.site-footer` đệm đáy tương ứng) gồm 4 mục `Trang chủ · Sách mới · Tìm kiếm (focus #site-search) · Quan tâm` (kèm badge số trắng/đỏ khi `> 0`), **tự động ẩn trên `/sach/:slug`** để nhường chỗ cho thanh 2 nút `Quan tâm | Liên hệ`.
-4. **Hero ngang & Các box tiện ích (cập nhật 06/11):** banner hero, bên dưới là 4 box tiện ích viền xanh IPM (`Ưu đãi vận chuyển`, `Cách hỏi mua sách`, `Cộng đồng Mẹ Mây`, `Hotline: 0966075005 · 0703260005`). Bấm `Cách hỏi mua sách` mở popup dialog 2x2 gồm 4 bước ngắn gọn, tiêu đề in đậm, bước 4 hướng dẫn gửi hotline Zalo; đã gỡ hoàn toàn `/cach-mua` và section cuối trang Home.
+4. **Hero ngang & Các box tiện ích (cập nhật 06/11):** banner hero, bên dưới là 4 box tiện ích viền xanh IPM (`Ưu đãi vận chuyển`, `Keep sách 14 ngày`, `Cộng đồng Mẹ Mây`, `Hotline: 0966075005 · 0703260005`). Bấm `Keep sách 14 ngày` mở popup keep đơn (14/12, thay `Cách hỏi mua sách`); cuối trang Home có khối FAQ 9 câu (`HOME_FAQ`, kèm JSON-LD FAQPage), các bước hỏi mua nằm ở câu 3.
    Ô Cộng đồng mở dialog trên desktop với nền xanh theo mẫu Zalo, thẻ trắng chứa logo Mẹ Mây và nhãn `Cộng đồng Zalo · zalo.me`. QR tạo từ link nhóm Zalo, có nút mở tab mới và sao chép liên kết. Android/iOS đi thẳng đến link nhóm. Dialog đóng bằng X, Escape hoặc nhấn ngoài, rồi trả focus về ô Cộng đồng.
 5. **Flash Sale (cập nhật 03/11):** ngay dưới hero, nền đỏ cam `#ff625c` tràn toàn chiều ngang (`100vw`) kèm họa tiết tia sét mờ hai bên; bên trong `.wrap` là thanh tiêu đề trắng bo góc gồm `FLASH ⚡ SALE`, đếm ngược 3 ô đen bo góc (`HH : MM : SS`) và `Xem tất cả ›` màu xanh đậm (`#1976d2`). Thẻ sách và trang chi tiết hiển thị giá sale kèm badge `-XX%` màu đỏ (tính theo `priceMaxVnd`, làm tròn `Math.round((1 - salePriceVnd / priceMaxVnd) * 100)`) và khoảng giá gốc gạch ngang; đồng bộ 3 ô đếm ngược trên Home, `/flash-sale` và thanh banner `FLASH ⚡ SALE` ở `/sach/:slug`. Chỉ hiển thị khi có đợt thật đang hiệu lực; không có thanh số đã bán. Mobile hai cột. Nhiều đợt (06/12): xem [Flash Sale](FLASH_SALE.md).
 6. **Sách mới đăng:** tối đa 5 cuốn ở một hàng desktop, sắp theo published_at; “Xem tất cả” mở catalogue có sort phù hợp.
@@ -76,8 +77,8 @@ Mẫu có nền trắng, màu đỏ làm điểm nhấn, header thấp, ô tìm 
 8. **Picture books:** hàng sách kèm giá, mã và tình trạng đúng cuốn.
 9. **Sách theo chủ đề:** một hàng của bộ sưu tập được chủ chọn, ví dụ động vật; không tự gắn nhãn bằng AI.
 10. **Banner nhóm 2 + sách cho bé bắt đầu tự đọc:** chỉ hiển thị nếu có cuốn phù hợp; không gán CEFR/Lexile khi thiếu bằng chứng.
-11. **Cách hỏi mua:** 3 bước ngắn: chọn sách → sao chép mã/link → nhắn tiệm xác nhận.
-12. **Footer (cập nhật 12/11):** nền tối `#292724` tràn toàn chiều ngang theo mẫu IPM, chia 2 cột trong `.wrap`: cột trái gồm thương hiệu Mẹ Mây, thông điệp, liên kết nhanh (`Khám phá sách`, `Liên hệ`; không có link Quản trị từ 05/12), email CSKH `support@memaybooks.com` và lưu ý xác nhận giá/tình trạng; cột phải gồm `KẾT NỐI VỚI CHÚNG TÔI` (thẻ Fanpage native nền trắng bo góc gồm logo tiệm, tên `Sách Ngoại Văn Mẹ Mây` và link mở thẳng fanpage `sachngoaivanmemay`, thay thế iframe Facebook bị lỗi 2 nút Follow/Share và vỡ layout khi có story) và `CÁC KÊNH KHÁC` (3 nút vuông trắng bo góc chứa logo `Facebook`, `Threads`, `TikTok`). Không hiển thị chứng nhận, địa chỉ hay chính sách không có thật.
+11. **Cách hỏi mua:** FAQ câu 3 cuối trang chủ: lưu Danh sách quan tâm → chọn cuốn → Chuẩn bị nội dung hỏi mua → sao chép, mở Zalo, dán gửi.
+12. **Footer (cập nhật 12/11):** nền tối `#292724` tràn toàn chiều ngang theo mẫu IPM, chia 2 cột trong `.wrap`: cột trái gồm thương hiệu Mẹ Mây, thông điệp, liên kết nhanh (`Khám phá sách`, `Về chúng tôi`; không có link Quản trị từ 05/12), nhóm `Chính sách` (3 trang, 14/12), email CSKH `support@memaybooks.com` và lưu ý "Tiệm xác nhận giá và tình trạng khi trao đổi. Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo."; cột phải gồm `KẾT NỐI VỚI CHÚNG TÔI` (thẻ Fanpage native nền trắng bo góc gồm logo tiệm, tên `Sách Ngoại Văn Mẹ Mây` và link mở thẳng fanpage `sachngoaivanmemay`, thay thế iframe Facebook bị lỗi 2 nút Follow/Share và vỡ layout khi có story) và `CÁC KÊNH KHÁC` (3 nút vuông trắng bo góc chứa logo `Facebook`, `Threads`, `TikTok`). Không hiển thị chứng nhận hay chính sách chưa được chủ tiệm duyệt.
 
 Số hàng sách ban đầu đề xuất 4–5, có thể tăng khi có dữ liệu. Không kéo dài Home bằng các nhóm lặp sách chỉ để đủ chiều cao như screenshot.
 
@@ -324,11 +325,11 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 - **Thẻ thông tin**: Nền trắng `#FFFFFF`, viền đỏ thương hiệu 1px `#9B1C28`, bo góc vuông 4px chuẩn mẫu IPM, hover bóng đổ nhẹ và đổi sắc đỏ đậm `#7D131E`. Icon SVG đỏ trần (không nền phụ), tiêu đề in hoa đậm 2 dòng (`font-weight: 800`).
 - **4 nội dung**:
   1. "ƯU ĐÃI VẬN CHUYỂN" (icon 🚚): mở popup chi tiết ưu đãi vận chuyển (`ShippingPromoDialog`).
-  2. "CÁCH HỎI MUA SÁCH" (icon 💬): mở popup hướng dẫn 4 bước hỏi mua sách (`HowToBuyDialog`).
+  2. "KEEP SÁCH 14 NGÀY" (icon túi có khoá, 14/12): mở popup keep đơn (`KeepDialog`), thay "Cách hỏi mua sách".
   3. "CỘNG ĐỒNG MẸ MÂY" (icon 👥): link mở Zalo Group từ cấu hình `contactConfig.groupUrl` (tab mới).
   4. "HOTLINE" (icon 📞 đặc kèm 3 sóng âm IPM): tiêu đề `HOTLINE:` và 2 dòng số `0966 075 005` / `0703 260 005` in đậm căn giữa (link `tel:` trực tiếp).
 
-### Popup "Ưu đãi vận chuyển" & "Cách hỏi mua sách" — 06–07/11/2026
+### Popup "Ưu đãi vận chuyển" & "Keep đơn" — 06/11, 14/12/2026
 
 - **Khung & Backdrop dùng chung**: Modal `<dialog>` HTML5 rộng `min(760px, calc(100% - 32px))`, bo góc 20px, bóng đổ mềm `0 16px 48px rgba(41, 39, 36, 0.22)`, backdrop `rgba(30, 27, 24, 0.65)` kèm `backdrop-filter: blur(3px)`. Nút ✕ tròn góc trên bên phải, nút chính `Đã hiểu` đỏ thương hiệu `#9B1C28` ở chân, hỗ trợ phím Escape và click backdrop đóng tự nhiên và trả focus về nút kích hoạt.
 - **Popup "Ưu đãi vận chuyển" (`ShippingPromoDialog`)**:
@@ -339,13 +340,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
     3. `Đơn 300k - 500k` — `Ship 16k`
     4. `Đơn trên 500k` — `Hỗ trợ 50% ship không quá 50k`
     5. `Quy định khối lượng` — `Áp dụng cho đơn dưới 3kg. Mỗi kg chênh ra thêm + 6k/kg`
-- **Popup "Cách hỏi mua sách" (`HowToBuyDialog`)**:
-  - **Header**: Hình minh họa liên hệ tròn (`/images/how-to-buy-contact.jpg`), tiêu đề `Cách hỏi mua sách tại Mẹ Mây` font `Baloo 2` đỏ `#9B1C28`.
-  - **4 khung bước** (lưới 2x2 trên desktop, 1 cột trên mobile `<= 640px`), huy hiệu tròn đỏ đánh số 1–4:
-    - Bước 1: `Thêm sách vào “Danh sách quan tâm”`
-    - Bước 2: `Vào “Danh sách quan tâm” chọn tất cả sách cần kiểm tra video tình trạng thật`
-    - Bước 3: `Bấm “Chuẩn bị nội dung hỏi mua”`
-    - Bước 4: `Gửi yêu cầu qua Zalo Hotline` (`Bấm “Sao chép nội dung” => “Mở zalo” => Dán & gửi tin nhắn yêu cầu cho tiệm qua hotline zalo`)
+- **Popup "Keep đơn tại Mẹ Mây" (`KeepDialog`, 14/12)**: cùng khung; SVG túi có khoá; câu mở đầu "Chưa muốn nhận ngay?…"; 4 bước chỉ tiêu đề (chốt qua Zalo · cọc · giữ đến 14 ngày · báo chốt đơn). Nút chính `Nhắn Zalo để keep sách` (hotline từ cấu hình liên hệ, thiếu thì `zalo.me/0703260005`), nút phụ `Xem câu hỏi thường gặp` cuộn tới FAQ và đặt focus tiêu đề. Chữ duyệt: [spec HOME-FAQ-01](../specs/HOME_FAQ_POLICIES.md).
 
 ## Carousel 10 cuốn trên Trang chủ & Quản trị "Hiển thị sách nổi bật" — 07/11/2026
 

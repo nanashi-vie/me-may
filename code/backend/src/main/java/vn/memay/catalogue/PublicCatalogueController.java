@@ -116,6 +116,8 @@ public class PublicCatalogueController {
         var entries = new java.util.ArrayList<SitemapEntry>();
         entries.add(new SitemapEntry("/", null));
         entries.add(new SitemapEntry("/sach", null));
+        for (String page : List.of("/ve-chung-toi", "/chinh-sach-bao-mat", "/dieu-khoan-su-dung", "/van-chuyen-doi-tra"))
+            entries.add(new SitemapEntry(page, null));
         catalogue.collections().forEach(c -> entries.add(new SitemapEntry("/bo-suu-tap/" + c.slug(), null)));
         catalogue.topics().stream().filter(t -> t.bookCount() > 0)
                 .forEach(t -> entries.add(new SitemapEntry("/chu-de/" + t.slug(), null)));
