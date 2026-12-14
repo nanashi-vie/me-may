@@ -106,6 +106,20 @@ describe('SearchBar', () => {
     expect(localStorage.getItem(SEARCH_HISTORY_KEY)).toBeNull();
   });
 
+  it('does not bring back history cleared elsewhere (privacy page clear button)', async () => {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(['usborne', 'peppa']));
+    const { fixture, el, input } = await setup();
+    localStorage.removeItem(SEARCH_HISTORY_KEY);
+    input.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('usborne');
+    input.value = 'gruffalo';
+    input.dispatchEvent(new Event('input'));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]')).toEqual(['gruffalo']);
+  });
+
   it('saves submitted search to history with dedup and limit 8', async () => {
     localStorage.setItem(
       SEARCH_HISTORY_KEY,

@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, inject } from '@angular/core';
-import { FAQ_ANCHOR_ID, HOME_FAQ, HOME_FAQ_INTRO, HOME_FAQ_TITLE } from './faq-content';
+import { FAQ_ANCHOR_ID, HOME_FAQ, HOME_FAQ_INTRO, HOME_FAQ_TITLE, faqPlainText } from './faq-content';
 
 @Component({
   selector: 'app-home-faq',
@@ -25,7 +25,7 @@ export class HomeFaq {
       mainEntity: HOME_FAQ.map((q) => ({
         '@type': 'Question',
         name: q.question,
-        acceptedAnswer: { '@type': 'Answer', text: q.answerHtml },
+        acceptedAnswer: { '@type': 'Answer', text: faqPlainText(q.answerHtml) },
       })),
     }).replace(/</g, '\\u003c');
     document.head.appendChild(script);

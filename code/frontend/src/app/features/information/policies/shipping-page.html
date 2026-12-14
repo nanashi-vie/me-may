@@ -4,7 +4,7 @@
   <h1>Vận chuyển, keep đơn và đổi trả</h1>
   <p class="effective muted">Ngày hiệu lực: {{ effective }}</p>
 
-  @for (item of answers; track item.question) {
+  @for (item of beforeKeep; track item.question) {
     <h2>{{ item.question }}</h2>
     <div [innerHTML]="item.answerHtml"></div>
   }
@@ -17,6 +17,11 @@
     <li>Giữ đến 14 ngày.</li>
     <li>Báo chốt đơn khi muốn nhận.</li>
   </ol>
+
+  @for (item of afterKeep; track item.question) {
+    <h2>{{ item.question }}</h2>
+    <div [innerHTML]="item.answerHtml"></div>
+  }
 
   <h2>Kiểm hàng, đổi trả và đơn hoàn</h2>
   <ul>

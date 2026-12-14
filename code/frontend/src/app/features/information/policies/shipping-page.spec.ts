@@ -14,6 +14,14 @@ describe('ShippingPage', () => {
     const headings = [...el.querySelectorAll('h2')].map((h) => h.textContent?.trim());
     for (const item of HOME_FAQ.slice(4, 8)) expect(headings).toContain(item.question);
     expect(el.querySelectorAll('table tbody tr').length).toBe(4);
+    expect(headings).toEqual([
+      HOME_FAQ[4].question,
+      HOME_FAQ[5].question,
+      HOME_FAQ[6].question,
+      'Keep đơn',
+      HOME_FAQ[7].question,
+      'Kiểm hàng, đổi trả và đơn hoàn',
+    ]);
     expect(el.textContent).toContain('bạn được mở kiện kiểm hàng khi nhận');
     expect(el.textContent).toContain('Giữ đến 14 ngày.');
     expect(el.textContent).toContain('Đổi trả: liên hệ với tiệm để trao đổi.');

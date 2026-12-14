@@ -55,3 +55,16 @@ export const HOME_FAQ: readonly FaqItem[] = [
       '<p>Không. Danh sách lưu ngay trên trình duyệt của bạn, không gửi lên máy chủ. Đổi máy, đổi trình duyệt hoặc xoá dữ liệu duyệt web thì danh sách sẽ mất.</p>',
   },
 ];
+
+/** Plain text of an answer for FAQPage JSON-LD (Google accepts few HTML tags there; no tables). */
+export function faqPlainText(html: string): string {
+  return html
+    .replace(/<thead>.*?<\/thead>/gs, '')
+    .replace(/<\/td>\s*<td>/g, ': ')
+    .replace(/<\/tr>/g, '; ')
+    .replace(/<\/(li|p)>/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/;\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

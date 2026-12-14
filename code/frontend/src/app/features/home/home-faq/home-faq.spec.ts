@@ -37,6 +37,9 @@ describe('HomeFaq', () => {
     expect(data.mainEntity.length).toBe(9);
     expect(data.mainEntity[0].name).toBe(HOME_FAQ[0].question);
     expect(data.mainEntity[0].acceptedAnswer['@type']).toBe('Answer');
+    for (const q of data.mainEntity) expect(q.acceptedAnswer.text).not.toMatch(/<[a-z/]/i);
+    expect(data.mainEntity[4].acceptedAnswer.text).toContain('Dưới 150.000đ: 25.000đ');
+    expect(data.mainEntity[2].acceptedAnswer.text).toContain('Bấm Chuẩn bị nội dung hỏi mua.');
     second.destroy();
     first.destroy();
     expect(scripts().length).toBe(0);

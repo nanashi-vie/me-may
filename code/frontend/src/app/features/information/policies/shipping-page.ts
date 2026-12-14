@@ -17,7 +17,8 @@ export class ShippingPage {
   ];
   readonly effective = POLICY_EFFECTIVE_DATE;
   /** Shipping fee, delivery time, payment and condition answers: one copy shared with the home FAQ. */
-  readonly answers = HOME_FAQ.slice(4, 8);
+  readonly beforeKeep = HOME_FAQ.slice(4, 7);
+  readonly afterKeep = HOME_FAQ.slice(7, 8);
 
   constructor() {
     inject(PageMetadata).set(
