@@ -52,6 +52,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 - [Spec Mục Chủ đề (`TOPICS-01`, đã triển khai — chờ nghiệm thu)](specs/TOPICS.md) — thêm danh mục `"Khám phá sách theo chủ đề"` (`V49`), khối Fahasa 8 ô desktop cuộn ngang có mũi tên trên Trang chủ, nav ẩn chủ đề rỗng, xóa chủ đề cho OWNER, lọc/SEO và `/admin/chu-de`.
 - [Spec Nhập lại đơn theo mã DH (`ORDER-IMPORT-DH-01`, đã code, giữ tới khi owner nghiệm thu)](specs/ORDER_IMPORT_BY_CODE.md), [plan](specs/ORDER_IMPORT_BY_CODE_PLAN.md) — "Nhập lại" so file Excel thẳng với đơn trên web theo mã `DH-…`, nhận sửa Ngày bán và các cột khác, giữ cuốn web có mà file không có.
 - [Spec Link sách có tên sách (`BOOK-URL-01`, đã duyệt, đang làm)](specs/BOOK_URLS.md), [plan](specs/BOOK_URLS_PLAN.md): `/sach/<tên>-mm-…`, link cũ 301, `sitemap.xml`, `robots.txt`.
+- [Spec ô Keep, FAQ trang chủ và trang chính sách (`HOME-FAQ-01`, đã duyệt)](specs/HOME_FAQ_POLICIES.md), [plan](specs/HOME_FAQ_POLICIES_PLAN.md).
 
 Hiện các contract đã bàn giao nằm trong `product/`; việc kiểm chứng còn mở
 nằm tại [PROGRESS](PROGRESS.md). Khi kết thúc một plan, chuyển quyết định,
