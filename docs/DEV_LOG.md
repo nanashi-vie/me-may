@@ -6514,3 +6514,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `npm test` (`code/frontend`) → 112 file, 1064 test đạt; `npx ng build` đạt (2 cảnh báo SCSS có sẵn); `bash code/backend/run-local.sh -q test -Dtest=PublicCatalogueApiTest` (root) đạt; backend `:8080` + `npm run dev:workers`: `node scripts/check-ssr.mjs http://127.0.0.1:8787` mọi dòng PASS, sitemap có 4 trang. Trình duyệt: hộp Keep (link Zalo, cuộn FAQ — bắt và sửa lỗi focus quay về ô), nút xoá dữ liệu (badge mất ngay), `/lien-he` → `/ve-chung-toi`. Review độc lập (agent): 1 Important + 2 nâng mức đã sửa bằng test; minor để sau: chưa có redirect Angular cho `/lien-he` (chỉ ảnh hưởng `ng serve`), tiêu đề FAQ không viền focus, theme/ngôn ngữ giữ giá trị cũ tới khi tải lại.
 - **Chưa chạy**: full `verify` backend; production; Google Rich Results test.
 - **Git & tiếp theo**: commit trên `claude/home-faq`, fast-forward vào `dev` local, chưa push. Deploy backend (sitemap) rồi frontend; đổi `POLICY_EFFECTIVE_DATE` thành ngày đăng; gửi lại sitemap. Owner nghiệm thu thì gộp spec vào DESIGN và xoá spec/plan.
+
+### 2026-12-14 — ORDER-CORRECT-01-C01 — Brainstorm và spec sửa sách trong đơn đã Hoàn tất
+
+- **Mục tiêu (owner yêu cầu 14/12, Asia/Ho_Chi_Minh)**: mọi đơn Hoàn tất (không riêng Khách tự lấy) sửa được khi khách nhận thiếu/dư sách.
+- **Đã chốt với owner**: ba trường hợp (quên đóng gói → bớt, cộng tồn; bỏ nhầm thêm và khách giữ → thêm, trừ tồn; gửi nhầm → tiệm gửi lại freeship ngoài app, đơn không sửa, phí khách gửi trả gác lại); vào bằng menu 3 chấm, sửa nhiều thay đổi rồi nhập một lý do, lưu một lần; bỏ và dọn sạch nút Sửa trên dòng của đơn Khách tự lấy.
+- **Gọi của agent sau builder check** (ghi trong spec §4): dòng mới/tăng số lượng tự đánh dấu đã đối chiếu; tăng tồn nhanh dùng cho cả dòng tăng số lượng; không kiểm chiến dịch flash sale trên đơn Hoàn tất; reservation `CONSUMED` ghi lại khớp dòng, đếm đơn lệch trước release.
+- **File**: `docs/specs/ORDER_CORRECTIONS.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ tài liệu; chưa chạy test.
+- **Tiếp theo**: owner duyệt spec → viết plan.

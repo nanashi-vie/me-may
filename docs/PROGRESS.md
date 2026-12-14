@@ -4,6 +4,7 @@ Cập nhật 14/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `ORDER-CORRECT-01` (14/12, **spec chờ owner duyệt**, chưa code): mục 3 chấm "Sửa sách trong đơn" cho mọi đơn Hoàn tất — thêm/bớt/sửa nhiều dòng, một lý do, lưu một lần, tồn website tính lại; bỏ nút Sửa trên dòng đơn Khách tự lấy. [Spec](specs/ORDER_CORRECTIONS.md)
 - `HOME-FAQ-01` (14/12, **đã code, review xong, merge `dev` local, chưa push, chưa deploy**; không migration, deploy backend (sitemap) rồi frontend): ô Keep sách 14 ngày thay Cách hỏi mua sách, FAQ 9 câu cuối trang chủ (JSON-LD FAQPage), 3 trang chính sách, `/ve-chung-toi` thay `/lien-he` (301). Sau deploy: sửa `POLICY_EFFECTIVE_DATE` thành ngày đăng; gửi lại sitemap. [Spec](specs/HOME_FAQ_POLICIES.md) · [plan](specs/HOME_FAQ_POLICIES_PLAN.md)
 - `ORDER-ADD-SOLD-ON-01` (14/12, **đã code, merge `dev` local, chưa push, chưa deploy**; chỉ frontend, không migration): hộp Thêm sách vào đơn có ô Ngày bán, mặc định hôm nay, sửa được về ngày trước. Frontend 1043 test đạt, đã thử trình duyệt local. [Contract](product/ORDER_ITEMS.md#4-ngày-bán-lô-hàng-và-bảng-sách-owner-chốt-28112026)
 - `BOOK-URL-01` (14/12, **đã code, đã merge `dev` local, chưa push, chưa deploy**; không migration): link sách `/sach/<tên>-mm-…`, link cũ 301, `robots.txt`, `sitemap.xml`. Quy tắc ở [Catalogue](product/CATALOGUE.md#link-public-của-sách), [spec](specs/BOOK_URLS.md). Sau deploy: `curl -I` link cũ trên production, gửi `sitemap.xml` cho Google Search Console.
