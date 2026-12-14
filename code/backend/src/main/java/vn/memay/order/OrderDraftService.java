@@ -64,17 +64,16 @@ public class OrderDraftService {
   if(d.isAfter(today))throw AdminApiException.field("soldOn","Ngày bán không được sau hôm nay");return d;
  }
  private void writeItem(long id,Long itemId,ItemRequest r,AdminUser actor){
-  var d=db.require(id,false);boolean correcting=itemId!=null&&correctable(d);if(!correcting)editable(d);writeLine(id,d,itemId,r,actor,correcting,false);
+  var d=db.require(id,false);editable(d);writeLine(id,d,itemId,r,actor,false);
  }
  /** A line of a completed-order correction: validated like any line, but stock, checks and notes are the caller's. */
- long writeCompletedLine(long id,Long itemId,ItemRequest r,AdminUser actor){return writeLine(id,db.require(id,false),itemId,r,actor,false,true);}
- private long writeLine(long id,OrderDetail d,Long itemId,ItemRequest r,AdminUser actor,boolean correcting,boolean completed){
+ long writeCompletedLine(long id,Long itemId,ItemRequest r,AdminUser actor){return writeLine(id,db.require(id,false),itemId,r,actor,true);}
+ private long writeLine(long id,OrderDetail d,Long itemId,ItemRequest r,AdminUser actor,boolean completed){
   OrderItem old=itemId==null?null:d.items().stream().filter(i->i.id().equals(itemId.toString())).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   String source=text(r.sourceType()==null&&old!=null?old.sourceType():r.sourceType(),"sourceType",16,true);if(!Set.of("CATALOG","MANUAL").contains(source))throw AdminApiException.field("sourceType","Chọn nguồn sách");
   if(old!=null&&!source.equals(old.sourceType()))throw AdminApiException.field("sourceType","Không đổi nguồn của dòng đã thêm");
   long price=number(r.unitPriceVnd(),"unitPriceVnd",0,MAX_PRICE),quantity=number(r.quantity(),"quantity",1,999999);Long weight=r.unitWeightGrams();
-  if(correcting&&quantity!=old.quantity())throw AdminApiException.field("quantity","Không đổi số lượng của đơn đã hoàn tất");
-  boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=completed?null:text(r.reason(),"reason",correcting?CORRECTION_REASON_MAX:1000,correcting||reduced&&d.status()==Status.KEEPING);
+  boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=completed?null:text(r.reason(),"reason",1000,reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
   boolean restock=!completed&&(r.addStock()!=null||r.expectedStock()!=null||r.expectedReserved()!=null);
   if(restock&&(old!=null||!source.equals("CATALOG")||r.addStock()==null||r.addStock()<1||r.expectedStock()==null||r.expectedStock()<0||r.expectedReserved()==null||r.expectedReserved()<0))throw AdminApiException.field("addStock","Số cuốn tăng thêm không hợp lệ");
@@ -82,7 +81,7 @@ public class OrderDraftService {
   if(source.equals("CATALOG")){
    book=id(r.bookCopyId()==null&&old!=null?old.bookCopyId():r.bookCopyId(),"bookCopyId");
    if(old!=null&&!book.toString().equals(old.bookCopyId()))throw AdminApiException.field("bookCopyId","Không đổi sách của dòng đã thêm");
-   if(correcting||completed&&old!=null)title=old.titleSnapshot(); // Stock is settled and the website book may be trashed by now: leave it alone.
+   if(completed&&old!=null)title=old.titleSnapshot(); // Stock is settled and the website book may be trashed by now: leave it alone.
    else if(completed){ // A book found missing or extra afterwards: no running sale is checked, the price is what the owner typed.
     var candidate=match.catalog(book);listing=Long.parseLong(candidate.listingId());code=candidate.bookCode();title=candidate.title();if(weight==null)weight=candidate.weightG();
    }
@@ -109,16 +108,11 @@ public class OrderDraftService {
    if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");
    category=db.jdbc.query("select id from category where code=?",(rs,n)->rs.getLong(1),catCode).stream().findFirst().orElseThrow(()->AdminApiException.field("categoryCode","Chọn thể loại trong danh sách"));
   }
-  if((correcting||completed||d.status()==Status.KEEPING)&&weight==null)throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng trước khi giữ");
+  if((completed||d.status()==Status.KEEPING)&&weight==null)throw AdminApiException.field("unitWeightGrams","Bổ sung trọng lượng trước khi giữ");
   long lineId=old==null?0:Long.parseLong(old.id());
   if(old==null)lineId=db.jdbc.queryForObject("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) returning id",Long.class,id,source,book,listing,code,title,price,quantity,weight,evidence,actor.getId(),Timestamp.from(db.clock.instant()),java.sql.Date.valueOf(soldOn),lot,category,campaign);
-  else{boolean recheck=!correcting&&!completed&&(quantity>old.quantity()||!title.equals(old.titleSnapshot())); // More copies or another title must be checked again.
+  else{boolean recheck=!completed&&(quantity>old.quantity()||!title.equals(old.titleSnapshot())); // More copies or another title must be checked again.
    db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
-  if(correcting){ // Handed over: stock, payments, completion date and the shipment snapshot all stay as they were.
-   var fresh=db.require(id,false).items().stream().filter(i->i.id().equals(old.id())).findFirst().orElseThrow();String changes=changes(old,fresh);
-   if(changes.isEmpty())throw AdminApiException.field("reason","Chưa có thông tin nào thay đổi");
-   db.note(id,"ITEM_CORRECTED",shorten(old.titleSnapshot())+": "+changes+". Lý do: "+reductionReason,r.meta(),actor);return lineId;
-  }
   if(completed)return lineId;
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
@@ -140,10 +134,6 @@ public class OrderDraftService {
  private Map<String,Object> customer(long id){var rows=db.jdbc.queryForList("select * from customer where id=? and deleted_at is null for update",id);if(rows.isEmpty())throw new AdminApiException(404,"not_found");var c=rows.getFirst();if(!"ACTIVE".equals(c.get("status")))throw new AdminApiException(409,"customer_archived");return c;}
  /** Every order is a keep order since 10/12/2026; an omitted type means the same. */
  private static String type(String value){if(value!=null&&!value.equals("KEEP"))throw AdminApiException.field("fulfillmentType","Đơn hàng chỉ còn loại Keep sách");return "KEEP";}
- /** Note text is capped at 1000 characters and also carries the old and new values. */
- private static final int CORRECTION_REASON_MAX=300;
- /** Owner 11/12/2026: a pickup order cannot be reopened, so typing mistakes are fixed on the completed order itself. */
- private static boolean correctable(OrderDetail d){return d.status()==Status.COMPLETED&&OrderShippingService.PICKUP.equals(d.shippingProvider());}
  static String changes(OrderItem a,OrderItem b){
   var list=new ArrayList<String>();
   change(list,"Số lượng",Long.toString(a.quantity()),Long.toString(b.quantity()),a.quantity()!=b.quantity());

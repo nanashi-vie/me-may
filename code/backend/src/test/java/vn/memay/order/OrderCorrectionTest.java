@@ -271,6 +271,14 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     }
 
     @Test
+    void patchOnACompletedOrderIsRefused() {
+        long id = pickedUp(book(1));
+        var line = order(id).items().getFirst();
+        assertThatThrownBy(() -> drafts.updateItem(id, Long.parseLong(line.id()), new ItemRequest(order(id).version(), UUID.randomUUID(), null, null, null, 90000L, 1L, 250L, null, "Typo"), owner))
+                .satisfies(e -> assertThat(error(e).error).isEqualTo("transition_conflict"));
+    }
+
+    @Test
     void outsideBookFieldsAreCorrectedAndListedInTheNote() {
         long id = draft();
         drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Wrogn title", 100000L, 1L, 250L, null), owner);
