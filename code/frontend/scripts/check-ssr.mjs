@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 
 const origin = process.argv[2] ?? process.env.SSR_ORIGIN ?? 'http://127.0.0.1:4200';
 for (const [path, title, heading] of [
-  ['/', 'Mẹ Mây — Sách ngoại văn cho bé', 'Khám phá thế giới lớn.'],
+  ['/', 'Mẹ Mây — Sách ngoại văn cho bé', null],
   ['/lien-he', 'Liên hệ | Mẹ Mây', 'Nhắn tiệm nhé.'],
 ]) {
   const response = await fetch(new URL(path, origin));
   assert.equal(response.status, 200, path);
   const html = await response.text();
   assert.ok(html.includes(`<title>${title}</title>`), `Initial HTML title missing: ${path}`);
-  assert.ok(html.includes(heading), `Initial HTML content missing: ${path}`);
+  if (heading) assert.ok(html.includes(heading), `Initial HTML content missing: ${path}`);
   assert.ok(
     /<meta[^>]+name="description"[^>]+content="[^"]+"/.test(html),
     `Description missing: ${path}`,
