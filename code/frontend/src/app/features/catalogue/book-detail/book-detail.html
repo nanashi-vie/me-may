@@ -152,7 +152,7 @@
         [verifyText]="verifyContact"
         [busy]="verifying()"
         [config]="config()"
-        [url]="origin + '/sach/' + b.slug"
+        [url]="origin + path(b)"
       />
     </div>
     <article>
@@ -262,7 +262,7 @@
         </div>
       }
       @if (b.description) {
-        <p class="description" data-protect-copy [attr.data-source-url]="origin + '/sach/' + b.slug">{{ b.description }}</p>
+        <p class="description" data-protect-copy [attr.data-source-url]="origin + path(b)">{{ b.description }}</p>
       }
     </article>
   </div>

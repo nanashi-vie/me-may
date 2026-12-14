@@ -20,6 +20,21 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   assertThat(r.body()).doesNotContain(draft.bookCode(),hidden.bookCode(),"storagePublicId","sourceRef","version");
   assertThat(r.headers().firstValue("cache-control").orElse("")).contains("no-store");assertThat(r.headers().firstValue("x-memay-server-time").map(java.time.Instant::parse)).isPresent();
  }
+ @Test void detailExposesReadableUrlSlugAndSitemapListsOnlyPublishedBooks()throws Exception{
+  var pub=published();var draft=ready();var hidden=published();var deleted=published();
+  jdbc.update("update book_copy set title='Đường về nhà' where id=?",Long.parseLong(pub.id()));
+  jdbc.update("update listing set publication_status='ARCHIVED' where book_copy_id=?",Long.parseLong(hidden.id()));
+  jdbc.update("update book_copy set deleted_at=now() where id=?",Long.parseLong(deleted.id()));
+  String urlSlug="duong-ve-nha-"+pub.bookCode().toLowerCase(Locale.ROOT);
+  var detail=anon.send("GET","/api/v1/books/"+pub.slug(),null,false);
+  assertThat(tree(detail).path("urlSlug").asString()).isEqualTo(urlSlug);
+  var r=anon.send("GET","/api/v1/sitemap",null,false);assertThat(r.statusCode()).isEqualTo(200);
+  var paths=new ArrayList<String>();tree(r).forEach(e->paths.add(e.path("path").asString()));
+  assertThat(paths).contains("/","/sach","/sach/"+urlSlug);
+  assertThat(paths).contains("/chinh-sach-bao-mat","/dieu-khoan-su-dung","/van-chuyen-doi-tra","/ve-chung-toi").doesNotContain("/lien-he");
+  assertThat(r.body()).doesNotContain(draft.bookCode().toLowerCase(Locale.ROOT),hidden.bookCode().toLowerCase(Locale.ROOT),deleted.bookCode().toLowerCase(Locale.ROOT));
+  tree(r).forEach(e->{if(e.path("path").asString().startsWith("/sach/"))assertThat(e.path("lastModified").asString()).isNotEmpty();});
+ }
  @Test void lookupValidatesBoundedCanonicalCodesAndSupportsMoreThanSixDigits()throws Exception{
   var b=published();jdbc.update("update book_copy set book_code='MM-1000000' where id=?",Long.parseLong(b.id()));
   var large=anon.send("GET","/api/v1/books/lookup?code=MM-1000000",null,false);assertThat(large.statusCode()).isEqualTo(200);assertThat(tree(large).get(0).path("bookCode").asString()).isEqualTo("MM-1000000");

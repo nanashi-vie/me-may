@@ -55,7 +55,7 @@
             [attr.aria-label]="'Chọn hỏi mua ' + row.code"
           />
           @if (row.book; as b) {
-            <a class="cover" [routerLink]="['/sach', b.slug]" tabindex="-1" aria-hidden="true">
+            <a class="cover" [routerLink]="path(b)" tabindex="-1" aria-hidden="true">
               @if (row.front) {
                 <img
                   [src]="row.front.contentPath"
@@ -69,7 +69,7 @@
             <div class="book-info">
               <span class="code">{{ row.code }}</span>
               <h2>
-                <a [routerLink]="['/sach', b.slug]">{{ b.title }}</a>
+                <a [routerLink]="path(b)">{{ b.title }}</a>
               </h2>
               <p class="price">{{ price(b) }}</p>
             </div>

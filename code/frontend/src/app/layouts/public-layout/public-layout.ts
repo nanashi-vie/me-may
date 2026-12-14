@@ -165,7 +165,7 @@ export class PublicLayout {
     this.q.set((tree.queryParams['q'] as string) || '');
   }
 
-  isActive(section: 'home' | 'books' | 'sale' | 'collection' | 'topic' | 'contact' | 'wishlist'): boolean {
+  isActive(section: 'home' | 'books' | 'sale' | 'collection' | 'topic' | 'about' | 'wishlist'): boolean {
     const p = this.currentPath();
     switch (section) {
       case 'home':
@@ -178,8 +178,8 @@ export class PublicLayout {
         return p.startsWith('/bo-suu-tap/');
       case 'topic':
         return p.startsWith('/chu-de/');
-      case 'contact':
-        return p === '/lien-he';
+      case 'about':
+        return p === '/ve-chung-toi';
       case 'wishlist':
         return p === '/quan-tam';
     }

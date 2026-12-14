@@ -52,10 +52,10 @@ Nội dung clipboard: đã cân nhắc (1) chuỗi ngẫu nhiên, (2) đảo câ
 
   ```text
   Q7#xN2@vP9!mL4$kR8&zT…   ← chuỗi ngẫu nhiên, dài bằng phần chữ đã chọn, tối đa 40 ký tự
-  Mô tả thuộc Mẹ Mây Books — xem tại https://memaybooks.com/sach/<slug>
+  Mô tả thuộc Mẹ Mây Books — xem tại https://memaybooks.com/sach/<tên>-mm-…
   ```
 
-  Link dùng `origin + '/sach/' + slug` như tin nhắn hỏi mua hiện có.
+  Link dùng `origin + bookPath(book)` như tin nhắn hỏi mua hiện có.
 - Copy các chữ khác trên trang (tên sách, giá, mã MM, nút sao chép hỏi mua)
   không bị đổi.
 

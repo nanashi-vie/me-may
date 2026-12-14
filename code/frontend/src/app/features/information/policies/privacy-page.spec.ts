@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PrivacyPage } from './privacy-page';
+import { POLICY_EFFECTIVE_DATE } from './policy-dates';
+import { DeviceData } from '../../../core/device-data';
+import { canonical, renderPolicy } from './policy-test-setup';
+
+describe('PrivacyPage', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const clear = vi.fn(() => true);
+  const render = () => renderPolicy(PrivacyPage, [{ provide: DeviceData, useValue: { clear } }]);
+  const button = (el: HTMLElement) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Xoá dữ liệu trên thiết bị này')!;
+
+  it('renders approved copy and metadata', () => {
+    const { el } = render();
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Chính sách bảo mật');
+    expect(document.title).toBe('Chính sách bảo mật | Mẹ Mây');
+    expect(canonical()).toBe('https://memaybooks.com/chinh-sach-bao-mat');
+    expect(el.textContent).toContain('Ngày hiệu lực: ' + POLICY_EFFECTIVE_DATE);
+    expect(el.textContent).toContain('J&T hoặc SPX');
+    expect(el.textContent).toContain('1 năm sau đơn cuối');
+    expect(el.textContent).toContain('lịch sử tìm kiếm');
+  });
+
+  it('asks before clearing and does nothing when declined', () => {
+    clear.mockClear();
+    const { el, fixture } = render();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    button(el).click();
+    fixture.detectChanges();
+    expect(clear).not.toHaveBeenCalled();
+    expect(el.textContent).not.toContain('Đã xoá dữ liệu trên thiết bị này');
+  });
+
+  it('clears once and confirms when accepted', () => {
+    clear.mockClear();
+    const { el, fixture } = render();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    button(el).click();
+    fixture.detectChanges();
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe('Đã xoá dữ liệu trên thiết bị này.');
+  });
+
+  it('says when the browser kept some data', () => {
+    clear.mockClear();
+    clear.mockReturnValueOnce(false);
+    const { el, fixture } = render();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    button(el).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Chưa xoá được hết dữ liệu. Bạn thử xoá dữ liệu duyệt web của trình duyệt nhé.',
+    );
+  });
+});

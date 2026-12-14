@@ -1,0 +1,34 @@
+<app-breadcrumb [items]="breadcrumbs" />
+<article class="policy">
+  <p class="eyebrow">Tiệm sách Mẹ Mây</p>
+  <h1>Chính sách bảo mật</h1>
+  <p class="effective muted">Ngày hiệu lực: {{ effective }}</p>
+
+  <h2>Mẹ Mây thu thập gì khi bạn xem web</h2>
+  <ul>
+    <li>Web không yêu cầu đăng ký tài khoản để xem hay hỏi mua sách.</li>
+    <li>Danh sách quan tâm, lịch sử tìm kiếm và lựa chọn hiển thị (ngôn ngữ, sáng/tối) chỉ lưu trên trình duyệt của bạn, tiệm không xem được.</li>
+    <li>Web đếm số lượt truy cập theo ngày và số lượt xem từng cuốn sách để biết sách nào được quan tâm. Số đếm không gắn với tên, số điện thoại hay thiết bị của bạn.</li>
+    <li>Địa chỉ IP chỉ được dùng tạm thời để chặn truy cập bất thường, không được lưu cùng số đếm.</li>
+    <li>Web không dùng cookie quảng cáo và không gắn công cụ theo dõi của bên thứ ba. Hệ thống máy chủ và mạng phân phối (Cloudflare) xử lý kết nối kỹ thuật theo chính sách của họ.</li>
+  </ul>
+
+  <h2>Khi bạn đặt mua</h2>
+  <ul>
+    <li>Để giữ sách và giao hàng, tiệm lưu tên, số điện thoại, địa chỉ nhận hàng, các đơn đã mua, khoản cọc/thanh toán và ảnh xác nhận chuyển khoản.</li>
+    <li>Thông tin người nhận được chuyển cho đơn vị vận chuyển (J&amp;T hoặc SPX) chỉ để giao hàng.</li>
+    <li>Trao đổi qua Zalo tuân theo chính sách của Zalo.</li>
+    <li>Thông tin chỉ nhân viên tiệm có tài khoản quản trị mới xem được.</li>
+    <li>Thông tin được lưu trong thời gian bạn còn giao dịch với tiệm và 1 năm sau đơn cuối để đối soát.</li>
+  </ul>
+
+  <h2>Quyền của bạn</h2>
+  <ul>
+    <li>Bạn có thể yêu cầu xem, sửa hoặc xoá thông tin của mình bằng cách nhắn Zalo hotline hoặc gửi email về <a href="mailto:support@memaybooks.com">support&#64;memaybooks.com</a>.</li>
+    <li>Nút <strong>Xoá dữ liệu trên thiết bị này</strong>: xoá danh sách quan tâm, lịch sử tìm kiếm và các lựa chọn đã lưu trên trình duyệt này.</li>
+  </ul>
+  <p class="clear-data">
+    <button type="button" (click)="clearDeviceData()">Xoá dữ liệu trên thiết bị này</button>
+  </p>
+  <p role="status">{{ status() }}</p>
+</article>

@@ -28,9 +28,10 @@ import { BookCarousel } from '../catalogue/book-carousel/book-carousel';
 import { TopicStrip } from './topic-strip/topic-strip';
 import { PublicError } from '../catalogue/public-error';
 import { PageMetadata } from '../../core/page-metadata';
-import { HowToBuyDialog } from './how-to-buy-dialog/how-to-buy-dialog';
+import { KeepDialog } from './keep-dialog/keep-dialog';
 import { CommunityDialog, COMMUNITY_URL } from './community-dialog/community-dialog';
 import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dialog';
+import { HomeFaq } from './home-faq/home-faq';
 
 @Component({
   selector: 'app-home-page',
@@ -41,9 +42,10 @@ import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dial
     BookCarousel,
     TopicStrip,
     PublicError,
-    HowToBuyDialog,
+    KeepDialog,
     ShippingPromoDialog,
     CommunityDialog,
+    HomeFaq,
   ],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
@@ -51,7 +53,7 @@ import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dial
 export class HomePage {
   @ViewChild('communityDialog') communityDialog?: CommunityDialog;
   @ViewChild('shippingPromoDialog') shippingPromoDialog?: ShippingPromoDialog;
-  @ViewChild('howToBuyDialog') howToBuyDialog?: HowToBuyDialog;
+  @ViewChild('keepDialog') keepDialog?: KeepDialog;
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   private readonly meta = inject(PageMetadata);
   private readonly api = inject(PublicApi);
@@ -189,7 +191,7 @@ export class HomePage {
     this.shippingPromoDialog?.open(trigger);
   }
 
-  openHowToBuy(trigger?: HTMLElement | null) {
-    this.howToBuyDialog?.open(trigger);
+  openKeep(trigger?: HTMLElement | null) {
+    this.keepDialog?.open(trigger);
   }
 }

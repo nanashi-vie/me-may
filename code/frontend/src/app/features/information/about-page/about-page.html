@@ -1,0 +1,45 @@
+<app-breadcrumb [items]="breadcrumbs" />
+<article class="about">
+  <p class="eyebrow">Tiệm sách Mẹ Mây</p>
+  <h1>Về Mẹ Mây</h1>
+  <p class="intro">
+    Mẹ Mây là tiệm sách ngoại văn đã qua sử dụng cho bé. Tiệm chọn từng cuốn, chụp ảnh thật và ghi tình
+    trạng riêng để bố mẹ dễ chọn sách cho con. Ngoài website, tiệm bán sách qua các buổi livestream và
+    chia sẻ ưu đãi trong cộng đồng Zalo của tiệm.
+  </p>
+
+  <h2>Điều Mẹ Mây cam kết</h2>
+  <ul class="promises">
+    <li><strong>Ảnh thật từng cuốn.</strong> Ảnh trên web chụp chính cuốn sách bạn sẽ nhận.</li>
+    <li><strong>Video tình trạng trước khi chốt.</strong> Tiệm quay video cuốn bạn hỏi để bạn xem kỹ rồi mới quyết định.</li>
+    <li><strong>Đã cọc là sách của bạn.</strong> Tiệm chỉ nhận cọc khi sách còn, và giữ sách riêng cho bạn đến 14 ngày.</li>
+  </ul>
+
+  <h2>Nhắn tiệm nhé.</h2>
+  <p>Tiệm tư vấn sách ngoại văn phù hợp và xác nhận tình trạng từng cuốn khi bạn hỏi mua.</p>
+  <p><a class="button" [href]="zaloUrl()" target="_blank" rel="noopener noreferrer">Nhắn Zalo cho tiệm</a></p>
+  <ul class="contact">
+    <li>Hotline: <a href="tel:0966075005">0966 075 005</a> · <a href="tel:0703260005">0703 260 005</a></li>
+    <li>Email: <a href="mailto:support@memaybooks.com">support&#64;memaybooks.com</a></li>
+    <li>Tiệm trả lời Zalo và hotline từ 8:30 đến 20:30 mỗi ngày.</li>
+    <li><a [href]="groupUrl()" target="_blank" rel="noopener noreferrer">Tham gia cộng đồng Zalo để nhận thông tin ưu đãi ↗</a></li>
+  </ul>
+
+  <h2>Địa chỉ tiệm</h2>
+  <p>{{ address }}.</p>
+  <p class="muted">Bạn nhắn tiệm trước khi ghé để tiệm chuẩn bị sách bạn muốn xem.</p>
+
+  <h2>Theo dõi Mẹ Mây</h2>
+  <p class="links">
+    <a href="https://www.facebook.com/sachngoaivanmemay/" target="_blank" rel="noopener noreferrer">Facebook</a>
+    <a href="https://www.threads.com/@sachngoaivanmemay" target="_blank" rel="noopener noreferrer">Threads</a>
+    <a href="https://www.tiktok.com/@andamdaily" target="_blank" rel="noopener noreferrer">TikTok</a>
+  </p>
+
+  <h2>Chính sách</h2>
+  <p class="links">
+    <a routerLink="/chinh-sach-bao-mat">Chính sách bảo mật</a>
+    <a routerLink="/dieu-khoan-su-dung">Điều khoản sử dụng</a>
+    <a routerLink="/van-chuyen-doi-tra">Vận chuyển, keep đơn và đổi trả</a>
+  </p>
+</article>

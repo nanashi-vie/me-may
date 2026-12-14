@@ -6485,3 +6485,32 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chỉ đổi tài liệu, không chạy lại test; đã kiểm liên kết local và giới hạn 400 dòng.
 - **Còn mở**: các Minor ghi ở C03; dữ liệu thử trong `me_may_dev` còn nguyên. Agent chưa tự mở–lưu bằng Excel thật.
 - **Git & tiếp theo**: push `dev`. Owner merge `main`, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52.
+
+### 2026-12-14 — BOOK-URL-01 — Link sách có tên sách, 301 link cũ, sitemap
+
+- **Mục tiêu (owner yêu cầu và duyệt 14/12, Asia/Ho_Chi_Minh)**: đổi link sách từ `/sach/mm-000767` sang `/sach/<tên>-mm-000767` cho SEO/CTR, không gãy link cũ; thêm sitemap/robots. Spec `docs/specs/BOOK_URLS.md`, plan `docs/specs/BOOK_URLS_PLAN.md`; branch `claude/book-urls` từ `dev` `b9d472e`.
+- **Quyết định**: tính `urlSlug` lúc đọc (`BookUrls.slug`, dùng lại `TopicService.slugify`, tên ≤ 80 ký tự), không migration; `listing.slug` = mã vẫn là khóa API và URL ảnh. Frontend tìm sách theo mã ở cuối URL; SSR đặt `RESPONSE_INIT` 301 + `Location` (giữ query), trình duyệt `replaceState`. Khác spec 4.4: `robots.txt` do worker sinh theo origin, không ghi cứng domain.
+- **File**: backend `BookUrls`, `PublicCatalogueDtos` (`urlSlug`), `PublicCatalogueController` (`GET /api/v1/sitemap`), `SecurityConfiguration`; frontend `book-url.ts`, `book-detail`, `book-card`, `wishlist-page`, `search-bar`, `public.models`, `worker-runtime.ts`; docs CATALOGUE, DESIGN, MASTER_PLAN, CONTENT_PROTECTION, README, PROGRESS.
+- **Kiểm tra**: `bash code/backend/run-local.sh -q test -Dtest='vn.memay.catalogue.**,vn.memay.auth.**,vn.memay.taxonomy.**'` (root) → exit 0, surefire 0 lỗi; `npm test` (`code/frontend`) → 106 file, 1038 test đạt (sau thêm test worker: `worker-runtime.spec` 25 đạt). `npm run dev:workers` + backend local: `/sach/mm-000001` và `/sach/MM-000001?utm_source=zalo` → 301 về `/sach/sach-1-mm-000001` (giữ query), tên sai → 301, link đúng 200 với canonical/`og:url` mới, `/sach/khong-co-ma` 404; `/sach` có link mới; `robots.txt`, `sitemap.xml` đúng.
+- **Lỗi có sẵn, không do thay đổi này**: `scripts/check-ssr.mjs` đòi chữ "Khám phá thế giới lớn." ở `/` nhưng chữ này không còn trong code; bỏ đúng dòng đó thì mọi kiểm SSR còn lại PASS. Chưa sửa script.
+- **Chưa chạy**: full `verify` backend; production/staging; Google Search Console.
+- **Git & tiếp theo**: commit trên `claude/book-urls`, merge vào `dev` local, chưa push. Sau deploy: `curl -I` link cũ trên production, gửi sitemap lên Search Console; owner nghiệm thu thì gộp spec vào CATALOGUE, xóa spec/plan.
+
+### 2026-12-14 — ORDER-ADD-SOLD-ON-01 — Ô Ngày bán khi thêm sách vào đơn
+
+- **Mục tiêu (owner yêu cầu và duyệt 14/12, Asia/Ho_Chi_Minh)**: form "Thêm sách vào đơn" có ô Ngày bán, mặc định hôm nay, sửa được. Branch `claude/order-add-sold-on` từ `dev` `6f875db`.
+- **Quyết định**: chỉ sửa frontend vì backend đã nhận `soldOn` khi thêm dòng (dùng cho Nhập lại) và chặn ngày tương lai; mỗi lần thêm là dòng mới nên không lẫn ngày. Ô hiện cả khi Thêm lẫn Sửa, cùng vị trí; "hôm nay" lấy lại mỗi lần mở hộp để trang để qua đêm không bị kẹt ngày cũ.
+- **File**: `order-item-form.ts/.html/.spec.ts`, `docs/product/ORDER_ITEMS.md` §4, PROGRESS.
+- **Kiểm tra**: `npm test` (`code/frontend`) → 106 file, 1043 test đạt. Trình duyệt local (`backend-18080` + `frontend-4215`, OWNER local): hộp Thêm hiện Ngày bán 14/12/2026; đổi sang 10/12 rồi thêm sách ngoài vào DH-000018 → dòng lưu Ngày bán 10/12/2026, sắp đúng thứ tự; đã xoá dòng thử (lịch sử đơn còn ghi thao tác thêm/xoá).
+- **Chưa chạy**: backend test (không đổi backend); production.
+- **Ngoài lề, còn local chưa commit trên `dev`**: spec/plan `HOME-FAQ-01` (`docs/specs/HOME_FAQ_POLICIES*.md`, README) — owner đã duyệt chữ và kế hoạch 6 phần việc, chờ chọn cách thực thi.
+- **Git & tiếp theo**: commit trên `claude/order-add-sold-on`, fast-forward vào `dev` local, chưa push. Owner merge `main` và deploy frontend.
+
+### 2026-12-14 — HOME-FAQ-01 — Ô Keep, FAQ trang chủ, 3 trang chính sách, Về chúng tôi
+
+- **Mục tiêu (owner duyệt chữ, cách A và kế hoạch 14/12, Asia/Ho_Chi_Minh; chọn làm thẳng trong phiên)**: spec `docs/specs/HOME_FAQ_POLICIES.md`, plan `docs/specs/HOME_FAQ_POLICIES_PLAN.md` (6 task). Branch `claude/home-faq` từ `dev` `5d3dd00`.
+- **Đã làm**: ô `Keep sách 14 ngày` + `KeepDialog` thay Cách hỏi mua sách (xoá dialog và ảnh cũ); FAQ 9 câu cuối trang chủ (`HOME_FAQ` một nguồn, JSON-LD FAQPage chữ thường); `/chinh-sach-bao-mat` (nút xoá 6 khoá localStorage, giữ `memay.admin.v1`), `/dieu-khoan-su-dung`, `/van-chuyen-doi-tra`; `/ve-chung-toi` thay `/lien-he` (worker 301 giữ query); footer nhóm Chính sách + câu giữ sách; sitemap thêm 4 trang; `check-ssr.mjs`; DESIGN, MASTER_PLAN, PROGRESS.
+- **Quyết định khi làm**: thêm h3 "Câu hỏi thường gặp"; test app "không có thanh toán" chỉ xét nút/link vì FAQ có câu "Thanh toán bằng cách nào?"; ô tìm kiếm đọc lại lịch sử từ storage mỗi lần focus/lưu để nút xoá không bị ghi đè.
+- **Kiểm tra**: `npm test` (`code/frontend`) → 112 file, 1064 test đạt; `npx ng build` đạt (2 cảnh báo SCSS có sẵn); `bash code/backend/run-local.sh -q test -Dtest=PublicCatalogueApiTest` (root) đạt; backend `:8080` + `npm run dev:workers`: `node scripts/check-ssr.mjs http://127.0.0.1:8787` mọi dòng PASS, sitemap có 4 trang. Trình duyệt: hộp Keep (link Zalo, cuộn FAQ — bắt và sửa lỗi focus quay về ô), nút xoá dữ liệu (badge mất ngay), `/lien-he` → `/ve-chung-toi`. Review độc lập (agent): 1 Important + 2 nâng mức đã sửa bằng test; minor để sau: chưa có redirect Angular cho `/lien-he` (chỉ ảnh hưởng `ng serve`), tiêu đề FAQ không viền focus, theme/ngôn ngữ giữ giá trị cũ tới khi tải lại.
+- **Chưa chạy**: full `verify` backend; production; Google Rich Results test.
+- **Git & tiếp theo**: commit trên `claude/home-faq`, fast-forward vào `dev` local, chưa push. Deploy backend (sitemap) rồi frontend; đổi `POLICY_EFFECTIVE_DATE` thành ngày đăng; gửi lại sitemap. Owner nghiệm thu thì gộp spec vào DESIGN và xoá spec/plan.

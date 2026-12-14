@@ -82,6 +82,10 @@ export class WishlistStore {
     this.latest();
     this.write(this.codes().filter((c) => c !== code));
   }
+  clear() {
+    if (!this.ready()) return;
+    this.write([]);
+  }
   private latest() {
     if (this.storage) {
       try {

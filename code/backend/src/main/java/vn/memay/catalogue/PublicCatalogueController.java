@@ -107,6 +107,28 @@ public class PublicCatalogueController {
                 catalogue.list(q, category, binding, ages, sort, page, null, List.of(slug)));
     }
 
+    public record SitemapEntry(String path, java.time.Instant lastModified) {
+    }
+
+    /** Public pages for search engines; the worker renders it as /sitemap.xml with the request origin. */
+    @GetMapping("/sitemap")
+    public List<SitemapEntry> sitemap() {
+        var entries = new java.util.ArrayList<SitemapEntry>();
+        entries.add(new SitemapEntry("/", null));
+        entries.add(new SitemapEntry("/sach", null));
+        for (String page : List.of("/ve-chung-toi", "/chinh-sach-bao-mat", "/dieu-khoan-su-dung", "/van-chuyen-doi-tra"))
+            entries.add(new SitemapEntry(page, null));
+        catalogue.collections().forEach(c -> entries.add(new SitemapEntry("/bo-suu-tap/" + c.slug(), null)));
+        catalogue.topics().stream().filter(t -> t.bookCount() > 0)
+                .forEach(t -> entries.add(new SitemapEntry("/chu-de/" + t.slug(), null)));
+        entries.addAll(jdbc.query("""
+                SELECT b.title,b.book_code,l.updated_at FROM listing l JOIN book_copy b ON b.id=l.book_copy_id
+                WHERE l.publication_status='PUBLISHED' AND b.deleted_at IS NULL ORDER BY l.id
+                """, (r, i) -> new SitemapEntry("/sach/" + BookUrls.slug(r.getString(1), r.getString(2)),
+                r.getTimestamp(3).toInstant())));
+        return entries;
+    }
+
     @GetMapping("/taxonomy")
     public Taxonomy taxonomy() {
         return taxonomy.get();

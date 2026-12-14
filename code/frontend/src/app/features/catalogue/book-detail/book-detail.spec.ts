@@ -8,7 +8,8 @@ import { PUBLIC_SITE_ORIGIN, PublicApi } from '../public-api';
 import { PublicBook } from '../public.models';
 import { PageMetadata } from '../../../core/page-metadata';
 import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
-import { TransferState, makeStateKey } from '@angular/core';
+import { RESPONSE_INIT, TransferState, makeStateKey } from '@angular/core';
+import { Location } from '@angular/common';
 import { ADMIN_HINT_KEY, AuthService } from '../../../core/auth/auth.service';
 const a: PublicBook = {
   id: '1',
@@ -864,5 +865,51 @@ describe('Content protection', () => {
     expect(chip).toBeTruthy();
     expect(chip.textContent?.trim()).toBe('Thể thao');
     expect(chip.getAttribute('href')).toBe('/chu-de/the-thao');
+  });
+});
+describe('Readable book links (BOOK-URL-01)', () => {
+  const readable = { ...a, urlSlug: 'first-mm-000001' };
+  const setup = (response?: ResponseInit) => {
+    const detail = vi.fn().mockReturnValue(of(readable));
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'sach/:slug', component: BookDetail }]),
+      { provide: PublicApi, useValue: { detail, contact: () => of({ hotlineUrl: null, groupUrl: null }) } },
+      ...(response ? [{ provide: RESPONSE_INIT, useValue: response }] : []),
+    ] });
+    return detail;
+  };
+  it('answers an old code-only link with 301 to the readable link, keeping the query', async () => {
+    const response: ResponseInit = { status: 200, headers: new Headers({ 'Content-Type': 'text/html' }) };
+    const detail = setup(response);
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach/MM-000001?utm_source=zalo', BookDetail);
+    expect(detail).toHaveBeenCalledWith('mm-000001');
+    expect(response.status).toBe(301);
+    expect(new Headers(response.headers).get('Location')).toBe('/sach/first-mm-000001?utm_source=zalo');
+    expect(document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href).toContain('/sach/first-mm-000001');
+  });
+  it('serves the readable link itself without a redirect', async () => {
+    const response: ResponseInit = { status: 200, headers: new Headers() };
+    setup(response);
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach/first-mm-000001', BookDetail);
+    expect(response.status).toBe(200);
+    expect(new Headers(response.headers).has('Location')).toBe(false);
+  });
+  it('replaces a stale title in the browser address bar', async () => {
+    setup();
+    const h = await RouterTestingHarness.create();
+    const c = await h.navigateByUrl('/sach/old-title-mm-000001', BookDetail);
+    expect(TestBed.inject(Location).path()).toBe('/sach/first-mm-000001');
+    expect(await c.verifyContact()).toContain('/sach/first-mm-000001');
+  });
+  it('returns 404 without calling the API when the link has no code', async () => {
+    const response: ResponseInit = { status: 200, headers: new Headers() };
+    const detail = setup(response);
+    const h = await RouterTestingHarness.create();
+    const c = await h.navigateByUrl('/sach/khong-co-ma', BookDetail);
+    expect(detail).not.toHaveBeenCalled();
+    expect(c.error()).toBe(404);
+    expect(response.status).toBe(404);
   });
 });

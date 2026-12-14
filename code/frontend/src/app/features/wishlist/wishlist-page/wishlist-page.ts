@@ -17,6 +17,7 @@ import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import { WishlistStore } from '../wishlist-store';
 import { PublicApi, PUBLIC_SITE_ORIGIN } from '../../catalogue/public-api';
 import { PublicBook, ContactConfig } from '../../catalogue/public.models';
+import { bookPath } from '../../catalogue/book-url';
 import { PublicClock } from '../../catalogue/public-clock';
 import { effectiveBook } from '../../catalogue/catalogue-state';
 import { ContactDialog } from '../../catalogue/contact-dialog/contact-dialog';
@@ -41,6 +42,7 @@ export class WishlistPage {
     { label: 'Danh sách quan tâm' },
   ];
   @ViewChild(ContactDialog) dialog!: ContactDialog;
+  readonly path = bookPath;
   readonly store = inject(WishlistStore);
   private readonly api = inject(PublicApi);
   private readonly clock = inject(PublicClock);
@@ -73,7 +75,7 @@ export class WishlistPage {
       books
         .map(
           (b) =>
-            `${b.bookCode} | ${b.title} | ${bookPrice(effectiveBook(b, this.clock.now()))} | ${this.origin}/sach/${b.slug}`,
+            `${b.bookCode} | ${b.title} | ${bookPrice(effectiveBook(b, this.clock.now()))} | ${this.origin}${bookPath(b)}`,
         )
         .join('\n') +
       '\nNhờ tiệm xác nhận còn sách và giá cụ thể. Liên hệ không giữ sách.'
@@ -114,7 +116,7 @@ export class WishlistPage {
     return (
       'Tôi muốn hỏi mua các cuốn sách sau:\n' +
       books
-        .map((b) => `${b.bookCode} | ${b.title} | ${bookPrice(b)} | ${this.origin}/sach/${b.slug}`)
+        .map((b) => `${b.bookCode} | ${b.title} | ${bookPrice(b)} | ${this.origin}${bookPath(b)}`)
         .join('\n') +
       '\nNhờ tiệm xác nhận còn sách và giá cụ thể. Liên hệ không giữ sách.'
     );

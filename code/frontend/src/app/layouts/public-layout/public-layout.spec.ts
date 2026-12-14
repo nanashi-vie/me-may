@@ -31,6 +31,36 @@ describe('Public theme switch', () => {
   }
   afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); localStorage.clear(); });
 
+  it('links About us from desktop menu, mobile menu and footer, and marks it current', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: '', component: PublicLayout, children: [{ path: 've-chung-toi', component: DummyPage }, { path: '', component: DummyPage }] }]),
+      { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/ve-chung-toi');
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('a[href="/lien-he"]')).toBeNull();
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('a[href="/ve-chung-toi"]')];
+    expect(links.length).toBe(3);
+    for (const link of links) expect(link.textContent?.trim()).toBe('Về chúng tôi');
+    expect(root.querySelector('.public-nav a[href="/ve-chung-toi"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('links the three policy pages from the footer with the keep note', async () => {
+    const { f } = await setup();
+    const footer = f.nativeElement.querySelector('footer') as HTMLElement;
+    const nav = footer.querySelector('nav[aria-label="Chính sách"]')!;
+    expect([...nav.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent?.trim()])).toEqual([
+      ['/chinh-sach-bao-mat', 'Chính sách bảo mật'],
+      ['/dieu-khoan-su-dung', 'Điều khoản sử dụng'],
+      ['/van-chuyen-doi-tra', 'Vận chuyển, keep đơn và đổi trả'],
+    ]);
+    expect(footer.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
+    expect(footer.textContent).not.toContain('Website không giữ sách.');
+  });
+
   it('counts one visit after the first browser render', async () => {
     visit.mockClear();
     await setup();
@@ -107,6 +137,7 @@ describe('Public theme switch', () => {
             { path: 'sach', component: DummyPage },
             { path: 'sach/:slug', component: DummyPage },
             { path: 'quan-tam', component: DummyPage },
+            { path: 've-chung-toi', component: DummyPage },
           ],
         },
       ]),

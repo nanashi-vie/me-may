@@ -1,0 +1,22 @@
+:host { display: block; }
+.home-faq {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+  border-top: 1px solid var(--line);
+}
+h2 { margin: 0 0 0.5rem; font-size: 1.3rem; outline: none; }
+.intro { margin: 0 0 1.25rem; line-height: 1.6; }
+.faq-heading { margin: 0 0 0.5rem; font-size: 1.05rem; }
+details { border-bottom: 1px solid var(--line); }
+summary {
+  cursor: pointer;
+  padding: 0.85rem 0;
+  font-weight: 700;
+  list-style-position: outside;
+}
+summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.answer { padding: 0 0 1rem; line-height: 1.6; }
+.answer :is(p, ul) { margin: 0 0 0.5rem; }
+.answer table { border-collapse: collapse; margin: 0 0 0.5rem; width: 100%; max-width: 30rem; }
+.answer :is(th, td) { text-align: left; padding: 0.35rem 0.5rem; border: 1px solid var(--line); }

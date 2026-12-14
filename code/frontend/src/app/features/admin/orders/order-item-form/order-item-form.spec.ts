@@ -1,3 +1,4 @@
+import { shopDay } from '../../../../shared/date-presets/date-presets';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { NEVER, Observable, Subject, delay, of, throwError } from 'rxjs';
@@ -69,7 +70,7 @@ describe('OrderItemForm', () => {
     const titles = [...f.nativeElement.querySelectorAll('label > span, .split-line > span')] as HTMLElement[];
     expect(titles.map((t) => t.textContent)).toEqual([
       'Nguồn sách', 'Tên sách *', 'Đơn giá chốt (VNĐ) *', 'Số lượng *', 'Trọng lượng mỗi quyển (gram) *',
-      'Lô hàng', 'Thể loại', 'Thành tiền', 'Tổng trọng lượng',
+      'Lô hàng', 'Thể loại', 'Ngày bán *', 'Thành tiền', 'Tổng trọng lượng',
     ]);
     for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
   });
@@ -658,12 +659,11 @@ describe('OrderItemForm', () => {
       const box = f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement;
       expect(box.getAttribute('list')).toBe('order-lots');
       expect(f.nativeElement.querySelector('#order-lots option')?.getAttribute('value')).toBe('Lô Mỹ 11');
-      expect(f.nativeElement.querySelector('input[name="soldOn"]')).toBeNull();
       Object.assign(c.model, { title: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, lotLabel: '  Lô 12 ' });
       const saved = vi.fn();
       c.saved.subscribe(saved);
       c.submit();
-      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô 12', soldOn: null }));
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô 12', soldOn: c.today }));
     });
     it('offers an empty lot box for website books and sends what was typed', () => {
       const { c, f } = setup();
@@ -705,6 +705,41 @@ describe('OrderItemForm', () => {
       c.saved.subscribe(saved);
       c.submit();
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ unitPriceVnd: 80000, lotLabel: 'Lô 3' }));
+    });
+    it('shows the sale date when adding a book, filled with today and editable to an earlier day', () => {
+      const { c, f } = setup();
+      c.open(withLots);
+      f.detectChanges();
+      const box = f.nativeElement.querySelector('input[name="soldOn"]') as HTMLInputElement;
+      expect(box).not.toBeNull();
+      expect(box.max).toBe(c.today);
+      expect(c.model.soldOn).toBe(shopDay());
+      c.choose(book);
+      Object.assign(c.model, { unitPriceVnd: 1000, soldOn: '2026-11-21' });
+      expect(c.valid()).toBe(true);
+      c.model.soldOn = '2999-01-01';
+      expect(c.valid()).toBe(false);
+      c.model.soldOn = '';
+      expect(c.valid()).toBe(false);
+      c.model.soldOn = '2026-11-21';
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ sourceType: 'CATALOG', soldOn: '2026-11-21' }));
+    });
+    it('takes today again each time the form opens, so a page left open overnight is not stuck on yesterday', () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-12-14T16:00:00Z'));
+        const { c } = setup();
+        c.open(withLots);
+        expect([c.today, c.model.soldOn]).toEqual(['2026-12-14', '2026-12-14']);
+        vi.setSystemTime(new Date('2026-12-14T17:30:00Z'));
+        c.open(withLots);
+        expect([c.today, c.model.soldOn]).toEqual(['2026-12-15', '2026-12-15']);
+      } finally {
+        vi.useRealTimers();
+      }
     });
     it('edits the sale date of a saved line but never into the future', () => {
       const { c, f } = setup();

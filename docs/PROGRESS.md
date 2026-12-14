@@ -1,9 +1,12 @@
 # Tiến độ và bàn giao
 
-Cập nhật 11/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 14/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `HOME-FAQ-01` (14/12, **đã code, review xong, merge `dev` local, chưa push, chưa deploy**; không migration, deploy backend (sitemap) rồi frontend): ô Keep sách 14 ngày thay Cách hỏi mua sách, FAQ 9 câu cuối trang chủ (JSON-LD FAQPage), 3 trang chính sách, `/ve-chung-toi` thay `/lien-he` (301). Sau deploy: sửa `POLICY_EFFECTIVE_DATE` thành ngày đăng; gửi lại sitemap. [Spec](specs/HOME_FAQ_POLICIES.md) · [plan](specs/HOME_FAQ_POLICIES_PLAN.md)
+- `ORDER-ADD-SOLD-ON-01` (14/12, **đã code, merge `dev` local, chưa push, chưa deploy**; chỉ frontend, không migration): hộp Thêm sách vào đơn có ô Ngày bán, mặc định hôm nay, sửa được về ngày trước. Frontend 1043 test đạt, đã thử trình duyệt local. [Contract](product/ORDER_ITEMS.md#4-ngày-bán-lô-hàng-và-bảng-sách-owner-chốt-28112026)
+- `BOOK-URL-01` (14/12, **đã code, đã merge `dev` local, chưa push, chưa deploy**; không migration): link sách `/sach/<tên>-mm-…`, link cũ 301, `robots.txt`, `sitemap.xml`. Quy tắc ở [Catalogue](product/CATALOGUE.md#link-public-của-sách), [spec](specs/BOOK_URLS.md). Sau deploy: `curl -I` link cũ trên production, gửi `sitemap.xml` cho Google Search Console.
 - `ORDER-LOT-STOCK-01` (11/12, **owner test đạt 11/12, đã push `dev`; trạng thái `main`/deploy chưa kiểm lại**; migration V52): lô hàng cho sách website (form, Excel), tăng tồn nhanh khi thêm sách, chia lô trên 3 card và lọc đơn theo lô, gợi ý tên sách ngoài. Backend 810 test (3 bỏ qua), frontend 1032 test, build đạt. Deploy backend trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md#lô-hàng-sách-website-tăng-tồn-nhanh-gợi-ý-tên-sách-1112-v52). [Contract](product/ORDER_ITEMS.md)
 - `ORDER-PICKUP-FIX-01` (11/12, **đã commit & push `origin/dev`, chưa merge `main`, chưa deploy**; không migration): đơn Khách tự lấy đã Hoàn tất có nút Sửa từng dòng sách (khóa số lượng, bắt lý do); dòng đơn đã đối chiếu nền cam; "Đã thanh toán đủ" trên bill xanh lá. Backend 772 test (3 bỏ qua), frontend 984 test, build đạt. Deploy backend trước frontend. [Contract](product/ORDER_ITEMS.md#11-sửa-nhập-sai-trên-đơn-khách-tự-lấy-đã-hoàn-tất-owner-duyệt-11122026)
 - `HOME-STOCK-LABEL-01` (10/12, **đã commit & push `origin/dev`, chưa merge `main`, chưa deploy**; chỉ frontend, không migration): mọi trang khách không còn báo Còn hàng/Hết hàng, nút luôn là Liên hệ, danh sách quan tâm chọn được cả sách đã hết; in đậm tiêu đề trong popup Thêm/Sửa sách của đơn. Frontend 979 test, build đạt. [Thiết kế](product/DESIGN.md)

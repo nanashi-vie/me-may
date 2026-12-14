@@ -141,6 +141,7 @@ export class SearchBar {
   }
 
   onFocus() {
+    this.loadHistory(); // storage is the source of truth: it may have been cleared on the privacy page
     this.focused.set(true);
     this.activeIndex.set(-1);
     const term = this.trimmedQuery();
@@ -223,7 +224,7 @@ export class SearchBar {
     if (term) this.saveHistory(term);
     this.close();
     this.inputRef()?.nativeElement.blur();
-    void this.router.navigate(['/sach', book.slug]);
+    void this.router.navigate(['/sach', book.urlSlug ?? book.slug]);
   }
 
   selectTopic(topic: TopicChip) {
@@ -314,7 +315,10 @@ export class SearchBar {
   private loadHistory() {
     try {
       const raw = this.doc.defaultView?.localStorage?.getItem(SEARCH_HISTORY_KEY);
-      if (!raw) return;
+      if (!raw) {
+        this.history.set([]);
+        return;
+      }
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         const cleaned = parsed
@@ -329,6 +333,7 @@ export class SearchBar {
   }
 
   private saveHistory(term: string) {
+    this.loadHistory();
     const lower = term.toLocaleLowerCase();
     const next = [
       term,

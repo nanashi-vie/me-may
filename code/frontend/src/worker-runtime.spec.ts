@@ -216,7 +216,7 @@ describe('deployed Worker origin boundary', () => {
       MEMAY_WORKER_NAME: 'me-may',
     };
     const response = await handleWorkerRequest(
-      new Request('https://me-may.account.workers.dev/lien-he', {
+      new Request('https://me-may.account.workers.dev/ve-chung-toi', {
         headers: { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'http' },
       }),
       online,
@@ -237,14 +237,14 @@ describe('deployed Worker origin boundary', () => {
       'http://me-may.account.workers.dev',
     ]) {
       const response = await handleWorkerRequest(
-        new Request(origin + '/lien-he'),
+        new Request(origin + '/ve-chung-toi'),
         { ...env, MEMAY_SITE_ORIGIN: undefined, MEMAY_WORKER_NAME: 'me-may' },
         async () => new Response('unexpected'),
       );
       expect(response.status).toBe(400);
     }
     const response = await handleWorkerRequest(
-      new Request('https://evil.example/lien-he'),
+      new Request('https://evil.example/ve-chung-toi'),
       env,
       async () => new Response('unexpected'),
     );
@@ -478,5 +478,45 @@ describe('public banner proxy', () => {
         status === 404 ? 'no-store' : 'public, max-age=86400, immutable',
       );
     }
+  });
+});
+describe('old contact page (HOME-FAQ-01)', () => {
+  for (const path of ['/lien-he?utm_source=zalo', '/lien-he/?utm_source=zalo'])
+    it(`redirects ${path} to /ve-chung-toi keeping query`, async () => {
+      const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787' + path), env, async () => {
+        throw Error('unexpected SSR');
+      });
+      expect(r.status).toBe(301);
+      expect(r.headers.get('location')).toBe('http://127.0.0.1:8787/ve-chung-toi?utm_source=zalo');
+    });
+});
+describe('robots.txt and sitemap.xml (BOOK-URL-01)', () => {
+  it('serves robots.txt that hides admin and points to the sitemap on this origin', async () => {
+    const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/robots.txt'), env, async () => null);
+    expect(r.status).toBe(200);
+    const text = await r.text();
+    expect(text).toContain('Disallow: /admin');
+    expect(text).toContain('Disallow: /quan-tam');
+    expect(text).toContain('Sitemap: http://127.0.0.1:8787/sitemap.xml');
+  });
+  it('builds sitemap.xml from the backend list with absolute, escaped links', async () => {
+    vi.stubGlobal('fetch', async (url: URL) => {
+      expect(String(url)).toBe('http://127.0.0.1:8080/api/v1/sitemap');
+      return Response.json([
+        { path: '/', lastModified: null },
+        { path: '/sach/tom-&-jerry-mm-000001', lastModified: '2026-12-01T03:00:00Z' },
+      ]);
+    });
+    const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/sitemap.xml'), env, async () => null);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('application/xml');
+    const xml = await r.text();
+    expect(xml).toContain('<loc>http://127.0.0.1:8787/</loc>');
+    expect(xml).toContain('<loc>http://127.0.0.1:8787/sach/tom-&amp;-jerry-mm-000001</loc><lastmod>2026-12-01T03:00:00Z</lastmod>');
+  });
+  it('answers 503 when the backend sitemap is unavailable', async () => {
+    vi.stubGlobal('fetch', async () => new Response('down', { status: 530 }));
+    const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/sitemap.xml'), env, async () => null);
+    expect(r.status).toBe(503);
   });
 });

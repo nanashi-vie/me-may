@@ -97,7 +97,7 @@ Home lấy bố cục từ ảnh `docs/assets/nxbkimdong.com.vn.png` do người
 | Collection | `/bo-suu-tap/:slug` | Tập sách chủ/nhân viên biên tập |
 | Detail | `/sach/:slug` | 2–8 ảnh thật, tiêu đề tên sách, giá tham khảo/mã/khả dụng, mô tả, mức đọc, link video đọc sách, trái tim và CTA Zalo |
 | Wishlist | `/quan-tam` | Danh sách lưu trên thiết bị; xóa sách; refresh trạng thái; copy danh sách |
-| About/How to buy | `/gioi-thieu`, `/cach-mua`, `/lien-he` | Nội dung và link thật do tiệm cung cấp |
+| About/Chính sách | `/ve-chung-toi` (thay `/lien-he`, 14/12), `/chinh-sach-bao-mat`, `/dieu-khoan-su-dung`, `/van-chuyen-doi-tra`; cách hỏi mua ở FAQ trang chủ | Nội dung và link thật do tiệm cung cấp/duyệt |
 | Admin | `/admin/...` | Login, dashboard thao tác, danh sách sản phẩm, editor, media, taxonomy |
 
 **Customer mobile-first:** thanh tìm kiếm dễ thấy; thẻ sách có ảnh nổi bật + giá, không có nhãn còn/hết hàng (10/12); lọc hiển thị qua bottom sheet; hình thực tế có thứ tự; nút hỏi mua/danh sách quan tâm ở vùng dễ bấm; không che ảnh sách bằng banner. Điều hướng qua lại giữ từ khóa và bộ lọc.
@@ -143,7 +143,7 @@ Không nối trực tiếp livestream claim, cọc 100.000đ/đơn, quy định 
 - Hiển thị Home, catalogue, collection, detail và các trang thông tin cơ bản.
 - Search theo tên/mã, case-insensitive; hỗ trợ tiếng Việt không dấu nếu có thể thực hiện bằng PostgreSQL unaccent hoặc giải pháp tương đương; chỉ công khai published listing.
 - Filter public **chỉ độ tuổi và thể loại**, với kiểu bìa áp dụng khi chọn thể loại ngoài Board book; chi tiết ở mục 3.1. Giữ sort mới nhất, giá tham khảo tăng/giảm; không có lọc giá, chủ đề, khả dụng hoặc mức đọc trong MVP.
-- Mã sách/slug ổn định; HTML ban đầu cho trang sách/danh sách có SEO title/description/canonical/OG image bằng giải pháp render được **kiểm chứng trên Cloudflare** (SSR hoặc SSG với cập nhật phù hợp).
+- Mã sách ổn định; link sách `/sach/<tên>-mm-…` tìm theo mã ở cuối, link cũ 301 (thay 14/12/2026, [Catalogue](../product/CATALOGUE.md#link-public-của-sách)); HTML ban đầu cho trang sách/danh sách có SEO title/description/canonical/OG image bằng giải pháp render được **kiểm chứng trên Cloudflare** (SSR hoặc SSG với cập nhật phù hợp).
 - Detail hiển thị 2–8 ảnh thật. FRONT/BACK bắt buộc. Hai vai trò ảnh bổ sung mặc định ẩn và có thể bật riêng. Contract ảnh, xóa mềm và hạn Thùng rác ở CATALOGUE.
 - Tiêu đề ghép `Tên | NXB | Tác giả | Độ tuổi`, lưu các trường riêng và bỏ phần thiếu/dấu phân cách thừa. Có mô tả, độ tuổi, mức đọc tham khảo, link video đọc sách tùy chọn và giá tham khảo.
 - Trái tim wishlist; “Liên hệ” cho mọi sách (10/12); “Tham gia cộng đồng để nhận thông tin ưu đãi” mở nhóm Zalo. Chuẩn bị nội dung/copy theo mục 0.1; không tự gửi, không giữ hàng; tiệm xác nhận giá và khả dụng. Link hotline và nhóm thật là đầu vào trước nghiệm thu.

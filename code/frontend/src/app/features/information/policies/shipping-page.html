@@ -1,0 +1,32 @@
+<app-breadcrumb [items]="breadcrumbs" />
+<article class="policy">
+  <p class="eyebrow">Tiệm sách Mẹ Mây</p>
+  <h1>Vận chuyển, keep đơn và đổi trả</h1>
+  <p class="effective muted">Ngày hiệu lực: {{ effective }}</p>
+
+  @for (item of beforeKeep; track item.question) {
+    <h2>{{ item.question }}</h2>
+    <div [innerHTML]="item.answerHtml"></div>
+  }
+
+  <h2>Keep đơn</h2>
+  <p>Chưa muốn nhận ngay? Mẹ Mây giữ sách cho bạn, gom thêm sách từ các buổi live và đơn sau rồi gửi chung một lần cho đỡ phí ship.</p>
+  <ol>
+    <li>Chốt sách với tiệm qua Zalo.</li>
+    <li>Cọc để giữ sách.</li>
+    <li>Giữ đến 14 ngày.</li>
+    <li>Báo chốt đơn khi muốn nhận.</li>
+  </ol>
+
+  @for (item of afterKeep; track item.question) {
+    <h2>{{ item.question }}</h2>
+    <div [innerHTML]="item.answerHtml"></div>
+  }
+
+  <h2>Kiểm hàng, đổi trả và đơn hoàn</h2>
+  <ul>
+    <li>Kiểm hàng khi nhận: bạn được mở kiện kiểm hàng khi nhận.</li>
+    <li>Đổi trả: liên hệ với tiệm để trao đổi.</li>
+    <li>Đơn bị hoàn về: liên hệ với tiệm để trao đổi.</li>
+  </ul>
+</article>

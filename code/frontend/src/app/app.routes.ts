@@ -184,14 +184,29 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'lien-he',
+        path: 've-chung-toi',
         loadComponent: () =>
-          import('./features/information/contact-page/contact-page').then((m) => m.ContactPage),
+          import('./features/information/about-page/about-page').then((m) => m.AboutPage),
       },
       {
         path: 'quan-tam',
         loadComponent: () =>
           import('./features/wishlist/wishlist-page/wishlist-page').then((m) => m.WishlistPage),
+      },
+      {
+        path: 'chinh-sach-bao-mat',
+        loadComponent: () =>
+          import('./features/information/policies/privacy-page').then((m) => m.PrivacyPage),
+      },
+      {
+        path: 'dieu-khoan-su-dung',
+        loadComponent: () =>
+          import('./features/information/policies/terms-page').then((m) => m.TermsPage),
+      },
+      {
+        path: 'van-chuyen-doi-tra',
+        loadComponent: () =>
+          import('./features/information/policies/shipping-page').then((m) => m.ShippingPage),
       },
       {
         path: '**',

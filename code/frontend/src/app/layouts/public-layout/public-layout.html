@@ -344,10 +344,10 @@
     </div>
   }
   <a
-    routerLink="/lien-he"
-    [class.active]="isActive('contact')"
-    [attr.aria-current]="isActive('contact') ? 'page' : null"
-    >Liên hệ</a
+    routerLink="/ve-chung-toi"
+    [class.active]="isActive('about')"
+    [attr.aria-current]="isActive('about') ? 'page' : null"
+    >Về chúng tôi</a
   >
 </nav>
 <dialog
@@ -513,11 +513,11 @@
         </div>
       }
       <a
-        routerLink="/lien-he"
-        [class.active]="isActive('contact')"
-        [attr.aria-current]="isActive('contact') ? 'page' : null"
+        routerLink="/ve-chung-toi"
+        [class.active]="isActive('about')"
+        [attr.aria-current]="isActive('about') ? 'page' : null"
         (click)="closeSidebar()"
-        >Liên hệ</a
+        >Về chúng tôi</a
       >
     </nav>
   </div>
@@ -530,12 +530,17 @@
       <p class="footer-tagline">Mỗi cuốn sách, một lần khám phá mới.</p>
       <nav class="footer-nav" aria-label="Thông tin tiệm">
         <a routerLink="/sach">Khám phá sách</a>
-        <a routerLink="/lien-he">Liên hệ</a>
+        <a routerLink="/ve-chung-toi">Về chúng tôi</a>
+      </nav>
+      <nav class="footer-nav" aria-label="Chính sách">
+        <a routerLink="/chinh-sach-bao-mat">Chính sách bảo mật</a>
+        <a routerLink="/dieu-khoan-su-dung">Điều khoản sử dụng</a>
+        <a routerLink="/van-chuyen-doi-tra">Vận chuyển, keep đơn và đổi trả</a>
       </nav>
       <p class="footer-support">
         Email CSKH: <a href="mailto:support@memaybooks.com">support@memaybooks.com</a>
       </p>
-      <small class="footer-note">Tiệm xác nhận giá và tình trạng khi trao đổi. Website không giữ sách.</small>
+      <small class="footer-note">Tiệm xác nhận giá và tình trạng khi trao đổi. Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.</small>
     </div>
     <div class="footer-connect">
       <h2 class="footer-heading">KẾT NỐI VỚI CHÚNG TÔI</h2>
