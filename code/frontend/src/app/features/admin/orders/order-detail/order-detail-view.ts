@@ -88,7 +88,8 @@ export type HeaderAction =
   | 'ship'
   | 'reopen'
   | 'tracking'
-  | 'return';
+  | 'return'
+  | 'correct';
 
 export const ACTION_LABELS: Record<HeaderAction, string> = {
   keep: 'Bắt đầu keep & trừ tồn',
@@ -99,6 +100,7 @@ export const ACTION_LABELS: Record<HeaderAction, string> = {
   reopen: 'Mở lại đơn đã chốt',
   tracking: 'Sửa mã vận đơn',
   return: 'Hoàn đơn',
+  correct: 'Sửa sách trong đơn',
 };
 
 export function primaryAction(d: OrderDetail): HeaderAction | null {
@@ -119,6 +121,8 @@ export function menuActions(d: OrderDetail): HeaderAction[] {
   if (d.status === 'COMPLETED' && d.shippingProvider !== 'PICKUP' && live.length === 1 && d.shipments.at(-1) === live[0] && live[0].state === 'HANDED_OVER')
     actions.push('reopen');
   if (d.status === 'COMPLETED') actions.push('tracking');
+  // Owner 14/12/2026: books found missing, extra or swapped after hand-over.
+  if (d.status === 'COMPLETED') actions.push('correct');
   if ((editable(d) || d.status === 'READY_TO_SHIP') && open) actions.push('cancel');
   return actions;
 }

@@ -22,7 +22,7 @@
     <form (ngSubmit)="submit()" #form="ngForm">
       <fieldset [disabled]="locked() || refreshing()">
         <header class="heading">
-          <h2 id="item-form-title">{{ item ? 'Sửa sách trong đơn' : 'Thêm sách vào đơn' }}</h2>
+          <h2 id="item-form-title">{{ item ? (staged() ? 'Sửa dòng sách' : 'Sửa sách trong đơn') : 'Thêm sách vào đơn' }}</h2>
           <button type="button" class="secondary" (click)="requestClose()" aria-label="Đóng">
             ×
           </button>
@@ -272,7 +272,7 @@
         <footer class="form-footer">
           <button type="button" class="secondary" (click)="requestClose()">Hủy</button
           ><button class="primary" [disabled]="!valid() || form.invalid">
-            {{ item ? 'Lưu dòng sách' : 'Thêm vào đơn' }}
+            {{ staged() ? (item ? 'Cập nhật dòng' : 'Thêm dòng') : item ? 'Lưu dòng sách' : 'Thêm vào đơn' }}
           </button>
         </footer>
       </fieldset>

@@ -60,13 +60,26 @@ import {
 } from './order-detail-view';
 import { OrderTimeline } from './order-timeline';
 import { OrderActionsMenu } from './order-actions-menu';
+import { OrderCorrectionDialog } from './order-correction-dialog';
+import {
+  CorrectionRow,
+  changesOf,
+  correctionSummary,
+  rowState,
+  stageAdd,
+  stageRemove,
+  stageUpdate,
+  startRows,
+  undoRemove,
+} from '../order-correction';
+import { shopDay } from '../../../../shared/date-presets/date-presets';
 import { FileUpload } from '../../../../shared/file-upload/file-upload';
 import { Toast } from '../../../../shared/toast/toast';
 type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
 const tabOf = (q: string | null | undefined): Tab => (q === 'bill' || q === 'total' ? 'bill' : 'detail');
 type Pending = {
-  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment';
+  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct';
   action?: OrderAction;
   itemId?: string;
   orderId?: string;
@@ -100,6 +113,7 @@ type Panel =
     OrderShippingForm,
     OrderTimeline,
     OrderActionsMenu,
+    OrderCorrectionDialog,
     FileUpload,
   ],
   templateUrl: './order-detail.html',
@@ -110,6 +124,7 @@ type Panel =
     './order-delivery.scss',
     './order-payment.scss',
     './order-item-check.scss',
+    './order-correction.scss',
   ],
 })
 export class OrderDetailPage {
@@ -296,6 +311,10 @@ export class OrderDetailPage {
   private reloadBill = true;
   /** Header actions reload the bill form afterwards, so unsaved bill edits are confirmed first. */
   runHeaderAction(action: HeaderAction) {
+    if (action === 'correct') {
+      this.startCorrection();
+      return;
+    }
     if (
       this.shippingForm()?.dirty() &&
       !window.confirm('Bill có thay đổi chưa lưu. Bỏ các thay đổi này và tiếp tục?')
@@ -721,7 +740,9 @@ export class OrderDetailPage {
                 ? this.api.removeItem(id, p.itemId!, p.body)
                 : p.kind === 'void'
                   ? this.api.voidPayment(id, p.itemId!, p.body)
-                  : p.kind === 'payment'
+                  : p.kind === 'correct'
+                    ? this.api.correct(id, p.body)
+                    : p.kind === 'payment'
                     ? this.api.recordPayment(id, p.body, this.payment.noProof ? null : this.paymentProof())
                     : this.api.command(id, p.action!, p.body);
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -734,6 +755,10 @@ export class OrderDetailPage {
         this.selectedCustomer.set(null);
         this.itemForm()?.close();
         if (p.kind === 'payment') this.chooseProof(null);
+        if (p.kind === 'correct') {
+          this.correctionRows.set(null);
+          this.reviewing.set(false);
+        }
         if (p.kind === 'command' || p.kind === 'update') this.reloadBill = true;
         this.duplicatePhoneWarning.set(r.duplicatePhoneMatches ?? []);
         this.toast.show('Đã lưu thao tác.');
@@ -773,6 +798,11 @@ export class OrderDetailPage {
   itemSaved(body: Omit<import('../order-models').ItemWrite, 'version' | 'requestId'>) {
     const d = this.order();
     if (!d) return;
+    const rows = this.correctionRows();
+    if (rows) {
+      this.stageLine(rows, body);
+      return;
+    }
     const item = this.itemForm()?.item;
     this.flashFor = item ? { id: item.id } : { before: new Set(d.items.map((i) => i.id)) };
     this.sendNew({
@@ -1083,6 +1113,95 @@ export class OrderDetailPage {
     this.mutate(panel as OrderAction, { reason });
   }
   readonly editable = computed(() => ['DRAFT', 'KEEPING'].includes(this.order()?.status ?? ''));
+  /** Owner 14/12/2026: lines of a completed order being corrected; nothing is saved until the owner confirms. */
+  readonly correctionRows = signal<CorrectionRow[] | null>(null);
+  readonly correctionChanges = computed(() => {
+    const rows = this.correctionRows();
+    return rows ? changesOf(rows) : [];
+  });
+  readonly correctionSummary = computed(() => {
+    const d = this.order(),
+      rows = this.correctionRows();
+    return d && rows ? correctionSummary(d, rows) : null;
+  });
+  readonly reviewing = signal(false);
+  readonly rowState = rowState;
+  startCorrection() {
+    const d = this.order();
+    if (!d || d.status !== 'COMPLETED' || this.busy() || this.pending()) return;
+    this.panel.set('');
+    this.checkingBooks.set(false);
+    this.error.set('');
+    this.fieldErrors.set({});
+    this.correctionRows.set(startRows(d));
+  }
+  cancelCorrection() {
+    if (this.busy()) return;
+    if (this.correctionChanges().length && !window.confirm('Bỏ các thay đổi sách chưa lưu?')) return;
+    this.correctionRows.set(null);
+    this.reviewing.set(false);
+    this.pending.set(null);
+    this.error.set('');
+    this.fieldErrors.set({});
+  }
+  openCorrectionItem(row: CorrectionRow | null) {
+    const d = this.order(),
+      rows = this.correctionRows();
+    if (d && rows) this.itemForm()?.open(d, row?.view ?? null, rows);
+  }
+  removeRow(key: string) {
+    this.correctionRows.update((rows) => rows && stageRemove(rows, key));
+  }
+  undoRow(key: string) {
+    this.correctionRows.update((rows) => rows && undoRemove(rows, key));
+  }
+  reviewCorrection() {
+    if (!this.correctionChanges().length) return;
+    this.error.set('');
+    this.fieldErrors.set({});
+    this.reviewing.set(true);
+  }
+  saveCorrection(reason: string) {
+    const d = this.order();
+    if (!d || !this.correctionChanges().length) return;
+    // A retry after a lost answer must reuse the request id; a new reason or new lines make a new request.
+    const p = this.pending();
+    const changes = this.correctionChanges();
+    if (p?.kind === 'correct' && p.body.reason === reason && JSON.stringify(p.body.changes) === JSON.stringify(changes)) {
+      this.retry();
+      return;
+    }
+    this.pending.set(null);
+    this.sendNew({ kind: 'correct', orderId: d.id, body: { version: d.version, requestId: crypto.randomUUID(), reason, changes } });
+  }
+  private stageLine(rows: CorrectionRow[], body: Omit<import('../order-models').ItemWrite, 'version' | 'requestId'>) {
+    const form = this.itemForm();
+    const editing = form?.item ?? null;
+    const { reason: _reason, ...line } = body;
+    const samePrice = !!editing && editing.unitPriceVnd === line.unitPriceVnd;
+    const view: OrderItem = {
+      id: editing?.id ?? '',
+      sourceType: line.sourceType,
+      bookCopyId: line.bookCopyId,
+      listingId: null,
+      bookCodeSnapshot: null,
+      titleSnapshot: line.title ?? '',
+      unitPriceVnd: line.unitPriceVnd,
+      quantity: line.quantity,
+      unitWeightGrams: line.unitWeightGrams,
+      addedAt: editing?.addedAt ?? new Date().toISOString(),
+      soldOn: line.soldOn ?? editing?.soldOn ?? shopDay(),
+      lotLabel: line.lotLabel ?? null,
+      flashSaleCampaignId: samePrice ? editing!.flashSaleCampaignId : null,
+      flashSaleCampaignName: samePrice ? editing!.flashSaleCampaignName : null,
+      categoryCode: line.categoryCode ?? null,
+      categoryName: null,
+      checkedAt: null,
+      ...form?.preview(),
+    };
+    this.correctionRows.set(editing ? stageUpdate(rows, editing.id, line, view) : stageAdd(rows, line, view));
+    form?.close();
+  }
   toggleCheckMode() {
     if (!this.checkable()) return;
     this.checkingBooks.update((v) => !v);
@@ -1155,6 +1274,7 @@ export class OrderDetailPage {
     return (
       !!this.panel() ||
       !!this.selectedCustomer() ||
+      this.correctionChanges().length > 0 ||
       !!this.itemForm()?.dirty() ||
       !!this.shippingForm()?.dirty()
     );

@@ -1,0 +1,28 @@
+h3 {
+  margin: 12px 0 6px;
+  font-size: 0.95rem;
+}
+.changes,
+.stock {
+  margin: 0;
+  padding-left: 18px;
+}
+.stock {
+  list-style: none;
+  padding-left: 0;
+}
+.stock li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stock strong {
+  color: #b42318;
+}
+.stock strong.up {
+  color: #067647;
+}
+label > span,
+.split-line > span {
+  font-weight: 700;
+}

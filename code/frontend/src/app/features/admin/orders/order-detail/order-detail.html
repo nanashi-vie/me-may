@@ -178,22 +178,24 @@
             Xuất bill
           </button>
         }
-        @if (primary(); as a) {
-          <button
-            type="button"
-            class="primary"
-            [disabled]="busy() || !!pending() || (a === 'ship' && !allItemsChecked())"
-            (click)="runHeaderAction(a)"
-          >
-            {{ actionLabel(a, d) }}
-          </button>
+        @if (!correctionRows()) {
+          @if (primary(); as a) {
+            <button
+              type="button"
+              class="primary"
+              [disabled]="busy() || !!pending() || (a === 'ship' && !allItemsChecked())"
+              (click)="runHeaderAction(a)"
+            >
+              {{ actionLabel(a, d) }}
+            </button>
+          }
+          <app-order-actions-menu
+            [orderCode]="d.orderCode"
+            [actions]="menu()"
+            [disabled]="busy() || !!pending()"
+            (select)="runHeaderAction($event)"
+          />
         }
-        <app-order-actions-menu
-          [orderCode]="d.orderCode"
-          [actions]="menu()"
-          [disabled]="busy() || !!pending()"
-          (select)="runHeaderAction($event)"
-        />
       </div>
     </header>
     @if (primary() === 'ship' && uncheckedItemCount()) {
@@ -635,9 +637,9 @@
                   : d.totals.totalBookWeightGrams + ' g'
               }}
             </p>
-            @if (editable() || checkable()) {
+            @if (editable() || checkable() || correctionRows()) {
               <div class="actions">
-                @if (checkable()) {
+                @if (checkable() && !correctionRows()) {
                   <button
                     type="button"
                     class="small check-books"
@@ -652,11 +654,11 @@
                     }}/{{ d.items.length }})@if (allItemsChecked()) { ✓ }
                   </button>
                 }
-                @if (editable()) {
+                @if (editable() || correctionRows()) {
                   <button
                     class="dark small add-book"
-                    [disabled]="busy() || !!pending()"
-                    (click)="itemForm()?.open(d)"
+                    [disabled]="busy() || (!!pending() && !correctionRows())"
+                    (click)="correctionRows() ? openCorrectionItem(null) : itemForm()?.open(d)"
                   >
                     ＋ Thêm sách
                   </button>
@@ -664,6 +666,22 @@
               </div>
             }
           </div>
+          @if (correctionRows()) {
+            <div class="correction-bar" role="status">
+              <strong>Đang sửa sách trong đơn — thay đổi chưa được lưu</strong>
+              <div class="actions">
+                <button type="button" class="secondary small" [disabled]="busy()" (click)="cancelCorrection()">Hủy</button>
+                <button
+                  type="button"
+                  class="primary small"
+                  [disabled]="busy() || !correctionChanges().length"
+                  (click)="reviewCorrection()"
+                >
+                  Xong, nhập lý do
+                </button>
+              </div>
+            </div>
+          }
           <div
             #itemScroll
             class="table-scroll item-scroll"
@@ -686,6 +704,54 @@
                 </tr>
               </thead>
               <tbody>
+                @if (correctionRows(); as rows) {
+                  @for (row of rows; track row.key) {
+                    @let item = row.view;
+                    @let state = rowState(row);
+                    <tr [attr.data-item]="row.key" [class.removed]="state === 'removed'" [class.added]="state === 'added'" [class.updated]="state === 'updated'">
+                      <td class="lot">{{ item.lotLabel || '—' }}</td>
+                      <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
+                      <td>
+                        @if (item.coverUrl) {
+                          <img class="cover" [src]="item.coverUrl" alt="" loading="lazy" />
+                        } @else {
+                          <span class="cover empty" aria-hidden="true"></span>
+                        }
+                      </td>
+                      <td>
+                        <strong>{{ item.titleSnapshot }}</strong>
+                        @if (state === 'added') {
+                          <span class="row-tag">Mới</span>
+                        } @else if (state === 'updated') {
+                          <span class="row-tag">Đã sửa</span>
+                        } @else if (state === 'removed') {
+                          <span class="row-tag">Bỏ</span>
+                        }
+                        <small>{{
+                          item.sourceType === 'CATALOG'
+                            ? 'Website · ' + item.bookCodeSnapshot
+                            : item.categoryName
+                              ? 'Sách ngoài · ' + item.categoryName
+                              : 'Sách ngoài'
+                        }}</small>
+                      </td>
+                      <td class="number">{{ money(item.unitPriceVnd) }}</td>
+                      <td class="number">{{ item.quantity }}</td>
+                      <td class="number">{{ item.unitWeightGrams ?? 'Chưa có' }}</td>
+                      <td class="number">{{ money(item.unitPriceVnd * item.quantity) }}</td>
+                      <td>
+                        <div class="actions">
+                          @if (state === 'removed') {
+                            <button class="text-button neutral" [disabled]="busy()" (click)="undoRow(row.key)">Hoàn tác</button>
+                          } @else {
+                            <button class="text-button neutral" [disabled]="busy()" (click)="openCorrectionItem(row)">Sửa</button>
+                            <button class="text-button danger-text" [disabled]="busy()" (click)="removeRow(row.key)">Xóa</button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                } @else {
                 @for (item of d.items; track item.id) {
                   <tr
                     [attr.data-item]="item.id"
@@ -757,6 +823,7 @@
                     <td colspan="9" class="empty">Chưa có sách trong đơn.</td>
                   </tr>
                 }
+                }
               </tbody>
             </table>
           </div>
@@ -765,7 +832,7 @@
           <div class="card-head">
             <h2 id="payment-title">Thanh toán</h2>
             <div class="actions">
-              @if (d.status !== 'CANCELLED') {
+              @if (d.status !== 'CANCELLED' && !correctionRows()) {
                 <button
                   class="dark small"
                   [disabled]="busy() || !!pending()"
@@ -774,7 +841,7 @@
                   Nhận cọc
                 </button>
               }
-              @if (d.totals.paidAmount > 0) {
+              @if (d.totals.paidAmount > 0 && !correctionRows()) {
                 <button
                   class="secondary small"
                   [disabled]="busy() || !!pending()"
@@ -1230,6 +1297,16 @@
     </div>
   }
   <app-customer-form (saved)="customerSaved($event)" />
+  @if (reviewing() && correctionSummary(); as summary) {
+    <app-order-correction-dialog
+      [summary]="summary"
+      [busy]="busy()"
+      [error]="error()"
+      [fieldErrors]="fieldErrors()"
+      (save)="saveCorrection($event)"
+      (cancel)="reviewing.set(false)"
+    />
+  }
   <app-order-item-form
     (retry)="retry()"
     (refreshRequested)="refresh()"
