@@ -38,6 +38,11 @@ public final class PublicCatalogueDtos {
                     conditionNote, priceMinVnd, priceMaxVnd, salePriceVnd, saleEndsAt, weightG, description,
                     readingLevel, readingVideoUrl, availability, media, variants, features, List.of());
         }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("urlSlug")
+        public String urlSlug() {
+            return BookUrls.slug(title, bookCode);
+        }
     }
 
     public record Collection(String slug, String name) {
@@ -64,6 +69,10 @@ public final class PublicCatalogueDtos {
     public record BookSuggestion(String bookCode, String slug, String title, String publisher,
             Long priceMinVnd, Long priceMaxVnd, Long salePriceVnd, Instant saleEndsAt,
             String availability, Media cover) {
+        @com.fasterxml.jackson.annotation.JsonProperty("urlSlug")
+        public String urlSlug() {
+            return BookUrls.slug(title, bookCode);
+        }
     }
 
     public record SearchSuggestions(List<String> keywords, List<BookSuggestion> books, List<TopicChip> topics) {
