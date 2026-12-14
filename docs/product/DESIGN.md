@@ -9,7 +9,7 @@ Cập nhật 22/10/2026. Phạm vi M0 và baseline MVP trước M2 đã duyệt;
 | `/` | Home nhiều hàng sách | Tìm kiếm, mở nhóm, xem cuốn |
 | `/sach` | Catalogue đầy đủ | Tìm/lọc/sắp xếp/phân trang; filter lưu URL |
 | `/bo-suu-tap/:slug` | Nhóm biên tập | Duyệt các cuốn thuộc nhóm |
-| `/sach/:slug` | Chi tiết một cuốn vật lý | Xem 2–8 ảnh và mô tả; trái tim wishlist; liên hệ qua Zalo; tham gia nhóm |
+| `/sach/:slug` (`<tên>-mm-…`, [link sách](CATALOGUE.md#link-public-của-sách)) | Chi tiết một cuốn vật lý | Xem 2–8 ảnh và mô tả; trái tim wishlist; liên hệ qua Zalo; tham gia nhóm |
 | `/quan-tam` | Danh sách cục bộ trên thiết bị | Xem trạng thái mới; xóa; sao chép nhiều cuốn; mở kênh chat |
 | `/lien-he` | Nội dung cửa hàng | Đọc thông tin thật, chọn liên hệ |
 | `/admin/dang-nhap` | Đăng nhập quản trị | Xác thực Owner/Staff |

@@ -6485,3 +6485,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chỉ đổi tài liệu, không chạy lại test; đã kiểm liên kết local và giới hạn 400 dòng.
 - **Còn mở**: các Minor ghi ở C03; dữ liệu thử trong `me_may_dev` còn nguyên. Agent chưa tự mở–lưu bằng Excel thật.
 - **Git & tiếp theo**: push `dev`. Owner merge `main`, deploy backend trước frontend theo ROLLOUT_CHECKS mục V52.
+
+### 2026-12-14 — BOOK-URL-01 — Link sách có tên sách, 301 link cũ, sitemap
+
+- **Mục tiêu (owner yêu cầu và duyệt 14/12, Asia/Ho_Chi_Minh)**: đổi link sách từ `/sach/mm-000767` sang `/sach/<tên>-mm-000767` cho SEO/CTR, không gãy link cũ; thêm sitemap/robots. Spec `docs/specs/BOOK_URLS.md`, plan `docs/specs/BOOK_URLS_PLAN.md`; branch `claude/book-urls` từ `dev` `b9d472e`.
+- **Quyết định**: tính `urlSlug` lúc đọc (`BookUrls.slug`, dùng lại `TopicService.slugify`, tên ≤ 80 ký tự), không migration; `listing.slug` = mã vẫn là khóa API và URL ảnh. Frontend tìm sách theo mã ở cuối URL; SSR đặt `RESPONSE_INIT` 301 + `Location` (giữ query), trình duyệt `replaceState`. Khác spec 4.4: `robots.txt` do worker sinh theo origin, không ghi cứng domain.
+- **File**: backend `BookUrls`, `PublicCatalogueDtos` (`urlSlug`), `PublicCatalogueController` (`GET /api/v1/sitemap`), `SecurityConfiguration`; frontend `book-url.ts`, `book-detail`, `book-card`, `wishlist-page`, `search-bar`, `public.models`, `worker-runtime.ts`; docs CATALOGUE, DESIGN, MASTER_PLAN, CONTENT_PROTECTION, README, PROGRESS.
+- **Kiểm tra**: `bash code/backend/run-local.sh -q test -Dtest='vn.memay.catalogue.**,vn.memay.auth.**,vn.memay.taxonomy.**'` (root) → exit 0, surefire 0 lỗi; `npm test` (`code/frontend`) → 106 file, 1038 test đạt (sau thêm test worker: `worker-runtime.spec` 25 đạt). `npm run dev:workers` + backend local: `/sach/mm-000001` và `/sach/MM-000001?utm_source=zalo` → 301 về `/sach/sach-1-mm-000001` (giữ query), tên sai → 301, link đúng 200 với canonical/`og:url` mới, `/sach/khong-co-ma` 404; `/sach` có link mới; `robots.txt`, `sitemap.xml` đúng.
+- **Lỗi có sẵn, không do thay đổi này**: `scripts/check-ssr.mjs` đòi chữ "Khám phá thế giới lớn." ở `/` nhưng chữ này không còn trong code; bỏ đúng dòng đó thì mọi kiểm SSR còn lại PASS. Chưa sửa script.
+- **Chưa chạy**: full `verify` backend; production/staging; Google Search Console.
+- **Git & tiếp theo**: commit trên `claude/book-urls`, merge vào `dev` local, chưa push. Sau deploy: `curl -I` link cũ trên production, gửi sitemap lên Search Console; owner nghiệm thu thì gộp spec vào CATALOGUE, xóa spec/plan.

@@ -369,3 +369,12 @@ phân biệt tất cả, công khai, ẩn từng đăng và chưa xuất bản.
 OWNER quản lý tối đa10banner tại `/admin/sach-noi-bat`, cấu hình/version
 riêng với ghim sách. Contract/recipe/backup/rollout và bằng chứng ở
 [HERO_BANNERS](HERO_BANNERS.md); khung3:1,5giây, mọi ảnh dẫn `/sach`.
+
+## Link public của sách
+
+Duyệt 14/12/2026 (`BOOK-URL-01`, [spec](../specs/BOOK_URLS.md)).
+
+- Trang sách là `/sach/<tên-không-dấu>-<mã thường>`, ví dụ `/sach/365-stories-and-rhymes-for-girls-mm-000767`. Backend tính `urlSlug` lúc đọc bằng `BookUrls.slug(title, bookCode)`: phần tên tối đa 80 ký tự, tên rỗng thì chỉ còn mã. Không lưu vào DB.
+- `listing.slug` (= mã thường) vẫn là khóa của API `/api/v1/books/{slug}` và URL ảnh. Frontend lấy mã ở cuối URL bằng `bookCodeFromParam` và dựng link bằng `bookPath`.
+- Link chỉ có mã, tên cũ hoặc viết hoa: SSR trả 301 về link đúng (giữ query), trình duyệt dùng `replaceState`. Không có mã thì 404.
+- Worker phục vụ `/robots.txt` (chặn `/admin`, `/quan-tam`) và `/sitemap.xml` dựng từ `GET /api/v1/sitemap` theo origin của request. Sitemap gồm trang chủ, `/sach`, bộ sưu tập, chủ đề có sách và sách `PUBLISHED` chưa xóa.
