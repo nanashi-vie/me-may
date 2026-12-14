@@ -194,6 +194,21 @@ export const routes: Routes = [
           import('./features/wishlist/wishlist-page/wishlist-page').then((m) => m.WishlistPage),
       },
       {
+        path: 'chinh-sach-bao-mat',
+        loadComponent: () =>
+          import('./features/information/policies/privacy-page').then((m) => m.PrivacyPage),
+      },
+      {
+        path: 'dieu-khoan-su-dung',
+        loadComponent: () =>
+          import('./features/information/policies/terms-page').then((m) => m.TermsPage),
+      },
+      {
+        path: 'van-chuyen-doi-tra',
+        loadComponent: () =>
+          import('./features/information/policies/shipping-page').then((m) => m.ShippingPage),
+      },
+      {
         path: '**',
         loadComponent: () => import('./features/information/not-found').then((m) => m.NotFound),
       },

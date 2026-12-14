@@ -31,6 +31,19 @@ describe('Public theme switch', () => {
   }
   afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); localStorage.clear(); });
 
+  it('links the three policy pages from the footer with the keep note', async () => {
+    const { f } = await setup();
+    const footer = f.nativeElement.querySelector('footer') as HTMLElement;
+    const nav = footer.querySelector('nav[aria-label="Chính sách"]')!;
+    expect([...nav.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent?.trim()])).toEqual([
+      ['/chinh-sach-bao-mat', 'Chính sách bảo mật'],
+      ['/dieu-khoan-su-dung', 'Điều khoản sử dụng'],
+      ['/van-chuyen-doi-tra', 'Vận chuyển, keep đơn và đổi trả'],
+    ]);
+    expect(footer.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
+    expect(footer.textContent).not.toContain('Website không giữ sách.');
+  });
+
   it('counts one visit after the first browser render', async () => {
     visit.mockClear();
     await setup();
