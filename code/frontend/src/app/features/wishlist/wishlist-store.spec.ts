@@ -39,6 +39,13 @@ describe('Device wishlist', () => {
     reopened.initialize();
     expect(reopened.has('MM-1000000')).toBe(true);
   });
+  it('clear empties codes and storage', () => {
+    const s = setup('["MM-000001","MM-000002"]');
+    s.initialize();
+    s.clear();
+    expect(s.codes()).toEqual([]);
+    expect(data.get(WISHLIST_KEY)).toBe('[]');
+  });
   it('sanitizes invalid codes and duplicates without accepting out-of-range or noncanonical codes', () => {
     const s = setup(
       JSON.stringify([

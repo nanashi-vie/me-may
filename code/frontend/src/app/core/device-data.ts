@@ -1,0 +1,36 @@
+import { DOCUMENT } from '@angular/common';
+import { Injectable, inject } from '@angular/core';
+import { VIEWS_KEY, VISIT_KEY } from './metrics/metrics-beacon';
+import { WISHLIST_KEY, WishlistStore } from '../features/wishlist/wishlist-store';
+import { SEARCH_HISTORY_KEY } from '../layouts/public-layout/search-bar';
+import { UI_LANG_KEY } from '../layouts/public-layout/public-layout';
+
+/** Customer data the public site keeps in this browser. The staff hint `memay.admin.v1` is not customer data. */
+export const DEVICE_DATA_KEYS = [
+  WISHLIST_KEY,
+  SEARCH_HISTORY_KEY,
+  VISIT_KEY,
+  VIEWS_KEY,
+  UI_LANG_KEY,
+  'memay.theme.v1',
+] as const;
+
+@Injectable({ providedIn: 'root' })
+export class DeviceData {
+  private readonly document = inject(DOCUMENT);
+  private readonly wishlist = inject(WishlistStore);
+
+  /** Removes every key; returns false when the browser refused any of them. */
+  clear(): boolean {
+    this.wishlist.clear();
+    let ok = true;
+    for (const key of DEVICE_DATA_KEYS) {
+      try {
+        this.document.defaultView?.localStorage.removeItem(key);
+      } catch {
+        ok = false;
+      }
+    }
+    return ok;
+  }
+}
