@@ -31,6 +31,7 @@ import { PageMetadata } from '../../core/page-metadata';
 import { HowToBuyDialog } from './how-to-buy-dialog/how-to-buy-dialog';
 import { CommunityDialog, COMMUNITY_URL } from './community-dialog/community-dialog';
 import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dialog';
+import { HomeFaq } from './home-faq/home-faq';
 
 @Component({
   selector: 'app-home-page',
@@ -44,6 +45,7 @@ import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dial
     HowToBuyDialog,
     ShippingPromoDialog,
     CommunityDialog,
+    HomeFaq,
   ],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',

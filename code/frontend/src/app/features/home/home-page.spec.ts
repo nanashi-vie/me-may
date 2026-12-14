@@ -304,6 +304,7 @@ describe('HomePage banner info boxes', () => {
     errorFixture.detectChanges();
     expect(errorEl.querySelector('.hero .carousel-skeleton')).toBeNull();
     expect(errorEl.querySelector('app-public-error')).toBeTruthy();
+    expect(errorEl.querySelector('app-home-faq section#cau-hoi-thuong-gap')).toBeTruthy();
   });
 });
 

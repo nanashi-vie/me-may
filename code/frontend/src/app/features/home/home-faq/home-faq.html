@@ -1,0 +1,11 @@
+<section class="home-faq" [id]="anchor" aria-labelledby="home-faq-title">
+  <h2 id="home-faq-title" tabindex="-1">{{ title }}</h2>
+  <p class="intro">{{ intro }}</p>
+  <h3 class="faq-heading">Câu hỏi thường gặp</h3>
+  @for (item of items; track item.question) {
+    <details [open]="$first">
+      <summary>{{ item.question }}</summary>
+      <div class="answer" [innerHTML]="item.answerHtml"></div>
+    </details>
+  }
+</section>
