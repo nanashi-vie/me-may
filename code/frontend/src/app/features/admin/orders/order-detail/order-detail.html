@@ -729,7 +729,7 @@
                           {{ isItemChecked(item) ? 'Đã kiểm' : 'Chưa kiểm' }}
                         </span>
                       } @else {
-                        @if (editable() || correctable()) {
+                        @if (editable()) {
                           <div class="actions">
                             <button
                               class="text-button neutral"

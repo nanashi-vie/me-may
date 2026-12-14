@@ -44,7 +44,7 @@ import {
 import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
 import { OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
-import { correctable, integer, keepEnd, orderError, vnd } from '../order-values';
+import { integer, keepEnd, orderError, vnd } from '../order-values';
 import {
   ACTION_LABELS,
   HeaderAction,
@@ -1082,7 +1082,6 @@ export class OrderDetailPage {
     }
     this.mutate(panel as OrderAction, { reason });
   }
-  readonly correctable = computed(() => !!this.order() && correctable(this.order()!));
   readonly editable = computed(() => ['DRAFT', 'KEEPING'].includes(this.order()?.status ?? ''));
   toggleCheckMode() {
     if (!this.checkable()) return;
