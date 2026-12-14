@@ -216,7 +216,7 @@ describe('deployed Worker origin boundary', () => {
       MEMAY_WORKER_NAME: 'me-may',
     };
     const response = await handleWorkerRequest(
-      new Request('https://me-may.account.workers.dev/lien-he', {
+      new Request('https://me-may.account.workers.dev/ve-chung-toi', {
         headers: { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'http' },
       }),
       online,
@@ -237,14 +237,14 @@ describe('deployed Worker origin boundary', () => {
       'http://me-may.account.workers.dev',
     ]) {
       const response = await handleWorkerRequest(
-        new Request(origin + '/lien-he'),
+        new Request(origin + '/ve-chung-toi'),
         { ...env, MEMAY_SITE_ORIGIN: undefined, MEMAY_WORKER_NAME: 'me-may' },
         async () => new Response('unexpected'),
       );
       expect(response.status).toBe(400);
     }
     const response = await handleWorkerRequest(
-      new Request('https://evil.example/lien-he'),
+      new Request('https://evil.example/ve-chung-toi'),
       env,
       async () => new Response('unexpected'),
     );
@@ -479,6 +479,16 @@ describe('public banner proxy', () => {
       );
     }
   });
+});
+describe('old contact page (HOME-FAQ-01)', () => {
+  for (const path of ['/lien-he?utm_source=zalo', '/lien-he/?utm_source=zalo'])
+    it(`redirects ${path} to /ve-chung-toi keeping query`, async () => {
+      const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787' + path), env, async () => {
+        throw Error('unexpected SSR');
+      });
+      expect(r.status).toBe(301);
+      expect(r.headers.get('location')).toBe('http://127.0.0.1:8787/ve-chung-toi?utm_source=zalo');
+    });
 });
 describe('robots.txt and sitemap.xml (BOOK-URL-01)', () => {
   it('serves robots.txt that hides admin and points to the sitemap on this origin', async () => {

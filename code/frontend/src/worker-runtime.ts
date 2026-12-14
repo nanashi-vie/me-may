@@ -216,6 +216,9 @@ export async function handleWorkerRequest(
       new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }),
     );
   }
+  if (url.pathname === '/lien-he' || url.pathname === '/lien-he/') {
+    return noStore(new Response(null, { status: 301, headers: { Location: `${url.origin}/ve-chung-toi${url.search}` } }));
+  }
   if (url.pathname === '/robots.txt') {
     const robots = ['User-agent: *', 'Disallow: /admin', 'Disallow: /quan-tam', '', `Sitemap: ${url.origin}/sitemap.xml`, ''];
     return noStore(new Response(robots.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));

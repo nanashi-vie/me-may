@@ -31,6 +31,23 @@ describe('Public theme switch', () => {
   }
   afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); localStorage.clear(); });
 
+  it('links About us from desktop menu, mobile menu and footer, and marks it current', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: '', component: PublicLayout, children: [{ path: 've-chung-toi', component: DummyPage }, { path: '', component: DummyPage }] }]),
+      { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/ve-chung-toi');
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('a[href="/lien-he"]')).toBeNull();
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('a[href="/ve-chung-toi"]')];
+    expect(links.length).toBe(3);
+    for (const link of links) expect(link.textContent?.trim()).toBe('Về chúng tôi');
+    expect(root.querySelector('.public-nav a[href="/ve-chung-toi"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
   it('links the three policy pages from the footer with the keep note', async () => {
     const { f } = await setup();
     const footer = f.nativeElement.querySelector('footer') as HTMLElement;
@@ -120,6 +137,7 @@ describe('Public theme switch', () => {
             { path: 'sach', component: DummyPage },
             { path: 'sach/:slug', component: DummyPage },
             { path: 'quan-tam', component: DummyPage },
+            { path: 've-chung-toi', component: DummyPage },
           ],
         },
       ]),

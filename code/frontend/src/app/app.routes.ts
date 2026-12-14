@@ -184,9 +184,9 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'lien-he',
+        path: 've-chung-toi',
         loadComponent: () =>
-          import('./features/information/contact-page/contact-page').then((m) => m.ContactPage),
+          import('./features/information/about-page/about-page').then((m) => m.AboutPage),
       },
       {
         path: 'quan-tam',

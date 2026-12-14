@@ -119,9 +119,9 @@ describe('public shell', () => {
     harness.detectChanges();
     const root = harness.routeNativeElement!;
 
-    expect(root.querySelector('.header-links a[href="/lien-he"]')).toBeNull();
+    expect(root.querySelector('.header-links a[href="/ve-chung-toi"]')).toBeNull();
     expect(root.querySelector('.header-links')?.textContent).not.toContain('Nhắn tiệm');
-    expect(root.querySelector('.public-nav a[href="/lien-he"]')).not.toBeNull();
+    expect(root.querySelector('.public-nav a[href="/ve-chung-toi"]')).not.toBeNull();
 
     const wishlistLink = root.querySelector<HTMLAnchorElement>('.header-links a.wishlist-link')!;
     expect(wishlistLink).not.toBeNull();
