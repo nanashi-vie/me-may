@@ -5,7 +5,7 @@ import { OrderCorrectionDialog } from './order-correction-dialog';
 describe('OrderCorrectionDialog', () => {
   const summary = {
     lines: ['Bỏ Book A x1'],
-    stock: [{ bookCode: 'MM-000006', title: 'Book A', delta: 1 }],
+    stock: [{ bookCode: 'MM-000006', title: 'Book A', delta: 1, restock: 0 }],
     totalBefore: 300000,
     totalAfter: 200000,
     due: -100000,
@@ -29,7 +29,7 @@ describe('OrderCorrectionDialog', () => {
     expect(text()).toContain('100.000đ');
   });
   it('says what is still to collect', () => {
-    const { text } = setup({ summary: { ...summary, totalAfter: 350000, due: 50000, stock: [{ bookCode: 'MM-000006', title: 'Book A', delta: -1 }] } });
+    const { text } = setup({ summary: { ...summary, totalAfter: 350000, due: 50000, stock: [{ bookCode: 'MM-000006', title: 'Book A', delta: -1, restock: 0 }] } });
     expect(text()).toContain('Còn thu');
     expect(text()).toContain('−1');
   });
@@ -46,6 +46,11 @@ describe('OrderCorrectionDialog', () => {
     expect(save().disabled).toBe(false);
     save().click();
     expect(saved).toHaveBeenCalledWith('Forgot one book');
+  });
+  it('says when a sold-out book is restocked before it is taken', () => {
+    const { text } = setup({ summary: { ...summary, stock: [{ bookCode: 'MM-000012', title: '12', delta: 0, restock: 1, take: 1 }] } });
+    expect(text()).toContain('MM-000012');
+    expect(text()).toContain('tăng tồn 1, đơn lấy 1');
   });
   it('shows the error and each line error', () => {
     const { text } = setup({ error: 'Sách không còn đủ số lượng.', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn MM-000008 (còn 0 cuốn)'] } });

@@ -96,12 +96,19 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(jdbc.queryForObject("select quantity from order_items where id=?",Long.class,second)).isEqualTo(1);
   assertThat(reserved(web.id())).isEqualTo(3);
  }
+ @Test void draftShortageNamesTheOrder(){
+  var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
+  long o=draft();catalogLine(o,web.id(),1);line(o,"Alpha",1000,1);
+  jdbc.update("update book_variant set stock=0 where book_copy_id=?",Long.parseLong(web.id()));
+  var file=edit(exported(),s->{for(int r=1;r<=s.getLastRowNum();r++)if("Alpha".equals(s.getRow(r).getCell(10).getStringCellValue()))s.getRow(r).getCell(8).setCellValue(DAY.minusDays(1));});
+  assertThatThrownBy(()->confirm(file)).isInstanceOfSatisfying(BookImportException.class,e->assertThat(e.issues.getFirst().message()).contains(code(o)));
+ }
  @Test void failureRollsBackEverything(){
   var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
   long a=draft();line(a,"Alpha",1000,1);long b=draft();catalogLine(b,web.id(),1);keep(b);
   var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(4);add(s,10,code(b),bookCode(web.id()),null,null,null,1,1000,null);});
   var before=List.of(titles(a),titles(b));
-  assertThatThrownBy(()->confirm(file)).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(422);assertThat(e.issues.getFirst().row()).isEqualTo(11);assertThat(e.issues.getFirst().message()).isEqualTo("Không đủ tồn kho cho sách này.");});
+  assertThatThrownBy(()->confirm(file)).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(422);assertThat(e.issues.getFirst().row()).isEqualTo(11);assertThat(e.issues.getFirst().message()).startsWith("Không đủ tồn kho cho sách này hoặc sách khác trong đơn DH-");});
   assertThat(List.of(titles(a),titles(b))).isEqualTo(before);
   assertThat(jdbc.queryForObject("select count(*) from order_action_notes where operation='RECONCILE_IMPORT'",Long.class)).isZero();
  }

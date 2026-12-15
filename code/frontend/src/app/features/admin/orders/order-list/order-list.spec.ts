@@ -214,6 +214,14 @@ describe('OrderList', () => {
     f.detectChanges();
     expect(TestBed.inject(Toast).message()).toContain('DH-000001');
   });
+  it('counts the cards again after an order goes to or comes back from the trash', async () => {
+    const { c, api } = await setup();
+    const calls = api.salesSummary.mock.calls.length;
+    c.onTrashed('DH-000001');
+    expect(api.salesSummary).toHaveBeenCalledTimes(calls + 1);
+    c.refresh();
+    expect(api.salesSummary).toHaveBeenCalledTimes(calls + 2);
+  });
   async function show(patch: object) {
     const t = await setup();
     const result = page('DH-000001');

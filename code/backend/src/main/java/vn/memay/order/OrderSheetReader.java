@@ -22,6 +22,8 @@ public class OrderSheetReader {
  public record FileRow(int row,String itemId,String customerCode,String customerName,String orderCode,String bookCode,String lot,String soldOn,String category,String title,String quantity,String unitPrice,String weight,boolean broken){}
  public record Parsed(String sheet,List<FileRow> rows,List<ImportIssue> issues){}
  private static final List<String> IDENTITY=List.of("Mã dòng","Mã đơn","Mã sách","Tên sách");
+ /** Shown in the export for the owner, never imported, so a broken formula there costs nothing. */
+ private static final Set<String> NOT_READ=Set.of("Nguồn khách","Trạng thái");
  private record Table(XSSFSheet sheet,int header,Map<String,Integer> columns){}
  public Parsed read(byte[] bytes){
   Path file=null;
@@ -39,6 +41,7 @@ public class OrderSheetReader {
    var v=new HashMap<String,String>();var broken=new ArrayList<ImportIssue>();int number=i+1;
    t.columns().forEach((name,c)->{
     var cell=row.getCell(c);
+    if(NOT_READ.contains(name))return;
     if(unusable(cell)){broken.add(new ImportIssue(sheet,number,name,"formula","Công thức chưa có kết quả. Mở file bằng Excel, lưu lại rồi nhập."));v.put(name,"");}
     else v.put(name,value(cell,name));
    });

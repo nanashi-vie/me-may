@@ -94,7 +94,7 @@ describe('OrderDetail', () => {
     form.open(c.order()!);
     c.itemSaved({} as any);
     expect(read).toHaveBeenCalledOnce();
-    if (error === 'stock_changed') expect(form.error()).toBe('Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.');
+    expect(form.error()).toBe('Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.');
     form.open(c.order()!, { id: '9', sourceType: 'CATALOG', bookCopyId: '6' } as any);
     c.itemSaved({} as any);
     expect(api.updateItem).toHaveBeenCalledOnce();
@@ -224,6 +224,36 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).toBeNull();
       expect(c.reviewing()).toBe(false);
       vi.restoreAllMocks();
+    });
+    it('shows a refused change under its own row, not as a raw key', async () => {
+      const { f, c, api } = await start();
+      (api as any).correct.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn MM-000006 (còn 0 cuốn)'] } } })));
+      c.removeRow('9');
+      c.reviewCorrection();
+      c.saveCorrection('Missing book');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('tr[data-item="9"] + tr .row-error, tr[data-item="9"] .row-error')?.textContent).toContain('Không đủ tồn MM-000006');
+      expect(f.nativeElement.textContent).not.toContain('changes[0]');
+      expect(f.nativeElement.querySelector('app-order-correction-dialog')?.textContent).toContain('Book A: Không đủ tồn MM-000006');
+    });
+    it('drops refused-change messages once the owner changes the rows', async () => {
+      const { f, c, api } = await start();
+      (api as any).correct.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn'] } } })));
+      c.removeRow('9');
+      c.reviewCorrection();
+      c.saveCorrection('Missing book');
+      c.undoRow('9');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('.row-error')).toBeNull();
+    });
+    it('keeps the request keys off the page banner and every message in the summary', async () => {
+      const { f, c } = await start();
+      c.fieldErrors.set({ changes: ['Đơn phải còn ít nhất một cuốn.'], reason: ['Chưa có thông tin nào thay đổi'], 'changes[0].quantity': ['A'], 'changes[1].quantity': ['B'] });
+      c.correctionRows.set([c.correctionRows()![0], { ...c.correctionRows()![0], key: 'x' }]);
+      c.correctionRows.update((rows) => rows!.map((r, i) => (i ? { ...r, original: null } : { ...r, line: null })));
+      f.detectChanges();
+      expect(f.nativeElement.textContent).not.toMatch(/changes:|reason:/);
+      expect(Object.values(c.correctionDialogErrors()).flat()).toEqual(expect.arrayContaining(['A', 'B', 'Đơn phải còn ít nhất một cuốn.']));
     });
     it('asks before throwing staged changes away', async () => {
       const { c } = await start();

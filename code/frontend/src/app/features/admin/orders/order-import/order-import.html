@@ -37,8 +37,8 @@
           <li>{{ issueText(i) }}</li>
         }
       </ul>
-      @if (skipped() > issues().length) {
-        <p>Còn {{ skipped() - issues().length }} dòng khác.</p>
+      @if (moreIssues()) {
+        <p>Còn {{ moreIssues() }} lỗi khác.</p>
       }
     </section>
   }

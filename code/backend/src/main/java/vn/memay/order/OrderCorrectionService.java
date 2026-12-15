@@ -44,17 +44,27 @@ public class OrderCorrectionService {
   var summary=summary(before,after.items(),lineOf.keySet());
   if(summary.isEmpty())throw AdminApiException.field("reason","Chưa có thông tin nào thay đổi");
   var wanted=inventory.desired(id);var books=new TreeSet<>(held.keySet());books.addAll(wanted.keySet());stock.lockAll(new ArrayList<>(books));
-  for(int n=0;n<changes.size();n++){var l=changes.get(n).line();if(l==null||l.addStock()==null&&l.expectedStock()==null&&l.expectedReserved()==null)continue;
-   long book=Long.parseLong(l.bookCopyId()!=null?l.bookCopyId():before.get(changes.get(n).itemId()).bookCopyId());
-   if(l.addStock()==null||l.addStock()<1||l.expectedStock()==null||l.expectedStock()<0||l.expectedReserved()==null||l.expectedReserved()<0)throw AdminApiException.field("changes["+n+"].addStock","Số cuốn tăng thêm không hợp lệ");
-   try{drafts.restock(id,l,r.meta(),actor,match.catalog(book),wanted.getOrDefault(book,0L)-held.getOrDefault(book,0L));}catch(AdminApiException e){throw prefixed(e,n);}
+  // Quick restocks of one book add up: two new lines of a sold-out book may each bring one copy.
+  var restocks=new LinkedHashMap<Long,long[]>(); // book -> {add, expected stock, expected reserved, first change}
+  for(int n=0;n<changes.size();n++){var c=changes.get(n);var l=c.line();if(l==null||l.addStock()==null&&l.expectedStock()==null&&l.expectedReserved()==null)continue;
+   var old=c.itemId()==null?null:before.get(c.itemId());String source=l.sourceType()!=null?l.sourceType():old==null?null:old.sourceType();
+   String bookId=l.bookCopyId()!=null&&!l.bookCopyId().isBlank()?l.bookCopyId():old==null?null:old.bookCopyId();
+   if(!"CATALOG".equals(source)||bookId==null||l.addStock()==null||l.addStock()<1||l.expectedStock()==null||l.expectedStock()<0||l.expectedReserved()==null||l.expectedReserved()<0)throw AdminApiException.field("changes["+n+"].addStock","Số cuốn tăng thêm không hợp lệ");
+   long book=Long.parseLong(bookId);var seen=restocks.get(book);
+   if(seen==null)restocks.put(book,new long[]{l.addStock(),l.expectedStock(),l.expectedReserved(),n});
+   else if(seen[1]!=l.expectedStock()||seen[2]!=l.expectedReserved())throw new AdminApiException(409,"stock_changed");
+   else seen[0]+=l.addStock();
+  }
+  for(var e:restocks.entrySet()){long book=e.getKey();long[] v=e.getValue();
+   var merged=new ItemRequest(null,null,"CATALOG",Long.toString(book),null,null,null,null,null,null,null,null,null,v[0],v[1],v[2]);
+   try{drafts.restock(id,merged,r.meta(),actor,match.catalog(book),wanted.getOrDefault(book,0L)-held.getOrDefault(book,0L));}catch(AdminApiException ex){throw prefixed(ex,(int)v[3]);}
   }
   for(long book:books){long delta=held.getOrDefault(book,0L)-wanted.getOrDefault(book,0L);if(delta==0)continue;
    try{stock.adjust(book,delta,actor);}
-   catch(AdminApiException e){if(!e.error.equals("stock_conflict")&&!e.error.equals("book_trashed"))throw e;
+   catch(AdminApiException e){if(!Set.of("stock_conflict","book_trashed","stock_capacity_conflict").contains(e.error))throw e;
     String code=db.jdbc.queryForObject("select book_code from book_copy where id=?",String.class,book);
     long left=db.jdbc.queryForObject("select coalesce(sum(stock),0) from book_variant where book_copy_id=?",Long.class,book);
-    String message=e.error.equals("book_trashed")?code+" đang trong Thùng rác":"Không đủ tồn "+code+" (còn "+left+" cuốn)";
+    String message=switch(e.error){case "book_trashed"->code+" đang trong Thùng rác";case "stock_capacity_conflict"->"Tồn "+code+" vượt mức tối đa (đang có "+left+" cuốn)";default->"Không đủ tồn "+code+" (còn "+left+" cuốn)";};
     throw new AdminApiException(409,e.error,Map.of("changes["+firstChange(changes,before,lineOf,after.items(),book)+"].quantity",List.of(message)),null);}
   }
   for(var w:wanted.entrySet())db.jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,?,'CONSUMED') on conflict(order_id,book_copy_id) do update set quantity=excluded.quantity,state='CONSUMED',updated_at=current_timestamp",id,w.getKey(),w.getValue());

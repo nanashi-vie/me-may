@@ -97,7 +97,8 @@ public class OrderImportService {
   String column="Mã đơn",message;
   if(e.fieldErrors!=null&&!e.fieldErrors.isEmpty()){var f=e.fieldErrors.entrySet().iterator().next();column=COLUMNS.getOrDefault(f.getKey(),"Mã đơn");message=f.getValue().isEmpty()?e.error:f.getValue().getFirst();}
   else message=switch(e.error){
-   case "stock_conflict"->"Không đủ tồn kho cho sách này.";
+   // A draft checks all its website books at every edit, so the short book may be on another row of the order.
+   case "stock_conflict"->"Không đủ tồn kho cho sách này hoặc sách khác trong đơn "+orderCode+".";
    case "book_trashed"->"Sách này đã vào Thùng rác.";
    default->"Không áp dụng được thay đổi cho đơn "+orderCode+" ("+e.error+"). Kiểm tra lại file rồi thử lại.";
   };

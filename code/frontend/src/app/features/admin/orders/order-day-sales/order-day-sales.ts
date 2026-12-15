@@ -128,4 +128,8 @@ export class OrderDaySales {
   retry() {
     this.retries.next();
   }
+  /** The list changed an order (trash, restore): count the same days again. */
+  reload() {
+    this.retries.next();
+  }
 }

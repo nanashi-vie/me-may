@@ -7,6 +7,8 @@
           @if (summary(); as s) {
             <span class="figure">{{ s.books }} cuốn</span>
             <span class="note">trong {{ s.orders }} đơn</span>
+          } @else if (failed()) {
+            <span class="note">Chưa tải được</span>
           }
         </button>
         <ng-container [ngTemplateOutlet]="lotList" [ngTemplateOutletContext]="{ $implicit: figures[0] }" />
@@ -18,6 +20,8 @@
           <span class="card-title">Tổng tiền sách bán {{ words() }}</span>
           @if (summary(); as s) {
             <span class="figure">{{ money(s.bookAmountVnd) }}</span>
+          } @else if (failed()) {
+            <span class="note">Chưa tải được</span>
           }
         </button>
         <ng-container [ngTemplateOutlet]="lotList" [ngTemplateOutletContext]="{ $implicit: figures[1] }" />
@@ -32,6 +36,8 @@
             @if (s.booksMissingWeight > 0) {
               <span class="note missing-weight">{{ s.booksMissingWeight }} cuốn chưa có khối lượng</span>
             }
+          } @else if (failed()) {
+            <span class="note">Chưa tải được</span>
           }
         </button>
         <ng-container [ngTemplateOutlet]="lotList" [ngTemplateOutletContext]="{ $implicit: figures[2] }" />

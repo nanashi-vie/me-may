@@ -33,6 +33,8 @@ export class OrderImport {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly issues = signal<ReconcileIssue[]>([]);
+  /** Reasons past the first 1000 the server sends. */
+  readonly moreIssues = signal(0);
   readonly skipped = signal(0);
   /** Order lines to remove and file rows to add that the owner ticked. */
   readonly removeIds = signal<ReadonlySet<number>>(new Set());
@@ -89,6 +91,7 @@ export class OrderImport {
   }
   private reset() {
     this.issues.set([]);
+    this.moreIssues.set(0);
     this.skipped.set(0);
     this.removeIds.set(new Set());
     this.addRows.set(new Set());
@@ -109,7 +112,8 @@ export class OrderImport {
         this.busy.set(false);
         this.preview.set(p);
         this.issues.set(p.issues);
-        this.skipped.set(p.totalIssues);
+        this.skipped.set(p.skippedRows);
+        this.moreIssues.set(p.totalIssues - p.issues.length);
       },
       error: (e: HttpErrorResponse) => {
         if (token !== this.token) return;
@@ -193,11 +197,17 @@ export class OrderImport {
     if (e.status === 401) this.error.set('Phiên đăng nhập đã hết. Đăng nhập lại rồi kiểm tra lại file.');
     else if (e.status === 403) this.error.set('Chỉ chủ tiệm được nhập lại đơn hàng.');
     else if (e.status === 429) this.error.set('Đang có lần nhập khác. Giữ file và thử lại sau ít phút.');
-    else if (body?.issues?.length === 1 && body.issues[0].row == null) this.error.set(body.issues[0].message);
+    else if (body?.issues?.length === 1 && body.issues[0].row == null) {
+      // The orders or the file changed: the rows skipped before are not what to fix now.
+      this.error.set(body.issues[0].message);
+      this.issues.set([]);
+      this.moreIssues.set(0);
+    }
     else if (body?.issues?.length) {
       this.error.set('Chưa nhập dòng nào. Sửa dòng lỗi rồi kiểm tra lại.');
       this.issues.set(body.issues);
-      this.skipped.set(body.issues.length);
+      this.skipped.set(new Set(body.issues.map((i) => i.row)).size);
+      this.moreIssues.set(0);
     } else this.error.set('Không xử lý được file. Vui lòng thử lại.');
   }
 }

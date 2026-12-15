@@ -44,8 +44,11 @@ Khách nhận thiếu/dư sách sau bàn giao: mọi đơn COMPLETED (Khách t�
 - Hộp tóm tắt: từng thay đổi, tồn còn bán **+/−** theo mã MM, Tổng đơn cũ → mới, Còn thu/Cần hoàn; **Lý do sửa** bắt buộc
   ≤300 ký tự. Lưu một lần `POST /{id}/corrections` (mutation `ORDER_CORRECT`): tất cả hoặc không gì; lỗi giữ nguyên thay đổi.
 - Tồn sách website theo chênh lệch mỗi mã MM: bớt → cộng lại (cả sách trong Thùng rác); thêm → trừ, thiếu → 409
-  `stock_conflict` kèm field `changes[i].quantity` nêu mã và số còn; tăng tồn nhanh (§7) dùng được cho dòng mới và dòng tăng
-  số lượng. Reservation `CONSUMED` ghi lại khớp dòng để Mở lại và Hoàn đơn sau đó vẫn đúng.
+  `stock_conflict` (vượt sức chứa: `stock_capacity_conflict`) kèm field `changes[i].quantity` nêu mã và số còn; tăng tồn
+  nhanh (§7) dùng được cho dòng mới và dòng tăng số lượng, **một lần cho mỗi mã** (giao diện gộp về một dòng, đúng phần còn
+  thiếu của mọi dòng cùng mã; server cộng các `addStock` cùng mã). `addStock` sai hoặc gửi cho sách ngoài → 400
+  `changes[i].addStock`. Lỗi từng thay đổi hiện ngay dưới dòng đó và theo tên sách trong hộp tóm tắt; tóm tắt ghi "tăng tồn
+  N, đơn lấy M". Reservation `CONSUMED` ghi lại khớp dòng để Mở lại và Hoàn đơn sau đó vẫn đúng.
 - Dòng mới và dòng tăng số lượng được đánh dấu đã đối chiếu. Không kiểm chiến dịch flash sale: dòng mới không liên kết,
   đổi giá thì bỏ liên kết. Đơn phải còn ≥1 dòng (bỏ hết dùng Hoàn đơn).
 - Không đổi: ngày hoàn tất, mã vận đơn, COD/snapshot lần giao, cân nặng kiện, cờ cần xem lại, giao dịch tiền. Doanh thu tự

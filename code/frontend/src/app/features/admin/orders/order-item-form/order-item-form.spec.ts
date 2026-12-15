@@ -878,6 +878,18 @@ describe('OrderItemForm', () => {
       await key(f, 'Escape');
       expect(box(f).getAttribute('aria-expanded')).toBe('false');
     });
+    it('keeps the highlighted category in view', async () => {
+      const { f } = await manual();
+      const seen: string[] = [];
+      (HTMLElement.prototype as any).scrollIntoView = function (this: HTMLElement) {
+        seen.push(this.id);
+      };
+      await type(f, '');
+      await key(f, 'ArrowDown');
+      await key(f, 'ArrowDown');
+      expect(seen.at(-1)).toBe('item-category-2');
+      delete (HTMLElement.prototype as any).scrollIntoView;
+    });
     it('rejects unmatched text on blur and blocks saving', async () => {
       const { c, f } = await manual();
       await type(f, 'zzz');

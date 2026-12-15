@@ -163,6 +163,22 @@ class OrderImportPlannerTest extends OrderTestSupport {
   assertThat(messages(p)).containsExactly(message);assertThat(changes(p)).as(message).singleElement().satisfies(c->assertThat(c.title()).isEqualTo("Beta"));
   assertThat(p.orders().getFirst().extras()).as(message).isEmpty();
  }
+ @Test void skippedRowsCountsRowsNotErrors(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->{s.getRow(1).getCell(11).setCellValue("abc");s.getRow(1).getCell(12).setCellValue("xyz");});
+  assertThat(p.totalIssues()).isEqualTo(2);assertThat(p.skippedRows()).isEqualTo(1);
+ }
+ @Test void punctuationOnlyTitleFindsItsLine(){
+  long o=draft();line(o,"???",1000,1);
+  var p=plan(exported(),s->s.getRow(1).removeCell(s.getRow(1).getCell(0)));
+  assertThat(p.orders()).isEmpty();assertThat(p.issues()).isEmpty();
+ }
+ @Test void brokenFormulaInColumnsNotImportedKeepsTheRow(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->{var r=s.getRow(1);for(int c:new int[]{3,5}){r.removeCell(r.getCell(c));r.createCell(c).setCellFormula("NA()");}
+   s.getWorkbook().getCreationHelper().createFormulaEvaluator().evaluateAll();r.getCell(12).setCellValue(7);});
+  assertThat(p.issues()).isEmpty();assertThat(changes(p)).singleElement().satisfies(c->assertThat(c.unitPrice()).isEqualTo(7));
+ }
  @Test void repeatedItemIdChangesNothing(){
   long o=draft();line(o,"Alpha",1000,1);
   // The owner copied Alpha's row above the original to add a new book and left its Mã dòng in place.

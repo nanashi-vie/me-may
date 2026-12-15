@@ -63,6 +63,7 @@ import { OrderActionsMenu } from './order-actions-menu';
 import { OrderCorrectionDialog } from './order-correction-dialog';
 import {
   CorrectionRow,
+  changeKeys,
   changesOf,
   correctionSummary,
   rowState,
@@ -788,15 +789,16 @@ export class OrderDetailPage {
         this.error.set(orderError(e));
         this.fieldErrors.set(e.error?.fieldErrors ?? {});
         if (e.error?.matches) this.itemForm()?.setMatches(e.error.matches);
-        if (p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error))
-          this.itemForm()?.stockChanged();
+        // The form reads the stock again, so both refusals read as "the stock just changed".
+        const stockMoved = p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error);
+        if (stockMoved) this.itemForm()?.stockChanged();
         const conflict = e.status === 409 && e.error?.error === 'version_conflict';
         if (p.kind === 'correct' && conflict)
           this.error.set('Đơn vừa được sửa ở nơi khác. Tải lại dữ liệu sẽ bỏ các thay đổi chưa lưu.');
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
-        this.itemForm()?.error.set(orderError(e));
+        this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
         this.shippingForm()?.error.set(orderError(e));
       },
     });
@@ -1136,6 +1138,34 @@ export class OrderDetailPage {
   });
   readonly reviewing = signal(false);
   readonly rowState = rowState;
+  /** Field errors of a refused correction, by row: the server names a change by its place in the request. */
+  readonly correctionErrors = computed(() => {
+    const rows = this.correctionRows();
+    const result: Record<string, string[]> = {};
+    if (!rows) return result;
+    const keys = changeKeys(rows);
+    for (const [field, messages] of Object.entries(this.fieldErrors())) {
+      const key = keys[Number(/^changes\[(\d+)\]/.exec(field)?.[1] ?? -1)];
+      if (key) (result[key] ??= []).push(...messages);
+    }
+    return result;
+  });
+  /** The same errors for the summary box, named by book title instead of their place in the request. */
+  readonly correctionDialogErrors = computed(() => {
+    const rows = this.correctionRows() ?? [];
+    const named: Record<string, string[]> = {};
+    for (const [key, messages] of Object.entries(this.correctionErrors()))
+      (named[rows.find((r) => r.key === key)?.view.titleSnapshot ?? key] ??= []).push(...messages);
+    for (const [field, messages] of Object.entries(this.fieldErrors()))
+      if (!field.startsWith('changes[')) (named[field] ??= []).push(...messages);
+    return named;
+  });
+  rowErrors(key: string): string[] {
+    return this.correctionErrors()[key] ?? [];
+  }
+  readonly pageFieldErrors = computed(() =>
+    Object.fromEntries(Object.entries(this.fieldErrors()).filter(([k]) => !this.correctionRows() || (!k.startsWith('changes') && k !== 'reason'))),
+  );
   startCorrection() {
     const d = this.order();
     if (!d || d.status !== 'COMPLETED' || this.busy() || this.pending()) return;
@@ -1160,9 +1190,11 @@ export class OrderDetailPage {
     if (d && rows) this.itemForm()?.open(d, row?.view ?? null, rows);
   }
   removeRow(key: string) {
+    this.fieldErrors.set({});
     this.correctionRows.update((rows) => rows && stageRemove(rows, key));
   }
   undoRow(key: string) {
+    this.fieldErrors.set({});
     this.correctionRows.update((rows) => rows && undoRemove(rows, key));
   }
   reviewCorrection() {
@@ -1185,6 +1217,7 @@ export class OrderDetailPage {
     this.sendNew({ kind: 'correct', orderId: d.id, body: { version: d.version, requestId: crypto.randomUUID(), reason, changes } });
   }
   private stageLine(rows: CorrectionRow[], body: Omit<import('../order-models').ItemWrite, 'version' | 'requestId'>) {
+    this.fieldErrors.set({});
     const form = this.itemForm();
     const editing = form?.item ?? null;
     const { reason: _reason, ...line } = body;
