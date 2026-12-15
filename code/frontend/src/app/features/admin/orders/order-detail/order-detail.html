@@ -15,7 +15,7 @@
     @if (!pending() && order()) {
       <button class="secondary" (click)="refresh()">Tải lại dữ liệu</button>
     }
-    @for (entry of fieldErrors() | keyvalue; track entry.key) {
+    @for (entry of pageFieldErrors() | keyvalue; track entry.key) {
       <p>{{ entry.key }}: {{ entry.value.join(' ') }}</p>
     }
   </div>
@@ -734,6 +734,9 @@
                               ? 'Sách ngoài · ' + item.categoryName
                               : 'Sách ngoài'
                         }}</small>
+                        @for (e of rowErrors(row.key); track $index) {
+                          <small class="row-error" role="alert">{{ e }}</small>
+                        }
                       </td>
                       <td class="number">{{ money(item.unitPriceVnd) }}</td>
                       <td class="number">{{ item.quantity }}</td>
@@ -1302,7 +1305,7 @@
       [summary]="summary"
       [busy]="busy()"
       [error]="error()"
-      [fieldErrors]="fieldErrors()"
+      [fieldErrors]="correctionDialogErrors()"
       (save)="saveCorrection($event)"
       (cancel)="reviewing.set(false)"
     />

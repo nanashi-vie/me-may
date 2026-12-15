@@ -104,6 +104,30 @@ describe('TitleSuggest', () => {
     expect(t.picked).toHaveBeenCalledExactlyOnceWith(row());
     expect(t.rows()).toEqual([]);
   });
+  it('keeps the highlighted row in view while moving down a long list', () => {
+    const many = Array.from({ length: 10 }, (_, i) => row({ title: 'Sách ' + i }));
+    const t = setup(() => of(many));
+    const seen: string[] = [];
+    const scroll = vi.fn(function (this: HTMLElement) {
+      seen.push(this.id);
+    });
+    (HTMLElement.prototype as any).scrollIntoView = scroll;
+    t.focus();
+    for (let i = 0; i < 8; i++) t.key('ArrowDown');
+    expect(seen.at(-1)).toBe(t.option(7).id);
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' });
+    delete (HTMLElement.prototype as any).scrollIntoView;
+  });
+  it('keeps the highlighted title when newer answers arrive', () => {
+    const t = setup((q) => of(q ? [row({ title: 'Ba' }), row()] : [row(), row({ title: 'Hai' })]));
+    t.focus();
+    t.type('b');
+    t.key('ArrowDown');
+    expect(t.box.getAttribute('aria-activedescendant')).toBe(t.option(0).id);
+    t.wait(200);
+    expect(t.rows()[1]).toContain('Bé Học Chữ');
+    expect(t.box.getAttribute('aria-activedescendant')).toBe(t.option(1).id);
+  });
   it('goes back to the typed title with the up arrow', () => {
     const t = setup();
     t.focus();

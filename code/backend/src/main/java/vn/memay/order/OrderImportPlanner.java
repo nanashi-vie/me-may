@@ -13,6 +13,7 @@ import java.util.*;
 @Component
 public class OrderImportPlanner {
  static final int MAX_ISSUES=1000;
+ static final Set<String> COMPLETED_FIELDS=Set.of("soldOn","lot");
  private final OrderRepository db;private final CatalogMatchService match;
  public OrderImportPlanner(OrderRepository db,CatalogMatchService match){this.db=db;this.match=match;}
  private record Book(long id,String code,Long weight){}
@@ -27,9 +28,11 @@ public class OrderImportPlanner {
   final List<Change> changes=new ArrayList<>();final Set<String> warnings=new LinkedHashSet<>();int unchanged;
   Draft(String sheet,LocalDate today,Current order,List<ImportIssue> issues){this.sheet=sheet;this.today=today;this.order=order;this.issues=issues;}
   boolean editable(){return OrderExcelFormat.EDITABLE.contains(order.status());}
+  boolean completedMeta(){return order.status()==Status.COMPLETED;}
   void issue(FileRow r,String column,String message){issues.add(new ImportIssue(sheet,r.row(),column,"invalid",message));}
   void note(FileRow r,String message){warnings.add("Dòng "+r.row()+": "+message);}
   void readOnly(FileRow r){issue(r,"Mã đơn","Đơn "+order.code()+" đang ở trạng thái "+OrderExcelFormat.STATUS_LABELS.get(order.status())+", chỉ để xem.");}
+  void completedOnlyMeta(FileRow r){issue(r,"Mã đơn","Đơn "+order.code()+" đã Hoàn tất, nhập Excel chỉ sửa Lô hàng và Ngày bán.");}
   /** Blank keeps the given value; null with an issue when the cell is not usable. */
   Long amount(FileRow r,String column,String value,Long blank,long min,long max){
    if(value.isEmpty())return blank;
@@ -68,10 +71,18 @@ public class OrderImportPlanner {
    diff(diffs,"soldOn",line.soldOn(),soldOn);diff(diffs,"quantity",line.quantity(),qty);diff(diffs,"unitPrice",line.unitPrice(),price);diff(diffs,"weight",line.weight(),weight);
    diff(diffs,"title",line.title(),title);diff(diffs,"lot",line.lot(),lot);diff(diffs,"category",line.category(),category);
    if(diffs.isEmpty()){unchanged++;return;}
+   if(completedMeta()){
+    if(diffs.stream().allMatch(x->COMPLETED_FIELDS.contains(x.field()))){
+     changes.add(new Change(Kind.UPDATE,r.row(),line.id(),line.sourceType(),line.bookCopyId(),line.bookCode(),line.title(),lot,line.categoryCode(),soldOn,line.weight(),line.quantity(),line.unitPrice(),List.copyOf(diffs),false,List.of()));
+     return;
+    }
+    completedOnlyMeta(r);return;
+   }
    if(!editable()){readOnly(r);return;}
    changes.add(new Change(Kind.UPDATE,r.row(),line.id(),line.sourceType(),line.bookCopyId(),line.bookCode(),title,lot,categoryCode,soldOn,weight,qty,price,List.copyOf(diffs),false,title.equals(line.title())?List.of():sameTitle(title)));
   }
   void added(FileRow r,Web similar){
+   if(completedMeta()){completedOnlyMeta(r);return;}
    if(!editable()){readOnly(r);return;}
    int before=issues.size();var warnings=new ArrayList<String>();
    Long qty=amount(r,"Số lượng",r.quantity(),1L,1,999999),price=amount(r,"Giá bán",r.unitPrice(),null,0,OrderValidation.MAX_PRICE),weight=amount(r,"Trọng lượng",r.weight(),null,1,OrderValidation.MAX);
@@ -121,7 +132,7 @@ public class OrderImportPlanner {
   });
   plans.sort(Comparator.comparing((OrderPlan o)->s(o.customerName()).toLowerCase(Locale.ROOT)).thenComparing(o->s(o.customerCode())).thenComparing(OrderPlan::orderCode));
   issues.sort(Comparator.comparing(ImportIssue::row,Comparator.nullsFirst(Comparator.naturalOrder())));
-  return new Preview(List.copyOf(plans),List.copyOf(issues.subList(0,Math.min(issues.size(),MAX_ISSUES))),issues.size(),fingerprint(plans,issues));
+  return new Preview(List.copyOf(plans),List.copyOf(issues.subList(0,Math.min(issues.size(),MAX_ISSUES))),issues.size(),(int)issues.stream().map(i->i.row()==null?(Object)i:i.row()).distinct().count(),fingerprint(plans,issues));
  }
  /** ids counts every Mã dòng in the whole file. */
  private OrderPlan plan(Draft d,List<FileRow> rows,Map<Long,Integer> ids){
@@ -140,6 +151,10 @@ public class OrderImportPlanner {
     if(r.customerCode().isEmpty()&&!r.customerName().isEmpty()&&!o.names().contains(TitleMatch.normalize(r.customerName())))d.warnings.add("Tên khách trong file là \""+r.customerName()+"\".");
     if(pair!=null)d.existing(r,lines.get(pair.web().itemId()),pair.by());else d.added(r,found.similar().get(r.row()));
    }
+  }
+  if(d.completedMeta()){
+   if(d.changes.isEmpty())return null;
+   return new OrderPlan(o.id(),o.code(),o.version(),o.customerCode(),o.customerName(),o.channel(),o.status(),List.copyOf(d.changes),List.of(),d.unchanged,List.copyOf(d.warnings));
   }
   if(!d.editable())return null;
   // A line named by any row of the file is not missing from it, even when that row has a wrong or empty Mã đơn.

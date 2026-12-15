@@ -163,6 +163,22 @@ class OrderImportPlannerTest extends OrderTestSupport {
   assertThat(messages(p)).containsExactly(message);assertThat(changes(p)).as(message).singleElement().satisfies(c->assertThat(c.title()).isEqualTo("Beta"));
   assertThat(p.orders().getFirst().extras()).as(message).isEmpty();
  }
+ @Test void skippedRowsCountsRowsNotErrors(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->{s.getRow(1).getCell(11).setCellValue("abc");s.getRow(1).getCell(12).setCellValue("xyz");});
+  assertThat(p.totalIssues()).isEqualTo(2);assertThat(p.skippedRows()).isEqualTo(1);
+ }
+ @Test void punctuationOnlyTitleFindsItsLine(){
+  long o=draft();line(o,"???",1000,1);
+  var p=plan(exported(),s->s.getRow(1).removeCell(s.getRow(1).getCell(0)));
+  assertThat(p.orders()).isEmpty();assertThat(p.issues()).isEmpty();
+ }
+ @Test void brokenFormulaInColumnsNotImportedKeepsTheRow(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->{var r=s.getRow(1);for(int c:new int[]{3,5}){r.removeCell(r.getCell(c));r.createCell(c).setCellFormula("NA()");}
+   s.getWorkbook().getCreationHelper().createFormulaEvaluator().evaluateAll();r.getCell(12).setCellValue(7);});
+  assertThat(p.issues()).isEmpty();assertThat(changes(p)).singleElement().satisfies(c->assertThat(c.unitPrice()).isEqualTo(7));
+ }
  @Test void repeatedItemIdChangesNothing(){
   long o=draft();line(o,"Alpha",1000,1);
   // The owner copied Alpha's row above the original to add a new book and left its Mã dòng in place.
@@ -194,14 +210,29 @@ class OrderImportPlannerTest extends OrderTestSupport {
   status(o,"CANCELLED");assertThat(messages(plan(file))).containsExactly(message);
   status(o,"DRAFT");jdbc.update("update orders set deleted_at=current_timestamp where id=?",o);var p=plan(file);assertThat(messages(p)).containsExactly(message);assertThat(p.orders()).isEmpty();
  }
- @Test void packingAndCompletedAreReadOnly(){
-  long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);
-  for(var e:Map.of("READY_TO_SHIP","Đang đóng gói","COMPLETED","Hoàn tất").entrySet()){
-   status(o,e.getKey());String message="Đơn "+code(o)+" đang ở trạng thái "+e.getValue()+", chỉ để xem.";
-   assertThat(plan(exported()).issues()).isEmpty();
-   var p=plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(5);s.removeRow(s.getRow(2));add(s,6,code(o),null,"X",null,null,1,1,1);});
-   assertThat(messages(p)).containsExactly(message,message);assertThat(p.orders()).isEmpty();
-  }
+ @Test void packingIsReadOnlyAndCompletedAllowsOnlyLotAndSoldOn(){
+  var web=ready();long o=draft();long a=line(o,"Alpha",1000,1);long b=catalogLine(o,web.id());
+  status(o,"READY_TO_SHIP");String packingMsg="Đơn "+code(o)+" đang ở trạng thái Đang đóng gói, chỉ để xem.";
+  assertThat(plan(exported()).issues()).isEmpty();
+  var packing=plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(5);s.removeRow(s.getRow(2));add(s,6,code(o),null,"X",null,null,1,1,1);});
+  assertThat(messages(packing)).containsExactly(packingMsg,packingMsg);assertThat(packing.orders()).isEmpty();
+
+  status(o,"COMPLETED");String completedMsg="Đơn "+code(o)+" đã Hoàn tất, nhập Excel chỉ sửa Lô hàng và Ngày bán.";
+  assertThat(plan(exported()).issues()).isEmpty();assertThat(plan(exported()).orders()).isEmpty();
+  var partialUnchanged=plan(exported(),s->s.removeRow(s.getRow(2)));
+  assertThat(partialUnchanged.issues()).isEmpty();assertThat(partialUnchanged.orders()).isEmpty();
+
+  var metaOnly=plan(exported(),s->{s.getRow(1).getCell(7).setCellValue("Lô mới");s.getRow(1).getCell(8).setCellValue(DAY.minusDays(2));s.getRow(2).getCell(7).setCellValue("Lô MM");});
+  assertThat(metaOnly.issues()).isEmpty();
+  assertThat(metaOnly.orders()).singleElement().satisfies(op->assertThat(op.extras()).isEmpty());
+  assertThat(changes(metaOnly)).satisfiesExactly(
+   c->{assertThat(c.itemId()).isEqualTo(a);assertThat(c.diffs()).containsExactlyInAnyOrder(diff("lot","L","Lô mới"),diff("soldOn",DAY,DAY.minusDays(2)));},
+   c->{assertThat(c.itemId()).isEqualTo(b);assertThat(c.diffs()).containsExactly(diff("lot",null,"Lô MM"));});
+
+  var mixed=plan(exported(),s->{s.getRow(1).getCell(7).setCellValue("Lô mới");s.getRow(2).getCell(12).setCellValue(5);add(s,6,code(o),null,"X",null,null,1,1,1);});
+  assertThat(messages(mixed)).containsExactly(completedMsg,completedMsg);
+  assertThat(changes(mixed)).singleElement().satisfies(c->{assertThat(c.itemId()).isEqualTo(a);assertThat(c.diffs()).containsExactly(diff("lot","L","Lô mới"));});
+  assertThat(mixed.orders().getFirst().extras()).isEmpty();
  }
  @Test void staleFileShowsCurrentWebValue(){
   long o=draft();long a=line(o,"Alpha",1000,1);var file=exported();jdbc.update("update order_items set unit_price_vnd=1500 where id=?",a);

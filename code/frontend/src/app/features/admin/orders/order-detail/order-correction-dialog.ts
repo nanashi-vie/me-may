@@ -24,8 +24,11 @@ export class OrderCorrectionDialog {
   constructor() {
     afterNextRender(() => this.dialog()?.nativeElement.showModal?.());
   }
+  /** A book title or a field name before each message; the request's own keys are not for people. */
   lineErrors() {
-    return Object.values(this.fieldErrors()).flat();
+    return Object.entries(this.fieldErrors()).flatMap(([key, messages]) =>
+      messages.map((m) => (key.startsWith('changes') || key === 'reason' ? m : `${key}: ${m}`)),
+    );
   }
   submit() {
     const reason = this.reason().trim();

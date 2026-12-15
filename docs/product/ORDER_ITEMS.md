@@ -44,8 +44,11 @@ Khách nhận thiếu/dư sách sau bàn giao: mọi đơn COMPLETED (Khách t�
 - Hộp tóm tắt: từng thay đổi, tồn còn bán **+/−** theo mã MM, Tổng đơn cũ → mới, Còn thu/Cần hoàn; **Lý do sửa** bắt buộc
   ≤300 ký tự. Lưu một lần `POST /{id}/corrections` (mutation `ORDER_CORRECT`): tất cả hoặc không gì; lỗi giữ nguyên thay đổi.
 - Tồn sách website theo chênh lệch mỗi mã MM: bớt → cộng lại (cả sách trong Thùng rác); thêm → trừ, thiếu → 409
-  `stock_conflict` kèm field `changes[i].quantity` nêu mã và số còn; tăng tồn nhanh (§7) dùng được cho dòng mới và dòng tăng
-  số lượng. Reservation `CONSUMED` ghi lại khớp dòng để Mở lại và Hoàn đơn sau đó vẫn đúng.
+  `stock_conflict` (vượt sức chứa: `stock_capacity_conflict`) kèm field `changes[i].quantity` nêu mã và số còn; tăng tồn
+  nhanh (§7) dùng được cho dòng mới và dòng tăng số lượng, **một lần cho mỗi mã** (giao diện gộp về một dòng, đúng phần còn
+  thiếu của mọi dòng cùng mã; server cộng các `addStock` cùng mã). `addStock` sai hoặc gửi cho sách ngoài → 400
+  `changes[i].addStock`. Lỗi từng thay đổi hiện ngay dưới dòng đó và theo tên sách trong hộp tóm tắt; tóm tắt ghi "tăng tồn
+  N, đơn lấy M". Reservation `CONSUMED` ghi lại khớp dòng để Mở lại và Hoàn đơn sau đó vẫn đúng.
 - Dòng mới và dòng tăng số lượng được đánh dấu đã đối chiếu. Không kiểm chiến dịch flash sale: dòng mới không liên kết,
   đổi giá thì bỏ liên kết. Đơn phải còn ≥1 dòng (bỏ hết dùng Hoàn đơn).
 - Không đổi: ngày hoàn tất, mã vận đơn, COD/snapshot lần giao, cân nặng kiện, cờ cần xem lại, giao dịch tiền. Doanh thu tự
@@ -216,26 +219,30 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
   · Lô hàng · Ngày bán (`dd/MM/yy`) · Thể loại · Tên sách · Số lượng · Giá bán (0 hiện "-") · Trọng
   lượng. Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
   chỉ có một sheet này. **Ô trắng = Nhập lại nhận sửa**, ô xám = không: đơn Nháp/Đang keep để trắng
-  Lô hàng, Ngày bán, Số lượng, Giá bán, Trọng lượng; sách ngoài thêm Thể loại, Tên sách. File cũ có cột `Lô` vẫn
-  nhận (có cả hai thì dùng `Lô hàng`); không đọc cột Ghi chú.
+  Lô hàng, Ngày bán, Số lượng, Giá bán, Trọng lượng (sách ngoài thêm Thể loại, Tên sách); **đơn Hoàn
+  tất để trắng Lô hàng và Ngày bán** (từ 15/12/2026); đơn Đang đóng gói xám hết. File cũ có cột
+  `Lô` vẫn nhận (có cả hai thì dùng `Lô hàng`); không đọc cột Ghi chú.
 - **Nhập lại** `/admin/orders/nhap-doi-chieu`: tìm đơn theo **Mã đơn `DH-…`** rồi so thẳng với đơn trên
   web lúc kiểm tra, không cần đúng file đã xuất. File nhận được là file xuất hoặc sổ của chủ có cột
   Mã đơn và Tên sách hoặc Mã sách (đọc theo tên cột, tự tìm dòng tiêu đề). File ≤ 10 MiB, ≤ 2000
-  dòng. Ô trống = giữ giá trị trên web; mọi ô có giá trị khác web là một thay đổi.
+  dòng. Ô trống = giữ giá trị trên web; mọi ô có giá trị khác web là một thay đổi. Riêng **đơn Hoàn
+  tất** chỉ nhận sửa **Lô hàng** và **Ngày bán** trên các dòng sách có sẵn (không thêm dòng, không gợi ý
+  xóa dòng thiếu trong file, không sửa SL/giá/trọng lượng/tên/thể loại, không đụng tồn kho/reservation/tiền/vận đơn).
 - **Khớp dòng trong đơn**: theo Mã dòng → Mã sách → Tên sách trùng hẳn. Nhiều dòng trùng tên thì ưu
   tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá bắt buộc, SL trống = 1, Ngày bán trống =
-  hôm nay; sách ngoài cần Tên sách và Trọng lượng).
-- **Cần tích mới làm**: cuốn web có mà file không có (mặc định giữ lại, tích để xóa); dòng thêm có
-  tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.
+  hôm nay; sách ngoài cần Tên sách và Trọng lượng; đơn Hoàn tất báo lỗi bỏ qua dòng thêm).
+- **Cần tích mới làm**: cuốn web có mà file không có ở đơn Nháp/Đang keep (mặc định giữ lại, tích để xóa);
+  dòng thêm có tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.
 - **Dòng lỗi bị bỏ qua kèm lý do, dòng khác vẫn nhập**: sai Mã đơn, Mã khách khác khách của đơn, Mã
-  dòng lặp hoặc thuộc đơn khác, số/ngày sai, công thức không có kết quả, đơn Đóng gói/Hoàn tất có
-  thay đổi ("chỉ để xem"). Mã dòng lặp thì bỏ qua mọi dòng
+  dòng lặp hoặc thuộc đơn khác, số/ngày sai, công thức không có kết quả, đơn Đang đóng gói có
+  thay đổi ("chỉ để xem"), hoặc đơn Hoàn tất thêm dòng/sửa ngoài Lô hàng và Ngày bán. Mã dòng lặp thì bỏ qua mọi dòng
   mang mã đó. Cuốn của dòng lỗi (kể cả dòng sai Mã đơn) không bị coi là thiếu trong file. Tên khách khác hồ sơ
   (mọi kênh liên hệ) chỉ cảnh báo.
 - **API** `POST …/orders/reconcile-import/preview` (chỉ đọc) và `…/confirm` với `fingerprint`,
   `removeItemIds`, `addRows`. Fingerprint gồm version đơn và toàn bộ nội dung đã xem; web hoặc file
   đổi sau khi xem → 409 "Kiểm tra lại trước khi nhập". Lựa chọn ngoài bản xem trước → 400.
-- **Xác nhận**: một transaction, khóa đơn theo id, ghi qua `OrderDraftService` (giữ tồn, audit); xóa và
+- **Xác nhận**: một transaction, khóa đơn theo id, ghi qua `OrderDraftService` (`ITEM_UPDATE` trực tiếp
+  `sold_on`/`lot_label` cho đơn Hoàn tất; các trạng thái editable ghi đầy đủ qua `writeItem` giữ tồn, audit); xóa và
   giảm SL chạy trước trên mọi đơn, rồi sửa, rồi thêm. Lỗi lúc ghi (ví dụ hết tồn) hủy cả lần nhập.
   Ghi chú `RECONCILE_IMPORT` "Nhập Excel theo mã đơn · dd/MM HH:mm". Nhập lại cùng file ra "File không
   có thay đổi"; nếu web đã sửa ngược thì áp lại theo file.

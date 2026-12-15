@@ -19,7 +19,11 @@
           @for (b of s.stock; track b.bookCode) {
             <li>
               <span>{{ b.bookCode }} · {{ b.title }}</span
-              ><strong [class.up]="b.delta > 0">{{ b.delta > 0 ? '+' + b.delta : '−' + -b.delta }}</strong>
+              ><strong [class.up]="b.delta > 0"
+                >{{ b.delta > 0 ? '+' + b.delta : b.delta < 0 ? '−' + -b.delta : '0' }}@if (b.restock) {
+                  <small> (tăng tồn {{ b.restock }}, đơn lấy {{ b.restock - b.delta }})</small>
+                }</strong
+              >
             </li>
           }
         </ul>

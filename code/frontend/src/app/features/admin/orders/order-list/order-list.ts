@@ -81,6 +81,7 @@ export class OrderList {
   private readonly document = inject(DOCUMENT);
   private readonly view = this.document.defaultView;
   private readonly trash = viewChild.required(TrashDialog);
+  private readonly daySales = viewChild(OrderDaySales);
   private readonly filterToggle = viewChild<ElementRef<HTMLButtonElement>>('filterToggle');
   private readonly exportToggle = viewChild<ElementRef<HTMLButtonElement>>('exportToggle');
   private readonly exportFromInput = viewChild<ElementRef<HTMLInputElement>>('exportFromInput');
@@ -402,6 +403,7 @@ export class OrderList {
   }
   refresh() {
     this.reloads.next();
+    this.daySales()?.reload();
   }
   /** The line under the name: one contact channel, else the phone on the order. */
   channelLine(o: OrderSummary) {

@@ -84,7 +84,10 @@ class OrderExcelExportTest extends OrderTestSupport {
   for(String editable:List.of("DRAFT","KEEPING")){status(o,editable);var s=sheet(export.render(range(FROM,TO),owner));
    assertThat(white(s.getRow(1))).containsExactly(LOT,SOLD,CATEGORY,TITLE,QTY,PRICE,WEIGHT);assertThat(white(s.getRow(2))).containsExactly(LOT,SOLD,QTY,PRICE,WEIGHT);
    assertThat(s.getRow(1).getCell(SOLD).getCellStyle().getDataFormatString()).isEqualTo("dd/MM/yy");}
-  for(String locked:List.of("READY_TO_SHIP","COMPLETED")){status(o,locked);var s=sheet(export.render(range(FROM,TO),owner));assertThat(white(s.getRow(1))).isEmpty();assertThat(white(s.getRow(2))).isEmpty();}
+  status(o,"READY_TO_SHIP");var locked=sheet(export.render(range(FROM,TO),owner));assertThat(white(locked.getRow(1))).isEmpty();assertThat(white(locked.getRow(2))).isEmpty();
+  status(o,"COMPLETED");var completed=sheet(export.render(range(FROM,TO),owner));
+  assertThat(white(completed.getRow(1))).containsExactly(LOT,SOLD);assertThat(white(completed.getRow(2))).containsExactly(LOT,SOLD);
+  assertThat(completed.getRow(1).getCell(SOLD).getCellStyle().getDataFormatString()).isEqualTo("dd/MM/yy");
  }
  private static List<Integer> white(Row r){return IntStream.range(0,14).filter(c->r.getCell(c).getCellStyle().getFillPattern()==FillPatternType.NO_FILL).boxed().toList();}
  @Test void zeroPriceShowsDashAndFormulaLikeTextStaysText()throws Exception{

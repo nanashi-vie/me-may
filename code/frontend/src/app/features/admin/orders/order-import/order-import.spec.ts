@@ -47,7 +47,13 @@ const order = (patch: Partial<ReconcileOrderPlan> = {}): ReconcileOrderPlan => (
   warnings: [],
   ...patch,
 });
-const preview = (orders = [order()], issues: ReconcileIssue[] = []): ReconcilePreview => ({ orders, issues, totalIssues: issues.length, fingerprint: 'f'.repeat(64) });
+const preview = (orders = [order()], issues: ReconcileIssue[] = []): ReconcilePreview => ({
+  orders,
+  issues,
+  totalIssues: issues.length,
+  skippedRows: new Set(issues.map((i) => i.row)).size,
+  fingerprint: 'f'.repeat(64),
+});
 const result: ReconcileResult = { orders: 1, added: 1, updated: 1, removed: 1, links: [{ id: '5', orderCode: 'DH-000123' }] };
 
 describe('OrderImport', () => {
@@ -119,6 +125,12 @@ describe('OrderImport', () => {
     expect(t.text(t.el)).toContain('Khách Một · Zalo · nick-mot · KH-000110');
     expect(t.text(t.el)).toContain('DH-000123 · Đang keep');
     expect(t.text(t.el)).toContain('Không đổi: 14 dòng');
+  });
+
+  it('shows Hoàn tất label for completed orders', () => {
+    const t = setup();
+    checked(t, preview([order({ status: 'COMPLETED', changes: [change('UPDATE')], extras: [] })]));
+    expect(t.text(t.el)).toContain('DH-000123 · Hoàn tất');
   });
 
   it('shows the lot of a new website book', () => {
@@ -217,6 +229,23 @@ describe('OrderImport', () => {
     t.f.detectChanges();
     expect(t.c.preview()).toBeNull();
     expect(t.el.querySelector('.change')).toBeNull();
+  });
+
+  it('counts a row with two errors as one skipped row', () => {
+    const t = setup();
+    checked(t, preview([order()], [issue(4), { ...issue(4), column: 'Giá bán', message: 'Giá bán phải là số nguyên từ 0.' }]));
+    expect(t.text(t.el)).toContain('1 dòng bỏ qua');
+    expect(t.text(t.el)).not.toContain('Còn');
+  });
+
+  it('drops the old skipped rows when the orders changed on the web', () => {
+    const t = setup();
+    checked(t, preview([order()], [issue(4)]));
+    t.button('Nhập 2').click();
+    confirms[0].error(new HttpErrorResponse({ status: 409, error: { error: 'fingerprint_mismatch', issues: [{ message: 'Đơn hoặc file vừa thay đổi. Kiểm tra lại trước khi nhập.' }] } }));
+    t.f.detectChanges();
+    expect(t.text(t.el)).not.toContain('Lỗi cần sửa trong file');
+    expect(t.text(t.el)).not.toContain('Dòng 4');
   });
 
   it('asks to check again on a fingerprint mismatch and reports file errors', () => {
