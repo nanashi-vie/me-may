@@ -1,9 +1,13 @@
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, of, switchMap, timer } from 'rxjs';
 import { OrderApi } from '../order-api';
 import { ManualTitle } from '../order-models';
 import { lotName, vnd } from '../order-values';
+/** Scrolls a highlighted option of a long list into view; the option is already rendered. */
+export function reveal(host: HTMLElement, id: string) {
+  host.querySelector<HTMLElement>(`[id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+}
 /** Title box of an outside book, with the outside books entered before. A new title can always be typed. */
 @Component({
   selector: 'app-title-suggest',
@@ -12,6 +16,7 @@ import { lotName, vnd } from '../order-values';
 })
 export class TitleSuggest {
   private readonly api = inject(OrderApi);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly value = input.required<string>();
   readonly suggest = input(true);
   readonly valueChange = output<string>();
@@ -34,8 +39,10 @@ export class TitleSuggest {
       )
       .subscribe((rows) => {
         if (!rows) return;
+        // An arrow pressed while the answer was on its way keeps its book highlighted.
+        const kept = this.rows()[this.active()]?.title;
         this.rows.set(rows);
-        this.active.set(-1);
+        this.active.set(kept === undefined ? -1 : rows.findIndex((r) => r.title === kept));
       });
   }
   shown() {
@@ -82,6 +89,7 @@ export class TitleSuggest {
       else {
         const step = event.key === 'ArrowDown' ? 1 : -1;
         this.active.update((i) => Math.min(this.rows().length - 1, Math.max(-1, i + step)));
+        reveal(this.host.nativeElement, 'item-title-' + this.active());
       }
     } else if (event.key === 'Enter') {
       const t = this.shown() ? this.rows()[this.active()] : undefined;

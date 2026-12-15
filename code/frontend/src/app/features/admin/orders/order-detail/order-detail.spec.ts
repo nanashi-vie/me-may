@@ -94,7 +94,7 @@ describe('OrderDetail', () => {
     form.open(c.order()!);
     c.itemSaved({} as any);
     expect(read).toHaveBeenCalledOnce();
-    if (error === 'stock_changed') expect(form.error()).toBe('Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.');
+    expect(form.error()).toBe('Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.');
     form.open(c.order()!, { id: '9', sourceType: 'CATALOG', bookCopyId: '6' } as any);
     c.itemSaved({} as any);
     expect(api.updateItem).toHaveBeenCalledOnce();

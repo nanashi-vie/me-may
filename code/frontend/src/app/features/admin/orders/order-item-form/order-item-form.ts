@@ -30,7 +30,7 @@ import {
 } from '../order-models';
 import { integer, product, vnd } from '../order-values';
 import { CorrectionRow, stockNeed } from '../order-correction';
-import { TitleSuggest } from './title-suggest';
+import { TitleSuggest, reveal } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 /** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail) {
@@ -354,6 +354,7 @@ export class OrderItemForm {
       else {
         const step = event.key === 'ArrowDown' ? 1 : -1;
         this.categoryActive.update((i) => Math.min(last, Math.max(0, i + step)));
+        reveal(this.host.nativeElement, 'item-category-' + this.categoryActive());
       }
     } else if (event.key === 'Enter' && this.categoryOpen()) {
       event.preventDefault();

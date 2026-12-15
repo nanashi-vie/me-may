@@ -789,15 +789,16 @@ export class OrderDetailPage {
         this.error.set(orderError(e));
         this.fieldErrors.set(e.error?.fieldErrors ?? {});
         if (e.error?.matches) this.itemForm()?.setMatches(e.error.matches);
-        if (p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error))
-          this.itemForm()?.stockChanged();
+        // The form reads the stock again, so both refusals read as "the stock just changed".
+        const stockMoved = p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error);
+        if (stockMoved) this.itemForm()?.stockChanged();
         const conflict = e.status === 409 && e.error?.error === 'version_conflict';
         if (p.kind === 'correct' && conflict)
           this.error.set('Đơn vừa được sửa ở nơi khác. Tải lại dữ liệu sẽ bỏ các thay đổi chưa lưu.');
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
-        this.itemForm()?.error.set(orderError(e));
+        this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
         this.shippingForm()?.error.set(orderError(e));
       },
     });
