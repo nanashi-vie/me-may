@@ -141,4 +141,30 @@ describe('order correction rows', () => {
     rows = stageRemove(rows, '1');
     expect(changeKeys(rows)).toEqual(['1', '2', rows[2].key]);
   });
+
+  it('brings a restock back when the need grows again after dropping to nothing', () => {
+    const old = item('7', { bookCopyId: 'b5', bookCodeSnapshot: 'MM-000005', quantity: 2 });
+    const c = item('5', { bookCodeSnapshot: 'MM-000005', quantity: 3 });
+    let rows = startRows(order([old]));
+    rows = stageAdd(rows, draftOf(c, { addStock: 2, expectedStock: 1, expectedReserved: 0 }), { ...c, id: '' });
+    rows = stageRemove(rows, '7');
+    expect(rows[1].line?.addStock ?? null).toBeNull();
+    rows = undoRemove(rows, '7');
+    expect(rows[1].line).toEqual(expect.objectContaining({ addStock: 2, expectedStock: 1, expectedReserved: 0 }));
+  });
+
+  it('keeps a restock when its row is edited again without one', () => {
+    const c = item('5');
+    let rows = stageAdd(startRows(order([a])), draftOf(c, { addStock: 1, expectedStock: 0, expectedReserved: 0 }), { ...c, id: '' });
+    rows = stageUpdate(rows, rows[1].key, draftOf(c, { unitPriceVnd: 90000 }), { ...c, unitPriceVnd: 90000 });
+    expect(rows[1].line).toEqual(expect.objectContaining({ unitPriceVnd: 90000, addStock: 1, expectedStock: 0 }));
+  });
+
+  it('uses the newest stock reading of a book', () => {
+    const c = item('5');
+    let rows = stageAdd(startRows(order([a])), draftOf(c, { addStock: 1, expectedStock: 0, expectedReserved: 0 }), { ...c, id: '' });
+    rows = stageAdd(rows, draftOf(c, { quantity: 2, addStock: 1, expectedStock: 2, expectedReserved: 1 }), { ...c, id: '' });
+    expect(rows.map((r) => r.line?.addStock ?? null)).toEqual([null, 1, null]);
+    expect(rows[1].line).toEqual(expect.objectContaining({ expectedStock: 2, expectedReserved: 1 }));
+  });
 });

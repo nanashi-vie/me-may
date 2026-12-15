@@ -236,6 +236,25 @@ describe('OrderDetail', () => {
       expect(f.nativeElement.textContent).not.toContain('changes[0]');
       expect(f.nativeElement.querySelector('app-order-correction-dialog')?.textContent).toContain('Book A: Không đủ tồn MM-000006');
     });
+    it('drops refused-change messages once the owner changes the rows', async () => {
+      const { f, c, api } = await start();
+      (api as any).correct.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn'] } } })));
+      c.removeRow('9');
+      c.reviewCorrection();
+      c.saveCorrection('Missing book');
+      c.undoRow('9');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('.row-error')).toBeNull();
+    });
+    it('keeps the request keys off the page banner and every message in the summary', async () => {
+      const { f, c } = await start();
+      c.fieldErrors.set({ changes: ['Đơn phải còn ít nhất một cuốn.'], reason: ['Chưa có thông tin nào thay đổi'], 'changes[0].quantity': ['A'], 'changes[1].quantity': ['B'] });
+      c.correctionRows.set([c.correctionRows()![0], { ...c.correctionRows()![0], key: 'x' }]);
+      c.correctionRows.update((rows) => rows!.map((r, i) => (i ? { ...r, original: null } : { ...r, line: null })));
+      f.detectChanges();
+      expect(f.nativeElement.textContent).not.toMatch(/changes:|reason:/);
+      expect(Object.values(c.correctionDialogErrors()).flat()).toEqual(expect.arrayContaining(['A', 'B', 'Đơn phải còn ít nhất một cuốn.']));
+    });
     it('asks before throwing staged changes away', async () => {
       const { c } = await start();
       c.removeRow('9');

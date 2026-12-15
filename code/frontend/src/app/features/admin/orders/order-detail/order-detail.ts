@@ -1155,16 +1155,16 @@ export class OrderDetailPage {
     const rows = this.correctionRows() ?? [];
     const named: Record<string, string[]> = {};
     for (const [key, messages] of Object.entries(this.correctionErrors()))
-      named[rows.find((r) => r.key === key)?.view.titleSnapshot ?? key] = messages;
+      (named[rows.find((r) => r.key === key)?.view.titleSnapshot ?? key] ??= []).push(...messages);
     for (const [field, messages] of Object.entries(this.fieldErrors()))
-      if (!field.startsWith('changes[')) named[field] = messages;
+      if (!field.startsWith('changes[')) (named[field] ??= []).push(...messages);
     return named;
   });
   rowErrors(key: string): string[] {
     return this.correctionErrors()[key] ?? [];
   }
   readonly pageFieldErrors = computed(() =>
-    Object.fromEntries(Object.entries(this.fieldErrors()).filter(([k]) => !k.startsWith('changes['))),
+    Object.fromEntries(Object.entries(this.fieldErrors()).filter(([k]) => !this.correctionRows() || (!k.startsWith('changes') && k !== 'reason'))),
   );
   startCorrection() {
     const d = this.order();
@@ -1190,9 +1190,11 @@ export class OrderDetailPage {
     if (d && rows) this.itemForm()?.open(d, row?.view ?? null, rows);
   }
   removeRow(key: string) {
+    this.fieldErrors.set({});
     this.correctionRows.update((rows) => rows && stageRemove(rows, key));
   }
   undoRow(key: string) {
+    this.fieldErrors.set({});
     this.correctionRows.update((rows) => rows && undoRemove(rows, key));
   }
   reviewCorrection() {
@@ -1215,6 +1217,7 @@ export class OrderDetailPage {
     this.sendNew({ kind: 'correct', orderId: d.id, body: { version: d.version, requestId: crypto.randomUUID(), reason, changes } });
   }
   private stageLine(rows: CorrectionRow[], body: Omit<import('../order-models').ItemWrite, 'version' | 'requestId'>) {
+    this.fieldErrors.set({});
     const form = this.itemForm();
     const editing = form?.item ?? null;
     const { reason: _reason, ...line } = body;

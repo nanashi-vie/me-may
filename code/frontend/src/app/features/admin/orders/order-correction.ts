@@ -10,6 +10,9 @@ export interface CorrectionRow {
   original: OrderItem | null;
   line: ItemDraft | null;
   view: OrderItem;
+  /** The owner chose a quick restock for this row's book, with the stock read then; at is newer for a later reading.
+   *  Kept apart from the line so the restock comes back when the book needs copies again. */
+  restock?: { stock: number; reserved: number; at: number };
 }
 
 let added = 0;
@@ -32,47 +35,68 @@ export function startRows(d: OrderDetail): CorrectionRow[] {
 }
 export function stageAdd(rows: CorrectionRow[], line: ItemDraft, view: OrderItem): CorrectionRow[] {
   const key = `new-${++added}`;
-  return rebalance([...rows, { key, original: null, line, view: { ...view, id: key } }]);
+  return rebalance([...rows, withReading({ key, original: null, line, view: { ...view, id: key } })]);
 }
 export function stageUpdate(rows: CorrectionRow[], key: string, line: ItemDraft, view: OrderItem): CorrectionRow[] {
-  return rebalance(rows.map((r) => (r.key === key ? { ...r, line, view: { ...view, id: key } } : r)));
+  return rebalance(rows.map((r) => (r.key === key ? withReading({ ...r, line, view: { ...view, id: key } }) : r)));
 }
 /** A line added in this correction disappears; an old line stays visible, struck through, until undone. */
 export function stageRemove(rows: CorrectionRow[], key: string): CorrectionRow[] {
-  const gone = rows.find((r) => r.key === key)?.line;
+  const gone = rows.find((r) => r.key === key);
   let next = rows.flatMap((r) => (r.key !== key ? [r] : r.original ? [{ ...r, line: null }] : []));
-  // The restock goes with the book, not the row: another row of the book takes it over.
-  const heir = gone?.addStock ? next.find((r) => r.line?.bookCopyId === gone.bookCopyId) : undefined;
-  if (heir && gone)
-    next = next.map((r) =>
-      r === heir
-        ? { ...r, line: { ...r.line!, addStock: gone.addStock, expectedStock: gone.expectedStock, expectedReserved: gone.expectedReserved } }
-        : r,
-    );
+  // The restock goes with the book, not the row: another row of the book keeps it.
+  const heir = gone?.restock && !gone.original ? next.find((r) => bookOf(r) === bookOf(gone)) : undefined;
+  if (heir && gone?.restock) next = next.map((r) => (r === heir ? { ...r, restock: newer(r.restock, gone.restock) } : r));
   return rebalance(next);
 }
 export function undoRemove(rows: CorrectionRow[], key: string): CorrectionRow[] {
   return rebalance(rows.map((r) => (r.key === key && r.original ? { ...r, line: draftOf(r.original), view: r.original } : r)));
 }
 
+let readings = 0;
+const bookOf = (r: CorrectionRow) => r.line?.bookCopyId ?? r.view.bookCopyId ?? null;
+const newer = (a: CorrectionRow['restock'], b: CorrectionRow['restock']) => (!a ? b : !b ? a : a.at >= b.at ? a : b);
 const withoutRestock = (l: ItemDraft): ItemDraft => {
   const { addStock: _a, expectedStock: _s, expectedReserved: _r, ...rest } = l;
   return rest;
 };
+/** A line the form sent with a restock records the book's reading on the row; a line sent without one keeps the old. */
+function withReading(r: CorrectionRow): CorrectionRow {
+  const l = r.line;
+  if (!l?.addStock || l.expectedStock == null || l.expectedReserved == null) return r;
+  return { ...r, line: withoutRestock(l), restock: { stock: l.expectedStock, reserved: l.expectedReserved, at: ++readings } };
+}
 /**
- * One quick restock per website book, sized to the copies all its rows still miss, so editing another row of the
- * same book never leaves an old number behind.
+ * One quick restock per website book, on the row that chose it (else its first row that still has a line), sized to the copies all its rows miss
+ * against the newest reading. A book that needs none for now keeps its reading for when it needs copies again.
  */
 function rebalance(rows: CorrectionRow[]): CorrectionRow[] {
-  const books = new Set(rows.filter((r) => r.line?.addStock && r.line.bookCopyId).map((r) => r.line!.bookCopyId!));
-  if (!books.size) return rows;
-  const result = [...rows];
-  for (const book of books) {
-    const carriers = result.map((r, i) => [r, i] as const).filter(([r]) => r.line?.bookCopyId === book && r.line.addStock);
-    const [first, at] = carriers[0];
-    const add = Math.max(0, stockNeed(result, book, null, 0) - (first.line!.expectedStock ?? 0));
-    for (const [r, i] of carriers) result[i] = { ...r, line: withoutRestock(r.line!) };
-    if (add) result[at] = { ...result[at], line: { ...first.line!, addStock: add } };
+  const chosen = new Map<string, NonNullable<CorrectionRow['restock']>>();
+  const holders = new Set<string>();
+  for (const r of rows) {
+    const book = bookOf(r);
+    if (book && r.restock) chosen.set(book, newer(chosen.get(book), r.restock)!);
+    if (book && r.restock && r.line) holders.add(r.key);
+  }
+  if (!chosen.size) return rows;
+  const result = rows.map((r) => {
+    const book = bookOf(r);
+    if (!book || !chosen.has(book)) return r;
+    const { restock: _drop, ...rest } = r;
+    return { ...rest, line: r.line && withoutRestock(r.line) };
+  });
+  for (const [book, reading] of chosen) {
+    const of = (r: CorrectionRow) => !!r.line && bookOf(r) === book;
+    const held = result.findIndex((r) => of(r) && holders.has(r.key));
+    const at = held >= 0 ? held : result.findIndex(of);
+    if (at < 0) continue;
+    const add = Math.max(0, stockNeed(result, book, null, 0) - reading.stock);
+    const line = result[at].line!;
+    result[at] = {
+      ...result[at],
+      restock: reading,
+      line: add ? { ...line, addStock: add, expectedStock: reading.stock, expectedReserved: reading.reserved } : line,
+    };
   }
   return result;
 }
