@@ -63,6 +63,7 @@ import { OrderActionsMenu } from './order-actions-menu';
 import { OrderCorrectionDialog } from './order-correction-dialog';
 import {
   CorrectionRow,
+  changeKeys,
   changesOf,
   correctionSummary,
   rowState,
@@ -1136,6 +1137,34 @@ export class OrderDetailPage {
   });
   readonly reviewing = signal(false);
   readonly rowState = rowState;
+  /** Field errors of a refused correction, by row: the server names a change by its place in the request. */
+  readonly correctionErrors = computed(() => {
+    const rows = this.correctionRows();
+    const result: Record<string, string[]> = {};
+    if (!rows) return result;
+    const keys = changeKeys(rows);
+    for (const [field, messages] of Object.entries(this.fieldErrors())) {
+      const key = keys[Number(/^changes\[(\d+)\]/.exec(field)?.[1] ?? -1)];
+      if (key) (result[key] ??= []).push(...messages);
+    }
+    return result;
+  });
+  /** The same errors for the summary box, named by book title instead of their place in the request. */
+  readonly correctionDialogErrors = computed(() => {
+    const rows = this.correctionRows() ?? [];
+    const named: Record<string, string[]> = {};
+    for (const [key, messages] of Object.entries(this.correctionErrors()))
+      named[rows.find((r) => r.key === key)?.view.titleSnapshot ?? key] = messages;
+    for (const [field, messages] of Object.entries(this.fieldErrors()))
+      if (!field.startsWith('changes[')) named[field] = messages;
+    return named;
+  });
+  rowErrors(key: string): string[] {
+    return this.correctionErrors()[key] ?? [];
+  }
+  readonly pageFieldErrors = computed(() =>
+    Object.fromEntries(Object.entries(this.fieldErrors()).filter(([k]) => !k.startsWith('changes['))),
+  );
   startCorrection() {
     const d = this.order();
     if (!d || d.status !== 'COMPLETED' || this.busy() || this.pending()) return;

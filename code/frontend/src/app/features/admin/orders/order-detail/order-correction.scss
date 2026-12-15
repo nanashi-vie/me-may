@@ -29,3 +29,11 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+.row-error {
+  display: block;
+  color: #b42318;
+  font-weight: 600;
+}
+.item-table tr.removed td .row-error {
+  text-decoration: none;
+}

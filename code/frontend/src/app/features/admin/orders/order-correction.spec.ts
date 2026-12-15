@@ -1,5 +1,6 @@
 import { OrderDetail, OrderItem, ItemDraft } from './order-models';
 import {
+  changeKeys,
   changesOf,
   correctionSummary,
   rowState,
@@ -98,7 +99,7 @@ describe('order correction rows', () => {
     expect(s.totalBefore).toBe(300000);
     expect(s.totalAfter).toBe(200000);
     expect(s.due).toBe(-100000);
-    expect(s.stock).toEqual([{ bookCode: 'MM-000001', title: 'Book 1', delta: 1 }]);
+    expect(s.stock).toEqual([{ bookCode: 'MM-000001', title: 'Book 1', delta: 1, restock: 0 }]);
     expect(s.lines).toEqual(['Bỏ Book 1 x1']);
   });
 
@@ -110,8 +111,34 @@ describe('order correction rows', () => {
     });
     const s = correctionSummary(order([a], 100000), rows);
     expect(s.lines).toEqual(['Book 1: Số lượng 1 → 2; Đơn giá 100.000đ → 90.000đ']);
-    expect(s.stock).toEqual([{ bookCode: 'MM-000001', title: 'Book 1', delta: -1 }]);
+    expect(s.stock).toEqual([{ bookCode: 'MM-000001', title: 'Book 1', delta: -1, restock: 0 }]);
     expect(s.totalAfter).toBe(380000);
     expect(s.due).toBe(280000);
+  });
+
+  it('keeps one quick restock per book, sized to what the rows still miss', () => {
+    const c = item('5', { bookCopyId: 'b5', bookCodeSnapshot: 'MM-000005', titleSnapshot: 'Book 5' });
+    const withRestock = (add: number) => draftOf(c, { addStock: add, expectedStock: 0, expectedReserved: 0 });
+    let rows = startRows(order([a]));
+    rows = stageAdd(rows, withRestock(1), { ...c, id: '' });
+    rows = stageAdd(rows, withRestock(2), { ...c, id: '' });
+    const restocks = () => rows.map((r) => r.line?.addStock ?? null);
+    expect(restocks()).toEqual([null, 2, null]);
+    rows = stageRemove(rows, rows[1].key);
+    expect(restocks()).toEqual([null, 1]);
+  });
+
+  it('counts a quick restock in the stock summary', () => {
+    const c = item('5', { bookCopyId: 'b5', bookCodeSnapshot: 'MM-000005', titleSnapshot: 'Book 5' });
+    const rows = stageAdd(startRows(order([a])), draftOf(c, { addStock: 1, expectedStock: 0, expectedReserved: 0 }), { ...c, id: '' });
+    expect(correctionSummary(order([a]), rows).stock).toEqual([{ bookCode: 'MM-000005', title: 'Book 5', delta: 0, restock: 1 }]);
+  });
+
+  it('names the row behind each change, in the order changes are sent', () => {
+    let rows = startRows(order([a, b]));
+    rows = stageAdd(rows, draftOf(item('3')), item('new'));
+    rows = stageUpdate(rows, '2', draftOf(b, { quantity: 2 }), { ...b, quantity: 2 });
+    rows = stageRemove(rows, '1');
+    expect(changeKeys(rows)).toEqual(['1', '2', rows[2].key]);
   });
 });

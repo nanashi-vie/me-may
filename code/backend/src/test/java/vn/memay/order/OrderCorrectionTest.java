@@ -161,6 +161,41 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     }
 
     @Test
+    void twoRestocksOfOneBookAreAddedTogether() {
+        long a = book(1), c = book(0);
+        long id = completed(a, 1);
+        var first = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, null, null, 1L, 0L, 0L);
+        var second = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 90000L, 1L, 250L, null, null, null, null, null, 1L, 0L, 0L);
+        correct(id, "Two extra copies found", add(first), add(second));
+        assertThat(stock(c)).isZero();
+        assertThat(consumed(id)).containsEntry(c, 2L);
+    }
+
+    @Test
+    void restockOnAnOutsideBookIsAFieldError() {
+        long a = book(1);
+        long id = completed(a, 1);
+        var outside = new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, 0L);
+        assertThatThrownBy(() -> correct(id, "Extra", add(outside))).satisfies(e -> {
+            assertThat(error(e).status).isEqualTo(400);
+            assertThat(error(e).fieldErrors).containsKey("changes[0].addStock");
+        });
+    }
+
+    @Test
+    void stockOverTheLimitNamesTheBook() {
+        long a = book(2);
+        long id = completed(a, 1);
+        jdbc.update("update book_variant set stock=999999 where book_copy_id=?", a);
+        var line = order(id).items().getFirst();
+        var other = add(new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null));
+        assertThatThrownBy(() -> correct(id, "Not sent", other, remove(line))).satisfies(e -> {
+            assertThat(error(e).error).isEqualTo("stock_capacity_conflict");
+            assertThat(error(e).fieldErrors.get("changes[1].quantity").getFirst()).contains(order(id).items().getFirst().bookCodeSnapshot());
+        });
+    }
+
+    @Test
     void swapInOneSaveWritesOneNote() {
         long a = book(1), b = book(1);
         long id = completed(a, 1);

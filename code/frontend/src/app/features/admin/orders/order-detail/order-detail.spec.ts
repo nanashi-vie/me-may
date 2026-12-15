@@ -225,6 +225,17 @@ describe('OrderDetail', () => {
       expect(c.reviewing()).toBe(false);
       vi.restoreAllMocks();
     });
+    it('shows a refused change under its own row, not as a raw key', async () => {
+      const { f, c, api } = await start();
+      (api as any).correct.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn MM-000006 (còn 0 cuốn)'] } } })));
+      c.removeRow('9');
+      c.reviewCorrection();
+      c.saveCorrection('Missing book');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('tr[data-item="9"] + tr .row-error, tr[data-item="9"] .row-error')?.textContent).toContain('Không đủ tồn MM-000006');
+      expect(f.nativeElement.textContent).not.toContain('changes[0]');
+      expect(f.nativeElement.querySelector('app-order-correction-dialog')?.textContent).toContain('Book A: Không đủ tồn MM-000006');
+    });
     it('asks before throwing staged changes away', async () => {
       const { c } = await start();
       c.removeRow('9');

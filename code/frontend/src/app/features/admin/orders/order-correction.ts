@@ -32,17 +32,49 @@ export function startRows(d: OrderDetail): CorrectionRow[] {
 }
 export function stageAdd(rows: CorrectionRow[], line: ItemDraft, view: OrderItem): CorrectionRow[] {
   const key = `new-${++added}`;
-  return [...rows, { key, original: null, line, view: { ...view, id: key } }];
+  return rebalance([...rows, { key, original: null, line, view: { ...view, id: key } }]);
 }
 export function stageUpdate(rows: CorrectionRow[], key: string, line: ItemDraft, view: OrderItem): CorrectionRow[] {
-  return rows.map((r) => (r.key === key ? { ...r, line, view: { ...view, id: key } } : r));
+  return rebalance(rows.map((r) => (r.key === key ? { ...r, line, view: { ...view, id: key } } : r)));
 }
 /** A line added in this correction disappears; an old line stays visible, struck through, until undone. */
 export function stageRemove(rows: CorrectionRow[], key: string): CorrectionRow[] {
-  return rows.flatMap((r) => (r.key !== key ? [r] : r.original ? [{ ...r, line: null }] : []));
+  const gone = rows.find((r) => r.key === key)?.line;
+  let next = rows.flatMap((r) => (r.key !== key ? [r] : r.original ? [{ ...r, line: null }] : []));
+  // The restock goes with the book, not the row: another row of the book takes it over.
+  const heir = gone?.addStock ? next.find((r) => r.line?.bookCopyId === gone.bookCopyId) : undefined;
+  if (heir && gone)
+    next = next.map((r) =>
+      r === heir
+        ? { ...r, line: { ...r.line!, addStock: gone.addStock, expectedStock: gone.expectedStock, expectedReserved: gone.expectedReserved } }
+        : r,
+    );
+  return rebalance(next);
 }
 export function undoRemove(rows: CorrectionRow[], key: string): CorrectionRow[] {
-  return rows.map((r) => (r.key === key && r.original ? { ...r, line: draftOf(r.original), view: r.original } : r));
+  return rebalance(rows.map((r) => (r.key === key && r.original ? { ...r, line: draftOf(r.original), view: r.original } : r)));
+}
+
+const withoutRestock = (l: ItemDraft): ItemDraft => {
+  const { addStock: _a, expectedStock: _s, expectedReserved: _r, ...rest } = l;
+  return rest;
+};
+/**
+ * One quick restock per website book, sized to the copies all its rows still miss, so editing another row of the
+ * same book never leaves an old number behind.
+ */
+function rebalance(rows: CorrectionRow[]): CorrectionRow[] {
+  const books = new Set(rows.filter((r) => r.line?.addStock && r.line.bookCopyId).map((r) => r.line!.bookCopyId!));
+  if (!books.size) return rows;
+  const result = [...rows];
+  for (const book of books) {
+    const carriers = result.map((r, i) => [r, i] as const).filter(([r]) => r.line?.bookCopyId === book && r.line.addStock);
+    const [first, at] = carriers[0];
+    const add = Math.max(0, stockNeed(result, book, null, 0) - (first.line!.expectedStock ?? 0));
+    for (const [r, i] of carriers) result[i] = { ...r, line: withoutRestock(r.line!) };
+    if (add) result[at] = { ...result[at], line: { ...first.line!, addStock: add } };
+  }
+  return result;
 }
 
 function differs(i: OrderItem, l: ItemDraft) {
@@ -61,6 +93,11 @@ export function rowState(r: CorrectionRow): 'same' | 'added' | 'updated' | 'remo
   if (!r.original) return 'added';
   if (!r.line) return 'removed';
   return differs(r.original, r.line) ? 'updated' : 'same';
+}
+/** Row key of each change, in the order changesOf sends them; field errors `changes[i]` point here. */
+export function changeKeys(rows: CorrectionRow[]): string[] {
+  const of = (s: string) => rows.filter((r) => rowState(r) === s).map((r) => r.key);
+  return [...of('removed'), ...of('updated'), ...of('added')];
 }
 export function changesOf(rows: CorrectionRow[]): CorrectionChange[] {
   const state = (r: CorrectionRow) => rowState(r);
@@ -110,7 +147,7 @@ function fieldChanges(i: OrderItem, v: OrderItem): string {
 export interface CorrectionSummary {
   lines: string[];
   /** Change of each website book's sellable stock: positive goes back to the shop. */
-  stock: { bookCode: string; title: string; delta: number }[];
+  stock: { bookCode: string; title: string; delta: number; restock: number }[];
   totalBefore: number;
   totalAfter: number;
   /** Left to collect; negative means to refund. */
@@ -118,11 +155,12 @@ export interface CorrectionSummary {
 }
 export function correctionSummary(d: OrderDetail, rows: CorrectionRow[]): CorrectionSummary {
   const lines: string[] = [];
-  const stock = new Map<string, { bookCode: string; title: string; delta: number }>();
-  const move = (i: Pick<OrderItem, 'bookCopyId' | 'bookCodeSnapshot' | 'titleSnapshot'>, delta: number) => {
-    if (!i.bookCopyId || !delta) return;
-    const s = stock.get(i.bookCopyId) ?? { bookCode: i.bookCodeSnapshot ?? '', title: i.titleSnapshot, delta: 0 };
-    s.delta += delta;
+  const stock = new Map<string, { bookCode: string; title: string; delta: number; restock: number }>();
+  const move = (i: Pick<OrderItem, 'bookCopyId' | 'bookCodeSnapshot' | 'titleSnapshot'>, delta: number, restock = 0) => {
+    if (!i.bookCopyId || (!delta && !restock)) return;
+    const s = stock.get(i.bookCopyId) ?? { bookCode: i.bookCodeSnapshot ?? '', title: i.titleSnapshot, delta: 0, restock: 0 };
+    s.delta += delta + restock;
+    s.restock += restock;
     stock.set(i.bookCopyId, s);
   };
   let before = 0,
@@ -135,13 +173,13 @@ export function correctionSummary(d: OrderDetail, rows: CorrectionRow[]): Correc
     if (state === 'updated') lines.push(`${shorten(r.original!.titleSnapshot)}: ${fieldChanges(r.original!, r.view)}`);
     if (state === 'added') lines.push(`Thêm ${shorten(r.view.titleSnapshot)} x${r.line!.quantity} ${vnd(r.line!.unitPriceVnd)}`);
     if (r.original) move(r.original, r.original.quantity);
-    if (r.line) move(r.view, -r.line.quantity);
+    if (r.line) move(r.view, -r.line.quantity, r.line.addStock ?? 0);
   }
   const totalBefore = d.totals.orderTotal ?? d.totals.goodsTotal;
   const totalAfter = totalBefore - before + after;
   return {
     lines: lines.filter((l) => !l.endsWith(': ')),
-    stock: [...stock.values()].filter((s) => s.delta !== 0),
+    stock: [...stock.values()].filter((s) => s.delta !== 0 || s.restock > 0),
     totalBefore,
     totalAfter,
     due: totalAfter - d.totals.paidAmount,
