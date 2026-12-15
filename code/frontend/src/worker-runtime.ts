@@ -247,6 +247,8 @@ export async function handleWorkerRequest(
       return backendUnavailable(0);
     }
   }
+  // Google Search Console ownership file (public/google*.html); keep it, or verification is lost.
+  if (/^\/google[0-9a-f]{16}\.html$/.test(url.pathname)) return env.ASSETS.fetch(request);
   // Never let an HTML asset or SPA fallback bypass Angular status/privacy/metadata.
   if (/\.[a-z0-9]+$/i.test(url.pathname) && !/\.html?$/i.test(url.pathname)) {
     const asset = await env.ASSETS.fetch(request);
