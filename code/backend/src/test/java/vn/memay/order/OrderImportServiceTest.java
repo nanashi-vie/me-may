@@ -215,4 +215,39 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(a.multipart("/api/v1/admin/orders/reconcile-import/preview","don.xlsx",file,Map.of(),true).statusCode()).isEqualTo(403);
   assertThat(a.multipart("/api/v1/admin/orders/reconcile-import/confirm","don.xlsx",file,Map.of("fingerprint",fp),true).statusCode()).isEqualTo(403);
  }
+ @Test void completedOrderUpdatesLotAndSoldOnOnly(){
+  var web=ready();jdbc.update("update book_variant set stock=4 where book_copy_id=?",Long.parseLong(web.id()));
+  long o=draft();long manualId=line(o,"Alpha",1000,1);long catalogId=catalogLine(o,web.id(),2);
+  jdbc.update("update order_items set unit_weight_grams=null where id=?",manualId);
+  jdbc.update("update order_items set checked_at=current_timestamp,checked_by=? where order_id=?",owner.getId(),o);
+  jdbc.update("update orders set status='COMPLETED',completed_at=current_timestamp,cod_needs_review=false where id=?",o);
+  var beforeManual=itemRow(manualId);var beforeCatalog=itemRow(catalogId);
+  var completedAt=jdbc.queryForObject("select completed_at from orders where id=?",java.sql.Timestamp.class,o);
+
+  var file=edit(exported(),s->{s.getRow(1).getCell(7).setCellValue("Lô A");s.getRow(1).getCell(8).setCellValue(DAY.minusDays(3));s.getRow(2).getCell(7).setCellValue("Lô B");s.getRow(2).getCell(8).setCellValue(DAY.minusDays(1));});
+  var res=confirm(file);
+  assertThat(res.orders()).isEqualTo(1);assertThat(res.updated()).isEqualTo(2);assertThat(res.added()+res.removed()).isZero();
+  assertThat(jdbc.queryForObject("select status from orders where id=?",String.class,o)).isEqualTo("COMPLETED");
+  assertThat(jdbc.queryForObject("select completed_at from orders where id=?",java.sql.Timestamp.class,o)).isEqualTo(completedAt);
+  assertThat(jdbc.queryForObject("select cod_needs_review from orders where id=?",Boolean.class,o)).isFalse();
+  assertThat(jdbc.queryForObject("select stock from book_variant where book_copy_id=?",Long.class,Long.parseLong(web.id()))).isEqualTo(4);
+
+  for(var entry:List.of(Map.entry(manualId,beforeManual),Map.entry(catalogId,beforeCatalog))){
+   var now=new HashMap<>(itemRow(entry.getKey()));var old=new HashMap<>(entry.getValue());
+   assertThat(now.remove("lot_label")).isEqualTo(entry.getKey().equals(manualId)?"Lô A":"Lô B");
+   assertThat(now.remove("sold_on").toString()).isEqualTo((entry.getKey().equals(manualId)?DAY.minusDays(3):DAY.minusDays(1)).toString());
+   old.remove("lot_label");old.remove("sold_on");
+   assertThat(now).isEqualTo(old);
+  }
+  assertThat(jdbc.queryForList("select operation from order_action_notes where order_id=? order by id",String.class,o)).contains("RECONCILE_IMPORT");
+  assertThat(imports.preview(owner,file).orders()).isEmpty();
+  rejected(400,"nothing_to_import",()->confirm(file));
+
+  // Missing row in file does not trigger removal on COMPLETED, while remaining row updates lot/soldOn.
+  var partial=edit(exported(),s->{s.getRow(1).getCell(7).setCellValue("Lô A2");s.removeRow(s.getRow(2));});
+  var partialRes=confirm(partial);
+  assertThat(partialRes.updated()).isEqualTo(1);assertThat(partialRes.removed()).isZero();
+  assertThat(itemRow(manualId)).containsEntry("lot_label","Lô A2");
+  assertThat(itemRow(catalogId)).containsEntry("lot_label","Lô B");
+ }
 }

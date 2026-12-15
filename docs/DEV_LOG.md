@@ -6563,3 +6563,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Review cuối (agent độc lập)**: không Critical; 3 Important đã sửa bằng test đỏ → xanh: (1) lỗi cũ hiện sai dòng sau khi chủ sửa tiếp → bỏ lỗi khi thêm/sửa/xóa/hoàn tác dòng; (2) tăng tồn nhanh mất hẳn khi phần thiếu về 0 hoặc khi mở lại dòng đó → lựa chọn tăng tồn và số tồn đã đọc giữ trên dòng (`restock`), tách khỏi dòng gửi đi, tự áp lại khi lại thiếu; (3) giữ số tồn đọc cũ nhất → dùng lần đọc mới nhất. Kèm 2 mục reviewer xếp Minor nhưng là đúng lỗi số 1 owner yêu cầu: banner còn hiện `changes:`/`reason:`; hộp tóm tắt mất lời báo khi hai dòng cùng tên. Frontend 1102 test đạt, build đạt.
 - **Để sau (minor)**: dòng gợi ý đang chọn tìm lại theo tên, hai gợi ý cùng tên khác giá có thể nhảy sang dòng kia; lỗi không có số dòng được đếm là một dòng bỏ qua; `reload()` trùng `retry()` ở card Sách bán.
 - **Chưa chạy**: kiểm trên trình duyệt (đăng nhập local bị chặn trong phiên); production.
+
+### 2026-12-15 — ORDER-IMPORT-COMPLETED-META-01 — Nhập Excel sửa Lô hàng & Ngày bán đơn Hoàn tất
+
+- **Mục tiêu (owner yêu cầu 15/12, Asia/Ho_Chi_Minh)**: đối chiếu file Excel gốc với file xuất từ website và cho phép luồng nhập lại Excel sửa **chỉ `Lô hàng` và `Ngày bán`** trên các đơn đã `Hoàn tất` (`COMPLETED`) để import lại dữ liệu đã khớp, không chạm tồn kho/tiền/vận đơn.
+- **Phạm vi & file thay đổi** (branch `dev`, commit & push lên `origin/dev`):
+  - Backend: `OrderExcelExport` (mở ô trắng cột `Lô hàng`, `Ngày bán` cho `COMPLETED`), `OrderImportPlanner` (`COMPLETED_FIELDS = {soldOn, lot}`, bỏ qua `extras` ở `COMPLETED` để không gợi ý xóa sách khi file thiếu dòng, báo lỗi dòng nếu thêm dòng hoặc sửa cột khác), `OrderDraftService` (`updateCompletedMeta` đi qua `OrderMutations` chỉ cập nhật `sold_on`, `lot_label` mà không kiểm tra cân nặng hay đụng tồn kho/reservation), `OrderImportService` (rẽ nhánh `Status.COMPLETED` sang `updateCompletedMeta`).
+  - Frontend: `order-import.ts` (thêm nhãn `COMPLETED: 'Hoàn tất'`), `order-import.html` (cập nhật dòng mô tả).
+  - Test & docs: `OrderExcelExportTest`, `OrderImportPlannerTest`, `OrderImportServiceTest`, `order-import.spec.ts`; `docs/product/ORDER_ITEMS.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+  - Quyết định: giữ nguyên đơn `Đang đóng gói` (`READY_TO_SHIP`) chỉ để xem; tách `updateCompletedMeta` thay vì dùng `writeCompletedLine` để không yêu cầu `unitWeightGrams` hay đụng `checked_at` trên đơn cũ.
+- **Kiểm tra đã chạy**:
+  - `bash code/backend/run-local.sh -B -ntp test -Dtest=OrderExcelExportTest,OrderSheetReaderTest,OrderImportPlannerTest,OrderImportServiceTest,OrderCorrectionServiceTest` (root) → 84/84 đạt (`0 failures, 0 errors, 0 skipped`).
+  - `npm --prefix code/frontend test -- --include src/app/features/admin/orders/order-import/order-import.spec.ts` → 14/14 đạt.
+  - `npm --prefix code/frontend run build` → đạt (0 lỗi; 2 cảnh báo SCSS budget có sẵn ở `search-bar.scss`, `book-detail.scss`).
+  - `OrderSheetReader` đọc thực tế `/Users/daoquanghung/Desktop/me-may-don-hang-import-khop.xlsx` qua `jshell` → sheet `Don hang`, 303 dòng, 0 lỗi.
+  - Chưa chạy: full backend suite, full frontend suite, thử trình duyệt / production.
+- **Việc dang dở / lưu ý**: trên production cần deploy backend trước frontend trước khi owner upload file `/Users/daoquanghung/Desktop/me-may-don-hang-import-khop.xlsx`.
+- **Tiếp theo**: owner merge `dev` → `main` và deploy backend → frontend, rồi kiểm thử upload file import khớp trên `/admin/orders/nhap-doi-chieu`.

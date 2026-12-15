@@ -127,6 +127,12 @@ describe('OrderImport', () => {
     expect(t.text(t.el)).toContain('Không đổi: 14 dòng');
   });
 
+  it('shows Hoàn tất label for completed orders', () => {
+    const t = setup();
+    checked(t, preview([order({ status: 'COMPLETED', changes: [change('UPDATE')], extras: [] })]));
+    expect(t.text(t.el)).toContain('DH-000123 · Hoàn tất');
+  });
+
   it('shows the lot of a new website book', () => {
     const t = setup();
     checked(t, preview([order({ changes: [change('ADD', { sourceType: 'CATALOG', bookCode: 'MM-000001', title: 'Alpha' })] })]));

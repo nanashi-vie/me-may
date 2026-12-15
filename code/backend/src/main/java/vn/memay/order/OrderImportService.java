@@ -69,7 +69,12 @@ public class OrderImportService {
   for(var step:steps){
    long order=step.order().orderId();var c=step.change();
    try{
-    if(c==null){long item=step.removed().itemId();drafts.removeItem(order,item,new ReasonRequest(version(order),request(preview,"REMOVE:"+item),reason),actor);removed++;}
+    if(step.order().status()==Status.COMPLETED){
+     if(c==null||c.kind()!=Kind.UPDATE||!c.diffs().stream().allMatch(d->OrderImportPlanner.COMPLETED_FIELDS.contains(d.field())))
+      throw BookImportException.file(400,"invalid_selection","Đơn Hoàn tất chỉ sửa Lô hàng và Ngày bán.");
+     drafts.updateCompletedMeta(order,c.itemId(),c.soldOn(),c.lot(),new MutationMeta(version(order),request(preview,"UPDATE:"+c.itemId())),actor);updated++;
+    }
+    else if(c==null){long item=step.removed().itemId();drafts.removeItem(order,item,new ReasonRequest(version(order),request(preview,"REMOVE:"+item),reason),actor);removed++;}
     else if(c.kind()==Kind.UPDATE){update(actor,order,c,request(preview,"UPDATE:"+c.itemId()),reason);updated++;}
     else{add(actor,order,c,request(preview,"ADD:"+c.row()));added++;}
    }catch(AdminApiException e){throw new BookImportException(422,"import_validation_error",List.of(issue(c==null?null:c.row(),step.order().orderCode(),e)),1);}

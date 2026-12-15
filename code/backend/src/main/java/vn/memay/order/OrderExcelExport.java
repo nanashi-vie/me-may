@@ -55,10 +55,10 @@ public class OrderExcelExport {
    var st=new Styles(book);var sheet=book.createSheet(OrderExcelFormat.MAIN);
    var header=sheet.createRow(0);for(int c=0;c<OrderExcelFormat.HEADERS.size();c++){var cell=header.createCell(c);cell.setCellValue(OrderExcelFormat.HEADERS.get(c));cell.setCellStyle(st.head);}
    for(int i=0;i<lines.size();i++){
-    var l=lines.get(i);var row=sheet.createRow(i+1);boolean open=OrderExcelFormat.EDITABLE.contains(l.status()),text=open&&l.manual();
+    var l=lines.get(i);var row=sheet.createRow(i+1);boolean open=OrderExcelFormat.EDITABLE.contains(l.status()),metaOpen=open||l.status()==Status.COMPLETED,text=open&&l.manual();
     text(row,0,Long.toString(l.itemId()),st.lock);text(row,1,l.customerCode(),st.lock);text(row,2,l.customerName(),st.lock);text(row,3,l.channel(),st.lock);
-    text(row,4,l.orderCode(),st.lock);text(row,5,OrderExcelFormat.STATUS_LABELS.get(l.status()),st.lock);text(row,6,l.bookCode(),st.lock);text(row,7,l.lot(),open?st.open:st.lock);
-    var d=row.createCell(8);d.setCellValue(l.soldOn());d.setCellStyle(open?st.date:st.lockDate);
+    text(row,4,l.orderCode(),st.lock);text(row,5,OrderExcelFormat.STATUS_LABELS.get(l.status()),st.lock);text(row,6,l.bookCode(),st.lock);text(row,7,l.lot(),metaOpen?st.open:st.lock);
+    var d=row.createCell(8);d.setCellValue(l.soldOn());d.setCellStyle(metaOpen?st.date:st.lockDate);
     text(row,9,l.category(),text?st.open:st.lock);text(row,10,l.title(),text?st.open:st.lock);
     number(row,11,l.quantity(),open?st.count:st.lockCount);number(row,12,l.unitPrice(),open?st.money:st.lockMoney);number(row,13,l.weight(),open?st.count:st.lockCount);
    }

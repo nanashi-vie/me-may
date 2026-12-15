@@ -40,7 +40,7 @@ export class OrderImport {
   readonly removeIds = signal<ReadonlySet<number>>(new Set());
   readonly addRows = signal<ReadonlySet<number>>(new Set());
   readonly askRemove = signal(false);
-  readonly statusLabels: Partial<Record<string, string>> = { DRAFT: 'Nháp', KEEPING: 'Đang keep' };
+  readonly statusLabels: Partial<Record<string, string>> = { DRAFT: 'Nháp', KEEPING: 'Đang keep', COMPLETED: 'Hoàn tất' };
   private token = 0;
   private sub?: Subscription;
   readonly counts = computed(() => {

@@ -42,6 +42,19 @@ public class OrderDraftService {
  });}
  public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_ADD",id,r.meta(),r,()->{writeItem(id,null,r,actor);return id;});}
  public MutationResult updateItem(long id,long itemId,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_UPDATE",id,r.meta(),Arrays.asList(itemId,r),()->{writeItem(id,itemId,r,actor);return id;});}
+ /** Updates only sold_on and lot_label of an existing line on a COMPLETED order via Excel reconcile import; leaves stock, money, weight and parcel untouched. */
+ MutationResult updateCompletedMeta(long id,long itemId,java.time.LocalDate soldOn,String lotLabel,MutationMeta meta,AdminUser actor){
+  return mutations.run(actor,"ITEM_UPDATE",id,meta,Arrays.asList(itemId,soldOn==null?null:soldOn.toString(),lotLabel),()->{
+   var d=db.require(id,false);transition(d.status()==Status.COMPLETED);
+   var old=d.items().stream().filter(i->i.id().equals(Long.toString(itemId))).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
+   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
+   var day=soldOn==null?old.soldOn():soldOn;
+   if(day.isAfter(today)&&!day.equals(old.soldOn()))throw AdminApiException.field("soldOn","Ngày bán không được sau hôm nay");
+   String lot=text(lotLabel,"lotLabel",60,false);
+   db.jdbc.update("update order_items set sold_on=?,lot_label=? where id=? and order_id=?",java.sql.Date.valueOf(day),lot,itemId,id);
+   return id;
+  });
+ }
  /** Ticks a book as found. Deliberately leaves the order version alone, so ticking never invalidates an open bill form. */
  @org.springframework.transaction.annotation.Transactional
  public void checkItem(long id,long itemId,CheckRequest r,AdminUser actor){
