@@ -110,6 +110,15 @@ describe('Workers HTTP boundary', () => {
         expect(r.headers.get('x-robots-tag')).toContain('noindex');
     }
   });
+  it('serves the Google Search Console verification file from assets, not SSR', async () => {
+    const r = await handleWorkerRequest(
+      new Request('http://127.0.0.1:8787/googlefacdf9d0f04eae52.html'),
+      env,
+      async () => new Response('rendered'),
+    );
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe('asset');
+  });
   it('serves static files through assets without rendering and rejects non-page methods', async () => {
     const r = await handleWorkerRequest(
       new Request('http://127.0.0.1:8787/main-ABC.js'),

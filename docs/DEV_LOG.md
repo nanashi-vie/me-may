@@ -6545,3 +6545,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - Để sau (minor): lỗi từng dòng chưa hiện ngay trên dòng (banner trang in khóa `changes[i].…`); hai dòng cùng sách cùng bật tăng tồn nhanh luôn lỗi `stock_changed`; `addStock` đã ghi có thể cũ khi sửa dòng khác cùng sách; request sai tay (sách ngoài kèm `addStock`) trả 500 thay 400; `stock_capacity_conflict` khi trả tồn báo chung chung; tóm tắt hiện −1 cho sách thêm kèm tăng tồn nhanh dù tồn cuối không đổi.
 - Kiểm tra: `npx ng test --watch=false` (`code/frontend`) → 114 file, 1084 test đạt; `npx ng build` đạt (2 cảnh báo có sẵn). Backend không đổi sau lần chạy 825 test.
 - Git: gộp `claude/order-corrections` vào `dev` local (fast-forward), chưa push. Tiếp theo: owner nghiệm thu, push `dev`, merge `main`, deploy backend trước frontend.
+
+### 2026-12-15 — GSC-VERIFY-01-C01 — Phục vụ file xác minh Google Search Console
+
+- **Phạm vi**: owner đã commit `code/frontend/public/googlefacdf9d0f04eae52.html` (`5727c06`) để xác minh `https://memaybooks.com/` bằng tệp HTML. Worker đẩy mọi đường dẫn `.html` qua Angular SSR (chặn asset HTML vượt qua status/metadata), nên file này sẽ trả 404 và xác minh thất bại.
+- **File**: `code/frontend/src/worker-runtime.ts` (ngoại lệ hẹp `^/google[0-9a-f]{16}\.html$` → `ASSETS`), `worker-runtime.spec.ts` (test mới), PROGRESS, DEV_LOG. Branch `claude/gsc-verify` từ `dev`.
+- **Kiểm tra**: test mới đỏ rồi xanh; `npm test` (`code/frontend`) → 1085 test đạt; `npm run build:workers` đạt, file có trong `dist/me-may-workers/browser`; `wrangler dev --config wrangler.local.jsonc` cổng 8787: file → 200 đúng nội dung, `/google0000000000000000.html` → 404, `/index.html` vẫn qua SSR. Đã dừng server.
+- **Tiếp theo**: deploy frontend → bấm Xác minh trên Search Console → gửi `sitemap.xml`. Giữ file vĩnh viễn (Google kiểm định kỳ).
