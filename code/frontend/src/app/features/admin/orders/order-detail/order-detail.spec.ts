@@ -524,6 +524,44 @@ describe('OrderDetail', () => {
     expect(buttonNamed(f, 'Sửa thông tin bill')).toBeUndefined();
     expect(buttonNamed(f, 'Xem bill gửi khách')).toBeUndefined();
   });
+  it('links website book titles to the book page in a new tab, outside books stay text', async () => {
+    const { f, c } = await setup();
+    const web = { ...book, id: '2', sourceType: 'CATALOG', bookCopyId: '6', bookCodeSnapshot: 'MM-000006', titleSnapshot: 'Book A' };
+    const check = () => {
+      const links = Array.from(f.nativeElement.querySelectorAll('.item-table tbody a')) as HTMLAnchorElement[];
+      expect(links.map((a) => [text(a), a.getAttribute('href'), a.target, a.rel])).toEqual([['Book A', '/admin/sach/6', '_blank', 'noopener']]);
+      expect(f.nativeElement.querySelector('.item-table tbody').textContent).toContain('Sách thử');
+    };
+    c.order.set(billable({ status: 'COMPLETED', items: [{ ...book, bookCopyId: null }, web] }));
+    await settle(f);
+    check();
+    c.correctionRows.set(c.order()!.items.map((view: any) => ({ key: view.id, original: view, line: null, view })));
+    await settle(f);
+    check();
+  });
+  it('links J&T tracking codes to the public lookup page with only the last 4 phone digits', async () => {
+    const { f, c } = await setup();
+    const shipment = { id: '1', attemptNo: 1, state: 'HANDED_OVER', trackingCode: '842800765741', shippingSnapshot: { recipientPhone: '0901 239 876' }, handedOverAt: '2026-12-14T09:00:00Z' };
+    const links = () => Array.from(f.nativeElement.querySelectorAll('a.tracking-link')) as HTMLAnchorElement[];
+    const show = async (patch: object) => {
+      c.order.set(billable({ status: 'COMPLETED', shipments: [shipment], trackingCode: '842800765741', ...patch }));
+      await settle(f);
+    };
+    await show({ shippingProvider: 'JNT' });
+    expect(links().map((a) => [a.firstChild!.textContent!.trim(), a.getAttribute('href'), a.target, a.rel])).toEqual(
+      Array(2).fill(['842800765741', 'https://jtexpress.vn/vi/tracking?type=track&billcode=842800765741&cellphone=9876', '_blank', 'noopener noreferrer']),
+    );
+    await show({ shippingProvider: 'JNT', shipments: [{ ...shipment, shippingSnapshot: {} }] });
+    expect(links()[0].getAttribute('href')).toMatch(/&cellphone=4567$/);
+    await show({ shippingProvider: 'JNT', shipments: [], recipientPhone: null });
+    expect(links()[0].getAttribute('href')).toMatch(/billcode=842800765741$/);
+    for (const patch of [{ shippingProvider: 'SPX' }, { shippingProvider: 'PICKUP' }, { shippingProvider: 'JNT', trackingCode: null }]) {
+      await show(patch);
+      expect(links().length, JSON.stringify(patch)).toBe(0);
+    }
+    await show({ shippingProvider: 'SPX' });
+    expect(f.nativeElement.textContent).toContain('842800765741');
+  });
   it('lists books with lot and sale date first, the count beside Thêm sách and book money in the summary', async () => {
     const { f, c } = await setup();
     c.order.set(
