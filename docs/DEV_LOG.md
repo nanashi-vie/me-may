@@ -6552,6 +6552,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `code/frontend/src/worker-runtime.ts` (ngoại lệ hẹp `^/google[0-9a-f]{16}\.html$` → `ASSETS`), `worker-runtime.spec.ts` (test mới), PROGRESS, DEV_LOG. Branch `claude/gsc-verify` từ `dev`.
 - **Kiểm tra**: test mới đỏ rồi xanh; `npm test` (`code/frontend`) → 1085 test đạt; `npm run build:workers` đạt, file có trong `dist/me-may-workers/browser`; `wrangler dev --config wrangler.local.jsonc` cổng 8787: file → 200 đúng nội dung, `/google0000000000000000.html` → 404, `/index.html` vẫn qua SSR. Đã dừng server.
 - **Tiếp theo**: deploy frontend → bấm Xác minh trên Search Console → gửi `sitemap.xml`. Giữ file vĩnh viễn (Google kiểm định kỳ).
+
 ### 2026-12-15 — ORDER-MINORS-01 — Sửa 16 lỗi nhỏ để sau của đơn hàng
 
 - **Phạm vi (owner chọn "Sửa mục 1–16" 15/12, Asia/Ho_Chi_Minh)**: lỗi nhỏ ghi ở ORDER-CORRECT-01-C04, ORDER-LOT-STOCK-01-C03, ORDER-IMPORT-DH-01-C02, ORDER-DAY-SALES-01. Branch `claude/order-minors` từ `dev` `8e0ef2f`. Không migration.
