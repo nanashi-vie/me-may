@@ -178,6 +178,17 @@ describe('OrderDaySales', () => {
     expect(t.cards()[0]).toBe('Sách bán hôm nay 42 cuốn trong 9 đơn');
   });
 
+  it('says in each card that nothing loaded when there are no numbers yet', () => {
+    const t = setup(null, () => throwError(() => new Error('500')));
+    expect(t.cards()).toEqual(['Sách bán hôm nay Chưa tải được', 'Tổng tiền sách bán hôm nay Chưa tải được', 'Khối lượng hôm nay Chưa tải được']);
+  });
+  it('counts again on demand with the same days', () => {
+    const t = setup({ from: '2026-12-01', to: '2026-12-02' });
+    t.f.componentInstance.reload();
+    expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith('2026-12-01', '2026-12-02', null);
+  });
+
   it('drops the numbers of another session at once', () => {
     let next = new Subject<SalesSummary>();
     const t = setup(null, () => next);
