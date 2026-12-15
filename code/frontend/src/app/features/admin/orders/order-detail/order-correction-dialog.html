@@ -1,0 +1,58 @@
+<dialog #dialog (cancel)="escape($event)" aria-labelledby="correction-title">
+  <form (ngSubmit)="submit()">
+    <header class="heading">
+      <h2 id="correction-title">Lưu sửa sách trong đơn</h2>
+    </header>
+    @let s = summary();
+    <section aria-label="Thay đổi">
+      <h3>Thay đổi</h3>
+      <ul class="changes">
+        @for (line of s.lines; track $index) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    </section>
+    @if (s.stock.length) {
+      <section aria-label="Tồn sách website">
+        <h3>Tồn còn bán</h3>
+        <ul class="stock">
+          @for (b of s.stock; track b.bookCode) {
+            <li>
+              <span>{{ b.bookCode }} · {{ b.title }}</span
+              ><strong [class.up]="b.delta > 0">{{ b.delta > 0 ? '+' + b.delta : '−' + -b.delta }}</strong>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    <p class="split-line">
+      <span>Tổng đơn</span
+      ><strong>{{ s.totalAfter === s.totalBefore ? money(s.totalAfter) : money(s.totalBefore) + ' → ' + money(s.totalAfter) }}</strong>
+    </p>
+    <p class="split-line">
+      <span>{{ s.due > 0 ? 'Còn thu' : s.due < 0 ? 'Cần hoàn' : 'Đã thanh toán đủ' }}</span
+      >@if (s.due) {<strong>{{ money(s.due < 0 ? -s.due : s.due) }}</strong>}
+    </p>
+    @if (s.due) {
+      <p class="muted">Lưu xong, ghi Nhận cọc hoặc Hoàn tiền ở phần Thanh toán của đơn.</p>
+    }
+    <label
+      ><span>Lý do sửa *</span
+      ><textarea name="correctionReason" required [maxLength]="max" [value]="reason()" (input)="reason.set($any($event.target).value)" [disabled]="busy()"></textarea>
+    </label>
+    @if (error() || lineErrors().length) {
+      <div class="notice" role="alert">
+        @if (error()) {
+          <p>{{ error() }}</p>
+        }
+        @for (e of lineErrors(); track $index) {
+          <p>{{ e }}</p>
+        }
+      </div>
+    }
+    <footer class="form-footer">
+      <button type="button" class="secondary" [disabled]="busy()" (click)="cancel.emit()">Quay lại sửa</button
+      ><button class="primary" [disabled]="!reason().trim() || busy()">Lưu</button>
+    </footer>
+  </form>
+</dialog>

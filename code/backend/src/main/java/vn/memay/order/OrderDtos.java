@@ -100,6 +100,10 @@ public final class OrderDtos {
  public record CheckRequest(Long version,Boolean checked){}
  public record ExtendRequest(Long version,UUID requestId,String keepUntilDate,String reason){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
  public record ReasonRequest(Long version,UUID requestId,String reason){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ /** One change of a completed-order correction: ADD has a line, UPDATE an item id and a line, REMOVE an item id. */
+ public record CorrectionChange(String op,String itemId,ItemRequest line){}
+ /** Owner 14/12/2026: books on a completed order corrected in one save with one reason. */
+ public record CorrectionRequest(Long version,UUID requestId,String reason,List<CorrectionChange> changes){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
 
  /** Without a receipt image the note must say why (owner 27/11/2026). */
  public record PaymentRequest(Long version,UUID requestId,PaymentType transactionType,Long amount,String note,Boolean actualConfirmed){public MutationMeta meta(){return new MutationMeta(version,requestId);}}

@@ -207,3 +207,14 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    - Xuất Excel, mở và lưu bằng Excel thật, sửa Lô hàng của một sách website, Nhập lại → đúng một thay đổi.
 4. Rollback: chỉ code, V52 giữ nguyên. Sau khi đã ghi lô cho sách website **không quay lại backend cũ**: nhập Excel bằng
    bản cũ sẽ xóa các lô đó.
+
+## Sửa sách trong đơn đã Hoàn tất (15/12, không migration)
+
+1. Trước deploy, đếm đơn Hoàn tất có số giữ sách lệch với dòng sách (chỉ báo số, không sửa):
+   `select count(distinct o.id) from orders o join (select order_id,book_copy_id,sum(quantity) q from order_items where book_copy_id is not null group by 1,2) i on i.order_id=o.id left join order_reservation r on r.order_id=o.id and r.book_copy_id=i.book_copy_id and r.state='CONSUMED' where o.status='COMPLETED' and coalesce(r.quantity,0)<>i.q`.
+   Khác 0 vẫn deploy được: lần sửa đầu ghi lại reservation khớp dòng; tồn chỉ đổi theo phần chênh lệch.
+2. Deploy **backend trước, frontend ngay sau**, rồi tải lại các tab quản trị (frontend cũ còn nút Sửa dòng sẽ nhận 409).
+3. Smoke OWNER trên đơn Hoàn tất thử: menu 3 chấm → Sửa sách trong đơn; bỏ một cuốn website và thêm một cuốn khác → Xong,
+   nhập lý do → Lưu; kiểm tồn hai sách, Tổng/Còn thu, một ghi chú `ORDER_CORRECTED`. Thử Hủy khi có thay đổi → hỏi xác nhận.
+   Trả dữ liệu thử về như cũ bằng một lần sửa ngược.
+4. Rollback: chỉ code. Đơn đã sửa vẫn đọc được bằng bản cũ.

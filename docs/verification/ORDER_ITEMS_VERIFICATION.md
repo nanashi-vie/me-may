@@ -2,6 +2,22 @@
 
 Tách từ [ORDER_VERIFICATION](ORDER_VERIFICATION.md) ngày 11/12/2026. Contract: [ORDER_ITEMS](../product/ORDER_ITEMS.md).
 
+## Sửa sách trong đơn đã Hoàn tất — 14–15/12/2026
+
+`ORDER-CORRECT-01`, contract ở [ORDER_ITEMS §1.1](../product/ORDER_ITEMS.md#11-sửa-sách-trong-đơn-đã-hoàn-tất-owner-duyệt-14122026-thay-bản-1112).
+
+- Tự động: `OrderCorrectionTest` 17 test (bớt/thêm/đổi sách, cùng mã MM bỏ rồi thêm, gửi lại cùng request, Thùng rác,
+  Hoàn đơn và Mở lại sau khi sửa, tăng tồn nhanh, các lỗi); backend 825 test (0 lỗi, 3 bỏ qua); frontend 114 file / 1084
+  test; `ng build` đạt với 2 cảnh báo SCSS có sẵn.
+- Trình duyệt local (backend `:18080`, frontend `:4215`, OWNER local, đơn thử DH-000016 gửi J&T): menu 3 chấm có Sửa sách
+  trong đơn; chế độ sửa ẩn Hoàn đơn/menu/Nhận cọc; bỏ một dòng (gạch ngang, Hoàn tác), thêm MM-000012 đang hết tồn với tăng
+  tồn nhanh; hộp tóm tắt đúng (Bỏ, Thêm, tồn −1, 180.000đ → 155.000đ, Còn thu); lưu → một ghi chú `ORDER_CORRECTED`,
+  ngày hoàn tất và mã vận đơn giữ nguyên, tồn MM-000012 về 0. Ở 390 px banner và bảng dùng được (bảng cuộn ngang như cũ).
+- Review độc lập toàn branch: không lỗi nghiêm trọng; sửa 2 lỗi bằng test đỏ → xanh (tải lại sau xung đột còn giữ dòng nháp
+  cũ nên có thể ghi đè lần sửa của tab khác; chế độ sửa mang sang đơn khác). Để sau: xem DEV_LOG.
+- Truy vấn đếm reservation lệch ở ROLLOUT_CHECKS chạy được trên `me_may_dev`: 0 đơn.
+- Chưa chạy: Excel thật, production. Dữ liệu thử để lại ở local: DH-000016 đã bỏ dòng "Sách thử mở lại" và có thêm MM-000012.
+
 ## Xuất Excel và Nhập lại đơn theo mã DH — 10/12/2026
 
 `ORDER-IMPORT-DH-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §6, thay phần nhập đối chiếu 08/12

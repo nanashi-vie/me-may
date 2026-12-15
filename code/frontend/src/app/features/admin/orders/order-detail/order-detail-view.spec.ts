@@ -76,8 +76,8 @@ describe('order detail view', () => {
     ['draftKeep', 'keep', ['edit', 'cancel'], 'edit'],
     ['keeping', null, ['edit', 'extend-keep', 'cancel'], 'edit'],
     ['packing', 'ship', ['reopen', 'cancel'], 'edit'],
-    ['completed', 'return', ['reopen', 'tracking'], 'readonly'],
-    ['completedPickup', 'return', ['tracking'], 'readonly'],
+    ['completed', 'return', ['reopen', 'tracking', 'correct'], 'readonly'],
+    ['completedPickup', 'return', ['tracking', 'correct'], 'readonly'],
     ['cancelled', null, [], 'cancelled'],
     ['returned', null, [], 'readonly'],
   ])('%s: primary %s, menu %j, bill tab %s', (key, primary, menu, tab) => {
@@ -93,7 +93,7 @@ describe('order detail view', () => {
 
   it('offers no reopen for a legacy resent order', () => {
     const failed = ship(1, 'FAILED', { handedOverAt: '2026-11-02T05:00:00Z' });
-    expect(menuActions(order({ status: 'COMPLETED', shipments: [failed, ship(2, 'HANDED_OVER', { handedOverAt: '2026-11-04T05:00:00Z' })] }))).toEqual(['tracking']);
+    expect(menuActions(order({ status: 'COMPLETED', shipments: [failed, ship(2, 'HANDED_OVER', { handedOverAt: '2026-11-04T05:00:00Z' })] }))).toEqual(['tracking', 'correct']);
   });
 
   it('reopened completed order acts like an unsent one', () => {

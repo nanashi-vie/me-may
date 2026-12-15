@@ -28,7 +28,8 @@ import {
   OrderItem,
   Page,
 } from '../order-models';
-import { correctable, integer, product, vnd } from '../order-values';
+import { integer, product, vnd } from '../order-values';
+import { CorrectionRow, stockNeed } from '../order-correction';
 import { TitleSuggest } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 /** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
@@ -43,7 +44,7 @@ function lastCategory(order: OrderDetail) {
   const last = manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
   return last?.categoryCode ?? null;
 }
-type ItemDraft = Omit<ItemWrite, 'version' | 'requestId'>;
+type FormLine = Omit<ItemWrite, 'version' | 'requestId'>;
 @Component({
   selector: 'app-order-item-form',
   imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
@@ -62,7 +63,7 @@ export class OrderItemForm {
   readonly conflict = signal(false);
   readonly refreshing = signal(false);
   readonly retry = output<void>();
-  readonly saved = output<ItemDraft>();
+  readonly saved = output<FormLine>();
   readonly visible = signal(false);
   readonly locked = signal(false);
   readonly error = signal('');
@@ -72,6 +73,7 @@ export class OrderItemForm {
   private readonly queries = new Subject<{ q: string; page: number }>();
   private order: OrderDetail | null = null;
   item: OrderItem | null = null;
+  private rows: CorrectionRow[] | null = null;
   q = '';
   page = 0;
   catalog: Page<CatalogCandidate> | null = null;
@@ -150,11 +152,16 @@ export class OrderItemForm {
       .subscribe((r) => {
         this.catalog = r;
         this.searching.set(false);
+        // Editing a staged website line: its book is the chosen one, so a restock can be offered.
+        const own = this.rows && this.item ? r?.items.find((b) => b.id === this.item!.bookCopyId) : undefined;
+        if (own && !this.chosen()) this.chosen.set(own);
       });
   }
-  open(order: OrderDetail, item: OrderItem | null = null) {
+  /** staged: the rows of a completed-order correction; the form then returns the line instead of saving it. */
+  open(order: OrderDetail, item: OrderItem | null = null, staged: CorrectionRow[] | null = null) {
     this.order = order;
     this.item = item;
+    this.rows = staged;
     this.error.set('');
     this.conflict.set(false);
     this.refreshing.set(false);
@@ -198,6 +205,7 @@ export class OrderItemForm {
     this.opener = document.activeElement as HTMLElement;
     this.dialog()?.nativeElement.showModal?.();
     this.check('');
+    if (staged && item?.sourceType === 'CATALOG') this.q = item.bookCodeSnapshot ?? '';
     if (item?.sourceType !== 'MANUAL') this.search();
   }
   sourceChanged() {
@@ -263,7 +271,9 @@ export class OrderItemForm {
   shortage(): number {
     const book = this.chosen();
     const quantity = this.model.quantity;
-    if (this.item || this.model.sourceType !== 'CATALOG' || !book || !integer(quantity, 1, 999999)) return 0;
+    if (this.model.sourceType !== 'CATALOG' || !book || !integer(quantity, 1, 999999)) return 0;
+    if (this.rows) return Math.max(0, stockNeed(this.rows, book.id, this.item?.id ?? null, quantity) - book.stock);
+    if (this.item) return 0;
     const inDraft =
       this.order?.status === 'DRAFT'
         ? this.order.items.reduce((n, i) => (i.bookCopyId === book.id ? n + i.quantity : n), 0)
@@ -413,7 +423,7 @@ export class OrderItemForm {
     this.conflict.set(false);
     this.error.set('');
     this.stockChanged();
-    if (this.item) {
+    if (this.item && !this.rows) {
       const current = order.items.find((i) => i.id === this.item!.id);
       if (current) this.item = current;
       else
@@ -430,12 +440,12 @@ export class OrderItemForm {
   totalWeight() {
     return product(this.model.unitWeightGrams, this.model.quantity);
   }
-  /** Fixing a typing mistake on a completed pickup order; the quantity is settled. */
-  correcting() {
-    return !!this.item && !!this.order && correctable(this.order);
+  /** Part of a completed-order correction: nothing is saved until the owner confirms the whole correction. */
+  staged() {
+    return !!this.rows;
   }
   private writable() {
-    return ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '') || this.correcting();
+    return ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '') || this.staged();
   }
   private changed() {
     const m = this.model;
@@ -443,34 +453,46 @@ export class OrderItemForm {
     return (
       m.title.trim() !== i.titleSnapshot ||
       m.unitPriceVnd !== i.unitPriceVnd ||
+      m.quantity !== i.quantity ||
       m.unitWeightGrams !== i.unitWeightGrams ||
       m.soldOn !== i.soldOn ||
       m.lotLabel.trim() !== (i.lotLabel ?? '') ||
       m.categoryCode !== (i.categoryCode ?? null)
     );
   }
-  /** Order total before and after the correction, and what is then left to collect (negative: to refund). */
-  correctedTotal() {
-    const line = this.totalPrice();
-    if (!this.correcting() || line === null) return null;
-    const { orderTotal, goodsTotal, paidAmount } = this.order!.totals;
-    const before = orderTotal ?? goodsTotal;
-    const after = before - this.item!.unitPriceVnd * this.item!.quantity + line;
-    return { before, after, due: after - paidAmount };
-  }
   requiresReason() {
-    if (this.correcting()) return true;
     return (
+      !this.staged() &&
       this.order?.status === 'KEEPING' &&
       !!this.item &&
       Number(this.model.quantity) < this.item.quantity
     );
   }
+  /** What the order table shows for the line just typed. */
+  preview(): Pick<OrderItem, 'titleSnapshot' | 'bookCodeSnapshot' | 'coverUrl' | 'categoryName' | 'listingId'> {
+    const m = this.model;
+    if (m.sourceType === 'MANUAL')
+      return {
+        titleSnapshot: m.title.trim(),
+        bookCodeSnapshot: null,
+        coverUrl: null,
+        categoryName: this.categories().find((o) => o.code === m.categoryCode)?.label ?? null,
+        listingId: null,
+      };
+    const book = this.chosen();
+    return {
+      titleSnapshot: book?.title ?? this.item?.titleSnapshot ?? m.title,
+      bookCodeSnapshot: book?.bookCode ?? this.item?.bookCodeSnapshot ?? null,
+      coverUrl: book?.coverUrl ?? this.item?.coverUrl ?? null,
+      categoryName: null,
+      listingId: book?.listingId ?? this.item?.listingId ?? null,
+    };
+  }
   valid() {
     if (
       !this.order ||
       !this.writable() ||
-      (this.item && !this.order.items.some((i) => i.id === this.item!.id))
+      (!this.staged() && this.item && !this.order.items.some((i) => i.id === this.item!.id))
     )
       return false;
     const m = this.model;
@@ -482,7 +504,7 @@ export class OrderItemForm {
         ? m.sourceType === 'CATALOG' && this.order?.status === 'DRAFT'
         : integer(m.unitWeightGrams, 1)) &&
       (!this.requiresReason() || !!m.reason.trim()) &&
-      (!this.correcting() || this.changed()) &&
+      (!this.staged() || !this.item || this.changed() || this.restocking()) &&
       !!m.soldOn && m.soldOn <= shopDay() &&
       m.lotLabel.trim().length <= 60 &&
       !this.categoryInvalid() &&

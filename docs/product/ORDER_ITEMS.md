@@ -33,19 +33,27 @@ Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng trans
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
 
-### 1.1 Sửa nhập sai trên đơn Khách tự lấy đã Hoàn tất (owner duyệt 11/12/2026)
+### 1.1 Sửa sách trong đơn đã Hoàn tất (owner duyệt 14/12/2026, thay bản 11/12)
 
-Đơn Khách tự lấy không mở lại được, nên dòng sách có nút **Sửa** ngay trên đơn COMPLETED (chỉ `PICKUP`). Đơn gửi
-hãng vận chuyển dùng Mở lại đơn; Đã hủy/Đã hoàn đơn vẫn khóa. Không có Xóa và Thêm sách, không cần PIN.
+Khách nhận thiếu/dư sách sau bàn giao: mọi đơn COMPLETED (Khách tự lấy và gửi hãng) có mục 3 chấm **Sửa sách trong
+đơn**. Đã hủy/Đã hoàn đơn vẫn khóa; Đang đóng gói dùng Mở lại. Không cần PIN; không còn nút Sửa trên từng dòng.
 
-- Sửa được: giá, gram/quyển, ngày bán, lô; sách ngoài thêm tên, thể loại. Số lượng khóa.
-- **Lý do sửa** bắt buộc (tối đa 300 ký tự) và phải có ít nhất một thay đổi. Ghi chú đơn lưu `ITEM_CORRECTED` với
-  giá trị cũ → mới và lý do; audit ghi như mọi lệnh sửa dòng.
-- Không đổi tồn, reservation, ngày hoàn tất, giao dịch tiền, dấu đối chiếu, snapshot lần giao hay sách website; vẫn
-  sửa được khi sách website đã vào Thùng rác. Doanh thu tự tính lại ở ngày hoàn tất cũ.
-- Giá mới làm lệch tiền vẫn lưu. Form hiện Tổng đơn cũ → mới và Còn thu/Cần hoàn; chủ tự ghi Nhận cọc/Hoàn tiền.
-- Dùng `PATCH /{id}/items/{itemId}` sẵn có: 400 field `reason`/`quantity`/`unitWeightGrams`, 409 `transition_conflict`
-  cho đơn hoàn tất loại khác.
+- Chế độ sửa trên trang: Thêm sách, Sửa (giá, **số lượng**, gram, ngày bán, lô; sách ngoài thêm tên, thể loại), Xóa (dòng
+  cũ gạch ngang, có Hoàn tác). Không đổi sách của dòng: đổi A→B là bỏ A + thêm B. Chưa lưu gì tới khi bấm
+  **Xong, nhập lý do**; Hủy/rời trang khi có thay đổi phải xác nhận. Các nút khác của đơn ẩn trong lúc sửa.
+- Hộp tóm tắt: từng thay đổi, tồn còn bán **+/−** theo mã MM, Tổng đơn cũ → mới, Còn thu/Cần hoàn; **Lý do sửa** bắt buộc
+  ≤300 ký tự. Lưu một lần `POST /{id}/corrections` (mutation `ORDER_CORRECT`): tất cả hoặc không gì; lỗi giữ nguyên thay đổi.
+- Tồn sách website theo chênh lệch mỗi mã MM: bớt → cộng lại (cả sách trong Thùng rác); thêm → trừ, thiếu → 409
+  `stock_conflict` kèm field `changes[i].quantity` nêu mã và số còn; tăng tồn nhanh (§7) dùng được cho dòng mới và dòng tăng
+  số lượng. Reservation `CONSUMED` ghi lại khớp dòng để Mở lại và Hoàn đơn sau đó vẫn đúng.
+- Dòng mới và dòng tăng số lượng được đánh dấu đã đối chiếu. Không kiểm chiến dịch flash sale: dòng mới không liên kết,
+  đổi giá thì bỏ liên kết. Đơn phải còn ≥1 dòng (bỏ hết dùng Hoàn đơn).
+- Không đổi: ngày hoàn tất, mã vận đơn, COD/snapshot lần giao, cân nặng kiện, cờ cần xem lại, giao dịch tiền. Doanh thu tự
+  tính lại ở ngày hoàn tất cũ; chủ tự ghi Nhận cọc/Hoàn tiền.
+- Một ghi chú `ORDER_CORRECTED`: `Lý do: … . Bỏ …; Thêm …; <tên>: <field> cũ → mới` (≤1000 ký tự, luôn giữ lý do). Ghi
+  chú `ITEM_CORRECTED` cũ vẫn hiện như văn bản. `PATCH /{id}/items/{itemId}` trên đơn COMPLETED trả 409 `transition_conflict`.
+- Gửi nhầm sách mà tiệm gửi lại đúng cuốn (freeship cho khách): làm ngoài app, đơn không sửa; phí ship khách gửi trả chưa
+  chốt. Nhập lại Excel vẫn từ chối đơn Hoàn tất.
 
 ## 2. Gợi ý và cảnh báo khi nhập sách ngoài
 

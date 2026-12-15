@@ -115,12 +115,12 @@ describe('OrderDetail', () => {
       expect(buttonNamed(f, 'Ghi nhận thu tiền')).toBeUndefined();
     }
   });
-  it('edits but never removes or adds books on a completed pickup order only', async () => {
+  it('shows line buttons only on open orders; completed orders use the correction mode', async () => {
     const { f, c } = await setup();
     const line = { id: '9', sourceType: 'MANUAL', titleSnapshot: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-01' };
     for (const [status, shippingProvider, edit, remove] of [
       ['KEEPING', 'JNT', true, true],
-      ['COMPLETED', 'PICKUP', true, false],
+      ['COMPLETED', 'PICKUP', false, false],
       ['COMPLETED', 'JNT', false, false],
       ['CANCELLED', 'PICKUP', false, false],
     ] as const) {
@@ -130,6 +130,113 @@ describe('OrderDetail', () => {
       expect(!!buttonNamed(f, 'Xóa'), status + shippingProvider).toBe(remove);
       expect(!!buttonNamed(f, '＋ Thêm sách'), status + shippingProvider).toBe(remove);
     }
+  });
+  describe('correcting a completed order', () => {
+    const lineA = { id: '9', sourceType: 'CATALOG', bookCopyId: '6', bookCodeSnapshot: 'MM-000006', titleSnapshot: 'Book A', unitPriceVnd: 100000, quantity: 1, unitWeightGrams: 250, soldOn: '2026-12-01', lotLabel: null, categoryCode: null, addedAt: '2026-12-01T00:00:00Z' };
+    const lineB = { ...lineA, id: '10', bookCopyId: '7', bookCodeSnapshot: 'MM-000007', titleSnapshot: 'Book B', unitPriceVnd: 200000 };
+    const completed = {
+      ...detail, status: 'COMPLETED', shippingProvider: 'JNT', trackingCode: 'TRACK1', version: 8, items: [lineA, lineB],
+      totals: { ...detail.totals, goodsTotal: 300000, orderTotal: 300000, paidAmount: 300000, balance: 0, provisional: false },
+    };
+    const start = async () => {
+      const t = await setup();
+      (t.api as any).correct = vi.fn((..._args: any[]) => of({ id: '1', version: 9, status: 'COMPLETED' }));
+      t.c.order.set(completed);
+      t.f.detectChanges();
+      t.c.runHeaderAction('correct');
+      t.f.detectChanges();
+      const text = () => (t.f.nativeElement.textContent as string).replace(/\s+/g, ' ');
+      return { ...t, text };
+    };
+    it('enters an edit mode that hides the other order actions', async () => {
+      const { f, c, text } = await start();
+      expect(c.correctionRows()).toHaveLength(2);
+      expect(text()).toContain('Đang sửa sách trong đơn — thay đổi chưa được lưu');
+      expect(buttonNamed(f, 'Hoàn đơn & nhập lại tồn') ?? buttonNamed(f, 'Hoàn đơn')).toBeUndefined();
+      expect(f.nativeElement.querySelector('app-order-actions-menu button')).toBeNull();
+      expect(buttonNamed(f, 'Nhận cọc')).toBeUndefined();
+      expect(buttonNamed(f, '＋ Thêm sách')).toBeDefined();
+      expect(buttonNamed(f, 'Xong, nhập lý do')!.disabled).toBe(true);
+      expect(c.dirty()).toBe(false);
+    });
+    it('strikes a removed line until undone and marks the order dirty', async () => {
+      const { f, c, text } = await start();
+      c.removeRow('9');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('tr.removed')).not.toBeNull();
+      expect(buttonNamed(f, 'Hoàn tác')).toBeDefined();
+      expect(c.dirty()).toBe(true);
+      expect(buttonNamed(f, 'Xong, nhập lý do')!.disabled).toBe(false);
+      c.undoRow('9');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('tr.removed')).toBeNull();
+      expect(text()).not.toContain('Hoàn tác');
+    });
+    it('stages a line from the item form instead of saving it', async () => {
+      const { f, c, api } = await start();
+      const form = c.itemForm()!;
+      form.open(c.order()!, null, c.correctionRows());
+      vi.spyOn(form, 'preview').mockReturnValue({ titleSnapshot: 'Book C', bookCodeSnapshot: 'MM-000008', coverUrl: null, categoryName: null, listingId: '18' });
+      c.itemSaved({ sourceType: 'CATALOG', bookCopyId: '8', title: null, unitPriceVnd: 50000, quantity: 1, unitWeightGrams: 200, matchConfirmation: null, reason: null, soldOn: '2026-12-15' } as any);
+      f.detectChanges();
+      expect(api.addItem).not.toHaveBeenCalled();
+      expect(c.correctionRows()).toHaveLength(3);
+      expect(f.nativeElement.querySelector('tr.added')?.textContent).toContain('Book C');
+      expect(f.nativeElement.querySelector('tr.added')?.textContent).toContain('Mới');
+    });
+    it('saves every change with one reason and leaves the mode', async () => {
+      const { f, c, api } = await start();
+      c.removeRow('9');
+      c.reviewCorrection();
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('app-order-correction-dialog')).not.toBeNull();
+      c.saveCorrection('Forgot to pack Book A');
+      expect((api as any).correct).toHaveBeenCalledWith('1', expect.objectContaining({ version: 8, reason: 'Forgot to pack Book A', changes: [{ op: 'REMOVE', itemId: '9' }] }));
+      expect((api as any).correct.mock.calls[0][1].requestId).toBeTruthy();
+      expect(c.correctionRows()).toBeNull();
+    });
+    it('keeps the staged changes when saving fails', async () => {
+      const { f, c, api } = await start();
+      (api as any).correct.mockReturnValue(throwError(() => ({ status: 409, error: { error: 'stock_conflict', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn MM-000008 (còn 0 cuốn)'] } } })));
+      c.removeRow('9');
+      c.reviewCorrection();
+      c.saveCorrection('Extra copy');
+      f.detectChanges();
+      expect(c.correctionRows()).not.toBeNull();
+      expect(f.nativeElement.querySelector('app-order-correction-dialog')?.textContent).toContain('Không đủ tồn MM-000008 (còn 0 cuốn)');
+    });
+    it('starts over from the new order after a reload that found another save', async () => {
+      const { c, api } = await start();
+      c.removeRow('9');
+      const changed = { ...completed, version: 9, items: [{ ...lineA, quantity: 2 }, lineB] };
+      api.detail.mockReturnValue(of(changed));
+      c.refresh();
+      expect(c.correctionRows()!.map((r) => r.original!.quantity)).toEqual([2, 1]);
+      expect(c.correctionChanges()).toEqual([]);
+      expect(c.error()).toContain('Các thay đổi chưa lưu đã bỏ');
+    });
+    it('leaves the edit mode when another order opens', async () => {
+      const { c, params } = await start();
+      c.removeRow('9');
+      c.reviewCorrection();
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      params.next(convertToParamMap({ id: '2' }));
+      expect(c.correctionRows()).toBeNull();
+      expect(c.reviewing()).toBe(false);
+      vi.restoreAllMocks();
+    });
+    it('asks before throwing staged changes away', async () => {
+      const { c } = await start();
+      c.removeRow('9');
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      c.cancelCorrection();
+      expect(confirm).toHaveBeenCalled();
+      expect(c.correctionRows()).not.toBeNull();
+      confirm.mockReturnValue(true);
+      c.cancelCorrection();
+      expect(c.correctionRows()).toBeNull();
+      confirm.mockRestore();
+    });
   });
   it('asks only amount, receipt image and note, and needs the image before sending', async () => {
     const { f, c, api } = await setup();

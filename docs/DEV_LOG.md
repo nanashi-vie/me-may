@@ -6514,3 +6514,34 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `npm test` (`code/frontend`) → 112 file, 1064 test đạt; `npx ng build` đạt (2 cảnh báo SCSS có sẵn); `bash code/backend/run-local.sh -q test -Dtest=PublicCatalogueApiTest` (root) đạt; backend `:8080` + `npm run dev:workers`: `node scripts/check-ssr.mjs http://127.0.0.1:8787` mọi dòng PASS, sitemap có 4 trang. Trình duyệt: hộp Keep (link Zalo, cuộn FAQ — bắt và sửa lỗi focus quay về ô), nút xoá dữ liệu (badge mất ngay), `/lien-he` → `/ve-chung-toi`. Review độc lập (agent): 1 Important + 2 nâng mức đã sửa bằng test; minor để sau: chưa có redirect Angular cho `/lien-he` (chỉ ảnh hưởng `ng serve`), tiêu đề FAQ không viền focus, theme/ngôn ngữ giữ giá trị cũ tới khi tải lại.
 - **Chưa chạy**: full `verify` backend; production; Google Rich Results test.
 - **Git & tiếp theo**: commit trên `claude/home-faq`, fast-forward vào `dev` local, chưa push. Deploy backend (sitemap) rồi frontend; đổi `POLICY_EFFECTIVE_DATE` thành ngày đăng; gửi lại sitemap. Owner nghiệm thu thì gộp spec vào DESIGN và xoá spec/plan.
+
+### 2026-12-14 — ORDER-CORRECT-01-C01 — Brainstorm và spec sửa sách trong đơn đã Hoàn tất
+
+- **Mục tiêu (owner yêu cầu 14/12, Asia/Ho_Chi_Minh)**: mọi đơn Hoàn tất (không riêng Khách tự lấy) sửa được khi khách nhận thiếu/dư sách.
+- **Đã chốt với owner**: ba trường hợp (quên đóng gói → bớt, cộng tồn; bỏ nhầm thêm và khách giữ → thêm, trừ tồn; gửi nhầm → tiệm gửi lại freeship ngoài app, đơn không sửa, phí khách gửi trả gác lại); vào bằng menu 3 chấm, sửa nhiều thay đổi rồi nhập một lý do, lưu một lần; bỏ và dọn sạch nút Sửa trên dòng của đơn Khách tự lấy.
+- **Gọi của agent sau builder check** (ghi trong spec §4): dòng mới/tăng số lượng tự đánh dấu đã đối chiếu; tăng tồn nhanh dùng cho cả dòng tăng số lượng; không kiểm chiến dịch flash sale trên đơn Hoàn tất; reservation `CONSUMED` ghi lại khớp dòng, đếm đơn lệch trước release.
+- **File**: `docs/specs/ORDER_CORRECTIONS.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ tài liệu; chưa chạy test.
+- **Tiếp theo**: owner duyệt spec → viết plan.
+
+### 2026-12-14 — ORDER-CORRECT-01-C02 — Plan
+
+- Owner duyệt spec 14/12. Viết `docs/specs/ORDER_CORRECTIONS_PLAN.md`: 6 task (lệnh backend `POST /{id}/corrections`, gỡ sửa từng dòng cũ, hàm thuần dòng nháp + API, form chế độ staged, chế độ sửa + hộp tóm tắt, tài liệu/trình duyệt). Quyết định khi viết plan: hộp tóm tắt hiện tồn +/− theo mã MM thay vì tồn cũ → mới.
+- Kiểm tra: chỉ tài liệu. Tiếp theo: owner duyệt plan, chọn cách thực thi.
+
+### 2026-12-15 — ORDER-CORRECT-01-C03 — Triển khai sửa sách trong đơn đã Hoàn tất
+
+- **Phạm vi**: plan `docs/specs/ORDER_CORRECTIONS_PLAN.md` (owner duyệt 14/12, chọn tự làm trong phiên). Branch `claude/order-corrections` từ `dev` `46af2f9`.
+- **File**: backend `OrderCorrectionService` (mới), `OrderDraftService` (`writeCompletedLine`, bỏ nhánh sửa đơn PICKUP), `OrderDtos`, `OrderController`; test `OrderCorrectionTest` (mới), xóa `OrderPickupCorrectionTest`. Frontend `order-correction.ts` (dòng nháp, tóm tắt), `order-detail/order-correction-dialog.*`, `order-correction.scss`, `order-detail.*`, `order-detail-view.ts`, `order-item-form.*` (chế độ staged), `order-api.ts`, `order-models.ts`, `order-values.ts` (bỏ `correctable`). Docs ORDER_ITEMS §1.1, ORDERS §3 + bảng API, DECISIONS, ORDER_ITEMS_VERIFICATION, ROLLOUT_CHECKS, README, spec.
+- **Quyết định khi làm**: `restock()` nhận meta của lần sửa; ô lý do dùng signal; style riêng để không vượt budget 6 kB; form ở chế độ sửa tạm ghi "Sửa dòng sách", "Cập nhật dòng", "Thêm dòng"; hộp tóm tắt hiện tồn +/−.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp test` (root) → 825 chạy, 0 lỗi, 3 bỏ qua; `npx ng test --watch=false` (`code/frontend`) → 114 file, 1082 test đạt; `npx ng build` đạt (2 cảnh báo SCSS có sẵn). Trình duyệt local và truy vấn rollout: xem ORDER_ITEMS_VERIFICATION.
+- **Lưu ý môi trường**: có trình biên dịch ngoài (IDE) ghi đè class trong `code/backend/target/test-classes`; khi test báo "Unresolved compilation problems" thì xóa class đó rồi chạy lại.
+- **Dữ liệu local đổi**: DH-000016 bỏ dòng "Sách thử mở lại", thêm MM-000012 (tồn MM-000012 tăng rồi trừ, còn 0).
+- **Chưa chạy**: production; Excel thật. **Tiếp theo**: review toàn branch, sửa nếu cần, gộp `dev` local; owner nghiệm thu thì xóa spec/plan.
+
+### 2026-12-15 — ORDER-CORRECT-01-C04 — Review cuối và gộp dev
+
+- Review độc lập toàn branch (agent): không Critical; 2 Important đã sửa bằng test đỏ → xanh: (1) tải lại sau xung đột phiên bản giữ dòng nháp cũ, lưu tiếp có thể ghi đè lần sửa của tab khác → nay đặt lại dòng từ đơn mới và báo đã bỏ thay đổi; (2) chế độ sửa không tắt khi mở đơn khác → `clear()` đặt lại.
+- Để sau (minor): lỗi từng dòng chưa hiện ngay trên dòng (banner trang in khóa `changes[i].…`); hai dòng cùng sách cùng bật tăng tồn nhanh luôn lỗi `stock_changed`; `addStock` đã ghi có thể cũ khi sửa dòng khác cùng sách; request sai tay (sách ngoài kèm `addStock`) trả 500 thay 400; `stock_capacity_conflict` khi trả tồn báo chung chung; tóm tắt hiện −1 cho sách thêm kèm tăng tồn nhanh dù tồn cuối không đổi.
+- Kiểm tra: `npx ng test --watch=false` (`code/frontend`) → 114 file, 1084 test đạt; `npx ng build` đạt (2 cảnh báo có sẵn). Backend không đổi sau lần chạy 825 test.
+- Git: gộp `claude/order-corrections` vào `dev` local (fast-forward), chưa push. Tiếp theo: owner nghiệm thu, push `dev`, merge `main`, deploy backend trước frontend.

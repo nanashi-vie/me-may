@@ -7,6 +7,7 @@ import { OrderItemForm } from './order-item-form';
 import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
 import { CatalogCandidate, MatchResult, OrderDetail, OrderItem } from '../order-models';
+import { startRows } from '../order-correction';
 function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
@@ -74,16 +75,16 @@ describe('OrderItemForm', () => {
     ]);
     for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
   });
-  describe('on a completed pickup order', () => {
+  describe('staged for a completed-order correction', () => {
+    const line = { ...item, soldOn: '2026-12-01', lotLabel: null, categoryCode: null } as OrderItem;
     const done = {
-      status: 'COMPLETED', shippingProvider: 'PICKUP', version: 5,
-      items: [{ ...item, soldOn: '2026-12-01' }],
+      status: 'COMPLETED', shippingProvider: 'JNT', version: 5,
+      items: [line],
       totals: { orderTotal: 225000, goodsTotal: 225000, paidAmount: 225000, balance: 0 },
     } as OrderDetail;
-    const opened = async (over: Partial<OrderDetail> = {}) => {
+    const opened = async (edit: OrderItem | null, rows = startRows(done)) => {
       const t = setup();
-      const order = { ...done, ...over } as OrderDetail;
-      t.c.open(order, order.items[0]);
+      t.c.open(done, edit, rows);
       const render = async () => {
         t.f.changeDetectorRef.markForCheck();
         t.f.detectChanges();
@@ -91,45 +92,53 @@ describe('OrderItemForm', () => {
         t.f.detectChanges();
       };
       await render();
-      const text = () => (t.f.nativeElement.textContent as string).replace(/\s+/g, ' ');
-      return { ...t, render, text };
-    };
-    it('locks the quantity and needs a change plus a reason', async () => {
-      const { c, f, render } = await opened();
-      expect(f.nativeElement.textContent).not.toContain('thêm dòng mới');
-      expect((f.nativeElement.querySelector('input[name=quantity]') as HTMLInputElement).disabled).toBe(true);
-      c.model.reason = 'Gõ nhầm';
-      expect(c.valid()).toBe(false);
-      c.model.unitPriceVnd = 80000;
-      c.model.reason = ' ';
-      expect(c.valid()).toBe(false);
-      c.model.reason = 'Gõ nhầm giá';
-      await render();
-      expect(c.valid()).toBe(true);
       const saved = vi.fn();
-      c.saved.subscribe(saved);
-      c.submit();
-      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ unitPriceVnd: 80000, quantity: 3, reason: 'Gõ nhầm giá' }));
-    });
-    it('shows the total before and after and what is left to settle', async () => {
-      const { c, render, text } = await opened();
-      c.model.unitPriceVnd = 80000;
-      await render();
-      expect(text()).toContain('Tổng đơn225.000đ → 240.000đ');
-      expect(text()).toContain('Còn thu15.000đ');
-      c.model.unitPriceVnd = 70000;
-      await render();
-      expect(text()).toContain('Cần hoàn15.000đ');
-    });
-    it('stays locked for a carrier order and after a reload that returned the order', async () => {
-      const { c } = await opened({ shippingProvider: 'JNT' });
-      Object.assign(c.model, { unitPriceVnd: 80000, reason: 'Gõ nhầm' });
+      t.c.saved.subscribe(saved);
+      return { ...t, render, saved };
+    };
+    it('edits an old line without a reason and lets the quantity change', async () => {
+      const { c, f, render, saved } = await opened(line);
+      expect(c.staged()).toBe(true);
+      expect(f.nativeElement.querySelector('textarea[name=reason]')).toBeNull();
+      expect((f.nativeElement.querySelector('input[name=quantity]') as HTMLInputElement).disabled).toBe(false);
       expect(c.valid()).toBe(false);
-      c.rebase(done);
-      expect(c.error()).toBe('');
+      c.model.quantity = 2;
+      await render();
       expect(c.valid()).toBe(true);
-      c.rebase({ ...done, status: 'CANCELLED' } as OrderDetail);
-      expect(c.valid()).toBe(false);
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, unitPriceVnd: 75000 }));
+      expect(f.nativeElement.textContent).not.toContain('Tổng đơn');
+    });
+    it('offers a restock when an old website line needs more copies than are left', async () => {
+      const web = { ...line, id: '8', sourceType: 'CATALOG', bookCopyId: '6', bookCodeSnapshot: 'MM-000006', titleSnapshot: 'sách cuối', quantity: 1 } as OrderItem;
+      const order = { ...done, items: [web] } as OrderDetail;
+      const t = setup();
+      t.api.catalog.mockReturnValue(of({ items: [{ ...book, stock: 0, reservedQuantity: 0 }], page: 0, size: 20, totalElements: 1, totalPages: 1 }) as any);
+      t.c.open(order, web, startRows(order));
+      await new Promise((r) => setTimeout(r, 350));
+      t.f.detectChanges();
+      expect(t.c.chosen()?.id).toBe('6');
+      expect(t.c.shortage()).toBe(0);
+      t.c.model.quantity = 3;
+      expect(t.c.shortage()).toBe(2);
+      t.c.toggleRestock();
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      t.c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ quantity: 3, addStock: 2, expectedStock: 0, expectedReserved: 0 }));
+      t.f.detectChanges();
+      expect(t.f.nativeElement.textContent).not.toContain('Đổi sách');
+    });
+    it('previews a newly chosen website book for the table', async () => {
+      const { c } = await opened(null);
+      c.choose({ ...book, reservedQuantity: 0 });
+      expect(c.preview()).toEqual({ titleSnapshot: 'sách cuối', bookCodeSnapshot: 'MM-000006', coverUrl: '/cover', categoryName: null, listingId: book.listingId ?? null });
+    });
+    it('cannot write a completed order outside the staged mode', async () => {
+      const t = setup();
+      t.c.open(done, line);
+      t.c.model.quantity = 2;
+      expect(t.c.valid()).toBe(false);
     });
   });
   it('pages the catalogue without submitting the form and blocks busy lookup clicks', async () => {
