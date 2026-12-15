@@ -614,11 +614,11 @@
           <div>
             <dt>Mã vận đơn</dt>
             <dd>
-              {{
-                carrierOf(d.shippingProvider) === 'PICKUP'
-                  ? 'Khách tự lấy'
-                  : d.trackingCode || 'Chưa có'
-              }}
+              @if (carrierOf(d.shippingProvider) === 'PICKUP') {
+                Khách tự lấy
+              } @else {
+                <ng-container [ngTemplateOutlet]="trackingCell" [ngTemplateOutletContext]="{ $implicit: d }" />
+              }
             </dd>
           </div>
           <div>
@@ -719,7 +719,7 @@
                         }
                       </td>
                       <td>
-                        <strong>{{ item.titleSnapshot }}</strong>
+                        <ng-container [ngTemplateOutlet]="bookTitle" [ngTemplateOutletContext]="{ $implicit: item }" />
                         @if (state === 'added') {
                           <span class="row-tag">Mới</span>
                         } @else if (state === 'updated') {
@@ -777,8 +777,7 @@
                       }
                     </td>
                     <td>
-                      <strong>{{ item.titleSnapshot }}</strong
-                      >@if (item.flashSaleCampaignName) {
+                      <ng-container [ngTemplateOutlet]="bookTitle" [ngTemplateOutletContext]="{ $implicit: item }" />@if (item.flashSaleCampaignName) {
                         <span class="flash-tag" [attr.title]="item.flashSaleCampaignName">Flash Sale</span>
                       }<small>{{
                         item.sourceType === 'CATALOG'
@@ -1111,7 +1110,7 @@
               />
               <div>
                 <dt>Mã vận đơn</dt>
-                <dd>{{ d.trackingCode || 'Chưa có' }}</dd>
+                <dd><ng-container [ngTemplateOutlet]="trackingCell" [ngTemplateOutletContext]="{ $implicit: d }" /></dd>
               </div>
             </dl>
           } @else if (billDraftSaved()) {
@@ -1322,3 +1321,17 @@
     <button type="button" class="secondary" (click)="viewProof(null)">Đóng</button>
   </dialog>
 }
+<ng-template #bookTitle let-item>
+  @if (item.bookCopyId) {
+    <a class="book-link" [href]="'/admin/sach/' + item.bookCopyId" target="_blank" rel="noopener"><strong>{{ item.titleSnapshot }}</strong></a>
+  } @else {
+    <strong>{{ item.titleSnapshot }}</strong>
+  }
+</ng-template>
+<ng-template #trackingCell let-d>
+  @if (trackingUrl(d); as url) {
+    <a class="tracking-link" [href]="url" target="_blank" rel="noopener noreferrer">{{ d.trackingCode }}<span class="sr-only"> — tra cứu hành trình J&amp;T (mở tab mới)</span></a>
+  } @else {
+    {{ d.trackingCode || 'Chưa có' }}
+  }
+</ng-template>

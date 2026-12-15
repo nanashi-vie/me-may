@@ -57,3 +57,9 @@
   background: #fff7ed;
   color: #9a3412;
 }
+// Website book titles open the book page in a new tab.
+.item-table .book-link {
+  color: inherit;
+  text-decoration: none;
+  &:hover, &:focus-visible { text-decoration: underline; }
+}

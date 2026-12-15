@@ -209,6 +209,17 @@ export class OrderDetailPage {
   /** Carrier chosen in the handover form; J&T and Shopee Express swap there, pickup only on the bill. */
   shipCarrier: Carrier = 'JNT';
   /** The header button names what actually happens to the parcel. */
+  /** J&T public lookup with the code and the recipient's last 4 phone digits J&T asks for (owner 15/12/2026); never the full phone. */
+  trackingUrl(d: { shippingProvider?: string | null; trackingCode: string | null; recipientPhone: string | null }) {
+    if (!d.trackingCode || carrierOf(d.shippingProvider) !== 'JNT') return null;
+    const phone = this.shipment()?.shippingSnapshot.recipientPhone ?? d.recipientPhone;
+    const last4 = /\d{4}$/.exec((phone ?? '').replace(/\D/g, ''))?.[0];
+    return (
+      'https://jtexpress.vn/vi/tracking?type=track&billcode=' +
+      encodeURIComponent(d.trackingCode) +
+      (last4 ? '&cellphone=' + last4 : '')
+    );
+  }
   actionLabel(a: keyof typeof ACTION_LABELS, d: { shippingProvider?: string | null }) {
     return a === 'ship' && carrierOf(d.shippingProvider) === 'PICKUP' ? 'Khách đã lấy hàng' : this.actionLabels[a];
   }

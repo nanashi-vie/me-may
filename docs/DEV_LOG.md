@@ -6580,3 +6580,34 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - Chưa chạy: full backend suite, full frontend suite, thử trình duyệt / production.
 - **Việc dang dở / lưu ý**: trên production cần deploy backend trước frontend trước khi owner upload file `/Users/daoquanghung/Desktop/me-may-don-hang-import-khop.xlsx`.
 - **Tiếp theo**: owner merge `dev` → `main` và deploy backend → frontend, rồi kiểm thử upload file import khớp trên `/admin/orders/nhap-doi-chieu`.
+
+### 2026-12-15 — EXPENSES-01 — Brainstorm tab Chi phí (chờ chủ tiệm xác nhận)
+
+- **Mục tiêu**: Tổng quan có mục con Doanh thu và Chi phí; làm Chi phí trước. Chưa có spec, chưa code.
+- **User đã chốt**: đúng 5 hạng mục: nhập hàng (sách cũ / sách mới), lương, đóng gói, hỗ trợ ship, khác. Chủ tự ghi chi phí trên web thay file Excel; web chỉ tự tính một phần. Trước ngày web chạy, chủ nhập số từng hạng mục theo lô. Hủy đơn thì tự nhập phí tiệm chịu, cộng vào chi phí. Doanh thu ròng, lợi nhuận, xuất báo cáo tháng/quý/năm làm sau.
+- **Đề xuất của agent, chưa duyệt**: sổ từng khoản kèm form "Nhập theo lô" cho số cũ; hỗ trợ ship = Tổng ship J&T − ship khách chịu của đơn Hoàn tất từ ngày mốc; phí chịu khi hủy/hoàn xếp vào Hỗ trợ ship; chỉ OWNER xem/sửa.
+- **Khảo sát (đọc code/tài liệu)**: lô chỉ là chữ `order_items.lot_label`, không có ngày/tiền nhập; chưa có giá nhập, mức lương, phí đóng gói, phân loại sách cũ/mới, ô phí chịu khi hủy; `jntTotalFee` chỉ có trong snapshot lần giao từ 29/11, không có cho Shopee Express. Doanh thu Tổng quan hiện cộng phí ship.
+- **Đang chờ chủ tiệm**: ghi theo lô hay theo tháng; lương và đóng gói có chia theo lô không; số cũ có biết tháng của từng lô không; ngày mốc bắt đầu lấy số trên web.
+- **Kiểm tra**: chưa chạy test (chỉ sửa tài liệu). Thay đổi `PROGRESS`/`DEV_LOG` còn local, chưa commit.
+- **Tiếp theo**: có câu trả lời thì chọn cách nhập, viết thiết kế cho user duyệt, rồi lập plan.
+
+### 2026-12-15 — ORDER-BOOK-LINK-01 và JNT-API-01 — Link tên sách; khảo sát API J&T
+
+- **Mục tiêu**: (1) tên sách website trong chi tiết đơn là link sang chi tiết sách, mở tab mới; (2) brainstorm nối mã vận đơn với J&T.
+- **File (1)**: `order-detail.html` (template `bookTitle` dùng chung cho bảng thường và bảng "Sửa sách trong đơn"), `order-item-check.scss`, `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`. Link tới `/admin/sach/{bookCopyId}` như Flash Sale. Style không đặt ở `order-detail.scss` vì sẽ vượt budget 6 kB.
+- **Kiểm tra (1)**: `npm test -- --include 'src/app/features/admin/orders/**/*.spec.ts'` (`code/frontend`) → 415/415; `npm run build` đạt, còn 2 cảnh báo budget có sẵn; trình duyệt local đơn DH-000010: 2 sách website có link `_blank`, sách ngoài không có, trang sách mở được. Chưa chạy full suite.
+- **Dữ kiện J&T (đọc `https://open.jtexpress.vn/apiDoc` ngày 15/12, không cần đăng nhập)**: có API tạo đơn (trả mã vận đơn + phí), hủy đơn chưa lấy hàng, tính phí, in vận đơn PDF, tra hành trình (tối đa 30 mã/lần), webhook trạng thái; có môi trường UAT. Cần hợp đồng với bưu cục để có mã khách hàng + mật khẩu, rồi đăng ký và xác thực developer lấy `apiAccount`/`privateKey`. Người nhận bắt buộc tách Tỉnh và Phường/Xã; đơn của web chỉ có `shipping_address` dạng chữ tự do. Tài liệu ghi phí khai giá thường 1% theo hợp đồng, web đang tính 0,108%.
+- **Chưa xác minh**: API tra hành trình có trả dữ liệu cho mã tạo ngoài API hay không; chưa gọi API nào. `api-docs.jtexpress.vn` và `ticket.jtexpress.vn` (bản cũ) không phân giải được tên miền.
+- **Đang chờ chủ tiệm**: hợp đồng/mã khách hàng J&T, phạm vi bản đầu, web có tự đổi trạng thái đơn không, khách có xem hành trình không.
+- **Tiếp theo**: có câu trả lời thì hỏi vòng sau, viết spec cho user duyệt. Thay đổi còn local, chưa commit.
+
+### 2026-12-15 — JNT-TRACK-LINK-01 — Mã vận đơn J&T là link tra cứu
+
+- **Quyết định (owner 15/12)**: đã có hợp đồng J&T nhưng chỉ cần bấm mã vận đơn để tra hành trình; không nối API. Đóng brainstorm JNT-API-01.
+- **File**: `order-detail.html` (template `trackingCell` ở thẻ thông tin và thẻ Giao hàng), `order-detail.ts` (`trackingUrl`), `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`.
+- **Hành vi**: chỉ hãng JNT có mã; SPX, Khách tự lấy, chưa có mã giữ chữ thường. URL `https://jtexpress.vn/vi/tracking?type=track&billcode=<mã>`; J&T điền sẵn mã rồi hỏi 4 số cuối SĐT. Thêm `&cellphone=<4 số>` thì bỏ được bước đó nhưng còn ô xác minh (thử với số giả 0000); chưa dùng vì đưa một phần SĐT khách vào URL.
+- **Kiểm tra**: 416/416 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). Chưa chạy full suite, chưa xem kết quả hành trình của một đơn thật.
+- **Tiếp theo**: owner duyệt thì commit; deploy chỉ cần frontend.
+- **Trình duyệt local**: DH-000001 có 2 link mã vận đơn (`_blank`, màu xanh) và link tên sách. Lần đầu `ng serve` đang chạy giữ template HMR cũ nên không thấy link; `touch` hai file `order-detail` thì đúng (lỗi dev server, không phải code).
+- **Bổ sung (owner duyệt 15/12)**: link thêm `&cellphone=<4 số cuối SĐT người nhận>`, lấy từ snapshot lần giao, thiếu thì lấy SĐT trên đơn, không có số thì bỏ tham số. Không đưa cả số vào URL. 416/416 test đơn hàng, build đạt, link đúng trên DH-000001 local. Chưa tra thử đơn thật, chưa commit.
+- **Bàn giao**: owner yêu cầu commit và push `dev` (gồm ghi chú EXPENSES-01 của phiên trước). Tiếp theo: owner merge `main`, deploy frontend, bấm thử một đơn J&T thật.

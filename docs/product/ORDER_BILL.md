@@ -36,9 +36,10 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 2 cột (trái 2/3, phải 1/3); dưới 1024px còn 1 cột, không cuộn ngang trang.
 
 - **Trái:** Thông tin cơ bản (Hạn keep — ngày khi Đang keep,
-  "—" khi khác —, Mã vận đơn; mã đơn và ngày tạo chỉ ở header) · Sách trong đơn (nút nhỏ
+  "—" khi khác —, Mã vận đơn: mã J&T ở đây và ở thẻ Giao hàng là link mở trang tra cứu J&T ở tab mới,
+  điền sẵn mã và 4 số cuối SĐT người nhận (owner 15/12, không gửi cả số); SPX là chữ thường; mã đơn và ngày tạo chỉ ở header) · Sách trong đơn (nút nhỏ
   "＋ Thêm sách" nền đen ở góc phải tiêu đề khi sửa được; ảnh bìa 40×53 cho sách website có ảnh FRONT,
-  khung xám cho sách ngoài; Sửa chữ thường, Xóa chữ đỏ; "n quyển · m g" căn phải dưới bảng) ·
+  khung xám cho sách ngoài; tên sách website là link mở `/admin/sach/:id` ở tab mới, sách ngoài là chữ thường; Sửa chữ thường, Xóa chữ đỏ; "n quyển · m g" căn phải dưới bảng) ·
   Thanh toán (nút nhỏ Nhận cọc nền đen / Hoàn tiền ở góc phải tiêu đề; Tiền sách, Phí ship theo
   phí đã lưu — "Chưa chốt" nếu chưa nhập, "Khách tự lấy", "Miễn phí" hoặc số tiền; **Tổng/Tạm tính**
   chữ to nhất có kẻ trên đồng bộ ngay khi đã lưu phí ship ở Nháp/Đang keep; Đã nhận; Còn thu
