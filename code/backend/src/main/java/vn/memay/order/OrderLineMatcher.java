@@ -22,8 +22,8 @@ final class OrderLineMatcher {
   }
   take(By.BOOK_CODE,pairs,left,open,(r,w)->!blank(r.bookCode())&&r.bookCode().equalsIgnoreCase(w.bookCode()));
   take(By.TITLE,pairs,left,open,(r,w)->{
-   String title=TitleMatch.normalize(r.title());
-   return !title.isEmpty()&&title.equals(TitleMatch.normalize(w.title()))&&(blank(r.bookCode())||blank(w.bookCode()));
+   String title=key(r.title());
+   return !title.isEmpty()&&title.equals(key(w.title()))&&(blank(r.bookCode())||blank(w.bookCode()));
   });
   var similar=new TreeMap<Integer,Web>();
   for(var r:open){
@@ -41,4 +41,6 @@ final class OrderLineMatcher {
  }
  private static double score(String title,Web w){return TitleMatch.score(title,TitleMatch.normalize(w.title()));}
  private static boolean blank(String s){return s==null||s.isBlank();}
+ /** A title made only of punctuation, such as "???", normalizes to nothing: compare its own characters then. */
+ private static String key(String title){String n=TitleMatch.normalize(title);return n.isEmpty()&&title!=null?title.strip().toLowerCase(Locale.ROOT):n;}
 }

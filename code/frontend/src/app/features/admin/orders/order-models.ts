@@ -475,6 +475,8 @@ export type ReconcilePreview = {
   orders: ReconcileOrderPlan[];
   issues: ReconcileIssue[];
   totalIssues: number;
+  /** Rows left out; one row may have several issues. */
+  skippedRows: number;
   fingerprint: string;
 };
 export type ReconcileResult = {
