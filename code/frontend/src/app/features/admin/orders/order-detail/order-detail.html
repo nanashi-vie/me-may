@@ -1331,6 +1331,7 @@
 <ng-template #trackingCell let-d>
   @if (trackingUrl(d); as url) {
     <a class="tracking-link" [href]="url" target="_blank" rel="noopener noreferrer">{{ d.trackingCode }}<span class="sr-only"> — tra cứu hành trình J&amp;T (mở tab mới)</span></a>
+    <button type="button" class="text-button jnt-open" title="Chép mã và mở danh sách đơn J&amp;T (đăng nhập tài khoản tiệm)" (click)="openJnt(d.trackingCode)">Mở J&amp;T</button>
   } @else {
     {{ d.trackingCode || 'Chưa có' }}
   }

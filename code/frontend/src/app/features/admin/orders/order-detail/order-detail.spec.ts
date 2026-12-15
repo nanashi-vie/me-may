@@ -562,6 +562,36 @@ describe('OrderDetail', () => {
     await show({ shippingProvider: 'SPX' });
     expect(f.nativeElement.textContent).toContain('842800765741');
   });
+  it('copies the J&T code before opening the J&T order list', async () => {
+    const { f, c } = await setup();
+    const steps: string[] = [];
+    const writeText = vi.fn(async (code: string) => void steps.push('copy ' + code));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const tab = { opener: window } as any;
+    const open = vi.spyOn(window, 'open').mockImplementation((url) => (steps.push('open ' + url), tab));
+    const toast = vi.spyOn(TestBed.inject(Toast), 'show');
+    try {
+      c.order.set(billable({ status: 'COMPLETED', shippingProvider: 'JNT', trackingCode: '842800765741' }));
+      await settle(f);
+      const button = () => f.nativeElement.querySelector('.jnt-open') as HTMLButtonElement | null;
+      button()!.click();
+      await settle(f);
+      expect(steps).toEqual(['copy 842800765741', 'open https://shop.jtexpress.vn/orderTable']);
+      expect(tab.opener).toBeNull();
+      expect(toast).toHaveBeenLastCalledWith('Đã chép mã 842800765741.');
+      writeText.mockRejectedValueOnce(new Error('denied'));
+      open.mockReturnValueOnce(null);
+      await c.openJnt('842800765741');
+      expect(toast.mock.lastCall![0]).toContain('Chưa chép được mã 842800765741');
+      expect(toast.mock.lastCall![0]).toContain('chặn tab J&T');
+      c.order.set(billable({ status: 'COMPLETED', shippingProvider: 'SPX', trackingCode: 'SPXVN0001' }));
+      await settle(f);
+      expect(button()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
   it('lists books with lot and sale date first, the count beside Thêm sách and book money in the summary', async () => {
     const { f, c } = await setup();
     c.order.set(

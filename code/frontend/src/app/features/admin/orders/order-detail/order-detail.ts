@@ -220,6 +220,22 @@ export class OrderDetailPage {
       (last4 ? '&cellphone=' + last4 : '')
     );
   }
+  /** J&T's shop portal takes no code in its URL: copy the code, then open its order list to paste it there. */
+  async openJnt(code: string) {
+    let copied = true;
+    try {
+      // Copy before opening: the browser refuses the clipboard once this tab loses focus.
+      await globalThis.navigator.clipboard.writeText(code);
+    } catch {
+      copied = false;
+    }
+    const tab = window.open('https://shop.jtexpress.vn/orderTable', '_blank');
+    if (tab) tab.opener = null;
+    this.toast.show(
+      (copied ? `Đã chép mã ${code}.` : `Chưa chép được mã ${code}, hãy chép tay.`) +
+        (tab ? '' : ' Trình duyệt đã chặn tab J&T, hãy cho phép mở cửa sổ mới.'),
+    );
+  }
   actionLabel(a: keyof typeof ACTION_LABELS, d: { shippingProvider?: string | null }) {
     return a === 'ship' && carrierOf(d.shippingProvider) === 'PICKUP' ? 'Khách đã lấy hàng' : this.actionLabels[a];
   }

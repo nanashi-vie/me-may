@@ -6611,3 +6611,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local**: DH-000001 có 2 link mã vận đơn (`_blank`, màu xanh) và link tên sách. Lần đầu `ng serve` đang chạy giữ template HMR cũ nên không thấy link; `touch` hai file `order-detail` thì đúng (lỗi dev server, không phải code).
 - **Bổ sung (owner duyệt 15/12)**: link thêm `&cellphone=<4 số cuối SĐT người nhận>`, lấy từ snapshot lần giao, thiếu thì lấy SĐT trên đơn, không có số thì bỏ tham số. Không đưa cả số vào URL. 416/416 test đơn hàng, build đạt, link đúng trên DH-000001 local. Chưa tra thử đơn thật, chưa commit.
 - **Bàn giao**: owner yêu cầu commit và push `dev` (gồm ghi chú EXPENSES-01 của phiên trước). Tiếp theo: owner merge `main`, deploy frontend, bấm thử một đơn J&T thật.
+
+### 2026-12-15 — JNT-VIP-LINK-01 — Khảo sát link mở chi tiết đơn trên trang VIP J&T (chưa code)
+
+- **Mục tiêu**: owner đã thử link tra cứu công khai ổn; muốn bấm mã vận đơn thì thấy chi tiết đơn bằng tài khoản J&T của tiệm.
+- **Đọc JS công khai của `https://vip.jtexpress.vn`, chưa đăng nhập**: màn `expressTrack` nhận `?id=<mã vận đơn>` và tự tìm; hiện hành trình, tên/SĐT người nhận, COD, hàng, cước, lịch sử shipper gọi. Màn `orderQuery` có hộp chi tiết đầy đủ nhưng không nhận mã từ URL. Khi chưa đăng nhập, trang chuyển sang login và làm mất `?id`.
+- **Chưa biết**: đường dẫn đầy đủ (nhóm menu do máy chủ J&T trả sau đăng nhập, đoán `/#/service/expressTrack`); tiệm dùng trang VIP này hay hệ thống mới (trang VIP có thông báo vài chức năng đã chuyển sang hệ thống mới).
+- **API mở**: không có API xem chi tiết đơn, chỉ có hành trình.
+- **Tiếp theo**: owner gửi URL trên thanh địa chỉ khi đang xem một đơn ở J&T, rồi mới chốt link.
+- **Cập nhật (15/12)**: tiệm dùng `https://shop.jtexpress.vn/` (hệ thống mới), không phải `vip.jtexpress.vn`. Đã đọc JS công khai bản 17/11/2026: trang đơn `/orderTable` chỉ nhận mã từ thao tác nội bộ (`$route.params.waybillIds`), không đọc query/hash; chưa đăng nhập thì về `/login` rồi Tổng quan. Vì vậy **không có link mở thẳng chi tiết một đơn**. Phương án đề xuất: nút chép mã + mở `/orderTable`, owner dán và tìm. Chưa thử khi đã đăng nhập; chờ owner chọn.
+
+### 2026-12-15 — JNT-OPEN-01 — Nút "Mở J&T" chép mã vận đơn
+
+- **Quyết định (owner 15/12)**: chọn cách A vì `shop.jtexpress.vn` không nhận mã qua URL. Link tra hành trình công khai giữ nguyên (owner đã thử ổn).
+- **File**: `order-detail.ts` (`openJnt`), `order-detail.html` (`trackingCell`), `order-item-check.scss`, `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`.
+- **Hành vi**: chỉ đơn JNT có mã; chép xong mới mở tab (tab mất focus thì trình duyệt từ chối clipboard), bỏ `opener`; không chép được hoặc bị chặn tab thì toast báo rõ. Lưu ý: trang J&T lọc sẵn 7 ngày tạo gần nhất.
+- **Kiểm tra**: 417/417 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). Chromium (Playwright) trên DH-000001 local: toast "Đã chép mã", tab J&T mở và về `/login` vì chưa đăng nhập. Browser pane chặn clipboard/tab mới nên kiểm được nhánh báo lỗi. Chưa thử với tài khoản J&T, chưa chạy full suite.
+- **Tiếp theo**: owner đã duyệt commit và push `dev`; merge `main`, deploy frontend, thử một đơn thật khi đã đăng nhập J&T.

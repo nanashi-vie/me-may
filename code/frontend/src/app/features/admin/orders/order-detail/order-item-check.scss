@@ -63,3 +63,5 @@
   text-decoration: none;
   &:hover, &:focus-visible { text-decoration: underline; }
 }
+// Same line height as the code, so the cell stays level with its neighbours.
+.text-button.jnt-open { min-height: 0; margin-left: 8px; padding: 0; font-size: 0.82rem; line-height: 1; white-space: nowrap; }
