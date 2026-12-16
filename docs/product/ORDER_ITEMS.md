@@ -281,3 +281,30 @@ nhập Excel.
 
 Ngoài phạm vi của §4.2, §7, §8 (owner 11/12): lô trên bill và Tổng quan, lọc lô khi xuất Excel, trang quản lý lô, ghi lô
 cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và gram rất lớn là hợp lệ, không cảnh báo.
+
+## 9. Tìm sách và tách đơn (owner duyệt 16/12/2026)
+
+### 9.1 Tìm trong bảng Sách trong đơn
+
+- Ô "Tìm sách trong đơn" cạnh tiêu đề, mọi trạng thái, cả khi Đối chiếu và Sửa sách; lọc trên trình duyệt. Khớp tên, mã MM, lô;
+  bỏ dấu, phải có đủ mọi từ, thứ tự nào cũng được. Hiện "3/18 dòng"; tổng và số đã đối chiếu luôn tính cả đơn.
+- Esc hoặc "Xóa tìm" bỏ lọc. Tải lại giữ từ khóa, sang đơn khác thì xóa; dòng vừa lưu mà bị lọc ẩn thì tự xóa từ khóa.
+
+### 9.2 Tách sang đơn mới
+
+- Chỉ DRAFT/KEEPING có cột ô tích (ẩn và bỏ chọn khi Đối chiếu). Ô tích tiêu đề chọn các dòng đang hiện; tìm từ khác vẫn giữ dòng
+  đã chọn. Thanh "Đã chọn N dòng · tiền · gram" có **Tách sang đơn mới**. Bill sửa dở chưa lưu thì nhắc lưu trước.
+- Hộp xác nhận: số cuốn từng dòng (mặc định tất cả), tiền chuyển, bảng hai đơn sau khi tách. Đơn cũ phải còn ≥ 1 cuốn. Tiền điền sẵn =
+  `min(tiền sách tách, max(0, đã nhận − tiền sách còn lại − phí ship đã lưu))`, sửa được từ 0 tới số đang giữ; chỉ mới cọc thì
+  cọc ở lại đơn cũ. Không hỏi lý do, PIN hay cọc lại.
+- Đơn mới chép khách, người nhận, hãng, trạng thái, ngày bắt đầu/hạn/số lần gia hạn keep; phí ship, COD, hình thức thu để trống. Khách đã
+  lưu trữ và đơn quá hạn vẫn tách được.
+- Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
+  đơn mới có dòng mới. Phần giữ tồn chuyển thẳng, số còn bán không đổi lúc nào.
+- Cân nặng hai đơn tính lại (cân nhập tay của đơn cũ: giữ, cần xem lại), COD đơn cũ cần xem lại, phí ship đơn cũ giữ. Chính sách ship
+  tính theo từng đơn nên có thể tăng tổng ship.
+- `POST /{id}/split` `{version, requestId, items[{itemId, quantity}], transferAmount}` (OWNER, mutation `ORDER_SPLIT`) trả kết quả đơn cũ kèm
+  `createdOrder {id, orderCode}`; gửi lại cùng yêu cầu trả cùng đơn. Lỗi 400 `items`, `items[i].quantity`, `transferAmount`; 409 khi sai
+  version/trạng thái. Hai đơn có ghi chú `ORDER_SPLIT` (≤ 1000 ký tự, có link đơn kia) và audit riêng.
+- Tiền chuyển và cách vô hiệu: [ORDER_PAYMENTS](ORDER_PAYMENTS.md#chuyển-tiền-khi-tách-đơn-owner-16122026).
+- Không có: gộp đơn, chuyển sang đơn đã có, tách đơn đã chốt.

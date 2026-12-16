@@ -178,4 +178,15 @@ class OrderPaymentProofApiTest extends OrderTestSupport {
         assertThat(r.statusCode()).isEqualTo(413);
         assertThat(proofFiles()).isZero();
     }
+
+    @Test void transferCannotBePostedByHand() throws Exception {
+        long id = invoice();
+        for (String type : List.of("TRANSFER_IN", "TRANSFER_OUT")) {
+            var r = post(id, payment(Map.of("version", 0, "requestId", UUID.randomUUID().toString(), "transactionType", type, "amount", 1000)), proof(PNG));
+            assertThat(r.statusCode()).as(r.body()).isEqualTo(400);
+            assertThat(tree(r).path("fieldErrors").has("transactionType")).as(r.body()).isTrue();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from order_payments where order_id=?", Long.class, id)).isZero();
+        assertThat(proofFiles()).isZero();
+    }
 }

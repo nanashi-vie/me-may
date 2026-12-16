@@ -1,9 +1,11 @@
 # Tiến độ và bàn giao
 
-Cập nhật 15/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 16/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `ORDER-SPLIT-01` (16/12, **đã push `dev`, chờ owner nghiệm thu, chưa merge `main`, chưa deploy**; migration V53): ô tìm sách trong đơn; tích chọn sách ở đơn Nháp/Đang keep để tách sang đơn mới cùng khách, chuyển kèm tiền đã nhận. Backend 862 test (3 bỏ qua), frontend 1157 test, build đạt, đã thử trình duyệt local. Deploy backend trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md#tách-đơn-và-chuyển-tiền-v53-1612). [Contract](product/ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) · [spec](specs/ORDER_SPLIT.md)
+- `JNT-OPEN-01` (15/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend): nút "Mở J&T" cạnh mã vận đơn J&T, chép mã rồi mở danh sách đơn J&T ở tab mới. 417 test đơn hàng và build đạt. [Contract](product/ORDER_BILL.md)
 - `ORDER-BOOK-LINK-01` (15/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend): tên sách website trong bảng Sách trong đơn mở trang sửa sách ở tab mới. 415 test đơn hàng và build đạt.
 - `JNT-TRACK-LINK-01` (15/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend): mã vận đơn J&T trong chi tiết đơn mở trang tra cứu J&T ở tab mới, điền sẵn 4 số cuối SĐT người nhận. Owner chỉ cần link, **không làm API J&T**; dữ kiện API giữ ở [DEV_LOG](DEV_LOG.md) nếu cần sau. 416 test đơn hàng và build đạt.
 - `EXPENSES-01` (15/12, **đang brainstorm, chưa có spec, chưa code**): tab Chi phí trong Tổng quan (làm trước tab Doanh thu). Chờ chủ tiệm xác nhận cách theo dõi theo lô hay theo tháng rồi mới chọn cách nhập và viết thiết kế; điểm đã chốt và câu hỏi chờ ở checkpoint cuối [DEV_LOG](DEV_LOG.md).

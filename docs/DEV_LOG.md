@@ -6611,3 +6611,41 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local**: DH-000001 có 2 link mã vận đơn (`_blank`, màu xanh) và link tên sách. Lần đầu `ng serve` đang chạy giữ template HMR cũ nên không thấy link; `touch` hai file `order-detail` thì đúng (lỗi dev server, không phải code).
 - **Bổ sung (owner duyệt 15/12)**: link thêm `&cellphone=<4 số cuối SĐT người nhận>`, lấy từ snapshot lần giao, thiếu thì lấy SĐT trên đơn, không có số thì bỏ tham số. Không đưa cả số vào URL. 416/416 test đơn hàng, build đạt, link đúng trên DH-000001 local. Chưa tra thử đơn thật, chưa commit.
 - **Bàn giao**: owner yêu cầu commit và push `dev` (gồm ghi chú EXPENSES-01 của phiên trước). Tiếp theo: owner merge `main`, deploy frontend, bấm thử một đơn J&T thật.
+
+### 2026-12-15 — JNT-VIP-LINK-01 — Khảo sát link mở chi tiết đơn trên trang VIP J&T (chưa code)
+
+- **Mục tiêu**: owner đã thử link tra cứu công khai ổn; muốn bấm mã vận đơn thì thấy chi tiết đơn bằng tài khoản J&T của tiệm.
+- **Đọc JS công khai của `https://vip.jtexpress.vn`, chưa đăng nhập**: màn `expressTrack` nhận `?id=<mã vận đơn>` và tự tìm; hiện hành trình, tên/SĐT người nhận, COD, hàng, cước, lịch sử shipper gọi. Màn `orderQuery` có hộp chi tiết đầy đủ nhưng không nhận mã từ URL. Khi chưa đăng nhập, trang chuyển sang login và làm mất `?id`.
+- **Chưa biết**: đường dẫn đầy đủ (nhóm menu do máy chủ J&T trả sau đăng nhập, đoán `/#/service/expressTrack`); tiệm dùng trang VIP này hay hệ thống mới (trang VIP có thông báo vài chức năng đã chuyển sang hệ thống mới).
+- **API mở**: không có API xem chi tiết đơn, chỉ có hành trình.
+- **Tiếp theo**: owner gửi URL trên thanh địa chỉ khi đang xem một đơn ở J&T, rồi mới chốt link.
+- **Cập nhật (15/12)**: tiệm dùng `https://shop.jtexpress.vn/` (hệ thống mới), không phải `vip.jtexpress.vn`. Đã đọc JS công khai bản 17/11/2026: trang đơn `/orderTable` chỉ nhận mã từ thao tác nội bộ (`$route.params.waybillIds`), không đọc query/hash; chưa đăng nhập thì về `/login` rồi Tổng quan. Vì vậy **không có link mở thẳng chi tiết một đơn**. Phương án đề xuất: nút chép mã + mở `/orderTable`, owner dán và tìm. Chưa thử khi đã đăng nhập; chờ owner chọn.
+
+### 2026-12-15 — JNT-OPEN-01 — Nút "Mở J&T" chép mã vận đơn
+
+- **Quyết định (owner 15/12)**: chọn cách A vì `shop.jtexpress.vn` không nhận mã qua URL. Link tra hành trình công khai giữ nguyên (owner đã thử ổn).
+- **File**: `order-detail.ts` (`openJnt`), `order-detail.html` (`trackingCell`), `order-item-check.scss`, `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`.
+- **Hành vi**: chỉ đơn JNT có mã; chép xong mới mở tab (tab mất focus thì trình duyệt từ chối clipboard), bỏ `opener`; không chép được hoặc bị chặn tab thì toast báo rõ. Lưu ý: trang J&T lọc sẵn 7 ngày tạo gần nhất.
+- **Kiểm tra**: 417/417 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). Chromium (Playwright) trên DH-000001 local: toast "Đã chép mã", tab J&T mở và về `/login` vì chưa đăng nhập. Browser pane chặn clipboard/tab mới nên kiểm được nhánh báo lỗi. Chưa thử với tài khoản J&T, chưa chạy full suite.
+- **Tiếp theo**: owner đã duyệt commit và push `dev`; merge `main`, deploy frontend, thử một đơn thật khi đã đăng nhập J&T.
+
+### 2026-12-16 — ORDER-SPLIT-01 — Thiết kế tìm sách trong đơn và tách đơn (chưa code)
+
+- **Mục tiêu**: owner muốn ô tìm cạnh "Sách trong đơn" để đối chiếu, và tích chọn sách để chuyển nhanh sang đơn mới cùng khách.
+- **Quyết định (owner 16/12)**: tiền đã nhận đi theo cách A, chuyển một phần sang đơn mới bằng cặp giao dịch; không để hết ở đơn cũ vì đơn cũ sẽ báo Cần hoàn, đơn mới báo Còn thu.
+- **Phát hiện khi đọc code**: danh sách đơn (`OrderQueryService`) và Thùng rác (`OrderTrashService`) coi mọi loại giao dịch khác REFUND là tiền vào, `OrderValidation.totals` cũng vậy, nên phải sửa cả ba khi thêm `TRANSFER_OUT`. `POST /payments` nhận thẳng enum nên phải chặn loại chuyển. `OrderMutations.run` chỉ khóa và tăng version một đơn, trong khi tách/vô hiệu cặp chuyển tiền chạm hai đơn.
+- **File**: `docs/specs/ORDER_SPLIT.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ đọc code và tài liệu, chưa chạy test hay ứng dụng.
+- **Tiếp theo**: owner duyệt spec (gồm các điểm ghi [đề xuất]) rồi viết plan. Thay đổi còn local trên `dev`, chưa commit.
+- **Cập nhật (16/12)**: owner duyệt spec. Đã viết `docs/specs/ORDER_SPLIT_PLAN.md` gồm 7 task (V53 và cộng tiền, API tách, vô hiệu theo cặp, ô tìm, hộp tách, lịch sử, kiểm và tài liệu). Chưa code, chưa chạy test, chưa commit. Tiếp theo: owner xem plan và chọn cách thực thi; làm trên branch `claude/order-split` từ `dev`.
+
+### 2026-12-16 — ORDER-SPLIT-01 — Code, kiểm và review ô tìm sách, tách đơn
+
+- **Mục tiêu**: thực thi plan ngay trong phiên (owner chọn), branch `claude/order-split` từ `dev`.
+- **Phạm vi**: V53; `OrderSplitService`, vô hiệu theo cặp trong `OrderPaymentService`; `order-item-search`, `order-split`, `order-split-dialog`, trang chi tiết đơn; tài liệu sản phẩm, rollout, verification.
+- **Quyết định khi code**: `ORDER_SPLIT` và `PAYMENT_VOID` khóa khách trước rồi tới đơn, giống lệnh lưu bill, để không deadlock. Bill đang sửa dở thì báo bằng toast. Đóng hộp khi chưa rõ kết quả thì bỏ chọn và nhắc xem lịch sử, tránh tách lần hai.
+- **Kiểm tra**: xem [verification](verification/ORDER_ITEMS_VERIFICATION.md). Test mới chạy đỏ trước khi sửa.
+- **Review độc lập, đã sửa**: thứ tự khóa khi vô hiệu; câu lỗi nói sai "đã hoàn tiền" khi tiền đã chuyển đi; đóng hộp sau khi mất phản hồi; focus sau khi tách; Esc hai lần.
+- **Để sau**: đơn Nháp tách một phần chưa khóa sách theo thứ tự ID (hiếm khi deadlock, thử lại được); hộp "Sửa sách trong đơn" có cùng kiểu xử lý Esc nên có thể cùng lỗi kẹt, chưa thử.
+- **Tiếp theo**: owner nghiệm thu; gộp và push `dev` khi owner đồng ý; deploy backend trước frontend. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.
+- **Cập nhật (16/12)**: owner yêu cầu gộp và push `dev`. Chưa merge `main`, chưa deploy.

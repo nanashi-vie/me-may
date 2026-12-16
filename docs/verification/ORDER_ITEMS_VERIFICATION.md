@@ -66,3 +66,16 @@ Tách từ [ORDER_VERIFICATION](ORDER_VERIFICATION.md) ngày 11/12/2026. Contrac
   trình duyệt với 8–10 chữ số ở card 345–460 px: luôn cách ≥ 18 px, số bên phải không tràn). Phần để sau ghi ở DEV_LOG.
 - **Chưa kiểm:** mở và lưu bằng Excel thật; bấm nút tăng tồn trên giao diện ở đơn Đang keep (đã kiểm qua API local và test); production.
 - Dữ liệu thử còn ở local: đơn DH-000019, một dòng trong DH-000017 và DH-000018, MM-000011 còn bán 0 → 2, MM-000010 đang giữ 1 → 2.
+
+## Tìm sách và tách đơn (V53) — 16/12/2026
+
+`ORDER-SPLIT-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §9.
+
+- Tự động: backend 862 test (0 lỗi, 3 bỏ qua vì cần dịch vụ thật), frontend 117 file / 1157 test, build đạt (2 cảnh báo budget có sẵn).
+- Trình duyệt local (Chrome, OWNER thử, dữ liệu giả, `me_may_dev` đã lên V53): tìm "dan kien" ra 1/4 dòng và giữ dòng đã tích; tách 1/2 cuốn
+  website và một sách ngoài: tồn còn bán không đổi, 1.200.000đ chia 600.000/600.000đ, cùng hạn keep, link hai chiều; vô hiệu ở đơn mới
+  trả đủ tiền về đơn cũ; hủy từng đơn trả đúng tồn của đơn đó; chọn hết sách thì nút Tách khóa; mất phản hồi rồi gửi lại thành công; 375 px không tràn trang.
+- Lỗi thấy trên trình duyệt, đã sửa: cột "Đơn mới" trong hộp bị che; Esc hai lần khi đang lưu làm mất hộp và không mở lại được.
+- Review độc lập toàn branch: không có lỗi tiền, tồn hay đơn trùng; góp ý đã sửa và phần để sau ghi ở DEV_LOG.
+- **Chưa kiểm:** production; Safari/Firefox; trình duyệt với đơn Nháp, đơn quá hạn và khách lưu trữ (có test backend).
+- Dữ liệu thử còn ở local: DH-000020 tới DH-000024, đều Đã hủy, không còn giữ tiền; tồn MM-000011 về như cũ.

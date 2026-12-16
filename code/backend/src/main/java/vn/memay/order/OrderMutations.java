@@ -18,16 +18,26 @@ public class OrderMutations {
  public void requireOwner(AdminUser actor,boolean lock){
   if(actor==null||actor.getId()==null||db.jdbc.queryForList("select id from admin_user where id=? and active=true and role='OWNER'"+(lock?" for share":""),Long.class,actor.getId()).isEmpty())throw new AdminApiException(403,"forbidden");
  }
- private static final Set<String> CUSTOMER_SYNC_OPS=Set.of("BILL_SAVE","FINALIZE","SHIPPING_UPDATE","UPDATE");
- public record WriteResult(long orderId,List<DuplicateCustomerMatch> duplicatePhoneMatches){
+ /** A split only adds an order of the customer, but that insert also waits for the customer row; a void can lock two orders of that customer. */
+ private static final Set<String> CUSTOMER_SYNC_OPS=Set.of("ORDER_SPLIT","PAYMENT_VOID","BILL_SAVE","FINALIZE","SHIPPING_UPDATE","UPDATE");
+ public record WriteResult(long orderId,List<DuplicateCustomerMatch> duplicatePhoneMatches,CreatedOrder createdOrder){
   public WriteResult(long orderId){this(orderId,List.of());}
+  public WriteResult(long orderId,List<DuplicateCustomerMatch> duplicatePhoneMatches){this(orderId,duplicatePhoneMatches,null);}
  }
  @Transactional
  public MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,LongSupplier write){
   return runWithWarnings(actor,operation,orderId,meta,payload,()->new WriteResult(write.getAsLong()));
  }
+ /** lockFirst takes the rows a command needs besides its own order, before that order is locked. */
+ @Transactional
+ public MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Runnable lockFirst,LongSupplier write){
+  return run(actor,operation,orderId,meta,payload,lockFirst,()->new WriteResult(write.getAsLong()));
+ }
  @Transactional
  public MutationResult runWithWarnings(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Supplier<WriteResult> write){
+  return run(actor,operation,orderId,meta,payload,()->{},write);
+ }
+ private MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Runnable lockFirst,Supplier<WriteResult> write){
   requireOwner(actor);
   if(meta==null||meta.requestId()==null||orderId!=null&&(meta.version()==null||meta.version()<0))throw new AdminApiException(400,"invalid_request");
   Object fields=db.json.convertValue(payload,Object.class);
@@ -51,6 +61,7 @@ public class OrderMutations {
    var custIds=db.jdbc.queryForList("select customer_id from orders where id=? and deleted_at is null",Long.class,orderId);
    if(!custIds.isEmpty()&&custIds.getFirst()!=null)db.jdbc.queryForList("select id from customer where id=? and deleted_at is null for update",Long.class,custIds.getFirst());
   }
+  lockFirst.run();
   var before=orderId==null?null:db.require(orderId,true);
   if(before!=null&&before.version()!=meta.version())throw AdminApiException.conflict(before.version());
   var outcome=write.get();
@@ -64,9 +75,14 @@ public class OrderMutations {
    if(!Objects.equals(a,b))fresh.put(field+"Changed",true);
   }
   audit.recordOrder(actor,changedId,operation,old,fresh,after.version());
-  var result=new MutationResult(after.id(),after.orderCode(),after.version(),after.status(),outcome.duplicatePhoneMatches());
+  var result=new MutationResult(after.id(),after.orderCode(),after.version(),after.status(),outcome.duplicatePhoneMatches(),outcome.createdOrder());
   db.jdbc.update("update order_mutation_receipt set order_id=?,result_json=cast(? as jsonb) where actor_id=? and operation=? and request_id=?",changedId,db.json.writeValueAsString(result),actor.getId(),operation,meta.requestId());
   return result;
+ }
+ /** A command that also changes a second order: one version up and its own audit row; no before means the order is new. */
+ void touchOther(AdminUser actor,String operation,OrderDetail before,long id){
+  db.jdbc.update("update orders set version=version+1,updated_at=? where id=?",java.sql.Timestamp.from(db.clock.instant()),id);
+  var after=db.require(id,false);audit.recordOrder(actor,id,operation,snapshot(before),snapshot(after),after.version());
  }
  public String hash(Object value){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(db.json.writeValueAsString(value).getBytes(StandardCharsets.UTF_8)));}

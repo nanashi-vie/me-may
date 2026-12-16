@@ -1,0 +1,97 @@
+<dialog #dialog (cancel)="escape($event)" (close)="show()" aria-labelledby="split-title">
+  <form (ngSubmit)="submit()">
+    @let p = preview();
+    @let o = order();
+    <header class="heading">
+      <h2 id="split-title">Tách {{ p.books }} cuốn sang đơn mới</h2>
+    </header>
+    <p class="muted">
+      Khách: {{ o.customerNameSnapshot }} · đơn mới giữ trạng thái {{ statusLabel(o) }}@if (o.status === 'KEEPING' && keepEnd(o.keepUntil); as end) {, hạn {{ end | date: 'dd/MM/yyyy' : '+0700' }}}
+    </p>
+    <ul class="split-books">
+      @for (l of lines(); track l.itemId) {
+        <li>
+          <span class="title">{{ l.title }}</span>
+          <span class="price">{{ money(l.unitPriceVnd) }}</span>
+          <label>
+            <span>Tách</span>
+            <input
+              type="number"
+              inputmode="numeric"
+              [name]="'quantity-' + l.itemId"
+              [attr.aria-label]="'Số cuốn tách: ' + l.title"
+              min="1"
+              [max]="l.max"
+              [value]="quantityOf(l)"
+              [attr.aria-invalid]="!validQuantity(l)"
+              [disabled]="busy()"
+              (input)="setQuantity(l, $any($event.target).value)"
+            />
+            <span>/ {{ l.max }}</span>
+          </label>
+        </li>
+      }
+    </ul>
+    @if (holdsMoney()) {
+      <label class="transfer"
+        ><span>Chuyển tiền đã nhận sang đơn mới (VNĐ)</span
+        ><input
+          appVndInput
+          inputmode="numeric"
+          name="transferAmount"
+          [ngModel]="transfer()"
+          (ngModelChange)="typedTransfer.set($event)"
+          [disabled]="busy()"
+        /><small class="muted">Từ 0đ tới {{ money(o.totals.paidAmount) }}. Chỉ ghi lại trên hai đơn, không phải hoàn tiền cho khách.</small></label
+      >
+    }
+    <table class="split-result">
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">Đơn {{ o.orderCode }}</th>
+          <th scope="col">Đơn mới</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Tiền sách</th>
+          <td>{{ money(p.goodsLeft) }}</td>
+          <td>{{ money(p.goods) }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Phí ship</th>
+          <td>{{ o.shippingFee === null ? 'Chưa có' : money(o.shippingFee) }}</td>
+          <td>Chưa có</td>
+        </tr>
+        <tr>
+          <th scope="row">Đã nhận</th>
+          <td>{{ money(p.paidLeft) }}</td>
+          <td>{{ money(p.paidNew) }}</td>
+        </tr>
+        <tr class="due">
+          <th scope="row">Còn thu</th>
+          <td>{{ due(p.dueLeft) }}</td>
+          <td>{{ due(p.dueNew) }}</td>
+        </tr>
+      </tbody>
+    </table>
+    @if (p.booksLeft <= 0) {
+      <p class="field-error" role="alert">Đơn cũ phải còn ít nhất một cuốn.</p>
+    }
+    @if (error() || messages().length) {
+      <div class="notice" role="alert">
+        @if (error()) {
+          <p>{{ error() }}</p>
+        }
+        @for (m of messages(); track $index) {
+          <p>{{ m }}</p>
+        }
+      </div>
+    }
+    <footer class="form-footer">
+      <button type="button" class="secondary" [disabled]="busy()" (click)="cancel.emit()">Hủy</button
+      ><button class="primary" [disabled]="!ready() || busy()">Tách đơn</button>
+    </footer>
+  </form>
+</dialog>

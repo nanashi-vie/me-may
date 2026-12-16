@@ -31,7 +31,7 @@ import {
   OrderItem,
   OrderPayment,
   OrderSummary,
-  PaymentType,
+  PaymentWrite,
   Page,
   statusLabel,
   statusTone,
@@ -60,6 +60,9 @@ import {
 } from './order-detail-view';
 import { OrderTimeline } from './order-timeline';
 import { OrderActionsMenu } from './order-actions-menu';
+import { matchesItem } from '../order-item-search';
+import { orderIdOfCode, splitLines, splitNoteOrder } from '../order-split';
+import { OrderSplitDialog, SplitDraft } from './order-split-dialog';
 import { OrderCorrectionDialog } from './order-correction-dialog';
 import {
   CorrectionRow,
@@ -80,7 +83,7 @@ type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
 const tabOf = (q: string | null | undefined): Tab => (q === 'bill' || q === 'total' ? 'bill' : 'detail');
 type Pending = {
-  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct';
+  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct' | 'split';
   action?: OrderAction;
   itemId?: string;
   orderId?: string;
@@ -115,6 +118,7 @@ type Panel =
     OrderTimeline,
     OrderActionsMenu,
     OrderCorrectionDialog,
+    OrderSplitDialog,
     FileUpload,
   ],
   templateUrl: './order-detail.html',
@@ -126,6 +130,7 @@ type Panel =
     './order-payment.scss',
     './order-item-check.scss',
     './order-correction.scss',
+    './order-item-tools.scss',
   ],
 })
 export class OrderDetailPage {
@@ -139,6 +144,12 @@ export class OrderDetailPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly itemForm = viewChild(OrderItemForm);
   readonly itemScroll = viewChild<ElementRef<HTMLElement>>('itemScroll');
+  /** What is typed in the search box of the books card. */
+  readonly itemQuery = signal('');
+  /** Lines ticked to leave for a new order; a search or a reload keeps them. */
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly splitting = signal(false);
+  readonly splitDone = signal<{ books: number; id: string; orderCode: string } | null>(null);
   /** Line just added or edited: scrolled into view and lit for a moment. */
   readonly flashed = signal<string | null>(null);
   /** Set when an item is saved: the edited line, or the lines that existed before an add. */
@@ -183,6 +194,8 @@ export class OrderDetailPage {
   readonly money = vnd;
   readonly keepDeposit = keepDeposit;
   readonly statusLabel = statusLabel;
+  readonly orderIdOfCode = orderIdOfCode;
+  readonly splitNoteOrder = splitNoteOrder;
   readonly keepEnd = keepEnd;
   readonly backQuery = { ...this.route.snapshot.queryParams };
   readonly tab = signal<Tab>(tabOf(this.backQuery['tab']));
@@ -218,6 +231,22 @@ export class OrderDetailPage {
       'https://jtexpress.vn/vi/tracking?type=track&billcode=' +
       encodeURIComponent(d.trackingCode) +
       (last4 ? '&cellphone=' + last4 : '')
+    );
+  }
+  /** J&T's shop portal takes no code in its URL: copy the code, then open its order list to paste it there. */
+  async openJnt(code: string) {
+    let copied = true;
+    try {
+      // Copy before opening: the browser refuses the clipboard once this tab loses focus.
+      await globalThis.navigator.clipboard.writeText(code);
+    } catch {
+      copied = false;
+    }
+    const tab = window.open('https://shop.jtexpress.vn/orderTable', '_blank');
+    if (tab) tab.opener = null;
+    this.toast.show(
+      (copied ? `Đã chép mã ${code}.` : `Chưa chép được mã ${code}, hãy chép tay.`) +
+        (tab ? '' : ' Trình duyệt đã chặn tab J&T, hãy cho phép mở cửa sổ mới.'),
     );
   }
   actionLabel(a: keyof typeof ACTION_LABELS, d: { shippingProvider?: string | null }) {
@@ -362,7 +391,7 @@ export class OrderDetailPage {
   trackingCode = '';
   actualConfirmed = false;
   payment = {
-    transactionType: 'DEPOSIT' as PaymentType,
+    transactionType: 'DEPOSIT' as PaymentWrite['transactionType'],
     amount: null as number | null,
     note: '',
     /** A transfer confirmed without its receipt image; the note must say why. */
@@ -448,6 +477,10 @@ export class OrderDetailPage {
       });
     });
     effect(() => {
+      const ids = this.selectable() ? new Set(this.order()!.items.map((i) => i.id)) : new Set<string>();
+      untracked(() => this.selected.update((all) => new Set([...all].filter((id) => ids.has(id)))));
+    });
+    effect(() => {
       const d = this.order(),
         form = this.shippingForm();
       if (!d || !form) return;
@@ -463,9 +496,13 @@ export class OrderDetailPage {
       const target = this.flashFor;
       const id =
         'id' in target ? target.id : d.items.find((i) => !target.before.has(i.id))?.id;
-      if (!id || !d.items.some((i) => i.id === id)) return;
+      const item = d.items.find((i) => i.id === id);
+      if (!item) return;
       this.flashFor = null;
-      untracked(() => this.flash(id));
+      untracked(() => {
+        this.showLine(item);
+        this.flash(item.id);
+      });
     });
     this.destroy.onDestroy(() => {
       clearTimeout(this.flashTimer);
@@ -556,6 +593,12 @@ export class OrderDetailPage {
         this.customerLoading.set(false);
       });
   }
+  /** The order that gets the money back when the transfer being voided is undone; null for other payments. */
+  voidReturnsTo(): string | null {
+    const t = this.actionTarget;
+    if (!t || !('transactionType' in t) || !t.transferOrderCode) return null;
+    return t.transactionType === 'TRANSFER_OUT' ? (this.order()?.orderCode ?? null) : t.transferOrderCode;
+  }
   targetTitle() {
     const t = this.actionTarget;
     return t && 'titleSnapshot' in t ? t.titleSnapshot : '';
@@ -579,6 +622,10 @@ export class OrderDetailPage {
     this.duplicatePhoneWarning.set([]);
     this.itemForm()?.close();
     this.allNotes.set(false);
+    this.itemQuery.set('');
+    this.selected.set(new Set());
+    this.splitting.set(false);
+    this.splitDone.set(null);
     this.correctionRows.set(null);
     this.reviewing.set(false);
     this.reloadBill = true;
@@ -762,6 +809,8 @@ export class OrderDetailPage {
                   ? this.api.voidPayment(id, p.itemId!, p.body)
                   : p.kind === 'correct'
                     ? this.api.correct(id, p.body)
+                    : p.kind === 'split'
+                    ? this.api.split(id, p.body)
                     : p.kind === 'payment'
                     ? this.api.recordPayment(id, p.body, this.payment.noProof ? null : this.paymentProof())
                     : this.api.command(id, p.action!, p.body);
@@ -781,7 +830,12 @@ export class OrderDetailPage {
         }
         if (p.kind === 'command' || p.kind === 'update') this.reloadBill = true;
         this.duplicatePhoneWarning.set(r.duplicatePhoneMatches ?? []);
-        this.toast.show('Đã lưu thao tác.');
+        if (p.kind === 'split' && r.createdOrder) {
+          this.splitting.set(false);
+          this.selected.set(new Set());
+          this.splitDone.set({ ...r.createdOrder, books: p.body.items.reduce((n: number, i: { quantity: number }) => n + i.quantity, 0) });
+          this.focusAfterRender('.split-done a');
+        } else this.toast.show('Đã lưu thao tác.');
         if (p.kind === 'create') {
           this.selectedCustomer.set(null);
           void this.router.navigate(['/admin/orders', r.id]);
@@ -799,6 +853,10 @@ export class OrderDetailPage {
         }
         this.error.set(orderError(e));
         this.fieldErrors.set(e.error?.fieldErrors ?? {});
+        if (e.error?.error === 'transfer_locked' && e.error.fieldErrors?.transfer) {
+          this.error.set(e.error.fieldErrors.transfer.join(' '));
+          this.fieldErrors.set({});
+        }
         if (e.error?.matches) this.itemForm()?.setMatches(e.error.matches);
         // The form reads the stock again, so both refusals read as "the stock just changed".
         const stockMoved = p.kind === 'itemAdd' && ['stock_changed', 'stock_conflict'].includes(e.error?.error);
@@ -806,6 +864,8 @@ export class OrderDetailPage {
         const conflict = e.status === 409 && e.error?.error === 'version_conflict';
         if (p.kind === 'correct' && conflict)
           this.error.set('Đơn vừa được sửa ở nơi khác. Tải lại dữ liệu sẽ bỏ các thay đổi chưa lưu.');
+        if (p.kind === 'split' && conflict)
+          this.error.set('Đơn vừa được sửa ở nơi khác. Đóng hộp này để tải bản mới rồi chọn lại.');
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
@@ -834,6 +894,10 @@ export class OrderDetailPage {
       itemId: item?.id,
       body: { ...body, version: d.version, requestId: crypto.randomUUID() },
     });
+  }
+  /** A line just saved is never hidden by the search. */
+  private showLine(item: OrderItem) {
+    if (!matchesItem(item, this.itemQuery())) this.itemQuery.set('');
   }
   private flash(id: string) {
     this.flashed.set(id);
@@ -906,7 +970,7 @@ export class OrderDetailPage {
         ?.focus();
     }, 0);
   }
-  openPayment(type: PaymentType) {
+  openPayment(type: PaymentWrite['transactionType']) {
     if (this.pending() || this.busy()) return;
     this.openPanel('payment');
     this.payment = { transactionType: type, amount: null, note: '', noProof: false };
@@ -1147,7 +1211,20 @@ export class OrderDetailPage {
       rows = this.correctionRows();
     return d && rows ? correctionSummary(d, rows) : null;
   });
+  readonly selectable = computed(() => this.editable() && !this.checkingBooks() && !!this.order()?.items.length);
+  readonly chosenLines = computed(() => splitLines(this.order()?.items ?? [], this.selected()));
+  readonly chosenMoney = computed(() => this.chosenLines().reduce((sum, l) => sum + l.unitPriceVnd * l.quantity, 0));
+  /** Null when a chosen line has no weight yet. */
+  readonly chosenGrams = computed(() =>
+    (this.order()?.items ?? [])
+      .filter((i) => this.selected().has(i.id))
+      .reduce<number | null>((sum, i) => (sum === null || i.unitWeightGrams === null ? null : sum + i.unitWeightGrams * i.quantity), 0),
+  );
+  readonly shownChosen = computed(() => this.shownItems().filter((i) => this.selected().has(i.id)).length);
   readonly reviewing = signal(false);
+  readonly shownItems = computed(() => (this.order()?.items ?? []).filter((i) => matchesItem(i, this.itemQuery())));
+  readonly shownRows = computed(() => this.correctionRows()?.filter((r) => matchesItem(r.view, this.itemQuery())) ?? null);
+  readonly lineCount = computed(() => this.correctionRows()?.length ?? this.order()?.items.length ?? 0);
   readonly rowState = rowState;
   /** Field errors of a refused correction, by row: the server names a change by its place in the request. */
   readonly correctionErrors = computed(() => {
@@ -1175,8 +1252,60 @@ export class OrderDetailPage {
     return this.correctionErrors()[key] ?? [];
   }
   readonly pageFieldErrors = computed(() =>
-    Object.fromEntries(Object.entries(this.fieldErrors()).filter(([k]) => !this.correctionRows() || (!k.startsWith('changes') && k !== 'reason'))),
+    Object.fromEntries(Object.entries(this.fieldErrors()).filter(([k]) => !this.splitting() && (!this.correctionRows() || (!k.startsWith('changes') && k !== 'reason')))),
   );
+  pickItem(id: string, on: boolean) {
+    this.selected.update((all) => new Set(on ? [...all, id] : [...all].filter((x) => x !== id)));
+  }
+  /** The heading box: every line the search shows; hidden ones keep their tick. */
+  pickShown(on: boolean) {
+    const shown = new Set(this.shownItems().map((i) => i.id));
+    this.selected.update((all) => new Set([...[...all].filter((id) => !shown.has(id)), ...(on ? shown : [])]));
+  }
+  clearPicked() {
+    this.selected.set(new Set());
+  }
+  openSplit() {
+    if (this.busy() || this.pending() || !this.selected().size) return;
+    if (this.shippingForm()?.dirty()) {
+      this.toast.show('Lưu hoặc hoàn tác bill đang sửa trước khi tách đơn.');
+      return;
+    }
+    this.error.set('');
+    this.fieldErrors.set({});
+    this.splitDone.set(null);
+    this.splitting.set(true);
+  }
+  saveSplit(draft: SplitDraft) {
+    const d = this.order();
+    if (!d) return;
+    // A retry after a lost answer must reuse the request id, or the books could leave twice.
+    const p = this.pending();
+    if (p?.kind === 'split' && JSON.stringify([p.body.items, p.body.transferAmount]) === JSON.stringify([draft.items, draft.transferAmount])) {
+      this.retry();
+      return;
+    }
+    this.pending.set(null);
+    this.sendNew({ kind: 'split', orderId: d.id, body: { ...draft, version: d.version, requestId: crypto.randomUUID() } });
+  }
+  cancelSplit() {
+    if (this.busy()) return;
+    const unknown = !!this.pending();
+    const refused = !!this.error() || unknown;
+    this.splitting.set(false);
+    this.pending.set(null);
+    this.lockForms(false);
+    this.error.set('');
+    this.fieldErrors.set({});
+    if (unknown) {
+      // The books may already have left; ticking them again by habit would make a second order.
+      this.selected.set(new Set());
+      this.toast.show('Chưa rõ lần tách vừa rồi đã lưu chưa. Xem Ghi chú / lịch sử xử lý trước khi tách lại.');
+    }
+    this.focusAfterRender('.split-open');
+    // After a refusal or a lost answer the order may no longer be what is on screen.
+    if (refused) this.refresh();
+  }
   startCorrection() {
     const d = this.order();
     if (!d || d.status !== 'COMPLETED' || this.busy() || this.pending()) return;
@@ -1254,6 +1383,7 @@ export class OrderDetailPage {
       ...form?.preview(),
     };
     this.correctionRows.set(editing ? stageUpdate(rows, editing.id, line, view) : stageAdd(rows, line, view));
+    this.showLine(view);
     form?.close();
   }
   toggleCheckMode() {
@@ -1328,6 +1458,7 @@ export class OrderDetailPage {
     return (
       !!this.panel() ||
       !!this.selectedCustomer() ||
+      this.splitting() ||
       this.correctionChanges().length > 0 ||
       !!this.itemForm()?.dirty() ||
       !!this.shippingForm()?.dirty()

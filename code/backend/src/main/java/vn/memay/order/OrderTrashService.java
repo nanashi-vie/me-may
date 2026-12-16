@@ -14,7 +14,7 @@ import vn.memay.common.RecordTrash;
 
 @Service
 public class OrderTrashService extends RecordTrash {
-    private static final String HELD = "(select coalesce(sum(case when transaction_type='REFUND' then -amount else amount end),0) from order_payments x where x.order_id=%1$s.id and x.voided_at is null)";
+    private static final String HELD = "(select coalesce(sum(case when transaction_type in ('REFUND','TRANSFER_OUT') then -amount else amount end),0) from order_payments x where x.order_id=%1$s.id and x.voided_at is null)";
     /** Unpaid drafts, and cancelled or returned orders whose money is fully refunded or voided; alias %1$s. */
     private static final String TRASHABLE = "(%1$s.status='DRAFT' and not exists(select 1 from order_payments x where x.order_id=%1$s.id) or %1$s.status='CANCELLED' and " + HELD + "=0)";
     private final AuditService audit;

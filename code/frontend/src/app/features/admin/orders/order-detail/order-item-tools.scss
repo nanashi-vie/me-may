@@ -1,0 +1,36 @@
+// Search box beside the heading of the books card.
+.item-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 300px;
+  min-width: 180px;
+  input { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 0.9rem; }
+  small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+}
+.card-head:has(.item-search) { flex-wrap: wrap; }
+// Chosen books to split off, coloured like the bulk bar of the book list.
+.split-bar, .split-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  p { margin: 0; font-weight: 700; }
+  .actions { margin: 0; }
+}
+.split-bar { background: #eff6ff; color: #1d4ed8; }
+.split-done { background: #ecfdf3; }
+.detail-main .item-table .pick { width: 34px; padding-left: 2px; }
+.pick label {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+  input { width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; cursor: pointer; }
+}

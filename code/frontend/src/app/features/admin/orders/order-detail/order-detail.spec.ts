@@ -562,6 +562,36 @@ describe('OrderDetail', () => {
     await show({ shippingProvider: 'SPX' });
     expect(f.nativeElement.textContent).toContain('842800765741');
   });
+  it('copies the J&T code before opening the J&T order list', async () => {
+    const { f, c } = await setup();
+    const steps: string[] = [];
+    const writeText = vi.fn(async (code: string) => void steps.push('copy ' + code));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const tab = { opener: window } as any;
+    const open = vi.spyOn(window, 'open').mockImplementation((url) => (steps.push('open ' + url), tab));
+    const toast = vi.spyOn(TestBed.inject(Toast), 'show');
+    try {
+      c.order.set(billable({ status: 'COMPLETED', shippingProvider: 'JNT', trackingCode: '842800765741' }));
+      await settle(f);
+      const button = () => f.nativeElement.querySelector('.jnt-open') as HTMLButtonElement | null;
+      button()!.click();
+      await settle(f);
+      expect(steps).toEqual(['copy 842800765741', 'open https://shop.jtexpress.vn/orderTable']);
+      expect(tab.opener).toBeNull();
+      expect(toast).toHaveBeenLastCalledWith('Đã chép mã 842800765741.');
+      writeText.mockRejectedValueOnce(new Error('denied'));
+      open.mockReturnValueOnce(null);
+      await c.openJnt('842800765741');
+      expect(toast.mock.lastCall![0]).toContain('Chưa chép được mã 842800765741');
+      expect(toast.mock.lastCall![0]).toContain('chặn tab J&T');
+      c.order.set(billable({ status: 'COMPLETED', shippingProvider: 'SPX', trackingCode: 'SPXVN0001' }));
+      await settle(f);
+      expect(button()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
   it('lists books with lot and sale date first, the count beside Thêm sách and book money in the summary', async () => {
     const { f, c } = await setup();
     c.order.set(
@@ -575,8 +605,8 @@ describe('OrderDetail', () => {
     );
     await settle(f);
     const el = f.nativeElement as HTMLElement;
-    expect(Array.from(el.querySelectorAll('.item-table thead th'), text).slice(0, 4)).toEqual(['Lô hàng', 'Ngày bán', 'Ảnh bìa', 'Sách / nguồn']);
-    const rows = Array.from(el.querySelectorAll('.item-table tbody tr'), (r) => Array.from(r.children, text).slice(0, 2));
+    expect(Array.from(el.querySelectorAll('.item-table thead th'), text).slice(0, 5)).toEqual(['', 'Lô hàng', 'Ngày bán', 'Ảnh bìa', 'Sách / nguồn']);
+    const rows = Array.from(el.querySelectorAll('.item-table tbody tr'), (r) => Array.from(r.children, text).slice(1, 3));
     expect(rows).toEqual([['Lô Mỹ 11', '27/11/2026'], ['—', '28/11/2026']]);
     expect(text(el.querySelector('#items-title')!.parentElement)).toMatch(/Sách trong đơn 2 quyển · 500 g Đối chiếu sách \(0\/2\) ＋ Thêm sách/);
     const basics = Array.from(el.querySelectorAll('.basics > div'), text);
@@ -1438,5 +1468,322 @@ describe('OrderDetail', () => {
     (banner.querySelector('button') as HTMLButtonElement).click();
     f.detectChanges();
     expect(f.nativeElement.querySelector('.duplicate-phone-warning')).toBeNull();
+  });
+
+  describe('searching the books of an order', () => {
+    const line = (id: string, titleSnapshot: string, over: any = {}) => ({
+      id, sourceType: 'MANUAL', bookCopyId: null, bookCodeSnapshot: null, titleSnapshot, unitPriceVnd: 10000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-01', lotLabel: null, categoryCode: null, addedAt: '2026-12-01T00:00:00Z', ...over,
+    });
+    const three = { ...detail, totalQuantity: 3, items: [line('a', 'Đàn kiến'), line('b', 'Tabby'), line('c', 'Willbee')], totals: { ...detail.totals, goodsTotal: 30000, totalBookWeightGrams: 300 } };
+    const open = async (order: any = three) => {
+      const t = await setup();
+      t.c.order.set(order);
+      t.f.detectChanges();
+      const el = t.f.nativeElement as HTMLElement;
+      const box = () => el.querySelector<HTMLInputElement>('input[name=itemSearch]');
+      const type = (value: string) => {
+        box()!.value = value;
+        box()!.dispatchEvent(new Event('input'));
+        t.f.detectChanges();
+      };
+      const shown = () => [...el.querySelectorAll('.item-table tr[data-item]')].map((r) => r.getAttribute('data-item'));
+      return { ...t, el, box, type, shown };
+    };
+    it('shows only matching lines and keeps the totals of the whole order', async () => {
+      const { el, type, shown } = await open();
+      const totals = el.querySelector('.items-total')!.textContent;
+      expect(el.querySelector('.item-search [aria-live=polite]')!.textContent!.trim()).toBe('');
+      type('dan');
+      expect(shown()).toEqual(['a']);
+      expect(el.querySelector('.item-search [aria-live=polite]')!.textContent!.trim()).toBe('1/3 dòng');
+      expect(el.querySelector('.items-total')!.textContent).toBe(totals);
+    });
+    it('says when nothing matches and clears from the button or Escape', async () => {
+      const { f, el, box, type, shown } = await open();
+      type('zzz');
+      expect(shown()).toEqual([]);
+      expect(el.querySelector('.item-table')!.textContent).toContain('Không có sách khớp');
+      buttonNamed(f, 'Xóa tìm')!.click();
+      f.detectChanges();
+      expect(shown()).toEqual(['a', 'b', 'c']);
+      expect(box()!.value).toBe('');
+      type('tabby');
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      f.detectChanges();
+      expect(shown()).toEqual(['a', 'b', 'c']);
+    });
+    it('ticks the row that is shown while checking books', async () => {
+      const { f, c, el, api, type } = await open();
+      c.toggleCheckMode();
+      type('willbee');
+      (el.querySelector('tr[data-item]') as HTMLElement).click();
+      f.detectChanges();
+      expect(api.checkItem).toHaveBeenCalledWith('1', 'c', 3, true);
+    });
+    it('filters the lines of a correction', async () => {
+      const { f, c, type, shown } = await open({ ...three, status: 'COMPLETED' });
+      c.startCorrection();
+      type('tabby');
+      expect(shown()).toEqual(['b']);
+      buttonNamed(f, 'Xóa')!.click();
+      expect(c.correctionChanges()).toEqual([{ op: 'REMOVE', itemId: 'b' }]);
+    });
+    it('clears the search when the line just saved would be hidden', async () => {
+      const { f, c, api, type } = await open();
+      const added = { ...three, version: 4, items: [...three.items, line('d', 'New book')] };
+      api.detail.mockReturnValue(of(added));
+      type('tabby');
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({} as any);
+      f.detectChanges();
+      expect(c.itemQuery()).toBe('');
+      expect(c.flashed()).toBe('d');
+      api.detail.mockReturnValue(of({ ...added, version: 5, items: [...added.items, line('e', 'New tabby')] }));
+      type('tabby');
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({} as any);
+      f.detectChanges();
+      expect(c.flashed()).toBe('e');
+      expect(c.itemQuery()).toBe('tabby');
+    });
+    it('clears the search when a staged correction line would be hidden', async () => {
+      const { c, type } = await open({ ...three, status: 'COMPLETED' });
+      c.startCorrection();
+      type('tabby');
+      const form = c.itemForm()!;
+      form.open(c.order()!, null, c.correctionRows());
+      vi.spyOn(form, 'preview').mockReturnValue({ titleSnapshot: 'Book C' } as any);
+      c.itemSaved({ sourceType: 'MANUAL', title: 'Book C', unitPriceVnd: 1, quantity: 1, unitWeightGrams: 1 } as any);
+      expect(c.itemQuery()).toBe('');
+    });
+    it('keeps the search on a reload, drops it for another order and hides it without books', async () => {
+      const { f, c, box, type, params, api } = await open();
+      type('tabby');
+      c.order.set({ ...three, version: 4 } as any);
+      f.detectChanges();
+      expect(box()!.value).toBe('tabby');
+      api.detail.mockReturnValue(of({ ...three, id: '2' }));
+      params.next(convertToParamMap({ id: '2' }));
+      f.detectChanges();
+      expect(c.itemQuery()).toBe('');
+      c.order.set(detail);
+      f.detectChanges();
+      expect(box()).toBeNull();
+    });
+  });
+
+  describe('splitting books into a new order', () => {
+    const line = (id: string, titleSnapshot: string, over: any = {}) => ({
+      id, sourceType: 'MANUAL', bookCopyId: null, bookCodeSnapshot: null, titleSnapshot, unitPriceVnd: 40000, quantity: 1, unitWeightGrams: 227, soldOn: '2026-12-01', lotLabel: null, categoryCode: null, addedAt: '2026-12-01T00:00:00Z', ...over,
+    });
+    const four = { ...detail, totalQuantity: 4, items: ['Ant', 'Bee', 'Cat', 'Dog'].map((t) => line(t[0].toLowerCase(), t)), totals: { ...detail.totals, goodsTotal: 160000, totalBookWeightGrams: 908 } };
+    const open = async (over: any = {}) => {
+      const t = await setup();
+      const api = t.api as any;
+      api.split = vi.fn((..._args: any[]) => of({ id: '1', orderCode: 'DH-000001', version: 4, status: 'KEEPING', createdOrder: { id: '150', orderCode: 'DH-000150' } }));
+      t.api.detail.mockReturnValue(of({ ...four, version: 4 }));
+      const el = t.f.nativeElement as HTMLElement;
+      const settle = async () => {
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      t.c.order.set({ ...four, ...over });
+      await settle();
+      const boxes = () => [...el.querySelectorAll<HTMLInputElement>('.item-table tbody input[type=checkbox]')];
+      const all = () => el.querySelector<HTMLInputElement>('.item-table thead input[type=checkbox]');
+      const pick = async (...titles: string[]) => {
+        for (const title of titles) el.querySelector<HTMLInputElement>(`input[aria-label="Chọn ${title}"]`)!.click();
+        await settle();
+      };
+      const bar = () => el.querySelector('.split-bar')?.textContent!.replace(/\s+/g, ' ').trim();
+      const dialog = () => el.querySelector('app-order-split-dialog');
+      const confirm = async () => {
+        (dialog()!.querySelector('button.primary') as HTMLButtonElement).click();
+        await settle();
+      };
+      const openDialog = async () => {
+        buttonNamed(t.f, 'Tách sang đơn mới')!.click();
+        await settle();
+      };
+      return { ...t, api, el, settle, boxes, all, pick, bar, dialog, confirm, openDialog };
+    };
+    it('offers tickboxes only on open orders and not while checking books', async () => {
+      const { c, boxes, pick, settle, bar } = await open();
+      expect(boxes()).toHaveLength(4);
+      await pick('Ant');
+      c.toggleCheckMode();
+      await settle();
+      expect(boxes()).toHaveLength(0);
+      c.toggleCheckMode();
+      await settle();
+      expect(bar()).toBeUndefined();
+      for (const [status, count] of [['DRAFT', 4], ['READY_TO_SHIP', 0], ['COMPLETED', 0], ['CANCELLED', 0]] as const) {
+        c.order.set({ ...four, status } as any);
+        await settle();
+        expect(boxes().length, status).toBe(count);
+      }
+    });
+    it('sums the chosen lines and keeps them while searching', async () => {
+      const { c, all, pick, bar, settle, openDialog, confirm, api } = await open();
+      await pick('Ant', 'Bee');
+      expect(all()!.indeterminate).toBe(true);
+      c.itemQuery.set('cat');
+      await settle();
+      expect(all()!.checked).toBe(false);
+      all()!.click();
+      await settle();
+      expect(bar()).toContain('Đã chọn 3 dòng · 120.000đ · 681 g');
+      expect(bar()).toContain('(2 dòng đang ẩn)');
+      await openDialog();
+      await confirm();
+      expect(api.split.mock.calls[0][1]).toMatchObject({ version: 3, transferAmount: 0, items: ['a', 'b', 'c'].map((itemId) => ({ itemId, quantity: 1 })) });
+    });
+    it('says when the weight of a chosen line is missing', async () => {
+      const { pick, bar } = await open({ items: [line('a', 'Ant', { unitWeightGrams: null }), line('b', 'Bee')] });
+      await pick('Ant');
+      expect(bar()).toContain('Chưa đủ trọng lượng');
+    });
+    it('drops a chosen line that another tab removed', async () => {
+      const { c, pick, bar, settle } = await open();
+      await pick('Ant', 'Bee');
+      c.order.set({ ...four, version: 4, items: four.items.slice(1) } as any);
+      await settle();
+      expect(bar()).toContain('Đã chọn 1 dòng');
+    });
+    it('asks to settle an unsaved bill first', async () => {
+      const { f, c, pick, openDialog, dialog } = await open();
+      await pick('Ant');
+      vi.spyOn(c.shippingForm()!, 'dirty').mockReturnValue(true);
+      await openDialog();
+      expect(dialog()).toBeNull();
+      expect(f.debugElement.injector.get(Toast).message()).toBe('Lưu hoặc hoàn tác bill đang sửa trước khi tách đơn.');
+    });
+    it('shows where the books went and clears the choice', async () => {
+      const { f, el, pick, openDialog, confirm, dialog, bar, settle } = await open();
+      document.body.append(el);
+      await pick('Ant', 'Bee', 'Cat');
+      await openDialog();
+      await confirm();
+      expect(dialog()).toBeNull();
+      expect(bar()).toBeUndefined();
+      const done = el.querySelector('.split-done')!;
+      expect(done.textContent).toContain('Đã tách 3 cuốn sang DH-000150');
+      expect(done.querySelector('a')!.getAttribute('href')).toBe('/admin/orders/150');
+      expect(f.debugElement.injector.get(Toast).message()).toBeNull();
+      expect(document.activeElement).toBe(done.querySelector('a'));
+      el.remove();
+      done.querySelector('button')!.click();
+      await settle();
+      expect(el.querySelector('.split-done')).toBeNull();
+    });
+    it('retries the same split with the same request and a changed one as new', async () => {
+      const { f, c, api, pick, openDialog, confirm, dialog, settle, el } = await open({ items: [line('a', 'Ant', { quantity: 2 }), line('b', 'Bee')] });
+      api.split.mockReturnValue(throwError(() => ({ status: 0 })));
+      await pick('Ant');
+      await openDialog();
+      await confirm();
+      await confirm();
+      const quantity = el.querySelector<HTMLInputElement>('input[name="quantity-a"]')!;
+      quantity.value = '1';
+      quantity.dispatchEvent(new Event('input'));
+      await settle();
+      await confirm();
+      const ids = api.split.mock.calls.map((x: any[]) => x[1].requestId);
+      expect(ids[0]).toBe(ids[1]);
+      expect(ids[2]).not.toBe(ids[0]);
+      const reads = api.detail.mock.calls.length;
+      c.cancelSplit();
+      await settle();
+      expect(c.selected().size).toBe(0);
+      expect(f.debugElement.injector.get(Toast).message()).toBe('Chưa rõ lần tách vừa rồi đã lưu chưa. Xem Ghi chú / lịch sử xử lý trước khi tách lại.');
+      expect(dialog()).toBeNull();
+      expect(c.pending()).toBeNull();
+      expect(api.detail.mock.calls.length).toBe(reads + 1);
+    });
+    it('keeps the dialog and the choice on a refusal, and the choice when closed', async () => {
+      const { c, el, api, pick, openDialog, confirm, dialog, bar, settle } = await open();
+      document.body.append(el);
+      api.split.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { items: ['Đơn cũ phải còn ít nhất một cuốn'] } } })));
+      await pick('Ant');
+      await openDialog();
+      expect(c.dirty()).toBe(true);
+      await confirm();
+      expect(dialog()!.textContent).toContain('Đơn cũ phải còn ít nhất một cuốn');
+      c.cancelSplit();
+      await settle();
+      await new Promise((r) => setTimeout(r));
+      expect(bar()).toContain('Đã chọn 1 dòng');
+      expect(document.activeElement?.textContent?.trim()).toBe('Tách sang đơn mới');
+      expect(c.fieldErrors()).toEqual({});
+      el.remove();
+    });
+    it('forgets the choice and the notice on another order', async () => {
+      const { c, pick, openDialog, confirm, params, api } = await open();
+      await pick('Ant');
+      await openDialog();
+      await confirm();
+      await pick('Bee');
+      api.detail.mockReturnValue(of({ ...four, id: '2' }));
+      params.next(convertToParamMap({ id: '2' }));
+      expect(c.selected().size).toBe(0);
+      expect(c.splitDone()).toBeNull();
+    });
+  });
+
+  describe('money moved between orders', () => {
+    const payment = (id: string, transactionType: string, transferOrderCode: string | null = null) => ({ id, transactionType, amount: 500000, occurredAt: '2026-12-16T02:00:00Z', note: null, createdBy: '1', createdAt: '2026-12-16T02:00:00Z', voidedAt: null, voidReason: null, hasProof: false, transferOrderCode });
+    const moved = { ...detail, totals: { ...detail.totals, paidAmount: 500000 }, payments: [payment('1', 'DEPOSIT'), payment('2', 'TRANSFER_OUT', 'DH-000150'), payment('3', 'TRANSFER_IN', 'DH-000149'), payment('4', 'REFUND')] };
+    const open = async () => {
+      const t = await setup();
+      t.c.order.set(moved as any);
+      t.f.detectChanges();
+      const el = t.f.nativeElement as HTMLElement;
+      const rows = () => [...el.querySelectorAll('.ledger tbody tr')] as HTMLElement[];
+      return { ...t, el, rows };
+    };
+    it('names and links the other order in the ledger', async () => {
+      const { rows } = await open();
+      const kinds = rows().map((r) => text(r.children[1]));
+      expect(kinds).toEqual(['Nhận cọc', 'Chuyển sang DH-000150', 'Chuyển từ DH-000149', 'Đã hoàn tiền']);
+      expect(rows().map((r) => r.children[1].querySelector('a')?.getAttribute('href') ?? null)).toEqual([null, '/admin/orders/150', '/admin/orders/149', null]);
+      expect(rows().map((r) => text(r.children[2]))).toEqual(['Không có ảnh', '—', '—', 'Không có ảnh']);
+    });
+    it('says that voiding a transfer touches both orders', async () => {
+      const { f, c, el } = await open();
+      c.voidPayment(moved.payments[1] as any);
+      f.detectChanges();
+      expect(text(el.querySelector('.inline-form'))).toContain('Khoản chuyển ở cả hai đơn sẽ bị vô hiệu: tiền trả về DH-000001.');
+      c.panel.set('');
+      f.detectChanges();
+      c.voidPayment(moved.payments[2] as any);
+      f.detectChanges();
+      expect(text(el.querySelector('.inline-form'))).toContain('tiền trả về DH-000149.');
+      c.panel.set('');
+      f.detectChanges();
+      c.voidPayment(moved.payments[0] as any);
+      f.detectChanges();
+      expect(text(el.querySelector('.inline-form'))).not.toContain('cả hai đơn');
+    });
+    it('shows the reason a transfer cannot be voided once', async () => {
+      const { f, c, el, api } = await open();
+      const reason = 'Đơn DH-000150 đã hoàn tiền nên không đủ để trả lại khoản chuyển này.';
+      (api as any).voidPayment = vi.fn(() => throwError(() => ({ status: 409, error: { error: 'transfer_locked', fieldErrors: { transfer: [reason] } } })));
+      c.voidPayment(moved.payments[1] as any);
+      c.actionReason = 'Wrong amount';
+      c.submitAction();
+      f.detectChanges();
+      expect(c.error()).toBe(reason);
+      expect(c.fieldErrors()).toEqual({});
+      expect(el.textContent).not.toContain('transfer:');
+    });
+    it('links the other order from a split note only', async () => {
+      const { f, c, el } = await open();
+      const note = (id: string, operation: string, reason: string) => ({ id, operation, reason, version: 1, actorId: '1', createdAt: '2026-12-16T02:00:00Z', itemId: null, bookCodeSnapshot: null, titleSnapshot: null, quantityRemoved: null });
+      c.order.set({ ...moved, notes: [note('1', 'CANCEL', 'Tách sang DH-000777: no'), note('2', 'ORDER_SPLIT', 'Tách sang DH-000150: Ant ×1')] } as any);
+      f.detectChanges();
+      const links = [...el.querySelectorAll('.history-entry a')];
+      expect(links.map((a) => [text(a), a.getAttribute('href')])).toEqual([['Mở DH-000150', '/admin/orders/150']]);
+    });
   });
 });

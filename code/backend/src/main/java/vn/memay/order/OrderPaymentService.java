@@ -17,7 +17,7 @@ public class OrderPaymentService {
   if(proof==null&&(r.note()==null||r.note().isBlank()))throw AdminApiException.field("proof","Chọn ảnh bill chuyển khoản hoặc ghi chú vì sao không có ảnh");
   var payload=new LinkedHashMap<String,Object>();payload.put("payment",r);payload.put("proofSha256",proof==null?null:PaymentProofStore.sha256(proof));
   return mutations.run(actor,"PAYMENT_RECORD",id,r.meta(),payload,()->{
-  var d=db.require(id,false);if(r.transactionType()==null)throw AdminApiException.field("transactionType","Chọn loại giao dịch");
+  var d=db.require(id,false);if(r.transactionType()==null||r.transactionType().transfer())throw AdminApiException.field("transactionType","Chọn loại giao dịch");
   transition(d.status()!=Status.CANCELLED||r.transactionType()==PaymentType.REFUND);
   long amount=number(r.amount(),"amount",1,MAX);
   if(r.transactionType()==PaymentType.REFUND&&!Boolean.TRUE.equals(r.actualConfirmed()))throw AdminApiException.field("actualConfirmed","Xác nhận đã hoàn tiền thực tế");
@@ -31,12 +31,26 @@ public class OrderPaymentService {
   reviewCod(id);return id;
  });
  }
- public MutationResult voidPayment(long id,long paymentId,ReasonRequest r,AdminUser actor){return mutations.run(actor,"PAYMENT_VOID",id,r.meta(),Arrays.asList(paymentId,r),()->{
+ public MutationResult voidPayment(long id,long paymentId,ReasonRequest r,AdminUser actor){return mutations.run(actor,"PAYMENT_VOID",id,r.meta(),Arrays.asList(paymentId,r),()->lockPair(id,paymentId),()->{
   var d=db.require(id,false);var payment=d.payments().stream().filter(p->p.id().equals(Long.toString(paymentId))).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   transition(payment.voidedAt()==null);String reason=text(r.reason(),"reason",1000,true);
+  if(payment.transactionType().transfer()){voidTransfer(d,payment,reason,actor);return id;}
   db.jdbc.update("update order_payments set voided_at=?,voided_by=?,void_reason=? where id=? and order_id=?",Timestamp.from(db.clock.instant()),actor.getId(),reason,paymentId,id);
   reviewCod(id);return id;
  });}
+ /** Both orders of a transfer, always in id order, so voiding it from either side at once cannot deadlock. */
+ private void lockPair(long id,long paymentId){db.jdbc.queryForList("select id from orders where id in(select order_id from order_payments where transfer_id=(select transfer_id from order_payments where id=? and order_id=?)) order by id for update",Long.class,paymentId,id);}
+ /** Money moved by a split goes back on both orders or on neither. */
+ private void voidTransfer(OrderDetail d,OrderPayment payment,String reason,AdminUser actor){
+  long id=Long.parseLong(d.id());var pair=db.jdbc.queryForObject("select transfer_id from order_payments where id=?",UUID.class,Long.parseLong(payment.id()));
+  var other=db.jdbc.queryForList("select order_id from order_payments where transfer_id=? and order_id<>?",Long.class,pair,id).stream().findFirst().flatMap(o->db.find(o,false))
+   .orElseThrow(()->locked("Đơn "+payment.transferOrderCode()+" đang ở Thùng rác hoặc đã xóa."));
+  var receiver=payment.transactionType()==PaymentType.TRANSFER_IN?d:other;
+  if(receiver.totals().paidAmount()<payment.amount())throw locked("Đơn "+receiver.orderCode()+" đã hoàn hoặc chuyển đi một phần tiền nên không đủ để trả lại khoản chuyển này.");
+  db.jdbc.update("update order_payments set voided_at=?,voided_by=?,void_reason=? where transfer_id=?",Timestamp.from(db.clock.instant()),actor.getId(),reason,pair);
+  long otherId=Long.parseLong(other.id());reviewCod(id);reviewCod(otherId);mutations.touchOther(actor,"PAYMENT_VOID",other,otherId);
+ }
+ private static AdminApiException locked(String message){return new AdminApiException(409,"transfer_locked",Map.of("transfer",List.of(message)),null);}
  /** Owner-only read of one receipt that belongs to this order. */
  public PaymentProofStore.Proof proof(long id,long paymentId,AdminUser actor){
   mutations.requireOwner(actor,false);

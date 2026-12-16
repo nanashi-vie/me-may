@@ -264,6 +264,9 @@
                   được giữ lại.
                 </p>
               }
+              @if (action === 'void' && voidReturnsTo(); as code) {
+                <p>Khoản chuyển ở cả hai đơn sẽ bị vô hiệu: tiền trả về {{ code }}. Sách không đổi đơn.</p>
+              }
               @if (action === 'reopen' && d.status === 'COMPLETED') {
                 <p class="note">Chỉ mở lại khi kiện còn ở tiệm và đã hủy vận đơn J&amp;T.</p>
               }
@@ -629,6 +632,23 @@
         <section class="card" aria-labelledby="items-title">
           <div class="card-head">
             <h2 id="items-title">Sách trong đơn</h2>
+            @if (lineCount()) {
+              <div class="item-search">
+                <input
+                  type="search"
+                  name="itemSearch"
+                  maxlength="200"
+                  aria-label="Tìm sách trong đơn"
+                  placeholder="Tìm sách trong đơn"
+                  [value]="itemQuery()"
+                  (input)="itemQuery.set($any($event.target).value)"
+                  (keydown.escape)="itemQuery.set('')"
+                />
+                <small class="muted" aria-live="polite">{{
+                  itemQuery().trim() ? (shownRows() ?? shownItems()).length + '/' + lineCount() + ' dòng' : ''
+                }}</small>
+              </div>
+            }
             <p class="muted items-total">
               {{ d.totalQuantity }} quyển ·
               {{
@@ -682,6 +702,30 @@
               </div>
             </div>
           }
+          @if (splitDone(); as s) {
+            <div class="split-done" role="status">
+              <p>Đã tách {{ s.books }} cuốn sang {{ s.orderCode }}</p>
+              <div class="actions">
+                <a [routerLink]="['/admin/orders', s.id]">Mở đơn mới</a>
+                <button type="button" class="text-button neutral" aria-label="Đóng thông báo tách đơn" (click)="splitDone.set(null)">Đóng</button>
+              </div>
+            </div>
+          }
+          @if (selected().size) {
+            <div class="split-bar" role="region" aria-label="Sách đã chọn">
+              <p>
+                Đã chọn {{ selected().size }} dòng · {{ money(chosenMoney()) }} ·
+                {{ chosenGrams() === null ? 'Chưa đủ trọng lượng' : chosenGrams() + ' g' }}
+                @if (selected().size > shownChosen()) {
+                  ({{ selected().size - shownChosen() }} dòng đang ẩn)
+                }
+              </p>
+              <div class="actions">
+                <button type="button" class="dark small split-open" [disabled]="busy() || !!pending()" (click)="openSplit()">Tách sang đơn mới</button>
+                <button type="button" class="secondary small" [disabled]="busy() || !!pending()" (click)="clearPicked()">Bỏ chọn</button>
+              </div>
+            </div>
+          }
           <div
             #itemScroll
             class="table-scroll item-scroll"
@@ -692,6 +736,19 @@
             <table class="item-table">
               <thead>
                 <tr>
+                  @if (selectable()) {
+                    <th class="pick">
+                      <label
+                        ><input
+                          type="checkbox"
+                          aria-label="Chọn mọi dòng đang hiện"
+                          [checked]="shownChosen() > 0 && shownChosen() === shownItems().length"
+                          [indeterminate]="shownChosen() > 0 && shownChosen() < shownItems().length"
+                          [disabled]="busy() || !!pending() || !shownItems().length"
+                          (change)="pickShown($any($event.target).checked)"
+                      /></label>
+                    </th>
+                  }
                   <th>Lô hàng</th>
                   <th>Ngày bán</th>
                   <th><span class="sr-only">Ảnh bìa</span></th>
@@ -704,7 +761,7 @@
                 </tr>
               </thead>
               <tbody>
-                @if (correctionRows(); as rows) {
+                @if (shownRows(); as rows) {
                   @for (row of rows; track row.key) {
                     @let item = row.view;
                     @let state = rowState(row);
@@ -753,9 +810,19 @@
                         </div>
                       </td>
                     </tr>
+                  } @empty {
+                  <tr>
+                    <td colspan="9" class="empty">
+                      @if (itemQuery()) {
+                        Không có sách khớp <button type="button" class="text-button" (click)="itemQuery.set('')">Xóa tìm</button>
+                      } @else {
+                        Chưa có sách trong đơn.
+                      }
+                    </td>
+                  </tr>
                   }
                 } @else {
-                @for (item of d.items; track item.id) {
+                @for (item of shownItems(); track item.id) {
                   <tr
                     [attr.data-item]="item.id"
                     [class.flash]="flashed() === item.id"
@@ -767,6 +834,18 @@
                     (keydown.enter)="onItemRowKey($event, item)"
                     (keydown.space)="onItemRowKey($event, item)"
                   >
+                    @if (selectable()) {
+                      <td class="pick">
+                        <label
+                          ><input
+                            type="checkbox"
+                            [attr.aria-label]="'Chọn ' + item.titleSnapshot"
+                            [checked]="selected().has(item.id)"
+                            [disabled]="busy() || !!pending()"
+                            (change)="pickItem(item.id, $any($event.target).checked)"
+                        /></label>
+                      </td>
+                    }
                     <td class="lot">{{ item.lotLabel || '—' }}</td>
                     <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
                     <td>
@@ -822,7 +901,13 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="9" class="empty">Chưa có sách trong đơn.</td>
+                    <td [attr.colspan]="selectable() ? 10 : 9" class="empty">
+                      @if (itemQuery()) {
+                        Không có sách khớp <button type="button" class="text-button" (click)="itemQuery.set('')">Xóa tìm</button>
+                      } @else {
+                        Chưa có sách trong đơn.
+                      }
+                    </td>
                   </tr>
                 }
                 }
@@ -917,7 +1002,12 @@
                       }}<small>Người ghi #{{ p.createdBy }}</small>
                     </td>
                     <td>
-                      {{ p.transactionType === 'DEPOSIT' ? 'Nhận cọc' : 'Đã hoàn tiền' }}
+                      @if (p.transferOrderCode; as code) {
+                        {{ p.transactionType === 'TRANSFER_OUT' ? 'Chuyển sang' : 'Chuyển từ' }}
+                        <a [routerLink]="['/admin/orders', orderIdOfCode(code)]">{{ code }}</a>
+                      } @else {
+                        {{ p.transactionType === 'DEPOSIT' ? 'Nhận cọc' : 'Đã hoàn tiền' }}
+                      }
                       @if (p.voidedAt) {
                         <small class="danger-text"
                           >Vô hiệu {{ p.voidedAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</small
@@ -936,7 +1026,7 @@
                           <img [src]="proofUrl(p)" alt="" loading="lazy" />
                         </button>
                       } @else {
-                        <small>Không có ảnh</small>
+                        <small>{{ p.transferOrderCode ? '—' : 'Không có ảnh' }}</small>
                       }
                     </td>
                     <td class="number">{{ money(p.amount) }}</td>
@@ -1252,6 +1342,9 @@
                 </p>
               }
               <p class="note">{{ n.reason }}</p>
+              @if (n.operation === 'ORDER_SPLIT' && splitNoteOrder(n.reason); as other) {
+                <a [routerLink]="['/admin/orders', other.id]">Mở {{ other.code }}</a>
+              }
             </div>
           } @empty {
             <p class="muted">Chưa có ghi chú xử lý.</p>
@@ -1299,6 +1392,17 @@
     </div>
   }
   <app-customer-form (saved)="customerSaved($event)" />
+  @if (splitting() && order(); as d) {
+    <app-order-split-dialog
+      [order]="d"
+      [lines]="chosenLines()"
+      [busy]="busy()"
+      [error]="error()"
+      [fieldErrors]="fieldErrors()"
+      (save)="saveSplit($event)"
+      (cancel)="cancelSplit()"
+    />
+  }
   @if (reviewing() && correctionSummary(); as summary) {
     <app-order-correction-dialog
       [summary]="summary"
@@ -1331,6 +1435,7 @@
 <ng-template #trackingCell let-d>
   @if (trackingUrl(d); as url) {
     <a class="tracking-link" [href]="url" target="_blank" rel="noopener noreferrer">{{ d.trackingCode }}<span class="sr-only"> — tra cứu hành trình J&amp;T (mở tab mới)</span></a>
+    <button type="button" class="text-button jnt-open" title="Chép mã và mở danh sách đơn J&amp;T (đăng nhập tài khoản tiệm)" (click)="openJnt(d.trackingCode)">Mở J&amp;T</button>
   } @else {
     {{ d.trackingCode || 'Chưa có' }}
   }

@@ -26,9 +26,17 @@ public class OrderInventory {
   for(long book:all){var row=current.stream().filter(r->((Number)r.get("book_copy_id")).longValue()==book).findFirst().orElse(null);
    long held=row!=null&&"ACTIVE".equals(row.get("state"))?((Number)row.get("quantity")).longValue():0,desired=amounts.getOrDefault(book,0L);
    if(desired!=held)stock.adjust(book,held-desired,actor);
-   if(row!=null||desired>0)db.jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,?,?) on conflict(order_id,book_copy_id) do update set quantity=excluded.quantity,state=excluded.state,updated_at=current_timestamp",id,book,desired,desired>0?"ACTIVE":"RELEASED");
+   if(row!=null||desired>0)hold(id,book,desired);
   }
  }
+ /** After lines moved between two kept orders: each order holds exactly its own lines. The sellable stock is not touched. */
+ public void moveHeld(long from,long to){
+  for(long id:List.of(from,to)){var amounts=desired(id);var all=new TreeSet<>(amounts.keySet());
+   for(var row:db.jdbc.queryForList("select book_copy_id,state from order_reservation where order_id=?",id)){if("CONSUMED".equals(row.get("state")))throw new AdminApiException(409,"transition_conflict");all.add(((Number)row.get("book_copy_id")).longValue());}
+   for(long book:all)hold(id,book,amounts.getOrDefault(book,0L));
+  }
+ }
+ private void hold(long id,long book,long quantity){db.jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,?,?) on conflict(order_id,book_copy_id) do update set quantity=excluded.quantity,state=excluded.state,updated_at=current_timestamp",id,book,quantity,quantity>0?"ACTIVE":"RELEASED");}
  public void release(long id,AdminUser actor){var rows=db.jdbc.queryForList("select * from order_reservation where order_id=? and state='ACTIVE' order by book_copy_id",id);stock.lockAll(rows.stream().map(r->((Number)r.get("book_copy_id")).longValue()).toList());
   for(var r:rows)stock.adjust(((Number)r.get("book_copy_id")).longValue(),((Number)r.get("quantity")).longValue(),actor);
   db.jdbc.update("update order_reservation set state='RELEASED',updated_at=current_timestamp where order_id=? and state='ACTIVE'",id);

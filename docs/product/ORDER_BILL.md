@@ -37,7 +37,8 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 
 - **Trái:** Thông tin cơ bản (Hạn keep — ngày khi Đang keep,
   "—" khi khác —, Mã vận đơn: mã J&T ở đây và ở thẻ Giao hàng là link mở trang tra cứu J&T ở tab mới,
-  điền sẵn mã và 4 số cuối SĐT người nhận (owner 15/12, không gửi cả số); SPX là chữ thường; mã đơn và ngày tạo chỉ ở header) · Sách trong đơn (nút nhỏ
+  điền sẵn mã và 4 số cuối SĐT người nhận (owner 15/12, không gửi cả số);
+  cạnh mã có nút "Mở J&T": chép mã rồi mở `shop.jtexpress.vn/orderTable` để owner dán và tìm (trang đó không nhận mã qua URL); SPX là chữ thường; mã đơn và ngày tạo chỉ ở header) · Sách trong đơn (nút nhỏ
   "＋ Thêm sách" nền đen ở góc phải tiêu đề khi sửa được; ảnh bìa 40×53 cho sách website có ảnh FRONT,
   khung xám cho sách ngoài; tên sách website là link mở `/admin/sach/:id` ở tab mới, sách ngoài là chữ thường; Sửa chữ thường, Xóa chữ đỏ; "n quyển · m g" căn phải dưới bảng) ·
   Thanh toán (nút nhỏ Nhận cọc nền đen / Hoàn tiền ở góc phải tiêu đề; Tiền sách, Phí ship theo
