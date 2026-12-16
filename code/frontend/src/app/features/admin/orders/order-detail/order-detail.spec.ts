@@ -1469,4 +1469,106 @@ describe('OrderDetail', () => {
     f.detectChanges();
     expect(f.nativeElement.querySelector('.duplicate-phone-warning')).toBeNull();
   });
+
+  describe('searching the books of an order', () => {
+    const line = (id: string, titleSnapshot: string, over: any = {}) => ({
+      id, sourceType: 'MANUAL', bookCopyId: null, bookCodeSnapshot: null, titleSnapshot, unitPriceVnd: 10000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-01', lotLabel: null, categoryCode: null, addedAt: '2026-12-01T00:00:00Z', ...over,
+    });
+    const three = { ...detail, totalQuantity: 3, items: [line('a', 'Đàn kiến'), line('b', 'Tabby'), line('c', 'Willbee')], totals: { ...detail.totals, goodsTotal: 30000, totalBookWeightGrams: 300 } };
+    const open = async (order: any = three) => {
+      const t = await setup();
+      t.c.order.set(order);
+      t.f.detectChanges();
+      const el = t.f.nativeElement as HTMLElement;
+      const box = () => el.querySelector<HTMLInputElement>('input[name=itemSearch]');
+      const type = (value: string) => {
+        box()!.value = value;
+        box()!.dispatchEvent(new Event('input'));
+        t.f.detectChanges();
+      };
+      const shown = () => [...el.querySelectorAll('.item-table tr[data-item]')].map((r) => r.getAttribute('data-item'));
+      return { ...t, el, box, type, shown };
+    };
+    it('shows only matching lines and keeps the totals of the whole order', async () => {
+      const { el, type, shown } = await open();
+      const totals = el.querySelector('.items-total')!.textContent;
+      expect(el.querySelector('.item-search [aria-live=polite]')!.textContent!.trim()).toBe('');
+      type('dan');
+      expect(shown()).toEqual(['a']);
+      expect(el.querySelector('.item-search [aria-live=polite]')!.textContent!.trim()).toBe('1/3 dòng');
+      expect(el.querySelector('.items-total')!.textContent).toBe(totals);
+    });
+    it('says when nothing matches and clears from the button or Escape', async () => {
+      const { f, el, box, type, shown } = await open();
+      type('zzz');
+      expect(shown()).toEqual([]);
+      expect(el.querySelector('.item-table')!.textContent).toContain('Không có sách khớp');
+      buttonNamed(f, 'Xóa tìm')!.click();
+      f.detectChanges();
+      expect(shown()).toEqual(['a', 'b', 'c']);
+      expect(box()!.value).toBe('');
+      type('tabby');
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      f.detectChanges();
+      expect(shown()).toEqual(['a', 'b', 'c']);
+    });
+    it('ticks the row that is shown while checking books', async () => {
+      const { f, c, el, api, type } = await open();
+      c.toggleCheckMode();
+      type('willbee');
+      (el.querySelector('tr[data-item]') as HTMLElement).click();
+      f.detectChanges();
+      expect(api.checkItem).toHaveBeenCalledWith('1', 'c', 3, true);
+    });
+    it('filters the lines of a correction', async () => {
+      const { f, c, type, shown } = await open({ ...three, status: 'COMPLETED' });
+      c.startCorrection();
+      type('tabby');
+      expect(shown()).toEqual(['b']);
+      buttonNamed(f, 'Xóa')!.click();
+      expect(c.correctionChanges()).toEqual([{ op: 'REMOVE', itemId: 'b' }]);
+    });
+    it('clears the search when the line just saved would be hidden', async () => {
+      const { f, c, api, type } = await open();
+      const added = { ...three, version: 4, items: [...three.items, line('d', 'New book')] };
+      api.detail.mockReturnValue(of(added));
+      type('tabby');
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({} as any);
+      f.detectChanges();
+      expect(c.itemQuery()).toBe('');
+      expect(c.flashed()).toBe('d');
+      api.detail.mockReturnValue(of({ ...added, version: 5, items: [...added.items, line('e', 'New tabby')] }));
+      type('tabby');
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({} as any);
+      f.detectChanges();
+      expect(c.flashed()).toBe('e');
+      expect(c.itemQuery()).toBe('tabby');
+    });
+    it('clears the search when a staged correction line would be hidden', async () => {
+      const { c, type } = await open({ ...three, status: 'COMPLETED' });
+      c.startCorrection();
+      type('tabby');
+      const form = c.itemForm()!;
+      form.open(c.order()!, null, c.correctionRows());
+      vi.spyOn(form, 'preview').mockReturnValue({ titleSnapshot: 'Book C' } as any);
+      c.itemSaved({ sourceType: 'MANUAL', title: 'Book C', unitPriceVnd: 1, quantity: 1, unitWeightGrams: 1 } as any);
+      expect(c.itemQuery()).toBe('');
+    });
+    it('keeps the search on a reload, drops it for another order and hides it without books', async () => {
+      const { f, c, box, type, params, api } = await open();
+      type('tabby');
+      c.order.set({ ...three, version: 4 } as any);
+      f.detectChanges();
+      expect(box()!.value).toBe('tabby');
+      api.detail.mockReturnValue(of({ ...three, id: '2' }));
+      params.next(convertToParamMap({ id: '2' }));
+      f.detectChanges();
+      expect(c.itemQuery()).toBe('');
+      c.order.set(detail);
+      f.detectChanges();
+      expect(box()).toBeNull();
+    });
+  });
 });

@@ -60,6 +60,7 @@ import {
 } from './order-detail-view';
 import { OrderTimeline } from './order-timeline';
 import { OrderActionsMenu } from './order-actions-menu';
+import { matchesItem } from '../order-item-search';
 import { OrderCorrectionDialog } from './order-correction-dialog';
 import {
   CorrectionRow,
@@ -126,6 +127,7 @@ type Panel =
     './order-payment.scss',
     './order-item-check.scss',
     './order-correction.scss',
+    './order-item-tools.scss',
   ],
 })
 export class OrderDetailPage {
@@ -140,6 +142,8 @@ export class OrderDetailPage {
   readonly itemForm = viewChild(OrderItemForm);
   readonly itemScroll = viewChild<ElementRef<HTMLElement>>('itemScroll');
   /** Line just added or edited: scrolled into view and lit for a moment. */
+  /** What is typed in the search box of the books card. */
+  readonly itemQuery = signal('');
   readonly flashed = signal<string | null>(null);
   /** Set when an item is saved: the edited line, or the lines that existed before an add. */
   private flashFor: { id: string } | { before: Set<string> } | null = null;
@@ -479,9 +483,13 @@ export class OrderDetailPage {
       const target = this.flashFor;
       const id =
         'id' in target ? target.id : d.items.find((i) => !target.before.has(i.id))?.id;
-      if (!id || !d.items.some((i) => i.id === id)) return;
+      const item = d.items.find((i) => i.id === id);
+      if (!item) return;
       this.flashFor = null;
-      untracked(() => this.flash(id));
+      untracked(() => {
+        this.showLine(item);
+        this.flash(item.id);
+      });
     });
     this.destroy.onDestroy(() => {
       clearTimeout(this.flashTimer);
@@ -595,6 +603,7 @@ export class OrderDetailPage {
     this.duplicatePhoneWarning.set([]);
     this.itemForm()?.close();
     this.allNotes.set(false);
+    this.itemQuery.set('');
     this.correctionRows.set(null);
     this.reviewing.set(false);
     this.reloadBill = true;
@@ -850,6 +859,10 @@ export class OrderDetailPage {
       itemId: item?.id,
       body: { ...body, version: d.version, requestId: crypto.randomUUID() },
     });
+  }
+  /** A line just saved is never hidden by the search. */
+  private showLine(item: OrderItem) {
+    if (!matchesItem(item, this.itemQuery())) this.itemQuery.set('');
   }
   private flash(id: string) {
     this.flashed.set(id);
@@ -1164,6 +1177,9 @@ export class OrderDetailPage {
     return d && rows ? correctionSummary(d, rows) : null;
   });
   readonly reviewing = signal(false);
+  readonly shownItems = computed(() => (this.order()?.items ?? []).filter((i) => matchesItem(i, this.itemQuery())));
+  readonly shownRows = computed(() => this.correctionRows()?.filter((r) => matchesItem(r.view, this.itemQuery())) ?? null);
+  readonly lineCount = computed(() => this.correctionRows()?.length ?? this.order()?.items.length ?? 0);
   readonly rowState = rowState;
   /** Field errors of a refused correction, by row: the server names a change by its place in the request. */
   readonly correctionErrors = computed(() => {
@@ -1270,6 +1286,7 @@ export class OrderDetailPage {
       ...form?.preview(),
     };
     this.correctionRows.set(editing ? stageUpdate(rows, editing.id, line, view) : stageAdd(rows, line, view));
+    this.showLine(view);
     form?.close();
   }
   toggleCheckMode() {

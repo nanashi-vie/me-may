@@ -1,0 +1,11 @@
+// Search box beside the heading of the books card.
+.item-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 300px;
+  min-width: 180px;
+  input { width: 100%; min-height: 36px; padding: 6px 12px; font-size: 0.9rem; }
+  small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+}
+.card-head:has(.item-search) { flex-wrap: wrap; }

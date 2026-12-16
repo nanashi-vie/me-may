@@ -629,6 +629,23 @@
         <section class="card" aria-labelledby="items-title">
           <div class="card-head">
             <h2 id="items-title">Sách trong đơn</h2>
+            @if (lineCount()) {
+              <div class="item-search">
+                <input
+                  type="search"
+                  name="itemSearch"
+                  maxlength="200"
+                  aria-label="Tìm sách trong đơn"
+                  placeholder="Tìm sách trong đơn"
+                  [value]="itemQuery()"
+                  (input)="itemQuery.set($any($event.target).value)"
+                  (keydown.escape)="itemQuery.set('')"
+                />
+                <small class="muted" aria-live="polite">{{
+                  itemQuery().trim() ? (shownRows() ?? shownItems()).length + '/' + lineCount() + ' dòng' : ''
+                }}</small>
+              </div>
+            }
             <p class="muted items-total">
               {{ d.totalQuantity }} quyển ·
               {{
@@ -704,7 +721,7 @@
                 </tr>
               </thead>
               <tbody>
-                @if (correctionRows(); as rows) {
+                @if (shownRows(); as rows) {
                   @for (row of rows; track row.key) {
                     @let item = row.view;
                     @let state = rowState(row);
@@ -753,9 +770,19 @@
                         </div>
                       </td>
                     </tr>
+                  } @empty {
+                  <tr>
+                    <td colspan="9" class="empty">
+                      @if (itemQuery()) {
+                        Không có sách khớp <button type="button" class="text-button" (click)="itemQuery.set('')">Xóa tìm</button>
+                      } @else {
+                        Chưa có sách trong đơn.
+                      }
+                    </td>
+                  </tr>
                   }
                 } @else {
-                @for (item of d.items; track item.id) {
+                @for (item of shownItems(); track item.id) {
                   <tr
                     [attr.data-item]="item.id"
                     [class.flash]="flashed() === item.id"
@@ -822,7 +849,13 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="9" class="empty">Chưa có sách trong đơn.</td>
+                    <td colspan="9" class="empty">
+                      @if (itemQuery()) {
+                        Không có sách khớp <button type="button" class="text-button" (click)="itemQuery.set('')">Xóa tìm</button>
+                      } @else {
+                        Chưa có sách trong đơn.
+                      }
+                    </td>
                   </tr>
                 }
                 }
