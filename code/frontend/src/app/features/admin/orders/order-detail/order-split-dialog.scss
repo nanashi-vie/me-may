@@ -1,0 +1,40 @@
+.split-books {
+  max-height: 34vh;
+  margin: 12px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+.split-books li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 2px;
+  & + li { border-top: 1px solid var(--line); }
+}
+.split-books .title { font-weight: 600; overflow-wrap: anywhere; }
+.split-books .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.split-books label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+  input { width: 72px; min-height: 36px; padding: 4px 8px; text-align: right; }
+}
+.transfer > span { font-weight: 700; }
+.split-result {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  th, td { padding: 6px 0 6px 12px; text-align: right; }
+  th[scope='row'] { padding-left: 0; text-align: left; font-weight: 400; }
+  .due > * { border-top: 1px solid var(--line); font-weight: 700; }
+}
+@media (max-width: 520px) {
+  .split-books li { grid-template-columns: minmax(0, 1fr) auto; }
+  .split-books .title { grid-column: 1 / -1; }
+}

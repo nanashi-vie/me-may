@@ -23,6 +23,7 @@ import {
   PaymentWrite,
   ReasonRequest,
   SalesSummary,
+  SplitWrite,
 } from './order-models';
 @Injectable({ providedIn: 'root' })
 export class OrderApi {
@@ -111,6 +112,10 @@ export class OrderApi {
   /** Books of a completed order corrected in one save with one reason. */
   correct(id: string, body: CorrectionWrite) {
     return this.send('POST', this.path(id) + '/corrections', body);
+  }
+  /** Moves chosen books, and their part of the money, to a new order of the same customer. */
+  split(id: string, body: SplitWrite) {
+    return this.send('POST', this.path(id) + '/split', body);
   }
   /** Ticks a book as found; the order version stays the same. */
   checkItem(id: string, itemId: string, version: number, checked: boolean) {

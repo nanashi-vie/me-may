@@ -178,4 +178,12 @@ describe('OrderApi', () => {
     req.flush({ id: '5', orderCode: 'DH-000005', version: 2, status: 'DRAFT' });
     http.verify();
   });
+  it('posts a split of the order', () => {
+    const { api, http } = setup();
+    const body = { version: 3, requestId: 'r', items: [{ itemId: '9', quantity: 1 }], transferAmount: 0 };
+    api.split('1', body).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ headerName: 'X-CSRF-TOKEN', token: 't' });
+    const r = http.expectOne('/api/v1/admin/orders/1/split');
+    expect([r.request.method, r.request.body]).toEqual(['POST', body]);
+  });
 });

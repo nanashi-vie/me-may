@@ -2,7 +2,8 @@ export type OrderStatus =
   'DRAFT' | 'KEEPING' | 'READY_TO_SHIP' | 'COMPLETED' | 'CANCELLED';
 /** What staff see: a cancelled order closed after delivery is shown as RETURNED. */
 export type OrderDisplayStatus = OrderStatus | 'RETURNED';
-export type PaymentType = 'DEPOSIT' | 'REFUND';
+/** TRANSFER_* are the two sides of money moved by a split; only DEPOSIT and REFUND are ever sent. */
+export type PaymentType = 'DEPOSIT' | 'REFUND' | 'TRANSFER_IN' | 'TRANSFER_OUT';
 export type CustomerPaymentMode = 'RECIPIENT' | 'MONTHLY';
 export type ShippingPaymentType = 'PP_CASH' | 'CC_CASH' | 'PP_PM';
 export interface Page<T> {
@@ -169,6 +170,8 @@ export interface OrderPayment {
   voidedAt: string | null;
   voidReason: string | null;
   hasProof: boolean;
+  /** The other order of a transfer; null for money received or refunded. */
+  transferOrderCode?: string | null;
 }
 export interface Shipment {
   id: string;
@@ -301,6 +304,8 @@ export interface MutationResult {
   version: number;
   status: OrderStatus;
   duplicatePhoneMatches?: DuplicateCustomerMatch[];
+  /** The order a split made. */
+  createdOrder?: { id: string; orderCode: string };
 }
 export interface ItemWrite extends MutationMeta {
   sourceType: 'CATALOG' | 'MANUAL';
@@ -332,8 +337,13 @@ export interface CorrectionWrite extends MutationMeta {
   reason: string;
   changes: CorrectionChange[];
 }
+/** Books leaving an order for a new one of the same customer, and the received money that goes along. */
+export interface SplitWrite extends MutationMeta {
+  items: { itemId: string; quantity: number }[];
+  transferAmount: number;
+}
 export interface PaymentWrite {
-  transactionType: PaymentType;
+  transactionType: 'DEPOSIT' | 'REFUND';
   amount: number;
   note: string;
   actualConfirmed?: boolean;
