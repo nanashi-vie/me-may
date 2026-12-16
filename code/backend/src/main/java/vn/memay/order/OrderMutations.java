@@ -18,8 +18,8 @@ public class OrderMutations {
  public void requireOwner(AdminUser actor,boolean lock){
   if(actor==null||actor.getId()==null||db.jdbc.queryForList("select id from admin_user where id=? and active=true and role='OWNER'"+(lock?" for share":""),Long.class,actor.getId()).isEmpty())throw new AdminApiException(403,"forbidden");
  }
- /** A split only adds an order of the customer, but that insert also waits for the customer row. */
- private static final Set<String> CUSTOMER_SYNC_OPS=Set.of("ORDER_SPLIT","BILL_SAVE","FINALIZE","SHIPPING_UPDATE","UPDATE");
+ /** A split only adds an order of the customer, but that insert also waits for the customer row; a void can lock two orders of that customer. */
+ private static final Set<String> CUSTOMER_SYNC_OPS=Set.of("ORDER_SPLIT","PAYMENT_VOID","BILL_SAVE","FINALIZE","SHIPPING_UPDATE","UPDATE");
  public record WriteResult(long orderId,List<DuplicateCustomerMatch> duplicatePhoneMatches,CreatedOrder createdOrder){
   public WriteResult(long orderId){this(orderId,List.of());}
   public WriteResult(long orderId,List<DuplicateCustomerMatch> duplicatePhoneMatches){this(orderId,duplicatePhoneMatches,null);}

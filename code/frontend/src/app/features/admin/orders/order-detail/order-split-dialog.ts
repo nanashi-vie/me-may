@@ -51,7 +51,11 @@ export class OrderSplitDialog {
   readonly messages = computed(() => Object.values(this.fieldErrors()).flat());
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   constructor() {
-    afterNextRender(() => this.dialog()?.nativeElement.showModal?.());
+    afterNextRender(() => this.show());
+  }
+  /** Also after a second Escape, which Chrome does not let a page refuse: only the order page removes this dialog. */
+  show() {
+    this.dialog()?.nativeElement.showModal?.();
   }
   setQuantity(line: SplitLine, value: string) {
     this.typed.update((all) => ({ ...all, [line.itemId]: value.trim() ? Number(value) : null }));

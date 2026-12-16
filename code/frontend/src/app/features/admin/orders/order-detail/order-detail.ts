@@ -144,13 +144,13 @@ export class OrderDetailPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly itemForm = viewChild(OrderItemForm);
   readonly itemScroll = viewChild<ElementRef<HTMLElement>>('itemScroll');
-  /** Line just added or edited: scrolled into view and lit for a moment. */
   /** What is typed in the search box of the books card. */
   readonly itemQuery = signal('');
   /** Lines ticked to leave for a new order; a search or a reload keeps them. */
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly splitting = signal(false);
   readonly splitDone = signal<{ books: number; id: string; orderCode: string } | null>(null);
+  /** Line just added or edited: scrolled into view and lit for a moment. */
   readonly flashed = signal<string | null>(null);
   /** Set when an item is saved: the edited line, or the lines that existed before an add. */
   private flashFor: { id: string } | { before: Set<string> } | null = null;
@@ -834,6 +834,7 @@ export class OrderDetailPage {
           this.splitting.set(false);
           this.selected.set(new Set());
           this.splitDone.set({ ...r.createdOrder, books: p.body.items.reduce((n: number, i: { quantity: number }) => n + i.quantity, 0) });
+          this.focusAfterRender('.split-done a');
         } else this.toast.show('Đã lưu thao tác.');
         if (p.kind === 'create') {
           this.selectedCustomer.set(null);
@@ -1289,12 +1290,18 @@ export class OrderDetailPage {
   }
   cancelSplit() {
     if (this.busy()) return;
-    const refused = !!this.error() || !!this.pending();
+    const unknown = !!this.pending();
+    const refused = !!this.error() || unknown;
     this.splitting.set(false);
     this.pending.set(null);
     this.lockForms(false);
     this.error.set('');
     this.fieldErrors.set({});
+    if (unknown) {
+      // The books may already have left; ticking them again by habit would make a second order.
+      this.selected.set(new Set());
+      this.toast.show('Chưa rõ lần tách vừa rồi đã lưu chưa. Xem Ghi chú / lịch sử xử lý trước khi tách lại.');
+    }
     this.focusAfterRender('.split-open');
     // After a refusal or a lost answer the order may no longer be what is on screen.
     if (refused) this.refresh();

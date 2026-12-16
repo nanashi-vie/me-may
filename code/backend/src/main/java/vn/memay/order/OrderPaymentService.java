@@ -46,7 +46,7 @@ public class OrderPaymentService {
   var other=db.jdbc.queryForList("select order_id from order_payments where transfer_id=? and order_id<>?",Long.class,pair,id).stream().findFirst().flatMap(o->db.find(o,false))
    .orElseThrow(()->locked("Đơn "+payment.transferOrderCode()+" đang ở Thùng rác hoặc đã xóa."));
   var receiver=payment.transactionType()==PaymentType.TRANSFER_IN?d:other;
-  if(receiver.totals().paidAmount()<payment.amount())throw locked("Đơn "+receiver.orderCode()+" đã hoàn tiền nên không đủ để trả lại khoản chuyển này.");
+  if(receiver.totals().paidAmount()<payment.amount())throw locked("Đơn "+receiver.orderCode()+" đã hoàn hoặc chuyển đi một phần tiền nên không đủ để trả lại khoản chuyển này.");
   db.jdbc.update("update order_payments set voided_at=?,voided_by=?,void_reason=? where transfer_id=?",Timestamp.from(db.clock.instant()),actor.getId(),reason,pair);
   long otherId=Long.parseLong(other.id());reviewCod(id);reviewCod(otherId);mutations.touchOther(actor,"PAYMENT_VOID",other,otherId);
  }

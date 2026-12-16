@@ -1661,6 +1661,7 @@ describe('OrderDetail', () => {
     });
     it('shows where the books went and clears the choice', async () => {
       const { f, el, pick, openDialog, confirm, dialog, bar, settle } = await open();
+      document.body.append(el);
       await pick('Ant', 'Bee', 'Cat');
       await openDialog();
       await confirm();
@@ -1670,12 +1671,14 @@ describe('OrderDetail', () => {
       expect(done.textContent).toContain('Đã tách 3 cuốn sang DH-000150');
       expect(done.querySelector('a')!.getAttribute('href')).toBe('/admin/orders/150');
       expect(f.debugElement.injector.get(Toast).message()).toBeNull();
+      expect(document.activeElement).toBe(done.querySelector('a'));
+      el.remove();
       done.querySelector('button')!.click();
       await settle();
       expect(el.querySelector('.split-done')).toBeNull();
     });
     it('retries the same split with the same request and a changed one as new', async () => {
-      const { c, api, pick, openDialog, confirm, dialog, settle, el } = await open({ items: [line('a', 'Ant', { quantity: 2 }), line('b', 'Bee')] });
+      const { f, c, api, pick, openDialog, confirm, dialog, settle, el } = await open({ items: [line('a', 'Ant', { quantity: 2 }), line('b', 'Bee')] });
       api.split.mockReturnValue(throwError(() => ({ status: 0 })));
       await pick('Ant');
       await openDialog();
@@ -1692,6 +1695,8 @@ describe('OrderDetail', () => {
       const reads = api.detail.mock.calls.length;
       c.cancelSplit();
       await settle();
+      expect(c.selected().size).toBe(0);
+      expect(f.debugElement.injector.get(Toast).message()).toBe('Chưa rõ lần tách vừa rồi đã lưu chưa. Xem Ghi chú / lịch sử xử lý trước khi tách lại.');
       expect(dialog()).toBeNull();
       expect(c.pending()).toBeNull();
       expect(api.detail.mock.calls.length).toBe(reads + 1);

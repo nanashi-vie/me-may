@@ -79,6 +79,13 @@ describe('OrderSplitDialog', () => {
     expect(go().disabled).toBe(true);
     expect(text()).toContain('Đơn cũ phải còn ít nhất một cuốn.');
   });
+  it('comes back when the browser force-closes it on a second Escape', async () => {
+    const { el } = await setup({ busy: true });
+    const dialog = el.querySelector('dialog')!;
+    dialog.showModal = vi.fn();
+    dialog.dispatchEvent(new Event('close'));
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+  });
   it('closes on Escape unless it is saving, and shows refusals', async () => {
     const { f, el, cancelled, text } = await setup({ error: 'Không lưu được.', fieldErrors: { transferAmount: ['Giá trị không hợp lệ'] } });
     expect(text()).toContain('Không lưu được.');

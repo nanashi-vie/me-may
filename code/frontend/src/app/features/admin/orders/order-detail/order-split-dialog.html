@@ -1,4 +1,4 @@
-<dialog #dialog (cancel)="escape($event)" aria-labelledby="split-title">
+<dialog #dialog (cancel)="escape($event)" (close)="show()" aria-labelledby="split-title">
   <form (ngSubmit)="submit()">
     @let p = preview();
     @let o = order();

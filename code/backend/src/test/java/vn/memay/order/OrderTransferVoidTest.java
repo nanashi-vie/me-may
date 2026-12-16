@@ -9,7 +9,7 @@ import static vn.memay.order.OrderDtos.*;
 import static org.assertj.core.api.Assertions.*;
 /** Money moved by a split is taken back on both orders or on neither. */
 class OrderTransferVoidTest extends OrderTestSupport {
- @Autowired OrderSplitService split;
+ @Autowired OrderSplitService split;@Autowired org.springframework.transaction.PlatformTransactionManager transactions;
  private record Pair(long from,long to){}
  private Pair moved(){
   long id=draft();manual(id,700000,1,250);long line=manual(id,500000,1,250);deposit(id,0,1200000);
@@ -49,6 +49,26 @@ class OrderTransferVoidTest extends OrderTestSupport {
   var p=moved();var extra=payments.record(p.from(),new PaymentRequest(order(p.from()).version(),UUID.randomUUID(),PaymentType.DEPOSIT,1000L,null,false),PNG,owner);long other=order(p.to()).version();
   payments.voidPayment(p.from(),Long.parseLong(order(p.from()).payments().getLast().id()),new ReasonRequest(extra.version(),UUID.randomUUID(),"Wrong amount"),owner);
   assertThat(transfer(p.from()).voidedAt()).isNull();assertThat(order(p.to()).version()).isEqualTo(other);
+ }
+ @Test void saysThatLaterTransfersCanBeTheReasonToo(){
+  var p=moved();manual(p.to(),100000,1,250);long line=Long.parseLong(order(p.to()).items().getFirst().id());
+  split.split(p.to(),new SplitRequest(order(p.to()).version(),UUID.randomUUID(),List.of(new SplitItem(Long.toString(line),1L)),500000L),owner);
+  long in=order(p.to()).payments().stream().filter(x->x.transactionType()==PaymentType.TRANSFER_IN).map(x->Long.parseLong(x.id())).findFirst().orElseThrow();
+  assertThatThrownBy(()->payments.voidPayment(p.to(),in,new ReasonRequest(order(p.to()).version(),UUID.randomUUID(),"Wrong amount"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.fieldErrors.get("transfer").getFirst()).contains("hoàn hoặc chuyển đi"));
+  long deposit=Long.parseLong(order(p.from()).payments().getFirst().id());
+  assertThatThrownBy(()->payments.voidPayment(p.from(),deposit,new ReasonRequest(order(p.from()).version(),UUID.randomUUID(),"Wrong amount"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.fieldErrors.get("amount").getFirst()).contains("hoàn hoặc chuyển đi"));
+ }
+ /** Bill commands take the customer, then sibling orders; a void that skipped the customer could deadlock with them. */
+ @Test void waitsForTheCustomerBeforeLockingBothOrders()throws Exception{
+  var p=moved();long customer=jdbc.queryForObject("select customer_id from orders where id=?",Long.class,p.from());
+  var held=new CountDownLatch(1);var release=new CountDownLatch(1);
+  try(var pool=Executors.newFixedThreadPool(2)){
+   var holder=pool.submit(()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(s->{jdbc.queryForList("select id from customer where id=? for update",customer);held.countDown();try{release.await(20,TimeUnit.SECONDS);}catch(InterruptedException e){throw new IllegalStateException(e);}return null;}));
+   try{held.await();var undone=pool.submit(()->undo(p.to()));assertThatThrownBy(()->undone.get(1,TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+    assertThat(jdbc.queryForList("select id from orders where id in (?,?) for update skip locked",p.from(),p.to())).hasSize(2);
+    release.countDown();holder.get();assertThat(undone.get()).isNotNull();}
+   finally{release.countDown();}
+  }
  }
  @Test void voidingFromBothSidesAtOnceAppliesOnce()throws Exception{
   for(int round=0;round<5;round++){
