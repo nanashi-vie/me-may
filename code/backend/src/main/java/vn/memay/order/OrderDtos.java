@@ -25,9 +25,11 @@ public final class OrderDtos {
  }
  public record MutationMeta(Long version,UUID requestId){}
  public record DuplicateCustomerMatch(String id,String customerCode,String fullName){}
- public record MutationResult(String id,String orderCode,long version,Status status,@JsonInclude(JsonInclude.Include.NON_EMPTY) List<DuplicateCustomerMatch> duplicatePhoneMatches){
+ /** The order a split made; null for every other command, and in receipts saved before V53. */
+ public record CreatedOrder(String id,String orderCode){}
+ public record MutationResult(String id,String orderCode,long version,Status status,@JsonInclude(JsonInclude.Include.NON_EMPTY) List<DuplicateCustomerMatch> duplicatePhoneMatches,@JsonInclude(JsonInclude.Include.NON_NULL) CreatedOrder createdOrder){
   public MutationResult{duplicatePhoneMatches=duplicatePhoneMatches==null?List.of():List.copyOf(duplicatePhoneMatches);}
-  public MutationResult(String id,String orderCode,long version,Status status){this(id,orderCode,version,status,List.of());}
+  public MutationResult(String id,String orderCode,long version,Status status){this(id,orderCode,version,status,List.of(),null);}
  }
  public record ItemValue(Long unitPriceVnd,long quantity,Long unitWeightGrams){}
  public record PaymentValue(PaymentType type,long amount,boolean voided){}
@@ -108,6 +110,10 @@ public final class OrderDtos {
  public record CorrectionChange(String op,String itemId,ItemRequest line){}
  /** Owner 14/12/2026: books on a completed order corrected in one save with one reason. */
  public record CorrectionRequest(Long version,UUID requestId,String reason,List<CorrectionChange> changes){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+
+ public record SplitItem(String itemId,Long quantity){}
+ /** Books leaving this order for a new one of the same customer, and how much of the received money goes along. */
+ public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
 
  /** Without a receipt image the note must say why (owner 27/11/2026). */
  public record PaymentRequest(Long version,UUID requestId,PaymentType transactionType,Long amount,String note,Boolean actualConfirmed){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
