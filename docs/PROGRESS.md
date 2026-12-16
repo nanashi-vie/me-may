@@ -1,9 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 15/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 16/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `ORDER-SPLIT-01` (16/12, **spec đã duyệt, plan chờ owner xem, chưa code**; cần migration V53): ô tìm sách trong đơn và tách đơn bằng ô tích, chuyển kèm tiền đã nhận (owner chọn cách A). Tiếp theo: owner chọn cách thực thi plan. [Spec](specs/ORDER_SPLIT.md) · [plan](specs/ORDER_SPLIT_PLAN.md)
 - `JNT-OPEN-01` (15/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend): nút "Mở J&T" cạnh mã vận đơn J&T, chép mã rồi mở danh sách đơn J&T ở tab mới. 417 test đơn hàng và build đạt. [Contract](product/ORDER_BILL.md)
 - `ORDER-BOOK-LINK-01` (15/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend): tên sách website trong bảng Sách trong đơn mở trang sửa sách ở tab mới. 415 test đơn hàng và build đạt.
 - `JNT-TRACK-LINK-01` (15/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend): mã vận đơn J&T trong chi tiết đơn mở trang tra cứu J&T ở tab mới, điền sẵn 4 số cuối SĐT người nhận. Owner chỉ cần link, **không làm API J&T**; dữ kiện API giữ ở [DEV_LOG](DEV_LOG.md) nếu cần sau. 416 test đơn hàng và build đạt.

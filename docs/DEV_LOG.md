@@ -6628,3 +6628,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Hành vi**: chỉ đơn JNT có mã; chép xong mới mở tab (tab mất focus thì trình duyệt từ chối clipboard), bỏ `opener`; không chép được hoặc bị chặn tab thì toast báo rõ. Lưu ý: trang J&T lọc sẵn 7 ngày tạo gần nhất.
 - **Kiểm tra**: 417/417 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). Chromium (Playwright) trên DH-000001 local: toast "Đã chép mã", tab J&T mở và về `/login` vì chưa đăng nhập. Browser pane chặn clipboard/tab mới nên kiểm được nhánh báo lỗi. Chưa thử với tài khoản J&T, chưa chạy full suite.
 - **Tiếp theo**: owner đã duyệt commit và push `dev`; merge `main`, deploy frontend, thử một đơn thật khi đã đăng nhập J&T.
+
+### 2026-12-16 — ORDER-SPLIT-01 — Thiết kế tìm sách trong đơn và tách đơn (chưa code)
+
+- **Mục tiêu**: owner muốn ô tìm cạnh "Sách trong đơn" để đối chiếu, và tích chọn sách để chuyển nhanh sang đơn mới cùng khách.
+- **Quyết định (owner 16/12)**: tiền đã nhận đi theo cách A, chuyển một phần sang đơn mới bằng cặp giao dịch; không để hết ở đơn cũ vì đơn cũ sẽ báo Cần hoàn, đơn mới báo Còn thu.
+- **Phát hiện khi đọc code**: danh sách đơn (`OrderQueryService`) và Thùng rác (`OrderTrashService`) coi mọi loại giao dịch khác REFUND là tiền vào, `OrderValidation.totals` cũng vậy, nên phải sửa cả ba khi thêm `TRANSFER_OUT`. `POST /payments` nhận thẳng enum nên phải chặn loại chuyển. `OrderMutations.run` chỉ khóa và tăng version một đơn, trong khi tách/vô hiệu cặp chuyển tiền chạm hai đơn.
+- **File**: `docs/specs/ORDER_SPLIT.md` (mới), `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ đọc code và tài liệu, chưa chạy test hay ứng dụng.
+- **Tiếp theo**: owner duyệt spec (gồm các điểm ghi [đề xuất]) rồi viết plan. Thay đổi còn local trên `dev`, chưa commit.
+- **Cập nhật (16/12)**: owner duyệt spec. Đã viết `docs/specs/ORDER_SPLIT_PLAN.md` gồm 7 task (V53 và cộng tiền, API tách, vô hiệu theo cặp, ô tìm, hộp tách, lịch sử, kiểm và tài liệu). Chưa code, chưa chạy test, chưa commit. Tiếp theo: owner xem plan và chọn cách thực thi; làm trên branch `claude/order-split` từ `dev`.

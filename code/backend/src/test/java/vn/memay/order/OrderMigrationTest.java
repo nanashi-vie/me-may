@@ -110,4 +110,22 @@ class OrderMigrationTest {
    assertThatThrownBy(()->jdbc.update("update order_items set category_id=(select min(id) from category) where source_type='CATALOG'")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
   }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
  }
+ @Test void v53AddsTransferPairs(){
+  String schema="order_"+UUID.randomUUID().toString().replace("-","");var jdbc=PgTestData.jdbc(schema);
+  var cfg=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
+  try{
+   cfg.target("52").load().migrate();
+   long admin=jdbc.queryForObject("insert into admin_user(email,password_hash,role) values('owner@v53.test','x','OWNER') returning id",Long.class);
+   long customer=jdbc.queryForObject("insert into customer(full_name) values('Synthetic customer') returning id",Long.class);
+   long order=jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot) values(?,'KH-TEST','Synthetic customer') returning id",Long.class,customer);
+   jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',100000,now(),?)",order,admin);
+   cfg.target("53").load().migrate();
+   assertThat(jdbc.queryForObject("select count(*) from order_payments where transaction_type='DEPOSIT' and amount=100000 and transfer_id is null and transfer_order_code is null",Long.class)).isOne();
+   String insert="insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by,transfer_id,transfer_order_code) values(?,?,1,now(),?,?,?)";var pair=UUID.randomUUID();
+   jdbc.update(insert,order,"TRANSFER_OUT",admin,pair,"DH-000002");jdbc.update(insert,order,"TRANSFER_IN",admin,pair,"DH-000001");
+   for(var bad:new Object[][]{{"TRANSFER_OUT",pair,"DH-000002"},{"TRANSFER_OUT",null,"DH-000002"},{"TRANSFER_IN",UUID.randomUUID(),null},{"DEPOSIT",UUID.randomUUID(),"DH-000002"},{"PAYMENT",null,null}})
+    assertThatThrownBy(()->jdbc.update(insert,order,bad[0],admin,bad[1],bad[2])).as(java.util.Arrays.toString(bad)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+   assertThatThrownBy(()->jdbc.update("update order_payments set proof_key='x',proof_mime='image/png',proof_bytes=1,proof_sha256=repeat('a',64) where transaction_type='TRANSFER_IN'")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
+ }
 }

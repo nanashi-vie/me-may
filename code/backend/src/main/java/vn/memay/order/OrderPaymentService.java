@@ -17,7 +17,7 @@ public class OrderPaymentService {
   if(proof==null&&(r.note()==null||r.note().isBlank()))throw AdminApiException.field("proof","Chọn ảnh bill chuyển khoản hoặc ghi chú vì sao không có ảnh");
   var payload=new LinkedHashMap<String,Object>();payload.put("payment",r);payload.put("proofSha256",proof==null?null:PaymentProofStore.sha256(proof));
   return mutations.run(actor,"PAYMENT_RECORD",id,r.meta(),payload,()->{
-  var d=db.require(id,false);if(r.transactionType()==null)throw AdminApiException.field("transactionType","Chọn loại giao dịch");
+  var d=db.require(id,false);if(r.transactionType()==null||r.transactionType().transfer())throw AdminApiException.field("transactionType","Chọn loại giao dịch");
   transition(d.status()!=Status.CANCELLED||r.transactionType()==PaymentType.REFUND);
   long amount=number(r.amount(),"amount",1,MAX);
   if(r.transactionType()==PaymentType.REFUND&&!Boolean.TRUE.equals(r.actualConfirmed()))throw AdminApiException.field("actualConfirmed","Xác nhận đã hoàn tiền thực tế");

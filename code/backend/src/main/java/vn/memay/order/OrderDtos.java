@@ -6,7 +6,11 @@ import java.util.*;
 public final class OrderDtos {
  private OrderDtos(){}
  public enum Status {DRAFT,KEEPING,READY_TO_SHIP,COMPLETED,CANCELLED}
- public enum PaymentType {DEPOSIT,REFUND}
+ /** TRANSFER_IN and TRANSFER_OUT are the two sides of money moved when an order is split (V53); never sent by a client. */
+ public enum PaymentType {DEPOSIT,REFUND,TRANSFER_IN,TRANSFER_OUT;
+  public boolean outgoing(){return this==REFUND||this==TRANSFER_OUT;}
+  public boolean transfer(){return this==TRANSFER_IN||this==TRANSFER_OUT;}
+ }
  /** Admin list tabs: which orders they hold and what comes first. The id tie-break keeps paging stable. */
  public enum Group {
   ALL("","o.created_at desc,o.id desc"),
@@ -33,7 +37,7 @@ public final class OrderDtos {
   public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,addedAt==null?null:addedAt.atZone(OrderValidation.ZONE).toLocalDate(),null,null,null,null,null,null);}
   public ItemValue value(){return new ItemValue(unitPriceVnd,quantity,unitWeightGrams);}
  }
- public record OrderPayment(String id,PaymentType transactionType,long amount,Instant occurredAt,String note,String createdBy,Instant createdAt,Instant voidedAt,String voidReason,boolean hasProof){
+ public record OrderPayment(String id,PaymentType transactionType,long amount,Instant occurredAt,String note,String createdBy,Instant createdAt,Instant voidedAt,String voidReason,boolean hasProof,String transferOrderCode){
   public PaymentValue value(){return new PaymentValue(transactionType,amount,voidedAt!=null);}
  }
  public record Shipment(String id,int attemptNo,String state,Map<String,Object> shippingSnapshot,String trackingCode,Instant handedOverAt,Instant failedAt,String failureReason,Instant createdAt){}

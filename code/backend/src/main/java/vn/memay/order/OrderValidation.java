@@ -21,7 +21,7 @@ public final class OrderValidation {
    else{number(i.unitWeightGrams(),"unitWeightGrams",1,MAX);weight=add(weight,checked(BigInteger.valueOf(i.unitWeightGrams()).multiply(BigInteger.valueOf(i.quantity())),"totalBookWeightGrams"),"totalBookWeightGrams");}
   }
   for(var p:payments){number(p.amount(),"amount",1,MAX);if(p.type()==null)throw AdminApiException.field("transactionType","Chọn loại giao dịch");if(p.voided())continue;
-   if(p.type()==PaymentType.REFUND)refunded=add(refunded,p.amount(),"refunded");else received=add(received,p.amount(),"received");}
+   if(p.type().outgoing())refunded=add(refunded,p.amount(),"refunded");else received=add(received,p.amount(),"received");}
   if(refunded>received)throw AdminApiException.field("amount","Tiền hoàn vượt tiền đã nhận");
   return aggregate(subtotal,shipping,received-refunded,known?weight:null);
  }
