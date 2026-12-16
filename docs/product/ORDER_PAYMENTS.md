@@ -6,7 +6,7 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 
 ## Giao dịch
 
-- Chỉ có **DEPOSIT** (nhãn "Nhận cọc") và **REFUND** ("Hoàn tiền"). Tiệm bán online
+- Chủ chỉ nhập **DEPOSIT** (nhãn "Nhận cọc") và **REFUND** ("Hoàn tiền"). Tiệm bán online
   nên mọi khoản là chuyển khoản; không lưu phương thức.
 - `occurred_at` là thời điểm server ghi nhận; không có ô nhập thời điểm thực tế.
   Ảnh bill là bằng chứng thời gian chuyển.
@@ -14,7 +14,7 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
   (owner 27/11, ví dụ khách trả tiền mặt khi tự lấy): khi đó không gửi ảnh và ghi chú thành
   **"Lý do không có ảnh"** bắt buộc. Không có cột phương thức. Khách cọc nhiều đợt thì ghi
   nhiều giao dịch Nhận cọc.
-- `paidAmount` = SUM(DEPOSIT) − SUM(REFUND) của giao dịch chưa VOID. Ngưỡng cọc keep,
+- `paidAmount` = SUM(DEPOSIT, TRANSFER_IN) − SUM(REFUND, TRANSFER_OUT) của giao dịch chưa VOID. Ngưỡng cọc keep,
   tiền còn giữ ở Thùng rác và COD gợi ý dùng số này.
 - Hoàn tiền vẫn bắt xác nhận "tiệm đã hoàn tiền thực tế", không vượt số đang giữ.
   Đơn hủy/hoàn chỉ còn Hoàn tiền, không Nhận cọc mới.
@@ -22,6 +22,16 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
   được giữ để đối soát.
 - **Tiền COD không ghi giao dịch.** COD chỉ là số còn thu (`balance`) do J&T thu hộ;
   đơn COD đã bàn giao vẫn hiện "Còn thu". Không có nút hay ảnh đối soát J&T.
+
+## Chuyển tiền khi tách đơn (owner 16/12/2026)
+
+- [Tách đơn](ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) có thể chuyển một phần tiền đã nhận sang đơn mới: một cặp
+  `TRANSFER_OUT` (đơn cũ) / `TRANSFER_IN` (đơn mới) cùng số tiền, chung `transfer_id`, mỗi dòng ghi mã đơn kia (V53). Không có
+  tiền thật di chuyển, không có ảnh bill; ảnh gốc ở đơn cũ. `POST /payments` gửi hai loại này → 400 `transactionType`.
+- Lịch sử ghi "Chuyển sang DH-…" / "Chuyển từ DH-…" có link.
+- VOID ở một đơn thì vô hiệu cả cặp, cùng lý do; hai đơn tăng version và cần xem lại COD; sách không đổi đơn. 409
+  `transfer_locked` (câu lỗi ở `fieldErrors.transfer`) khi đơn nhận không còn đủ tiền để trả lại, hoặc đơn kia ở Thùng rác/đã xóa.
+- Hủy đơn mới không tự trả tiền về đơn cũ: VOID khoản chuyển hoặc Hoàn tiền cho khách.
 
 ## Giao diện chi tiết đơn
 

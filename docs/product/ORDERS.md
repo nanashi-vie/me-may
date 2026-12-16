@@ -131,7 +131,7 @@ Contract hiện hành ở [ORDER_ITEMS](ORDER_ITEMS.md).
 
 Backend tính; không tin tổng frontend, không dùng float cho tiền.
 - subtotal = goodsTotal = SUM(unitPriceVnd × quantity); giá chốt từng dòng, tiền VND nguyên. Giảm giá đơn đã bỏ (V50, 09/12/2026).
-- paidAmount = SUM(DEPOSIT) − SUM(REFUND) của giao dịch hợp lệ ([ORDER_PAYMENTS](ORDER_PAYMENTS.md)).
+- paidAmount = SUM(DEPOSIT, TRANSFER_IN) − SUM(REFUND, TRANSFER_OUT) của giao dịch hợp lệ ([ORDER_PAYMENTS](ORDER_PAYMENTS.md)).
 - **Tiệm thu cả ship:** orderTotal = goodsTotal + shippingFee (phí thu khách nhập tay).
   balance = orderTotal − paidAmount; còn thu = max(0,balance), dư âm là tiền thừa.
   Chưa nhập phí ship thì tổng/còn thu là tạm tính, không coi phí chưa biết là0;
@@ -287,7 +287,7 @@ Chưa có template gốc để kiểm mapping/mã dịch vụ/kích thước tr�
 | order_reservation | id/order_id/book_copy_id; quantity>0 khi ACTIVE, RELEASED cho0; state ACTIVE/RELEASED/CONSUMED; timestamps; returned_quantity/restocked_quantity; UNIQUE(order_id,book_copy_id), không nhập lại quá phần đã trừ |
 | order_shipments | id/order_id/attempt_no UNIQUE; state PLANNED/HANDED_OVER/FAILED/ABORTED; snapshot người nhận, fee/COD/weight/provider/service/payment_type/tracking; actor/time/reason; một lần giao hiện hành, một kiện/lần |
 | order_returns | order_id/item_id/quantity_received/quantity_restocked/reason/actor/time/request_id; giữ xác nhận thực nhập và chống nhập trùng, MANUAL không restock web |
-| order_payments | id/order_id; transaction_type DEPOSIT/REFUND; amount>0; occurred_at/note; actor/time; void metadata và lý do bắt buộc; proof_key/mime/bytes/sha256 (V39) |
+| order_payments | id/order_id; transaction_type DEPOSIT/REFUND/TRANSFER_IN/TRANSFER_OUT (V53, kèm transfer_id, transfer_order_code); amount>0; occurred_at/note; actor/time; void metadata và lý do bắt buộc; proof_key/mime/bytes/sha256 (V39) |
 | order_mutation_receipt | request_id/actor/operation/order_id/fingerprint/kết quả tối thiểu; unique scope; không log raw payload hoặc trả dữ liệu trước auth |
 | order_action_notes | reason riêng tư, order/version/requestId/operation/actor/time; snapshot item/mã/tên/số lượng bỏ khi xóa/giảm KEEPING; audit chỉ giữ ref |
 
@@ -313,7 +313,7 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | PATCH /{id}/items/{itemId} | quantity/giá/weight + version/requestId; giảm quantity khi KEEPING phải có reason |
 | PUT /{id}/items/{itemId}/check | `{version, checked}` → 204; lưu người/giờ, không tăng version; 409 khi version cũ hoặc đơn đã bàn giao/hủy |
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
-| POST /{id}/corrections | Chỉ COMPLETED: `{version,requestId,reason≤300,changes[{op ADD/UPDATE/REMOVE,itemId,line}]}`; tồn/reservation theo chênh lệch, một note `ORDER_CORRECTED` |
+| POST /{id}/corrections | Chỉ COMPLETED: `{version,requestId,reason≤300,changes[{op ADD/UPDATE/REMOVE,itemId,line}]}`; tồn/reservation theo chênh lệch, một note `ORDER_CORRECTED`. `POST /{id}/split` (DRAFT/KEEPING) tách đơn: [ORDER_ITEMS §9](ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) |
 | GET /sales-export?from&to | OWNER; .xlsx sách đã bán theo ngày bán, tối đa 366 ngày, 400 field `range`, no-store; xem [ORDER_ITEMS §6](ORDER_ITEMS.md) |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |

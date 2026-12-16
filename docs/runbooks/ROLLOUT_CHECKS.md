@@ -218,3 +218,12 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    nhập lý do → Lưu; kiểm tồn hai sách, Tổng/Còn thu, một ghi chú `ORDER_CORRECTED`. Thử Hủy khi có thay đổi → hỏi xác nhận.
    Trả dữ liệu thử về như cũ bằng một lần sửa ngược.
 4. Rollback: chỉ code. Đơn đã sửa vẫn đọc được bằng bản cũ.
+
+## Tách đơn và chuyển tiền (V53, 16/12)
+
+1. Backup DB. V53 chỉ thêm hai cột và ràng buộc cho `order_payments`, không đổi dữ liệu. Kiểm Flyway đạt 53.
+2. Deploy **backend trước, frontend ngay sau**, rồi tải lại các tab quản trị đang mở.
+3. Smoke OWNER bằng đơn thử Đang keep có cọc: tìm một cuốn, tích, Tách sang đơn mới; kiểm tồn còn bán không đổi, đã nhận của hai đơn cộng
+   lại bằng số cũ, cùng hạn keep. Vô hiệu khoản chuyển ở đơn mới → tiền về đơn cũ. Hủy cả hai đơn thử và hoàn/vô hiệu tiền thử.
+4. Rollback: frontend cũ dùng được. Khi đã có giao dịch chuyển, **không quay lại backend cũ**: bản cũ không đọc được loại giao dịch
+   mới nên trang đơn đó lỗi và danh sách tính sai tiền.
