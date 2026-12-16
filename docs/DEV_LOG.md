@@ -6649,3 +6649,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để sau**: đơn Nháp tách một phần chưa khóa sách theo thứ tự ID (hiếm khi deadlock, thử lại được); hộp "Sửa sách trong đơn" có cùng kiểu xử lý Esc nên có thể cùng lỗi kẹt, chưa thử.
 - **Tiếp theo**: owner nghiệm thu; gộp và push `dev` khi owner đồng ý; deploy backend trước frontend. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.
 - **Cập nhật (16/12)**: owner yêu cầu gộp và push `dev`. Chưa merge `main`, chưa deploy.
+
+### 2026-12-16 — JNT-OPEN-01 — Đổi nút "Mở J&T" sang khachhang.jtexpress.vn
+
+- **Yêu cầu (owner 16/12)**: địa chỉ đúng của tiệm là `khachhang.jtexpress.vn`, không phải `shop.jtexpress.vn`.
+- **Khảo sát**: hai tên miền chạy cùng bản web (`122_20261117180555_c13d284a`, `orderList.js` giống từng byte), nên vẫn không nhận mã qua URL; `/queryWaybill` là trang trống. Giữ cách A: chép mã rồi mở `/orderTable`.
+- **File**: `order-detail.ts`, `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: 467/467 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). `/orderTable` trên tên miền mới khi chưa đăng nhập về `/login`. Chưa bấm lại nút trong trình duyệt sau khi đổi, chưa thử với tài khoản J&T, chưa chạy full suite.
+- **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy frontend và thử một đơn thật.

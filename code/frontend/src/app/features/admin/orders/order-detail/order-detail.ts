@@ -242,7 +242,7 @@ export class OrderDetailPage {
     } catch {
       copied = false;
     }
-    const tab = window.open('https://shop.jtexpress.vn/orderTable', '_blank');
+    const tab = window.open('https://khachhang.jtexpress.vn/orderTable', '_blank');
     if (tab) tab.opener = null;
     this.toast.show(
       (copied ? `Đã chép mã ${code}.` : `Chưa chép được mã ${code}, hãy chép tay.`) +

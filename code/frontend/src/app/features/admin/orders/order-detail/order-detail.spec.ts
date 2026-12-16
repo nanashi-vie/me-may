@@ -576,7 +576,7 @@ describe('OrderDetail', () => {
       const button = () => f.nativeElement.querySelector('.jnt-open') as HTMLButtonElement | null;
       button()!.click();
       await settle(f);
-      expect(steps).toEqual(['copy 842800765741', 'open https://shop.jtexpress.vn/orderTable']);
+      expect(steps).toEqual(['copy 842800765741', 'open https://khachhang.jtexpress.vn/orderTable']);
       expect(tab.opener).toBeNull();
       expect(toast).toHaveBeenLastCalledWith('Đã chép mã 842800765741.');
       writeText.mockRejectedValueOnce(new Error('denied'));
