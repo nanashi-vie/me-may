@@ -6638,3 +6638,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chỉ đọc code và tài liệu, chưa chạy test hay ứng dụng.
 - **Tiếp theo**: owner duyệt spec (gồm các điểm ghi [đề xuất]) rồi viết plan. Thay đổi còn local trên `dev`, chưa commit.
 - **Cập nhật (16/12)**: owner duyệt spec. Đã viết `docs/specs/ORDER_SPLIT_PLAN.md` gồm 7 task (V53 và cộng tiền, API tách, vô hiệu theo cặp, ô tìm, hộp tách, lịch sử, kiểm và tài liệu). Chưa code, chưa chạy test, chưa commit. Tiếp theo: owner xem plan và chọn cách thực thi; làm trên branch `claude/order-split` từ `dev`.
+
+### 2026-12-16 — ORDER-SPLIT-01 — Code, kiểm và review ô tìm sách, tách đơn
+
+- **Mục tiêu**: thực thi plan ngay trong phiên (owner chọn), branch `claude/order-split` từ `dev`.
+- **Phạm vi**: V53; `OrderSplitService`, vô hiệu theo cặp trong `OrderPaymentService`; `order-item-search`, `order-split`, `order-split-dialog`, trang chi tiết đơn; tài liệu sản phẩm, rollout, verification.
+- **Quyết định khi code**: `ORDER_SPLIT` và `PAYMENT_VOID` khóa khách trước rồi tới đơn, giống lệnh lưu bill, để không deadlock. Bill đang sửa dở thì báo bằng toast. Đóng hộp khi chưa rõ kết quả thì bỏ chọn và nhắc xem lịch sử, tránh tách lần hai.
+- **Kiểm tra**: xem [verification](verification/ORDER_ITEMS_VERIFICATION.md). Test mới chạy đỏ trước khi sửa.
+- **Review độc lập, đã sửa**: thứ tự khóa khi vô hiệu; câu lỗi nói sai "đã hoàn tiền" khi tiền đã chuyển đi; đóng hộp sau khi mất phản hồi; focus sau khi tách; Esc hai lần.
+- **Để sau**: đơn Nháp tách một phần chưa khóa sách theo thứ tự ID (hiếm khi deadlock, thử lại được); hộp "Sửa sách trong đơn" có cùng kiểu xử lý Esc nên có thể cùng lỗi kẹt, chưa thử.
+- **Tiếp theo**: owner nghiệm thu; gộp và push `dev` khi owner đồng ý; deploy backend trước frontend. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.

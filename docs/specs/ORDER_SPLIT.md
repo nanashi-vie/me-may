@@ -1,6 +1,6 @@
 # Tìm sách trong đơn và tách đơn — spec `ORDER-SPLIT-01`
 
-Trạng thái: **owner duyệt 16/12/2026**, chưa code; [plan](ORDER_SPLIT_PLAN.md). Nhãn **[đề xuất]** là lựa chọn của
+Trạng thái: **owner duyệt 16/12/2026**, đã code, chờ nghiệm thu; [plan](ORDER_SPLIT_PLAN.md). Nhãn **[đề xuất]** là lựa chọn của
 agent, owner chưa nói tới; phần còn lại owner yêu cầu hoặc đã chọn trong phiên 16/12.
 
 ## 1. Mục đích
