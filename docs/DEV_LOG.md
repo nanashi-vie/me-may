@@ -6648,3 +6648,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Review độc lập, đã sửa**: thứ tự khóa khi vô hiệu; câu lỗi nói sai "đã hoàn tiền" khi tiền đã chuyển đi; đóng hộp sau khi mất phản hồi; focus sau khi tách; Esc hai lần.
 - **Để sau**: đơn Nháp tách một phần chưa khóa sách theo thứ tự ID (hiếm khi deadlock, thử lại được); hộp "Sửa sách trong đơn" có cùng kiểu xử lý Esc nên có thể cùng lỗi kẹt, chưa thử.
 - **Tiếp theo**: owner nghiệm thu; gộp và push `dev` khi owner đồng ý; deploy backend trước frontend. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.
+- **Cập nhật (16/12)**: owner yêu cầu gộp và push `dev`. Chưa merge `main`, chưa deploy.
