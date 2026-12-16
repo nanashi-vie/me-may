@@ -28,8 +28,16 @@ public class OrderMutations {
  public MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,LongSupplier write){
   return runWithWarnings(actor,operation,orderId,meta,payload,()->new WriteResult(write.getAsLong()));
  }
+ /** lockFirst takes the rows a command needs besides its own order, before that order is locked. */
+ @Transactional
+ public MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Runnable lockFirst,LongSupplier write){
+  return run(actor,operation,orderId,meta,payload,lockFirst,()->new WriteResult(write.getAsLong()));
+ }
  @Transactional
  public MutationResult runWithWarnings(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Supplier<WriteResult> write){
+  return run(actor,operation,orderId,meta,payload,()->{},write);
+ }
+ private MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Runnable lockFirst,Supplier<WriteResult> write){
   requireOwner(actor);
   if(meta==null||meta.requestId()==null||orderId!=null&&(meta.version()==null||meta.version()<0))throw new AdminApiException(400,"invalid_request");
   Object fields=db.json.convertValue(payload,Object.class);
@@ -53,6 +61,7 @@ public class OrderMutations {
    var custIds=db.jdbc.queryForList("select customer_id from orders where id=? and deleted_at is null",Long.class,orderId);
    if(!custIds.isEmpty()&&custIds.getFirst()!=null)db.jdbc.queryForList("select id from customer where id=? and deleted_at is null for update",Long.class,custIds.getFirst());
   }
+  lockFirst.run();
   var before=orderId==null?null:db.require(orderId,true);
   if(before!=null&&before.version()!=meta.version())throw AdminApiException.conflict(before.version());
   var outcome=write.get();
