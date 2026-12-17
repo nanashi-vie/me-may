@@ -6667,3 +6667,20 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: 2 test mới đỏ trước khi sửa (đúng `stock_conflict`, `book_trashed`), xanh sau sửa. `bash code/backend/run-local.sh -B -ntp verify` từ root: 864 test, 0 lỗi, 3 bỏ qua. Frontend không đổi nên không chạy test.
 - **Giới hạn**: chưa bấm lại trên trình duyệt; chưa xem được đơn gặp lỗi (không có ở `me_may_dev`), kết luận dựa trên code và test tái hiện.
 - **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy backend rồi thử lại đúng đơn bị lỗi.
+
+### 2026-12-17 — ORDER-SOLD-OUT-LABEL-01 — Nhãn đỏ "Hết hàng" khi chọn sách vào đơn
+
+- **Yêu cầu (owner 17/12)**: owner xác nhận nguyên nhân của ORDER-DRAFT-STOCK-01 là MM-000121 đã được keep ở đơn khác; muốn nhãn đỏ để không chọn nhầm sách đã giữ hết.
+- **Quyết định**: nhãn hiện khi **còn bán 0**, dù do đã giữ hay tổng 0; còn cuốn bán được thì không hiện. Vẫn cho chọn để dùng Tăng tồn nhanh.
+- **File**: `order-item-form.html`, `.scss`, `.spec.ts`, `docs/product/ORDER_ITEMS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra** (từ `code/frontend`): `npx ng test --watch=false --include='src/app/features/admin/orders/**/*.spec.ts'` 468/468; `npm run build` đạt (2 cảnh báo budget có sẵn). Trình duyệt local DH id 17: MM-000010 (tổng 2, giữ 2) có nhãn, MM-000011 (giữ 1, còn bán 2) không có. Chưa chạy full suite, chưa xem trên điện thoại.
+- **Tiếp theo**: owner duyệt commit/push `dev`; deploy frontend. Thay đổi còn local.
+
+### 2026-12-17 — ORDER-DRAFT-HOLD-01 — Thiết kế đơn Nháp trừ tồn ngay (chưa code)
+
+- **Yêu cầu (owner 17/12)**: sách trong đơn Nháp trừ tồn ngay, không đợi Đang keep.
+- **Quyết định**: owner duyệt thiết kế, gồm không tự nhả đơn Nháp để lâu. Dùng lại `order_reservation`; mã không đủ tồn ở đơn cũ/khôi phục mang nhãn "Thiếu tồn" thay vì chặn cả đơn.
+- **Phát hiện khi đọc code**: tách đơn ghi phần giữ theo dòng nên phải chặn tạo phần giữ cho mã đang thiếu; Thùng rác chưa trả tồn vì trước đây Nháp không giữ; cache public tự xóa khi backend khởi động nên V54 không cần bước riêng.
+- **File**: `docs/specs/ORDER_DRAFT_HOLD.md`, `docs/specs/ORDER_DRAFT_HOLD_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ đọc code, chưa chạy test cho phần này.
+- **Tiếp theo**: owner xem plan và chọn cách thực thi. Thay đổi còn local trên `dev`, cùng nhãn "Hết hàng" chưa commit.
