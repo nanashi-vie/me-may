@@ -19,8 +19,11 @@ class AdminThumbnailIntegrationTest extends MediaTestSupport {
    assertThat(image.headers().firstValue("x-content-type-options")).contains("nosniff");
    assertThat(image.headers().firstValue("location")).isEmpty();
   }
+  // A cover that has no WebP copy still shows, labelled as the JPEG it is.
+  var small=api.download(path+"?size=320&format=webp");assertThat(small.statusCode()).isEqualTo(200);assertThat(small.headers().firstValue("content-type")).contains("image/jpeg");
   assertThat(api.download(path+"?size=640").statusCode()).isEqualTo(400);
-  assertThat(new AdminHttpClient(port).download(path+"?size=320").statusCode()).isEqualTo(401);
+  for(String bad:List.of("?size=1280&format=webp","?format=webp","?size=320&format=png"))assertThat(api.download(path+bad).statusCode()).as(bad).isEqualTo(400);
+  for(String suffix:List.of("?size=320","?size=320&format=webp"))assertThat(new AdminHttpClient(port).download(path+suffix).statusCode()).isEqualTo(401);
   api.login(staff.getEmail());assertThat(api.download(path+"?size=320").statusCode()).isEqualTo(200);
   api.login(owner.getEmail());String session=tree(api.send("POST","/api/v1/admin/upload-sessions","{}",true)).path("id").asString();
   String base="/api/v1/admin/upload-sessions/"+session+"/media";

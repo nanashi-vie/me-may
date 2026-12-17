@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.*;
 class OrderDraftTest extends OrderTestSupport {
  @Autowired OrderDraftService drafts;
  @Autowired CatalogMatchService matching;
- private ItemRequest item(long v,String source,String book,String title,Long price,long qty,Long weight,MatchConfirmation confirm){return new ItemRequest(v,UUID.randomUUID(),source,book,title,price,qty,weight,confirm);}
+ private ItemRequest item(long v,String source,String book,String title,Long price,long qty,Long weight,MatchConfirmation confirm){return new ItemRequest(v,UUID.randomUUID(),source,book,title,price,qty,weight,confirm,null,null,"L");}
  @Test void sameBookDifferentPricesStaySeparateAndSnapshotsDoNotFollowSource(){
   var b=ready();long book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);
   var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());
@@ -18,7 +18,7 @@ class OrderDraftTest extends OrderTestSupport {
   var detail=orders.require(id,false);assertThat(detail.items()).hasSize(2);assertThat(detail.totalQuantity()).isEqualTo(2);assertThat(detail.totals().goodsTotal()).isEqualTo(270000);assertThat(detail.totals().totalBookWeightGrams()).isEqualTo(550);
   jdbc.update("update book_copy set title='Changed original',weight_g=999 where id=?",book);
   assertThat(orders.require(id,false).items()).extracting(OrderItem::titleSnapshot).containsExactly(b.title(),b.title());
-  assertThat(jdbc.queryForObject("select sum(stock) from book_variant where book_copy_id=?",Long.class,book)).isEqualTo(2);
+  assertThat(jdbc.queryForObject("select sum(stock) from book_variant where book_copy_id=?",Long.class,book)).isZero();
   assertThatThrownBy(()->drafts.addItem(id,item(2,"CATALOG",b.id(),null,1L,1,1L,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
   assertThat(orders.require(id,false).items()).hasSize(2);
  }
@@ -26,23 +26,37 @@ class OrderDraftTest extends OrderTestSupport {
   long id=draft();var today=java.time.LocalDate.now(OrderValidation.ZONE);
   drafts.addItem(id,item(0,"MANUAL",null,"Sold today synthetic",1000L,1,100L,null),owner);
   var first=orders.require(id,false).items().getFirst();assertThat(first.soldOn()).isEqualTo(today);
-  drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"Sold earlier synthetic",2000L,1L,100L,null,null,today.minusDays(1).toString()),owner);
+  drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"Sold earlier synthetic",2000L,1L,100L,null,null,today.minusDays(1).toString(),"L"),owner);
   assertThat(orders.require(id,false).items()).extracting(OrderItem::titleSnapshot).containsExactly("Sold earlier synthetic","Sold today synthetic");
-  assertThatThrownBy(()->drafts.updateItem(id,Long.parseLong(first.id()),new ItemRequest(2L,UUID.randomUUID(),null,null,first.titleSnapshot(),1000L,1L,100L,null,null,today.plusDays(1).toString()),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(400));
-  drafts.updateItem(id,Long.parseLong(first.id()),new ItemRequest(2L,UUID.randomUUID(),null,null,first.titleSnapshot(),1500L,1L,100L,null,null,today.minusDays(3).toString()),owner);
+  assertThatThrownBy(()->drafts.updateItem(id,Long.parseLong(first.id()),new ItemRequest(2L,UUID.randomUUID(),null,null,first.titleSnapshot(),1000L,1L,100L,null,null,today.plusDays(1).toString(),"L"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(400));
+  drafts.updateItem(id,Long.parseLong(first.id()),new ItemRequest(2L,UUID.randomUUID(),null,null,first.titleSnapshot(),1500L,1L,100L,null,null,today.minusDays(3).toString(),"L"),owner);
   var lines=orders.require(id,false).items();assertThat(lines.getFirst().titleSnapshot()).isEqualTo("Sold today synthetic");assertThat(lines.getFirst().soldOn()).isEqualTo(today.minusDays(3));
   drafts.updateItem(id,Long.parseLong(first.id()),item(3,"MANUAL",null,first.titleSnapshot(),1500L,1,100L,null),owner);
   assertThat(orders.require(id,false).items().getFirst().soldOn()).isEqualTo(today.minusDays(3));
  }
  @Autowired OrderQueryService orderQueries;
- @Test void outsideBookLotIsTrimmedOptionalAndSuggested(){
+ @Test void outsideBookLotIsTrimmedRequiredAndSuggested(){
   long id=draft();
   drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Lot synthetic",1000L,1L,100L,null,null,null,"  Lô Mỹ 11/26 "),owner);
   var line=orders.require(id,false).items().getFirst();assertThat(line.lotLabel()).isEqualTo("Lô Mỹ 11/26");
   assertThat(orderQueries.lots(false,owner)).first().isEqualTo("Lô Mỹ 11/26");
-  drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,""),owner);
-  assertThat(orders.require(id,false).items().getFirst().lotLabel()).isNull();
-  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Long lot",1000L,1L,100L,null,null,null,"x".repeat(61)),owner)).isInstanceOf(AdminApiException.class);
+  for(String blank:new String[]{null,"","   "}){
+   lotRefused(()->drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,blank),owner));
+   lotRefused(()->drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"No lot",1000L,1L,100L,null,null,null,blank),owner));
+  }
+  assertThat(orders.require(id,false).items()).singleElement().satisfies(i->assertThat(i.lotLabel()).isEqualTo("Lô Mỹ 11/26"));
+  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"Long lot",1000L,1L,100L,null,null,null,"x".repeat(61)),owner)).isInstanceOf(AdminApiException.class);
+ }
+ private static void lotRefused(org.assertj.core.api.ThrowableAssert.ThrowingCallable call){
+  assertThatThrownBy(call).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsOnlyKeys("lotLabel");});
+ }
+ @Test void anOldLineWithoutALotNeedsOneOnlyWhenItIsEdited(){
+  long id=draft();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Old synthetic",1000L,1L,100L,null,null,null,"L"),owner);
+  jdbc.update("update order_items set lot_label=null where order_id=?",id);long line=Long.parseLong(orders.require(id,false).items().getFirst().id());
+  drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"Another synthetic",1000L,1L,100L,null,null,null,"L"),owner);
+  lotRefused(()->drafts.updateItem(id,line,new ItemRequest(2L,UUID.randomUUID(),null,null,"Old synthetic",2000L,1L,100L,null,null,null,null),owner));
+  drafts.updateItem(id,line,new ItemRequest(2L,UUID.randomUUID(),null,null,"Old synthetic",2000L,1L,100L,null,null,null,"L2"),owner);
+  assertThat(orders.require(id,false).items()).extracting(OrderItem::lotLabel).contains("L2");
  }
  @Test void websiteBookKeepsItsOwnLotPerLine(){
   var b=ready();jdbc.update("update book_variant set stock=2 where book_copy_id=?",Long.parseLong(b.id()));long id=draft();
@@ -51,24 +65,30 @@ class OrderDraftTest extends OrderTestSupport {
   var lines=orders.require(id,false).items();assertThat(lines).extracting(OrderItem::lotLabel).containsExactly("Lô 3","Lô 5");long first=Long.parseLong(lines.getFirst().id());
   drafts.updateItem(id,first,new ItemRequest(2L,UUID.randomUUID(),null,null,null,1500L,1L,100L,null,null,null,"Lô 3"),owner);
   assertThat(orders.require(id,false).items().getFirst().lotLabel()).isEqualTo("Lô 3");
-  drafts.updateItem(id,first,new ItemRequest(3L,UUID.randomUUID(),null,null,null,1500L,1L,100L,null,null,null,""),owner);
-  assertThat(orders.require(id,false).items()).extracting(OrderItem::lotLabel).containsExactly(null,"Lô 5");
+  lotRefused(()->drafts.updateItem(id,first,new ItemRequest(3L,UUID.randomUUID(),null,null,null,1500L,1L,100L,null,null,null,""),owner));
+  assertThat(orders.require(id,false).items()).extracting(OrderItem::lotLabel).containsExactly("Lô 3","Lô 5");
  }
  @Test void outsideBookCategoryIsOptionalValidatedAndRefusedForWebsiteBooks(){
   long id=draft();
-  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Cat synthetic",1000L,1L,100L,null,null,null,null,"PICTURE_BOOK"),owner);
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Cat synthetic",1000L,1L,100L,null,null,null,"L","PICTURE_BOOK"),owner);
   var line=orders.require(id,false).items().getFirst();assertThat(line.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(line.categoryName()).isEqualTo("Picture book");
-  drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,null,""),owner);
+  drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),1000L,1L,100L,null,null,null,"L",""),owner);
   assertThat(orders.require(id,false).items().getFirst().categoryCode()).isNull();
-  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Bad cat",1000L,1L,100L,null,null,null,null,"NO_SUCH"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
+  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Bad cat",1000L,1L,100L,null,null,null,"L","NO_SUCH"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
   var b=ready();
-  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,null,"BOARD_BOOK"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
+  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,"L","BOARD_BOOK"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
  }
  @Test void orderSearchMatchesCustomerSocialChannels(){
   long id=draft();jdbc.update("update customer set zalo_name='Huyền Hab',tiktok_id='em bé hyhy',threads_id='minh.threads' where id=(select customer_id from orders where id=?)",id);
   for(String q:List.of("hyhy","@em bé","huyền hab","MINH.THREADS"))
    assertThat(orderQueries.list(new OrderFilter(q,"ALL",null,null,null,"ALL",0,20,"ALL"),owner).items()).as(q).extracting(OrderSummary::id).contains(Long.toString(id));
   assertThat(orderQueries.list(new OrderFilter("không-có-kênh-này","ALL",null,null,null,"ALL",0,20,"ALL"),owner).items()).isEmpty();
+ }
+ @Test void draftWithATrashedBookStillTakesOutsideBooks(){
+  var b=ready();long id=draft();drafts.addItem(id,item(0,"CATALOG",b.id(),null,1000L,1,100L,null),owner);
+  jdbc.update("update book_copy set deleted_at=current_timestamp where id=?",Long.parseLong(b.id()));
+  drafts.addItem(id,item(1,"MANUAL",null,"Outside after trash",20000L,1,106L,null),owner);
+  assertThat(orders.require(id,false).items()).hasSize(2);
  }
  @Test void manualDoesNotCreateCatalogueAndRequiresPriceAndWeight(){
   long id=draft();long books=jdbc.queryForObject("select count(*) from book_copy",Long.class);
@@ -102,8 +122,6 @@ class OrderDraftTest extends OrderTestSupport {
   var b=ready();long book=Long.parseLong(b.id()),id=draft();jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);
   drafts.addItem(id,item(0,"CATALOG",b.id(),null,100L,1,250L,null),owner);
   jdbc.update("update orders set status='KEEPING',fulfillment_type='KEEP',keep_started_at=current_timestamp,keep_until=current_timestamp+interval '14 days' where id=?",id);
-  jdbc.update("update book_variant set stock=1 where book_copy_id=?",book);
-  jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,1,'ACTIVE')",id,book);
   drafts.addItem(id,item(1,"CATALOG",b.id(),null,200L,1,300L,null),owner);
   assertThat(queries.detail(book,owner).totalStock()).isZero();
   var last=orders.require(id,false).items().getLast();drafts.removeItem(id,Long.parseLong(last.id()),new ReasonRequest(2L,UUID.randomUUID(),"Book no longer wanted"),owner);
@@ -131,14 +149,14 @@ class OrderDraftTest extends OrderTestSupport {
  }
  @Test void quantityReductionStoresReasonAndRemovedQuantity(){
   long id=removableKeep();var line=orders.require(id,false).items().getFirst();
-  drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(2L,UUID.randomUUID(),"CATALOG",line.bookCopyId(),null,100L,1L,250L,null,"Customer reduced quantity"),owner);
+  drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(2L,UUID.randomUUID(),"CATALOG",line.bookCopyId(),null,100L,1L,250L,null,"Customer reduced quantity",null,"L"),owner);
   var d=orders.require(id,false);assertThat(d.items().getFirst().quantity()).isEqualTo(1);assertThat(d.notes().getLast().quantityRemoved()).isEqualTo(1);assertThat(d.notes().getLast().reason()).isEqualTo("Customer reduced quantity");assertThat(queries.detail(Long.parseLong(line.bookCopyId()),owner).totalStock()).isEqualTo(1);
  }
  @Test void draftRemovalDoesNotRequireReason(){long id=draft();long item=manual(id,100L,1,250);drafts.removeItem(id,item,new ReasonRequest(0L,UUID.randomUUID(),null),owner);assertThat(orders.require(id,false).items()).isEmpty();}
 
  private long manualLine(long order,long version,String title,MatchConfirmation c){drafts.addItem(order,item(version,"MANUAL",null,title,75000L,1,250L,c),owner);return Long.parseLong(orders.require(order,false).items().getLast().id());}
  private String evidence(long itemId){return jdbc.queryForObject("select manual_match_evidence from order_items where id=?",String.class,itemId);}
- private ItemRequest day(long version,String title,long price,String soldOn){return new ItemRequest(version,UUID.randomUUID(),"MANUAL",null,title,price,1L,250L,null,null,soldOn,null);}
+ private ItemRequest day(long version,String title,long price,String soldOn){return new ItemRequest(version,UUID.randomUUID(),"MANUAL",null,title,price,1L,250L,null,null,soldOn,"L");}
  @Test void sameTitleEditNeverAsksAgain(){
   var b=ready();rename(b.id(),"Something else");long id=draft();long line=manualLine(id,0,"Alpha",null);
   rename(b.id(),"Alpha");

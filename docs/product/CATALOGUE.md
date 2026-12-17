@@ -119,7 +119,7 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 | POST /books/{id}/media/{role} | multipart file, alt?, sourceRef?, version; 201 BookDetail; tạo mới hoặc thay slot |
 | PATCH /books/{id}/media/{role} | {version,alt,sourceRef}; sửa metadata ACTIVE theo quyền, 200 BookDetail |
 | DELETE /books/{id}/media/{role}?version=n | 200 BookDetail mới; PUBLISHED chỉ gỡ ảnh tùy chọn, giữ FRONT/BACK |
-| GET /books/{id}/media/{role}/content | Stream bytes của media ACTIVE, kiểm session; không redirect sang cloud |
+| GET /books/{id}/media/{role}/content | Stream bytes của media ACTIVE, kiểm session; không redirect sang cloud; `?size=320&format=webp` cho ảnh nhỏ |
 | GET /books/{id}/audit | page/size như list, 200 Page<AuditSummary>, mới nhất trước |
 | GET /taxonomy | category/ageGroups/bindings/readingLevels kèm code, label, sortOrder |
 | GET /collections | Danh sách collection active và inactive cho admin |

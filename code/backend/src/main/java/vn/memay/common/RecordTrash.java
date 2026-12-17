@@ -34,6 +34,8 @@ public abstract class RecordTrash {
     protected abstract void delete(long id);
     /** SQL condition on alias t limiting automatic purging to rows that {@link #delete} accepts. */
     protected abstract String purgeable();
+    /** Runs in the same transaction after the row entered or left the trash. */
+    protected void changed(AdminUser actor, long id, boolean trashed) {}
     protected abstract void audit(AdminUser actor, long id, String action, long version);
 
     @Transactional(readOnly = true)
@@ -72,6 +74,7 @@ public abstract class RecordTrash {
         else if (!now.isBefore(deleted.toInstant().plus(RETENTION))) throw new AdminApiException(409, "trash_expired");
         jdbc.update("update " + table + " set deleted_at=?,version=version+1,updated_at=? where id=?",
                 trashed ? Timestamp.from(now) : null, Timestamp.from(now), id);
+        changed(actor, id, trashed);
         audit(actor, id, trashed ? "TRASHED" : "UNTRASHED", version + 1);
     }
 

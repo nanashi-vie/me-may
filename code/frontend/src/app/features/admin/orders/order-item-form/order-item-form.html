@@ -59,11 +59,14 @@
                   (click)="choose(book)"
                 >
                   @if (book.coverUrl) {
-                    <img [src]="book.coverUrl" alt="" width="42" height="56" />
+                    <img [src]="book.coverUrl | coverThumb" alt="" width="42" height="56" loading="lazy" />
                   }
                   <span
-                    >{{ book.bookCode }} · {{ book.title
-                    }}<small
+                    >{{ book.bookCode }} · {{ book.title }}
+                    @if (book.stock === 0) {
+                      <span class="badge sold-out">Hết hàng</span>
+                    }
+                    <small
                       >Tổng {{ book.totalStock }} · Đã giữ {{ book.reservedQuantity }} · Còn bán
                       {{ book.stock }} · {{ book.weightG ?? 'Chưa có' }} g ·
                       {{ book.publication }}</small
@@ -103,7 +106,7 @@
                   </button>
                   @if (book.reservedQuantity > 0) {
                     <small
-                      >Đang giữ {{ book.reservedQuantity }} cuốn cho đơn keep. Chỉ tăng khi có thêm cuốn ngoài số
+                      >Đang giữ {{ book.reservedQuantity }} cuốn cho đơn khác hoặc đơn này. Chỉ tăng khi có thêm cuốn ngoài số
                       này.</small
                     >
                   }
@@ -184,18 +187,18 @@
               step="1"
               [(ngModel)]="model.unitWeightGrams" /></label
           ><label
-            ><span>Lô hàng</span
+            ><span>Lô hàng *</span
             ><input
               name="lot"
               maxlength="60"
               autocomplete="off"
               list="order-lots"
-              placeholder="Không bắt buộc"
+              required
               [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
               @for (lot of lots(); track lot) {
                 <option [value]="lot"></option>
               }
-            </datalist></label
+            </datalist>@if (item && !item.lotLabel) {<small>Dòng này chưa có lô. Nhập lô để lưu.</small>}</label
           >
           @if (model.sourceType === 'MANUAL') {
             <div class="category-box full">
@@ -281,7 +284,7 @@
 </dialog>
 <ng-template #summary let-book>
   @if (book.coverUrl) {
-    <img [src]="book.coverUrl" alt="" width="42" height="56" loading="lazy" />
+    <img [src]="book.coverUrl | coverThumb" alt="" width="42" height="56" loading="lazy" />
   }
   <span class="book-summary"
     >{{ book.bookCode }} · {{ book.title }}
@@ -295,7 +298,7 @@
         <span class="badge">Ẩn</span>
       }
       @if (book.stock === 0) {
-        <span class="badge danger">Hết hàng</span>
+        <span class="badge sold-out">Hết hàng</span>
       }
     </small></span
   >

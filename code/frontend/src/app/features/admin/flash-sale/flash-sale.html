@@ -111,7 +111,7 @@
                   <li>
                     <button type="button" class="suggestion" (click)="pick(s)">
                       @if (s.coverUrl) {
-                        <img [src]="s.coverUrl" alt="" width="32" height="42" loading="lazy" />
+                        <img [src]="s.coverUrl | coverThumb" alt="" width="32" height="42" loading="lazy" />
                       } @else {
                         <span class="cover-blank"></span>
                       }
@@ -171,7 +171,7 @@
                 <tr [class.has-error]="rowErrors()[i].length">
                   <td>
                     @if (row.book.coverUrl) {
-                      <img [src]="row.book.coverUrl" alt="" width="36" height="48" loading="lazy" />
+                      <img [src]="row.book.coverUrl | coverThumb" alt="" width="36" height="48" loading="lazy" />
                     } @else {
                       <span class="cover-blank"></span>
                     }

@@ -12,7 +12,7 @@
 <div class="shelf-carousel" #track (scroll)="onScroll()">
   @for (b of books(); track b.id) {
     <div class="carousel-item">
-      <app-book-card [book]="b" [now]="now()" [showCode]="false" />
+      <app-book-card [book]="b" [now]="now()" [showCode]="false" [showCover]="near()" />
     </div>
   }
 </div>

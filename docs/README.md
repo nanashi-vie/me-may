@@ -48,6 +48,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
+- [Spec Đơn Nháp trừ tồn ngay (`ORDER-DRAFT-HOLD-01`, đã code, chờ nghiệm thu)](specs/ORDER_DRAFT_HOLD.md), [plan](specs/ORDER_DRAFT_HOLD_PLAN.md) — sách website vào đơn Nháp trừ tồn ngay, nhãn Thiếu tồn, V54 cho đơn Nháp có sẵn.
 - [Spec Tìm sách trong đơn và tách đơn (`ORDER-SPLIT-01`, đã code, chờ nghiệm thu)](specs/ORDER_SPLIT.md), [plan](specs/ORDER_SPLIT_PLAN.md) — ô tìm trong bảng Sách trong đơn; tích chọn sách ở đơn Nháp/Đang keep để tách sang đơn mới cùng khách, chuyển kèm tiền đã nhận.
 - [Spec Sửa sách trong đơn đã Hoàn tất (`ORDER-CORRECT-01`, đã code, chờ nghiệm thu)](specs/ORDER_CORRECTIONS.md), [plan](specs/ORDER_CORRECTIONS_PLAN.md) — mục 3 chấm "Sửa sách trong đơn" cho mọi đơn Hoàn tất: thêm/bớt/sửa nhiều dòng, một lý do, lưu một lần, tồn website tính lại; bỏ nút Sửa trên dòng đơn Khách tự lấy.
 - [Spec Sách bán trong ngày ở Đơn hàng (`ORDER-DAY-SALES-01`, đã triển khai — chờ kiểm trình duyệt và nghiệm thu; contract đã gộp vào [ORDER_ITEMS §4.1](product/ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026))](specs/ORDER_DAY_SALES.md) — dải 3 card Sách bán/Tiền sách/Khối lượng theo Ngày bán trên `/admin/orders`, lọc và sắp đơn theo ngày thêm sách.

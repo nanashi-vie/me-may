@@ -143,7 +143,8 @@ loopback/me_may_dev. Cách chạy ở DEPLOYMENT; future auth không triển kha
 
 ## Hiệu năng nhập và xuất bản —30/10
 
-- Admin persisted/temporary media nhận `?size=320|1280`, mặc định1280;
+- Admin persisted/temporary media nhận `?size=320|1280`, mặc định1280; persisted thêm `format=jpg|webp` (17/12), WebP chỉ
+  cỡ 320, ảnh cloud chưa có WebP thì trả JPEG320. Mọi ảnh bìa nhỏ trong admin dùng WebP320 qua pipe `coverThumb`;
   JPEG320 dùng eager hiện có. Fallback1280 chỉ khi provider báo thiếuvariant;
   auth/no-store/nosniff/MIME/khôngredirect giữ nguyên, không lộ signedURL.
 - Eager vẫn5bản đồng bộ. Queue mộtdecode, mộtpreparedlookahead, uploadserial;

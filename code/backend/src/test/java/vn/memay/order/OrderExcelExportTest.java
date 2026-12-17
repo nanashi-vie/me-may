@@ -24,7 +24,7 @@ class OrderExcelExportTest extends OrderTestSupport {
  private long line(long order,String source,String book,String title,long price,String soldOn,String lot,String category){return line(order,source,book,title,price,soldOn,lot,category,1L,250L);}
  private long line(long order,String source,String book,String title,long price,String soldOn,String lot,String category,Long qty,Long weight){
   long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
-  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),source,book,title,price,qty,weight,null,null,soldOn,lot,category),owner);
+  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),source,book,title,price,qty,weight,null,null,soldOn,lot==null?"L":lot,category),owner);
   return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
  }
  private String code(long order){return jdbc.queryForObject("select order_code from orders where id=?",String.class,order);}

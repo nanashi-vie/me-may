@@ -6649,3 +6649,76 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để sau**: đơn Nháp tách một phần chưa khóa sách theo thứ tự ID (hiếm khi deadlock, thử lại được); hộp "Sửa sách trong đơn" có cùng kiểu xử lý Esc nên có thể cùng lỗi kẹt, chưa thử.
 - **Tiếp theo**: owner nghiệm thu; gộp và push `dev` khi owner đồng ý; deploy backend trước frontend. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.
 - **Cập nhật (16/12)**: owner yêu cầu gộp và push `dev`. Chưa merge `main`, chưa deploy.
+
+### 2026-12-16 — JNT-OPEN-01 — Đổi nút "Mở J&T" sang khachhang.jtexpress.vn
+
+- **Yêu cầu (owner 16/12)**: địa chỉ đúng của tiệm là `khachhang.jtexpress.vn`, không phải `shop.jtexpress.vn`.
+- **Khảo sát**: hai tên miền chạy cùng bản web (`122_20261117180555_c13d284a`, `orderList.js` giống từng byte), nên vẫn không nhận mã qua URL; `/queryWaybill` là trang trống. Giữ cách A: chép mã rồi mở `/orderTable`.
+- **File**: `order-detail.ts`, `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: 467/467 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). `/orderTable` trên tên miền mới khi chưa đăng nhập về `/login`. Chưa bấm lại nút trong trình duyệt sau khi đổi, chưa thử với tài khoản J&T, chưa chạy full suite.
+- **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy frontend và thử một đơn thật.
+
+### 2026-12-17 — ORDER-DRAFT-STOCK-01 — Hotfix 409 `stock_conflict` khi thêm sách ngoài
+
+- **Mục tiêu (owner 17/12)**: thêm Sách ngoài vào đơn bị 409, form báo "Tồn vừa thay đổi".
+- **Nguyên nhân**: sau mỗi lần thêm/sửa/xóa dòng ở đơn Nháp, `OrderInventory.checkDraft` kiểm tồn mọi sách website trong đơn. Nháp không giữ tồn, nên khi một sách trong đơn bị bán/giữ hết ở nơi khác (hoặc vào Thùng rác) thì mọi thao tác, kể cả thêm sách ngoài và xóa dòng khác, đều bị từ chối.
+- **Sửa**: `checkDraft(id, book)` chỉ kiểm sách website đang thêm hoặc tăng số lượng; xóa, giảm, sửa giá/lô và sách ngoài không kiểm. `KEEP`/chốt bill vẫn kiểm toàn bộ qua `sync`. Câu lỗi Nhập lại Excel bỏ "hoặc sách khác".
+- **File**: `OrderInventory`, `OrderDraftService`, `OrderImportService`, `OrderDraftTest`, `OrderImportServiceTest`, `docs/product/ORDERS.md`, `docs/product/ORDER_ITEMS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: 2 test mới đỏ trước khi sửa (đúng `stock_conflict`, `book_trashed`), xanh sau sửa. `bash code/backend/run-local.sh -B -ntp verify` từ root: 864 test, 0 lỗi, 3 bỏ qua. Frontend không đổi nên không chạy test.
+- **Giới hạn**: chưa bấm lại trên trình duyệt; chưa xem được đơn gặp lỗi (không có ở `me_may_dev`), kết luận dựa trên code và test tái hiện.
+- **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy backend rồi thử lại đúng đơn bị lỗi.
+
+### 2026-12-17 — ORDER-SOLD-OUT-LABEL-01 — Nhãn đỏ "Hết hàng" khi chọn sách vào đơn
+
+- **Yêu cầu (owner 17/12)**: owner xác nhận nguyên nhân của ORDER-DRAFT-STOCK-01 là MM-000121 đã được keep ở đơn khác; muốn nhãn đỏ để không chọn nhầm sách đã giữ hết.
+- **Quyết định**: nhãn hiện khi **còn bán 0**, dù do đã giữ hay tổng 0; còn cuốn bán được thì không hiện. Vẫn cho chọn để dùng Tăng tồn nhanh.
+- **File**: `order-item-form.html`, `.scss`, `.spec.ts`, `docs/product/ORDER_ITEMS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra** (từ `code/frontend`): `npx ng test --watch=false --include='src/app/features/admin/orders/**/*.spec.ts'` 468/468; `npm run build` đạt (2 cảnh báo budget có sẵn). Trình duyệt local DH id 17: MM-000010 (tổng 2, giữ 2) có nhãn, MM-000011 (giữ 1, còn bán 2) không có. Chưa chạy full suite, chưa xem trên điện thoại.
+- **Tiếp theo**: owner duyệt commit/push `dev`; deploy frontend. Thay đổi còn local.
+
+### 2026-12-17 — ORDER-DRAFT-HOLD-01 — Thiết kế đơn Nháp trừ tồn ngay (chưa code)
+
+- **Yêu cầu (owner 17/12)**: sách trong đơn Nháp trừ tồn ngay, không đợi Đang keep.
+- **Quyết định**: owner duyệt thiết kế, gồm không tự nhả đơn Nháp để lâu. Dùng lại `order_reservation`; mã không đủ tồn ở đơn cũ/khôi phục mang nhãn "Thiếu tồn" thay vì chặn cả đơn.
+- **Phát hiện khi đọc code**: tách đơn ghi phần giữ theo dòng nên phải chặn tạo phần giữ cho mã đang thiếu; Thùng rác chưa trả tồn vì trước đây Nháp không giữ; cache public tự xóa khi backend khởi động nên V54 không cần bước riêng.
+- **File**: `docs/specs/ORDER_DRAFT_HOLD.md`, `docs/specs/ORDER_DRAFT_HOLD_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ đọc code, chưa chạy test cho phần này.
+- **Tiếp theo**: owner xem plan và chọn cách thực thi. Thay đổi còn local trên `dev`, cùng nhãn "Hết hàng" chưa commit.
+
+### 2026-12-17 — ORDER-DRAFT-HOLD-01 — Code, kiểm và review đơn Nháp trừ tồn ngay
+
+- **Mục tiêu**: owner duyệt plan và cho làm ngay trong phiên; branch `claude/draft-hold` từ `dev`.
+- **Phạm vi**: `OrderInventory.syncDraft`/`moveHeld`, `OrderDraftService`, `OrderSplitService`, `OrderTrashService`, hook `RecordTrash.changed`, `OrderItem.stockShort`, `V54__hold_draft_stock.sql`; frontend nhãn Thiếu tồn, hộp keep nêu tên sách thiếu, tăng tồn nhanh; tài liệu sản phẩm, rollout, verification.
+- **Quyết định khi code**: audit V54 lấy `order_items.created_by` vì `orders.created_by` có thể trống; tách đơn Nháp nay cũng khóa sách theo thứ tự ID (hết phần để sau của ORDER-SPLIT-01). 15 test cũ khẳng định "Nháp không trừ tồn" được đổi theo spec.
+- **Kiểm tra**: xem [verification](verification/ORDER_ITEMS_VERIFICATION.md). Test mới chạy đỏ trước khi sửa. `me_may_dev` đã lên V54 (MM-000011 còn bán 2 → 1).
+- **Review độc lập, đã sửa**: mốc cấm rollback là ngay sau khi V54 chạy; hộp keep nói sai khi đơn thiếu tồn; chữ cũ ở hộp Đánh dấu hết hàng, Thùng rác và tài liệu.
+- **Để sau**: Nhập lại Excel chuyển cuốn cuối A → C trong khi sửa đơn B đang thiếu cùng mã có thể bị từ chối cả file (ghi ở ORDER_ITEMS §1); nhập Excel khóa sách từng bước nên có thể deadlock với người khác đang sửa (có từ trước, PostgreSQL tự hủy một bên, không mất tồn).
+- **Tiếp theo**: owner duyệt gộp và push `dev`; trước deploy chạy truy vấn đơn Nháp ở rollout V54. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.
+
+### 2026-12-17 — ORDER-LOT-REQUIRED-01 — Lô hàng bị null, bắt buộc lô, ảnh nhẹ
+
+- **Mục tiêu (owner 17/12, duyệt 9 câu hỏi)**: ảnh tìm sách nhẹ hơn, kệ sách tải ảnh đúng lúc, tìm nguyên nhân lô bị `null`, bắt buộc lô; sau đó thêm nén ảnh bill.
+- **Nguyên nhân lô `null`**: Angular mặc định chờ bộ gõ chốt chữ (`compositionend`) mới ghi vào form. Nhấn Enter khi chữ còn gạch chân thì form gửi giá trị cũ, là rỗng sau khi xóa lô điền sẵn. Sửa chung bằng `COMPOSITION_BUFFER_MODE=false` ở `app.config.ts`.
+- **Kệ sách**: ảnh đã `loading="lazy"` nhưng Chrome tải trước rất xa; nay `BookCarousel` dùng IntersectionObserver 300px. HTML SSR không còn ảnh bìa trong kệ, tên và link sách vẫn còn.
+- **Quyết định khi code**: thu nhỏ ảnh ở frontend (pipe `coverThumb`) thay vì đổi URL backend trả về, vì trang danh sách sách nối thêm `?v=`. Điền sẵn lô bỏ qua dòng không có lô. Ảnh bill chụp cuộn dài giữ bề ngang ≥ 900px.
+- **File**: `app.config.ts`, `order-item-form`, `order-detail`, `shared/cover-thumb`, `shared/compress-photo`, `book-carousel`, `book-card`, các trang admin có ảnh bìa; `OrderDraftService`, `OrderImportPlanner`, `OrderDtos` (bỏ 3 constructor không có lô, chỉ test dùng), `MediaService`, `MediaReadService`, `CloudinaryMediaGateway`, `AdminMediaController`.
+- **Kiểm tra và giới hạn**: [verification](verification/ORDER_ITEMS_VERIFICATION.md). Các dòng production đã lưu `null` không tự khôi phục, phải nhập lại.
+- **Branch**: worktree `../me-may-lot`, tách khỏi `claude/draft-hold` (V54, chưa gộp `dev`); hai branch cùng sửa `order-item-form`, `OrderDraftService` và nhiều test nên khi gộp sau cần chạy lại test và thêm lô vào test của V54.
+- **Tiếp theo**: owner duyệt commit và gộp `dev`.
+
+### 2026-12-17 — DEV-MERGE-01 — Gộp `claude/draft-hold` và `claude/required-lot` vào `dev`
+
+- **Yêu cầu (owner 17/12)**: gộp cả hai branch vào `dev`.
+- **Xung đột**: `OrderKeepTest` giữ bản V54 và thêm lô; DEV_LOG, PROGRESS, verification giữ cả hai phần. Test của V54 được thêm lô vì lô nay bắt buộc. Code chạy không có xung đột.
+- **Kiểm tra trên bản đã gộp**: backend `verify` 876 test (0 lỗi, 3 bỏ qua), frontend 1174 test, build đạt. Chưa bấm lại trên trình duyệt sau khi gộp.
+- **Deploy**: theo rollout V54 (backend trước frontend, không rollback code sau V54). Giao diện cũ gửi dòng trống lô sẽ bị backend mới từ chối 400 tới khi tải lại trang.
+- **Cập nhật (17/12)**: owner yêu cầu push `dev` và xóa các branch `claude/` local đã gộp.
+- **Tiếp theo**: owner merge `main` và deploy theo rollout V54.
+
+### 2026-12-17 — FOOTER-REDESIGN-01 — Thiết kế lại footer 3 cột, embed_page Facebook và nút lên đầu trang
+
+- **Yêu cầu & quyết định (`/grill-me`, owner 17/12)**: xóa `dev-ui` cũ, tạo `dev-ui` mới từ `dev` (`10f34e5`) trong worktree riêng `../me-may-ui`; thiết kế lại footer 3 cột desktop (trái: `HỖ TRỢ KHÁCH HÀNG` gồm `/sach`, `/ve-chung-toi`, `/#cau-hoi-thuong-gap`, `/quan-tam` + `CHÍNH SÁCH` gồm 3 trang; giữa: logo tròn + `Mẹ Mây` + slogan căn giữa cùng 4 dòng Địa chỉ/Hotline/Email/Giờ trả lời `8:30 – 20:30 mỗi ngày` có icon tròn và dòng lưu ý keep; phải: `KẾT NỐI VỚI CHÚNG TÔI` dùng Facebook Page Plugin iframe `plugins/page.php` `340×330` `loading="lazy"` đặt trên thẻ Fanpage dự phòng + 3 icon `CÁC KÊNH KHÁC`); tablet 2 hàng; mobile xếp theo thứ tự Thông tin tiệm → Hỗ trợ & Chính sách → Kết nối; cập nhật Chính sách bảo mật nêu rõ khung nhúng Facebook từ Meta; thêm nút tròn đỏ `#b32635` cuộn lên đầu trang (desktop `44×44px` hiện khi `scrollY > 360px`; mobile `40×40px` hiện khi `scrollY > 450px`, đặt trên Bottom Nav và nhấc lên `80px + safe-area` ở `/sach/:slug`).
+- **File thay đổi**: `code/frontend/src/app/app.config.ts` (`withInMemoryScrolling({ anchorScrolling: 'enabled' })`), `public-layout.ts`, `public-layout.html`, `styles.scss`, `privacy-page.html`, `app.spec.ts`, `public-layout.spec.ts`, `privacy-page.spec.ts`, `docs/product/DESIGN.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (từ `code/frontend` trong `../me-may-ui`, sau chỉnh cuối `align-items: center` cho `.footer-contact-list li`): `npm test -- --watch=false` đạt `120` file / `1176` test; `npm run build` và `npm run build:workers` đạt (chỉ còn 2 cảnh báo style budget có sẵn ở `book-detail.scss` và `search-bar.scss`). Owner kiểm tra trực tiếp trên `http://localhost:4299/` phát hiện icon tròn cột giữa bị lệch trên dòng địa chỉ 2 dòng → đã sửa căn giữa; kiểm tra tự động qua Chrome DevTools MCP chưa chạy được do lỗi kết nối WebSocket `403` / thiếu `DevToolsActivePort`.
+- **Branch**: hoàn tất trên `dev-ui`, push `origin/dev-ui`, gộp và push `origin/dev` (không merge `main`).
+- **Tiếp theo**: khắc phục kết nối Chrome DevTools MCP rồi kiểm tra lại trực quan đa kích thước (nhất là chiều cao thực tế `plugins/page.php` trên Chrome và mobile 390px) trước khi merge `main` / deploy.

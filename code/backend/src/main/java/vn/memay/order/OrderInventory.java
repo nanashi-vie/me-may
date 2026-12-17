@@ -12,13 +12,19 @@ public class OrderInventory {
  private final OrderRepository db;private final BookStockService stock;
  public OrderInventory(OrderRepository db,BookStockService stock){this.db=db;this.stock=stock;}
  public Map<Long,Long> desired(long id){var result=new TreeMap<Long,Long>();for(var i:db.items(id))if(i.bookCopyId()!=null)result.merge(Long.parseLong(i.bookCopyId()),i.quantity(),Math::addExact);return result;}
- public void checkDraft(long id){var amounts=desired(id);stock.lockAll(new ArrayList<>(amounts.keySet()));
-  for(var a:amounts.entrySet()){
-   if(Boolean.TRUE.equals(db.jdbc.queryForObject("select deleted_at is not null from book_copy where id=?",Boolean.class,a.getKey())))throw new AdminApiException(409,"book_trashed");
-   long available=db.jdbc.queryForObject("select coalesce(sum(stock),0) from book_variant where book_copy_id=?",Long.class,a.getKey());
-   if(a.getValue()>available)throw new AdminApiException(409,"stock_conflict");
+ /** Copies this order took out of the sellable stock, per book. */
+ public Map<Long,Long> held(long id){var result=new TreeMap<Long,Long>();for(var row:db.jdbc.queryForList("select book_copy_id,quantity from order_reservation where order_id=? and state='ACTIVE'",id))result.put(((Number)row.get("book_copy_id")).longValue(),((Number)row.get("quantity")).longValue());return result;}
+ /**
+  * A draft takes its website books out of the sellable stock at once (owner 17/12/2026). Only the book just added or
+  * raised has to be there; a book that ran out elsewhere stays short on the draft and is tried again at the next edit.
+  */
+ public void syncDraft(long id,Long required,AdminUser actor){var amounts=desired(id);var held=held(id);var all=new TreeSet<>(amounts.keySet());all.addAll(held.keySet());stock.lockAll(new ArrayList<>(all));
+  for(long book:all){long have=held.getOrDefault(book,0L),need=amounts.getOrDefault(book,0L);
+   if(need==have||need>have&&(required==null||required!=book)&&!available(book,need-have))continue;
+   stock.adjust(book,have-need,actor);hold(id,book,need);
   }
  }
+ private boolean available(long book,long quantity){return Boolean.TRUE.equals(db.jdbc.queryForObject("select b.deleted_at is null and (select coalesce(sum(v.stock),0) from book_variant v where v.book_copy_id=b.id)>=? from book_copy b where b.id=?",Boolean.class,quantity,book));}
  public void sync(long id,AdminUser actor){
   var amounts=desired(id);var current=db.jdbc.queryForList("select * from order_reservation where order_id=? order by book_copy_id",id);var all=new TreeSet<>(amounts.keySet());
   for(var row:current){if("CONSUMED".equals(row.get("state")))throw new AdminApiException(409,"transition_conflict");all.add(((Number)row.get("book_copy_id")).longValue());}
@@ -29,11 +35,12 @@ public class OrderInventory {
    if(row!=null||desired>0)hold(id,book,desired);
   }
  }
- /** After lines moved between two kept orders: each order holds exactly its own lines. The sellable stock is not touched. */
- public void moveHeld(long from,long to){
-  for(long id:List.of(from,to)){var amounts=desired(id);var all=new TreeSet<>(amounts.keySet());
-   for(var row:db.jdbc.queryForList("select book_copy_id,state from order_reservation where order_id=?",id)){if("CONSUMED".equals(row.get("state")))throw new AdminApiException(409,"transition_conflict");all.add(((Number)row.get("book_copy_id")).longValue());}
-   for(long book:all)hold(id,book,amounts.getOrDefault(book,0L));
+ /** After lines moved between two orders: each order holds exactly its own lines. The sellable stock is not touched; a book the first order was short of stays short on both. */
+ public void moveHeld(long from,long to){var held=held(from);
+  if(Boolean.TRUE.equals(db.jdbc.queryForObject("select exists(select 1 from order_reservation where order_id in (?,?) and state='CONSUMED')",Boolean.class,from,to)))throw new AdminApiException(409,"transition_conflict");
+  var left=desired(from);var moved=desired(to);
+  for(var h:held.entrySet()){long book=h.getKey(),stays=left.getOrDefault(book,0L),goes=moved.getOrDefault(book,0L);
+   if(goes>0&&h.getValue()==stays+goes){hold(from,book,stays);hold(to,book,goes);}
   }
  }
  private void hold(long id,long book,long quantity){db.jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,?,?) on conflict(order_id,book_copy_id) do update set quantity=excluded.quantity,state=excluded.state,updated_at=current_timestamp",id,book,quantity,quantity>0?"ACTIVE":"RELEASED");}

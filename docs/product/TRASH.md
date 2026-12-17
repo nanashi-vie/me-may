@@ -21,6 +21,8 @@ liệu đơn" trước đây, chỉ trong đúng các điều kiện dưới đ�
 - Tiền còn giữ = thu + chuyển vào − hoàn − chuyển ra ([tách đơn](ORDER_PAYMENTS.md#chuyển-tiền-khi-tách-đơn-owner-16122026)), không tính giao dịch đã vô hiệu. Đơn còn giữ tiền, đơn
   đang keep/đang đóng gói/hoàn tất và khách có đơn không bao giờ bị xóa.
   Điều kiện được kiểm lại lúc dọn và trong job.
+- Đơn Nháp vào Thùng rác trả sách website về số còn bán; khôi phục thì trừ lại, mã nào hết hoặc sách đang ở Thùng rác
+  thì đơn vẫn về và mã đó Thiếu tồn (17/12/2026). Sách đang nằm trong đơn Nháp không vào Thùng rác được (`book_reserved`).
 - Dọn đơn xóa dòng sách, reservation, kiện, hoàn hàng, ghi chú và lịch sử giao dịch
   của đơn đó (hộp thoại dọn nói rõ);
   không đổi tồn. Receipt chống lặp giữ lại với `order_id` rỗng. Mã không tái dùng.

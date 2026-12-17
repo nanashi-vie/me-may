@@ -1,3 +1,5 @@
+import { compressPhoto } from '../../../../shared/compress-photo/compress-photo';
+import { CoverThumb } from '../../../../shared/cover-thumb/cover-thumb';
 import { Pagination } from '../../../../shared/pagination/pagination';
 import {
   afterNextRender,
@@ -53,6 +55,7 @@ import {
   dueAmount,
   hasSavedBill,
   keepDeposit,
+  shortBooks,
   liveHandover,
   menuActions,
   paymentBadge,
@@ -104,7 +107,7 @@ type Panel =
   | 'edit';
 @Component({
   selector: 'app-order-detail',
-  imports: [
+  imports: [CoverThumb,
     Pagination,
     NgTemplateOutlet,
     DatePipe,
@@ -172,6 +175,7 @@ export class OrderDetailPage {
   readonly proofFileName = computed(() => this.paymentProof()?.name ?? '');
   readonly proofPreview = signal('');
   readonly proofError = signal('');
+  private proofTurn = 0;
   readonly viewing = signal<OrderPayment | null>(null);
   readonly checkingBooks = signal(false);
   /** Ticks clicked since this order was loaded; they win over what it says. */
@@ -193,6 +197,7 @@ export class OrderDetailPage {
   readonly panel = signal<Panel>('');
   readonly money = vnd;
   readonly keepDeposit = keepDeposit;
+  readonly shortBooks = shortBooks;
   readonly statusLabel = statusLabel;
   readonly orderIdOfCode = orderIdOfCode;
   readonly splitNoteOrder = splitNoteOrder;
@@ -242,7 +247,7 @@ export class OrderDetailPage {
     } catch {
       copied = false;
     }
-    const tab = window.open('https://shop.jtexpress.vn/orderTable', '_blank');
+    const tab = window.open('https://khachhang.jtexpress.vn/orderTable', '_blank');
     if (tab) tab.opener = null;
     this.toast.show(
       (copied ? `Đã chép mã ${code}.` : `Chưa chép được mã ${code}, hãy chép tay.`) +
@@ -1000,7 +1005,9 @@ export class OrderDetailPage {
         });
     this.chooseProof(file);
   }
-  chooseProof(file: File | null) {
+  /** The photo is made lighter first; a newer choice or a cancel drops the answer still on its way. */
+  async chooseProof(file: File | null) {
+    const turn = ++this.proofTurn;
     if (this.proofPreview()) URL.revokeObjectURL?.(this.proofPreview());
     this.proofPreview.set('');
     this.paymentProof.set(null);
@@ -1014,8 +1021,11 @@ export class OrderDetailPage {
       this.proofError.set('Ảnh tối đa 10 MB.');
       return;
     }
-    this.paymentProof.set(file);
-    this.proofPreview.set(URL.createObjectURL?.(file) ?? '');
+    const proof = await compressPhoto(file);
+    if (turn !== this.proofTurn) return;
+    this.proofError.set('');
+    this.paymentProof.set(proof);
+    this.proofPreview.set(URL.createObjectURL?.(proof) ?? '');
   }
   proofUrl(p: OrderPayment) {
     return this.api.proofUrl(this.order()!.id, p.id);

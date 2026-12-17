@@ -30,7 +30,7 @@ class OrderSplitTest extends OrderShippingTestSupport {
  private long filled(){
   var b=ready();book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=10 where book_copy_id=?",book);
   long id=Long.parseLong(drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner).id());
-  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null),owner);
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null,null,null,"L"),owner);
   drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",b.id(),null,120000L,3L,260L,null,null,"2026-11-10","Lô 1"),owner);
   drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Outside split title",50000L,1L,100L,null,null,"2026-11-11","Lô 2"),owner);
   return id;
@@ -82,10 +82,10 @@ class OrderSplitTest extends OrderShippingTestSupport {
   long id=paid(100000);var d=orders.require(split(id,0,take(lines(id).get(1),1)),false);
   assertThat(d.status()).isEqualTo(Status.KEEPING);assertThat(d.payments()).isEmpty();assertThat(orders.require(id,false).totals().paidAmount()).isEqualTo(100000);
  }
- @Test void draftSplitMovesLinesWithoutReservations(){
+ @Test void draftSplitMovesLinesWithTheirHeldCopies(){
   long id=filled();long created=split(id,0,take(lines(id).get(1),2));
   assertThat(orders.require(created,false).status()).isEqualTo(Status.DRAFT);assertThat(orders.require(created,false).keepUntil()).isNull();
-  assertThat(stock()).isEqualTo(10);assertThat(held(id)).isEmpty();assertThat(held(created)).isEmpty();
+  assertThat(stock()).isEqualTo(5);verify(id);verify(created);assertThat(held(id)).containsEntry("quantity",3L);assertThat(held(created)).containsEntry("quantity",2L);
   assertThat(lines(id)).extracting(OrderItem::quantity).containsExactly(2L,1L,1L);assertThat(lines(created)).extracting(OrderItem::quantity).containsExactly(2L);
  }
  @Test void overdueKeepAndArchivedCustomerCanStillSplit(){

@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../../shared/cover-thumb/cover-thumb';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -20,7 +21,7 @@ import { BatchBooksResult, parseBookCodes, TopicApi, TopicDto } from '../topic-a
 
 @Component({
   selector: 'app-topic-books-dialog',
-  imports: [FormsModule],
+  imports: [CoverThumb, FormsModule],
   templateUrl: './topic-books-dialog.html',
   styleUrl: './topic-books-dialog.scss',
 })

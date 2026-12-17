@@ -280,13 +280,13 @@ describe('OrderDetail', () => {
     c.submitAction();
     expect(api.recordPayment).not.toHaveBeenCalled();
     expect(c.proofError()).toBe('Chọn ảnh bill chuyển khoản.');
-    c.chooseProof(new File(['x'], 'a.gif', { type: 'image/gif' }));
+    await c.chooseProof(new File(['x'], 'a.gif', { type: 'image/gif' }));
     expect(c.proofError()).toBe('Chỉ nhận ảnh JPG hoặc PNG.');
-    c.chooseProof(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }));
+    await c.chooseProof(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }));
     expect(c.proofError()).toBe('Ảnh tối đa 10 MB.');
     expect(c.paymentProof()).toBeNull();
     const file = png();
-    c.chooseProof(file);
+    await c.chooseProof(file);
     c.payment.note = 'Đợt 1';
     c.submitAction();
     const [id, body, proof] = api.recordPayment.mock.calls[0] as any[];
@@ -331,7 +331,7 @@ describe('OrderDetail', () => {
     f.detectChanges();
     const confirm = () => buttonNamed(f, 'Xác nhận')!;
     expect(confirm().disabled).toBe(true);
-    c.chooseProof(png());
+    await c.chooseProof(png());
     f.detectChanges();
     expect(confirm().disabled).toBe(false);
   });
@@ -380,6 +380,42 @@ describe('OrderDetail', () => {
     expect(ignoredPaste.defaultPrevented).toBe(false);
     expect(c.paymentProof()).toBeNull();
   });
+  it('sends the lighter copy of a receipt and drops one replaced or cleared while it was made', async () => {
+    const { f, c, api } = await setup();
+    const turns: ((photo: object) => void)[] = [];
+    vi.stubGlobal('createImageBitmap', () => new Promise((done) => turns.push(done)));
+    const make = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(((tag: string) =>
+      tag !== 'canvas'
+        ? make(tag)
+        : {
+            getContext: () => ({ fillRect: () => {}, drawImage: () => {} }),
+            toBlob: (done: (b: Blob) => void) => done(new Blob([new Uint8Array(10)], { type: 'image/jpeg' })),
+          }) as any);
+    const photo = { width: 100, height: 200, close: () => {} };
+    const file = (name: string) => new File([new Uint8Array(500)], name, { type: 'image/png' });
+    try {
+      c.openPayment('DEPOSIT');
+      c.payment.amount = 100000;
+      const [first, second] = [c.chooseProof(file('cu.png')), c.chooseProof(file('moi.png'))];
+      c.submitAction();
+      expect(api.recordPayment).not.toHaveBeenCalled();
+      turns[1](photo);
+      await second;
+      turns[0](photo);
+      await first;
+      expect([c.proofFileName(), c.paymentProof()!.size, c.proofError()]).toEqual(['moi.jpg', 10, '']);
+      const late = c.chooseProof(file('huy.png'));
+      c.chooseProof(null);
+      turns[2](photo);
+      await late;
+      expect(c.paymentProof()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      f.destroy();
+    }
+  });
   it('titles the refund form and still asks to confirm the actual refund', async () => {
     const { f, c, api } = await setup();
     c.order.set({ ...detail, totals: { ...detail.totals, paidAmount: 5000 } });
@@ -387,7 +423,7 @@ describe('OrderDetail', () => {
     f.detectChanges();
     expect(f.nativeElement.querySelector('#payment-dialog h2').textContent.trim()).toBe('Hoàn tiền');
     c.payment.amount = 5000;
-    c.chooseProof(png());
+    await c.chooseProof(png());
     c.submitAction();
     expect(api.recordPayment).not.toHaveBeenCalled();
     c.actualConfirmed = true;
@@ -400,7 +436,7 @@ describe('OrderDetail', () => {
     c.openPayment('DEPOSIT');
     const file = png();
     c.payment.amount = 100000;
-    c.chooseProof(file);
+    await c.chooseProof(file);
     c.submitAction();
     expect(c.pending()).toBeTruthy();
     c.retry();
@@ -502,10 +538,33 @@ describe('OrderDetail', () => {
     f.detectChanges();
   }
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  it('marks the draft books that are out of stock', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    c.order.set(billable({ status: 'DRAFT', items: [{ ...line, id: '1', titleSnapshot: 'Held', stockShort: false }, { ...line, id: '2', titleSnapshot: 'Gone', stockShort: true }] }));
+    await settle(f);
+    const rows = [...f.nativeElement.querySelectorAll('tr[data-item]')] as HTMLElement[];
+    expect(rows.map((r) => text(r.querySelector('.sold-out')))).toEqual(['', 'Thiếu tồn']);
+  });
+  it('names the short books in the keep dialog', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    const held = { ...line, id: '1', bookCodeSnapshot: 'MM-000001', titleSnapshot: 'Held', stockShort: false };
+    const gone = { ...line, id: '2', bookCodeSnapshot: 'MM-000002', titleSnapshot: 'Gone', stockShort: true };
+    c.order.set(billable({ status: 'DRAFT', items: [held, gone] }));
+    c.panel.set('keep');
+    await settle(f);
+    expect(text(f.nativeElement.querySelector('.keep-short'))).toBe('Thiếu tồn: Gone (MM-000002). Bỏ khỏi đơn hoặc tăng tồn thì mới keep được.');
+    expect(text(f.nativeElement.querySelector('.inline-form'))).not.toContain('Sách đã được trừ tồn');
+    c.order.set(billable({ status: 'DRAFT', items: [held] }));
+    await settle(f);
+    expect(f.nativeElement.querySelector('.keep-short')).toBeNull();
+    expect(text(f.nativeElement.querySelector('.inline-form'))).toContain('Sách đã được trừ tồn từ lúc thêm vào đơn.');
+  });
   it('puts one main action in the header and the rest behind the menu', async () => {
     const { f, c } = await setup();
     for (const [patch, primary] of [
-      [{ status: 'DRAFT', fulfillmentType: 'KEEP' }, 'Bắt đầu keep & trừ tồn'],
+      [{ status: 'DRAFT', fulfillmentType: 'KEEP' }, 'Bắt đầu keep'],
       [{ status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] }, 'Đã bàn giao vận chuyển'],
       [{ status: 'COMPLETED' }, 'Hoàn đơn'],
     ] as const) {
@@ -576,7 +635,7 @@ describe('OrderDetail', () => {
       const button = () => f.nativeElement.querySelector('.jnt-open') as HTMLButtonElement | null;
       button()!.click();
       await settle(f);
-      expect(steps).toEqual(['copy 842800765741', 'open https://shop.jtexpress.vn/orderTable']);
+      expect(steps).toEqual(['copy 842800765741', 'open https://khachhang.jtexpress.vn/orderTable']);
       expect(tab.opener).toBeNull();
       expect(toast).toHaveBeenLastCalledWith('Đã chép mã 842800765741.');
       writeText.mockRejectedValueOnce(new Error('denied'));
@@ -864,7 +923,7 @@ describe('OrderDetail', () => {
     api.detail.mockReturnValue(of(billable({ version: 4, totals: { ...billable().totals, paidAmount: 100000 } })));
     c.openPayment('DEPOSIT');
     c.payment.amount = 100000;
-    c.chooseProof(new File([new Uint8Array([137, 80, 78, 71])], 'bill.png', { type: 'image/png' }));
+    await c.chooseProof(new File([new Uint8Array([137, 80, 78, 71])], 'bill.png', { type: 'image/png' }));
     c.submitAction();
     await settle(f);
     expect(c.order()!.version).toBe(4);
@@ -966,7 +1025,7 @@ describe('OrderDetail', () => {
     }));
     await settle(f);
     const el = f.nativeElement as HTMLElement;
-    expect(el.querySelector('.item-table img.cover')!.getAttribute('src')).toBe('/cover/1');
+    expect(el.querySelector('.item-table img.cover')!.getAttribute('src')).toBe('/cover/1?size=320&format=webp');
     expect(el.querySelectorAll('.item-table .cover.empty').length).toBe(1);
     const customer = text(el.querySelector('.customer-card'));
     for (const part of ['Reader', 'KH-000007', '0909999999', 'TikTok · tt.reader']) expect(customer).toContain(part);

@@ -1,7 +1,8 @@
 <article class="book-card">
   <div class="cover-wrap">
   <a [routerLink]="path(book())" class="cover-link" tabindex="-1" aria-hidden="true">
-    @if (cover(); as picture) {
+    @if (!showCover() && cover()) {
+    } @else if (cover(); as picture) {
       <picture>
         @if (picture.webp) { <source type="image/webp"
           [attr.srcset]="picture.webp"

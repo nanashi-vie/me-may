@@ -257,7 +257,8 @@
                 @if (book.frontContentPath) {
                   <img
                     class="cover-thumb"
-                    [src]="book.frontContentPath + '?v=' + book.version"
+                    [src]="book.frontContentPath + '?v=' + book.version | coverThumb"
+                    loading="lazy"
                     [alt]="book.title || book.bookCode"
                   />
                 } @else {
@@ -344,9 +345,9 @@
         @if (books.length === 1) {
           <p>{{ books[0].title || 'Chưa có tên' }} ({{ books[0].bookCode }}): tồn kho <strong>{{ soldOutTotal() }} → 0</strong>.
             @if (books[0].publication === 'PUBLISHED') { Sách vẫn công khai với trạng thái hết hàng. }
-            Đơn đang keep không đổi.</p>
+            Sách đang giữ cho đơn Nháp, đơn keep không đổi.</p>
         } @else {
-          <p>{{ books.length }} cuốn, tổng tồn kho <strong>{{ soldOutTotal() }} → 0</strong>. Trạng thái xuất bản và đơn đang keep không đổi.</p>
+          <p>{{ books.length }} cuốn, tổng tồn kho <strong>{{ soldOutTotal() }} → 0</strong>. Trạng thái xuất bản và sách đang giữ cho đơn Nháp, đơn keep không đổi.</p>
         }
         <button type="button" class="secondary" autofocus [disabled]="mutationBusy()" (click)="soldOutDialog.close()">Hủy</button>
         <button type="button" [disabled]="mutationBusy()" (click)="confirmSoldOut(soldOutDialog)">Đánh dấu hết hàng</button>

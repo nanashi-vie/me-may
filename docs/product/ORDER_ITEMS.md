@@ -29,6 +29,13 @@ CATALOG lưu book_copy_id/listing_id khớp nhau và snapshot mã/tên/giá/tr�
 Ảnh để nhận diện, thiếu có fallback; không giữ media vĩnh viễn vì item.
 
 DRAFT/KEEPING được thêm/sửa/xóa; KEEPING xóa/giảm quantity bắt buộc nhập lý do.
+**Đơn Nháp trừ tồn ngay (owner duyệt 17/12/2026):** thêm/tăng sách website trừ tồn, thiếu → 409 `stock_conflict`; giảm,
+xóa dòng, hủy đơn, vào Thùng rác trả lại. Mã không đủ tồn ở đơn cũ (V54) hoặc đơn khôi phục mang nhãn đỏ **Thiếu tồn**
+(`stockShort`): giữ đủ mọi cuốn của mã đó hoặc không giữ cuốn nào. Đơn vẫn sửa được; mỗi lần sửa sách hệ thống thử giữ
+lại các mã này, keep/chốt bill bắt buộc phải đủ. Không tự nhả đơn Nháp để lâu. Giới hạn: file Nhập lại vừa chuyển cuốn
+cuối từ đơn A sang đơn C, vừa sửa đơn Nháp B đang thiếu đúng mã đó thì B có thể lấy trước và cả file bị từ chối; tách hai file.
+Form Thêm sách gắn nhãn đỏ "Hết hàng" cạnh tên sách website còn bán 0 (gồm cả sách đã giữ hết cho đơn khác),
+ở kết quả tìm, sách đã chọn và gợi ý trùng tên (17/12/2026).
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
@@ -116,10 +123,12 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   Ngày bán vẫn dùng cho bảng Sách và các bộ lọc ở mục này.
 - **Lô hàng** (`lot_label`, tối đa 60 ký tự, V41; cả sách website từ V52, 11/12): lưu theo **từng dòng
   đơn**, không lưu vào sách, vì cùng một cuốn có thể thuộc lô khác nhau (thêm hai dòng). Chữ tự do theo
-  quy tắc của chủ tiệm, không bắt buộc; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang
-  Trọng lượng (5:5). Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Sách ngoài
-  mới điền sẵn lô của Sách ngoài thêm gần nhất trong đơn; sách website để trống. Chuyển sang sách website
-  bằng gợi ý thì giữ lô đang nhập; tự đổi Nguồn sách thì ô về trống, quay lại Sách ngoài trả lô cũ.
+  quy tắc của chủ tiệm, **bắt buộc từ 17/12/2026**; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang
+  Trọng lượng (5:5). Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Dòng
+  mới (cả hai nguồn) điền sẵn lô của dòng thêm gần nhất có lô trong đơn; dòng đầu tiên để trống. Đổi Nguồn
+  sách giữ lô đang nhập.
+- **Bắt buộc lô** (owner 17/12): mọi lần thêm hoặc sửa dòng, kể cả sửa sách của đơn Hoàn tất; thiếu → 400
+  `lotLabel`. Dòng cũ trống lô để nguyên tới khi có người sửa; keep, đóng gói, bàn giao, tách đơn không bị chặn.
   Không lên bill. Lọc và cộng theo lô: §4.2.
 - Audit dòng (`orderItems`) có ngày bán và lô; request không có `soldOn`/`lotLabel` giữ
   fingerprint cũ (idempotency trước V41).
@@ -229,12 +238,13 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
   tất** chỉ nhận sửa **Lô hàng** và **Ngày bán** trên các dòng sách có sẵn (không thêm dòng, không gợi ý
   xóa dòng thiếu trong file, không sửa SL/giá/trọng lượng/tên/thể loại, không đụng tồn kho/reservation/tiền/vận đơn).
 - **Khớp dòng trong đơn**: theo Mã dòng → Mã sách → Tên sách trùng hẳn. Nhiều dòng trùng tên thì ưu
-  tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá bắt buộc, SL trống = 1, Ngày bán trống =
+  tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá và Lô hàng bắt buộc, SL trống = 1, Ngày bán trống =
   hôm nay; sách ngoài cần Tên sách và Trọng lượng; đơn Hoàn tất báo lỗi bỏ qua dòng thêm).
 - **Cần tích mới làm**: cuốn web có mà file không có ở đơn Nháp/Đang keep (mặc định giữ lại, tích để xóa);
   dòng thêm có tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.
 - **Dòng lỗi bị bỏ qua kèm lý do, dòng khác vẫn nhập**: sai Mã đơn, Mã khách khác khách của đơn, Mã
-  dòng lặp hoặc thuộc đơn khác, số/ngày sai, công thức không có kết quả, đơn Đang đóng gói có
+  dòng lặp hoặc thuộc đơn khác, số/ngày sai, thiếu lô ở dòng thêm mới hoặc dòng có thay đổi mà cả web lẫn file đều
+  trống lô (17/12; ô trống vẫn giữ lô đang có trên web, dòng không đổi gì không báo), công thức không có kết quả, đơn Đang đóng gói có
   thay đổi ("chỉ để xem"), hoặc đơn Hoàn tất thêm dòng/sửa ngoài Lô hàng và Ngày bán. Mã dòng lặp thì bỏ qua mọi dòng
   mang mã đó. Cuốn của dòng lỗi (kể cả dòng sai Mã đơn) không bị coi là thiếu trong file. Tên khách khác hồ sơ
   (mọi kênh liên hệ) chỉ cảnh báo.
@@ -254,13 +264,12 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 Dùng khi chủ vừa tìm thấy thêm cuốn mà web đang báo hết. Chỉ ở form **Thêm** sách, không có ở sửa dòng và
 nhập Excel.
 
-- Thiếu bao nhiêu nút ghi đúng bấy nhiêu: "Có thêm N cuốn, tăng tồn a → b". Đơn Đang keep cần đúng số lượng đang
-  nhập; đơn Nháp cộng thêm các dòng cùng mã đã có trong đơn (Nháp chưa trừ tồn). Đang có cuốn giữ cho đơn khác
-  thì nhắc "Đang giữ N cuốn cho đơn keep…".
+- Thiếu bao nhiêu nút ghi đúng bấy nhiêu: "Có thêm N cuốn, tăng tồn a → b". Số thiếu tính từ số lượng
+  đang nhập cộng các dòng cùng mã đang Thiếu tồn trong đơn. Đang có cuốn được giữ
+  thì nhắc "Đang giữ N cuốn cho đơn khác hoặc đơn này…".
 - Bấm nút mới chỉ là chọn (`aria-pressed`, bấm lại để bỏ). Tồn tăng **cùng transaction** với Thêm vào đơn: hủy hoặc
   lưu lỗi thì tồn không đổi, gửi lại cùng yêu cầu chỉ tăng một lần. Đổi sách, số lượng hoặc nguồn thì bỏ chọn.
-- Đơn Nháp chưa giữ sách nên cuốn vừa tăng vẫn còn bán tới khi đơn chuyển sang keep; xóa dòng thì cuốn đó vẫn ở trong
-  kho. Sách Ẩn tăng tồn vẫn Ẩn.
+- Cuốn vừa tăng vào đơn ngay, kể cả đơn Nháp (17/12/2026); xóa dòng thì cuốn đó về lại số còn bán. Sách Ẩn tăng tồn vẫn Ẩn.
 - API: `POST /{id}/items` nhận `addStock` (≥ 1), `expectedStock` và `expectedReserved` (số còn bán, số đang giữ chủ đã thấy), phải gửi
   cả ba. Một trong hai số đã khác (kể cả tab khác vừa tăng tồn cho một đơn keep) →
   409 `stock_changed`, form giữ nội dung và đọc lại tồn; số thêm khác phần thiếu thật, gửi cho sách ngoài hoặc
@@ -300,7 +309,7 @@ cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và 
 - Đơn mới chép khách, người nhận, hãng, trạng thái, ngày bắt đầu/hạn/số lần gia hạn keep; phí ship, COD, hình thức thu để trống. Khách đã
   lưu trữ và đơn quá hạn vẫn tách được.
 - Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
-  đơn mới có dòng mới. Phần giữ tồn chuyển thẳng, số còn bán không đổi lúc nào.
+  đơn mới có dòng mới. Phần giữ tồn chuyển thẳng (cả đơn Nháp), số còn bán không đổi lúc nào; mã Thiếu tồn vẫn thiếu ở cả hai đơn.
 - Cân nặng hai đơn tính lại (cân nhập tay của đơn cũ: giữ, cần xem lại), COD đơn cũ cần xem lại, phí ship đơn cũ giữ. Chính sách ship
   tính theo từng đơn nên có thể tăng tổng ship.
 - `POST /{id}/split` `{version, requestId, items[{itemId, quantity}], transferAmount}` (OWNER, mutation `ORDER_SPLIT`) trả kết quả đơn cũ kèm

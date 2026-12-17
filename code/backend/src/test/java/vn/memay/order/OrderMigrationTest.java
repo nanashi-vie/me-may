@@ -128,4 +128,47 @@ class OrderMigrationTest {
    assertThatThrownBy(()->jdbc.update("update order_payments set proof_key='x',proof_mime='image/png',proof_bytes=1,proof_sha256=repeat('a',64) where transaction_type='TRANSFER_IN'")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
   }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
  }
+ /** Two drafts list the same last copy: the older one gets it, and nothing goes below zero. */
+ @Test void v54HoldsExistingDraftsOldestFirst(){
+  String schema="order_"+UUID.randomUUID().toString().replace("-","");var jdbc=PgTestData.jdbc(schema);
+  var cfg=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
+  try{
+   cfg.target("53").load().migrate();
+   long admin=jdbc.queryForObject("insert into admin_user(email,password_hash,role) values('owner@v54.test','x','OWNER') returning id",Long.class);
+   long customer=jdbc.queryForObject("insert into customer(full_name) values('Synthetic customer') returning id",Long.class);
+   long last=book(jdbc,"MM-LAST",1),split=book(jdbc,"MM-SPLIT",2,1),gone=book(jdbc,"MM-GONE",5),kept=book(jdbc,"MM-KEPT",4);
+   jdbc.update("update book_copy set deleted_at=now() where id=?",gone);
+   // The newer order has the lower id: age decides, not id.
+   long newer=order(jdbc,customer,admin,"DRAFT","2026-12-02"),older=order(jdbc,customer,admin,"DRAFT","2026-12-01"),trashed=order(jdbc,customer,admin,"DRAFT","2026-11-01"),keeping=order(jdbc,customer,admin,"KEEPING","2026-11-01");
+   jdbc.update("update orders set deleted_at=now() where id=?",trashed);
+   line(jdbc,newer,last,admin,1);line(jdbc,older,last,admin,1);line(jdbc,trashed,split,admin,3);line(jdbc,keeping,kept,admin,1);
+   line(jdbc,older,split,admin,1);line(jdbc,older,split,admin,1);line(jdbc,older,gone,admin,1);
+   jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,1,'ACTIVE')",keeping,kept);
+   jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,0,'RELEASED')",older,last);
+   jdbc.update("insert into order_items(order_id,source_type,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) values(?,'MANUAL','Outside',1000,1,100,?)",older,admin);
+   cfg.target("54").load().migrate();
+   assertThat(jdbc.queryForList("select order_id||':'||book_copy_id||':'||quantity from order_reservation where state='ACTIVE'",String.class)).containsExactlyInAnyOrder(older+":"+last+":1",older+":"+split+":2",keeping+":"+kept+":1");
+   assertThat(jdbc.queryForList("select stock from book_variant where book_copy_id=?",Integer.class,last)).containsExactly(0);
+   assertThat(jdbc.queryForList("select stock from book_variant where book_copy_id=? order by sort_order",Integer.class,split)).containsExactly(1,0);
+   assertThat(jdbc.queryForList("select stock from book_variant where book_copy_id in (?,?) order by stock",Integer.class,gone,kept)).containsExactly(4,5);
+   assertThat(jdbc.queryForMap("select availability,version from book_copy where id=?",last)).containsEntry("availability","SOLD").containsEntry("version",1L);
+   assertThat(jdbc.queryForMap("select availability,version from book_copy where id=?",split)).containsEntry("availability","AVAILABLE").containsEntry("version",1L);
+   assertThat(jdbc.queryForObject("select version from book_copy where id=?",Long.class,kept)).isZero();
+   assertThat(jdbc.queryForObject("select updated_at>'2026-01-01' from listing where book_copy_id=?",Boolean.class,last)).isTrue();
+   assertThat(jdbc.queryForList("select action||':'||target_id||':'||actor_id||':'||(before_data->>'totalStock')||':'||(after_data->>'totalStock')||':'||aggregate_version from audit_event where target_type='BOOK'",String.class))
+    .containsExactlyInAnyOrder("ORDER_STOCK:"+last+":"+admin+":1:0:1","ORDER_STOCK:"+split+":"+admin+":3:1:1");
+  }finally{PgTestData.jdbc().execute("drop schema if exists "+schema+" cascade");}
+ }
+ private static long book(org.springframework.jdbc.core.JdbcTemplate jdbc,String code,int... stocks){
+  long id=jdbc.queryForObject("insert into book_copy(book_code,title,availability) values(?,'Website','AVAILABLE') returning id",Long.class,code);
+  jdbc.update("insert into listing(book_copy_id,slug,updated_at) values(?,lower(?),'2020-01-01')",id,code);
+  for(int i=0;i<stocks.length;i++)jdbc.update("insert into book_variant(book_copy_id,name,stock,sort_order) values(?,?,?,?)",id,stocks.length==1?null:"V"+i,stocks[i],i);
+  return id;
+ }
+ private static long order(org.springframework.jdbc.core.JdbcTemplate jdbc,long customer,long admin,String status,String day){
+  return jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,status,created_by,created_at) values(?,'KH-TEST','Synthetic customer',?,?,cast(? as timestamptz)) returning id",Long.class,customer,status,admin,day);
+ }
+ private static void line(org.springframework.jdbc.core.JdbcTemplate jdbc,long order,long book,long admin,int quantity){
+  jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) select ?,'CATALOG',book_copy_id,id,'MM','Website',1000,?,100,? from listing where book_copy_id=?",order,quantity,admin,book);
+ }
 }

@@ -31,8 +31,8 @@ class OrderCheckTest extends OrderShippingTestSupport {
     /** Two outside books, nothing checked. */
     private long twoBooks() {
         long id = draft();
-        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "First", 100000L, 2L, 200L, null), owner);
-        drafts.addItem(id, new ItemRequest(1L, UUID.randomUUID(), "MANUAL", null, "Second", 100000L, 1L, 200L, null), owner);
+        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "First", 100000L, 2L, 200L, null, null, null, "L"), owner);
+        drafts.addItem(id, new ItemRequest(1L, UUID.randomUUID(), "MANUAL", null, "Second", 100000L, 1L, 200L, null, null, null, "L"), owner);
         return id;
     }
 
@@ -52,7 +52,7 @@ class OrderCheckTest extends OrderShippingTestSupport {
 
     private void edit(long id, int index, String title, long price, long quantity, long weight) {
         drafts.updateItem(id, Long.parseLong(item(id, index).id()),
-                new ItemRequest(version(id), UUID.randomUUID(), "MANUAL", null, title, price, quantity, weight, null, "Synthetic"), owner);
+                new ItemRequest(version(id), UUID.randomUUID(), "MANUAL", null, title, price, quantity, weight, null, "Synthetic", null, "L"), owner);
     }
 
     private JsonNode row(String query, long id) throws Exception {
@@ -107,7 +107,7 @@ class OrderCheckTest extends OrderShippingTestSupport {
         edit(id, 1, "Renamed", 100000, 1, 200);
         assertThat(checks(id)).as("another title").containsExactly(true, false);
         checkAll(id);
-        drafts.addItem(id, new ItemRequest(version(id), UUID.randomUUID(), "MANUAL", null, "Third", 100000L, 1L, 200L, null), owner);
+        drafts.addItem(id, new ItemRequest(version(id), UUID.randomUUID(), "MANUAL", null, "Third", 100000L, 1L, 200L, null, null, null, "L"), owner);
         assertThat(checks(id)).as("new line").containsExactly(true, true, false);
     }
 

@@ -34,7 +34,7 @@ class OrderShippingTest extends OrderShippingTestSupport {
   assertThatThrownBy(()->shipping.finalizeOrder(id,noCod,owner)).isInstanceOf(AdminApiException.class);
   jdbc.update("update order_items set unit_weight_grams=null where order_id=?",id);
   assertThatThrownBy(()->shipping.finalizeOrder(id,shipping(1,30000L,300L,0),owner)).isInstanceOf(AdminApiException.class);
-  assertThat(orders.require(id,false).status()).isEqualTo(Status.DRAFT);assertThat(queries.detail(Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId()),owner).totalStock()).isEqualTo(1);
+  assertThat(orders.require(id,false).status()).isEqualTo(Status.DRAFT);assertThat(queries.detail(Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId()),owner).totalStock()).isZero();
  }
  @Test void changedItemsAfterWeightOverrideNeedExplicitReview(){
   long id=sale(1);jdbc.update("update orders set parcel_weight_grams=300,parcel_weight_overridden=true,parcel_weight_needs_review=true where id=?",id);
@@ -61,13 +61,13 @@ class OrderShippingTest extends OrderShippingTestSupport {
   var data=jdbc.queryForObject("select after_data::text from audit_event where target_type='ORDER' and target_id=? and aggregate_version=4",String.class,id);assertThat(data).contains("CORRECTED").doesNotContain("Synthetic receiver","0901234567");
  }
  @Test void keepFinalizeAndHandoffDoNotDecrementAgain(){
-  var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null),owner);
+  var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null,null,null,"L"),owner);
   checkAll(id);keeps.keep(id,new KeepRequest(1L,UUID.randomUUID(),true,"Owner exception"),owner);shipping.finalizeOrder(id,shipping(2,0L,300L,0),owner);shipping.ship(id,new ShipRequest(3L,UUID.randomUUID(),"TRACKKEEP01"),owner);
   assertThat(queries.detail(Long.parseLong(b.id()),owner).totalStock()).isZero();assertThat(jdbc.queryForObject("select state from order_reservation where order_id=?",String.class,id)).isEqualTo("CONSUMED");
  }
  @Test void directlyPackedDraftReopensAsKeepingWithAFreshDeadlineAndHeldStock(){
   var made=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(made.id());
-  var b=ready();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null),owner);
+  var b=ready();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null,null,null,"L"),owner);
   shipping.finalizeOrder(id,shipping(1,0L,300L,0),owner);
   keeps.reopen(id,new ReasonRequest(2L,UUID.randomUUID(),"Reconsider order"),owner);
   var d=orders.require(id,false);assertThat(d.status()).isEqualTo(Status.KEEPING);
@@ -75,7 +75,7 @@ class OrderShippingTest extends OrderShippingTestSupport {
   assertThat(queries.detail(Long.parseLong(b.id()),owner).totalStock()).isZero();assertThat(jdbc.queryForObject("select state from order_reservation where order_id=?",String.class,id)).isEqualTo("ACTIVE");
   keeps.extend(id,new ExtendRequest(3L,UUID.randomUUID(),d.keepUntil().atZone(OrderValidation.ZONE).toLocalDate().plusDays(1).toString(),"More time"),owner);
  }
- @Test void saveBillPersistsFlexibleDraftWithoutReservingOrMovingToPacking(){
+ @Test void saveBillPersistsFlexibleDraftWithoutChangingStockOrMovingToPacking(){
   long id=sale(1);long book=Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId());
   var partial=new ShippingRequest(1L,UUID.randomUUID(),"  ",null,"  ",25000L,null,false,false,525000L,false,"PP_CASH","MONTHLY",null,0L,null,"SPX");
   var saved=shipping.saveBill(id,partial,owner);
@@ -85,7 +85,7 @@ class OrderShippingTest extends OrderShippingTestSupport {
   assertThat(d.customerPaymentMode()).isEqualTo("MONTHLY");assertThat(d.codAmount()).isZero();
   assertThat(d.parcelWeightGrams()).isNull();assertThat(d.shipments()).isEmpty();
   assertThat(d.totals().orderTotal()).isEqualTo(525000L);assertThat(d.totals().provisional()).isFalse();
-  assertThat(queries.detail(book,owner).totalStock()).isEqualTo(1);
+  assertThat(queries.detail(book,owner).totalStock()).isZero();
   // Idempotent replay returns same version/status.
   assertThat(shipping.saveBill(id,partial,owner)).isEqualTo(saved);
   // Stale version returns 409 version_conflict; invalid phone returns 400.

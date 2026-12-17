@@ -525,48 +525,118 @@
 <main id="main" class="wrap"><router-outlet /></main>
 <footer class="site-footer">
   <div class="footer-inner wrap">
+    <div class="footer-links-col">
+      <div class="footer-group">
+        <h2 class="footer-heading">HỖ TRỢ KHÁCH HÀNG</h2>
+        <nav class="footer-nav-list" aria-label="Hỗ trợ khách hàng">
+          <a routerLink="/sach">Khám phá sách</a>
+          <a routerLink="/ve-chung-toi">Về chúng tôi</a>
+          <a routerLink="/" [fragment]="faqAnchorId" (click)="onFaqLinkClick($event)">Câu hỏi thường gặp</a>
+          <a routerLink="/quan-tam">Danh sách quan tâm</a>
+        </nav>
+      </div>
+      <div class="footer-group">
+        <h2 class="footer-heading">CHÍNH SÁCH</h2>
+        <nav class="footer-nav-list" aria-label="Chính sách">
+          <a routerLink="/chinh-sach-bao-mat">Chính sách bảo mật</a>
+          <a routerLink="/dieu-khoan-su-dung">Điều khoản sử dụng</a>
+          <a routerLink="/van-chuyen-doi-tra">Vận chuyển, keep đơn và đổi trả</a>
+        </nav>
+      </div>
+    </div>
     <div class="footer-info">
-      <a class="brand footer-brand" routerLink="/">Mẹ Mây</a>
-      <p class="footer-tagline">Mỗi cuốn sách, một lần khám phá mới.</p>
-      <nav class="footer-nav" aria-label="Thông tin tiệm">
-        <a routerLink="/sach">Khám phá sách</a>
-        <a routerLink="/ve-chung-toi">Về chúng tôi</a>
-      </nav>
-      <nav class="footer-nav" aria-label="Chính sách">
-        <a routerLink="/chinh-sach-bao-mat">Chính sách bảo mật</a>
-        <a routerLink="/dieu-khoan-su-dung">Điều khoản sử dụng</a>
-        <a routerLink="/van-chuyen-doi-tra">Vận chuyển, keep đơn và đổi trả</a>
-      </nav>
-      <p class="footer-support">
-        Email CSKH: <a href="mailto:support@memaybooks.com">support@memaybooks.com</a>
-      </p>
+      <div class="footer-brand-head">
+        <a class="footer-brand-link" routerLink="/">
+          <img
+            src="/favicon/web-app-manifest-192x192.png"
+            alt="Logo Mẹ Mây"
+            width="52"
+            height="52"
+            class="footer-logo"
+            loading="lazy"
+          />
+          <span class="footer-brand-text">Mẹ Mây</span>
+        </a>
+        <p class="footer-tagline">Mỗi cuốn sách, một lần khám phá mới.</p>
+      </div>
+      <ul class="footer-contact-list">
+        <li>
+          <span class="footer-icon-ring" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+          </span>
+          <span>{{ shopAddress }}</span>
+        </li>
+        <li>
+          <span class="footer-icon-ring" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" />
+            </svg>
+          </span>
+          <span>Hotline: <a href="tel:0966075005">0966 075 005</a> · <a href="tel:0703260005">0703 260 005</a></span>
+        </li>
+        <li>
+          <span class="footer-icon-ring" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="m22 7-10 6L2 7" />
+            </svg>
+          </span>
+          <span>Email CSKH: <a href="mailto:support@memaybooks.com">support&#64;memaybooks.com</a></span>
+        </li>
+        <li>
+          <span class="footer-icon-ring" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span>Giờ trả lời: 8:30 – 20:30 mỗi ngày</span>
+        </li>
+      </ul>
       <small class="footer-note">Tiệm xác nhận giá và tình trạng khi trao đổi. Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.</small>
     </div>
     <div class="footer-connect">
       <h2 class="footer-heading">KẾT NỐI VỚI CHÚNG TÔI</h2>
-      <a
-        href="https://www.facebook.com/sachngoaivanmemay/"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="fb-page-card"
-        aria-label="Fanpage Facebook Sách Ngoại Văn Mẹ Mây"
-      >
-        <img
-          src="/favicon/web-app-manifest-192x192.png"
-          alt="Logo Sách Ngoại Văn Mẹ Mây"
-          width="50"
-          height="50"
-          class="fb-page-avatar"
+      <div class="fb-embed-box">
+        <a
+          href="https://www.facebook.com/sachngoaivanmemay/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="fb-page-card fb-page-fallback"
+          aria-label="Fanpage Facebook Sách Ngoại Văn Mẹ Mây"
+        >
+          <img
+            src="/favicon/web-app-manifest-192x192.png"
+            alt="Logo Sách Ngoại Văn Mẹ Mây"
+            width="50"
+            height="50"
+            class="fb-page-avatar"
+            loading="lazy"
+          />
+          <div class="fb-page-info">
+            <span class="fb-page-name">Sách Ngoại Văn Mẹ Mây</span>
+            <span class="fb-page-cta">
+              <svg width="14" height="14" aria-hidden="true"><use href="#icon-facebook" /></svg>
+              Theo dõi trên Facebook ↗
+            </span>
+          </div>
+        </a>
+        <iframe
+          class="fb-embed-iframe"
+          src="https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fsachngoaivanmemay%2F&tabs=&width=340&height=330&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=false"
+          width="340"
+          height="330"
+          scrolling="no"
+          frameborder="0"
+          allowfullscreen="true"
           loading="lazy"
-        />
-        <div class="fb-page-info">
-          <span class="fb-page-name">Sách Ngoại Văn Mẹ Mây</span>
-          <span class="fb-page-cta">
-            <svg width="14" height="14" aria-hidden="true"><use href="#icon-facebook" /></svg>
-            Theo dõi trên Facebook ↗
-          </span>
-        </div>
-      </a>
+          title="Fanpage Facebook Sách Ngoại Văn Mẹ Mây"
+          allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+        ></iframe>
+      </div>
       <h3 class="footer-subheading">CÁC KÊNH KHÁC</h3>
       <div class="footer-socials" aria-label="Các kênh mạng xã hội khác">
         <a
@@ -600,6 +670,21 @@
     </div>
   </div>
 </footer>
+<button
+  type="button"
+  class="back-to-top"
+  [class.visible]="showBackToTop()"
+  [class.above-detail-bar]="isBookDetail()"
+  [attr.aria-hidden]="showBackToTop() ? null : 'true'"
+  [attr.tabindex]="showBackToTop() ? 0 : -1"
+  aria-label="Lên đầu trang"
+  title="Lên đầu trang"
+  (click)="scrollToTop()"
+>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m18 15-6-6-6 6" />
+  </svg>
+</button>
 @if (!isBookDetail()) {
   <nav class="mobile-bottom-nav" aria-label="Điều hướng nhanh di động">
     <a

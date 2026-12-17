@@ -34,7 +34,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     }
 
     private static ItemRequest line(long book, long price, long quantity) {
-        return new ItemRequest(null, null, "CATALOG", Long.toString(book), null, price, quantity, 250L, null);
+        return new ItemRequest(null, null, "CATALOG", Long.toString(book), null, price, quantity, 250L, null, null, null, "L");
     }
 
     private static ItemRequest same(OrderItem i, long price, long quantity) {
@@ -54,7 +54,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     private long completed(long... bookQuantity) {
         long id = draft();
         for (int i = 0; i < bookQuantity.length; i += 2)
-            drafts.addItem(id, new ItemRequest(order(id).version(), UUID.randomUUID(), "CATALOG", Long.toString(bookQuantity[i]), null, 100000L, bookQuantity[i + 1], 250L, null), owner);
+            drafts.addItem(id, new ItemRequest(order(id).version(), UUID.randomUUID(), "CATALOG", Long.toString(bookQuantity[i]), null, 100000L, bookQuantity[i + 1], 250L, null, null, null, "L"), owner);
         checkAll(id);
         shipping.finalizeOrder(id, shipping(order(id).version(), 30000L, 300L, 0), owner);
         shipping.ship(id, new ShipRequest(order(id).version(), UUID.randomUUID(), "TRACKFIX01", null), owner);
@@ -63,7 +63,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
 
     private long pickedUp(long book) {
         long id = draft();
-        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "CATALOG", Long.toString(book), null, 100000L, 1L, 250L, null), owner);
+        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "CATALOG", Long.toString(book), null, 100000L, 1L, 250L, null, null, null, "L"), owner);
         checkAll(id);
         shipping.finalizeOrder(id, new ShippingRequest(order(id).version(), UUID.randomUUID(), "Synthetic receiver", "0901234567", null, null, null,
                 true, true, 0L, true, "PP_CASH", null, null, 0L, null, "PICKUP"), owner);
@@ -140,10 +140,10 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         long a = book(1), c = book(0);
         long id = completed(a, 1);
         long reserved = jdbc.queryForObject("select coalesce(sum(quantity),0) from order_reservation where book_copy_id=? and state='ACTIVE'", Long.class, c);
-        var wrong = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, null, null, 1L, 5L, reserved);
+        var wrong = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, "L", null, 1L, 5L, reserved);
         assertThatThrownBy(() -> correct(id, "Extra copy", add(wrong))).satisfies(e -> assertThat(error(e).error).isEqualTo("stock_changed"));
 
-        var restock = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, null, null, 1L, 0L, reserved);
+        var restock = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, "L", null, 1L, 0L, reserved);
         correct(id, "Extra copy", add(restock));
         assertThat(stock(c)).isZero();
         assertThat(consumed(id)).containsEntry(c, 1L);
@@ -154,7 +154,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         long a = book(1);
         long id = completed(a, 1);
         var line = order(id).items().getFirst();
-        var more = new ItemRequest(null, null, null, null, null, 100000L, 2L, 250L, null, null, line.soldOn().toString(), null, null, 1L, 0L, 0L);
+        var more = new ItemRequest(null, null, null, null, null, 100000L, 2L, 250L, null, null, line.soldOn().toString(), "L", null, 1L, 0L, 0L);
         correct(id, "Two copies went out", update(line, more));
         assertThat(stock(a)).isZero();
         assertThat(consumed(id)).isEqualTo(Map.of(a, 2L));
@@ -164,8 +164,8 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     void twoRestocksOfOneBookAreAddedTogether() {
         long a = book(1), c = book(0);
         long id = completed(a, 1);
-        var first = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, null, null, 1L, 0L, 0L);
-        var second = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 90000L, 1L, 250L, null, null, null, null, null, 1L, 0L, 0L);
+        var first = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, "L", null, 1L, 0L, 0L);
+        var second = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 90000L, 1L, 250L, null, null, null, "L", null, 1L, 0L, 0L);
         correct(id, "Two extra copies found", add(first), add(second));
         assertThat(stock(c)).isZero();
         assertThat(consumed(id)).containsEntry(c, 2L);
@@ -175,7 +175,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     void restockOnAnOutsideBookIsAFieldError() {
         long a = book(1);
         long id = completed(a, 1);
-        var outside = new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, 0L);
+        var outside = new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L", null, 1L, 0L, 0L);
         assertThatThrownBy(() -> correct(id, "Extra", add(outside))).satisfies(e -> {
             assertThat(error(e).status).isEqualTo(400);
             assertThat(error(e).fieldErrors).containsKey("changes[0].addStock");
@@ -188,7 +188,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         long id = completed(a, 1);
         jdbc.update("update book_variant set stock=999999 where book_copy_id=?", a);
         var line = order(id).items().getFirst();
-        var other = add(new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null));
+        var other = add(new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L"));
         assertThatThrownBy(() -> correct(id, "Not sent", other, remove(line))).satisfies(e -> {
             assertThat(error(e).error).isEqualTo("stock_capacity_conflict");
             assertThat(error(e).fieldErrors.get("changes[1].quantity").getFirst()).contains(order(id).items().getFirst().bookCodeSnapshot());
@@ -286,7 +286,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         assertThatThrownBy(() -> corrections.correct(id, stale, owner)).satisfies(e -> assertThat(error(e).error).isEqualTo("version_conflict"));
 
         long open = draft();
-        drafts.addItem(open, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null), owner);
+        drafts.addItem(open, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L"), owner);
         var draftLine = order(open).items().getFirst();
         assertThatThrownBy(() -> correct(open, "Not completed", update(draftLine, same(draftLine, 2000L, 1))))
                 .satisfies(e -> assertThat(error(e).error).isEqualTo("transition_conflict"));
@@ -309,14 +309,14 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     void patchOnACompletedOrderIsRefused() {
         long id = pickedUp(book(1));
         var line = order(id).items().getFirst();
-        assertThatThrownBy(() -> drafts.updateItem(id, Long.parseLong(line.id()), new ItemRequest(order(id).version(), UUID.randomUUID(), null, null, null, 90000L, 1L, 250L, null, "Typo"), owner))
+        assertThatThrownBy(() -> drafts.updateItem(id, Long.parseLong(line.id()), new ItemRequest(order(id).version(), UUID.randomUUID(), null, null, null, 90000L, 1L, 250L, null, "Typo", null, "L"), owner))
                 .satisfies(e -> assertThat(error(e).error).isEqualTo("transition_conflict"));
     }
 
     @Test
     void outsideBookFieldsAreCorrectedAndListedInTheNote() {
         long id = draft();
-        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Wrogn title", 100000L, 1L, 250L, null), owner);
+        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Wrogn title", 100000L, 1L, 250L, null, null, null, "L"), owner);
         checkAll(id);
         shipping.finalizeOrder(id, shipping(order(id).version(), 30000L, 300L, 0), owner);
         shipping.ship(id, new ShipRequest(order(id).version(), UUID.randomUUID(), "TRACKFIX02", null), owner);
@@ -324,7 +324,20 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         var fixed = new ItemRequest(null, null, null, null, "Wrong title fixed", 100000L, 1L, 250L, null, null, line.soldOn().toString(), "Lot 11", null);
         correct(id, "Typing mistake", update(line, fixed));
         assertThat(order(id).items().getFirst().titleSnapshot()).isEqualTo("Wrong title fixed");
-        assertThat(order(id).notes().getLast().reason()).contains("Tên Wrogn title → Wrong title fixed", "Lô hàng (trống) → Lot 11");
+        assertThat(order(id).notes().getLast().reason()).contains("Tên Wrogn title → Wrong title fixed", "Lô hàng L → Lot 11");
+    }
+
+    @Test
+    void aCorrectedLineNeedsALot() {
+        long a = book(3);
+        long id = completed(a, 1, a, 1);
+        jdbc.update("update order_items set lot_label=null where order_id=?", id);
+        var first = order(id).items().getFirst();
+        assertThatThrownBy(() -> correct(id, "Price typo", update(first, same(first, 90000L, 1)))).satisfies(e -> {
+            assertThat(error(e).status).isEqualTo(400);
+            assertThat(error(e).fieldErrors).containsOnlyKeys("changes[0].lotLabel");
+        });
+        assertThat(order(id).items().getFirst().unitPriceVnd()).isEqualTo(100000L);
     }
 
     @Test
@@ -335,7 +348,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         jdbc.update("update order_items set flash_sale_campaign_id=? where order_id=?", campaign, id);
         var first = order(id).items().get(0);
         var second = order(id).items().get(1);
-        correct(id, "Price typo", update(first, same(first, 90000L, 1)), update(second, new ItemRequest(null, null, null, null, null, 100000L, 1L, 300L, null, null, second.soldOn().toString(), null, null)));
+        correct(id, "Price typo", update(first, same(first, 90000L, 1)), update(second, new ItemRequest(null, null, null, null, null, 100000L, 1L, 300L, null, null, second.soldOn().toString(), "L", null)));
         var d = order(id);
         assertThat(d.items().stream().filter(i -> i.id().equals(first.id())).findFirst().orElseThrow().flashSaleCampaignId()).isNull();
         assertThat(d.items().stream().filter(i -> i.id().equals(second.id())).findFirst().orElseThrow().flashSaleCampaignId()).isEqualTo(Long.toString(campaign));

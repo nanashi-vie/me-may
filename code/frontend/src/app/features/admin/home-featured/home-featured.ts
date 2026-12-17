@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../shared/cover-thumb/cover-thumb';
 import { Component, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
 import { HeroBannerEditor } from './hero-banner-editor';
 import { FormsModule } from '@angular/forms';
@@ -36,7 +37,7 @@ export interface HomeFeaturedConfig {
 
 @Component({
   selector: 'app-home-featured-editor',
-  imports: [FormsModule, HeroBannerEditor],
+  imports: [CoverThumb, FormsModule, HeroBannerEditor],
   templateUrl: './home-featured.html',
   styleUrl: './home-featured.scss',
 })
