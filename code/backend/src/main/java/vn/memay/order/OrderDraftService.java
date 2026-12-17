@@ -68,7 +68,7 @@ public class OrderDraftService {
  public MutationResult removeItem(long id,long itemId,ReasonRequest r,AdminUser actor){return mutations.run(actor,"ITEM_REMOVE",id,r.meta(),Arrays.asList(itemId,r),()->{
   var d=db.require(id,false);editable(d);var item=d.items().stream().filter(i->i.id().equals(Long.toString(itemId))).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   String reason=text(r.reason(),"reason",1000,d.status()==Status.KEEPING);if(reason!=null)db.noteItem(id,"ITEM_REMOVE",reason,r.meta(),actor,item,item.quantity());
-  db.jdbc.update("delete from order_items where id=? and order_id=?",itemId,id);if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);refresh(id,true,true);return id;
+  db.jdbc.update("delete from order_items where id=? and order_id=?",itemId,id);if(d.status()==Status.KEEPING)inventory.sync(id,actor);refresh(id,true,true);return id;
  });}
  /** Sale date of a book line: missing keeps the current one (today for a new line); never later than today. */
  private static java.time.LocalDate soldOn(String value,java.time.LocalDate current,java.time.LocalDate today){
@@ -127,7 +127,7 @@ public class OrderDraftService {
   else{boolean recheck=!completed&&(quantity>old.quantity()||!title.equals(old.titleSnapshot())); // More copies or another title must be checked again.
    db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
   if(completed)return lineId;
-  if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.checkDraft(id);
+  if(d.status()==Status.KEEPING)inventory.sync(id,actor);else if(book!=null&&(old==null||quantity>old.quantity()))inventory.checkDraft(id,book);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
   return lineId;
  }

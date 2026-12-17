@@ -70,6 +70,28 @@ class OrderDraftTest extends OrderTestSupport {
    assertThat(orderQueries.list(new OrderFilter(q,"ALL",null,null,null,"ALL",0,20,"ALL"),owner).items()).as(q).extracting(OrderSummary::id).contains(Long.toString(id));
   assertThat(orderQueries.list(new OrderFilter("không-có-kênh-này","ALL",null,null,null,"ALL",0,20,"ALL"),owner).items()).isEmpty();
  }
+ /** Another order took the last copy: only asking for more of that book is refused, the rest of the draft stays editable. */
+ @Test void draftWithASoldOutBookStillTakesOtherEdits(){
+  var b=ready();long book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);var other=ready();long id=draft();
+  drafts.addItem(id,item(0,"CATALOG",b.id(),null,1000L,2,100L,null),owner);long line=Long.parseLong(orders.require(id,false).items().getFirst().id());
+  jdbc.update("update book_variant set stock=0 where book_copy_id=?",book);
+  drafts.addItem(id,item(1,"MANUAL",null,"Outside after sold out",20000L,1,106L,null),owner);
+  drafts.addItem(id,item(2,"CATALOG",other.id(),null,1000L,1,100L,null),owner);
+  long outside=orders.require(id,false).items().stream().filter(i->i.bookCopyId()==null).mapToLong(i->Long.parseLong(i.id())).findFirst().orElseThrow();
+  drafts.updateItem(id,outside,item(3,"MANUAL",null,"Outside after sold out",25000L,3,106L,null),owner);
+  drafts.updateItem(id,line,item(4,"CATALOG",b.id(),null,1500L,1,100L,null),owner);
+  assertThatThrownBy(()->drafts.updateItem(id,line,item(5,"CATALOG",b.id(),null,1500L,2,100L,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
+  assertThatThrownBy(()->drafts.addItem(id,item(5,"CATALOG",b.id(),null,1500L,1,100L,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
+  assertThatThrownBy(()->keeps.keep(id,new KeepRequest(5L,UUID.randomUUID(),true,"synthetic"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
+  drafts.removeItem(id,outside,new ReasonRequest(5L,UUID.randomUUID(),null),owner);
+  assertThat(orders.require(id,false).items()).hasSize(2);
+ }
+ @Test void draftWithATrashedBookStillTakesOutsideBooks(){
+  var b=ready();long id=draft();drafts.addItem(id,item(0,"CATALOG",b.id(),null,1000L,1,100L,null),owner);
+  jdbc.update("update book_copy set deleted_at=current_timestamp where id=?",Long.parseLong(b.id()));
+  drafts.addItem(id,item(1,"MANUAL",null,"Outside after trash",20000L,1,106L,null),owner);
+  assertThat(orders.require(id,false).items()).hasSize(2);
+ }
  @Test void manualDoesNotCreateCatalogueAndRequiresPriceAndWeight(){
   long id=draft();long books=jdbc.queryForObject("select count(*) from book_copy",Long.class);
   drafts.addItem(id,item(0,"MANUAL",null,"Outside synthetic",75000L,2,250L,null),owner);

@@ -6657,3 +6657,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `order-detail.ts`, `order-detail.spec.ts`, `docs/product/ORDER_BILL.md`, `docs/PROGRESS.md`.
 - **Kiểm tra**: 467/467 test đơn hàng, `npm run build` đạt (2 cảnh báo budget có sẵn). `/orderTable` trên tên miền mới khi chưa đăng nhập về `/login`. Chưa bấm lại nút trong trình duyệt sau khi đổi, chưa thử với tài khoản J&T, chưa chạy full suite.
 - **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy frontend và thử một đơn thật.
+
+### 2026-12-17 — ORDER-DRAFT-STOCK-01 — Hotfix 409 `stock_conflict` khi thêm sách ngoài
+
+- **Mục tiêu (owner 17/12)**: thêm Sách ngoài vào đơn bị 409, form báo "Tồn vừa thay đổi".
+- **Nguyên nhân**: sau mỗi lần thêm/sửa/xóa dòng ở đơn Nháp, `OrderInventory.checkDraft` kiểm tồn mọi sách website trong đơn. Nháp không giữ tồn, nên khi một sách trong đơn bị bán/giữ hết ở nơi khác (hoặc vào Thùng rác) thì mọi thao tác, kể cả thêm sách ngoài và xóa dòng khác, đều bị từ chối.
+- **Sửa**: `checkDraft(id, book)` chỉ kiểm sách website đang thêm hoặc tăng số lượng; xóa, giảm, sửa giá/lô và sách ngoài không kiểm. `KEEP`/chốt bill vẫn kiểm toàn bộ qua `sync`. Câu lỗi Nhập lại Excel bỏ "hoặc sách khác".
+- **File**: `OrderInventory`, `OrderDraftService`, `OrderImportService`, `OrderDraftTest`, `OrderImportServiceTest`, `docs/product/ORDERS.md`, `docs/product/ORDER_ITEMS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: 2 test mới đỏ trước khi sửa (đúng `stock_conflict`, `book_trashed`), xanh sau sửa. `bash code/backend/run-local.sh -B -ntp verify` từ root: 864 test, 0 lỗi, 3 bỏ qua. Frontend không đổi nên không chạy test.
+- **Giới hạn**: chưa bấm lại trên trình duyệt; chưa xem được đơn gặp lỗi (không có ở `me_may_dev`), kết luận dựa trên code và test tái hiện.
+- **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy backend rồi thử lại đúng đơn bị lỗi.

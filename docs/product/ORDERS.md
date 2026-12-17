@@ -178,7 +178,7 @@ là lượng còn bán được; availableStock = S. Reservation chỉ theo dõi
 trừ đang thuộc đơn nào, phục vụ hoàn tồn/handoff; không lấy S trừ reservation nữa.
 CATALOG theo book_copy_id và quantity gộp các dòng, không lưu variant allocation.
 Tồn vật lý tại tiệm còn gồm phần đã keep; S chỉ là lượng còn bán được.
-DRAFT chỉ kiểm/thông báo tồn hiện tại, không đảm bảo giữ; phải kiểm lại lúc xác nhận.
+DRAFT chỉ kiểm tồn của mã MM đang thêm/tăng số lượng (17/12), không đảm bảo giữ; kiểm lại toàn bộ lúc xác nhận.
 
 | Thao tác | Tồn bán được và kết quả |
 |---|---|

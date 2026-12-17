@@ -12,12 +12,11 @@ public class OrderInventory {
  private final OrderRepository db;private final BookStockService stock;
  public OrderInventory(OrderRepository db,BookStockService stock){this.db=db;this.stock=stock;}
  public Map<Long,Long> desired(long id){var result=new TreeMap<Long,Long>();for(var i:db.items(id))if(i.bookCopyId()!=null)result.merge(Long.parseLong(i.bookCopyId()),i.quantity(),Math::addExact);return result;}
- public void checkDraft(long id){var amounts=desired(id);stock.lockAll(new ArrayList<>(amounts.keySet()));
-  for(var a:amounts.entrySet()){
-   if(Boolean.TRUE.equals(db.jdbc.queryForObject("select deleted_at is not null from book_copy where id=?",Boolean.class,a.getKey())))throw new AdminApiException(409,"book_trashed");
-   long available=db.jdbc.queryForObject("select coalesce(sum(stock),0) from book_variant where book_copy_id=?",Long.class,a.getKey());
-   if(a.getValue()>available)throw new AdminApiException(409,"stock_conflict");
-  }
+ /** A draft holds nothing, so only the book being asked for is checked; the whole order is checked when the keep starts. */
+ public void checkDraft(long id,long book){stock.lockAll(List.of(book));
+  if(Boolean.TRUE.equals(db.jdbc.queryForObject("select deleted_at is not null from book_copy where id=?",Boolean.class,book)))throw new AdminApiException(409,"book_trashed");
+  long available=db.jdbc.queryForObject("select coalesce(sum(stock),0) from book_variant where book_copy_id=?",Long.class,book);
+  if(desired(id).getOrDefault(book,0L)>available)throw new AdminApiException(409,"stock_conflict");
  }
  public void sync(long id,AdminUser actor){
   var amounts=desired(id);var current=db.jdbc.queryForList("select * from order_reservation where order_id=? order by book_copy_id",id);var all=new TreeSet<>(amounts.keySet());
