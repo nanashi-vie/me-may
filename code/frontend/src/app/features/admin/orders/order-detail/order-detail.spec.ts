@@ -502,10 +502,18 @@ describe('OrderDetail', () => {
     f.detectChanges();
   }
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  it('marks the draft books that are out of stock', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    c.order.set(billable({ status: 'DRAFT', items: [{ ...line, id: '1', titleSnapshot: 'Held', stockShort: false }, { ...line, id: '2', titleSnapshot: 'Gone', stockShort: true }] }));
+    await settle(f);
+    const rows = [...f.nativeElement.querySelectorAll('tr[data-item]')] as HTMLElement[];
+    expect(rows.map((r) => text(r.querySelector('.sold-out')))).toEqual(['', 'Thiếu tồn']);
+  });
   it('puts one main action in the header and the rest behind the menu', async () => {
     const { f, c } = await setup();
     for (const [patch, primary] of [
-      [{ status: 'DRAFT', fulfillmentType: 'KEEP' }, 'Bắt đầu keep & trừ tồn'],
+      [{ status: 'DRAFT', fulfillmentType: 'KEEP' }, 'Bắt đầu keep'],
       [{ status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] }, 'Đã bàn giao vận chuyển'],
       [{ status: 'COMPLETED' }, 'Hoàn đơn'],
     ] as const) {

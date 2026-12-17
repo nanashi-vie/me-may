@@ -92,7 +92,7 @@ export type HeaderAction =
   | 'correct';
 
 export const ACTION_LABELS: Record<HeaderAction, string> = {
-  keep: 'Bắt đầu keep & trừ tồn',
+  keep: 'Bắt đầu keep',
   'extend-keep': 'Gia hạn keep',
   edit: 'Sửa thông tin',
   cancel: 'Hủy đơn',
