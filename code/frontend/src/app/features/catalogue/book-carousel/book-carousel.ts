@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { BookCard } from '../book-card/book-card';
 import { PublicBook } from '../public.models';
 
@@ -21,6 +21,29 @@ export class BookCarousel {
   readonly atStart = signal(true);
   readonly atEnd = signal(false);
   readonly hasNav = computed(() => this.maxIndex() > 0);
+  /** Chrome tải ảnh lazy từ rất xa màn hình, nên kệ chỉ gắn ảnh khi còn cách màn hình 300px. */
+  readonly near = signal(false);
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => {
+      if (typeof IntersectionObserver === 'undefined') {
+        this.near.set(true);
+        return;
+      }
+      const watch = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          this.near.set(true);
+          watch.disconnect();
+        },
+        { rootMargin: '300px 0px' },
+      );
+      watch.observe(host);
+      destroy.onDestroy(() => watch.disconnect());
+    });
+  }
 
   scroll(dir: -1 | 1) {
     const el = this.track().nativeElement;

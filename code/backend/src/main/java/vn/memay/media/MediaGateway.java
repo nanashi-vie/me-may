@@ -19,6 +19,13 @@ public interface MediaGateway {
         return openPreview(publicId);
     }
 
+    record AdminImage(InputStream stream, String mime) {}
+
+    /** Smallest cover for admin lists: WebP when the provider has it, else JPEG. */
+    default AdminImage openAdminThumbnail(String publicId) {
+        return new AdminImage(openAdminPreview(publicId, 320), "image/jpeg");
+    }
+
     default InputStream openPublicPreview(String publicId) {
         return openPreview(publicId);
     }

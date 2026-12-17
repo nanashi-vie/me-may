@@ -43,7 +43,7 @@ class OrderRestockTest extends OrderTestSupport {
     }
 
     private ItemRequest request(long order, long quantity, Long weight, Long add, Long expected) {
-        return new ItemRequest(orders.require(order, false).version(), UUID.randomUUID(), "CATALOG", Long.toString(book), null, 50000L, quantity, weight, null, null, null, null, null, add, expected, add == null && expected == null ? null : reserved());
+        return new ItemRequest(orders.require(order, false).version(), UUID.randomUUID(), "CATALOG", Long.toString(book), null, 50000L, quantity, weight, null, null, null, "L", null, add, expected, add == null && expected == null ? null : reserved());
     }
 
     private long reserved() {
@@ -153,7 +153,7 @@ class OrderRestockTest extends OrderTestSupport {
 
     @Test void restockNeedsTheHeldCopiesTheOwnerSaw() {
         long id = draft();
-        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "CATALOG", Long.toString(book), null, 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, null), owner));
+        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "CATALOG", Long.toString(book), null, 1000L, 1L, 100L, null, null, null, "L", null, 1L, 0L, null), owner));
         assertThat(stock()).isZero();
     }
 
@@ -193,7 +193,7 @@ class OrderRestockTest extends OrderTestSupport {
         refusedField(() -> add(id, 1, null, 0L));
         refusedField(() -> add(id, 1, 0L, 0L));
         refusedField(() -> add(id, 1, 1L, -1L));
-        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Outside", 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, 0L), owner));
+        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Outside", 1000L, 1L, 100L, null, null, null, "L", null, 1L, 0L, 0L), owner));
         stock(1);
         add(id, 1, null, null);
         var d = orders.require(id, false);

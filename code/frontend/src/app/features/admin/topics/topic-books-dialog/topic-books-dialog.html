@@ -43,7 +43,7 @@
             <li>
               <div class="book-cell">
                 @if (b.frontContentPath) {
-                  <img [src]="b.frontContentPath" [alt]="b.title || b.bookCode" width="32" height="42" />
+                  <img [src]="b.frontContentPath | coverThumb" [alt]="b.title || b.bookCode" width="32" height="42" loading="lazy" />
                 } @else {
                   <span class="thumb-placeholder" aria-hidden="true">—</span>
                 }
@@ -168,7 +168,7 @@
                     <td>
                       <div class="book-cell">
                         @if (b.frontContentPath) {
-                          <img [src]="b.frontContentPath" [alt]="b.title || b.bookCode" width="38" height="50" loading="lazy" />
+                          <img [src]="b.frontContentPath | coverThumb" [alt]="b.title || b.bookCode" width="38" height="50" loading="lazy" />
                         } @else {
                           <span class="thumb-placeholder" aria-hidden="true">—</span>
                         }

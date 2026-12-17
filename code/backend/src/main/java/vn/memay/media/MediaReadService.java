@@ -70,6 +70,11 @@ public class MediaReadService {
         return openLocal(media, generation, size, "jpg").stream();
     }
 
+    MediaGateway.AdminImage openAdminThumbnail(UUID media, UUID generation, String key) {
+        if (generation == null) return cloud.openAdminThumbnail(key);
+        return new MediaGateway.AdminImage(openLocal(media, generation, 320, "webp").stream(), "image/webp");
+    }
+
     private Content openLocal(UUID media, UUID generation, int size, String format) {
         var gateway = local.getIfAvailable();
         if (gateway == null) throw new AdminApiException(404, "not_found");

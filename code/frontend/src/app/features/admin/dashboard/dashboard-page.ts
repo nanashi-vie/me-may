@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../shared/cover-thumb/cover-thumb';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -34,7 +35,7 @@ export function percentChange(m: Metric): number | null {
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, Overview, NgTemplateOutlet, RevenueChart, TrafficChart, WeekdayChart],
+  imports: [CoverThumb, RouterLink, Overview, NgTemplateOutlet, RevenueChart, TrafficChart, WeekdayChart],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
 })

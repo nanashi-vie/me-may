@@ -776,7 +776,7 @@
                       <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
                       <td>
                         @if (item.coverUrl) {
-                          <img class="cover" [src]="item.coverUrl" alt="" loading="lazy" />
+                          <img class="cover" [src]="item.coverUrl | coverThumb" alt="" loading="lazy" />
                         } @else {
                           <span class="cover empty" aria-hidden="true"></span>
                         }
@@ -856,7 +856,7 @@
                     <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
                     <td>
                       @if (item.coverUrl) {
-                        <img class="cover" [src]="item.coverUrl" alt="" loading="lazy" />
+                        <img class="cover" [src]="item.coverUrl | coverThumb" alt="" loading="lazy" />
                       } @else {
                         <span class="cover empty" aria-hidden="true"></span>
                       }

@@ -170,7 +170,7 @@ class OrderTrashApiTest extends OrderTestSupport {
         long buyer = customer();
         var made = api.send("POST", BASE, json(Map.of("customerId", Long.toString(buyer), "fulfillmentType", "KEEP", "requestId", UUID.randomUUID())), true);
         long id = Long.parseLong(tree(made).path("id").asString());
-        assertThat(api.send("POST", BASE + "/" + id + "/items", json(Map.of("version", 0, "requestId", UUID.randomUUID(), "sourceType", "CATALOG", "bookCopyId", book.id(), "unitPriceVnd", 75000, "quantity", 1, "unitWeightGrams", 250)), true).statusCode()).isEqualTo(200);
+        assertThat(api.send("POST", BASE + "/" + id + "/items", json(Map.of("version", 0, "requestId", UUID.randomUUID(), "sourceType", "CATALOG", "bookCopyId", book.id(), "unitPriceVnd", 75000, "quantity", 1, "unitWeightGrams", 250, "lotLabel", "L")), true).statusCode()).isEqualTo(200);
         assertThat(api.send("POST", BASE + "/" + id + "/keep", json(Map.of("version", 1, "requestId", UUID.randomUUID(), "allowInsufficientDeposit", true, "reason", "Owner exception")), true).statusCode()).isEqualTo(200);
         assertThat(api.send("POST", BASE + "/" + id + "/cancel", json(Map.of("version", 2, "requestId", UUID.randomUUID(), "reason", "Synthetic")), true).statusCode()).isEqualTo(200);
         assertThat(change(id, 3, true).statusCode()).isEqualTo(204);

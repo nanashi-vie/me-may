@@ -30,7 +30,7 @@ class OrderSplitTest extends OrderShippingTestSupport {
  private long filled(){
   var b=ready();book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=10 where book_copy_id=?",book);
   long id=Long.parseLong(drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner).id());
-  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null),owner);
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null,null,null,"L"),owner);
   drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",b.id(),null,120000L,3L,260L,null,null,"2026-11-10","Lô 1"),owner);
   drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"MANUAL",null,"Outside split title",50000L,1L,100L,null,null,"2026-11-11","Lô 2"),owner);
   return id;

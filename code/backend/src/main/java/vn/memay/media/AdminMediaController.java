@@ -64,15 +64,17 @@ public class AdminMediaController {
 
     @GetMapping("/content")
     public ResponseEntity<StreamingResponseBody> content(Authentication a, @PathVariable long id,
-            @PathVariable MediaRole role, @RequestParam(defaultValue="1280") int size) {
-        var input = media.content(id, role.canonical(), actors.current(a),size);
+            @PathVariable MediaRole role, @RequestParam(defaultValue="1280") int size,
+            @RequestParam(defaultValue="jpg") String format) {
+        var image = media.content(id, role.canonical(), actors.current(a), size, format);
+        var input = image.stream();
         var trace=timings.capture();
         StreamingResponseBody body = output -> {
             try (input) {
                 if(trace==null)input.transferTo(output);else trace.measureIo("stream", () -> input.transferTo(output));
             }
         };
-        return ResponseEntity.ok().header("Content-Type", "image/jpeg").header("Cache-Control", "no-store")
+        return ResponseEntity.ok().header("Content-Type", image.mime()).header("Cache-Control", "no-store")
                 .header("X-Content-Type-Options", "nosniff").body(body);
     }
 }

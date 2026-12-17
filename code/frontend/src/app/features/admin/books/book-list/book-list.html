@@ -257,7 +257,8 @@
                 @if (book.frontContentPath) {
                   <img
                     class="cover-thumb"
-                    [src]="book.frontContentPath + '?v=' + book.version"
+                    [src]="book.frontContentPath + '?v=' + book.version | coverThumb"
+                    loading="lazy"
                     [alt]="book.title || book.bookCode"
                   />
                 } @else {

@@ -41,7 +41,7 @@ class LocalUploadIntegrationTest extends MediaTestSupport {
                             exchange.sendResponseHeaders(404, -1);
                             return;
                         }
-                        exchange.getResponseHeaders().set("Content-Type", "image/jpeg");
+                        exchange.getResponseHeaders().set("Content-Type", file.toString().endsWith(".webp") ? "image/webp" : "image/jpeg");
                         exchange.sendResponseHeaders(200, Files.size(file));
                         Files.copy(file, exchange.getResponseBody());
                     }
@@ -149,6 +149,10 @@ class LocalUploadIntegrationTest extends MediaTestSupport {
             jdbc.update("INSERT INTO image_variant(generation_id,name,storage_key,mime,width,height,bytes,sha256) VALUES (?,?,?,'image/jpeg',1,1,?,?)",
                     generation, Integer.toString(size), path, jpeg.length, hash);
         }
+        byte[] webp = java.util.Base64.getDecoder().decode("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA");
+        Files.write(root.resolve(prefix + "320.webp"), webp);
+        jdbc.update("INSERT INTO image_variant(generation_id,name,storage_key,mime,width,height,bytes,sha256) VALUES (?,'320',?,'image/webp',1,1,?,?)",
+                generation, prefix + "320.webp", webp.length, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(webp)));
         String path = "/api/v1/books/" + book.slug();
         String cover = path + "/media/FRONT?size=480&format=jpg&v=";
         assertThat(api.download(cover + generation).statusCode()).isEqualTo(404);
@@ -163,6 +167,11 @@ class LocalUploadIntegrationTest extends MediaTestSupport {
         var preview = api.download("/api/v1/admin/books/" + id + "/media/FRONT/content");
         assertThat(preview.statusCode()).isEqualTo(200);
         assertThat(preview.headers().firstValue("Cache-Control")).hasValue("no-store");
+        var thumbnail = api.download("/api/v1/admin/books/" + id + "/media/FRONT/content?size=320&format=webp");
+        assertThat(thumbnail.statusCode()).isEqualTo(200);
+        assertThat(thumbnail.headers().firstValue("Content-Type")).hasValue("image/webp");
+        assertThat(thumbnail.body()).isEqualTo(webp);
+        jdbc.update("DELETE FROM image_variant WHERE generation_id=? AND name='320'", generation); // The rest covers one public size.
         var archive = api.download("/api/v1/admin/books/photo-download?ids=" + id);
         assertThat(archive.statusCode()).isEqualTo(200);
         try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(archive.body()))) {

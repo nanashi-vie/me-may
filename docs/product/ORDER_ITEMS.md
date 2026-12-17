@@ -123,10 +123,12 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   Ngày bán vẫn dùng cho bảng Sách và các bộ lọc ở mục này.
 - **Lô hàng** (`lot_label`, tối đa 60 ký tự, V41; cả sách website từ V52, 11/12): lưu theo **từng dòng
   đơn**, không lưu vào sách, vì cùng một cuốn có thể thuộc lô khác nhau (thêm hai dòng). Chữ tự do theo
-  quy tắc của chủ tiệm, không bắt buộc; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang
-  Trọng lượng (5:5). Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Sách ngoài
-  mới điền sẵn lô của Sách ngoài thêm gần nhất trong đơn; sách website để trống. Chuyển sang sách website
-  bằng gợi ý thì giữ lô đang nhập; tự đổi Nguồn sách thì ô về trống, quay lại Sách ngoài trả lô cũ.
+  quy tắc của chủ tiệm, **bắt buộc từ 17/12/2026**; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang
+  Trọng lượng (5:5). Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Dòng
+  mới (cả hai nguồn) điền sẵn lô của dòng thêm gần nhất có lô trong đơn; dòng đầu tiên để trống. Đổi Nguồn
+  sách giữ lô đang nhập.
+- **Bắt buộc lô** (owner 17/12): mọi lần thêm hoặc sửa dòng, kể cả sửa sách của đơn Hoàn tất; thiếu → 400
+  `lotLabel`. Dòng cũ trống lô để nguyên tới khi có người sửa; keep, đóng gói, bàn giao, tách đơn không bị chặn.
   Không lên bill. Lọc và cộng theo lô: §4.2.
 - Audit dòng (`orderItems`) có ngày bán và lô; request không có `soldOn`/`lotLabel` giữ
   fingerprint cũ (idempotency trước V41).
@@ -236,12 +238,13 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
   tất** chỉ nhận sửa **Lô hàng** và **Ngày bán** trên các dòng sách có sẵn (không thêm dòng, không gợi ý
   xóa dòng thiếu trong file, không sửa SL/giá/trọng lượng/tên/thể loại, không đụng tồn kho/reservation/tiền/vận đơn).
 - **Khớp dòng trong đơn**: theo Mã dòng → Mã sách → Tên sách trùng hẳn. Nhiều dòng trùng tên thì ưu
-  tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá bắt buộc, SL trống = 1, Ngày bán trống =
+  tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá và Lô hàng bắt buộc, SL trống = 1, Ngày bán trống =
   hôm nay; sách ngoài cần Tên sách và Trọng lượng; đơn Hoàn tất báo lỗi bỏ qua dòng thêm).
 - **Cần tích mới làm**: cuốn web có mà file không có ở đơn Nháp/Đang keep (mặc định giữ lại, tích để xóa);
   dòng thêm có tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.
 - **Dòng lỗi bị bỏ qua kèm lý do, dòng khác vẫn nhập**: sai Mã đơn, Mã khách khác khách của đơn, Mã
-  dòng lặp hoặc thuộc đơn khác, số/ngày sai, công thức không có kết quả, đơn Đang đóng gói có
+  dòng lặp hoặc thuộc đơn khác, số/ngày sai, thiếu lô ở dòng thêm mới hoặc dòng có thay đổi mà cả web lẫn file đều
+  trống lô (17/12; ô trống vẫn giữ lô đang có trên web, dòng không đổi gì không báo), công thức không có kết quả, đơn Đang đóng gói có
   thay đổi ("chỉ để xem"), hoặc đơn Hoàn tất thêm dòng/sửa ngoài Lô hàng và Ngày bán. Mã dòng lặp thì bỏ qua mọi dòng
   mang mã đó. Cuốn của dòng lỗi (kể cả dòng sai Mã đơn) không bị coi là thiếu trong file. Tên khách khác hồ sơ
   (mọi kênh liên hệ) chỉ cảnh báo.

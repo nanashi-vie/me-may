@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../../shared/cover-thumb/cover-thumb';
 import { Pagination } from '../../../../shared/pagination/pagination';
 import { OwnerPinField } from '../../trash/owner-pin-field/owner-pin-field';
 import { TrashIcon } from '../../../../shared/trash-icon/trash-icon';
@@ -32,7 +33,7 @@ function createFilters() { return new FormGroup({
 
 @Component({
   selector: 'app-book-list',
-  imports: [Pagination, RouterLink, TrashIcon, OwnerPinField, ReactiveFormsModule, DatePipe],
+  imports: [CoverThumb, Pagination, RouterLink, TrashIcon, OwnerPinField, ReactiveFormsModule, DatePipe],
   templateUrl: './book-list.html',
   styleUrl: './book-list.scss',
 })

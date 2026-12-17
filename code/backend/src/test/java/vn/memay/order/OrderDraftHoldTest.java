@@ -36,14 +36,14 @@ class OrderDraftHoldTest extends OrderTestSupport {
         return jdbc.queryForObject("select version from orders where id=?", Long.class, order);
     }
     private ItemRequest line(long order, long book, long quantity) {
-        return new ItemRequest(version(order), UUID.randomUUID(), "CATALOG", Long.toString(book), null, 1000L, quantity, 100L, null);
+        return new ItemRequest(version(order), UUID.randomUUID(), "CATALOG", Long.toString(book), null, 1000L, quantity, 100L, null, null, null, "L");
     }
     private long add(long order, long book, long quantity) {
         drafts.addItem(order, line(order, book, quantity), owner);
         return jdbc.queryForObject("select max(id) from order_items where order_id=?", Long.class, order);
     }
     private void outside(long order, String title) {
-        drafts.addItem(order, new ItemRequest(version(order), UUID.randomUUID(), "MANUAL", null, title, 1000L, 1L, 100L, null), owner);
+        drafts.addItem(order, new ItemRequest(version(order), UUID.randomUUID(), "MANUAL", null, title, 1000L, 1L, 100L, null, null, null, "L"), owner);
     }
     private ReasonRequest reason(long order) {
         return new ReasonRequest(version(order), UUID.randomUUID(), "synthetic");
@@ -174,10 +174,10 @@ class OrderDraftHoldTest extends OrderTestSupport {
     @Test void quickRestockCountsOnlyUnheldLines() {
         long b = book(1), id = draft();
         add(id, b, 1);
-        drafts.addItem(id, new ItemRequest(version(id), UUID.randomUUID(), "CATALOG", Long.toString(b), null, 1000L, 1L, 100L, null, null, null, null, null, 1L, 0L, 1L), owner);
+        drafts.addItem(id, new ItemRequest(version(id), UUID.randomUUID(), "CATALOG", Long.toString(b), null, 1000L, 1L, 100L, null, null, null, "L", null, 1L, 0L, 1L), owner);
         assertThat(List.of(left(b), held(id, b))).containsExactly(0L, 2L);
         long poor = shortDraft(b, 1);
-        drafts.addItem(poor, new ItemRequest(version(poor), UUID.randomUUID(), "CATALOG", Long.toString(b), null, 1000L, 1L, 100L, null, null, null, null, null, 2L, 0L, 2L), owner);
+        drafts.addItem(poor, new ItemRequest(version(poor), UUID.randomUUID(), "CATALOG", Long.toString(b), null, 1000L, 1L, 100L, null, null, null, "L", null, 2L, 0L, 2L), owner);
         assertThat(List.of(left(b), held(poor, b))).containsExactly(0L, 2L);
     }
 }

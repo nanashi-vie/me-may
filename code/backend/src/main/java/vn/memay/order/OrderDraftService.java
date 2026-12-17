@@ -50,7 +50,7 @@ public class OrderDraftService {
    var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
    var day=soldOn==null?old.soldOn():soldOn;
    if(day.isAfter(today)&&!day.equals(old.soldOn()))throw AdminApiException.field("soldOn","Ngày bán không được sau hôm nay");
-   String lot=text(lotLabel,"lotLabel",60,false);
+   String lot=text(lotLabel,"lotLabel",60,true);
    db.jdbc.update("update order_items set sold_on=?,lot_label=? where id=? and order_id=?",java.sql.Date.valueOf(day),lot,itemId,id);
    return id;
   });
@@ -115,7 +115,7 @@ public class OrderDraftService {
   }
   if(weight!=null)number(weight,"unitWeightGrams",1,MAX);
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
-  String lot=text(r.lotLabel(),"lotLabel",60,false);
+  String lot=text(r.lotLabel(),"lotLabel",60,true);
   var catCode=r.categoryCode()==null?"":r.categoryCode().trim();Long category=null;
   if(!catCode.isEmpty()){
    if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");

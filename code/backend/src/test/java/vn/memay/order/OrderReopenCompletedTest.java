@@ -16,7 +16,7 @@ class OrderReopenCompletedTest extends OrderShippingTestSupport {
  private ReasonRequest reason(long id){return new ReasonRequest(version(id),UUID.randomUUID(),"Customer adds another book");}
  private long keepShipped(){
   var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());
-  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null),owner);
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null,null,null,"L"),owner);
   checkAll(id);keeps.keep(id,new KeepRequest(1L,UUID.randomUUID(),true,"Owner exception"),owner);shipping.finalizeOrder(id,shipping(2,0L,300L,0),owner);
   shipping.ship(id,new ShipRequest(3L,UUID.randomUUID(),"TRACKKEEP01"),owner);return id;
  }

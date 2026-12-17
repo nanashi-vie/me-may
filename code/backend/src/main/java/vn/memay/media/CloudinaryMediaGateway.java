@@ -99,6 +99,18 @@ public class CloudinaryMediaGateway implements MediaGateway {
         }
     }
 
+    @Override
+    public AdminImage openAdminThumbnail(String publicId) {
+        validatePublicId(publicId, namespace);
+        try {
+            return new AdminImage(openTimed(previewUrl(publicId, publicTransform(320, "webp"), "webp")), "image/webp");
+        } catch (CloudinaryTransport.MissingVariantException missing) {
+            return new AdminImage(openAdminPreview(publicId, 320), "image/jpeg");
+        } catch (Exception e) {
+            throw failure();
+        }
+    }
+
     private InputStream openTimed(URI uri) throws IOException {
         long start = System.nanoTime();
         String status = "ok";
