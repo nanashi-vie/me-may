@@ -6712,4 +6712,5 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Xung đột**: `OrderKeepTest` giữ bản V54 và thêm lô; DEV_LOG, PROGRESS, verification giữ cả hai phần. Test của V54 được thêm lô vì lô nay bắt buộc. Code chạy không có xung đột.
 - **Kiểm tra trên bản đã gộp**: backend `verify` 876 test (0 lỗi, 3 bỏ qua), frontend 1174 test, build đạt. Chưa bấm lại trên trình duyệt sau khi gộp.
 - **Deploy**: theo rollout V54 (backend trước frontend, không rollback code sau V54). Giao diện cũ gửi dòng trống lô sẽ bị backend mới từ chối 400 tới khi tải lại trang.
-- **Tiếp theo**: owner duyệt push `dev`, rồi merge `main` và deploy.
+- **Cập nhật (17/12)**: owner yêu cầu push `dev` và xóa các branch `claude/` local đã gộp.
+- **Tiếp theo**: owner merge `main` và deploy theo rollout V54.
