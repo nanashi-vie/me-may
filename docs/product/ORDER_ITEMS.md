@@ -29,8 +29,13 @@ CATALOG lưu book_copy_id/listing_id khớp nhau và snapshot mã/tên/giá/tr�
 Ảnh để nhận diện, thiếu có fallback; không giữ media vĩnh viễn vì item.
 
 DRAFT/KEEPING được thêm/sửa/xóa; KEEPING xóa/giảm quantity bắt buộc nhập lý do.
-Đơn Nháp chỉ kiểm tồn của đúng sách website đang thêm hoặc tăng số lượng (17/12/2026). Sách khác trong đơn đã hết
-tồn hoặc vào Thùng rác không chặn thêm sách ngoài, giảm hay xóa dòng; chuyển sang keep mới kiểm toàn bộ đơn.
+**Đơn Nháp trừ tồn ngay (owner duyệt 17/12/2026):** thêm/tăng sách website trừ tồn, thiếu → 409 `stock_conflict`; giảm,
+xóa dòng, hủy đơn, vào Thùng rác trả lại. Mã không đủ tồn ở đơn cũ (V54) hoặc đơn khôi phục mang nhãn đỏ **Thiếu tồn**
+(`stockShort`): giữ đủ mọi cuốn của mã đó hoặc không giữ cuốn nào. Đơn vẫn sửa được; mỗi lần sửa sách hệ thống thử giữ
+lại các mã này, keep/chốt bill bắt buộc phải đủ. Không tự nhả đơn Nháp để lâu. Giới hạn: file Nhập lại vừa chuyển cuốn
+cuối từ đơn A sang đơn C, vừa sửa đơn Nháp B đang thiếu đúng mã đó thì B có thể lấy trước và cả file bị từ chối; tách hai file.
+Form Thêm sách gắn nhãn đỏ "Hết hàng" cạnh tên sách website còn bán 0 (gồm cả sách đã giữ hết cho đơn khác),
+ở kết quả tìm, sách đã chọn và gợi ý trùng tên (17/12/2026).
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
@@ -256,13 +261,12 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 Dùng khi chủ vừa tìm thấy thêm cuốn mà web đang báo hết. Chỉ ở form **Thêm** sách, không có ở sửa dòng và
 nhập Excel.
 
-- Thiếu bao nhiêu nút ghi đúng bấy nhiêu: "Có thêm N cuốn, tăng tồn a → b". Đơn Đang keep cần đúng số lượng đang
-  nhập; đơn Nháp cộng thêm các dòng cùng mã đã có trong đơn (Nháp chưa trừ tồn). Đang có cuốn giữ cho đơn khác
-  thì nhắc "Đang giữ N cuốn cho đơn keep…".
+- Thiếu bao nhiêu nút ghi đúng bấy nhiêu: "Có thêm N cuốn, tăng tồn a → b". Số thiếu tính từ số lượng
+  đang nhập cộng các dòng cùng mã đang Thiếu tồn trong đơn. Đang có cuốn được giữ
+  thì nhắc "Đang giữ N cuốn cho đơn khác hoặc đơn này…".
 - Bấm nút mới chỉ là chọn (`aria-pressed`, bấm lại để bỏ). Tồn tăng **cùng transaction** với Thêm vào đơn: hủy hoặc
   lưu lỗi thì tồn không đổi, gửi lại cùng yêu cầu chỉ tăng một lần. Đổi sách, số lượng hoặc nguồn thì bỏ chọn.
-- Đơn Nháp chưa giữ sách nên cuốn vừa tăng vẫn còn bán tới khi đơn chuyển sang keep; xóa dòng thì cuốn đó vẫn ở trong
-  kho. Sách Ẩn tăng tồn vẫn Ẩn.
+- Cuốn vừa tăng vào đơn ngay, kể cả đơn Nháp (17/12/2026); xóa dòng thì cuốn đó về lại số còn bán. Sách Ẩn tăng tồn vẫn Ẩn.
 - API: `POST /{id}/items` nhận `addStock` (≥ 1), `expectedStock` và `expectedReserved` (số còn bán, số đang giữ chủ đã thấy), phải gửi
   cả ba. Một trong hai số đã khác (kể cả tab khác vừa tăng tồn cho một đơn keep) →
   409 `stock_changed`, form giữ nội dung và đọc lại tồn; số thêm khác phần thiếu thật, gửi cho sách ngoài hoặc
@@ -302,7 +306,7 @@ cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và 
 - Đơn mới chép khách, người nhận, hãng, trạng thái, ngày bắt đầu/hạn/số lần gia hạn keep; phí ship, COD, hình thức thu để trống. Khách đã
   lưu trữ và đơn quá hạn vẫn tách được.
 - Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
-  đơn mới có dòng mới. Phần giữ tồn chuyển thẳng, số còn bán không đổi lúc nào.
+  đơn mới có dòng mới. Phần giữ tồn chuyển thẳng (cả đơn Nháp), số còn bán không đổi lúc nào; mã Thiếu tồn vẫn thiếu ở cả hai đơn.
 - Cân nặng hai đơn tính lại (cân nhập tay của đơn cũ: giữ, cần xem lại), COD đơn cũ cần xem lại, phí ship đơn cũ giữ. Chính sách ship
   tính theo từng đơn nên có thể tăng tổng ship.
 - `POST /{id}/split` `{version, requestId, items[{itemId, quantity}], transferAmount}` (OWNER, mutation `ORDER_SPLIT`) trả kết quả đơn cũ kèm

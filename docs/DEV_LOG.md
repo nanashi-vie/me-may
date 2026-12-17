@@ -6667,3 +6667,30 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: 2 test mới đỏ trước khi sửa (đúng `stock_conflict`, `book_trashed`), xanh sau sửa. `bash code/backend/run-local.sh -B -ntp verify` từ root: 864 test, 0 lỗi, 3 bỏ qua. Frontend không đổi nên không chạy test.
 - **Giới hạn**: chưa bấm lại trên trình duyệt; chưa xem được đơn gặp lỗi (không có ở `me_may_dev`), kết luận dựa trên code và test tái hiện.
 - **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy backend rồi thử lại đúng đơn bị lỗi.
+
+### 2026-12-17 — ORDER-SOLD-OUT-LABEL-01 — Nhãn đỏ "Hết hàng" khi chọn sách vào đơn
+
+- **Yêu cầu (owner 17/12)**: owner xác nhận nguyên nhân của ORDER-DRAFT-STOCK-01 là MM-000121 đã được keep ở đơn khác; muốn nhãn đỏ để không chọn nhầm sách đã giữ hết.
+- **Quyết định**: nhãn hiện khi **còn bán 0**, dù do đã giữ hay tổng 0; còn cuốn bán được thì không hiện. Vẫn cho chọn để dùng Tăng tồn nhanh.
+- **File**: `order-item-form.html`, `.scss`, `.spec.ts`, `docs/product/ORDER_ITEMS.md`, `docs/PROGRESS.md`.
+- **Kiểm tra** (từ `code/frontend`): `npx ng test --watch=false --include='src/app/features/admin/orders/**/*.spec.ts'` 468/468; `npm run build` đạt (2 cảnh báo budget có sẵn). Trình duyệt local DH id 17: MM-000010 (tổng 2, giữ 2) có nhãn, MM-000011 (giữ 1, còn bán 2) không có. Chưa chạy full suite, chưa xem trên điện thoại.
+- **Tiếp theo**: owner duyệt commit/push `dev`; deploy frontend. Thay đổi còn local.
+
+### 2026-12-17 — ORDER-DRAFT-HOLD-01 — Thiết kế đơn Nháp trừ tồn ngay (chưa code)
+
+- **Yêu cầu (owner 17/12)**: sách trong đơn Nháp trừ tồn ngay, không đợi Đang keep.
+- **Quyết định**: owner duyệt thiết kế, gồm không tự nhả đơn Nháp để lâu. Dùng lại `order_reservation`; mã không đủ tồn ở đơn cũ/khôi phục mang nhãn "Thiếu tồn" thay vì chặn cả đơn.
+- **Phát hiện khi đọc code**: tách đơn ghi phần giữ theo dòng nên phải chặn tạo phần giữ cho mã đang thiếu; Thùng rác chưa trả tồn vì trước đây Nháp không giữ; cache public tự xóa khi backend khởi động nên V54 không cần bước riêng.
+- **File**: `docs/specs/ORDER_DRAFT_HOLD.md`, `docs/specs/ORDER_DRAFT_HOLD_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
+- **Kiểm tra**: chỉ đọc code, chưa chạy test cho phần này.
+- **Tiếp theo**: owner xem plan và chọn cách thực thi. Thay đổi còn local trên `dev`, cùng nhãn "Hết hàng" chưa commit.
+
+### 2026-12-17 — ORDER-DRAFT-HOLD-01 — Code, kiểm và review đơn Nháp trừ tồn ngay
+
+- **Mục tiêu**: owner duyệt plan và cho làm ngay trong phiên; branch `claude/draft-hold` từ `dev`.
+- **Phạm vi**: `OrderInventory.syncDraft`/`moveHeld`, `OrderDraftService`, `OrderSplitService`, `OrderTrashService`, hook `RecordTrash.changed`, `OrderItem.stockShort`, `V54__hold_draft_stock.sql`; frontend nhãn Thiếu tồn, hộp keep nêu tên sách thiếu, tăng tồn nhanh; tài liệu sản phẩm, rollout, verification.
+- **Quyết định khi code**: audit V54 lấy `order_items.created_by` vì `orders.created_by` có thể trống; tách đơn Nháp nay cũng khóa sách theo thứ tự ID (hết phần để sau của ORDER-SPLIT-01). 15 test cũ khẳng định "Nháp không trừ tồn" được đổi theo spec.
+- **Kiểm tra**: xem [verification](verification/ORDER_ITEMS_VERIFICATION.md). Test mới chạy đỏ trước khi sửa. `me_may_dev` đã lên V54 (MM-000011 còn bán 2 → 1).
+- **Review độc lập, đã sửa**: mốc cấm rollback là ngay sau khi V54 chạy; hộp keep nói sai khi đơn thiếu tồn; chữ cũ ở hộp Đánh dấu hết hàng, Thùng rác và tài liệu.
+- **Để sau**: Nhập lại Excel chuyển cuốn cuối A → C trong khi sửa đơn B đang thiếu cùng mã có thể bị từ chối cả file (ghi ở ORDER_ITEMS §1); nhập Excel khóa sách từng bước nên có thể deadlock với người khác đang sửa (có từ trước, PostgreSQL tự hủy một bên, không mất tồn).
+- **Tiếp theo**: owner duyệt gộp và push `dev`; trước deploy chạy truy vấn đơn Nháp ở rollout V54. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.

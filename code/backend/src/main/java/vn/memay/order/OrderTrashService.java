@@ -19,15 +19,24 @@ public class OrderTrashService extends RecordTrash {
     private static final String TRASHABLE = "(%1$s.status='DRAFT' and not exists(select 1 from order_payments x where x.order_id=%1$s.id) or %1$s.status='CANCELLED' and " + HELD + "=0)";
     private final AuditService audit;
     private final PaymentProofStore proofs;
+    private final OrderInventory inventory;
 
-    public OrderTrashService(JdbcTemplate jdbc, Clock clock, AuditService audit, PaymentProofStore proofs) {
+    public OrderTrashService(JdbcTemplate jdbc, Clock clock, AuditService audit, PaymentProofStore proofs, OrderInventory inventory) {
         super(jdbc, clock, "orders", "order_code", "customer_name_snapshot");
         this.audit = audit;
         this.proofs = proofs;
+        this.inventory = inventory;
     }
 
     @Override protected void requireTrashable(long id, Map<String, Object> row) {
         requireTrashable(id, row.get("status"));
+    }
+
+    /** A draft holds stock, so the trash gives it back; a restored draft takes what is still there. */
+    @Override protected void changed(AdminUser actor, long id, boolean trashed) {
+        if (!"DRAFT".equals(jdbc.queryForObject("select status from orders where id=?", String.class, id))) return;
+        if (trashed) inventory.release(id, actor);
+        else inventory.syncDraft(id, null, actor);
     }
 
     @Override protected void delete(long id) {

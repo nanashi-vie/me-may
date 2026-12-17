@@ -158,6 +158,8 @@ export interface OrderItem {
   coverUrl?: string | null;
   /** When the owner found this book while checking the order; null until then. */
   checkedAt?: string | null;
+  /** Draft line whose website book ran out before this order could take it out of the stock. */
+  stockShort?: boolean;
 }
 export interface OrderPayment {
   id: string;

@@ -18,7 +18,7 @@ interface TrashTab {
 const TABS: readonly TrashTab[] = [
   { kind: 'books', param: 'sach', label: 'Sách', unit: 'cuốn sách', note: 'Khôi phục đưa sách về trạng thái Ẩn.' },
   { kind: 'customers', param: 'khach-hang', label: 'Khách hàng', unit: 'khách hàng', note: 'Khôi phục đưa khách về Đã lưu trữ.' },
-  { kind: 'orders', param: 'don-hang', label: 'Đơn hàng', unit: 'đơn hàng', note: 'Khôi phục đưa đơn về trạng thái trước khi xóa.' },
+  { kind: 'orders', param: 'don-hang', label: 'Đơn hàng', unit: 'đơn hàng', note: 'Khôi phục đưa đơn về trạng thái trước khi xóa. Đơn Nháp trừ tồn lại; cuốn đã hết có nhãn Thiếu tồn trong đơn.' },
 ];
 const REFUSALS: Record<string, string> = {
   book_order_reference: 'Có sách còn trong đơn hàng nên chưa dọn được. Chưa mục nào bị xóa.',

@@ -59,15 +59,16 @@ class OrderKeepTest extends OrderTestSupport {
  @Test void stockShortageRollsBackAllReservations(){
   long id=populated("KEEP",2);var first=orders.require(id,false).items().getFirst();var other=ready();
   drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",other.id(),null,100L,1L,250L,null),owner);deposit(id);
-  jdbc.update("update book_variant set stock=0 where book_copy_id=?",Long.parseLong(other.id()));
+  // Both books short on the draft: the first came back on sale, the other did not.
+  jdbc.update("update order_reservation set state='RELEASED' where order_id=?",id);jdbc.update("update book_variant set stock=2 where book_copy_id=?",Long.parseLong(first.bookCopyId()));
+  assertThat(queries.detail(Long.parseLong(other.id()),owner).totalStock()).isZero();
   assertThatThrownBy(()->keep.keep(id,new KeepRequest(2L,UUID.randomUUID(),false,null),owner)).isInstanceOf(AdminApiException.class);
   assertThat(orders.require(id,false).status()).isEqualTo(Status.DRAFT);assertThat(queries.detail(Long.parseLong(first.bookCopyId()),owner).totalStock()).isEqualTo(2);
-  assertThat(jdbc.queryForObject("select count(*) from order_reservation where order_id=?",Integer.class,id)).isZero();
+  assertThat(jdbc.queryForObject("select count(*) from order_reservation where state='ACTIVE' and order_id=?",Integer.class,id)).isZero();
  }
  @Test void reopenHoldsStockAndStartsAKeepOnlyWhenNoneWasStarted(){
   for(boolean kept:List.of(true,false)){
    long id=populated("KEEP",2);deposit(id);if(kept)keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);
-   else{jdbc.update("update book_variant set stock=0 where book_copy_id=?",Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId()));jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,2,'ACTIVE')",id,Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId()));}
    var before=orders.require(id,false);jdbc.update("update orders set status='READY_TO_SHIP' where id=?",id);
    keep.reopen(id,new ReasonRequest(before.version(),UUID.randomUUID(),"Add another book"),owner);var after=orders.require(id,false);
    assertThat(after.status()).isEqualTo(Status.KEEPING);assertThat(after.keepUntil()).isEqualTo(kept?before.keepUntil():Instant.parse("2026-11-30T17:00:00Z"));
@@ -76,7 +77,8 @@ class OrderKeepTest extends OrderTestSupport {
  }
  @Test void twoOrdersCannotKeepSameLastCopies()throws Exception{
   var b=ready();long book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);var ids=new ArrayList<Long>();
-  for(int i=0;i<2;i++){var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null),owner);deposit(id);ids.add(id);}
+  for(int i=0;i<2;i++){var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null),owner);deposit(id);ids.add(id);
+   jdbc.update("update order_reservation set state='RELEASED' where order_id=?",id);jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);} // Two drafts short of the same book.
   var barrier=new java.util.concurrent.CyclicBarrier(2);
   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
    var calls=ids.stream().<java.util.concurrent.Callable<Object>>map(id->()->{barrier.await();try{return keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);}catch(AdminApiException e){return e;}}).toList();

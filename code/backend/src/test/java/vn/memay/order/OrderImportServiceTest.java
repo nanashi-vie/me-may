@@ -232,7 +232,7 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(jdbc.queryForObject("select status from orders where id=?",String.class,o)).isEqualTo("COMPLETED");
   assertThat(jdbc.queryForObject("select completed_at from orders where id=?",java.sql.Timestamp.class,o)).isEqualTo(completedAt);
   assertThat(jdbc.queryForObject("select cod_needs_review from orders where id=?",Boolean.class,o)).isFalse();
-  assertThat(jdbc.queryForObject("select stock from book_variant where book_copy_id=?",Long.class,Long.parseLong(web.id()))).isEqualTo(4);
+  assertThat(jdbc.queryForObject("select stock from book_variant where book_copy_id=?",Long.class,Long.parseLong(web.id()))).isEqualTo(2);
 
   for(var entry:List.of(Map.entry(manualId,beforeManual),Map.entry(catalogId,beforeCatalog))){
    var now=new HashMap<>(itemRow(entry.getKey()));var old=new HashMap<>(entry.getValue());

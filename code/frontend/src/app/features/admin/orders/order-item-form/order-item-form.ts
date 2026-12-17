@@ -267,18 +267,15 @@ export class OrderItemForm {
     this.chosen.set(book);
     this.focusAfterRender('.picked button');
   }
-  /** Copies missing to add this line; a kept order already took its other lines out of the stock. */
+  /** Copies missing to add this line; the order already took its other lines out of the stock, except the short ones. */
   shortage(): number {
     const book = this.chosen();
     const quantity = this.model.quantity;
     if (this.model.sourceType !== 'CATALOG' || !book || !integer(quantity, 1, 999999)) return 0;
     if (this.rows) return Math.max(0, stockNeed(this.rows, book.id, this.item?.id ?? null, quantity) - book.stock);
     if (this.item) return 0;
-    const inDraft =
-      this.order?.status === 'DRAFT'
-        ? this.order.items.reduce((n, i) => (i.bookCopyId === book.id ? n + i.quantity : n), 0)
-        : 0;
-    return Math.max(0, quantity + inDraft - book.stock);
+    const waiting = (this.order?.items ?? []).reduce((n, i) => (i.stockShort && i.bookCopyId === book.id ? n + i.quantity : n), 0);
+    return Math.max(0, quantity + waiting - book.stock);
   }
   restocking(): boolean {
     const r = this.restock();

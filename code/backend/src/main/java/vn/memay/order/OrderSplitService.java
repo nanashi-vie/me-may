@@ -21,7 +21,7 @@ public class OrderSplitService {
   var d=db.require(id,false);transition(d.status()==Status.DRAFT||d.status()==Status.KEEPING);boolean kept=d.status()==Status.KEEPING;
   var moved=chosen(d,r.items());
   long money=number(r.transferAmount(),"transferAmount",0,d.totals().paidAmount());
-  if(kept){stock.lockAll(new ArrayList<>(inventory.desired(id).keySet()));inventory.verify(id,"ACTIVE");}
+  stock.lockAll(new ArrayList<>(inventory.desired(id).keySet()));if(kept)inventory.verify(id,"ACTIVE");
   var now=Timestamp.from(db.clock.instant());
   // Not through OrderDraftService.create: an archived customer's open order can still be split.
   long created=db.jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,status,fulfillment_type,keep_started_at,keep_until,keep_extension_count,required_deposit_vnd,recipient_name,recipient_phone,shipping_address,shipping_provider,created_by,created_at,updated_at) select customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,status,fulfillment_type,keep_started_at,keep_until,keep_extension_count,required_deposit_vnd,recipient_name,recipient_phone,shipping_address,shipping_provider,?,?,? from orders where id=? returning id",Long.class,actor.getId(),now,now,id);
@@ -30,7 +30,7 @@ public class OrderSplitService {
    db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id,checked_at,checked_by) select ?,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,?,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id,checked_at,checked_by from order_items where id=?",created,quantity,line);
    db.jdbc.update("update order_items set quantity=quantity-? where id=?",quantity,line);
   }
-  if(kept){inventory.moveHeld(id,created);inventory.verify(id,"ACTIVE");inventory.verify(created,"ACTIVE");}
+  inventory.moveHeld(id,created);if(kept){inventory.verify(id,"ACTIVE");inventory.verify(created,"ACTIVE");}
   String newCode=db.jdbc.queryForObject("select order_code from orders where id=?",String.class,created);
   if(money>0){var pair=UUID.randomUUID();
    transfer(id,PaymentType.TRANSFER_OUT,money,pair,newCode,now,actor);transfer(created,PaymentType.TRANSFER_IN,money,pair,d.orderCode(),now,actor);

@@ -73,11 +73,12 @@ class OrderRestockTest extends OrderTestSupport {
         assertThat(orders.require(id, false).items()).hasSize(1);
     }
 
-    @Test void draftOrderLeavesTheCopyOnSaleEvenAfterTheLineIsRemoved() {
+    @Test void draftOrderTakesTheRestockedCopyAndGivesItBackWithTheLine() {
         long id = draft();
         add(id, 1, 1L, 0L);
-        assertThat(stock()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select availability from book_copy where id=?", String.class, book)).isEqualTo("AVAILABLE");
+        assertThat(stock()).isZero();
+        assertThat(held(id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select availability from book_copy where id=?", String.class, book)).isEqualTo("SOLD");
         var d = orders.require(id, false);
         drafts.removeItem(id, Long.parseLong(d.items().getFirst().id()), new ReasonRequest(d.version(), UUID.randomUUID(), null), owner);
         assertThat(stock()).isEqualTo(1);
@@ -87,9 +88,10 @@ class OrderRestockTest extends OrderTestSupport {
         stock(1);
         long draft = draft();
         add(draft, 1, null, null);
-        refusedField(() -> add(draft, 3, 2L, 1L));
-        add(draft, 3, 3L, 1L);
-        assertThat(stock()).isEqualTo(4);
+        refusedField(() -> add(draft, 3, 4L, 0L));
+        add(draft, 3, 3L, 0L);
+        assertThat(stock()).isZero();
+        assertThat(held(draft)).isEqualTo(4);
 
         stock(3);
         long kept = keeping();
@@ -131,17 +133,18 @@ class OrderRestockTest extends OrderTestSupport {
         var r = request(id, 1, 250L, 1L, 0L);
         drafts.addItem(id, r, owner);
         drafts.addItem(id, r, owner);
-        assertThat(stock()).isEqualTo(1);
+        assertThat(stock()).isZero();
+        assertThat(held(id)).isEqualTo(1);
         assertThat(orders.require(id, false).items()).hasSize(1);
     }
 
     @Test void twoDraftTabsRestockingTheSameBookHaveOneWinner() throws Exception {
         raceForOneCopy(draft(), draft());
-        assertThat(stock()).isEqualTo(1);
-        assertThat(reserved()).isZero();
+        assertThat(stock()).isZero();
+        assertThat(reserved()).isEqualTo(1);
     }
 
-    /** A kept order takes the copy at once, so the sellable stock reads 0 again: the held copies must give it away. */
+    /** The order takes the copy at once, so the sellable stock reads 0 again: the held copies must give it away. */
     @Test void twoKeepingTabsRestockingTheSameBookHaveOneWinner() throws Exception {
         raceForOneCopy(keeping(), keeping());
         assertThat(stock()).isZero();
@@ -195,6 +198,6 @@ class OrderRestockTest extends OrderTestSupport {
         add(id, 1, null, null);
         var d = orders.require(id, false);
         refusedField(() -> drafts.updateItem(id, Long.parseLong(d.items().getFirst().id()), request(id, 2, 250L, 1L, 1L), owner));
-        assertThat(stock()).isEqualTo(1);
+        assertThat(stock()).isZero();
     }
 }

@@ -502,10 +502,33 @@ describe('OrderDetail', () => {
     f.detectChanges();
   }
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  it('marks the draft books that are out of stock', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    c.order.set(billable({ status: 'DRAFT', items: [{ ...line, id: '1', titleSnapshot: 'Held', stockShort: false }, { ...line, id: '2', titleSnapshot: 'Gone', stockShort: true }] }));
+    await settle(f);
+    const rows = [...f.nativeElement.querySelectorAll('tr[data-item]')] as HTMLElement[];
+    expect(rows.map((r) => text(r.querySelector('.sold-out')))).toEqual(['', 'Thiếu tồn']);
+  });
+  it('names the short books in the keep dialog', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    const held = { ...line, id: '1', bookCodeSnapshot: 'MM-000001', titleSnapshot: 'Held', stockShort: false };
+    const gone = { ...line, id: '2', bookCodeSnapshot: 'MM-000002', titleSnapshot: 'Gone', stockShort: true };
+    c.order.set(billable({ status: 'DRAFT', items: [held, gone] }));
+    c.panel.set('keep');
+    await settle(f);
+    expect(text(f.nativeElement.querySelector('.keep-short'))).toBe('Thiếu tồn: Gone (MM-000002). Bỏ khỏi đơn hoặc tăng tồn thì mới keep được.');
+    expect(text(f.nativeElement.querySelector('.inline-form'))).not.toContain('Sách đã được trừ tồn');
+    c.order.set(billable({ status: 'DRAFT', items: [held] }));
+    await settle(f);
+    expect(f.nativeElement.querySelector('.keep-short')).toBeNull();
+    expect(text(f.nativeElement.querySelector('.inline-form'))).toContain('Sách đã được trừ tồn từ lúc thêm vào đơn.');
+  });
   it('puts one main action in the header and the rest behind the menu', async () => {
     const { f, c } = await setup();
     for (const [patch, primary] of [
-      [{ status: 'DRAFT', fulfillmentType: 'KEEP' }, 'Bắt đầu keep & trừ tồn'],
+      [{ status: 'DRAFT', fulfillmentType: 'KEEP' }, 'Bắt đầu keep'],
       [{ status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] }, 'Đã bàn giao vận chuyển'],
       [{ status: 'COMPLETED' }, 'Hoàn đơn'],
     ] as const) {

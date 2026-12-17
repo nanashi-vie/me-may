@@ -404,6 +404,20 @@ describe('OrderItemForm', () => {
       c.sourceChanged();
       expect(c.model).toMatchObject({ title: 'sách cuố', unitPriceVnd: 90000 });
     });
+    it('labels only the search results with no copy left to sell', async () => {
+      vi.useFakeTimers();
+      const { c, f, api } = setup();
+      const items = [{ ...book, totalStock: 1, reservedQuantity: 1, stock: 0 }, { ...book, id: '7', totalStock: 2, reservedQuantity: 1, stock: 1 }];
+      api.catalog.mockReturnValue(of({ items, page: 0, size: 20, totalElements: 2, totalPages: 1 }) as any);
+      c.open(order);
+      c.q = 'sách';
+      c.search();
+      await vi.advanceTimersByTimeAsync(1000);
+      f.changeDetectorRef.markForCheck();
+      f.detectChanges();
+      const rows = [...f.nativeElement.querySelectorAll('.catalog-result')] as HTMLElement[];
+      expect(rows.map((r) => r.querySelector('.sold-out')?.textContent ?? null)).toEqual(['Hết hàng', null]);
+    });
     it('labels hidden and sold-out suggestions and loads covers lazily', async () => {
       const { f, type, text } = await manual(() => of(result({ ...book, stock: 0, publication: 'ARCHIVED' })));
       await type('sách cuối');
@@ -562,11 +576,11 @@ describe('OrderItemForm', () => {
       await two.quantity(3);
       expect(two.text()).toBe('Có thêm 2 cuốn, tăng tồn 1 → 3');
     });
-    it('counts the same book already in a draft but not in a kept order', async () => {
-      const items = [{ id: '3', bookCopyId: '6', quantity: 1 }, { id: '4', bookCopyId: '7', quantity: 5 }] as OrderItem[];
-      expect((await opened({ stock: 1 }, { status: 'DRAFT', items })).c.shortage()).toBe(1);
+    it('counts only the lines of the same book the order could not take yet', async () => {
+      const items = (stockShort: boolean) => [{ id: '3', bookCopyId: '6', quantity: 1, stockShort }, { id: '4', bookCopyId: '7', quantity: 5, stockShort: true }] as OrderItem[];
+      expect((await opened({ stock: 1 }, { status: 'DRAFT', items: items(true) })).c.shortage()).toBe(1);
       TestBed.resetTestingModule();
-      expect((await opened({ stock: 1 }, { status: 'KEEPING', items })).c.shortage()).toBe(0);
+      expect((await opened({ stock: 1 }, { status: 'DRAFT', items: items(false) })).c.shortage()).toBe(0);
     });
     it('sends the restock only after it was confirmed', async () => {
       const { c, render, button, text, saved } = await opened();
@@ -597,7 +611,7 @@ describe('OrderItemForm', () => {
     });
     it('warns about copies kept for orders', async () => {
       expect((await opened({ reservedQuantity: 1 })).text()).toContain(
-        'Đang giữ 1 cuốn cho đơn keep. Chỉ tăng khi có thêm cuốn ngoài số này.',
+        'Đang giữ 1 cuốn cho đơn khác hoặc đơn này. Chỉ tăng khi có thêm cuốn ngoài số này.',
       );
       TestBed.resetTestingModule();
       expect((await opened()).text()).not.toContain('Đang giữ');
@@ -634,7 +648,7 @@ describe('OrderItemForm', () => {
       c.rebase({ ...order, version: 3 } as OrderDetail);
       await render();
       expect(c.restocking()).toBe(false);
-      expect(text()).toContain('Đang giữ 1 cuốn cho đơn keep');
+      expect(text()).toContain('Đang giữ 1 cuốn cho đơn khác hoặc đơn này');
       expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000 });
     });
     it('ignores a late stock answer for a book no longer chosen', async () => {
