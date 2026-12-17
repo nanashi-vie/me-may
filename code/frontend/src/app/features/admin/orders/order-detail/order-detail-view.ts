@@ -63,6 +63,9 @@ export function timeline(d: OrderDetail): TimelineStep[] {
  */
 /** Deposit a keep needs: the standard amount, or the whole book total when the books cost less. */
 export const keepDeposit = (d: OrderDetail) => Math.min(d.requiredDepositVnd, d.totals.goodsTotal);
+/** Books this draft lists but does not hold yet, once each. */
+export const shortBooks = (d: OrderDetail) =>
+  [...new Set(d.items.filter((i) => i.stockShort).map((i) => `${i.titleSnapshot} (${i.bookCodeSnapshot})`))].join(', ');
 export function dueAmount(d: OrderDetail): number {
   const t = d.totals;
   if (d.status === 'CANCELLED') return 0 - t.paidAmount;

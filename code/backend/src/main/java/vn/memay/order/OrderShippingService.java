@@ -24,7 +24,7 @@ public class OrderShippingService {
   db.jdbc.update("update orders set status='READY_TO_SHIP' where id=?",id);newPlan(id,0);
   return new OrderMutations.WriteResult(id,syncCustomer(d.customerId(),id,applied.name(),applied.phone(),applied.address(),PICKUP.equals(applied.provider()),r.syncCustomerProfile(),actor));
  });}
- /** Saves customer bill fields while keeping the order in DRAFT or KEEPING (no stock reservation or shipment plan yet). */
+ /** Saves customer bill fields while keeping the order in DRAFT or KEEPING (stock is unchanged and there is no shipment plan yet). */
  public MutationResult saveBill(long id,ShippingRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"BILL_SAVE",id,r.meta(),r,()->{
   var d=db.require(id,false);transition((d.status()==Status.DRAFT||d.status()==Status.KEEPING)&&!OrderKeepService.everShipped(d));
   if(d.items().isEmpty())throw AdminApiException.field("items","Thêm ít nhất một cuốn");

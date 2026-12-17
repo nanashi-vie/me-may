@@ -32,7 +32,8 @@ DRAFT/KEEPING được thêm/sửa/xóa; KEEPING xóa/giảm quantity bắt bu�
 **Đơn Nháp trừ tồn ngay (owner duyệt 17/12/2026):** thêm/tăng sách website trừ tồn, thiếu → 409 `stock_conflict`; giảm,
 xóa dòng, hủy đơn, vào Thùng rác trả lại. Mã không đủ tồn ở đơn cũ (V54) hoặc đơn khôi phục mang nhãn đỏ **Thiếu tồn**
 (`stockShort`): giữ đủ mọi cuốn của mã đó hoặc không giữ cuốn nào. Đơn vẫn sửa được; mỗi lần sửa sách hệ thống thử giữ
-lại các mã này, keep/chốt bill bắt buộc phải đủ. Không tự nhả đơn Nháp để lâu.
+lại các mã này, keep/chốt bill bắt buộc phải đủ. Không tự nhả đơn Nháp để lâu. Giới hạn: file Nhập lại vừa chuyển cuốn
+cuối từ đơn A sang đơn C, vừa sửa đơn Nháp B đang thiếu đúng mã đó thì B có thể lấy trước và cả file bị từ chối; tách hai file.
 Form Thêm sách gắn nhãn đỏ "Hết hàng" cạnh tên sách website còn bán 0 (gồm cả sách đã giữ hết cho đơn khác),
 ở kết quả tìm, sách đã chọn và gợi ý trùng tên (17/12/2026).
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.

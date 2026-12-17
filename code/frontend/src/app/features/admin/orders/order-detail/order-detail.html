@@ -281,8 +281,14 @@
               @if (action === 'keep') {
                 <p>
                   Cọc yêu cầu {{ money(keepDeposit(d)) }}; đã nhận
-                  {{ money(d.totals.paidAmount) }}. Keep 14 ngày. Sách đã được trừ tồn từ lúc thêm vào đơn.
+                  {{ money(d.totals.paidAmount) }}. Keep 14 ngày.
+                  @if (!shortBooks(d)) {
+                    Sách đã được trừ tồn từ lúc thêm vào đơn.
+                  }
                 </p>
+                @if (shortBooks(d); as books) {
+                  <p class="error keep-short">Thiếu tồn: {{ books }}. Bỏ khỏi đơn hoặc tăng tồn thì mới keep được.</p>
+                }
                 @if (d.totals.paidAmount < keepDeposit(d)) {
                   <label class="check"
                     ><input type="checkbox" name="allow" [(ngModel)]="allowInsufficientDeposit" />Cho

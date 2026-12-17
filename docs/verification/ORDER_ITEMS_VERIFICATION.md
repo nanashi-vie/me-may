@@ -84,7 +84,7 @@ Tách từ [ORDER_VERIFICATION](ORDER_VERIFICATION.md) ngày 11/12/2026. Contrac
 
 `ORDER-DRAFT-HOLD-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §1, [spec](../specs/ORDER_DRAFT_HOLD.md).
 
-- Tự động: backend `verify` 872 test (0 lỗi, 3 bỏ qua), frontend 1159 test, build đạt (2 cảnh báo budget có sẵn).
+- Tự động: backend `verify` 872 test (0 lỗi, 3 bỏ qua), frontend 1160 test, build đạt (2 cảnh báo budget có sẵn).
 - V54 trên `me_may_dev`: MM-000011 còn 2, đơn 17 cần 1 và đơn 19 cần 2 → đơn 17 giữ 1, đơn 19 Thiếu tồn, còn bán 1.
 - API local (OWNER thử): đơn A thêm cuốn cuối → web SOLD; đơn B thêm cùng cuốn 409; đơn B và đơn 19 (đang thiếu) vẫn thêm được sách ngoài; đơn 19
   keep 409; A vào Thùng rác/khôi phục trả rồi trừ lại 1; keep không trừ thêm; hủy trả đủ.

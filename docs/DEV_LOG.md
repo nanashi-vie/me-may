@@ -6684,3 +6684,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `docs/specs/ORDER_DRAFT_HOLD.md`, `docs/specs/ORDER_DRAFT_HOLD_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`.
 - **Kiểm tra**: chỉ đọc code, chưa chạy test cho phần này.
 - **Tiếp theo**: owner xem plan và chọn cách thực thi. Thay đổi còn local trên `dev`, cùng nhãn "Hết hàng" chưa commit.
+
+### 2026-12-17 — ORDER-DRAFT-HOLD-01 — Code, kiểm và review đơn Nháp trừ tồn ngay
+
+- **Mục tiêu**: owner duyệt plan và cho làm ngay trong phiên; branch `claude/draft-hold` từ `dev`.
+- **Phạm vi**: `OrderInventory.syncDraft`/`moveHeld`, `OrderDraftService`, `OrderSplitService`, `OrderTrashService`, hook `RecordTrash.changed`, `OrderItem.stockShort`, `V54__hold_draft_stock.sql`; frontend nhãn Thiếu tồn, hộp keep nêu tên sách thiếu, tăng tồn nhanh; tài liệu sản phẩm, rollout, verification.
+- **Quyết định khi code**: audit V54 lấy `order_items.created_by` vì `orders.created_by` có thể trống; tách đơn Nháp nay cũng khóa sách theo thứ tự ID (hết phần để sau của ORDER-SPLIT-01). 15 test cũ khẳng định "Nháp không trừ tồn" được đổi theo spec.
+- **Kiểm tra**: xem [verification](verification/ORDER_ITEMS_VERIFICATION.md). Test mới chạy đỏ trước khi sửa. `me_may_dev` đã lên V54 (MM-000011 còn bán 2 → 1).
+- **Review độc lập, đã sửa**: mốc cấm rollback là ngay sau khi V54 chạy; hộp keep nói sai khi đơn thiếu tồn; chữ cũ ở hộp Đánh dấu hết hàng, Thùng rác và tài liệu.
+- **Để sau**: Nhập lại Excel chuyển cuốn cuối A → C trong khi sửa đơn B đang thiếu cùng mã có thể bị từ chối cả file (ghi ở ORDER_ITEMS §1); nhập Excel khóa sách từng bước nên có thể deadlock với người khác đang sửa (có từ trước, PostgreSQL tự hủy một bên, không mất tồn).
+- **Tiếp theo**: owner duyệt gộp và push `dev`; trước deploy chạy truy vấn đơn Nháp ở rollout V54. Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục.

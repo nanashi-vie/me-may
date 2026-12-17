@@ -47,7 +47,7 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 | CANCELLED — Đã hủy hoặc Đã hoàn đơn | Nhãn Đã hoàn đơn khi có `order_returns`, còn lại Đã hủy; lọc riêng (RETURNED); xóa theo [TRASH](TRASH.md) |
 
 - Một loại đơn duy nhất (owner 10/12, bỏ Giao ngay): DRAFT → KEEPING → READY_TO_SHIP → COMPLETED; từ DRAFT
-  được vào thẳng READY_TO_SHIP, trừ tồn ngay, không kiểm cọc. API từ chối `IMMEDIATE`.
+  được vào thẳng READY_TO_SHIP, không trừ tồn lần hai, không kiểm cọc. API từ chối `IMMEDIATE`.
 - **Đối chiếu sách** (10/12): theo [ORDER_BILL](ORDER_BILL.md#tab-xuất-bill); chặn COMPLETED bằng `409 books_unchecked`, không có ngoại lệ.
 - COMPLETED → CANCELLED bằng **Hoàn đơn** (26/11): lý do, nhập lại tồn thực nhận,
   lần giao cuối thành FAILED; không tự hoàn tiền. V39 chuyển đơn UNSUCCESSFUL thử về COMPLETED.
@@ -187,7 +187,7 @@ DRAFT có thể có mã **Thiếu tồn** (đơn cũ, khôi phục): không gi�
 | DRAFT/KEEPING giảm/xóa item; đơn Nháp vào Thùng rác | Cộng S phần bỏ, giảm/đóng reservation đúng một lần |
 | KEEPING → READY | Giữ reservation hiện có, không giữ lần hai |
 | Cancel trước ship | Reservation RELEASED, cộng S phần đã trừ chưa hoàn đúng một lần |
-| READY → COMPLETED | Reservation CONSUMED; S không đổi vì đã trừ lúc keep/chốt đơn |
+| READY → COMPLETED | Reservation CONSUMED; S không đổi vì đã trừ lúc thêm vào đơn |
 | Mở lại từ Hoàn tất | CONSUMED → ACTIVE; về KEEPING, giữ nguyên S |
 | Hoàn đơn từ Hoàn tất | Chủ xác nhận hàng thực nhập và cộng tồn CATALOG đúng một lần; không tự hoàn tiền |
 | Retry ship/cancel/return | Không trừ/nhả tồn thêm |
@@ -195,7 +195,7 @@ DRAFT có thể có mã **Thiếu tồn** (đơn cũ, khôi phục): không gi�
 Khóa order rồi book_copy theo id tăng dần và các dòng/reservation liên quan;
 kiểm version và S sau khóa. Mọi đường ghi tồn, kể cả BookCommandService và
 legacy variants API, phải cùng quy ước khóa/version; không chỉ khóa ở OrderService.
-Sửa tồn tay là sửa số còn bán S, không gồm sách đã keep; metadata-only không mang
+Sửa tồn tay là sửa số còn bán S, không gồm sách đã giữ cho đơn Nháp/keep; metadata-only không mang
 tồn cũ ghi đè sau keep/hoàn tồn. Tăng version book khi reservation/tồn thay đổi để
 editor cũ nhận409. Không gọi lại command sửa sách buộc ảnh/weight/publish chỉ
 để trừ tồn của sáchẨn; dùng thao tác tồn hẹp cùng transaction và audit.
@@ -240,7 +240,7 @@ Người nhận mặc định từ customer, sửa riêng cho đơn. Validate t�
 trắng, SĐT theo CustomerValidation hiện hành (+84→0), địa chỉ≤500 không trắng.
 Không ghi đè hồ sơ customer khi sửa địa chỉ giao. Không bắt có SĐT lúc DRAFT.
 
-Finalize lần đầu: ≥1item, giá/quantity/weight hợp lệ, đủ reservation (DRAFT tạo mới,
+Finalize lần đầu: ≥1item, giá/quantity/weight hợp lệ, đủ reservation (DRAFT trừ nốt mã Thiếu tồn,
 KEEPING tái dùng), parcelWeight>0 hết needsReview, đủ người nhận và shipping.
 Backend tính/chốt declaredValue=goodsTotal; không gồm phí ship, không trừ cọc.
 Mode RECIPIENT cho nhập COD; MONTHLY lưu COD0, kiểm đã thu đủ bill lúc lưu và bàn giao.
@@ -387,7 +387,7 @@ main/deploy theo workflow. Schema additive/backend trước FE; không tự migr
 
 ## 15. Quyết định đã duyệt17/11
 
-Đã chốt16/11: giá cụ thể từng cuốn, keep trừ tồn ngay, chỉ admin, tiệm thu cả
+Đã chốt16/11: giá cụ thể từng cuốn, trừ tồn từ đơn Nháp (17/12/2026), chỉ admin, tiệm thu cả
 ship nhập tay; hoàn tiền chỉ xác nhận khi thực hoàn; bàn giao→Hoàn tất và nhập
 mã vận đơn; đơn hoàn về dùng Hoàn đơn (26/11, bỏ gửi lại).
 

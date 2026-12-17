@@ -53,6 +53,7 @@ import {
   dueAmount,
   hasSavedBill,
   keepDeposit,
+  shortBooks,
   liveHandover,
   menuActions,
   paymentBadge,
@@ -193,6 +194,7 @@ export class OrderDetailPage {
   readonly panel = signal<Panel>('');
   readonly money = vnd;
   readonly keepDeposit = keepDeposit;
+  readonly shortBooks = shortBooks;
   readonly statusLabel = statusLabel;
   readonly orderIdOfCode = orderIdOfCode;
   readonly splitNoteOrder = splitNoteOrder;

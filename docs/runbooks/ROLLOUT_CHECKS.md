@@ -190,7 +190,7 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 3. Deploy backend rồi frontend **liền nhau**: giữa hai bước, nút xóa của frontend cũ báo lỗi vì chưa gửi PIN. Dấu đối chiếu cũ trên trình duyệt không chuyển sang; đơn Nháp/Đang keep dò lại.
 4. Smoke OWNER trên dữ liệu thử:
    - Xóa một đơn Nháp: PIN sai thì hộp thoại còn mở, PIN đúng thì vào Thùng rác; khôi phục không hỏi PIN.
-   - Đơn Nháp chưa đối chiếu → Chuyển sang đóng gói được, tồn giảm; nút bàn giao khóa tới khi đủ dòng; danh sách đổi sang dòng xanh; mở máy khác vẫn thấy dấu.
+   - Đơn Nháp chưa đối chiếu → Chuyển sang đóng gói được (từ V54 tồn đã trừ lúc thêm sách); nút bàn giao khóa tới khi đủ dòng; danh sách đổi sang dòng xanh; mở máy khác vẫn thấy dấu.
    - Mở lại đơn đó → Đang keep, tồn giữ nguyên, hạn 14 ngày. Tổng quan hiện "(N chưa đối chiếu)".
 5. Rollback code không đảo V51: jar cũ chạy được nhưng không chặn bàn giao; loại Giao ngay cũ không khôi phục được nếu không restore backup.
 
@@ -237,5 +237,5 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 3. Deploy **backend trước, frontend ngay sau**, tải lại các tab quản trị. Không sửa đơn Nháp trong lúc backend đang đổi bản. Kiểm Flyway đạt 54.
 4. Smoke OWNER: mở một đơn Nháp có mã thiếu → nhãn đỏ Thiếu tồn; đơn thử thêm cuốn cuối → web báo Hết hàng, đơn thử thứ hai thêm cùng
    cuốn bị từ chối; hủy cả hai → tồn về như cũ.
-5. Rollback: **không quay lại backend cũ** khi đã có đơn Nháp sửa ở bản mới, vì bản cũ không trả tồn khi bỏ sách khỏi đơn Nháp. Cần quay
-   lại thì khôi phục DB từ backup, hoặc sửa tiếp trên bản mới.
+5. Rollback: **không quay lại backend cũ sau khi V54 đã chạy**, kể cả chưa ai sửa đơn, vì bản cũ không trả tồn khi bỏ sách khỏi đơn Nháp hay
+   đưa đơn vào Thùng rác. Cần quay lại thì phải khôi phục DB từ backup, hoặc sửa tiếp trên bản mới.

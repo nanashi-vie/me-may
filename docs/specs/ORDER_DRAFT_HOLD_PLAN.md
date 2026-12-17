@@ -95,6 +95,6 @@ schema riêng sẵn có).
 - [ ] `bash code/backend/run-local.sh -B -ntp verify` và `npm test` đầy đủ.
 - [ ] Trình duyệt local với đơn thử: chạy đủ ba mục Nghiệm thu của spec; dọn dữ liệu thử.
 - [ ] Cập nhật `ORDERS.md` (§ trạng thái, §9), `ORDER_ITEMS.md` (§1, §7, §9), `TRASH.md`, `ROLLOUT_CHECKS.md` (mục V54), VERIFICATION, PROGRESS,
-  DEV_LOG. Rollout ghi rõ: backup; chạy trước truy vấn đếm đơn Nháp Thiếu tồn; không quay lại backend cũ sau khi có đơn Nháp sửa ở bản mới,
+  DEV_LOG. Rollout ghi rõ: backup; chạy trước truy vấn đếm đơn Nháp Thiếu tồn; không quay lại backend cũ sau khi V54 đã chạy,
   vì bản cũ không trả tồn khi bỏ sách khỏi đơn Nháp.
 - [ ] Commit tài liệu; review toàn branch trước khi gộp `dev`.
