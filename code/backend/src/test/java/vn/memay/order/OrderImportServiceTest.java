@@ -22,7 +22,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  long catalogLine(long order,String bookId,long qty){
   long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
-  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"CATALOG",bookId,null,10000L,qty,null,null,null,DAY.toString(),null,null),owner);
+  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"CATALOG",bookId,null,10000L,qty,null,null,null,DAY.toString(),"L",null),owner);
   return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
  }
  String code(long order){return jdbc.queryForObject("select order_code from orders where id=?",String.class,order);}
@@ -76,7 +76,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  @Test void removeThenAddWithTightStock(){
   var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
   long a=draft();long gone=catalogLine(a,web.id(),1);line(a,"Alpha",1000,1);keep(a);long b=draft();line(b,"Beta",1000,1);keep(b);
-  confirm(edit(exported(),s->{for(int r=1;r<=3;r++)if(Long.toString(gone).equals(s.getRow(r).getCell(0).getStringCellValue())){s.removeRow(s.getRow(r));break;}add(s,9,code(b),bookCode(web.id()),null,null,null,1,9000,null);}),gone);
+  confirm(edit(exported(),s->{for(int r=1;r<=3;r++)if(Long.toString(gone).equals(s.getRow(r).getCell(0).getStringCellValue())){s.removeRow(s.getRow(r));break;}add(s,9,code(b),bookCode(web.id()),null,"L",null,1,9000,null);}),gone);
   assertThat(titles(a)).containsExactly("Alpha x1 @1000");assertThat(titles(b)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
  }
  @Test void moveBookBetweenOrdersWithTightStock(){
@@ -85,7 +85,7 @@ class OrderImportServiceTest extends OrderTestSupport {
   long a=draft();jdbc.update("update orders set customer_name_snapshot='An' where id=?",a);line(a,"Alpha",1000,1);keep(a);
   confirm(edit(exported(),s->{
    for(int r=1;r<=s.getLastRowNum();r++)if(s.getRow(r)!=null&&Long.toString(moved).equals(s.getRow(r).getCell(0).getStringCellValue())){s.removeRow(s.getRow(r));break;}
-   add(s,10,code(a),bookCode(web.id()),null,null,null,1,9000,null);}),moved);
+   add(s,10,code(a),bookCode(web.id()),null,"L",null,1,9000,null);}),moved);
   assertThat(titles(b)).containsExactly("Beta x1 @1000");assertThat(titles(a)).hasSize(2);assertThat(reserved(web.id())).isEqualTo(1);
  }
  @Test void decreaseBeforeIncreaseOfTheSameBook(){
@@ -108,7 +108,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  @Test void failureRollsBackEverything(){
   var web=ready();jdbc.update("update book_variant set stock=1 where book_copy_id=?",Long.parseLong(web.id()));
   long a=draft();line(a,"Alpha",1000,1);long b=draft();catalogLine(b,web.id(),1);keep(b);
-  var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(4);add(s,10,code(b),bookCode(web.id()),null,null,null,1,1000,null);});
+  var file=edit(exported(),s->{s.getRow(1).getCell(11).setCellValue(4);add(s,10,code(b),bookCode(web.id()),null,"L",null,1,1000,null);});
   var before=List.of(titles(a),titles(b));
   assertThatThrownBy(()->confirm(file)).isInstanceOfSatisfying(BookImportException.class,e->{assertThat(e.status).isEqualTo(422);assertThat(e.issues.getFirst().row()).isEqualTo(11);assertThat(e.issues.getFirst().message()).startsWith("Không đủ tồn kho cho sách này trong đơn DH-");});
   assertThat(List.of(titles(a),titles(b))).isEqualTo(before);
@@ -116,7 +116,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void sameFileTwiceThenEditedAgain(){
   long o=draft();line(o,"Alpha",1000,1);
-  var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"Added",null,null,1,500,100);});
+  var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"Added","L",null,1,500,100);});
   confirm(file);
   assertThat(imports.preview(owner,file).orders()).isEmpty();rejected(400,"nothing_to_import",()->confirm(file));
   assertThat(titles(o)).containsExactly("Alpha x1 @900","Added x1 @500");
@@ -125,7 +125,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void revertOnWebThenReimportAppliesAgain(){
   long o=draft();long a=line(o,"Alpha",1000,1);var file=edit(exported(),s->s.getRow(1).getCell(12).setCellValue(900));confirm(file);
-  drafts.updateItem(o,a,new OrderDtos.ItemRequest(orders.require(o,false).version(),UUID.randomUUID(),null,null,"Alpha",1000L,1L,250L,null),owner);
+  drafts.updateItem(o,a,new OrderDtos.ItemRequest(orders.require(o,false).version(),UUID.randomUUID(),null,null,"Alpha",1000L,1L,250L,null,null,null,"L"),owner);
   confirm(file);assertThat(titles(o)).containsExactly("Alpha x1 @900");
  }
  @Test void dateOnlyEditKeepsStockMoneyAndChecks(){
@@ -145,7 +145,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void renameAndAddWithCatalogueTitleAreConfirmedByTheOwnerReview(){
   var web=ready();jdbc.update("update book_copy set title='Alpha' where id=?",Long.parseLong(web.id()));long o=draft();line(o,"Beta",1000,1);
-  confirm(edit(exported(),s->{s.getRow(1).getCell(10).setCellValue("Alpha");add(s,5,code(o),null,"ALPHA",null,null,1,500,100);}));
+  confirm(edit(exported(),s->{s.getRow(1).getCell(10).setCellValue("Alpha");add(s,5,code(o),null,"ALPHA","L",null,1,500,100);}));
   assertThat(titles(o)).containsExactly("Alpha x1 @1000","ALPHA x1 @500");
  }
  @Test void everyColumnIsWritten(){
@@ -163,10 +163,10 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void optionalAddNeedsTick(){
   long o=draft();line(o,"World History atlas",1000,1);
-  var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"History atlas two",null,null,1,500,100);s.getRow(5).getCell(10).setCellValue("History atlas");});
+  var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"History atlas two","L",null,1,500,100);s.getRow(5).getCell(10).setCellValue("History atlas");});
   // The exported line keeps its Mã dòng, so the near title is compared with leftover lines only.
   assertThat(imports.preview(owner,file).orders().getFirst().changes()).filteredOn(c->c.kind()==OrderImportDtos.Kind.ADD).allMatch(c->!c.optional());
-  var near=OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng"),new Object[]{code(o),"History atlas",500,100});
+  var near=OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng","Lô hàng"),new Object[]{code(o),"History atlas",500,100,"L"});
   rejected(400,"nothing_to_import",()->confirm(near));assertThat(titles(o)).hasSize(1);
   confirm(near,List.of(),List.of(2));assertThat(titles(o)).containsExactly("World History atlas x1 @1000","History atlas x1 @500");
  }
@@ -178,7 +178,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void badRowDoesNotBlockOthers(){
   long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);
-  var r=confirm(edit(exported(),s->{s.getRow(1).getCell(12).setCellValue("abc");s.getRow(2).getCell(12).setCellValue(7);add(s,6,"DH-999999",null,"X",null,null,1,1,1);}));
+  var r=confirm(edit(exported(),s->{s.getRow(1).getCell(12).setCellValue("abc");s.getRow(2).getCell(12).setCellValue(7);add(s,6,"DH-999999",null,"X","L",null,1,1,1);}));
   assertThat(r.updated()).isEqualTo(1);assertThat(titles(o)).containsExactly("Alpha x1 @1000","Beta x1 @7");
  }
  @Test void webChangeBetweenPreviewAndConfirmIs409(){
@@ -188,7 +188,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void concurrentConfirmWritesOnce()throws Exception{
   long o=draft();line(o,"Alpha",1000,1);
-  var file=edit(exported(),s->add(s,5,code(o),null,"Added",null,null,1,500,100));String fp=imports.preview(owner,file).fingerprint();
+  var file=edit(exported(),s->add(s,5,code(o),null,"Added","L",null,1,500,100));String fp=imports.preview(owner,file).fingerprint();
   var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
   Callable<Boolean> task=()->{start.await();try{imports.confirm(owner,file,fp,List.of(),List.of());return true;}catch(BookImportException|BookImportGate.Limited e){return false;}};
   var f1=pool.submit(task);var f2=pool.submit(task);start.countDown();

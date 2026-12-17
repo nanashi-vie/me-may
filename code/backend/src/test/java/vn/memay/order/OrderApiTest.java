@@ -25,7 +25,7 @@ class OrderApiTest extends OrderTestSupport {
  @Test void soldOutKeepsReservationAndRemovalReturnsKeptCopy()throws Exception{
   var a=api();var b=ready();jdbc.update("update book_variant set stock=3 where book_copy_id=?",Long.parseLong(b.id()));
   var made=a.send("POST",BASE,json(Map.of("customerId",Long.toString(customer()),"fulfillmentType","KEEP","requestId",UUID.randomUUID())),true);String id=tree(made).path("id").asString();
-  assertThat(a.send("POST",BASE+"/"+id+"/items",json(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"unitPriceVnd",75000,"quantity",1,"unitWeightGrams",250)),true).statusCode()).isEqualTo(200);
+  assertThat(a.send("POST",BASE+"/"+id+"/items",json(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"unitPriceVnd",75000,"quantity",1,"unitWeightGrams",250,"lotLabel","L")),true).statusCode()).isEqualTo(200);
   assertThat(a.send("POST",BASE+"/"+id+"/keep",json(Map.of("version",1,"requestId",UUID.randomUUID(),"allowInsufficientDeposit",true,"reason","Owner exception")),true).statusCode()).isEqualTo(200);
   var kept=queries.detail(Long.parseLong(b.id()),owner);assertThat(kept.totalStock()).isEqualTo(2);
   assertThat(a.send("POST","/api/v1/admin/books/sold-out",json(Map.of("items",List.of(Map.of("id",b.id(),"version",kept.version())))),true).statusCode()).isEqualTo(200);
@@ -37,7 +37,7 @@ class OrderApiTest extends OrderTestSupport {
  }
  @Test void apiCreateKeepAndDeleteRequiresReasonBody()throws Exception{
   var a=api();var b=ready();var made=a.send("POST",BASE,json(Map.of("customerId",Long.toString(customer()),"fulfillmentType","KEEP","requestId",UUID.randomUUID())),true);assertThat(made.statusCode()).isEqualTo(201);String id=tree(made).path("id").asString();assertThat(tree(made).path("id").isString()).isTrue();assertThat(tree(made).path("orderCode").asString()).startsWith("DH-");
-  assertThat(a.send("POST",BASE+"/"+id+"/items",json(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"unitPriceVnd",75000,"quantity",1,"unitWeightGrams",250)),true).statusCode()).isEqualTo(200);
+  assertThat(a.send("POST",BASE+"/"+id+"/items",json(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","CATALOG","bookCopyId",b.id(),"unitPriceVnd",75000,"quantity",1,"unitWeightGrams",250,"lotLabel","L")),true).statusCode()).isEqualTo(200);
   assertThat(a.send("POST",BASE+"/"+id+"/keep",json(Map.of("version",1,"requestId",UUID.randomUUID(),"allowInsufficientDeposit",true,"reason","Owner exception")),true).statusCode()).isEqualTo(200);
   var candidate=tree(a.send("GET",BASE+"/catalog?q="+b.bookCode(),null,false)).path("items").get(0);assertThat(candidate.path("reservedQuantity").asLong()).isEqualTo(1);assertThat(candidate.path("stock").asLong()).isZero();assertThat(candidate.path("totalStock").asLong()).isEqualTo(1);
   var detail=tree(a.send("GET",BASE+"/"+id,null,false));String item=detail.path("items").get(0).path("id").asString();
@@ -78,7 +78,7 @@ class OrderApiTest extends OrderTestSupport {
  }
  @Test void exactTitleConfirmationWorksWithoutReasonAndIgnoresTheOldOne()throws Exception{
   var a=api();var b=ready();long id=draft();
-  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title",b.title(),"unitPriceVnd",100,"quantity",1,"unitWeightGrams",250));
+  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title",b.title(),"unitPriceVnd",100,"quantity",1,"unitWeightGrams",250,"lotLabel","L"));
   var m=tree(a.send("POST",BASE+"/"+id+"/items",json(body),true)).path("matches");String title=m.path("normalizedTitle").asString(),fp=m.path("fingerprint").asString();
   body.put("matchConfirmation",Map.of("normalizedTitle",title,"fingerprint",fp));
   assertThat(a.send("POST",BASE+"/"+id+"/items",json(body),true).statusCode()).isEqualTo(200);
@@ -87,7 +87,7 @@ class OrderApiTest extends OrderTestSupport {
   assertThat(a.send("GET",BASE+"/"+id,null,false).body()).doesNotContain("manualMatchOverrideReason");
  }
  private long sale(long listing,long price,String starts,String ends){long c=jdbc.queryForObject("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Sale Tháng 12',current_timestamp+?::interval,current_timestamp+?::interval,(select min(id) from admin_user)) returning id",Long.class,starts,ends);jdbc.update("insert into flash_sale_campaign_item(campaign_id,listing_id,sale_price_vnd,position) values(?,?,?,0)",c,listing,price);return c;}
- private tools.jackson.databind.JsonNode line(long id,String method,String path,Map<String,Object> extra)throws Exception{var body=new HashMap<String,Object>(extra);body.put("version",orders.require(id,false).version());body.put("requestId",UUID.randomUUID());body.put("sourceType","CATALOG");body.put("quantity",1);var res=api().send(method,BASE+"/"+id+"/items"+path,json(body),true);assertThat(res.statusCode()).isEqualTo(200);return tree(res);}
+ private tools.jackson.databind.JsonNode line(long id,String method,String path,Map<String,Object> extra)throws Exception{var body=new HashMap<String,Object>(extra);body.put("version",orders.require(id,false).version());body.put("requestId",UUID.randomUUID());body.put("sourceType","CATALOG");body.put("quantity",1);body.put("lotLabel","L");var res=api().send(method,BASE+"/"+id+"/items"+path,json(body),true);assertThat(res.statusCode()).isEqualTo(200);return tree(res);}
  @Test void catalogItemRecordsRunningCampaignOnlyAtSalePrice()throws Exception{
   var a=api();var b=ready();long listing=jdbc.queryForObject("select id from listing where book_copy_id=?",Long.class,Long.parseLong(b.id()));
   jdbc.update("update listing set publication_status='PUBLISHED' where id=?",listing);long camp=sale(listing,6000,"-1 hour","1 hour");

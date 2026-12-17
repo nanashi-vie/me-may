@@ -1,8 +1,10 @@
 import { shopDay } from '../../../../shared/date-presets/date-presets';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { COMPOSITION_BUFFER_MODE } from '@angular/forms';
 import { NEVER, Observable, Subject, delay, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { appConfig } from '../../../../app.config';
 import { OrderItemForm } from './order-item-form';
 import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
@@ -28,6 +30,8 @@ function setup() {
   };
   TestBed.configureTestingModule({
     providers: [
+      // The app's own typing mode, so these tests fail when it is lost from the app config.
+      appConfig.providers.filter((p) => 'provide' in p && p.provide === COMPOSITION_BUFFER_MODE),
       { provide: OrderApi, useValue: api },
       { provide: BookApi, useValue: books },
     ],
@@ -36,7 +40,7 @@ function setup() {
   f.detectChanges();
   return { f, c: f.componentInstance, api, books };
 }
-const order = { status: 'KEEPING', version: 2, items: [{ id: '3' }] } as OrderDetail;
+const order = { status: 'KEEPING', version: 2, items: [{ id: '3', lotLabel: 'Lô 1' }] } as OrderDetail;
 const item = {
   id: '3',
   sourceType: 'MANUAL',
@@ -44,6 +48,7 @@ const item = {
   quantity: 3,
   unitPriceVnd: 75000,
   unitWeightGrams: 250,
+  lotLabel: 'Lô 1',
 } as OrderItem;
 const book = {
   id: '6',
@@ -71,12 +76,12 @@ describe('OrderItemForm', () => {
     const titles = [...f.nativeElement.querySelectorAll('label > span, .split-line > span')] as HTMLElement[];
     expect(titles.map((t) => t.textContent)).toEqual([
       'Nguồn sách', 'Tên sách *', 'Đơn giá chốt (VNĐ) *', 'Số lượng *', 'Trọng lượng mỗi quyển (gram) *',
-      'Lô hàng', 'Thể loại', 'Ngày bán *', 'Thành tiền', 'Tổng trọng lượng',
+      'Lô hàng *', 'Thể loại', 'Ngày bán *', 'Thành tiền', 'Tổng trọng lượng',
     ]);
     for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
   });
   describe('staged for a completed-order correction', () => {
-    const line = { ...item, soldOn: '2026-12-01', lotLabel: null, categoryCode: null } as OrderItem;
+    const line = { ...item, soldOn: '2026-12-01', categoryCode: null } as OrderItem;
     const done = {
       status: 'COMPLETED', shippingProvider: 'JNT', version: 5,
       items: [line],
@@ -283,7 +288,7 @@ describe('OrderItemForm', () => {
       select.value = select.options[1].value;
       select.dispatchEvent(new Event('change'));
       await vi.advanceTimersByTimeAsync(0);
-      Object.assign(c.model, { unitPriceVnd: 90000, quantity: 2, unitWeightGrams: 300 });
+      Object.assign(c.model, { unitPriceVnd: 90000, quantity: 2, unitWeightGrams: 300, lotLabel: 'Lô 1' });
       const type = async (title: string, wait = 400) => {
         const input = f.nativeElement.querySelector('input[name=title]') as HTMLInputElement;
         input.value = title;
@@ -674,28 +679,72 @@ describe('OrderItemForm', () => {
       c.submit();
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô 12', soldOn: c.today }));
     });
-    it('offers an empty lot box for website books and sends what was typed', () => {
-      const { c, f } = setup();
-      c.open(withLots);
-      f.detectChanges();
+    it('starts a website book with the lot of the line added last that has one, whatever its source', () => {
+      const { c } = setup();
+      c.open({
+        ...withLots,
+        items: [...withLots.items, { id: '4', sourceType: 'CATALOG', lotLabel: 'Lô web', addedAt: '2026-11-27T09:00:00Z' }],
+      } as OrderDetail);
+      expect(c.model.lotLabel).toBe('Lô web');
+    });
+    it('leaves the box empty for the first line of an order', () => {
+      const { c } = setup();
+      c.open({ ...withLots, items: [] } as OrderDetail);
       expect(c.model.lotLabel).toBe('');
-      expect((f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement).getAttribute('list')).toBe('order-lots');
-      c.choose(book);
-      Object.assign(c.model, { unitPriceVnd: 1000, lotLabel: '  Lô 12 ' });
+    });
+    it('uses the lot of the line just added to a completed-order correction', () => {
+      const { c } = setup();
+      const added = { key: 'n1', original: null, line: { lotLabel: 'Lô sửa' }, view: {} };
+      c.open({ ...withLots, status: 'COMPLETED' } as OrderDetail, null, [added] as any);
+      expect(c.model.lotLabel).toBe('Lô sửa');
+    });
+    it.each(['CATALOG', 'MANUAL'] as const)('cannot save a %s line without a lot', async (source) => {
+      const { c, f } = setup();
+      c.open(withLots, { ...item, sourceType: source, bookCopyId: source === 'CATALOG' ? '6' : null, soldOn: '2026-11-20', lotLabel: null } as OrderItem);
+      c.model.unitPriceVnd = 80000;
+      f.detectChanges();
+      await f.whenStable();
+      const box = f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement;
+      expect([box.required, box.value]).toEqual([true, '']);
       const saved = vi.fn();
       c.saved.subscribe(saved);
+      for (const blank of ['', '   ']) {
+        c.model.lotLabel = blank;
+        c.submit();
+      }
+      expect(saved).not.toHaveBeenCalled();
+      c.model.lotLabel = 'Lô 1';
       c.submit();
-      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ sourceType: 'CATALOG', lotLabel: 'Lô 12' }));
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô 1' }));
     });
-    it('gives each source its own lot', () => {
+    it('sends the lot still being composed by a Vietnamese keyboard when Enter saves the line', async () => {
+      const { c, f } = setup();
+      c.open(withLots);
+      c.choose(book);
+      c.model.unitPriceVnd = 1000;
+      f.changeDetectorRef.markForCheck();
+      f.detectChanges();
+      await f.whenStable();
+      const saved = vi.fn();
+      c.saved.subscribe(saved);
+      const box = f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement;
+      box.value = '';
+      box.dispatchEvent(new Event('input'));
+      box.dispatchEvent(new Event('compositionstart'));
+      box.value = 'sunhi';
+      box.dispatchEvent(new Event('input'));
+      f.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'sunhi' }));
+    });
+    it('keeps the lot when the source changes', () => {
       const { c } = setup();
       c.open(withLots);
-      const pick = (source: 'CATALOG' | 'MANUAL') => {
+      c.model.lotLabel = 'Lô 9';
+      for (const source of ['MANUAL', 'CATALOG'] as const) {
         c.model.sourceType = source;
         c.sourceChanged();
-        return c.model.lotLabel;
-      };
-      expect([pick('MANUAL'), pick('CATALOG'), pick('MANUAL')]).toEqual(['Lô Mỹ 11', '', 'Lô Mỹ 11']);
+        expect(c.model.lotLabel).toBe('Lô 9');
+      }
     });
     it('keeps the typed lot when an outside book turns into a suggested website book', () => {
       const { c } = setup();
@@ -758,10 +807,11 @@ describe('OrderItemForm', () => {
       c.model.soldOn = '2999-01-01';
       expect(c.valid()).toBe(false);
       c.model.soldOn = '2026-11-21';
+      c.model.lotLabel = 'Lô 1';
       const saved = vi.fn();
       c.saved.subscribe(saved);
       c.submit();
-      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ soldOn: '2026-11-21', lotLabel: null }));
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ soldOn: '2026-11-21', lotLabel: 'Lô 1' }));
     });
   });
   describe('category of an outside book', () => {
@@ -770,12 +820,12 @@ describe('OrderItemForm', () => {
       version: 1,
       items: [
         { id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', addedAt: '2026-11-20T03:00:00Z' },
-        { id: '2', sourceType: 'MANUAL', categoryCode: 'BOARD_BOOK', addedAt: '2026-11-27T03:00:00Z' },
+        { id: '2', sourceType: 'MANUAL', categoryCode: 'BOARD_BOOK', lotLabel: 'Lô 1', addedAt: '2026-11-27T03:00:00Z' },
         { id: '3', sourceType: 'MANUAL', categoryCode: null, addedAt: '2026-11-10T03:00:00Z' },
       ],
     } as OrderDetail;
     const fill = (c: OrderItemForm) =>
-      Object.assign(c.model, { title: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100 });
+      Object.assign(c.model, { title: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, lotLabel: 'Lô 1' });
     const box = (f: { nativeElement: HTMLElement }) => f.nativeElement.querySelector('input[name="category"]') as HTMLInputElement;
     type Fixture = { detectChanges(): void; whenStable(): Promise<unknown>; nativeElement: HTMLElement };
     const settle = async (f: Fixture) => {

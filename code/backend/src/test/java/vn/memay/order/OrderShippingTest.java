@@ -61,13 +61,13 @@ class OrderShippingTest extends OrderShippingTestSupport {
   var data=jdbc.queryForObject("select after_data::text from audit_event where target_type='ORDER' and target_id=? and aggregate_version=4",String.class,id);assertThat(data).contains("CORRECTED").doesNotContain("Synthetic receiver","0901234567");
  }
  @Test void keepFinalizeAndHandoffDoNotDecrementAgain(){
-  var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null),owner);
+  var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null,null,null,"L"),owner);
   checkAll(id);keeps.keep(id,new KeepRequest(1L,UUID.randomUUID(),true,"Owner exception"),owner);shipping.finalizeOrder(id,shipping(2,0L,300L,0),owner);shipping.ship(id,new ShipRequest(3L,UUID.randomUUID(),"TRACKKEEP01"),owner);
   assertThat(queries.detail(Long.parseLong(b.id()),owner).totalStock()).isZero();assertThat(jdbc.queryForObject("select state from order_reservation where order_id=?",String.class,id)).isEqualTo("CONSUMED");
  }
  @Test void directlyPackedDraftReopensAsKeepingWithAFreshDeadlineAndHeldStock(){
   var made=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(made.id());
-  var b=ready();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null),owner);
+  var b=ready();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,1L,250L,null,null,null,"L"),owner);
   shipping.finalizeOrder(id,shipping(1,0L,300L,0),owner);
   keeps.reopen(id,new ReasonRequest(2L,UUID.randomUUID(),"Reconsider order"),owner);
   var d=orders.require(id,false);assertThat(d.status()).isEqualTo(Status.KEEPING);

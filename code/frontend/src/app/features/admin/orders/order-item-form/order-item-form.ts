@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../../shared/cover-thumb/cover-thumb';
 import { shopDay } from '../../../../shared/date-presets/date-presets';
 import { Pagination } from '../../../../shared/pagination/pagination';
 import {
@@ -32,13 +33,15 @@ import { integer, product, vnd } from '../order-values';
 import { CorrectionRow, stockNeed } from '../order-correction';
 import { TitleSuggest, reveal } from './title-suggest';
 import { fold, matchCategories } from './category-match';
-/** Lot of the outside book added last to this order, so a run from one lot needs no retyping. */
-function lastLot(order: OrderDetail) {
-  const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
-  const last = manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
+/** Lot of the line added last that has one, website or outside book, so a run from one lot needs no retyping. */
+function lastLot(order: OrderDetail, rows: CorrectionRow[] | null) {
+  const staged = rows?.filter((r) => !r.original && r.line?.lotLabel).at(-1)?.line?.lotLabel;
+  if (staged) return staged;
+  const lots = order.items.filter((i) => i.lotLabel);
+  const last = lots.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
   return last?.lotLabel ?? '';
 }
-/** Category of the outside book added last to this order, same rule as the lot. */
+/** Category of the outside book added last to this order. */
 function lastCategory(order: OrderDetail) {
   const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
   const last = manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
@@ -47,7 +50,7 @@ function lastCategory(order: OrderDetail) {
 type FormLine = Omit<ItemWrite, 'version' | 'requestId'>;
 @Component({
   selector: 'app-order-item-form',
-  imports: [NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
+  imports: [CoverThumb, NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
   templateUrl: './order-item-form.html',
   styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
@@ -93,8 +96,6 @@ export class OrderItemForm {
     categoryCode: string | null;
     categoryText: string;
   } | null = null;
-  /** Lot of the outside-book side, put back when the source switches to it. */
-  private manualLot = '';
   model = {
     sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL',
     bookCopyId: null as string | null,
@@ -169,7 +170,6 @@ export class OrderItemForm {
     this.restock.set(null);
     this.lastPrice.set(null);
     this.manualDraft = null;
-    this.manualLot = lastLot(order);
     this.today = shopDay();
     this.model = {
       sourceType: item?.sourceType ?? 'CATALOG',
@@ -181,7 +181,7 @@ export class OrderItemForm {
       reason: '',
       confirmed: false,
       soldOn: item?.soldOn ?? this.today,
-      lotLabel: item?.lotLabel ?? '',
+      lotLabel: item ? (item.lotLabel ?? '') : lastLot(order, staged),
       categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
       categoryText: '',
     };
@@ -216,13 +216,10 @@ export class OrderItemForm {
     if (this.model.sourceType === 'MANUAL') {
       if (this.manualDraft) Object.assign(this.model, this.manualDraft);
       else this.model.unitPriceVnd = null;
-      this.model.lotLabel = this.manualLot;
       this.categoryTouched.set(false);
       this.manualDraft = null;
       this.titleChanged(this.model.title);
     } else {
-      this.manualLot = this.model.lotLabel;
-      this.model.lotLabel = '';
       this.model.unitPriceVnd = null;
       this.check('');
       this.search();
@@ -244,7 +241,6 @@ export class OrderItemForm {
   pickSuggestion(book: CatalogCandidate) {
     const { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText } = this.model;
     this.manualDraft = { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText };
-    this.manualLot = this.model.lotLabel;
     this.model.categoryCode = null;
     this.model.categoryText = '';
     this.categoryOpen.set(false);
@@ -507,7 +503,7 @@ export class OrderItemForm {
       (!this.requiresReason() || !!m.reason.trim()) &&
       (!this.staged() || !this.item || this.changed() || this.restocking()) &&
       !!m.soldOn && m.soldOn <= shopDay() &&
-      m.lotLabel.trim().length <= 60 &&
+      !!m.lotLabel.trim() && m.lotLabel.trim().length <= 60 &&
       !this.categoryInvalid() &&
       (m.sourceType === 'CATALOG'
         ? !!m.bookCopyId
@@ -529,7 +525,7 @@ export class OrderItemForm {
       unitWeightGrams: m.unitWeightGrams,
       reason: m.reason.trim() || null,
       soldOn: m.soldOn,
-      lotLabel: m.lotLabel.trim() || null,
+      lotLabel: m.lotLabel.trim(),
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
       addStock: restock?.add ?? null,
       expectedStock: restock?.stock ?? null,

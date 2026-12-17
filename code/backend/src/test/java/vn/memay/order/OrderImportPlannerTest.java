@@ -20,7 +20,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  long catalogLine(long order,String bookId){
   long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
-  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"CATALOG",bookId,null,10000L,1L,null,null,null,DAY.toString(),null,null),owner);
+  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"CATALOG",bookId,null,10000L,1L,null,null,null,DAY.toString(),"L",null),owner);
   return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
  }
  String code(long order){return jdbc.queryForObject("select order_code from orders where id=?",String.class,order);}
@@ -80,7 +80,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  @Test void nearTitleAddIsOptional(){
   long o=draft();long web=line(o,"World History atlas",1000,1);
-  var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng"),new Object[]{code(o),"History atlas",1000,250}));
+  var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng","Lô hàng"),new Object[]{code(o),"History atlas",1000,250,"L"}));
   assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.ADD);assertThat(c.optional()).isTrue();assertThat(c.warnings()).containsExactly("Có thể là \"World History atlas\" đã có trong đơn.");});
   assertThat(p.orders().getFirst().extras()).extracting(Extra::itemId).containsExactly(web);
  }
@@ -97,20 +97,20 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  @Test void catalogAddUsesBookWeightAndWarnsAboutPrice(){
   var web=ready();long o=draft();line(o,"Alpha",1000,1);jdbc.update("update listing set price_min_vnd=80000,price_max_vnd=80000 where book_copy_id=?",Long.parseLong(web.id()));
-  var p=plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,null,null,1,90000,null));
+  var p=plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,"L",null,1,90000,null));
   assertThat(p.issues()).isEmpty();var c=changes(p).getFirst();assertThat(c.sourceType()).isEqualTo("CATALOG");assertThat(c.bookCopyId()).isEqualTo(web.id());
   assertThat(c.weight()).isEqualTo(jdbc.queryForObject("select weight_g from book_copy where id=?",Long.class,Long.parseLong(web.id())));
   assertThat(c.warnings()).singleElement().asString().startsWith("Giá khác giá hiện tại trên web (80.000đ");
  }
  @Test void duplicateManualTitleWarns(){
   var web=ready();long o=draft();line(o,"Alpha",1000,1);String title=jdbc.queryForObject("select title from book_copy where id=?",String.class,Long.parseLong(web.id()));
-  assertThat(changes(plan(exported(),s->add(s,5,code(o),null,title,null,null,1,1000,200))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
+  assertThat(changes(plan(exported(),s->add(s,5,code(o),null,title,"L",null,1,1000,200))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
   assertThat(changes(plan(exported(),s->s.getRow(1).getCell(10).setCellValue(title))).getFirst().warnings()).singleElement().asString().startsWith("Trùng tên sách trên web (MM-");
  }
  @Test void catalogLineTakesLotButKeepsTitleAndCategory(){
   var web=ready();long o=draft();catalogLine(o,web.id());
   var p=plan(exported(),s->{s.getRow(1).getCell(10).setCellValue("Other name");s.getRow(1).getCell(7).setCellValue("Lô 2");});
-  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.diffs()).containsExactly(diff("lot",null,"Lô 2"));assertThat(c.lot()).isEqualTo("Lô 2");});
+  assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.diffs()).containsExactly(diff("lot","L","Lô 2"));assertThat(c.lot()).isEqualTo("Lô 2");});
   assertThat(p.issues()).isEmpty();assertThat(p.orders().getFirst().warnings()).containsExactly("Dòng 2: Tên sách và Thể loại của sách MM giữ theo kho sách.");
  }
  @Test void newWebsiteLineTakesLotFromFile(){
@@ -119,6 +119,24 @@ class OrderImportPlannerTest extends OrderTestSupport {
   assertThat(p.issues()).isEmpty();assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.lot()).isEqualTo("Lô 4");assertThat(c.sourceType()).isEqualTo("CATALOG");});assertThat(p.orders().getFirst().warnings()).isEmpty();
   var tooLong=plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,"x".repeat(61),null,1,80000,null));
   assertThat(tooLong.issues()).singleElement().satisfies(i->{assertThat(i.column()).isEqualTo("Lô hàng");assertThat(i.message()).isEqualTo("Lô hàng tối đa 60 ký tự.");});
+ }
+ private static void lotMissing(Preview p,int row){
+  assertThat(p.issues()).singleElement().satisfies(i->{assertThat(i.row()).isEqualTo(row);assertThat(i.column()).isEqualTo("Lô hàng");assertThat(i.message()).isEqualTo("Nhập Lô hàng cho dòng này.");});
+  assertThat(changes(p)).isEmpty();
+ }
+ @Test void newLineWithoutLotIsRefused(){
+  var web=ready();long o=draft();line(o,"Alpha",1000,1);
+  lotMissing(plan(exported(),s->add(s,5,code(o),null,"Outside",null,null,1,1000,200)),6);
+  lotMissing(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,null,null,1,80000,null)),6);
+ }
+ @Test void oldLineWithoutLotNeedsOneOnlyWhenTheFileChangesIt(){
+  long o=draft();line(o,"Alpha",1000,1);jdbc.update("update order_items set lot_label=null where order_id=?",o);
+  for(String status:List.of("DRAFT","COMPLETED")){status(o,status);
+   var same=plan(exported());assertThat(same.issues()).as(status).isEmpty();assertThat(changes(same)).isEmpty();
+   lotMissing(plan(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(3))),2);
+   var filled=plan(exported(),s->{s.getRow(1).getCell(8).setCellValue(DAY.minusDays(3));s.getRow(1).getCell(7).setCellValue("Lô 2");});
+   assertThat(filled.issues()).isEmpty();assertThat(changes(filled)).singleElement().satisfies(c->assertThat(c.lot()).isEqualTo("Lô 2"));
+  }
  }
  @Test void unknownCategoryWarnsAndKeeps(){
   long o=draft();line(o,"Alpha",1000,1);
@@ -140,19 +158,19 @@ class OrderImportPlannerTest extends OrderTestSupport {
  private Preview named(long o,String name){return plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên khách","Tên sách","Giá bán"),new Object[]{code(o),name,"Alpha",5}));}
  @Test void badRowsAreSkippedWithReasonAndGoodOnesStay(){
   long o=draft();line(o,"Alpha",1000,1);line(o,"Beta",1000,1);String c=code(o);
-  one("Đơn DH-999999 không tồn tại.",s->add(s,5,"DH-999999",null,"X",null,null,1,1,1));
-  one("Nhập Mã đơn.",s->add(s,5,"",null,"X",null,null,1,1,1));
-  one("Mã dòng không hợp lệ.",s->{add(s,5,c,null,"X",null,null,1,1,1);s.getRow(5).createCell(0).setCellValue("abc");});
+  one("Đơn DH-999999 không tồn tại.",s->add(s,5,"DH-999999",null,"X","L",null,1,1,1));
+  one("Nhập Mã đơn.",s->add(s,5,"",null,"X","L",null,1,1,1));
+  one("Mã dòng không hợp lệ.",s->{add(s,5,c,null,"X","L",null,1,1,1);s.getRow(5).createCell(0).setCellValue("abc");});
   one("Số lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(11).setCellValue(0));
   one("Giá bán phải là số nguyên từ 0.",s->s.getRow(1).getCell(12).setCellValue("1,5"));
   one("Trọng lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(13).setCellValue(0));
   one("Ngày bán không hợp lệ.",s->s.getRow(1).getCell(8).setCellValue("mai"));
   one("Ngày bán không được sau hôm nay.",s->s.getRow(1).getCell(8).setCellValue("2999-01-01"));
   one("Không đổi được Mã sách của dòng có sẵn.",s->s.getRow(1).getCell(6).setCellValue("MM-000001"));
-  one("Không tìm thấy sách có mã này.",s->add(s,5,c,"MM-999999",null,null,null,1,1,null));
-  one("Nhập Giá bán cho dòng thêm mới.",s->add(s,5,c,null,"X",null,null,1,null,1));
-  one("Nhập Tên sách cho sách ngoài.",s->{add(s,5,c,null,null,null,null,1,1,1);});
-  one("Nhập Trọng lượng cho sách ngoài.",s->add(s,5,c,null,"X",null,null,1,1,null));
+  one("Không tìm thấy sách có mã này.",s->add(s,5,c,"MM-999999",null,"L",null,1,1,null));
+  one("Nhập Giá bán cho dòng thêm mới.",s->add(s,5,c,null,"X","L",null,1,null,1));
+  one("Nhập Tên sách cho sách ngoài.",s->{add(s,5,c,null,null,"L",null,1,1,1);});
+  one("Nhập Trọng lượng cho sách ngoài.",s->add(s,5,c,null,"X","L",null,1,1,null));
   one("Lô hàng tối đa 60 ký tự.",s->s.getRow(1).getCell(7).setCellValue("x".repeat(61)));
   one("Tên sách tối đa 300 ký tự.",s->s.getRow(1).getCell(10).setCellValue("x".repeat(301)));
   one("Số lượng phải là số nguyên từ 1.",s->s.getRow(1).getCell(11).setCellValue(1000000));
@@ -182,7 +200,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
  @Test void repeatedItemIdChangesNothing(){
   long o=draft();line(o,"Alpha",1000,1);
   // The owner copied Alpha's row above the original to add a new book and left its Mã dòng in place.
-  var p=plan(exported(),s->{String id=s.getRow(1).getCell(0).getStringCellValue();s.shiftRows(1,1,1);add(s,1,code(o),null,"Zeta",null,null,1,1,1);s.getRow(1).createCell(0).setCellValue(id);});
+  var p=plan(exported(),s->{String id=s.getRow(1).getCell(0).getStringCellValue();s.shiftRows(1,1,1);add(s,1,code(o),null,"Zeta","L",null,1,1,1);s.getRow(1).createCell(0).setCellValue(id);});
   assertThat(messages(p)).containsExactly("Mã dòng bị lặp. Sách thêm mới thì để trống Mã dòng.","Mã dòng bị lặp. Sách thêm mới thì để trống Mã dòng.");
   assertThat(p.orders()).isEmpty();
  }
@@ -195,9 +213,9 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  @Test void catalogAddWarnsWhenTheFileNamesAnotherBook(){
   var web=ready();long o=draft();line(o,"Alpha",1000,1);String title=jdbc.queryForObject("select title from book_copy where id=?",String.class,Long.parseLong(web.id()));
-  var named=changes(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),"Beta",null,null,1,10000,null)));
+  var named=changes(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),"Beta","L",null,1,10000,null)));
   assertThat(named.getFirst().warnings()).contains("Tên sách trong file là \"Beta\", khác sách có mã này.");
-  var same=changes(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),title.toUpperCase(Locale.ROOT),null,null,1,10000,null)));
+  var same=changes(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),title.toUpperCase(Locale.ROOT),"L",null,1,10000,null)));
   assertThat(same.getFirst().warnings()).noneMatch(w->w.startsWith("Tên sách trong file"));
  }
  @Test void itemIdOfAnotherOrderIsSkipped(){
@@ -214,7 +232,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
   var web=ready();long o=draft();long a=line(o,"Alpha",1000,1);long b=catalogLine(o,web.id());
   status(o,"READY_TO_SHIP");String packingMsg="Đơn "+code(o)+" đang ở trạng thái Đang đóng gói, chỉ để xem.";
   assertThat(plan(exported()).issues()).isEmpty();
-  var packing=plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(5);s.removeRow(s.getRow(2));add(s,6,code(o),null,"X",null,null,1,1,1);});
+  var packing=plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(5);s.removeRow(s.getRow(2));add(s,6,code(o),null,"X","L",null,1,1,1);});
   assertThat(messages(packing)).containsExactly(packingMsg,packingMsg);assertThat(packing.orders()).isEmpty();
 
   status(o,"COMPLETED");String completedMsg="Đơn "+code(o)+" đã Hoàn tất, nhập Excel chỉ sửa Lô hàng và Ngày bán.";
@@ -227,9 +245,9 @@ class OrderImportPlannerTest extends OrderTestSupport {
   assertThat(metaOnly.orders()).singleElement().satisfies(op->assertThat(op.extras()).isEmpty());
   assertThat(changes(metaOnly)).satisfiesExactly(
    c->{assertThat(c.itemId()).isEqualTo(a);assertThat(c.diffs()).containsExactlyInAnyOrder(diff("lot","L","Lô mới"),diff("soldOn",DAY,DAY.minusDays(2)));},
-   c->{assertThat(c.itemId()).isEqualTo(b);assertThat(c.diffs()).containsExactly(diff("lot",null,"Lô MM"));});
+   c->{assertThat(c.itemId()).isEqualTo(b);assertThat(c.diffs()).containsExactly(diff("lot","L","Lô MM"));});
 
-  var mixed=plan(exported(),s->{s.getRow(1).getCell(7).setCellValue("Lô mới");s.getRow(2).getCell(12).setCellValue(5);add(s,6,code(o),null,"X",null,null,1,1,1);});
+  var mixed=plan(exported(),s->{s.getRow(1).getCell(7).setCellValue("Lô mới");s.getRow(2).getCell(12).setCellValue(5);add(s,6,code(o),null,"X","L",null,1,1,1);});
   assertThat(messages(mixed)).containsExactly(completedMsg,completedMsg);
   assertThat(changes(mixed)).singleElement().satisfies(c->{assertThat(c.itemId()).isEqualTo(a);assertThat(c.diffs()).containsExactly(diff("lot","L","Lô mới"));});
   assertThat(mixed.orders().getFirst().extras()).isEmpty();

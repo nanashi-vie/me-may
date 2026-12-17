@@ -137,7 +137,7 @@
               @for (t of d.topViewed; track t.bookCopyId) {
                 <li>
                   <a class="row" [routerLink]="['/admin/sach', t.bookCopyId]">
-                    @if (t.coverUrl) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
+                    @if (t.coverUrl) { <img [src]="t.coverUrl | coverThumb" alt="" loading="lazy" /> } @else { <span class="cover"></span> }
                     <span class="text">
                       <span class="title">{{ t.title }}</span>
                       <span class="code">{{ t.bookCode }}</span>
@@ -197,7 +197,7 @@
   </ng-template>
 
   <ng-template #sold let-t>
-    @if (t.coverUrl && !t.outside) { <img [src]="t.coverUrl" alt="" loading="lazy" /> } @else { <span class="cover" [class.blank]="t.outside"></span> }
+    @if (t.coverUrl && !t.outside) { <img [src]="t.coverUrl | coverThumb" alt="" loading="lazy" /> } @else { <span class="cover" [class.blank]="t.outside"></span> }
     <span class="title">{{ t.title }}</span>
     <span class="code">{{ t.bookCode ?? '' }}</span>
     <span class="tag">@if (t.outside) { <em class="badge">Sách ngoài</em> }</span>

@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../shared/cover-thumb/cover-thumb';
 import { Component, computed, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -41,7 +42,7 @@ function span(ms: number) {
 
 @Component({
   selector: 'app-flash-sale-editor',
-  imports: [FormsModule, VndInput],
+  imports: [CoverThumb, FormsModule, VndInput],
   templateUrl: './flash-sale.html',
   styleUrl: './flash-sale.scss',
 })

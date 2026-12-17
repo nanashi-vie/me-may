@@ -15,19 +15,19 @@ class OrderKeepTest extends OrderTestSupport {
  @Autowired OrderDraftService drafts;@Autowired OrderKeepService keep;
  private long populated(String type,long stock){var b=ready();jdbc.update("update book_variant set stock=? where book_copy_id=?",stock,Long.parseLong(b.id()));
   var d=drafts.create(new CreateRequest(Long.toString(customer()),type,UUID.randomUUID()),owner);long id=Long.parseLong(d.id());
-  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null),owner);return id;
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null,null,null,"L"),owner);return id;
  }
  private void deposit(long id){jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',100000,current_timestamp,?)",id,owner.getId());}
  @Test void keepDeductsOnceAndDoesNotExtendOnAdd(){
   long id=populated("KEEP",5);deposit(id);var key=UUID.randomUUID();keep.keep(id,new KeepRequest(1L,key,false,null),owner);var first=orders.require(id,false);String book=first.items().getFirst().bookCopyId();
   assertThat(first.keepUntil()).isEqualTo(Instant.parse("2026-11-30T17:00:00Z"));assertThat(queries.detail(Long.parseLong(book),owner).totalStock()).isEqualTo(3);
   keep.keep(id,new KeepRequest(1L,key,false,null),owner);assertThat(queries.detail(Long.parseLong(book),owner).totalStock()).isEqualTo(3);
-  drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",book,null,150000L,1L,300L,null),owner);
+  drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",book,null,150000L,1L,300L,null,null,null,"L"),owner);
   assertThat(orders.require(id,false).keepUntil()).isEqualTo(first.keepUntil());assertThat(queries.detail(Long.parseLong(book),owner).totalStock()).isEqualTo(2);
  }
  @Test void depositCoveringCheaperBooksAllowsKeepWithoutException(){
   var b=ready();var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());
-  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,30000L,1L,250L,null),owner);
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,30000L,1L,250L,null,null,null,"L"),owner);
   jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',29999,current_timestamp,?)",id,owner.getId());
   assertThatThrownBy(()->keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("deposit_required"));
   jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,created_by) values(?,'DEPOSIT',1,current_timestamp,?)",id,owner.getId());
@@ -58,7 +58,7 @@ class OrderKeepTest extends OrderTestSupport {
  }
  @Test void stockShortageRollsBackAllReservations(){
   long id=populated("KEEP",2);var first=orders.require(id,false).items().getFirst();var other=ready();
-  drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",other.id(),null,100L,1L,250L,null),owner);deposit(id);
+  drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",other.id(),null,100L,1L,250L,null,null,null,"L"),owner);deposit(id);
   jdbc.update("update book_variant set stock=0 where book_copy_id=?",Long.parseLong(other.id()));
   assertThatThrownBy(()->keep.keep(id,new KeepRequest(2L,UUID.randomUUID(),false,null),owner)).isInstanceOf(AdminApiException.class);
   assertThat(orders.require(id,false).status()).isEqualTo(Status.DRAFT);assertThat(queries.detail(Long.parseLong(first.bookCopyId()),owner).totalStock()).isEqualTo(2);
@@ -76,7 +76,7 @@ class OrderKeepTest extends OrderTestSupport {
  }
  @Test void twoOrdersCannotKeepSameLastCopies()throws Exception{
   var b=ready();long book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);var ids=new ArrayList<Long>();
-  for(int i=0;i<2;i++){var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null),owner);deposit(id);ids.add(id);}
+  for(int i=0;i<2;i++){var d=drafts.create(new CreateRequest(Long.toString(customer()),"KEEP",UUID.randomUUID()),owner);long id=Long.parseLong(d.id());drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,100000L,2L,250L,null,null,null,"L"),owner);deposit(id);ids.add(id);}
   var barrier=new java.util.concurrent.CyclicBarrier(2);
   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
    var calls=ids.stream().<java.util.concurrent.Callable<Object>>map(id->()->{barrier.await();try{return keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);}catch(AdminApiException e){return e;}}).toList();

@@ -1,3 +1,4 @@
+import { CoverThumb } from '../../../../shared/cover-thumb/cover-thumb';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -31,7 +32,7 @@ export function slugifyVietnamese(raw: string): string {
 
 @Component({
   selector: 'app-topic-list',
-  imports: [ReactiveFormsModule, TopicBooksDialog],
+  imports: [CoverThumb, ReactiveFormsModule, TopicBooksDialog],
   templateUrl: './topic-list.html',
   styleUrl: './topic-list.scss',
 })

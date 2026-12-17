@@ -38,6 +38,9 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 - Hai nút **Nhận cọc** (ẩn khi đơn hủy/hoàn) và **Hoàn tiền** (chỉ khi `paidAmount > 0`) ở card Thanh toán.
   Tab Xuất bill chỉ có Nhận cọc khi Thanh toán cuối tháng hoặc Khách tự lấy còn thiếu, mở cùng popup.
 - Popup: ô tick không có ảnh; hàng 1 gồm Số tiền (VND) * và Ghi chú (thành Lý do không có ảnh * khi tick); hàng 2 full ngang là card upload **Ảnh bill chuyển khoản** * (`app-file-upload`: JPEG/PNG, ≤ 10 MB, có xem trước ngay trong khung nét đứt, hỗ trợ kéo-thả, dán ảnh `Ctrl+V`/`Cmd+V` và nút thùng rác xóa ảnh; ẩn khi tick); Hoàn tiền thêm ô xác nhận hoàn thực tế. Sai định dạng/quá cỡ báo tại ô.
+- Trình duyệt nén ảnh bill trước khi gửi (owner 17/12): JPEG 85%, cạnh dài tối đa 2000px (ảnh chụp cuộn rất dài giữ
+  bề ngang ≥ 900px để đọc được chữ); bản nén không nhẹ hơn hoặc nén lỗi thì gửi ảnh gốc. Xem trước hiện đúng ảnh sẽ
+  lưu; tiệm không còn giữ ảnh gốc. Ảnh bill cũ giữ nguyên.
 - Lỗi mạng giữ số tiền, ghi chú, ảnh và gửi lại cùng `requestId`.
 - Lịch sử thu/hoàn: loại, ảnh nhỏ (bấm mở ảnh lớn, Esc đóng, focus trở về ảnh nhỏ),
   số tiền, ghi chú/VOID. Dòng cũ không ảnh hiện "Không có ảnh". Bill gửi khách không có ảnh.
@@ -55,7 +58,7 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
   thuộc đơn và có ảnh (404 nếu không); `Cache-Control: private, no-store`,
   `X-Content-Type-Options: nosniff`. DTO giao dịch có `hasProof`, không lộ đường dẫn.
 - `PaymentProofStore` kiểm bằng `ImageValidator` (JPEG/PNG, ≤ 25.000.000 pixel), lưu
-  nguyên bản tại `<memay.media.local.root>/private/payment-proofs/<uuid>.jpg|png`,
+  đúng file nhận được tại `<memay.media.local.root>/private/payment-proofs/<uuid>.jpg|png`,
   không tạo biến thể, không qua gateway/CDN public. Transaction lỗi thì xóa file;
   xóa vĩnh viễn đơn khỏi Thùng rác thì xóa file sau commit. `PaymentProofSweep` mỗi giờ
   xóa file tạm `.upload-*.tmp` và ảnh không còn dòng `proof_key` nào, cũ hơn 1 giờ.

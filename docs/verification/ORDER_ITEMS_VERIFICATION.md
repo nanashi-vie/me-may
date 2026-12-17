@@ -79,3 +79,14 @@ Tách từ [ORDER_VERIFICATION](ORDER_VERIFICATION.md) ngày 11/12/2026. Contrac
 - Review độc lập toàn branch: không có lỗi tiền, tồn hay đơn trùng; góp ý đã sửa và phần để sau ghi ở DEV_LOG.
 - **Chưa kiểm:** production; Safari/Firefox; trình duyệt với đơn Nháp, đơn quá hạn và khách lưu trữ (có test backend).
 - Dữ liệu thử còn ở local: DH-000020 tới DH-000024, đều Đã hủy, không còn giữ tiền; tồn MM-000011 về như cũ.
+
+## Bắt buộc lô, lỗi bộ gõ, ảnh nhẹ — 17/12/2026
+
+`ORDER-LOT-REQUIRED-01`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §4.
+
+- Tự động: backend `verify` 868 test (0 lỗi, 3 bỏ qua), frontend 1171 test, build đạt (2 cảnh báo budget có sẵn).
+- Tái hiện trước khi sửa (Chrome, bộ gõ giả lập): xóa lô điền sẵn, gõ "sunhi" rồi Enter khi chữ còn gạch chân → gửi `lotLabel: null`.
+- Sau khi sửa, trên PostgreSQL tạm riêng (đã xóa): cùng thao tác lưu đúng "sunhi"; trống lô thì nút Thêm khóa; 13 ảnh tìm sách đều
+  WebP, tổng 351 kB; trang chi tiết sách chưa cuộn chỉ kệ đầu có ảnh, kệ hai tải khi cuộn tới gần; ảnh bill PNG lưu thành JPEG.
+- WebKit: kệ, ảnh, nén bill và lưu lô bằng nút đạt; Enter trong ô lô không gửi form khi thử bằng WebKit, chưa tìm nguyên nhân.
+- **Chưa kiểm:** production; bộ gõ tiếng Việt thật; sửa dòng cũ trống lô và Nhập lại Excel qua giao diện (có test tự động).

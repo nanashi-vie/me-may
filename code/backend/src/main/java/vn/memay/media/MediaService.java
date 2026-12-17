@@ -2,7 +2,6 @@ package vn.memay.media;
 
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
-import java.io.InputStream;
 import vn.memay.auth.AdminUser;
 import vn.memay.catalogue.BookDtos.BookDetail;
 import vn.memay.media.MediaDtos.MediaRole;
@@ -56,12 +55,13 @@ public class MediaService {
         return transactions.remove(id, role, version, actor);
     }
 
-    public InputStream content(long id, MediaRole role, AdminUser actor) {
-        return content(id,role,actor,1280);
-    }
-    public InputStream content(long id,MediaRole role,AdminUser actor,int width) {
-        if(width!=320 && width!=1280)throw vn.memay.common.AdminApiException.field("size","Chọn 320 hoặc 1280");
+    public MediaGateway.AdminImage content(long id, MediaRole role, AdminUser actor, int width, String format) {
+        if (width != 320 && width != 1280) throw vn.memay.common.AdminApiException.field("size", "Chọn 320 hoặc 1280");
+        boolean webp = format.equals("webp");
+        if (!webp && !format.equals("jpg") || webp && width != 320)
+            throw vn.memay.common.AdminApiException.field("format", "Chọn jpg, hoặc webp cỡ 320");
         var preview = timings.measure("authorization", () -> transactions.activePreview(id, role));
-        return reads.openAdmin(preview.media(), preview.generation(), preview.key(), width);
+        if (webp) return reads.openAdminThumbnail(preview.media(), preview.generation(), preview.key());
+        return new MediaGateway.AdminImage(reads.openAdmin(preview.media(), preview.generation(), preview.key(), width), "image/jpeg");
     }
 }

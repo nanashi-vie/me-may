@@ -33,6 +33,8 @@ public class OrderImportPlanner {
   void note(FileRow r,String message){warnings.add("Dòng "+r.row()+": "+message);}
   void readOnly(FileRow r){issue(r,"Mã đơn","Đơn "+order.code()+" đang ở trạng thái "+OrderExcelFormat.STATUS_LABELS.get(order.status())+", chỉ để xem.");}
   void completedOnlyMeta(FileRow r){issue(r,"Mã đơn","Đơn "+order.code()+" đã Hoàn tất, nhập Excel chỉ sửa Lô hàng và Ngày bán.");}
+  /** Every line written needs a lot; an old line without one is left alone until the file changes it. */
+  boolean lot(FileRow r,String lot){if(!s(lot).isBlank())return true;issue(r,OrderExcelFormat.LOT,"Nhập Lô hàng cho dòng này.");return false;}
   /** Blank keeps the given value; null with an issue when the cell is not usable. */
   Long amount(FileRow r,String column,String value,Long blank,long min,long max){
    if(value.isEmpty())return blank;
@@ -73,12 +75,14 @@ public class OrderImportPlanner {
    if(diffs.isEmpty()){unchanged++;return;}
    if(completedMeta()){
     if(diffs.stream().allMatch(x->COMPLETED_FIELDS.contains(x.field()))){
+     if(!lot(r,lot))return;
      changes.add(new Change(Kind.UPDATE,r.row(),line.id(),line.sourceType(),line.bookCopyId(),line.bookCode(),line.title(),lot,line.categoryCode(),soldOn,line.weight(),line.quantity(),line.unitPrice(),List.copyOf(diffs),false,List.of()));
      return;
     }
     completedOnlyMeta(r);return;
    }
    if(!editable()){readOnly(r);return;}
+   if(!lot(r,lot))return;
    changes.add(new Change(Kind.UPDATE,r.row(),line.id(),line.sourceType(),line.bookCopyId(),line.bookCode(),title,lot,categoryCode,soldOn,weight,qty,price,List.copyOf(diffs),false,title.equals(line.title())?List.of():sameTitle(title)));
   }
   void added(FileRow r,Web similar){
@@ -87,7 +91,7 @@ public class OrderImportPlanner {
    int before=issues.size();var warnings=new ArrayList<String>();
    Long qty=amount(r,"Số lượng",r.quantity(),1L,1,999999),price=amount(r,"Giá bán",r.unitPrice(),null,0,OrderValidation.MAX_PRICE),weight=amount(r,"Trọng lượng",r.weight(),null,1,OrderValidation.MAX);
    if(r.unitPrice().isEmpty())issue(r,"Giá bán","Nhập Giá bán cho dòng thêm mới.");
-   var soldOn=day(r,today);String source,bookId=null,bookCode=null,title=null,lot=r.lot().isEmpty()?null:r.lot(),categoryCode=null;fits(r,OrderExcelFormat.LOT,r.lot(),60);
+   var soldOn=day(r,today);String source,bookId=null,bookCode=null,title=null,lot=r.lot(),categoryCode=null;if(lot(r,lot))fits(r,OrderExcelFormat.LOT,lot,60);
    if(!r.bookCode().isEmpty()){
     source="CATALOG";var book=book(r.bookCode());
     if(book==null)issue(r,"Mã sách","Không tìm thấy sách có mã này.");

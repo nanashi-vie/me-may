@@ -6667,3 +6667,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: 2 test mới đỏ trước khi sửa (đúng `stock_conflict`, `book_trashed`), xanh sau sửa. `bash code/backend/run-local.sh -B -ntp verify` từ root: 864 test, 0 lỗi, 3 bỏ qua. Frontend không đổi nên không chạy test.
 - **Giới hạn**: chưa bấm lại trên trình duyệt; chưa xem được đơn gặp lỗi (không có ở `me_may_dev`), kết luận dựa trên code và test tái hiện.
 - **Tiếp theo**: owner đã duyệt commit và push `dev`; owner merge `main`, deploy backend rồi thử lại đúng đơn bị lỗi.
+
+### 2026-12-17 — ORDER-LOT-REQUIRED-01 — Lô hàng bị null, bắt buộc lô, ảnh nhẹ
+
+- **Mục tiêu (owner 17/12, duyệt 9 câu hỏi)**: ảnh tìm sách nhẹ hơn, kệ sách tải ảnh đúng lúc, tìm nguyên nhân lô bị `null`, bắt buộc lô; sau đó thêm nén ảnh bill.
+- **Nguyên nhân lô `null`**: Angular mặc định chờ bộ gõ chốt chữ (`compositionend`) mới ghi vào form. Nhấn Enter khi chữ còn gạch chân thì form gửi giá trị cũ, là rỗng sau khi xóa lô điền sẵn. Sửa chung bằng `COMPOSITION_BUFFER_MODE=false` ở `app.config.ts`.
+- **Kệ sách**: ảnh đã `loading="lazy"` nhưng Chrome tải trước rất xa; nay `BookCarousel` dùng IntersectionObserver 300px. HTML SSR không còn ảnh bìa trong kệ, tên và link sách vẫn còn.
+- **Quyết định khi code**: thu nhỏ ảnh ở frontend (pipe `coverThumb`) thay vì đổi URL backend trả về, vì trang danh sách sách nối thêm `?v=`. Điền sẵn lô bỏ qua dòng không có lô. Ảnh bill chụp cuộn dài giữ bề ngang ≥ 900px.
+- **File**: `app.config.ts`, `order-item-form`, `order-detail`, `shared/cover-thumb`, `shared/compress-photo`, `book-carousel`, `book-card`, các trang admin có ảnh bìa; `OrderDraftService`, `OrderImportPlanner`, `OrderDtos` (bỏ 3 constructor không có lô, chỉ test dùng), `MediaService`, `MediaReadService`, `CloudinaryMediaGateway`, `AdminMediaController`.
+- **Kiểm tra và giới hạn**: [verification](verification/ORDER_ITEMS_VERIFICATION.md). Các dòng production đã lưu `null` không tự khôi phục, phải nhập lại.
+- **Branch**: worktree `../me-may-lot`, tách khỏi `claude/draft-hold` (V54, chưa gộp `dev`); hai branch cùng sửa `order-item-form`, `OrderDraftService` và nhiều test nên khi gộp sau cần chạy lại test và thêm lô vào test của V54.
+- **Tiếp theo**: owner duyệt commit và gộp `dev`.

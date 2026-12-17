@@ -59,7 +59,7 @@
                   (click)="choose(book)"
                 >
                   @if (book.coverUrl) {
-                    <img [src]="book.coverUrl" alt="" width="42" height="56" />
+                    <img [src]="book.coverUrl | coverThumb" alt="" width="42" height="56" loading="lazy" />
                   }
                   <span
                     >{{ book.bookCode }} · {{ book.title
@@ -184,18 +184,18 @@
               step="1"
               [(ngModel)]="model.unitWeightGrams" /></label
           ><label
-            ><span>Lô hàng</span
+            ><span>Lô hàng *</span
             ><input
               name="lot"
               maxlength="60"
               autocomplete="off"
               list="order-lots"
-              placeholder="Không bắt buộc"
+              required
               [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
               @for (lot of lots(); track lot) {
                 <option [value]="lot"></option>
               }
-            </datalist></label
+            </datalist>@if (item && !item.lotLabel) {<small>Dòng này chưa có lô. Nhập lô để lưu.</small>}</label
           >
           @if (model.sourceType === 'MANUAL') {
             <div class="category-box full">
@@ -281,7 +281,7 @@
 </dialog>
 <ng-template #summary let-book>
   @if (book.coverUrl) {
-    <img [src]="book.coverUrl" alt="" width="42" height="56" loading="lazy" />
+    <img [src]="book.coverUrl | coverThumb" alt="" width="42" height="56" loading="lazy" />
   }
   <span class="book-summary"
     >{{ book.bookCode }} · {{ book.title }}
