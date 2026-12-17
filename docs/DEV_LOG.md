@@ -6722,3 +6722,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra đã chạy** (từ `code/frontend` trong `../me-may-ui`, sau chỉnh cuối `align-items: center` cho `.footer-contact-list li`): `npm test -- --watch=false` đạt `120` file / `1176` test; `npm run build` và `npm run build:workers` đạt (chỉ còn 2 cảnh báo style budget có sẵn ở `book-detail.scss` và `search-bar.scss`). Owner kiểm tra trực tiếp trên `http://localhost:4299/` phát hiện icon tròn cột giữa bị lệch trên dòng địa chỉ 2 dòng → đã sửa căn giữa; kiểm tra tự động qua Chrome DevTools MCP chưa chạy được do lỗi kết nối WebSocket `403` / thiếu `DevToolsActivePort`.
 - **Branch**: hoàn tất trên `dev-ui`, push `origin/dev-ui`, gộp và push `origin/dev` (không merge `main`).
 - **Tiếp theo**: khắc phục kết nối Chrome DevTools MCP rồi kiểm tra lại trực quan đa kích thước (nhất là chiều cao thực tế `plugins/page.php` trên Chrome và mobile 390px) trước khi merge `main` / deploy.
+
+### 2026-12-17 — ORDER-ADD-FAST-01 — Nhập sách vào đơn nhanh hơn
+
+- **Mục tiêu (`/grill-me`, owner 17/12, duyệt Q1–Q6)**: đổi dropdown nguồn sách thành 2 nút và giảm thao tác khi nhập nhiều sách; thu gọn hộp để không phải cuộn mới thấy nút. Owner chọn thêm: kiểu ô của Chi tiết sách, nhãn in đậm, bỏ hẳn câu "Khác giá hoặc gram: thêm dòng mới".
+- **Quyết định khi code**: xếp 3 cột (sách website hàng hai là 2 cột); danh sách tên sách cũ chỉ mở khi bấm, gõ hoặc phím mũi tên, vì tự mở theo con trỏ sẽ che cả form; bỏ câu "Nhập giá chốt cụ thể cho khách" vì con trỏ đã ở ô giá; mở hộp Thêm thì xóa từ khóa tìm cũ. Sau khi lưu, form khóa tới khi đơn tải lại xong rồi mới đặt con trỏ (tránh lệch version).
+- **File**: `order-item-form.{ts,html,scss,spec.ts}`, `title-suggest.{html,scss,spec.ts}`, `order-detail.{ts,spec.ts}`; tài liệu `ORDER_ITEMS.md`.
+- **Kiểm tra** (`code/frontend`): `npx ng test --watch=false` 120 file / 1186 test đạt; `npx ng build` đạt, còn 2 cảnh báo budget có trước. Chrome 1280×720 và 375×700 trên server tạm cổng 4230, **chặn và giả lập lệnh ghi** nên không đổi `me_may_dev`: đổi nguồn, gõ mã + Enter, nhập tiếp 2 cuốn, không lỗi console; hộp sách ngoài cao 340px, không cuộn.
+- **Chưa kiểm**: lưu thật xuống backend từ giao diện mới, sửa đơn Hoàn tất trên trình duyệt (chỉ có test), Safari, bộ gõ tiếng Việt thật.
+- **Lưu ý**: `ng serve` cổng 4200 của owner (chạy từ 15/12) không nhận code mới, cần chạy lại.
+- **Tiếp theo**: owner yêu cầu commit và push `dev` (17/12); còn chờ owner thử, merge `main` và deploy.

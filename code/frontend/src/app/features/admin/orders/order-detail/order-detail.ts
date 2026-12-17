@@ -827,7 +827,7 @@ export class OrderDetailPage {
         this.lockForms(false);
         this.panel.set('');
         this.selectedCustomer.set(null);
-        this.itemForm()?.close();
+        this.itemForm()?.done();
         if (p.kind === 'payment') this.chooseProof(null);
         if (p.kind === 'correct') {
           this.correctionRows.set(null);
@@ -1394,7 +1394,7 @@ export class OrderDetailPage {
     };
     this.correctionRows.set(editing ? stageUpdate(rows, editing.id, line, view) : stageAdd(rows, line, view));
     this.showLine(view);
-    form?.close();
+    form?.done(this.correctionRows());
   }
   toggleCheckMode() {
     if (!this.checkable()) return;

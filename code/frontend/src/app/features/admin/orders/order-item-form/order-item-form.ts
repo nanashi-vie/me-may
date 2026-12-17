@@ -5,6 +5,7 @@ import {
   afterNextRender,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -13,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, debounceTime, map, of, switchMap, timeout, timer } from 'rxjs';
 import { VndInput } from '../../books/vnd-input';
@@ -41,6 +42,14 @@ function lastLot(order: OrderDetail, rows: CorrectionRow[] | null) {
   const last = lots.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
   return last?.lotLabel ?? '';
 }
+/** Source of the line added last, so a run of outside books needs no switching. */
+function lastSource(order: OrderDetail, rows: CorrectionRow[] | null) {
+  const staged = rows?.filter((r) => !r.original && r.line).at(-1)?.line?.sourceType;
+  const last = order.items.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
+  return staged ?? last?.sourceType ?? 'CATALOG';
+}
+/** MM codes typed in any case, with or without the dash and leading zeros. */
+const bookNumber = (code: string) => /^mm-?0*(\d+)$/i.exec(code.trim())?.[1] ?? null;
 /** Category of the outside book added last to this order. */
 function lastCategory(order: OrderDetail) {
   const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
@@ -48,6 +57,17 @@ function lastCategory(order: OrderDetail) {
   return last?.categoryCode ?? null;
 }
 type FormLine = Omit<ItemWrite, 'version' | 'requestId'>;
+/** What was typed for one source, kept while the other one is shown. */
+interface SourceDraft {
+  title: string;
+  bookCopyId: string | null;
+  unitPriceVnd: number | null;
+  unitWeightGrams: number | null;
+  categoryCode: string | null;
+  categoryText: string;
+  chosen: CatalogCandidate | null;
+  lastPrice: number | null;
+}
 @Component({
   selector: 'app-order-item-form',
   imports: [CoverThumb, NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
@@ -88,14 +108,14 @@ export class OrderItemForm {
   private readonly restock = signal<{ bookId: string; add: number; stock: number; reserved: number } | null>(null);
   /** Price of the outside book picked from earlier orders, only shown as a reminder. */
   readonly lastPrice = signal<number | null>(null);
-  /** Manual line replaced by a suggestion, restored when switching back. */
-  private manualDraft: {
-    title: string;
-    unitPriceVnd: number | null;
-    unitWeightGrams: number | null;
-    categoryCode: string | null;
-    categoryText: string;
-  } | null = null;
+  private drafts: Partial<Record<'CATALOG' | 'MANUAL', SourceDraft>> = {};
+  /** Title just saved by "Thêm và nhập tiếp". */
+  readonly added = signal('');
+  private addNext = false;
+  private readonly wantFocus = signal(false);
+  /** Enter was pressed on a full MM code whose result is still on its way. */
+  private enteredCode: string | null = null;
+  private readonly ngForm = viewChild(NgForm);
   model = {
     sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL',
     bookCopyId: null as string | null,
@@ -120,6 +140,12 @@ export class OrderItemForm {
   today = shopDay();
   private initial = '';
   constructor() {
+    // The fields are disabled while the order reloads, so the cursor waits for that.
+    effect(() => {
+      if (!this.wantFocus() || !this.visible() || this.locked() || this.refreshing()) return;
+      this.wantFocus.set(false);
+      this.focusAfterRender(this.model.sourceType === 'MANUAL' ? 'input[name=title]' : 'input[name=q]');
+    });
     this.titles
       .pipe(
         switchMap((title) =>
@@ -156,6 +182,7 @@ export class OrderItemForm {
         // Editing a staged website line: its book is the chosen one, so a restock can be offered.
         const own = this.rows && this.item ? r?.items.find((b) => b.id === this.item!.bookCopyId) : undefined;
         if (own && !this.chosen()) this.chosen.set(own);
+        this.pickEntered();
       });
   }
   /** staged: the rows of a completed-order correction; the form then returns the line instead of saving it. */
@@ -169,10 +196,13 @@ export class OrderItemForm {
     this.chosen.set(null);
     this.restock.set(null);
     this.lastPrice.set(null);
-    this.manualDraft = null;
+    this.drafts = {};
+    this.added.set('');
+    this.addNext = false;
+    this.enteredCode = null;
     this.today = shopDay();
     this.model = {
-      sourceType: item?.sourceType ?? 'CATALOG',
+      sourceType: item?.sourceType ?? lastSource(order, staged),
       bookCopyId: item?.bookCopyId ?? null,
       title: item?.titleSnapshot ?? '',
       unitPriceVnd: item?.unitPriceVnd ?? null,
@@ -205,25 +235,57 @@ export class OrderItemForm {
     this.opener = document.activeElement as HTMLElement;
     this.dialog()?.nativeElement.showModal?.();
     this.check('');
-    if (staged && item?.sourceType === 'CATALOG') this.q = item.bookCodeSnapshot ?? '';
-    if (item?.sourceType !== 'MANUAL') this.search();
+    this.q = (staged && item?.sourceType === 'CATALOG' && item.bookCodeSnapshot) || '';
+    if (this.model.sourceType !== 'MANUAL') this.search();
+    this.wantFocus.set(!item);
   }
+  /** The other source was just picked: puts this side away and brings back what was typed on that one. */
   sourceChanged() {
+    const to = this.model.sourceType;
+    this.drafts[to === 'MANUAL' ? 'CATALOG' : 'MANUAL'] = this.draft();
+    const kept = this.drafts[to];
     this.restock.set(null);
-    this.lastPrice.set(null);
-    this.model.bookCopyId = null;
-    this.chosen.set(null);
-    if (this.model.sourceType === 'MANUAL') {
-      if (this.manualDraft) Object.assign(this.model, this.manualDraft);
-      else this.model.unitPriceVnd = null;
+    this.enteredCode = null;
+    const { chosen = null, lastPrice = null, ...fields } = kept ?? {
+      title: '',
+      bookCopyId: null,
+      unitPriceVnd: null,
+      unitWeightGrams: null,
+    };
+    Object.assign(this.model, fields);
+    this.chosen.set(chosen);
+    if (to === 'MANUAL') {
       this.categoryTouched.set(false);
-      this.manualDraft = null;
       this.titleChanged(this.model.title);
     } else {
-      this.model.unitPriceVnd = null;
       this.check('');
       this.search();
     }
+    this.lastPrice.set(lastPrice);
+    this.wantFocus.set(true);
+  }
+  private draft(): SourceDraft {
+    const { title, bookCopyId, unitPriceVnd, unitWeightGrams, categoryCode, categoryText } = this.model;
+    return {
+      title, bookCopyId, unitPriceVnd, unitWeightGrams, categoryCode, categoryText,
+      chosen: this.chosen(),
+      lastPrice: this.lastPrice(),
+    };
+  }
+  searchTyped() {
+    this.enteredCode = null;
+    this.search();
+  }
+  /** Enter takes a book only by its full MM code; a title can fit several books. */
+  enterCode(event: Event) {
+    event.preventDefault();
+    this.enteredCode = bookNumber(this.q);
+    this.pickEntered();
+  }
+  private pickEntered() {
+    if (!this.enteredCode || this.chosen() || this.model.sourceType !== 'CATALOG') return;
+    const book = this.catalog?.items.find((b) => bookNumber(b.bookCode) === this.enteredCode);
+    if (book) this.choose(book);
   }
   search(page = 0) {
     this.page = page;
@@ -239,8 +301,7 @@ export class OrderItemForm {
   }
   /** Moves a manual line to the suggested book, keeping what was agreed with the customer. */
   pickSuggestion(book: CatalogCandidate) {
-    const { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText } = this.model;
-    this.manualDraft = { title, unitPriceVnd, unitWeightGrams, categoryCode, categoryText };
+    this.drafts.MANUAL = this.draft();
     this.model.categoryCode = null;
     this.model.categoryText = '';
     this.categoryOpen.set(false);
@@ -260,8 +321,9 @@ export class OrderItemForm {
   }
   private showChosen(book: CatalogCandidate) {
     this.restock.set(null);
+    this.enteredCode = null;
     this.chosen.set(book);
-    this.focusAfterRender('.picked button');
+    this.focusAfterRender('input[name=price]');
   }
   /** Copies missing to add this line; the order already took its other lines out of the stock, except the short ones. */
   shortage(): number {
@@ -387,6 +449,11 @@ export class OrderItemForm {
       : '';
     this.categoryOpen.set(false);
     this.lastPrice.set(t.unitPriceVnd);
+    this.focusAfterRender('input[name=price]');
+  }
+  useLastPrice() {
+    this.model.unitPriceVnd = this.lastPrice();
+    this.focusAfterRender('input[name=price]');
   }
   titleChanged(title: string) {
     this.lastPrice.set(null);
@@ -509,8 +576,10 @@ export class OrderItemForm {
           (!this.exactMatches().length || m.confirmed))
     );
   }
-  submit() {
-    if (!this.valid() || this.locked()) return;
+  /** next: keep the form open for another book once this one is saved. */
+  submit(next = false) {
+    if (!this.valid() || this.locked() || this.refreshing()) return;
+    this.addNext = next && !this.item;
     const m = this.model;
     const restock = this.restocking() ? this.restock() : null;
     this.saved.emit({
@@ -541,7 +610,34 @@ export class OrderItemForm {
     this.matchState.set('ready');
     this.model.confirmed = false;
   }
+  /** The line was saved. rows: the correction including it. */
+  done(rows: CorrectionRow[] | null = null) {
+    if (!this.addNext) return this.close();
+    this.addNext = false;
+    if (rows) this.rows = rows;
+    this.added.set(this.preview().titleSnapshot);
+    this.drafts = {};
+    this.chosen.set(null);
+    this.restock.set(null);
+    this.lastPrice.set(null);
+    Object.assign(this.model, {
+      bookCopyId: null,
+      title: '',
+      unitPriceVnd: null,
+      unitWeightGrams: null,
+      quantity: 1,
+      confirmed: false,
+    });
+    this.ngForm()?.form.markAsUntouched();
+    this.categoryTouched.set(false);
+    this.check('');
+    this.q = '';
+    if (this.model.sourceType === 'CATALOG') this.search();
+    this.initial = JSON.stringify(this.model);
+    this.wantFocus.set(true);
+  }
   close() {
+    this.addNext = false;
     this.visible.set(false);
     this.dialog()?.nativeElement.close?.();
     this.opener?.focus();
