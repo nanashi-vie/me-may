@@ -227,3 +227,15 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    lại bằng số cũ, cùng hạn keep. Vô hiệu khoản chuyển ở đơn mới → tiền về đơn cũ. Hủy cả hai đơn thử và hoàn/vô hiệu tiền thử.
 4. Rollback: frontend cũ dùng được. Khi đã có giao dịch chuyển, **không quay lại backend cũ**: bản cũ không đọc được loại giao dịch
    mới nên trang đơn đó lỗi và danh sách tính sai tiền.
+
+## Đơn Nháp trừ tồn ngay (V54, 17/12)
+
+1. Backup DB. V54 **đổi dữ liệu**: trừ tồn cho mọi đơn Nháp chưa xóa, đơn tạo trước được trước, ghi audit `ORDER_STOCK`. Trước khi deploy
+   xem các mã sẽ thiếu:
+   `select i.book_code_snapshot,count(distinct o.id) don,sum(i.quantity) can,(select sum(stock) from book_variant v where v.book_copy_id=i.book_copy_id) con from orders o join order_items i on i.order_id=o.id where o.status='DRAFT' and o.deleted_at is null and i.book_copy_id is not null group by i.book_copy_id,1 order by 1;`
+2. Báo trước cho chủ: hủy các đơn Nháp bỏ quên, vì sách trong đó sẽ hiện Hết hàng trên web.
+3. Deploy **backend trước, frontend ngay sau**, tải lại các tab quản trị. Không sửa đơn Nháp trong lúc backend đang đổi bản. Kiểm Flyway đạt 54.
+4. Smoke OWNER: mở một đơn Nháp có mã thiếu → nhãn đỏ Thiếu tồn; đơn thử thêm cuốn cuối → web báo Hết hàng, đơn thử thứ hai thêm cùng
+   cuốn bị từ chối; hủy cả hai → tồn về như cũ.
+5. Rollback: **không quay lại backend cũ** khi đã có đơn Nháp sửa ở bản mới, vì bản cũ không trả tồn khi bỏ sách khỏi đơn Nháp. Cần quay
+   lại thì khôi phục DB từ backup, hoặc sửa tiếp trên bản mới.

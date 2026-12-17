@@ -40,8 +40,8 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
 
 | Trạng thái | Hành vi |
 |---|---|
-| DRAFT — Nháp | Chọn khách, thêm/sửa/xóa item, chưa giữ tồn |
-| KEEPING — Đang keep | Giữ tồn, thêm/sửa/xóa item và ghi nhận tiền |
+| DRAFT — Nháp | Chọn khách, thêm/sửa/xóa item; sách website trừ tồn ngay (17/12/2026), không có hạn, không tự nhả |
+| KEEPING — Đang keep | Đã nhận cọc, tính hạn; giữ tồn, thêm/sửa/xóa item và ghi nhận tiền |
 | READY_TO_SHIP — Đang đóng gói | Đã chốt item, người nhận, kiện/COD/khai giá; còn giữ tồn; đối chiếu đủ sách mới bàn giao |
 | COMPLETED — Hoàn tất | Admin xác nhận đã bàn giao vận chuyển; khóa item, không trừ tồn nữa |
 | CANCELLED — Đã hủy hoặc Đã hoàn đơn | Nhãn Đã hoàn đơn khi có `order_returns`, còn lại Đã hủy; lọc riêng (RETURNED); xóa theo [TRASH](TRASH.md) |
@@ -173,18 +173,18 @@ Kết thúc keep mở Chốt giao, kiểm lại dữ liệu rồi READY; không 
 
 ## 9. Keep trừ tồn ngay và tích hợp tồn gộp
 
-**User chốt16/11:** xác nhận keep là trừ tồn kho ngay. S = SUM(book_variant.stock)
+**User chốt 17/12/2026 (thay 16/11):** thêm sách website vào đơn Nháp là trừ tồn kho ngay. S = SUM(book_variant.stock)
 là lượng còn bán được; availableStock = S. Reservation chỉ theo dõi lượng đã
 trừ đang thuộc đơn nào, phục vụ hoàn tồn/handoff; không lấy S trừ reservation nữa.
 CATALOG theo book_copy_id và quantity gộp các dòng, không lưu variant allocation.
 Tồn vật lý tại tiệm còn gồm phần đã keep; S chỉ là lượng còn bán được.
-DRAFT chỉ kiểm tồn của mã MM đang thêm/tăng số lượng (17/12), không đảm bảo giữ; kiểm lại toàn bộ lúc xác nhận.
+DRAFT có thể có mã **Thiếu tồn** (đơn cũ, khôi phục): không giữ cuốn nào của mã đó, xem [ORDER_ITEMS §1](ORDER_ITEMS.md).
 
 | Thao tác | Tồn bán được và kết quả |
 |---|---|
-| DRAFT → KEEPING hoặc READY | Kiểm toàn bộ, S giảm quantity và ghi reservation ACTIVE cùng transaction; thiếu một sách rollback tất cả |
-| KEEPING thêm/tăng quantity | Trừ S phần tăng, tăng reservation; thiếu tồn rollback |
-| KEEPING giảm/xóa item | Cộng S phần bỏ, giảm/đóng reservation đúng một lần |
+| DRAFT → KEEPING hoặc READY | Không trừ lần hai; trừ nốt mã Thiếu tồn, thiếu một sách rollback tất cả |
+| DRAFT/KEEPING thêm/tăng quantity | Trừ S phần tăng, tăng reservation; thiếu tồn rollback |
+| DRAFT/KEEPING giảm/xóa item; đơn Nháp vào Thùng rác | Cộng S phần bỏ, giảm/đóng reservation đúng một lần |
 | KEEPING → READY | Giữ reservation hiện có, không giữ lần hai |
 | Cancel trước ship | Reservation RELEASED, cộng S phần đã trừ chưa hoàn đúng một lần |
 | READY → COMPLETED | Reservation CONSUMED; S không đổi vì đã trừ lúc keep/chốt đơn |
@@ -363,7 +363,7 @@ AC gốc01–20 được giữ qua nhóm kiểm tra sau và bổ sung các case 
   tổng phải thu gồm ship, khai giá không gồm ship; hoàn chỉ khi xác nhận thực tế;
   retry/time-out không ghi tiền hai lần.
 - 11/12: hai đơn giành tồn1 chỉ một thành công; nhiều dòng cùng MM cộng đủ;
-  keep trừ ngay, ship không trừ nữa, hủy hoàn đúng lượng đã trừ; mọi retry không
+  thêm vào Nháp trừ ngay, keep/ship không trừ nữa, hủy hoàn đúng lượng đã trừ; mọi retry không
   trừ/nhả lặp; hủy còn tiền chưa coi đã hoàn; test hoàn tồn vượt sức chứa legacy.
 - 13/16/17: finalize DRAFT reserve đủ hoặc rollback tất cả, người nhận/kiện/
   COD hợp lệ; J&T defaults đúng cấu hình nội bộ; snapshot không đổi theo gốc.
