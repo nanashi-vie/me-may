@@ -36,6 +36,11 @@ lại các mã này, keep/chốt bill bắt buộc phải đủ. Không tự nh�
 cuối từ đơn A sang đơn C, vừa sửa đơn Nháp B đang thiếu đúng mã đó thì B có thể lấy trước và cả file bị từ chối; tách hai file.
 Form Thêm sách gắn nhãn đỏ "Hết hàng" cạnh tên sách website còn bán 0 (gồm cả sách đã giữ hết cho đơn khác),
 ở kết quả tìm, sách đã chọn và gợi ý trùng tên (17/12/2026).
+**Nhập nhanh trong hộp Thêm sách (owner duyệt 17/12/2026):** nguồn là 2 nút Sách website | Sách ngoài, mở sẵn theo dòng
+thêm gần nhất (đơn trống: Sách website); đổi qua lại giữ nội dung từng bên, khóa khi sửa dòng. Con trỏ vào sẵn ô tên/ô
+tìm, chọn sách xong vào ô giá; gõ đủ mã MM rồi Enter thì chọn luôn, gõ tên thì không. **Thêm và nhập tiếp** lưu rồi giữ
+hộp mở cùng nguồn, lô, ngày bán, thể loại (có cả khi sửa đơn Hoàn tất); Enter vẫn là Thêm vào đơn. Ô nhập dùng kiểu
+`.admin-field` như Chi tiết sách, nhãn in đậm; tiêu đề và thanh nút (kèm Thành tiền) ghim, chỉ phần giữa cuộn.
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
@@ -108,7 +113,7 @@ khách cũ; kết quả kiểm keep về muộn bị bỏ. Lỗi kiểm keep có
 lỗi tải danh sách khách không chặn khách đã chọn.
 Hộp sửa đơn nháp: danh sách chỉ hiện sau khi gõ, chọn xong thu gọn, có "Đổi khách" và "Giữ
 khách hiện tại"; đóng không lưu hoặc mở lại thì xóa lựa chọn và từ khóa.
-Focus chuyển tới nút đổi sau khi chọn và tới ô tìm sau khi đổi.
+Focus chuyển tới nút đổi khách sau khi chọn và tới ô tìm sau khi đổi.
 
 Triển khai backend trước frontend; không migration. Giao diện cũ với backend mới tạm thời
 vẫn bắt xác nhận cả gợi ý gần giống.
@@ -123,8 +128,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   Ngày bán vẫn dùng cho bảng Sách và các bộ lọc ở mục này.
 - **Lô hàng** (`lot_label`, tối đa 60 ký tự, V41; cả sách website từ V52, 11/12): lưu theo **từng dòng
   đơn**, không lưu vào sách, vì cùng một cuốn có thể thuộc lô khác nhau (thêm hai dòng). Chữ tự do theo
-  quy tắc của chủ tiệm, **bắt buộc từ 17/12/2026**; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang
-  Trọng lượng (5:5). Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Dòng
+  quy tắc của chủ tiệm, **bắt buộc từ 17/12/2026**; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Dòng
   mới (cả hai nguồn) điền sẵn lô của dòng thêm gần nhất có lô trong đơn; dòng đầu tiên để trống. Đổi Nguồn
   sách giữ lô đang nhập.
 - **Bắt buộc lô** (owner 17/12): mọi lần thêm hoặc sửa dòng, kể cả sửa sách của đơn Hoàn tất; thiếu → 400
@@ -281,7 +285,7 @@ nhập Excel.
 - Chỉ khi thêm Sách ngoài. Bấm vào ô Tên sách hiện 10 tên dùng gần nhất; gõ thì lọc không dấu, mỗi từ gõ phải khớp
   đầu một từ trong tên. Tên trùng sau chuẩn hóa (§2) chỉ hiện một dòng, theo lần nhập mới nhất, kèm giá, gram, lô.
   Lấy từ mọi đơn trừ Thùng rác.
-- Chọn một tên điền **tên, trọng lượng, thể loại**; giá và lô không đổi, dưới ô giá ghi "Lần trước: …". Vẫn kiểm
+- Chọn một tên điền **tên, trọng lượng, thể loại**; giá và lô không đổi, dưới ô giá có nút "Dùng giá lần trước: …" (chỉ điền khi bấm). Vẫn kiểm
   trùng với sách website như §2.
 - Không tô sẵn dòng đầu: Enter giữ tên đang gõ, mũi tên rồi Enter mới chọn; Escape đóng danh sách trước. Lỗi tải gợi
   ý thì ô vẫn nhập bình thường.

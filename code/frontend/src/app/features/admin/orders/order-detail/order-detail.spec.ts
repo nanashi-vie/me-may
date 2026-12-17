@@ -100,6 +100,23 @@ describe('OrderDetail', () => {
     expect(api.updateItem).toHaveBeenCalledOnce();
     expect(read).toHaveBeenCalledOnce();
   });
+  it('keeps the form open on the reloaded order after "Thêm và nhập tiếp"', async () => {
+    const { c, api } = await setup();
+    const form = c.itemForm()!;
+    form.open(c.order()!);
+    form.choose({ id: '6', title: 'Book', weightG: 200, stock: 3, reservedQuantity: 0 } as any);
+    Object.assign(form.model, { unitPriceVnd: 1000, lotLabel: 'Lô 1' });
+    api.detail.mockReturnValue(of({ ...detail, version: 4 }));
+    form.submit(true);
+    expect(api.addItem).toHaveBeenCalledOnce();
+    expect(form.visible()).toBe(true);
+    expect(form.model.bookCopyId).toBeNull();
+    form.choose({ id: '7', title: 'Next', weightG: 200, stock: 3, reservedQuantity: 0 } as any);
+    form.model.unitPriceVnd = 2000;
+    form.submit();
+    expect(api.addItem).toHaveBeenLastCalledWith('1', expect.objectContaining({ bookCopyId: '7', version: 4, lotLabel: 'Lô 1' }));
+    expect(form.visible()).toBe(false);
+  });
   it('offers a deposit while open and a refund only while the shop holds money', async () => {
     const { f, c } = await setup();
     for (const [status, paid, deposit, refund] of [
@@ -183,6 +200,19 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).toHaveLength(3);
       expect(f.nativeElement.querySelector('tr.added')?.textContent).toContain('Book C');
       expect(f.nativeElement.querySelector('tr.added')?.textContent).toContain('Mới');
+    });
+    it('stages one book after another without closing the form', async () => {
+      const { c } = await start();
+      const form = c.itemForm()!;
+      c.openCorrectionItem(null);
+      for (const [id, next] of [['8', true], ['9', false]] as const) {
+        form.model.sourceType = 'CATALOG';
+        form.choose({ id, title: 'Book ' + id, bookCode: 'MM-00000' + id, weightG: 200, stock: 3, reservedQuantity: 0 } as any);
+        Object.assign(form.model, { unitPriceVnd: 1000, lotLabel: 'Lô 1' });
+        form.submit(next);
+        expect(form.visible()).toBe(next);
+      }
+      expect(c.correctionRows()!.filter((r) => !r.original).map((r) => r.view.titleSnapshot)).toEqual(['Book 8', 'Book 9']);
     });
     it('saves every change with one reason and leaves the mode', async () => {
       const { f, c, api } = await start();

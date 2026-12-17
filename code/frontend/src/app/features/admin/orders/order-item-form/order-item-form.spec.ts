@@ -66,17 +66,16 @@ const book = {
 } as CatalogCandidate;
 const result = (...items: CatalogCandidate[]): MatchResult => ({ normalizedTitle: 'sach cuoi', fingerprint: 'fp', items });
 describe('OrderItemForm', () => {
-  it('shows every field title and total title in bold', () => {
+  it('shows every field title in bold', () => {
     const { c, f } = setup();
     document.body.appendChild(f.nativeElement);
     c.open(order);
     c.model.sourceType = 'MANUAL';
     f.changeDetectorRef.markForCheck();
     f.detectChanges();
-    const titles = [...f.nativeElement.querySelectorAll('label > span, .split-line > span')] as HTMLElement[];
+    const titles = [...f.nativeElement.querySelectorAll('.field-label')] as HTMLElement[];
     expect(titles.map((t) => t.textContent)).toEqual([
-      'Nguồn sách', 'Tên sách *', 'Đơn giá chốt (VNĐ) *', 'Số lượng *', 'Trọng lượng mỗi quyển (gram) *',
-      'Lô hàng *', 'Thể loại', 'Ngày bán *', 'Thành tiền', 'Tổng trọng lượng',
+      'Tên sách *', 'Đơn giá chốt (đ) *', 'Số lượng *', 'Trọng lượng (g) *', 'Lô hàng *', 'Thể loại', 'Ngày bán *',
     ]);
     for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
   });
@@ -136,6 +135,7 @@ describe('OrderItemForm', () => {
     });
     it('previews a newly chosen website book for the table', async () => {
       const { c } = await opened(null);
+      c.model.sourceType = 'CATALOG';
       c.choose({ ...book, reservedQuantity: 0 });
       expect(c.preview()).toEqual({ titleSnapshot: 'sách cuối', bookCodeSnapshot: 'MM-000006', coverUrl: '/cover', categoryName: null, listingId: book.listingId ?? null });
     });
@@ -284,9 +284,7 @@ describe('OrderItemForm', () => {
       f.autoDetectChanges();
       c.open(draft);
       await vi.advanceTimersByTimeAsync(400);
-      const select = f.nativeElement.querySelector('select[name=source]') as HTMLSelectElement;
-      select.value = select.options[1].value;
-      select.dispatchEvent(new Event('change'));
+      (f.nativeElement.querySelector('input[name=source][value=MANUAL]') as HTMLInputElement).click();
       await vi.advanceTimersByTimeAsync(0);
       Object.assign(c.model, { unitPriceVnd: 90000, quantity: 2, unitWeightGrams: 300, lotLabel: 'Lô 1' });
       const type = async (title: string, wait = 400) => {
@@ -447,7 +445,8 @@ describe('OrderItemForm', () => {
       await type('sách cuố');
       expect(text()).toContain('MM-000006');
       expect(button('Chọn sách này')).toBeUndefined();
-      expect(f.nativeElement.querySelector('select[name=source]').disabled).toBe(true);
+      const sources = [...f.nativeElement.querySelectorAll('input[name=source]')] as HTMLInputElement[];
+      expect(sources.map((s) => s.disabled)).toEqual([true, true]);
     });
   });
   it('collapses the catalogue after choosing and reopens it with the same search', async () => {
@@ -466,8 +465,8 @@ describe('OrderItemForm', () => {
       expect(f.nativeElement.querySelector('.catalog-results')).toBeNull();
       expect(f.nativeElement.querySelector('app-pagination')).toBeNull();
       expect(f.nativeElement.querySelector('.picked').textContent).toContain('MM-000006');
-      expect(document.activeElement?.textContent).toContain('Đổi sách');
-      (document.activeElement as HTMLButtonElement).click();
+      expect((document.activeElement as HTMLInputElement).name).toBe('price');
+      (f.nativeElement.querySelector('.picked button') as HTMLButtonElement).click();
       await vi.advanceTimersByTimeAsync(50);
       expect(c.model.bookCopyId).toBeNull();
       expect(c.valid()).toBe(false);
@@ -477,6 +476,144 @@ describe('OrderItemForm', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  describe('entering books quickly', () => {
+    const last = (over: Partial<OrderItem>) => ({ status: 'DRAFT', version: 1, items: [{ ...item, addedAt: '2026-12-01T00:00:00Z', ...over }] }) as OrderDetail;
+    const found = (...items: CatalogCandidate[]) => of({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 }) as any;
+    const start = async (o: OrderDetail = last({}), edit: OrderItem | null = null) => {
+      const t = setup();
+      document.body.appendChild(t.f.nativeElement);
+      t.f.autoDetectChanges();
+      const settle = async (ms = 0) => {
+        await new Promise((r) => setTimeout(r, ms));
+        t.f.changeDetectorRef.markForCheck();
+        await t.f.whenStable();
+      };
+      t.c.open(o, edit);
+      await settle();
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      const el = t.f.nativeElement as HTMLElement;
+      const focused = () => (document.activeElement as HTMLInputElement).name;
+      const named = (label: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === label);
+      const source = (value: string) => (el.querySelector(`input[name=source][value=${value}]`) as HTMLInputElement).click();
+      return { ...t, settle, saved, el, focused, named, source };
+    };
+    it('opens on the source of the line added last, website books for an empty order', async () => {
+      const { c } = await start();
+      expect(c.model.sourceType).toBe('MANUAL');
+      c.open(last({ sourceType: 'CATALOG' }));
+      expect(c.model.sourceType).toBe('CATALOG');
+      c.open({ ...last({}), items: [] });
+      expect(c.model.sourceType).toBe('CATALOG');
+      c.open(last({}), null, [{ key: 'n1', original: null, line: { sourceType: 'CATALOG', lotLabel: 'Lô' }, view: {} }] as any);
+      expect(c.model.sourceType).toBe('CATALOG');
+    });
+    it('puts the cursor in the title or search box on opening and on changing the source', async () => {
+      const { focused, source, settle, api } = await start();
+      expect(focused()).toBe('title');
+      // The list of earlier titles would cover the form; it waits for a click, typing or an arrow key.
+      expect(api.manualTitles).not.toHaveBeenCalled();
+      source('CATALOG');
+      await settle();
+      expect(focused()).toBe('q');
+      source('MANUAL');
+      await settle();
+      expect(focused()).toBe('title');
+    });
+    it('keeps what was typed on each side when the source is changed and changed back', async () => {
+      const { c, source, settle } = await start();
+      c.titleChanged('Sách ngoài');
+      Object.assign(c.model, { unitPriceVnd: 90000, unitWeightGrams: 300 });
+      source('CATALOG');
+      await settle();
+      expect(c.model).toMatchObject({ bookCopyId: null, title: '', unitPriceVnd: null, unitWeightGrams: null });
+      c.choose(book);
+      c.model.unitPriceVnd = 70000;
+      source('MANUAL');
+      await settle();
+      expect(c.model).toMatchObject({ bookCopyId: null, title: 'Sách ngoài', unitPriceVnd: 90000, unitWeightGrams: 300 });
+      expect(c.chosen()).toBeNull();
+      source('CATALOG');
+      await settle();
+      expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000, unitWeightGrams: 215 });
+      expect(c.chosen()?.id).toBe('6');
+    });
+    it('moves to the price after a website book or an earlier outside title is picked', async () => {
+      const { c, focused, source, settle } = await start();
+      c.titlePicked({ title: 'Cũ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: null, categoryName: null, lotLabel: null } as any);
+      await settle();
+      expect(focused()).toBe('price');
+      source('CATALOG');
+      await settle();
+      c.choose(book);
+      await settle();
+      expect(focused()).toBe('price');
+    });
+    it('fills the last price only when it is clicked', async () => {
+      const { c, el, settle, focused } = await start();
+      c.titlePicked({ title: 'Cũ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: null, categoryName: null, lotLabel: null } as any);
+      await settle();
+      expect(c.model.unitPriceVnd).toBeNull();
+      (el.querySelector('.last-price') as HTMLButtonElement).click();
+      await settle();
+      expect(c.model.unitPriceVnd).toBe(45000);
+      expect(focused()).toBe('price');
+      expect(el.querySelector('.last-price')).toBeNull();
+    });
+    it('picks the book of a full MM code on Enter, also before the results arrive, and never by title', async () => {
+      const { c, el, api, settle } = await start(last({ sourceType: 'CATALOG' }));
+      api.catalog.mockReturnValue(found(book));
+      const enter = async (text: string) => {
+        const box = el.querySelector('input[name=q]') as HTMLInputElement;
+        box.value = text;
+        box.dispatchEvent(new Event('input'));
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await settle(350);
+      };
+      await enter('sách cuối');
+      expect(c.chosen()).toBeNull();
+      await enter('MM-00000');
+      expect(c.chosen()).toBeNull();
+      await enter(' mm-000006 ');
+      expect(c.chosen()?.id).toBe('6');
+    });
+    it('saves and starts the next book with the same source, lot, date and category', async () => {
+      const { c, el, named, saved, settle, focused } = await start();
+      c.titleChanged('Sách một');
+      Object.assign(c.model, { unitPriceVnd: 90000, quantity: 2, unitWeightGrams: 300, lotLabel: 'Lô 9', soldOn: '2026-12-01', categoryCode: 'HISTORY', categoryText: 'Lịch sử' });
+      await settle(400);
+      named('Thêm và nhập tiếp')!.click();
+      expect(saved).toHaveBeenCalledOnce();
+      // The page locks the form, then reloads the order before the next book can be typed.
+      c.refreshing.set(true);
+      c.done();
+      await settle();
+      expect(c.visible()).toBe(true);
+      expect(el.textContent).toContain('Đã thêm: Sách một');
+      expect(c.model).toMatchObject({
+        sourceType: 'MANUAL', title: '', unitPriceVnd: null, unitWeightGrams: null, quantity: 1,
+        lotLabel: 'Lô 9', soldOn: '2026-12-01', categoryCode: 'HISTORY', categoryText: 'Lịch sử',
+      });
+      expect(c.dirty()).toBe(false);
+      c.refreshing.set(false);
+      await settle();
+      expect(focused()).toBe('title');
+      expect((el.querySelector('input[name=title]') as HTMLInputElement).value).toBe('');
+    });
+    it('closes after a plain save and has no such button when editing', async () => {
+      const { c, named, settle } = await start();
+      c.titleChanged('Sách một');
+      Object.assign(c.model, { unitPriceVnd: 90000, unitWeightGrams: 300 });
+      await settle(400);
+      c.submit(true);
+      c.submit();
+      c.done();
+      expect(c.visible()).toBe(false);
+      c.open(order, item);
+      await settle();
+      expect(named('Thêm và nhập tiếp')).toBeUndefined();
+    });
   });
   describe('outside titles entered before', () => {
     const before = { title: 'Bé Học Chữ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: 'HISTORY', categoryName: 'Lịch sử', lotLabel: 'Lô A' };
@@ -500,7 +637,7 @@ describe('OrderItemForm', () => {
     };
     it('fills title, weight and category but not price or lot', async () => {
       const { c, f, api, box, render, hint } = await manual();
-      box().dispatchEvent(new Event('focus'));
+      box().dispatchEvent(new Event('click'));
       await render();
       (f.nativeElement.querySelector('#item-title-list [role=option]') as HTMLElement).click();
       await render();
@@ -508,7 +645,7 @@ describe('OrderItemForm', () => {
         title: 'Bé Học Chữ', unitWeightGrams: 250, categoryCode: 'HISTORY', categoryText: 'Lịch sử', unitPriceVnd: 50000, lotLabel: 'Lô 9',
       });
       expect(box().value).toBe('Bé Học Chữ');
-      expect(hint()).toBe('Lần trước: 45.000đ');
+      expect(hint()).toBe('Dùng giá lần trước: 45.000đ');
       await new Promise((r) => setTimeout(r, 400));
       expect(api.matches).toHaveBeenLastCalledWith('Bé Học Chữ');
       c.titlePicked({ ...before, categoryCode: null, categoryName: null });
@@ -536,9 +673,10 @@ describe('OrderItemForm', () => {
     });
     it('does not suggest while editing a line', async () => {
       const { c, api, box, render } = await manual();
+      api.manualTitles.mockClear();
       c.open(order, item);
       await render();
-      box().dispatchEvent(new Event('focus'));
+      box().dispatchEvent(new Event('click'));
       await render();
       expect(api.manualTitles).not.toHaveBeenCalled();
       expect(box().value).toBe('Outside');
@@ -978,6 +1116,8 @@ describe('OrderItemForm', () => {
     it('has no box for website books and sends no category', async () => {
       const { c, f } = setup();
       c.open(lines);
+      c.model.sourceType = 'CATALOG';
+      c.sourceChanged();
       await settle(f);
       expect(box(f)).toBeNull();
       Object.assign(c.model, { bookCopyId: '6', unitPriceVnd: 1000, unitWeightGrams: 100 });
