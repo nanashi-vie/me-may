@@ -20,6 +20,8 @@ describe('PrivacyPage', () => {
     expect(el.textContent).toContain('J&T hoặc SPX');
     expect(el.textContent).toContain('1 năm sau đơn cuối');
     expect(el.textContent).toContain('lịch sử tìm kiếm');
+    expect(el.textContent).toContain('Fanpage Facebook');
+    expect(el.textContent).toContain('Meta');
   });
 
   it('asks before clearing and does nothing when declined', () => {

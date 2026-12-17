@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { Meta } from '@angular/platform-browser';
 import { WISHLIST_KEY, WishlistStore } from './features/wishlist/wishlist-store';
+import { SHOP_ADDRESS } from './features/information/shop-info';
 import { UI_LANG_KEY } from './layouts/public-layout/public-layout';
 
 describe('public shell', () => {
@@ -34,8 +35,42 @@ describe('public shell', () => {
     );
 
     const footer = root.querySelector('.site-footer')!;
+    expect(footer.textContent).toContain('HỖ TRỢ KHÁCH HÀNG');
+    expect(footer.textContent).toContain('CHÍNH SÁCH');
+    const supportNav = footer.querySelector('nav[aria-label="Hỗ trợ khách hàng"]')!;
+    const supportLinks = Array.from(supportNav.querySelectorAll<HTMLAnchorElement>('a'));
+    expect(supportLinks.map((a) => [a.getAttribute('href'), a.textContent?.trim()])).toEqual([
+      ['/sach', 'Khám phá sách'],
+      ['/ve-chung-toi', 'Về chúng tôi'],
+      ['/#cau-hoi-thuong-gap', 'Câu hỏi thường gặp'],
+      ['/quan-tam', 'Danh sách quan tâm'],
+    ]);
+    const policyNav = footer.querySelector('nav[aria-label="Chính sách"]')!;
+    expect(Array.from(policyNav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual([
+      '/chinh-sach-bao-mat',
+      '/dieu-khoan-su-dung',
+      '/van-chuyen-doi-tra',
+    ]);
+
+    const centerInfo = footer.querySelector('.footer-info')!;
+    expect(centerInfo.querySelector('img.footer-logo')?.getAttribute('src')).toBe(
+      '/favicon/web-app-manifest-192x192.png',
+    );
+    expect(centerInfo.textContent).toContain('Mẹ Mây');
+    expect(centerInfo.textContent).toContain(SHOP_ADDRESS);
+    expect(centerInfo.querySelector('a[href="tel:0966075005"]')).not.toBeNull();
+    expect(centerInfo.querySelector('a[href="tel:0703260005"]')).not.toBeNull();
+    expect(centerInfo.querySelector('a[href="mailto:support@memaybooks.com"]')).not.toBeNull();
+    expect(centerInfo.textContent).toContain('8:30 – 20:30 mỗi ngày');
+    expect(centerInfo.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
+
     expect(footer.textContent).toContain('KẾT NỐI VỚI CHÚNG TÔI');
     expect(footer.textContent).toContain('CÁC KÊNH KHÁC');
+    const fbIframe = footer.querySelector<HTMLIFrameElement>('iframe.fb-embed-iframe')!;
+    expect(fbIframe).not.toBeNull();
+    expect(fbIframe.getAttribute('src')).toContain('https://www.facebook.com/plugins/page.php');
+    expect(fbIframe.getAttribute('src')).toContain('sachngoaivanmemay');
+    expect(fbIframe.getAttribute('loading')).toBe('lazy');
     const fbCard = footer.querySelector<HTMLAnchorElement>('a.fb-page-card')!;
     expect(fbCard).not.toBeNull();
     expect(fbCard.href).toBe('https://www.facebook.com/sachngoaivanmemay/');

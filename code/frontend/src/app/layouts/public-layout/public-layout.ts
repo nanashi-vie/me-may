@@ -21,6 +21,8 @@ import { TaxonomyOption } from '../../features/admin/books/book.models';
 import { ThemeSwitch } from './theme-switch';
 import { SearchBar } from './search-bar';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
+import { SHOP_ADDRESS } from '../../features/information/shop-info';
+import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
 
 export type UiLang = 'vi' | 'en-US';
 export const UI_LANG_KEY = 'memay.uiLang.v1';
@@ -72,6 +74,9 @@ export class PublicLayout {
   readonly currentPath = signal('/');
   readonly currentCategory = signal('');
   readonly isBookDetail = computed(() => /^\/sach\/[^/]+$/.test(this.currentPath()));
+  readonly shopAddress = SHOP_ADDRESS;
+  readonly faqAnchorId = FAQ_ANCHOR_ID;
+  readonly showBackToTop = signal(false);
   private pointerDown = false;
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
@@ -85,7 +90,8 @@ export class PublicLayout {
 
   constructor() {
     this.meta.updateTag({ name: 'theme-color', content: '#b32635' });
-    inject(DestroyRef).onDestroy(() => this.meta.updateTag({ name: 'theme-color', content: '#ffffff' }));
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => this.meta.updateTag({ name: 'theme-color', content: '#ffffff' }));
     const api = inject(PublicApi);
     api.collections().subscribe({ next: (c) => this.collections.set(c), error: () => {} });
     api.topics().subscribe({ next: (t) => this.topics.set(t), error: () => {} });
@@ -96,6 +102,20 @@ export class PublicLayout {
       this.loadSavedLang();
       try { this.dark.set(this.doc.defaultView?.localStorage?.getItem('memay.theme.v1') === 'dark'); }
       catch { /* Storage may be denied; the switch still works. */ }
+      const win = this.doc.defaultView;
+      if (win) {
+        const updateBackToTop = () => {
+          const threshold = win.innerWidth <= 720 ? 450 : 360;
+          this.showBackToTop.set(win.scrollY > threshold);
+        };
+        updateBackToTop();
+        win.addEventListener('scroll', updateBackToTop, { passive: true });
+        win.addEventListener('resize', updateBackToTop, { passive: true });
+        destroyRef.onDestroy(() => {
+          win.removeEventListener('scroll', updateBackToTop);
+          win.removeEventListener('resize', updateBackToTop);
+        });
+      }
     });
     this.syncRoute();
     this.router.events
@@ -250,5 +270,28 @@ export class PublicLayout {
 
   focusSearch() {
     this.searchBar()?.focusInput();
+  }
+
+  scrollToTop(): void {
+    this.doc.defaultView?.scrollTo({
+      top: 0,
+      behavior: this.prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }
+
+  onFaqLinkClick(event: MouseEvent): void {
+    if (this.currentPath() !== '/') return;
+    const section = this.doc.getElementById(FAQ_ANCHOR_ID);
+    if (!section) return;
+    event.preventDefault();
+    section.scrollIntoView?.({
+      behavior: this.prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    section.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  }
+
+  private prefersReducedMotion(): boolean {
+    return this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
   }
 }

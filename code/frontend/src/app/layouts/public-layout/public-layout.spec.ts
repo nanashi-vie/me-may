@@ -10,6 +10,7 @@ import { PublicApi } from '../../features/catalogue/public-api';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 import { AuthService } from '../../core/auth/auth.service';
 import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-store';
+import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
 
 @Component({ template: '' })
 class DummyPage {}
@@ -211,5 +212,121 @@ describe('Public theme switch', () => {
     const links = Array.from((f.nativeElement as HTMLElement).querySelectorAll('#nav-topics-menu a'))
       .map((a) => ({ text: a.textContent?.trim(), href: a.getAttribute('href') }));
     expect(links).toEqual([{ text: 'Thể thao', href: '/chu-de/the-thao' }]);
+  });
+
+  it('shows back-to-top after threshold per viewport, raises on book detail, and scrolls smoothly or auto with reduced motion', async () => {
+    const originalWidth = window.innerWidth;
+    const originalScrollY = window.scrollY;
+    const originalMatchMedia = window.matchMedia;
+    const setViewport = (width: number, scrollY: number) => {
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+      Object.defineProperty(window, 'scrollY', { value: scrollY, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+    };
+
+    try {
+      TestBed.configureTestingModule({ providers: [
+        provideRouter([
+          {
+            path: '',
+            component: PublicLayout,
+            children: [
+              { path: '', component: DummyPage },
+              { path: 'sach/:slug', component: DummyPage },
+            ],
+          },
+        ]),
+        { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
+        { provide: AuthService, useValue: { user: signal(null) } },
+      ] });
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/');
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+      const btn = () => root.querySelector<HTMLButtonElement>('button.back-to-top')!;
+
+      setViewport(1280, 0);
+      harness.detectChanges();
+      expect(btn().classList.contains('visible')).toBe(false);
+      expect(btn().getAttribute('aria-hidden')).toBe('true');
+      expect(btn().getAttribute('tabindex')).toBe('-1');
+
+      setViewport(1280, 360);
+      harness.detectChanges();
+      expect(btn().classList.contains('visible')).toBe(false);
+
+      setViewport(1280, 361);
+      harness.detectChanges();
+      expect(btn().classList.contains('visible')).toBe(true);
+      expect(btn().getAttribute('aria-hidden')).toBeNull();
+      expect(btn().getAttribute('tabindex')).toBe('0');
+
+      setViewport(390, 450);
+      harness.detectChanges();
+      expect(btn().classList.contains('visible')).toBe(false);
+
+      setViewport(390, 451);
+      harness.detectChanges();
+      expect(btn().classList.contains('visible')).toBe(true);
+      expect(btn().classList.contains('above-detail-bar')).toBe(false);
+
+      await harness.navigateByUrl('/sach/gruffalo');
+      harness.detectChanges();
+      expect(btn().classList.contains('above-detail-bar')).toBe(true);
+
+      await harness.navigateByUrl('/');
+      harness.detectChanges();
+      expect(btn().classList.contains('above-detail-bar')).toBe(false);
+
+      const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      let reducedMotion = false;
+      Object.defineProperty(window, 'matchMedia', {
+        value: vi.fn(() => ({ matches: reducedMotion }) as MediaQueryList),
+        configurable: true,
+        writable: true,
+      });
+      btn().click();
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+      reducedMotion = true;
+      btn().click();
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true });
+      Object.defineProperty(window, 'scrollY', { value: originalScrollY, configurable: true });
+      Object.defineProperty(window, 'matchMedia', { value: originalMatchMedia, configurable: true, writable: true });
+    }
+  });
+
+  it('smooth-scrolls to FAQ section when clicking footer FAQ link on home page', async () => {
+    const section = document.createElement('section');
+    section.id = FAQ_ANCHOR_ID;
+    const heading = document.createElement('h2');
+    heading.tabIndex = -1;
+    section.appendChild(heading);
+    const scrollIntoView = vi.fn();
+    section.scrollIntoView = scrollIntoView;
+    const focusSpy = vi.spyOn(heading, 'focus');
+    document.body.appendChild(section);
+
+    try {
+      TestBed.configureTestingModule({ providers: [
+        provideRouter([{ path: '', component: PublicLayout, children: [{ path: '', component: DummyPage }] }]),
+        { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
+        { provide: AuthService, useValue: { user: signal(null) } },
+      ] });
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/');
+      harness.detectChanges();
+      const faqLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+        `footer a[href="/#${FAQ_ANCHOR_ID}"]`,
+      )!;
+      expect(faqLink).not.toBeNull();
+      faqLink.click();
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      section.remove();
+    }
   });
 });
