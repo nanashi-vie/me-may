@@ -404,6 +404,20 @@ describe('OrderItemForm', () => {
       c.sourceChanged();
       expect(c.model).toMatchObject({ title: 'sách cuố', unitPriceVnd: 90000 });
     });
+    it('labels only the search results with no copy left to sell', async () => {
+      vi.useFakeTimers();
+      const { c, f, api } = setup();
+      const items = [{ ...book, totalStock: 1, reservedQuantity: 1, stock: 0 }, { ...book, id: '7', totalStock: 2, reservedQuantity: 1, stock: 1 }];
+      api.catalog.mockReturnValue(of({ items, page: 0, size: 20, totalElements: 2, totalPages: 1 }) as any);
+      c.open(order);
+      c.q = 'sách';
+      c.search();
+      await vi.advanceTimersByTimeAsync(1000);
+      f.changeDetectorRef.markForCheck();
+      f.detectChanges();
+      const rows = [...f.nativeElement.querySelectorAll('.catalog-result')] as HTMLElement[];
+      expect(rows.map((r) => r.querySelector('.sold-out')?.textContent ?? null)).toEqual(['Hết hàng', null]);
+    });
     it('labels hidden and sold-out suggestions and loads covers lazily', async () => {
       const { f, type, text } = await manual(() => of(result({ ...book, stock: 0, publication: 'ARCHIVED' })));
       await type('sách cuối');

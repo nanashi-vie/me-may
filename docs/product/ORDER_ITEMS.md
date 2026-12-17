@@ -31,6 +31,8 @@ CATALOG lưu book_copy_id/listing_id khớp nhau và snapshot mã/tên/giá/tr�
 DRAFT/KEEPING được thêm/sửa/xóa; KEEPING xóa/giảm quantity bắt buộc nhập lý do.
 Đơn Nháp chỉ kiểm tồn của đúng sách website đang thêm hoặc tăng số lượng (17/12/2026). Sách khác trong đơn đã hết
 tồn hoặc vào Thùng rác không chặn thêm sách ngoài, giảm hay xóa dòng; chuyển sang keep mới kiểm toàn bộ đơn.
+Form Thêm sách gắn nhãn đỏ "Hết hàng" cạnh tên sách website còn bán 0 (gồm cả sách đã giữ hết cho đơn khác),
+ở kết quả tìm, sách đã chọn và gợi ý trùng tên (17/12/2026).
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
