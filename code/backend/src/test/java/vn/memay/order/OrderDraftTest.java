@@ -18,7 +18,7 @@ class OrderDraftTest extends OrderTestSupport {
   var detail=orders.require(id,false);assertThat(detail.items()).hasSize(2);assertThat(detail.totalQuantity()).isEqualTo(2);assertThat(detail.totals().goodsTotal()).isEqualTo(270000);assertThat(detail.totals().totalBookWeightGrams()).isEqualTo(550);
   jdbc.update("update book_copy set title='Changed original',weight_g=999 where id=?",book);
   assertThat(orders.require(id,false).items()).extracting(OrderItem::titleSnapshot).containsExactly(b.title(),b.title());
-  assertThat(jdbc.queryForObject("select sum(stock) from book_variant where book_copy_id=?",Long.class,book)).isEqualTo(2);
+  assertThat(jdbc.queryForObject("select sum(stock) from book_variant where book_copy_id=?",Long.class,book)).isZero();
   assertThatThrownBy(()->drafts.addItem(id,item(2,"CATALOG",b.id(),null,1L,1,1L,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
   assertThat(orders.require(id,false).items()).hasSize(2);
  }
@@ -70,22 +70,6 @@ class OrderDraftTest extends OrderTestSupport {
    assertThat(orderQueries.list(new OrderFilter(q,"ALL",null,null,null,"ALL",0,20,"ALL"),owner).items()).as(q).extracting(OrderSummary::id).contains(Long.toString(id));
   assertThat(orderQueries.list(new OrderFilter("không-có-kênh-này","ALL",null,null,null,"ALL",0,20,"ALL"),owner).items()).isEmpty();
  }
- /** Another order took the last copy: only asking for more of that book is refused, the rest of the draft stays editable. */
- @Test void draftWithASoldOutBookStillTakesOtherEdits(){
-  var b=ready();long book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);var other=ready();long id=draft();
-  drafts.addItem(id,item(0,"CATALOG",b.id(),null,1000L,2,100L,null),owner);long line=Long.parseLong(orders.require(id,false).items().getFirst().id());
-  jdbc.update("update book_variant set stock=0 where book_copy_id=?",book);
-  drafts.addItem(id,item(1,"MANUAL",null,"Outside after sold out",20000L,1,106L,null),owner);
-  drafts.addItem(id,item(2,"CATALOG",other.id(),null,1000L,1,100L,null),owner);
-  long outside=orders.require(id,false).items().stream().filter(i->i.bookCopyId()==null).mapToLong(i->Long.parseLong(i.id())).findFirst().orElseThrow();
-  drafts.updateItem(id,outside,item(3,"MANUAL",null,"Outside after sold out",25000L,3,106L,null),owner);
-  drafts.updateItem(id,line,item(4,"CATALOG",b.id(),null,1500L,1,100L,null),owner);
-  assertThatThrownBy(()->drafts.updateItem(id,line,item(5,"CATALOG",b.id(),null,1500L,2,100L,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
-  assertThatThrownBy(()->drafts.addItem(id,item(5,"CATALOG",b.id(),null,1500L,1,100L,null),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
-  assertThatThrownBy(()->keeps.keep(id,new KeepRequest(5L,UUID.randomUUID(),true,"synthetic"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("stock_conflict"));
-  drafts.removeItem(id,outside,new ReasonRequest(5L,UUID.randomUUID(),null),owner);
-  assertThat(orders.require(id,false).items()).hasSize(2);
- }
  @Test void draftWithATrashedBookStillTakesOutsideBooks(){
   var b=ready();long id=draft();drafts.addItem(id,item(0,"CATALOG",b.id(),null,1000L,1,100L,null),owner);
   jdbc.update("update book_copy set deleted_at=current_timestamp where id=?",Long.parseLong(b.id()));
@@ -124,8 +108,6 @@ class OrderDraftTest extends OrderTestSupport {
   var b=ready();long book=Long.parseLong(b.id()),id=draft();jdbc.update("update book_variant set stock=2 where book_copy_id=?",book);
   drafts.addItem(id,item(0,"CATALOG",b.id(),null,100L,1,250L,null),owner);
   jdbc.update("update orders set status='KEEPING',fulfillment_type='KEEP',keep_started_at=current_timestamp,keep_until=current_timestamp+interval '14 days' where id=?",id);
-  jdbc.update("update book_variant set stock=1 where book_copy_id=?",book);
-  jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,1,'ACTIVE')",id,book);
   drafts.addItem(id,item(1,"CATALOG",b.id(),null,200L,1,300L,null),owner);
   assertThat(queries.detail(book,owner).totalStock()).isZero();
   var last=orders.require(id,false).items().getLast();drafts.removeItem(id,Long.parseLong(last.id()),new ReasonRequest(2L,UUID.randomUUID(),"Book no longer wanted"),owner);

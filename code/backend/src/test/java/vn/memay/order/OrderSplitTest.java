@@ -82,10 +82,10 @@ class OrderSplitTest extends OrderShippingTestSupport {
   long id=paid(100000);var d=orders.require(split(id,0,take(lines(id).get(1),1)),false);
   assertThat(d.status()).isEqualTo(Status.KEEPING);assertThat(d.payments()).isEmpty();assertThat(orders.require(id,false).totals().paidAmount()).isEqualTo(100000);
  }
- @Test void draftSplitMovesLinesWithoutReservations(){
+ @Test void draftSplitMovesLinesWithTheirHeldCopies(){
   long id=filled();long created=split(id,0,take(lines(id).get(1),2));
   assertThat(orders.require(created,false).status()).isEqualTo(Status.DRAFT);assertThat(orders.require(created,false).keepUntil()).isNull();
-  assertThat(stock()).isEqualTo(10);assertThat(held(id)).isEmpty();assertThat(held(created)).isEmpty();
+  assertThat(stock()).isEqualTo(5);verify(id);verify(created);assertThat(held(id)).containsEntry("quantity",3L);assertThat(held(created)).containsEntry("quantity",2L);
   assertThat(lines(id)).extracting(OrderItem::quantity).containsExactly(2L,1L,1L);assertThat(lines(created)).extracting(OrderItem::quantity).containsExactly(2L);
  }
  @Test void overdueKeepAndArchivedCustomerCanStillSplit(){

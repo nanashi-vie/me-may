@@ -68,7 +68,7 @@ public class OrderDraftService {
  public MutationResult removeItem(long id,long itemId,ReasonRequest r,AdminUser actor){return mutations.run(actor,"ITEM_REMOVE",id,r.meta(),Arrays.asList(itemId,r),()->{
   var d=db.require(id,false);editable(d);var item=d.items().stream().filter(i->i.id().equals(Long.toString(itemId))).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   String reason=text(r.reason(),"reason",1000,d.status()==Status.KEEPING);if(reason!=null)db.noteItem(id,"ITEM_REMOVE",reason,r.meta(),actor,item,item.quantity());
-  db.jdbc.update("delete from order_items where id=? and order_id=?",itemId,id);if(d.status()==Status.KEEPING)inventory.sync(id,actor);refresh(id,true,true);return id;
+  db.jdbc.update("delete from order_items where id=? and order_id=?",itemId,id);if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.syncDraft(id,null,actor);refresh(id,true,true);return id;
  });}
  /** Sale date of a book line: missing keeps the current one (today for a new line); never later than today. */
  private static java.time.LocalDate soldOn(String value,java.time.LocalDate current,java.time.LocalDate today){
@@ -102,7 +102,7 @@ public class OrderDraftService {
     var inOrder=inventory.desired(id);var locks=new ArrayList<>(inOrder.keySet());locks.add(book);stock.lockAll(locks);
     var candidate=match.catalog(book);listing=Long.parseLong(candidate.listingId());code=old==null?candidate.bookCode():old.bookCodeSnapshot();title=text(old==null?candidate.title():old.titleSnapshot(),"title",300,true);
     if(old==null&&weight==null)weight=candidate.weightG();
-    if(restock)restock(id,r,r.meta(),actor,candidate,quantity+(d.status()==Status.DRAFT?inOrder.getOrDefault(book,0L):0));
+    if(restock)restock(id,r,r.meta(),actor,candidate,quantity+inOrder.getOrDefault(book,0L)-inventory.held(id).getOrDefault(book,0L));
     if(candidate.salePriceVnd()!=null&&candidate.salePriceVnd()==price)campaign=Long.parseLong(candidate.flashSaleCampaignId());
    }
    if(old!=null&&price==old.unitPriceVnd())campaign=old.flashSaleCampaignId()==null?null:Long.parseLong(old.flashSaleCampaignId());
@@ -127,13 +127,13 @@ public class OrderDraftService {
   else{boolean recheck=!completed&&(quantity>old.quantity()||!title.equals(old.titleSnapshot())); // More copies or another title must be checked again.
    db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
   if(completed)return lineId;
-  if(d.status()==Status.KEEPING)inventory.sync(id,actor);else if(book!=null&&(old==null||quantity>old.quantity()))inventory.checkDraft(id,book);
+  if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.syncDraft(id,old==null||quantity>old.quantity()?book:null,actor);
   refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
   return lineId;
  }
- /** wanted: copies this order needs from the sellable stock; a kept order already took its other lines out. */
+ /** wanted: copies this order needs from the sellable stock; the order already took its held lines out. */
  void restock(long id,ItemRequest r,MutationMeta meta,AdminUser actor,CatalogCandidate book,long wanted){
-  // A kept order takes its copy at once, so the sellable stock can read the same after someone else restocked.
+  // An order takes its copy at once, so the sellable stock can read the same after someone else restocked.
   if(book.stock()!=r.expectedStock()||book.reservedQuantity()!=r.expectedReserved())throw new AdminApiException(409,"stock_changed");
   if(r.addStock()!=wanted-book.stock())throw AdminApiException.field("addStock","Số cuốn tăng thêm không khớp số đang thiếu");
   stock.restock(Long.parseLong(book.id()),r.expectedStock(),r.addStock(),actor);
