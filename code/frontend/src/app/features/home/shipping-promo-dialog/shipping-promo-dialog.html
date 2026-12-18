@@ -1,6 +1,6 @@
 <dialog #dialog (close)="onClose()" (click)="onBackdropClick($event)" aria-labelledby="shipping-promo-title">
   <div class="dialog-card">
-    <button type="button" class="close-btn" (click)="close()" aria-label="Đóng ưu đãi vận chuyển">
+    <button type="button" class="close-btn" (click)="close()" [attr.aria-label]="i18n.t().home.shippingDialogCloseAria">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="18" y1="6" x2="6" y2="18"></line>
         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -69,60 +69,33 @@
           ></path>
         </svg>
       </div>
-      <h2 id="shipping-promo-title" class="dialog-title">Ưu đãi vận chuyển tại Mẹ Mây</h2>
+      <h2 id="shipping-promo-title" class="dialog-title">{{ i18n.t().home.shippingDialogTitle }}</h2>
     </div>
 
     <div class="steps-grid">
-      <!-- Mục 1: Đơn dưới 150k -->
-      <div class="step-card">
-        <span class="step-dot" aria-hidden="true"></span>
-        <div class="step-content">
-          <h3 class="step-title">Đơn dưới 150k</h3>
-          <p class="step-desc">Ship 25k</p>
+      @for (tier of i18n.t().home.shippingTiers; track tier.title) {
+        <div class="step-card">
+          <span class="step-dot" aria-hidden="true"></span>
+          <div class="step-content">
+            <h3 class="step-title">{{ tier.title }}</h3>
+            <p class="step-desc">{{ tier.desc }}</p>
+          </div>
         </div>
-      </div>
+      }
 
-      <!-- Mục 2: Đơn 150k - 300k -->
-      <div class="step-card">
-        <span class="step-dot" aria-hidden="true"></span>
-        <div class="step-content">
-          <h3 class="step-title">Đơn 150k - 300k</h3>
-          <p class="step-desc">Ship 20k</p>
-        </div>
-      </div>
-
-      <!-- Mục 3: Đơn 300k - 500k -->
-      <div class="step-card">
-        <span class="step-dot" aria-hidden="true"></span>
-        <div class="step-content">
-          <h3 class="step-title">Đơn 300k - 500k</h3>
-          <p class="step-desc">Ship 16k</p>
-        </div>
-      </div>
-
-      <!-- Mục 4: Đơn trên 500k -->
-      <div class="step-card">
-        <span class="step-dot" aria-hidden="true"></span>
-        <div class="step-content">
-          <h3 class="step-title">Đơn trên 500k</h3>
-          <p class="step-desc">Hỗ trợ 50% ship không quá 50k</p>
-        </div>
-      </div>
-
-      <!-- Mục 5: Quy định khối lượng -->
       <div class="step-card step-card-full">
         <div class="step-content">
           <div class="step-title-row">
             <span class="step-dot" aria-hidden="true"></span>
-            <h3 class="step-title">Quy định khối lượng</h3>
+            <h3 class="step-title">{{ i18n.t().home.shippingWeightTitle }}</h3>
           </div>
-          <p class="step-desc">Áp dụng cho đơn dưới 3kg. Mỗi kg chênh ra thêm + 6k/kg</p>
+          <p class="step-desc">{{ i18n.t().home.shippingWeightDesc }}</p>
         </div>
       </div>
     </div>
 
     <div class="dialog-footer">
-      <button type="button" class="confirm-btn" (click)="close()">Đã hiểu</button>
+      <button type="button" class="confirm-btn" (click)="close()">{{ i18n.t().home.shippingGotIt }}</button>
     </div>
   </div>
 </dialog>

@@ -1,13 +1,16 @@
 import { DOCUMENT } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   RESPONSE_INIT,
   afterNextRender,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { PageMetadata } from '../page-metadata';
 import { BackendStatus } from './backend-status';
+import { PublicI18n } from '../i18n/public-i18n';
 
 export const SHOP_ZALO_URL = 'https://zalo.me/0703260005';
 const THEME_KEY = 'memay.theme.v1';
@@ -19,11 +22,11 @@ const THEME_KEY = 'memay.theme.v1';
   template: `
     <header class="outage-top">
       <img src="/favicon/web-app-manifest-192x192.png" alt="" width="44" height="44" />
-      <div><b>Mẹ Mây</b><small>Sách ngoại văn cho bé</small></div>
+      <div><b>Mẹ Mây</b><small>{{ i18n.t().layout.brandSubtitle }}</small></div>
     </header>
     <main class="outage-main">
       <section class="outage-card" aria-labelledby="outage-title">
-        <svg viewBox="40 0 220 130" role="img" aria-label="Đám mây đang ngủ">
+        <svg viewBox="40 0 220 130" role="img" [attr.aria-label]="i18n.t().layout.outageCloudAria">
           <g class="cloud">
             <path
               d="M88 112c-16 0-24-10-24-21 0-12 10-20 21-20 2-15 14-25 29-25 11 0 20 5 25 14 5-4 11-6 18-6 16 0 28 12 28 27 12 1 21 10 21 21 0 6-3 10-8 10z"
@@ -40,13 +43,13 @@ const THEME_KEY = 'memay.theme.v1';
             <text x="236" y="16" font-size="34">Z</text>
           </g>
         </svg>
-        <h1 id="outage-title">Tiệm đang tạm nghỉ một chút</h1>
-        <p>Hệ thống Mẹ Mây đang được bảo trì. Tiệm sẽ mở lại sớm.</p>
-        <a class="outage-cta" [href]="zaloUrl" target="_blank" rel="noopener">Liên hệ với tiệm</a>
+        <h1 id="outage-title">{{ i18n.t().layout.outageTitle }}</h1>
+        <p>{{ i18n.t().layout.outageBody }}</p>
+        <a class="outage-cta" [href]="zaloUrl" target="_blank" rel="noopener">{{ i18n.t().layout.outageCta }}</a>
         <div class="outage-note" role="status">
-          Trang sẽ tự mở lại khi tiệm sẵn sàng ·
+          {{ i18n.t().layout.outageNotePrefix }}
           <button class="outage-retry" type="button" (click)="retry()">
-            {{ checking() ? 'Đang kiểm tra…' : 'Thử lại ngay' }}
+            {{ checking() ? i18n.t().layout.outageChecking : i18n.t().layout.outageRetry }}
           </button>
         </div>
       </section>
@@ -55,6 +58,7 @@ const THEME_KEY = 'memay.theme.v1';
   styleUrl: './outage-page.scss',
 })
 export class OutagePage {
+  protected readonly i18n = inject(PublicI18n);
   protected readonly zaloUrl = SHOP_ZALO_URL;
   protected readonly dark = signal(false);
   protected readonly checking = signal(false);
@@ -70,9 +74,17 @@ export class OutagePage {
       headers.set('X-Memay-No-Cache', 'backend-unavailable');
       response.headers = headers;
     }
-    inject(PageMetadata).admin('Tiệm tạm nghỉ | Mẹ Mây');
-    this.status.reloadOnRecovery = true;
+    const meta = inject(PageMetadata);
     const doc = inject(DOCUMENT);
+    meta.admin(this.i18n.t().layout.outageMetaTitle);
+    effect(() => {
+      doc.documentElement.lang = this.i18n.lang() === 'en-US' ? 'en' : 'vi';
+      meta.admin(this.i18n.t().layout.outageMetaTitle);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      doc.documentElement.lang = 'vi';
+    });
+    this.status.reloadOnRecovery = true;
     afterNextRender(() => {
       try {
         this.dark.set(doc.defaultView?.localStorage?.getItem(THEME_KEY) === 'dark');

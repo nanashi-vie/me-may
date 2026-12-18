@@ -1,8 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { PageMetadata } from '../../../core/page-metadata';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { POLICY_EFFECTIVE_DATE } from './policy-dates';
-import { SHOP_ADDRESS } from '../shop-info';
 
 @Component({
   selector: 'app-terms-page',
@@ -11,15 +11,21 @@ import { SHOP_ADDRESS } from '../shop-info';
   styleUrl: './policy.scss',
 })
 export class TermsPage {
-  readonly breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'Trang chủ', link: '/' }, { label: 'Điều khoản sử dụng' }];
-  readonly effective = POLICY_EFFECTIVE_DATE;
-  readonly address = SHOP_ADDRESS;
+  protected readonly i18n = inject(PublicI18n);
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => [
+    { label: this.i18n.t().layout.navHome, link: '/' },
+    { label: this.i18n.t().info.termsTitle },
+  ]);
+  readonly effective = computed(() => this.i18n.formatPolicyDate(POLICY_EFFECTIVE_DATE));
+  readonly address = computed(() => this.i18n.shopAddress());
 
   constructor() {
-    inject(PageMetadata).set(
-      'Điều khoản sử dụng | Mẹ Mây',
-      'Điều khoản khi xem và hỏi mua sách tại Mẹ Mây: giá tham khảo, chốt sách qua Zalo, cọc giữ sách và địa chỉ tiệm.',
-      '/dieu-khoan-su-dung',
-    );
+    const meta = inject(PageMetadata);
+    const syncMeta = () => {
+      const info = this.i18n.t().info;
+      meta.set(info.termsMetaTitle, info.termsMetaDesc, '/dieu-khoan-su-dung');
+    };
+    syncMeta();
+    effect(syncMeta);
   }
 }

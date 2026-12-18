@@ -3,8 +3,8 @@
   class="carousel"
   [class.img-loading]="imagePending()"
   role="region"
-  aria-roledescription="băng chuyền"
-  aria-label="Banner trang chủ"
+  [attr.aria-roledescription]="i18n.t().home.carouselRoledescription"
+  [attr.aria-label]="i18n.t().home.carouselLabel"
   (focusin)="focus(true)"
   (focusout)="focusOut($event)"
 >
@@ -29,7 +29,7 @@
         routerLink="/sach"
         class="image-link"
         aria-keyshortcuts="Space"
-        title="Nhấn Space để tạm dừng/chạy tự động"
+        [title]="i18n.t().home.carouselPauseTitle"
         (keydown.space)="$event.preventDefault(); togglePause()"
         [class.incoming]="outgoing() !== null"
         (animationend)="finishTransition($event)"
@@ -51,12 +51,12 @@
     }
   </div>
   @if (slides().length > 1) {
-    <button class="arrow previous" type="button" aria-label="Banner trước" (click)="next(-1)">
+    <button class="arrow previous" type="button" [attr.aria-label]="i18n.t().home.carouselPrev" (click)="next(-1)">
       <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" />
       </svg>
     </button>
-    <button class="arrow next" type="button" aria-label="Banner tiếp theo" (click)="next(1)">
+    <button class="arrow next" type="button" [attr.aria-label]="i18n.t().home.carouselNext" (click)="next(1)">
       <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" />
       </svg>

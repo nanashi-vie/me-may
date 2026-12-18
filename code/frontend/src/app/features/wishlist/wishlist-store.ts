@@ -3,10 +3,12 @@ import {
   Injectable,
   InjectionToken,
   afterNextRender,
+  computed,
   inject,
   signal,
   DestroyRef,
 } from '@angular/core';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 
 export const WISHLIST_KEY = 'memay.wishlist.v1';
 export const WISHLIST_STORAGE = new InjectionToken<() => Storage | null>('Wishlist storage', {
@@ -26,12 +28,31 @@ export function validBookCode(code: unknown): code is string {
   );
 }
 
+type WishlistWarningCode = '' | 'limit' | 'partial' | 'invalid' | 'memoryOnly';
+
 @Injectable({ providedIn: 'root' })
 export class WishlistStore {
+  private readonly i18n = inject(PublicI18n);
   private readonly saved = signal<string[]>([]);
   readonly codes = this.saved.asReadonly();
   readonly ready = signal(false);
-  readonly warning = signal('');
+  private readonly warningCode = signal<WishlistWarningCode>('');
+  readonly warning = computed(() => {
+    const code = this.warningCode();
+    const c = this.i18n.t().catalogue;
+    switch (code) {
+      case 'limit':
+        return c.wishlistWarnLimit;
+      case 'partial':
+        return c.wishlistWarnPartial;
+      case 'invalid':
+        return c.wishlistWarnInvalid;
+      case 'memoryOnly':
+        return c.wishlistWarnMemoryOnly;
+      default:
+        return '';
+    }
+  });
   private readonly document = inject(DOCUMENT);
   private readonly getStorage = inject(WISHLIST_STORAGE);
   private readonly destroy = inject(DestroyRef);
@@ -75,7 +96,7 @@ export class WishlistStore {
     this.latest();
     if (this.has(code)) this.write(this.codes().filter((c) => c !== code));
     else if (this.codes().length < 100) this.write([...this.codes(), code]);
-    else this.warning.set('Bạn có thể lưu tối đa 100 cuốn. Hãy bỏ bớt một cuốn trước khi thêm.');
+    else this.warningCode.set('limit');
   }
   remove(code: string) {
     if (!this.ready()) return;
@@ -101,12 +122,9 @@ export class WishlistStore {
       const value: unknown = raw === null ? [] : JSON.parse(raw);
       if (!Array.isArray(value)) throw Error('invalid');
       codes = [...new Set(value.filter(validBookCode))].slice(0, 100);
-      if (codes.length !== value.length)
-        this.warning.set(
-          'Một phần dữ liệu danh sách không hợp lệ. Chỉ các mã sách hợp lệ được giữ lại.',
-        );
+      if (codes.length !== value.length) this.warningCode.set('partial');
     } catch {
-      this.warning.set('Dữ liệu danh sách không hợp lệ. Bạn có thể lưu sách lại từ catalogue.');
+      this.warningCode.set('invalid');
     }
     if (codes.join(',') !== this.codes().join(',')) this.saved.set(codes);
   }
@@ -115,7 +133,7 @@ export class WishlistStore {
     if (this.storage) {
       try {
         this.storage.setItem(WISHLIST_KEY, JSON.stringify(codes));
-        this.warning.set('');
+        this.warningCode.set('');
       } catch {
         this.memoryOnly();
       }
@@ -123,8 +141,6 @@ export class WishlistStore {
   }
   private memoryOnly() {
     this.storage = null;
-    this.warning.set(
-      'Trình duyệt chưa lưu được danh sách trên thiết bị. Danh sách đang giữ trong bộ nhớ và có thể mất khi tải lại.',
-    );
+    this.warningCode.set('memoryOnly');
   }
 }

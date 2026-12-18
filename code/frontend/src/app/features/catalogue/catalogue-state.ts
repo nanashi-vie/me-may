@@ -1,14 +1,28 @@
 import { ParamMap, Params } from '@angular/router';
 import { AgeGroup, CategoryCode, CatalogueFilter, FlashSale, PublicBook } from './public.models';
-import { AGE_LABELS, CATEGORY_LABELS, formatPrice, formatPriceRange } from '../admin/books/book-copy';
+import { AGE_LABELS, CATEGORY_LABELS } from '../admin/books/book-copy';
 import { TaxonomyOption } from '../admin/books/book.models';
+import { UiLang } from '../../core/i18n/public-i18n.types';
+import { formatLocalizedPrice, formatLocalizedPriceRange } from '../../core/i18n/public-i18n';
+import { CATEGORY_LABELS_EN } from '../../core/i18n/taxonomy-en';
 export const DEFAULT_CATEGORIES: TaxonomyOption<CategoryCode>[] = Object.entries(CATEGORY_LABELS).map(
   ([code, label], sortOrder) => ({ code: code as CategoryCode, label, sortOrder }),
 );
 export const DEFAULT_AGE_GROUPS: TaxonomyOption<AgeGroup>[] = Object.entries(AGE_LABELS).map(
   ([code, label], sortOrder) => ({ code: code as AgeGroup, label, sortOrder }),
 );
-export function categoryLabel(code: string, list: TaxonomyOption<CategoryCode>[] = DEFAULT_CATEGORIES) {
+export function categoryLabel(
+  code: string,
+  list: TaxonomyOption<CategoryCode>[] = DEFAULT_CATEGORIES,
+  lang: UiLang = 'vi',
+) {
+  if (lang === 'en-US') {
+    return (
+      CATEGORY_LABELS_EN[code as CategoryCode] ||
+      list.find((c) => c.code === code)?.label ||
+      'All Books'
+    );
+  }
   return list.find((c) => c.code === code)?.label || CATEGORY_LABELS[code as CategoryCode] || 'Tất cả sách';
 }
 export function readFilters(p: ParamMap): CatalogueFilter {
@@ -52,8 +66,25 @@ export function bookTitle(b: PublicBook) {
     .filter(Boolean)
     .join(' | ');
 }
-export function enquiryText(b: PublicBook, url: string) {
-  return `Tôi muốn hỏi thêm và xem ảnh/video thật của cuốn:\n${b.bookCode} | ${b.title}\nGiá tham khảo: ${bookPrice(b)}\n${url}\nNhờ tiệm xác nhận tình trạng và giá cụ thể.`;
+export function enquiryText(b: PublicBook, url: string, lang: UiLang = 'vi') {
+  if (lang === 'en-US') {
+    return `Hi Mẹ Mây, I'd like to ask about this book and see real photos/videos:\n${b.bookCode} | ${b.title}\nReference price: ${bookPrice(b, lang)}\n${url}\nPlease confirm its condition and final price.`;
+  }
+  return `Tôi muốn hỏi thêm và xem ảnh/video thật của cuốn:\n${b.bookCode} | ${b.title}\nGiá tham khảo: ${bookPrice(b, lang)}\n${url}\nNhờ tiệm xác nhận tình trạng và giá cụ thể.`;
+}
+export function wishlistEnquiryText(
+  books: readonly PublicBook[],
+  origin: string,
+  pathFn: (b: PublicBook) => string,
+  lang: UiLang = 'vi',
+) {
+  const lines = books
+    .map((b) => `${b.bookCode} | ${b.title} | ${bookPrice(b, lang)} | ${origin}${pathFn(b)}`)
+    .join('\n');
+  if (lang === 'en-US') {
+    return `Hi Mẹ Mây, I'd like to enquire about these books:\n${lines}\nPlease confirm availability and final prices. Enquiring does not reserve books.`;
+  }
+  return `Tôi muốn hỏi mua các cuốn sách sau:\n${lines}\nNhờ tiệm xác nhận còn sách và giá cụ thể. Liên hệ không giữ sách.`;
 }
 export function countdownParts(ms: number): [string, string, string] {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -71,11 +102,17 @@ export function countdownDayParts(ms: number): [string, string, string, string] 
   return [days, ...countdownParts((seconds % 86400) * 1000)] as [string, string, string, string];
 }
 const VI_WEEKDAYS = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
-/** "Bắt đầu lúc 20:00, thứ Sáu 12/12" in Asia/Ho_Chi_Minh (UTC+7, no DST) for any browser zone. */
-export function saleStartLabel(iso: string) {
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const EN_SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Bắt đầu lúc 20:00, thứ Sáu 12/12" (or EN equivalent) in Asia/Ho_Chi_Minh (UTC+7, no DST) for any browser zone. */
+export function saleStartLabel(iso: string, lang: UiLang = 'vi') {
   const d = new Date(Date.parse(iso) + 7 * 3_600_000);
   const two = (n: number) => String(n).padStart(2, '0');
-  return `Bắt đầu lúc ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}, ${VI_WEEKDAYS[d.getUTCDay()]} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  const hhmm = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+  if (lang === 'en-US') {
+    return `Starts at ${hhmm}, ${EN_WEEKDAYS[d.getUTCDay()]}, ${EN_SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  }
+  return `Bắt đầu lúc ${hhmm}, ${VI_WEEKDAYS[d.getUTCDay()]} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
 }
 /** Next instant at which the public Flash Sale state changes: running end, else upcoming start. */
 export function saleBoundary(s: FlashSale | null) {
@@ -96,7 +133,11 @@ export function effectiveBook(b: PublicBook, now: number): PublicBook {
     : b;
 }
 
-export function bookPrice(b: PublicBook) { return b.salePriceVnd !== null ? formatPrice(b.salePriceVnd) : formatPriceRange(b.priceMinVnd,b.priceMaxVnd); }
+export function bookPrice(b: PublicBook, lang: UiLang = 'vi') {
+  return b.salePriceVnd !== null
+    ? formatLocalizedPrice(b.salePriceVnd, lang)
+    : formatLocalizedPriceRange(b.priceMinVnd, b.priceMaxVnd, lang);
+}
 
 export function publicMediaUrl(media: PublicBook['media'][number], size: 320 | 640, format: 'jpg' | 'webp') {
   const params = new URLSearchParams({ size: String(size), format });

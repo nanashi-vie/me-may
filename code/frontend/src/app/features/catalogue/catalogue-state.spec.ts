@@ -75,6 +75,8 @@ describe('Public catalogue state', () => {
   });
   it('uses the confirmed price and the same wording whether or not the book is in stock', () => {
     expect(enquiryText(book, 'http://localhost:4200/sach/mm-000001')).toContain('7.000 đ');
+    expect(enquiryText(book, 'http://localhost:4200/sach/mm-000001', 'en-US')).toContain('7,000 VND');
+    expect(enquiryText(book, 'http://localhost:4200/sach/mm-000001', 'en-US')).toContain('Reference price:');
     expect(
       enquiryText({ ...book, availability: 'SOLD' }, 'http://localhost:4200/sach/mm-000001'),
     ).toBe(enquiryText(book, 'http://localhost:4200/sach/mm-000001'));
@@ -100,6 +102,7 @@ describe('Flash Sale countdown helpers', () => {
   it('formats the start line in Asia/Ho_Chi_Minh regardless of the browser zone', () => {
     expect(saleStartLabel('2025-12-12T13:00:00Z')).toBe('Bắt đầu lúc 20:00, thứ Sáu 12/12');
     expect(saleStartLabel('2025-12-13T17:30:00Z')).toBe('Bắt đầu lúc 00:30, Chủ nhật 14/12');
+    expect(saleStartLabel('2025-12-12T13:00:00Z', 'en-US')).toBe('Starts at 20:00, Fri, Dec 12');
   });
   it('splits long countdowns into days, hours, minutes, seconds', () => {
     expect(countdownDayParts(((2 * 24 + 3) * 3600 + 4 * 60 + 5) * 1000)).toEqual(['02', '03', '04', '05']);

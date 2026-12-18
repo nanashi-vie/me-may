@@ -1,5 +1,5 @@
 @if (topics().length) {
-  <section class="topic-strip-section" aria-label="Khám phá sách theo chủ đề">
+  <section class="topic-strip-section" [attr.aria-label]="i18n.t().home.topicStripTitle">
     <div class="topic-strip-card">
       <header class="topic-strip-header">
         <span class="topic-strip-icon" aria-hidden="true">
@@ -10,14 +10,14 @@
             <rect x="13" y="13" width="8" height="8" rx="1.5" />
           </svg>
         </span>
-        <h2>Khám phá sách theo chủ đề</h2>
+        <h2>{{ i18n.t().home.topicStripTitle }}</h2>
       </header>
       <div class="topic-carousel-wrap">
         @if (hasNav()) {
           <button
             type="button"
             class="topic-nav prev"
-            aria-label="Trượt sang trái Khám phá sách theo chủ đề"
+            [attr.aria-label]="i18n.t().home.topicStripPrev"
             [disabled]="atStart()"
             (click)="scroll(-1)"
           >
@@ -56,7 +56,7 @@
           <button
             type="button"
             class="topic-nav next"
-            aria-label="Trượt sang phải Khám phá sách theo chủ đề"
+            [attr.aria-label]="i18n.t().home.topicStripNext"
             [disabled]="atEnd()"
             (click)="scroll(1)"
           >

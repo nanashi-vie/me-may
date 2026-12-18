@@ -217,6 +217,11 @@ describe('public shell', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.querySelector('use')?.getAttribute('href')).toBe('#flag-en-us');
     expect(localStorage.getItem(UI_LANG_KEY)).toBe('en-US');
+    expect(document.documentElement.lang).toBe('en');
+    expect(root.querySelector('.public-nav a[routerLink="/"]')?.textContent?.trim()).toBe('Home');
+    expect(root.querySelector('.public-nav a[routerLink="/ve-chung-toi"]')?.textContent?.trim()).toBe('About Us');
+    expect(root.querySelector('.footer-heading')?.textContent?.trim()).toBe('CUSTOMER SUPPORT');
+    expect(root.querySelector('.footer-info')?.textContent).toContain('Dong Hoa Ward, Ho Chi Minh City');
 
     // Escape closes opened menu
     trigger.click();
@@ -225,6 +230,14 @@ describe('public shell', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     harness.detectChanges();
     expect(root.querySelector('#lang-menu')).toBeNull();
+
+    // Switching back to Tiếng Việt updates DOM and <html lang="vi"> immediately
+    trigger.click();
+    harness.detectChanges();
+    root.querySelectorAll<HTMLButtonElement>('#lang-menu .lang-option')[0].click();
+    harness.detectChanges();
+    expect(document.documentElement.lang).toBe('vi');
+    expect(root.querySelector('.public-nav a[routerLink="/"]')?.textContent?.trim()).toBe('Trang chủ');
 
     localStorage.removeItem(UI_LANG_KEY);
   });

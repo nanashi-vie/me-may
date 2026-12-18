@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   ViewChild,
+  computed,
   effect,
   inject,
   input,
@@ -12,6 +13,9 @@ import {
 import { effectiveBook, enquiryText } from '../catalogue-state';
 import { PublicClock } from '../public-clock';
 import { ContactConfig, PublicBook } from '../public.models';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
+
+type ContactStatus = '' | 'emptyVerified' | 'verifyError' | 'copied' | 'manualCopy';
 
 @Component({
   selector: 'app-contact-dialog',
@@ -19,6 +23,7 @@ import { ContactConfig, PublicBook } from '../public.models';
   styleUrl: './contact-dialog.scss',
 })
 export class ContactDialog {
+  protected readonly i18n = inject(PublicI18n);
   @ViewChild('enquiry') enquiry!: ElementRef<HTMLTextAreaElement>;
   @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
   readonly book = input<PublicBook | null>(null);
@@ -32,7 +37,23 @@ export class ContactDialog {
   readonly config = input<ContactConfig | null>(null);
   readonly url = input('');
   readonly closed = output<void>();
-  readonly message = signal('');
+  private readonly status = signal<ContactStatus>('');
+  readonly message = computed(() => {
+    const s = this.status();
+    const c = this.i18n.t().catalogue;
+    switch (s) {
+      case 'emptyVerified':
+        return c.contactEmptyVerified;
+      case 'verifyError':
+        return c.contactVerifyError;
+      case 'copied':
+        return c.contactCopied;
+      case 'manualCopy':
+        return c.contactManualCopy;
+      default:
+        return '';
+    }
+  });
   private readonly document = inject(DOCUMENT);
   private returnFocus: HTMLElement | null = null;
   constructor() {
@@ -41,12 +62,12 @@ export class ContactDialog {
       this.busy();
       this.book();
       this.verified.set(null);
-      if (text !== null) this.message.set('');
+      if (text !== null) this.status.set('');
     });
   }
   open(returnFocus?: HTMLElement | null) {
     this.returnFocus = returnFocus ?? (this.document.activeElement as HTMLElement | null);
-    this.message.set('');
+    this.status.set('');
     this.verified.set(null);
     this.dialog.nativeElement.showModal();
   }
@@ -65,6 +86,7 @@ export class ContactDialog {
       ? enquiryText(
           effectiveBook(book, this.clock.now() || Date.now()),
           this.url(),
+          this.i18n.lang(),
         )
       : '';
   }
@@ -80,10 +102,10 @@ export class ContactDialog {
       try {
         text=await verify();
         this.verified.set(text);
-        this.message.set(text?'':'Các cuốn đã chọn không còn sẵn hoặc không còn hiển thị.');
+        this.status.set(text ? '' : 'emptyVerified');
       } catch {
         this.verified.set('');
-        this.message.set('Chưa xác nhận được giá và tình trạng. Thử sao chép lại khi có mạng.');
+        this.status.set('verifyError');
         return '';
       } finally {this.checking.set(false);}
     }
@@ -91,7 +113,7 @@ export class ContactDialog {
   }
   async copy() {
     if(this.busy() || this.checking() || this.copying()) return;
-    this.copying.set(true);this.message.set('');
+    this.copying.set(true);this.status.set('');
     const view=this.document.defaultView;
     const clipboard=view?.navigator.clipboard;
     const Item=view?.ClipboardItem;
@@ -114,7 +136,7 @@ export class ContactDialog {
         if(!clipboard) throw new Error('Clipboard unavailable');
         await clipboard.writeText(text);
       }
-      if(text===this.text()) this.message.set('Đã sao chép. Mở Zalo, dán và gửi cho tiệm.');
+      if(text===this.text()) this.status.set('copied');
     } catch {
       text=await ready;
       if(!text || text!==this.text()) return;
@@ -123,8 +145,7 @@ export class ContactDialog {
       area.select();area.setSelectionRange(0,text.length);
       let copied=false;
       try {copied=typeof this.document.execCommand==='function' && this.document.execCommand('copy');} catch { /* Keep the selected text available. */ }
-      this.message.set(copied?'Đã sao chép. Mở Zalo, dán và gửi cho tiệm.':
-        'Chưa sao chép tự động được. Nội dung đã được chọn để sao chép thủ công; nhấn giữ trong ô và chọn Sao chép.');
+      this.status.set(copied ? 'copied' : 'manualCopy');
     } finally {this.copying.set(false);}
   }
 }

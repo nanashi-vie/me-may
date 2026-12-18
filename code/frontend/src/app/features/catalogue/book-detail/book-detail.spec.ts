@@ -11,6 +11,7 @@ import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
 import { RESPONSE_INIT, TransferState, makeStateKey } from '@angular/core';
 import { Location } from '@angular/common';
 import { ADMIN_HINT_KEY, AuthService } from '../../../core/auth/auth.service';
+import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
 const a: PublicBook = {
   id: '1',
   bookCode: 'MM-000001',
@@ -911,5 +912,44 @@ describe('Readable book links (BOOK-URL-01)', () => {
     expect(detail).not.toHaveBeenCalled();
     expect(c.error()).toBe(404);
     expect(response.status).toBe(404);
+  });
+
+  it('renders book detail labels, feature tags, prices and enquiry text in English when en-US is selected', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'sach/:slug', component: BookDetail }]),
+        {
+          provide: PublicApi,
+          useValue: {
+            detail: () =>
+              of({
+                ...a,
+                categoryCode: 'PICTURE_BOOK',
+                binding: 'PAPERBACK',
+                features: [{ code: 'FLAP', label: 'Lật mở' }],
+                media: [{ role: 'FRONT', contentPath: '/cover.jpg', alt: null }],
+              }),
+            contact: () => of({ hotlineUrl: null, groupUrl: null }),
+          },
+        },
+      ],
+    });
+    const i18n = TestBed.inject(PublicI18n);
+    i18n.setLang('en-US');
+    const h = await RouterTestingHarness.create();
+    const c = await h.navigateByUrl('/sach/first-mm-000001', BookDetail);
+    h.detectChanges();
+    const el = h.routeNativeElement!;
+
+    expect(el.querySelector('.book-features li')?.textContent?.trim()).toBe('Lift-the-Flap');
+    expect(el.querySelector('.contact-actions > button')?.textContent?.trim()).toBe('Contact Shop');
+    expect(el.querySelector('.price')?.textContent?.trim()).toBe('10,000 VND');
+    expect(el.querySelector('figcaption')?.textContent?.trim()).toBe('Front Cover');
+    expect(el.textContent).toContain('Picture Books');
+    expect(el.textContent).toContain('Paperback');
+    expect(await c.verifyContact()).toContain('Reference price: 10,000 VND');
+
+    i18n.reset();
+    localStorage.removeItem(UI_LANG_KEY);
   });
 });

@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, inject } from '@angular/core';
-import { FAQ_ANCHOR_ID, HOME_FAQ, HOME_FAQ_INTRO, HOME_FAQ_TITLE, faqPlainText } from './faq-content';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
+import { FAQ_ANCHOR_ID, HOME_FAQ, faqPlainText, homeFaqContent } from './faq-content';
 
 @Component({
   selector: 'app-home-faq',
@@ -8,10 +9,12 @@ import { FAQ_ANCHOR_ID, HOME_FAQ, HOME_FAQ_INTRO, HOME_FAQ_TITLE, faqPlainText }
   styleUrl: './home-faq.scss',
 })
 export class HomeFaq {
+  protected readonly i18n = inject(PublicI18n);
   readonly anchor = FAQ_ANCHOR_ID;
-  readonly title = HOME_FAQ_TITLE;
-  readonly intro = HOME_FAQ_INTRO;
-  readonly items = HOME_FAQ;
+  readonly content = computed(() => homeFaqContent(this.i18n.lang()));
+  readonly title = computed(() => this.content().title);
+  readonly intro = computed(() => this.content().intro);
+  readonly items = computed(() => this.content().items);
 
   constructor() {
     const document = inject(DOCUMENT);

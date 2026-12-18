@@ -33,12 +33,8 @@ import {
   AGE_LABELS,
   CATEGORY_LABELS,
   READING_LABELS,
-  PRICE_NOTE,
-  READING_NOTE,
-  formatPrice,
-  formatPriceRange,
-  MEDIA_LABELS,
 } from '../../admin/books/book-copy';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { ContentProtection } from '../../../shared/content-protection/content-protection';
 import { AuthService, hasAdminHint } from '../../../core/auth/auth.service';
@@ -471,9 +467,14 @@ export class BookDetail {
     if(this.book()?.id!==current.id || fresh.id!==current.id ||
        fresh.slug!==this.routeCode()) return '';
     this.accept(fresh);
-    return enquiryText(effectiveBook(fresh,this.clock.now() || Date.now()),this.origin+bookPath(fresh));
+    return enquiryText(
+      effectiveBook(fresh, this.clock.now() || Date.now()),
+      this.origin + bookPath(fresh),
+      this.i18n.lang(),
+    );
   };
 
+  readonly i18n = inject(PublicI18n);
   readonly clock = inject(PublicClock);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -499,37 +500,42 @@ export class BookDetail {
   private readonly refreshRequests = new Subject<void>();
   private expiredSlug = '';
   readonly title = bookTitle;
-  readonly price = bookPrice;
-  readonly range = formatPriceRange;
+  readonly price = (b: PublicBook) => bookPrice(b, this.i18n.lang());
+  readonly range = (min: number | null, max: number | null) => this.i18n.formatPriceRange(min, max);
   readonly countdownParts = countdownParts;
   readonly discount = discountPercent;
-  readonly mediaLabels: Record<string, string> = MEDIA_LABELS;
   readonly ages = AGE_LABELS;
   readonly levels = READING_LABELS;
-  readonly priceNote = PRICE_NOTE;
+
+  mediaLabel(role: string): string {
+    return this.i18n.mediaLabel(role);
+  }
 
   categoryName(code: string | null | undefined): string {
-    return code ? (CATEGORY_LABELS[code as keyof typeof CATEGORY_LABELS] ?? '') : '';
+    if (!code || !(code in CATEGORY_LABELS)) return '';
+    return this.i18n.categoryLabel(code);
   }
 
   bindingLabel(binding: string | null | undefined): string {
-    if (binding === 'PAPERBACK') return 'Bìa mềm';
-    if (binding === 'HARDCOVER') return 'Bìa cứng';
-    return '';
+    return this.i18n.bindingLabel(binding);
   }
 
   breadcrumbs(b: PublicBook): BreadcrumbItem[] {
+    const l = this.i18n.t().layout;
     const cat = this.categoryName(b.categoryCode);
     return [
-      { label: 'Trang chủ', link: '/' },
+      { label: l.navHome, link: '/' },
       cat
         ? { label: cat, link: '/sach', queryParams: { category: b.categoryCode } }
-        : { label: 'Tất cả sách', link: '/sach' },
+        : { label: l.navAllBooks, link: '/sach' },
       { label: b.title },
     ];
   }
-  readonly readingNote = READING_NOTE;
   constructor() {
+    effect(() => {
+      this.i18n.lang();
+      this.syncMetadata();
+    });
     const injector = inject(Injector);
     afterNextRender(() => {
       if (!hasAdminHint()) return;
@@ -616,13 +622,24 @@ export class BookDetail {
       return;
     }
     if (b) {
+      this.syncMetadata();
+      this.redirectToCanonical(b);
+    }
+  }
+  private syncMetadata() {
+    const err = this.error();
+    if (err) {
+      this.meta.unavailable(err);
+      return;
+    }
+    const b = this.book();
+    if (b) {
       this.meta.set(
         bookTitle(b) + ' | Mẹ Mây',
         b.description?.slice(0, 180) || b.title,
         bookPath(b),
         this.shareImage(b),
       );
-      this.redirectToCanonical(b);
     }
   }
   refresh() {

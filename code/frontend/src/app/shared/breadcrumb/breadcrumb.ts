@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 
 export interface BreadcrumbItem {
   label: string;
@@ -11,7 +12,7 @@ export interface BreadcrumbItem {
   selector: 'app-breadcrumb',
   imports: [RouterLink],
   template: `
-    <nav class="breadcrumb" aria-label="Đường dẫn">
+    <nav class="breadcrumb" [attr.aria-label]="i18n.t().layout.breadcrumbAria">
       <ol>
         @for (item of items(); track $index; let last = $last) {
           <li [class.current]="last">
@@ -89,5 +90,6 @@ export interface BreadcrumbItem {
   `,
 })
 export class Breadcrumb {
+  protected readonly i18n = inject(PublicI18n);
   readonly items = input.required<readonly BreadcrumbItem[]>();
 }

@@ -28,6 +28,7 @@ import { BookCarousel } from '../catalogue/book-carousel/book-carousel';
 import { TopicStrip } from './topic-strip/topic-strip';
 import { PublicError } from '../catalogue/public-error';
 import { PageMetadata } from '../../core/page-metadata';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 import { KeepDialog } from './keep-dialog/keep-dialog';
 import { CommunityDialog, COMMUNITY_URL } from './community-dialog/community-dialog';
 import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dialog';
@@ -56,6 +57,7 @@ export class HomePage {
   @ViewChild('keepDialog') keepDialog?: KeepDialog;
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   private readonly meta = inject(PageMetadata);
+  protected readonly i18n = inject(PublicI18n);
   private readonly api = inject(PublicApi);
   private readonly destroy = inject(DestroyRef);
   private homeRequest?: Subscription;
@@ -80,11 +82,11 @@ export class HomePage {
   private reached = '';
   private refreshTimer?: ReturnType<typeof setTimeout>;
   constructor() {
-    inject(PageMetadata).set(
-      'Mẹ Mây — Sách ngoại văn cho bé',
-      'Những cuốn sách ngoại văn đã qua sử dụng, ảnh thật và tình trạng rõ ràng.',
-      '/',
-    );
+    this.syncMetadata();
+    effect(() => {
+      this.i18n.lang();
+      this.syncMetadata();
+    });
     this.load();
     this.loadSale();
     this.destroy.onDestroy(() => clearTimeout(this.refreshTimer));
@@ -111,21 +113,25 @@ export class HomePage {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (d) => {
-          this.meta.set(
-            'Mẹ Mây — Sách ngoại văn cho bé',
-            'Những cuốn sách ngoại văn đã qua sử dụng, ảnh thật và tình trạng rõ ràng.',
-            '/',
-          );
           this.data.set(d);
           this.loading.set(false);
+          this.syncMetadata();
         },
         error: () => {
           this.error.set(true);
           this.loading.set(false);
           if (this.response) this.response.status = 503;
-          this.meta.unavailable(503);
+          this.syncMetadata();
         },
       });
+  }
+  private syncMetadata() {
+    if (this.error()) {
+      this.meta.unavailable(503);
+    } else {
+      const h = this.i18n.t().home;
+      this.meta.set(h.metaTitle, h.metaDescription, '/');
+    }
   }
   loadSale() {
     this.saleRequest?.unsubscribe();
