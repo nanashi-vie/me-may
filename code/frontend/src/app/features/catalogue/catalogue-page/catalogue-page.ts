@@ -19,6 +19,7 @@ import { BookCard } from '../book-card/book-card';
 import { PublicError } from '../public-error';
 import { PublicClock } from '../public-clock';
 import { PageMetadata } from '../../../core/page-metadata';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { TaxonomyOption } from '../../admin/books/book.models';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 
@@ -29,6 +30,7 @@ import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrum
   styleUrl: './catalogue-page.scss',
 })
 export class CataloguePage {
+  protected readonly i18n = inject(PublicI18n);
   readonly api = inject(PublicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -38,7 +40,8 @@ export class CataloguePage {
   readonly loading = signal(true);
   readonly error = signal(0);
   readonly page = signal<Page<PublicBook> | null>(null);
-  readonly title = signal('Tất cả sách');
+  readonly collectionName = signal<string | null>(null);
+  readonly topicName = signal<string | null>(null);
   readonly isCollection = signal(false);
   readonly isTopic = signal(false);
   readonly topicDescription = signal<string | null>(null);
@@ -53,31 +56,41 @@ export class CataloguePage {
   });
   readonly topics = computed<TaxonomyOption[]>(() => this.taxonomy()?.topics ?? []);
   readonly applied = signal<CatalogueFilter>(readFilters(this.route.snapshot.queryParamMap));
+  readonly title = computed(() => {
+    if (this.isTopic() && this.topicName()) return this.topicName()!;
+    if (this.isCollection() && this.collectionName()) return this.collectionName()!;
+    const cat = this.applied().category;
+    if (!cat) return this.i18n.t().catalogue.allBooksTitle;
+    const match = this.categories().find((c) => c.code === cat);
+    return this.i18n.categoryLabel(cat, match?.label ?? categoryLabel(cat, this.categories(), this.i18n.lang()));
+  });
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const l = this.i18n.t().layout;
+    const c = this.i18n.t().catalogue;
     if (this.isTopic()) {
       return [
-        { label: 'Trang chủ', link: '/' },
-        { label: 'Tất cả sách', link: '/sach' },
+        { label: l.navHome, link: '/' },
+        { label: c.allBooksTitle, link: '/sach' },
         { label: this.title() },
       ];
     }
     if (this.isCollection()) {
       return [
-        { label: 'Trang chủ', link: '/' },
-        { label: 'Bộ sưu tập' },
+        { label: l.navHome, link: '/' },
+        { label: l.navCollections },
         { label: this.title() },
       ];
     }
     if (this.applied().category) {
       return [
-        { label: 'Trang chủ', link: '/' },
-        { label: 'Tất cả sách', link: '/sach' },
+        { label: l.navHome, link: '/' },
+        { label: c.allBooksTitle, link: '/sach' },
         { label: this.title() },
       ];
     }
     return [
-      { label: 'Trang chủ', link: '/' },
-      { label: 'Tất cả sách' },
+      { label: l.navHome, link: '/' },
+      { label: c.allBooksTitle },
     ];
   });
   readonly now = inject(PublicClock).now;
@@ -85,6 +98,10 @@ export class CataloguePage {
   draft: CatalogueFilter = readFilters(this.route.snapshot.queryParamMap);
 
   constructor() {
+    effect(() => {
+      this.i18n.lang();
+      this.syncMetadata();
+    });
     effect(() => {
       const p = this.page(),
         now = this.now();
@@ -117,7 +134,8 @@ export class CataloguePage {
           this.draft = { ...f, age: [...f.age], topic: [...(f.topic ?? [])] };
           if (!slug) {
             this.topicDescription.set(null);
-            this.title.set(f.category ? categoryLabel(f.category, this.categories()) : 'Tất cả sách');
+            this.topicName.set(null);
+            this.collectionName.set(null);
           }
           this.loading.set(true);
           this.error.set(0);
@@ -145,32 +163,42 @@ export class CataloguePage {
         this.error.set(error);
         if (error) {
           if (this.response) this.response.status = error;
-          this.meta.unavailable(error);
+          this.syncMetadata();
           return;
         }
         const result = data!;
-        let description = 'Sách ngoại văn đã qua sử dụng, ảnh thật và tình trạng rõ ràng.';
         if ('topic' in result) {
-          this.title.set(result.topic.name);
+          this.topicName.set(result.topic.name);
+          this.collectionName.set(null);
           this.topicDescription.set(result.topic.description);
-          if (result.topic.description) description = result.topic.description;
           this.page.set(result.books);
         } else if ('collection' in result) {
           this.topicDescription.set(null);
-          this.title.set(result.collection.name);
+          this.topicName.set(null);
+          this.collectionName.set(result.collection.name);
           this.page.set(result.books);
         } else {
           this.topicDescription.set(null);
-          const cat = this.applied().category;
-          this.title.set(cat ? categoryLabel(cat, this.categories()) : 'Tất cả sách');
+          this.topicName.set(null);
+          this.collectionName.set(null);
           this.page.set(result);
         }
-        this.meta.set(
-          this.title() + ' | Mẹ Mây',
-          description,
-          this.router.url,
-        );
+        this.syncMetadata();
       });
+  }
+
+  private syncMetadata() {
+    const err = this.error();
+    if (err) {
+      this.meta.unavailable(err);
+      return;
+    }
+    if (this.loading() || !this.page()) return;
+    const description =
+      this.isTopic() && this.topicDescription()
+        ? this.topicDescription()!
+        : this.i18n.t().catalogue.metaDefaultDesc;
+    this.meta.set(this.title() + ' | Mẹ Mây', description, this.router.url);
   }
 
   categoryParams(category: string): Params {

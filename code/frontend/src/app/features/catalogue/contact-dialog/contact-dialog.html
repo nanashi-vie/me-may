@@ -1,14 +1,14 @@
 <dialog #dialog (close)="onClose()" aria-labelledby="contact-title">
   <h2 id="contact-title">
-    {{ preparedText() !== null ? 'Hỏi mua các cuốn đã chọn' : 'Liên hệ tiệm' }}
+    {{ preparedText() !== null ? i18n.t().catalogue.contactTitleBulk : i18n.t().catalogue.contactTitleSingle }}
   </h2>
-  <p>Sao chép nội dung, mở Zalo rồi dán và gửi cho tiệm. Liên hệ không giữ sách.</p>
+  <p>{{ i18n.t().catalogue.contactIntro }}</p>
   @if (busy() || checking()) {
-    <p role="status">Đang xác nhận lại giá và tình trạng…</p>
+    <p role="status">{{ i18n.t().catalogue.contactVerifying }}</p>
   }
   <p role="status">{{ notice() }}</p>
   <label
-    >Nội dung hỏi sách<textarea #enquiry
+    >{{ i18n.t().catalogue.contactEnquiryLabel }}<textarea #enquiry
       readonly
       rows="7"
       [value]="text()"
@@ -21,7 +21,7 @@
       [disabled]="busy() || checking() || copying() || (!text() && verified() === null)"
       (click)="copy()"
     >
-      {{ copying() ? 'Đang sao chép…' : 'Sao chép nội dung' }}
+      {{ copying() ? i18n.t().catalogue.contactCopying : i18n.t().catalogue.contactCopyBtn }}
     </button>
     @if (config()?.hotlineUrl) {
       <a
@@ -29,12 +29,12 @@
         [href]="config()!.hotlineUrl"
         target="_blank"
         rel="noopener noreferrer"
-        >Mở Zalo</a
+        >{{ i18n.t().catalogue.contactOpenZalo }}</a
       >
     } @else {
-      <span>Zalo hotline chưa được cấu hình.</span>
+      <span>{{ i18n.t().catalogue.contactNoHotline }}</span>
     }
-    <button class="secondary" (click)="dialog.close()">Đóng</button>
+    <button class="secondary" (click)="dialog.close()">{{ i18n.t().catalogue.contactClose }}</button>
   </div>
 </dialog>
 

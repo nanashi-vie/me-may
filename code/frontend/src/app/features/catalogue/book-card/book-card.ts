@@ -1,11 +1,11 @@
 import { publicPicture } from '../catalogue-state';
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { formatPriceRange } from '../../admin/books/book-copy';
 import { WishlistButton } from '../../wishlist/wishlist-button';
 import { bookPrice, discountPercent, effectiveBook } from '../catalogue-state';
 import { PublicBook } from '../public.models';
 import { bookPath } from '../book-url';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 
 @Component({
   selector: 'app-book-card',
@@ -14,6 +14,7 @@ import { bookPath } from '../book-url';
   styleUrl: './book-card.scss',
 })
 export class BookCard {
+  protected readonly i18n = inject(PublicI18n);
   readonly failedCover = signal<string | undefined>(undefined);
   readonly cover = computed(() => {
     const front = this.front();
@@ -28,8 +29,8 @@ export class BookCard {
   readonly showCover = input(true);
   readonly current = computed(() => effectiveBook(this.book(), this.now()));
   readonly front = computed(() => this.book().media.find((m) => m.role === 'FRONT'));
-  readonly range = formatPriceRange;
+  readonly range = (min: number | null, max: number | null) => this.i18n.formatPriceRange(min, max);
   readonly path = bookPath;
-  readonly price = bookPrice;
+  readonly price = (b: PublicBook) => bookPrice(b, this.i18n.lang());
   readonly discount = discountPercent;
 }

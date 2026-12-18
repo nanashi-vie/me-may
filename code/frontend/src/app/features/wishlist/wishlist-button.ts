@@ -1,5 +1,6 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { WishlistStore } from './wishlist-store';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 
 @Component({
   selector: 'app-wishlist-button',
@@ -9,7 +10,7 @@ import { WishlistStore } from './wishlist-store';
     [disabled]="!store.ready()"
     [attr.aria-pressed]="store.has(bookCode())"
     [attr.aria-label]="
-      (store.has(bookCode()) ? 'Bỏ khỏi danh sách quan tâm: ' : 'Lưu vào danh sách quan tâm: ') +
+      (store.has(bookCode()) ? i18n.t().catalogue.wishlistRemoveAriaPrefix : i18n.t().catalogue.wishlistSaveAriaPrefix) +
       title() +
       ' — ' +
       bookCode()
@@ -24,7 +25,7 @@ import { WishlistStore } from './wishlist-store';
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" />
     </svg>
     <span class="heart-label" aria-hidden="true">
-      <span class="visible">{{ store.has(bookCode()) ? 'Đã quan tâm' : 'Quan tâm' }}</span>
+      <span class="visible">{{ store.has(bookCode()) ? i18n.t().catalogue.wishlistSavedLabel : i18n.t().catalogue.wishlistSaveLabel }}</span>
     </span>
   </button>`,
   styles: `
@@ -77,6 +78,7 @@ import { WishlistStore } from './wishlist-store';
   `,
 })
 export class WishlistButton {
+  protected readonly i18n = inject(PublicI18n);
   readonly bookCode = input.required<string>();
   readonly title = input.required<string>();
   readonly store = inject(WishlistStore);

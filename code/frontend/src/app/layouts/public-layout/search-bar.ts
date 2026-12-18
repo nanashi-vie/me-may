@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
-import { formatPrice, formatPriceRange } from '../../features/admin/books/book-copy';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 import { publicPicture } from '../../features/catalogue/catalogue-state';
 import { PublicApi } from '../../features/catalogue/public-api';
 import { BookSuggestion, SearchSuggestions, TopicChip } from '../../features/catalogue/public.models';
@@ -101,11 +101,12 @@ export class SearchBar {
   private readonly router = inject(Router);
   private readonly api = inject(PublicApi);
   private readonly doc = inject(DOCUMENT);
+  protected readonly i18n = inject(PublicI18n);
   private readonly queryStream = new Subject<string>();
 
   readonly highlight = splitHighlight;
-  readonly formatPrice = formatPrice;
-  readonly formatPriceRange = formatPriceRange;
+  readonly formatPrice = (value: number | null) => this.i18n.formatPrice(value);
+  readonly formatPriceRange = (min: number | null, max: number | null) => this.i18n.formatPriceRange(min, max);
 
   constructor() {
     effect(() => {

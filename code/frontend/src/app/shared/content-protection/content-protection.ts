@@ -1,13 +1,21 @@
 import { Directive, ElementRef, inject } from '@angular/core';
+import { PublicI18n, UiLang } from '../../core/i18n/public-i18n';
 
 export const COPY_JUNK_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789#@!$&%*';
 
 /** Clipboard text for a protected copy: random junk the length of the selection, then the source line. */
-export function protectedCopyText(selected: string, sourceUrl: string, random: () => number = Math.random): string {
+export function protectedCopyText(
+  selected: string,
+  sourceUrl: string,
+  random: () => number = Math.random,
+  lang: UiLang = 'vi',
+): string {
   const length = Math.min(40, Math.max(1, selected.trim().length));
   let junk = '';
   for (let i = 0; i < length; i++) junk += COPY_JUNK_CHARS[Math.floor(random() * COPY_JUNK_CHARS.length)];
-  return `${junk}\nMô tả thuộc Mẹ Mây Books — xem tại ${sourceUrl}`;
+  return lang === 'en-US'
+    ? `${junk}\nDescription belongs to Mẹ Mây Books — view at ${sourceUrl}`
+    : `${junk}\nMô tả thuộc Mẹ Mây Books — xem tại ${sourceUrl}`;
 }
 
 type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
@@ -35,6 +43,7 @@ export function isDevtoolsShortcut(e: ShortcutKey): boolean {
 })
 export class ContentProtection {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(PublicI18n);
 
   blockImage(e: Event): void {
     if (e.target instanceof Element && e.target.closest('[data-protect-image]')) e.preventDefault();
@@ -49,7 +58,10 @@ export class ContentProtection {
       .find(el => ranges.some(r => r.intersectsNode(el)));
     if (!block) return;
     e.preventDefault();
-    e.clipboardData.setData('text/plain', protectedCopyText(selection.toString(), block.dataset['sourceUrl'] ?? ''));
+    e.clipboardData.setData(
+      'text/plain',
+      protectedCopyText(selection.toString(), block.dataset['sourceUrl'] ?? '', Math.random, this.i18n.lang()),
+    );
   }
 
   onKeydown(e: KeyboardEvent): void {

@@ -18,10 +18,10 @@
         />
       </picture>
     } @else {
-      <span class="cover-placeholder">Chưa có ảnh bìa</span>
+      <span class="cover-placeholder">{{ i18n.t().catalogue.cardNoCover }}</span>
     }
   </a>
-  @if(book().features?.[0];as feature) {<span class="feature-tag" [title]="feature.label">{{feature.label}}</span>}
+  @if(book().features?.[0];as feature) {@let featureLabel = i18n.featureLabel(feature.code, feature.label);<span class="feature-tag" [title]="featureLabel">{{featureLabel}}</span>}
   </div>
   @if (showCode()) {<p class="book-code">{{ book().bookCode }}</p>}
   <h3>
@@ -37,7 +37,7 @@
     <del>{{ range(book().priceMinVnd, book().priceMaxVnd) }}</del>
   }
   @if (current().priceMinVnd === null) {
-    <small>Đang chờ xác nhận giá</small>
+    <small>{{ i18n.t().catalogue.cardPricePending }}</small>
   }
   <app-wishlist-button [bookCode]="book().bookCode" [title]="book().title" />
 </article>

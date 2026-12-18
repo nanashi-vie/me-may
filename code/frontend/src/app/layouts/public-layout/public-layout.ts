@@ -5,6 +5,7 @@ import {
   ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -21,11 +22,11 @@ import { TaxonomyOption } from '../../features/admin/books/book.models';
 import { ThemeSwitch } from './theme-switch';
 import { SearchBar } from './search-bar';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
-import { SHOP_ADDRESS } from '../../features/information/shop-info';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
+import { PublicI18n, UI_LANG_KEY, UiLang } from '../../core/i18n/public-i18n';
 
-export type UiLang = 'vi' | 'en-US';
-export const UI_LANG_KEY = 'memay.uiLang.v1';
+export { UI_LANG_KEY };
+export type { UiLang };
 
 interface UiLangOption {
   code: UiLang;
@@ -51,6 +52,7 @@ const UI_LANGS: ReadonlyArray<UiLangOption> = [
 })
 export class PublicLayout {
   readonly wishlist = inject(WishlistStore);
+  readonly i18n = inject(PublicI18n);
   readonly dark = signal(false);
   readonly q = signal('');
   readonly collections = signal<Collection[]>([]);
@@ -62,7 +64,7 @@ export class PublicLayout {
   });
   readonly openMenu = signal<'books' | 'collections' | 'topics' | null>(null);
   readonly langs = UI_LANGS;
-  readonly currentLang = signal<UiLang>('vi');
+  readonly currentLang = this.i18n.lang;
   readonly currentLangOption = computed(
     () => this.langs.find((l) => l.code === this.currentLang()) ?? this.langs[0],
   );
@@ -74,7 +76,7 @@ export class PublicLayout {
   readonly currentPath = signal('/');
   readonly currentCategory = signal('');
   readonly isBookDetail = computed(() => /^\/sach\/[^/]+$/.test(this.currentPath()));
-  readonly shopAddress = SHOP_ADDRESS;
+  readonly shopAddress = computed(() => this.i18n.shopAddress());
   readonly faqAnchorId = FAQ_ANCHOR_ID;
   readonly showBackToTop = signal(false);
   private pointerDown = false;
@@ -91,7 +93,13 @@ export class PublicLayout {
   constructor() {
     this.meta.updateTag({ name: 'theme-color', content: '#b32635' });
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => this.meta.updateTag({ name: 'theme-color', content: '#ffffff' }));
+    effect(() => {
+      this.doc.documentElement.lang = this.i18n.lang() === 'en-US' ? 'en' : 'vi';
+    });
+    destroyRef.onDestroy(() => {
+      this.doc.documentElement.lang = 'vi';
+      this.meta.updateTag({ name: 'theme-color', content: '#ffffff' });
+    });
     const api = inject(PublicApi);
     api.collections().subscribe({ next: (c) => this.collections.set(c), error: () => {} });
     api.topics().subscribe({ next: (t) => this.topics.set(t), error: () => {} });
@@ -99,7 +107,6 @@ export class PublicLayout {
     const beacon = inject(MetricsBeacon);
     afterNextRender(() => {
       beacon.visit();
-      this.loadSavedLang();
       try { this.dark.set(this.doc.defaultView?.localStorage?.getItem('memay.theme.v1') === 'dark'); }
       catch { /* Storage may be denied; the switch still works. */ }
       const win = this.doc.defaultView;
@@ -138,28 +145,12 @@ export class PublicLayout {
     catch { /* Keep the in-memory preference when storage is unavailable. */ }
   }
 
-  private loadSavedLang() {
-    try {
-      const saved = this.doc.defaultView?.localStorage?.getItem(UI_LANG_KEY);
-      if (saved === 'vi' || saved === 'en-US') {
-        this.currentLang.set(saved);
-      }
-    } catch {
-      // Ignore storage access failures in private browsing.
-    }
-  }
-
   toggleLangMenu() {
     this.langMenuOpen.update((open) => !open);
   }
 
   selectLang(code: UiLang) {
-    this.currentLang.set(code);
-    try {
-      this.doc.defaultView?.localStorage?.setItem(UI_LANG_KEY, code);
-    } catch {
-      // Ignore storage access failures in private browsing.
-    }
+    this.i18n.setLang(code);
     this.langMenuOpen.set(false);
   }
 

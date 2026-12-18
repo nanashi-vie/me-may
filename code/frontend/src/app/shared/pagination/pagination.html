@@ -1,8 +1,8 @@
 @if (totalPages() > 0) {
-  <nav [attr.aria-label]="label()">
+  <nav [attr.aria-label]="navLabel()">
     <button
       type="button"
-      aria-label="Trang trước"
+      [attr.aria-label]="prevLabel()"
       [disabled]="disabled() || page() <= 0"
       (click)="select(page() - 1)"
     >
@@ -14,7 +14,7 @@
       } @else {
         <button
           type="button"
-          [attr.aria-label]="'Trang ' + (token + 1)"
+          [attr.aria-label]="pagePrefix() + (token + 1)"
           [attr.aria-current]="token === page() ? 'page' : null"
           [disabled]="disabled()"
           (click)="select(token)"
@@ -25,7 +25,7 @@
     }
     <button
       type="button"
-      aria-label="Trang sau"
+      [attr.aria-label]="nextLabel()"
       [disabled]="disabled() || page() >= totalPages() - 1"
       (click)="select(page() + 1)"
     >

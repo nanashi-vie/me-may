@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, ViewChild, inject, output } from '@angular/core';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 
 @Component({
   selector: 'app-shipping-promo-dialog',
@@ -7,6 +8,7 @@ import { Component, ElementRef, ViewChild, inject, output } from '@angular/core'
   styleUrl: './shipping-promo-dialog.scss',
 })
 export class ShippingPromoDialog {
+  protected readonly i18n = inject(PublicI18n);
   @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
   readonly closed = output<void>();
 

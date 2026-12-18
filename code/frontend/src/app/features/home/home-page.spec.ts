@@ -7,6 +7,7 @@ import { PublicApi } from '../catalogue/public-api';
 import { HomeData } from '../catalogue/public.models';
 import { PublicClock } from '../catalogue/public-clock';
 import { signal } from '@angular/core';
+import { PublicI18n, UI_LANG_KEY } from '../../core/i18n/public-i18n';
 
 describe('HomePage banner info boxes', () => {
   function setup() {
@@ -461,5 +462,47 @@ describe('HomePage Flash Sale strip', () => {
     const topicMore = topicShelf.querySelector<HTMLAnchorElement>('.shelf-more a');
     expect(topicMore?.textContent?.trim()).toBe('Xem tất cả »');
     expect(topicMore?.getAttribute('href')).toBe('/chu-de/the-thao');
+  });
+
+  it('translates home boxes, shelves, and FAQ to English without altering DB topic names', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: PublicApi,
+          useValue: {
+            home: () =>
+              of({
+                topicStrip: [
+                  { id: '1', slug: 'the-thao', name: 'Thể thao', description: null, bookCount: 1, cover: null },
+                ],
+                shelves: [
+                  { title: 'Sách mới đăng', href: '/sach', books: [] },
+                  { title: 'Thể thao', href: '/chu-de/the-thao', books: [] },
+                ],
+              }),
+            sale: () => of({ serverNow: '2026-12-08T10:00:00Z', endsAt: null, items: [], upcoming: null }),
+          },
+        },
+      ],
+    });
+    const i18n = TestBed.inject(PublicI18n);
+    i18n.setLang('en-US');
+    const f = TestBed.createComponent(HomePage);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+
+    const titles = Array.from(el.querySelectorAll('.box-title')).map((t) => t.textContent?.replace(/\s+/g, ' ').trim());
+    expect(titles).toContain('SHIPPING PROMOS');
+    expect(titles).toContain('14-DAY BOOK HOLD');
+    expect(titles).toContain('MẸ MÂY COMMUNITY');
+    expect(el.querySelector('app-topic-strip h2')?.textContent?.trim()).toBe('Explore Books by Topic');
+    const shelfHeadings = Array.from(el.querySelectorAll('section.shelf h2')).map((h) => h.textContent?.trim());
+    expect(shelfHeadings).toEqual(['New Arrivals', 'Thể thao']);
+    expect(el.querySelector('app-home-faq h2')?.textContent?.trim()).toBe(
+      'Buying Pre-loved Foreign Books at Mẹ Mây',
+    );
+    i18n.reset();
+    localStorage.removeItem(UI_LANG_KEY);
   });
 });

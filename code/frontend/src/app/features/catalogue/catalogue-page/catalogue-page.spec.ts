@@ -9,6 +9,8 @@ import { BookCard } from '../book-card/book-card';
 import { PublicApi } from '../public-api';
 import { PublicBook, Page } from '../public.models';
 import { testBook } from '../../admin/books/book-test-fixture';
+import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
+import { Pagination } from '../../../shared/pagination/pagination';
 describe('Catalogue numbered pagination', () => {
   it.each(['/sach', '/bo-suu-tap/mua-he'])('keeps applied filters on %s when jumping to a numbered page', async (path) => {
     const book: PublicBook = { ...testBook(), conditionGrade: null, conditionNote: null, title: 'Book', categoryCode: 'BOARD_BOOK', salePriceVnd: null, saleEndsAt: null, variants: [] };
@@ -309,5 +311,50 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     expect(getComputedStyle(cover).aspectRatio).toBe('3/4');
     expect(getComputedStyle(cover.querySelector('img')!).objectFit).toBe('cover');
     expect(getComputedStyle(cover).overflow).toBe('hidden');
+  });
+
+  it('translates catalogue controls and localized pagination in en-US while keeping default admin pagination Vietnamese', async () => {
+    const book: PublicBook = {
+      ...testBook(),
+      conditionGrade: null,
+      conditionNote: null,
+      title: 'Book',
+      categoryCode: 'PICTURE_BOOK',
+      salePriceVnd: null,
+      saleEndsAt: null,
+      variants: [],
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'sach', component: CataloguePage }]),
+        {
+          provide: PublicApi,
+          useValue: {
+            books: () => of({ items: [book], page: 0, size: 20, totalElements: 60, totalPages: 3 }),
+            taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }),
+          },
+        },
+      ],
+    });
+    const i18n = TestBed.inject(PublicI18n);
+    i18n.setLang('en-US');
+
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach?category=PICTURE_BOOK', CataloguePage);
+    h.detectChanges();
+    const el = h.routeNativeElement!;
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Picture Books');
+    expect(el.querySelector('.sort-control span')?.textContent?.trim()).toBe('Sort by:');
+    expect(el.querySelector('app-pagination button[aria-label="Page 2"]')).toBeTruthy();
+
+    // Admin pagination (without localized=true) remains Vietnamese
+    const adminPag = TestBed.createComponent(Pagination);
+    adminPag.componentRef.setInput('page', 0);
+    adminPag.componentRef.setInput('totalPages', 3);
+    adminPag.detectChanges();
+    expect(adminPag.nativeElement.querySelector('button[aria-label="Trang 2"]')).toBeTruthy();
+
+    i18n.reset();
+    localStorage.removeItem(UI_LANG_KEY);
   });
 });

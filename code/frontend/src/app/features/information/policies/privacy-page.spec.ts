@@ -1,11 +1,16 @@
+import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrivacyPage } from './privacy-page';
 import { POLICY_EFFECTIVE_DATE } from './policy-dates';
 import { DeviceData } from '../../../core/device-data';
+import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
 import { canonical, renderPolicy } from './policy-test-setup';
 
 describe('PrivacyPage', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    localStorage.removeItem(UI_LANG_KEY);
+    vi.restoreAllMocks();
+  });
   const clear = vi.fn(() => true);
   const render = () => renderPolicy(PrivacyPage, [{ provide: DeviceData, useValue: { clear } }]);
   const button = (el: HTMLElement) =>
@@ -53,6 +58,32 @@ describe('PrivacyPage', () => {
     fixture.detectChanges();
     expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Chưa xoá được hết dữ liệu. Bạn thử xoá dữ liệu duyệt web của trình duyệt nhé.',
+    );
+  });
+
+  it('renders English privacy policy and resets language immediately when clearing device data', () => {
+    const { el, fixture } = renderPolicy(PrivacyPage);
+    const i18n = TestBed.inject(PublicI18n);
+    i18n.setLang('en-US');
+    fixture.detectChanges();
+
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Privacy Policy');
+    expect(document.title).toBe('Privacy Policy | Mẹ Mây');
+    expect(el.textContent).toContain('Effective date: December 14, 2026');
+    const clearBtn = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Delete data on this device',
+    )!;
+    expect(clearBtn).toBeTruthy();
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    clearBtn.click();
+    fixture.detectChanges();
+
+    expect(i18n.lang()).toBe('vi');
+    expect(localStorage.getItem(UI_LANG_KEY)).toBeNull();
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Chính sách bảo mật');
+    expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Đã xoá dữ liệu trên thiết bị này.',
     );
   });
 });

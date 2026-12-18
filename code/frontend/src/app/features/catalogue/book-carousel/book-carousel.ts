@@ -1,6 +1,7 @@
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { BookCard } from '../book-card/book-card';
 import { PublicBook } from '../public.models';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 
 const VISIBLE = 5;
 
@@ -12,6 +13,7 @@ const VISIBLE = 5;
   styleUrl: './book-carousel.scss',
 })
 export class BookCarousel {
+  protected readonly i18n = inject(PublicI18n);
   readonly books = input.required<readonly PublicBook[]>();
   readonly label = input.required<string>();
   readonly now = input(0);

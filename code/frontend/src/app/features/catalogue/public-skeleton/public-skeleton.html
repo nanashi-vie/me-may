@@ -1,5 +1,5 @@
 <div class="skeleton" [class.catalogue]="layout() === 'catalogue'" [class.detail]="layout() === 'detail'" role="status" aria-busy="true">
-  <span class="sr-only">{{ label() }}</span>
+  <span class="sr-only">{{ displayLabel() }}</span>
   <div class="placeholders" aria-hidden="true">
     @if (layout() === 'detail') {
       <div class="cover"></div>

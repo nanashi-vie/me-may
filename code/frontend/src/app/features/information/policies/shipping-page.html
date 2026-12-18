@@ -1,32 +1,31 @@
-<app-breadcrumb [items]="breadcrumbs" />
+<app-breadcrumb [items]="breadcrumbs()" />
 <article class="policy">
-  <p class="eyebrow">Tiệm sách Mẹ Mây</p>
-  <h1>Vận chuyển, keep đơn và đổi trả</h1>
-  <p class="effective muted">Ngày hiệu lực: {{ effective }}</p>
+  <p class="eyebrow">{{ i18n.t().info.policyEyebrow }}</p>
+  <h1>{{ i18n.t().info.shippingTitle }}</h1>
+  <p class="effective muted">{{ i18n.t().info.effectiveDateLabel }} {{ effective() }}</p>
 
-  @for (item of beforeKeep; track item.question) {
+  @for (item of beforeKeep(); track item.question) {
     <h2>{{ item.question }}</h2>
     <div [innerHTML]="item.answerHtml"></div>
   }
 
-  <h2>Keep đơn</h2>
-  <p>Chưa muốn nhận ngay? Mẹ Mây giữ sách cho bạn, gom thêm sách từ các buổi live và đơn sau rồi gửi chung một lần cho đỡ phí ship.</p>
+  <h2>{{ i18n.t().info.shippingKeepHeading }}</h2>
+  <p>{{ i18n.t().info.shippingKeepIntro }}</p>
   <ol>
-    <li>Chốt sách với tiệm qua Zalo.</li>
-    <li>Cọc để giữ sách.</li>
-    <li>Giữ đến 14 ngày.</li>
-    <li>Báo chốt đơn khi muốn nhận.</li>
+    @for (step of i18n.t().info.shippingKeepSteps; track step) {
+      <li>{{ step }}</li>
+    }
   </ol>
 
-  @for (item of afterKeep; track item.question) {
+  @for (item of afterKeep(); track item.question) {
     <h2>{{ item.question }}</h2>
     <div [innerHTML]="item.answerHtml"></div>
   }
 
-  <h2>Kiểm hàng, đổi trả và đơn hoàn</h2>
+  <h2>{{ i18n.t().info.shippingReturnHeading }}</h2>
   <ul>
-    <li>Kiểm hàng khi nhận: bạn được mở kiện kiểm hàng khi nhận.</li>
-    <li>Đổi trả: liên hệ với tiệm để trao đổi.</li>
-    <li>Đơn bị hoàn về: liên hệ với tiệm để trao đổi.</li>
+    @for (item of i18n.t().info.shippingReturnItems; track item) {
+      <li>{{ item }}</li>
+    }
   </ul>
 </article>
