@@ -15,12 +15,23 @@ export class PageMetadata {
 
   unavailable(status: number) {
     const l = this.i18n.t().layout;
-    this.admin(status === 404 ? l.metaNotFound : l.metaUnavailable);
+    if (status === 404) this.admin(l.metaNotFound);
+    else this.temporaryError(l.metaUnavailable);
+  }
+
+  temporaryError(title: string) {
+    this.title.setTitle(title);
+    this.meta.removeTag('name="robots"');
+    this.clearPublicTags();
   }
 
   admin(title: string) {
     this.title.setTitle(title);
     this.meta.updateTag({ name: 'robots', content: 'noindex, nofollow, nosnippet' });
+    this.clearPublicTags();
+  }
+
+  private clearPublicTags() {
     for (const selector of [
       'name="description"',
       'property="og:title"',
@@ -33,8 +44,15 @@ export class PageMetadata {
     this.document.querySelector('link[rel="canonical"]')?.remove();
   }
 
-  set(title: string, description: string, path: string, image?: string) {
-    this.meta.removeTag('name="robots"');
+  set(
+    title: string,
+    description: string,
+    path: string,
+    image?: string,
+    options?: { robots?: string },
+  ) {
+    if (options?.robots) this.meta.updateTag({ name: 'robots', content: options.robots });
+    else this.meta.removeTag('name="robots"');
     this.title.setTitle(title);
     this.meta.updateTag({ name: 'description', content: description });
     this.meta.updateTag({ property: 'og:title', content: title });

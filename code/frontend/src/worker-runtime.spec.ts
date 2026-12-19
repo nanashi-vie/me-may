@@ -259,6 +259,27 @@ describe('deployed Worker origin boundary', () => {
     );
     expect(response.status).toBe(400);
   });
+  it('redirects HTTP requests on the configured HTTPS host to HTTPS with 301', async () => {
+    const prod = {
+      ...env,
+      MEMAY_SITE_ORIGIN: 'https://memaybooks.com',
+      MEMAY_API_ORIGIN: 'https://api.memaybooks.com',
+    };
+    const redirected = await handleWorkerRequest(
+      new Request('http://memaybooks.com/sach?page=2'),
+      prod,
+      async () => new Response('unexpected'),
+    );
+    expect(redirected.status).toBe(301);
+    expect(redirected.headers.get('location')).toBe('https://memaybooks.com/sach?page=2');
+
+    const evil = await handleWorkerRequest(
+      new Request('http://evil.example/sach'),
+      prod,
+      async () => new Response('unexpected'),
+    );
+    expect(evil.status).toBe(400);
+  });
 });
 
 describe('public edge cache', () => {

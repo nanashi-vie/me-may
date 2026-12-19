@@ -32,7 +32,8 @@ rời rạc.
 - Theo theme sáng/tối khách đã chọn (`memay.theme.v1`); chuyển động tắt khi
   `prefers-reduced-motion`.
 - SSR trả `503`, `Retry-After: 300`, `Cache-Control: no-store`,
-  `X-Memay-No-Cache`, title "Tiệm tạm nghỉ | Mẹ Mây", robots `noindex`.
+  `X-Memay-No-Cache`, title "Tiệm tạm nghỉ | Mẹ Mây", **không** gắn `noindex`
+  (để công cụ tìm kiếm thử lại sau thay vì loại trừ trang sách thật).
 - Cứ 30 giây gọi `GET /api/v1/cache-policy`; khi thành công thì tải lại
   trang. "Thử lại ngay" gọi kiểm tra đó ngay.
 

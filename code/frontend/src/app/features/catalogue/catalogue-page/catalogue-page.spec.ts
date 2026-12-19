@@ -26,9 +26,10 @@ describe('Catalogue numbered pagination', () => {
     const c = await h.navigateByUrl(path + '?q=cat&category=PICTURE_BOOK&age=AGE_4_6&sort=price_asc', CataloguePage);
     c.draft.update((f) => ({ ...f, age: ['AGE_0_3'] }));
     h.detectChanges();
-    const button = h.routeNativeElement!.querySelector<HTMLButtonElement>('app-pagination button[aria-label="Trang 5"]');
-    expect(button).not.toBeNull();
-    button!.click();
+    const link = h.routeNativeElement!.querySelector<HTMLAnchorElement>('app-pagination a[aria-label="Trang 5"]');
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute('href')).toContain('page=5');
+    link!.click();
     await h.fixture.whenStable();
     expect(books.mock.calls.at(-1)![0]).toEqual(expect.objectContaining({ page: 5, q: 'cat', age: ['AGE_4_6'], category: 'PICTURE_BOOK', sort: 'price_asc' }));
     expect(TestBed.inject(Router).url).toContain('page=5');
@@ -409,7 +410,7 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     const el = h.routeNativeElement!;
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Picture Books');
     expect(el.querySelector('.sort-control span')?.textContent?.trim()).toBe('Sort by:');
-    expect(el.querySelector('app-pagination button[aria-label="Page 2"]')).toBeTruthy();
+    expect(el.querySelector('app-pagination a[aria-label="Page 2"]')?.getAttribute('href')).toContain('page=2');
 
     // Admin pagination (without localized=true) remains Vietnamese
     const adminPag = TestBed.createComponent(Pagination);
@@ -420,5 +421,75 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
 
     i18n.reset();
     localStorage.removeItem(UI_LANG_KEY);
+  });
+
+  it('sets canonical, robots, title, description and nofollow properly for clean vs filtered/empty catalogue pages', async () => {
+    const book: PublicBook = {
+      ...testBook(),
+      conditionGrade: null,
+      conditionNote: null,
+      title: 'Book',
+      categoryCode: 'PICTURE_BOOK',
+      salePriceVnd: null,
+      saleEndsAt: null,
+      variants: [],
+    };
+    const books = vi.fn((f: { category?: string }) =>
+      of(
+        f.category === 'HISTORY'
+          ? { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
+          : { items: [book], page: 0, size: 20, totalElements: 60, totalPages: 3 },
+      ),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'sach', component: CataloguePage }]),
+        {
+          provide: PublicApi,
+          useValue: {
+            books,
+            taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }),
+          },
+        },
+      ],
+    });
+    const h = await RouterTestingHarness.create();
+    const title = TestBed.inject(Title);
+    const robots = () => document.querySelector('meta[name="robots"]')?.getAttribute('content') ?? null;
+    const canonical = () => document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.getAttribute('href') ?? null;
+    const desc = () => document.querySelector('meta[name="description"]')?.getAttribute('content') ?? null;
+
+    await h.navigateByUrl('/sach?q=Ladybird&category=STORY_COLLECTION&binding=HARDCOVER', CataloguePage);
+    h.detectChanges();
+    expect(robots()).toBe('noindex, follow');
+    expect(canonical()).toContain('/sach?category=STORY_COLLECTION');
+    expect(canonical()).not.toContain('q=');
+    expect(canonical()).not.toContain('binding=');
+    const el = h.routeNativeElement!;
+    expect(el.querySelector('.category-links a')?.getAttribute('rel')).toBe('nofollow');
+    expect(el.querySelectorAll('.binding-chips a')[1].getAttribute('rel')).toBe('nofollow');
+    expect(el.querySelector('app-pagination a[aria-label="Trang 2"]')?.getAttribute('rel')).toBe('nofollow');
+
+    await h.navigateByUrl('/sach?category=HISTORY', CataloguePage);
+    h.detectChanges();
+    expect(robots()).toBe('noindex, follow');
+    expect(canonical()).toContain('/sach?category=HISTORY');
+
+    await h.navigateByUrl('/sach?price=UNDER_30K&level=A1&feature=FLAP', CataloguePage);
+    h.detectChanges();
+    expect(robots()).toBe('noindex, follow');
+    expect(canonical()).toMatch(/\/sach$/);
+
+    await h.navigateByUrl('/sach?category=PICTURE_BOOK', CataloguePage);
+    h.detectChanges();
+    expect(robots()).toBeNull();
+    expect(canonical()).toContain('/sach?category=PICTURE_BOOK');
+    expect(desc()).toContain('Picture book');
+
+    await h.navigateByUrl('/sach?page=2', CataloguePage);
+    h.detectChanges();
+    expect(robots()).toBeNull();
+    expect(canonical()).toContain('/sach?page=2');
+    expect(title.getTitle()).toBe('Tất cả sách – Trang 2 | Mẹ Mây');
   });
 });

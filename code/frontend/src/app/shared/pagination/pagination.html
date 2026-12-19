@@ -1,16 +1,39 @@
 @if (totalPages() > 0) {
   <nav [attr.aria-label]="navLabel()">
-    <button
-      type="button"
-      [attr.aria-label]="prevLabel()"
-      [disabled]="disabled() || page() <= 0"
-      (click)="select(page() - 1)"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
-    </button>
+    @if (pageQuery() && !disabled() && page() > 0) {
+      <a
+        class="page-item"
+        [routerLink]="[]"
+        [queryParams]="pageQuery()!(page() - 1)"
+        [attr.aria-label]="prevLabel()"
+        [attr.rel]="prevRel()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
+      </a>
+    } @else {
+      <button
+        type="button"
+        [attr.aria-label]="prevLabel()"
+        [disabled]="disabled() || page() <= 0"
+        (click)="select(page() - 1)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
+      </button>
+    }
     @for (token of tokens(); track $index) {
       @if (token === 'gap') {
         <span class="gap" aria-hidden="true">…</span>
+      } @else if (pageQuery() && !disabled()) {
+        <a
+          class="page-item"
+          [routerLink]="[]"
+          [queryParams]="pageQuery()!(token)"
+          [attr.aria-label]="pagePrefix() + (token + 1)"
+          [attr.aria-current]="token === page() ? 'page' : null"
+          [attr.rel]="pageRel()"
+        >
+          {{ token + 1 }}
+        </a>
       } @else {
         <button
           type="button"
@@ -23,13 +46,25 @@
         </button>
       }
     }
-    <button
-      type="button"
-      [attr.aria-label]="nextLabel()"
-      [disabled]="disabled() || page() >= totalPages() - 1"
-      (click)="select(page() + 1)"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
-    </button>
+    @if (pageQuery() && !disabled() && page() < totalPages() - 1) {
+      <a
+        class="page-item"
+        [routerLink]="[]"
+        [queryParams]="pageQuery()!(page() + 1)"
+        [attr.aria-label]="nextLabel()"
+        [attr.rel]="nextRel()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
+      </a>
+    } @else {
+      <button
+        type="button"
+        [attr.aria-label]="nextLabel()"
+        [disabled]="disabled() || page() >= totalPages() - 1"
+        (click)="select(page() + 1)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7" /></svg>
+      </button>
+    }
   </nav>
 }

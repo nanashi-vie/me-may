@@ -952,4 +952,77 @@ describe('Readable book links (BOOK-URL-01)', () => {
     i18n.reset();
     localStorage.removeItem(UI_LANG_KEY);
   });
+
+  it('emits safe Book and BreadcrumbList JSON-LD, marks publisher link nofollow, and cleans up on error/destroy', async () => {
+    const ldBook: PublicBook = {
+      ...a,
+      publisher: 'Usborne',
+      author: 'Unknown',
+      categoryCode: 'PICTURE_BOOK',
+      binding: 'HARDCOVER',
+      description: 'First line\nSecond line description.',
+      conditionNote: 'PRIVATE_NOTE_SENTINEL',
+      priceMinVnd: 10000,
+      priceMaxVnd: 20000,
+      salePriceVnd: null,
+      saleEndsAt: null,
+      variants: [{ id: 'v1', name: 'New', available: true }],
+      media: [{ role: 'FRONT', contentPath: '/cover.jpg', alt: 'Cover' }],
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'sach/:slug', component: BookDetail },
+          { path: 'sach', component: BookDetail },
+        ]),
+        {
+          provide: PublicApi,
+          useValue: {
+            detail: () => of(ldBook),
+            related: () => of({ samePublisherBooks: [ldBook], sameCategoryBooks: [] }),
+            contact: () => of({ hotlineUrl: null, groupUrl: null }),
+          },
+        },
+      ],
+    });
+    const h = await RouterTestingHarness.create();
+    const c = await h.navigateByUrl('/sach/first-mm-000001', BookDetail);
+    h.detectChanges();
+
+    const script = document.head.querySelector('script[data-book-ld]');
+    expect(script).not.toBeNull();
+    const raw = script!.textContent ?? '';
+    expect(raw).not.toContain('PRIVATE_NOTE_SENTINEL');
+    expect(raw).not.toContain('"availability"');
+    const parsed = JSON.parse(raw);
+    const bookNode = parsed['@graph'].find((n: { '@type': string }) => n['@type'] === 'Book');
+    const crumbNode = parsed['@graph'].find(
+      (n: { '@type': string }) => n['@type'] === 'BreadcrumbList',
+    );
+    expect(bookNode.name).toBe(ldBook.title);
+    expect(bookNode.author).toBeUndefined();
+    expect(bookNode.publisher).toEqual({ '@type': 'Organization', name: 'Usborne' });
+    expect(bookNode.bookFormat).toBe('https://schema.org/Hardcover');
+    expect(bookNode.description).toBe('First line Second line description.');
+    expect(bookNode.offers).toEqual(
+      expect.objectContaining({
+        '@type': 'AggregateOffer',
+        priceCurrency: 'VND',
+        lowPrice: 10000,
+        highPrice: 20000,
+      }),
+    );
+    expect(crumbNode.itemListElement.length).toBe(3);
+
+    const publisherLink = h.routeNativeElement!.querySelector('.related-section a[href*="q=Usborne"]');
+    expect(publisherLink?.getAttribute('rel')).toBe('nofollow');
+
+    c.accept(null, 404);
+    expect(document.head.querySelector('script[data-book-ld]')).toBeNull();
+
+    c.accept(ldBook, 0);
+    expect(document.head.querySelector('script[data-book-ld]')).not.toBeNull();
+    h.fixture.destroy();
+    expect(document.head.querySelector('script[data-book-ld]')).toBeNull();
+  });
 });

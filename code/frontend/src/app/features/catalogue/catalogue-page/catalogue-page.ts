@@ -103,6 +103,22 @@ export class CataloguePage {
     ];
   });
   readonly now = inject(PublicClock).now;
+  readonly isFacetOrSearch = computed(() => {
+    const f = this.applied();
+    return Boolean(
+      f.q ||
+        f.binding ||
+        f.age.length ||
+        f.price.length ||
+        f.level.length ||
+        f.feature.length ||
+        f.topic.length ||
+        f.sort !== 'newest' ||
+        ((this.isTopic() || this.isCollection()) && f.category),
+    );
+  });
+  readonly pageQuery = (zeroBasedPage: number): Params =>
+    filterParams({ ...this.applied(), page: zeroBasedPage + 1 });
   private expired = '';
   /** What the checkboxes show: the applied filter plus ticks whose navigation is pending or, in the dialog, unconfirmed. */
   readonly draft = signal<CatalogueFilter>(this.applied());
@@ -227,11 +243,41 @@ export class CataloguePage {
       return;
     }
     if (this.loading() || !this.page()) return;
+    const f = this.applied();
+    const slug = this.route.snapshot.paramMap.get('slug') || '';
+    const basePath =
+      this.isTopic() && slug
+        ? '/chu-de/' + encodeURIComponent(slug)
+        : this.isCollection() && slug
+          ? '/bo-suu-tap/' + encodeURIComponent(slug)
+          : f.category
+            ? '/sach?category=' + encodeURIComponent(f.category)
+            : '/sach';
+    const isEmpty = (this.page()?.totalElements ?? 0) === 0;
+    const noindex = this.isFacetOrSearch() || isEmpty;
+    const canonicalPath =
+      noindex || f.page <= 1
+        ? basePath
+        : basePath.includes('?')
+          ? `${basePath}&page=${f.page}`
+          : `${basePath}?page=${f.page}`;
+    const pageTitle =
+      !noindex && f.page > 1
+        ? `${this.title()} – ${this.i18n.lang() === 'en-US' ? 'Page' : 'Trang'} ${f.page} | Mẹ Mây`
+        : `${this.title()} | Mẹ Mây`;
     const description =
       this.isTopic() && this.topicDescription()
         ? this.topicDescription()!
-        : this.i18n.t().catalogue.metaDefaultDesc;
-    this.meta.set(this.title() + ' | Mẹ Mây', description, this.router.url);
+        : this.isTopic() || this.isCollection() || f.category
+          ? `${this.title()} — ${this.i18n.t().catalogue.metaDefaultDesc}`
+          : this.i18n.t().catalogue.metaDefaultDesc;
+    this.meta.set(
+      pageTitle,
+      description,
+      canonicalPath,
+      undefined,
+      noindex ? { robots: 'noindex, follow' } : undefined,
+    );
   }
 
   categoryParams(category: string): Params {

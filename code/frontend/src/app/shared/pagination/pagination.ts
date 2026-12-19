@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
 import { PublicI18n } from '../../core/i18n/public-i18n';
 
 /** Zero-based page indices; work stays bounded even for very large catalogues. */
@@ -20,6 +21,7 @@ export function pageTokens(page: number, totalPages: number): (number | 'gap')[]
 
 @Component({
   selector: 'app-pagination',
+  imports: [RouterLink],
   templateUrl: './pagination.html',
   styleUrl: './pagination.scss',
 })
@@ -30,6 +32,8 @@ export class Pagination {
   readonly disabled = input(false);
   readonly label = input('Phân trang');
   readonly localized = input(false);
+  readonly pageQuery = input<((page: number) => Params) | null>(null);
+  readonly nofollow = input(false);
   readonly pageChange = output<number>();
   readonly tokens = computed(() => pageTokens(this.page(), this.totalPages()));
   readonly navLabel = computed(() =>
@@ -46,6 +50,18 @@ export class Pagination {
   readonly pagePrefix = computed(() =>
     this.localized() ? this.i18n.t().layout.pagination.pagePrefix : 'Trang ',
   );
+
+  prevRel() {
+    return this.nofollow() ? 'nofollow prev' : 'prev';
+  }
+
+  nextRel() {
+    return this.nofollow() ? 'nofollow next' : 'next';
+  }
+
+  pageRel() {
+    return this.nofollow() ? 'nofollow' : null;
+  }
 
   select(page: number) {
     if (
