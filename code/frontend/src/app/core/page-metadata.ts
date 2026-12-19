@@ -2,17 +2,20 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { PUBLIC_SITE_ORIGIN } from '../features/catalogue/public-api';
+import { PublicI18n } from './i18n/public-i18n';
 
 @Injectable({ providedIn: 'root' })
 export class PageMetadata {
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly document = inject(DOCUMENT);
+  private readonly i18n = inject(PublicI18n);
 
   private readonly origin = inject(PUBLIC_SITE_ORIGIN);
 
   unavailable(status: number) {
-    this.admin(status === 404 ? 'Không tìm thấy | Mẹ Mây' : 'Chưa tải được dữ liệu | Mẹ Mây');
+    const l = this.i18n.t().layout;
+    this.admin(status === 404 ? l.metaNotFound : l.metaUnavailable);
   }
 
   admin(title: string) {

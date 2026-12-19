@@ -1,4 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 
 /** Zero-based page indices; work stays bounded even for very large catalogues. */
 export function pageTokens(page: number, totalPages: number): (number | 'gap')[] {
@@ -23,12 +24,28 @@ export function pageTokens(page: number, totalPages: number): (number | 'gap')[]
   styleUrl: './pagination.scss',
 })
 export class Pagination {
+  private readonly i18n = inject(PublicI18n);
   readonly page = input(0);
   readonly totalPages = input(0);
   readonly disabled = input(false);
   readonly label = input('Phân trang');
+  readonly localized = input(false);
   readonly pageChange = output<number>();
   readonly tokens = computed(() => pageTokens(this.page(), this.totalPages()));
+  readonly navLabel = computed(() =>
+    this.localized() && this.label() === 'Phân trang'
+      ? this.i18n.t().layout.pagination.label
+      : this.label(),
+  );
+  readonly prevLabel = computed(() =>
+    this.localized() ? this.i18n.t().layout.pagination.previous : 'Trang trước',
+  );
+  readonly nextLabel = computed(() =>
+    this.localized() ? this.i18n.t().layout.pagination.next : 'Trang sau',
+  );
+  readonly pagePrefix = computed(() =>
+    this.localized() ? this.i18n.t().layout.pagination.pagePrefix : 'Trang ',
+  );
 
   select(page: number) {
     if (

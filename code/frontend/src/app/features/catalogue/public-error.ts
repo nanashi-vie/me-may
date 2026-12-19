@@ -1,19 +1,20 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 @Component({
   selector: 'app-public-error',
   template: `<section class="public-error" role="alert">
     <h1>
-      {{ status() === 404 ? 'Không tìm thấy sách hoặc bộ sưu tập' : 'Chưa tải được dữ liệu' }}
+      {{ status() === 404 ? i18n.t().layout.publicError404Title : i18n.t().layout.publicError503Title }}
     </h1>
     <p>
       {{
         status() === 404
-          ? 'Nội dung chưa công khai hoặc không còn tồn tại.'
-          : 'Vui lòng thử lại. Tiệm chưa xác nhận được dữ liệu lúc này.'
+          ? i18n.t().layout.publicError404Body
+          : i18n.t().layout.publicError503Body
       }}
     </p>
-    <button class="secondary" (click)="retry.emit()">Thử lại</button>
-    <a href="/sach">Xem tất cả sách</a>
+    <button class="secondary" (click)="retry.emit()">{{ i18n.t().layout.retry }}</button>
+    <a href="/sach">{{ i18n.t().layout.viewAllBooks }}</a>
   </section>`,
   styles: `
     .public-error {
@@ -27,6 +28,7 @@ import { Component, input, output } from '@angular/core';
   `,
 })
 export class PublicError {
+  protected readonly i18n = inject(PublicI18n);
   readonly status = input(503);
   readonly retry = output<void>();
 }

@@ -1,5 +1,5 @@
 import { firstValueFrom } from 'rxjs';
-import { bookPrice } from '../../catalogue/catalogue-state';
+import { bookPrice, effectiveBook, wishlistEnquiryText } from '../../catalogue/catalogue-state';
 import { DOCUMENT } from '@angular/common';
 import {
   Component,
@@ -19,16 +19,17 @@ import { PublicApi, PUBLIC_SITE_ORIGIN } from '../../catalogue/public-api';
 import { PublicBook, ContactConfig } from '../../catalogue/public.models';
 import { bookPath } from '../../catalogue/book-url';
 import { PublicClock } from '../../catalogue/public-clock';
-import { effectiveBook } from '../../catalogue/catalogue-state';
 import { ContactDialog } from '../../catalogue/contact-dialog/contact-dialog';
 import { PageMetadata } from '../../../core/page-metadata';
-import { formatPrice } from '../../admin/books/book-copy';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 
 interface LookupRequest {
   codes: string[];
   prepare: boolean;
 }
+
+type WishlistNoticeCode = '' | 'removed' | 'saleExpired' | 'filtered';
 
 @Component({
   selector: 'app-wishlist-page',
@@ -37,10 +38,11 @@ interface LookupRequest {
   styleUrl: './wishlist-page.scss',
 })
 export class WishlistPage {
-  readonly breadcrumbs: readonly BreadcrumbItem[] = [
-    { label: 'Trang chủ', link: '/' },
-    { label: 'Danh sách quan tâm' },
-  ];
+  protected readonly i18n = inject(PublicI18n);
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => [
+    { label: this.i18n.t().layout.navHome, link: '/' },
+    { label: this.i18n.t().catalogue.wishlistTitle },
+  ]);
   @ViewChild(ContactDialog) dialog!: ContactDialog;
   readonly path = bookPath;
   readonly store = inject(WishlistStore);
@@ -53,14 +55,28 @@ export class WishlistPage {
   readonly selected = signal<string[]>([]);
   readonly loading = signal(false);
   readonly error = signal(false);
-  readonly notice = signal('');
+  private readonly noticeCode = signal<WishlistNoticeCode>('');
+  readonly notice = computed(() => {
+    const code = this.noticeCode();
+    const c = this.i18n.t().catalogue;
+    switch (code) {
+      case 'removed':
+        return c.wishlistRemovedNotice;
+      case 'saleExpired':
+        return c.wishlistSaleExpiredNotice;
+      case 'filtered':
+        return c.wishlistFilteredNotice;
+      default:
+        return '';
+    }
+  });
   readonly feedback = computed(() =>
     this.error()
-      ? 'Chưa xác nhận được giá và tình trạng. Hãy thử lại trước khi sao chép.'
+      ? this.i18n.t().catalogue.wishlistErrorFeedback
       : this.notice(),
   );
   readonly config = signal<ContactConfig | null>(null);
-  readonly price = bookPrice;
+  readonly price = (b: PublicBook) => bookPrice(b, this.i18n.lang());
   private readonly prepared = signal<PublicBook[]>([]);
   readonly verifyEnquiry = async () => {
     const codes = this.selected().filter((code) => this.store.codes().includes(code));
@@ -70,15 +86,11 @@ export class WishlistPage {
       .map((code) => fresh.find((b) => b.bookCode === code))
       .filter((b): b is PublicBook => !!b && this.eligible(b, this.clock.now()));
     if (!books.length) return '';
-    return (
-      'Tôi muốn hỏi mua các cuốn sách sau:\n' +
-      books
-        .map(
-          (b) =>
-            `${b.bookCode} | ${b.title} | ${bookPrice(effectiveBook(b, this.clock.now()))} | ${this.origin}${bookPath(b)}`,
-        )
-        .join('\n') +
-      '\nNhờ tiệm xác nhận còn sách và giá cụ thể. Liên hệ không giữ sách.'
+    return wishlistEnquiryText(
+      books.map((b) => effectiveBook(b, this.clock.now())),
+      this.origin,
+      bookPath,
+      this.i18n.lang(),
     );
   };
 
@@ -113,17 +125,15 @@ export class WishlistPage {
       )
     )
       return '';
-    return (
-      'Tôi muốn hỏi mua các cuốn sách sau:\n' +
-      books
-        .map((b) => `${b.bookCode} | ${b.title} | ${bookPrice(b)} | ${this.origin}${bookPath(b)}`)
-        .join('\n') +
-      '\nNhờ tiệm xác nhận còn sách và giá cụ thể. Liên hệ không giữ sách.'
-    );
+    return wishlistEnquiryText(books, this.origin, bookPath, this.i18n.lang());
   });
 
   constructor() {
-    inject(PageMetadata).admin('Danh sách quan tâm | Mẹ Mây');
+    const meta = inject(PageMetadata);
+    meta.admin(this.i18n.t().catalogue.wishlistMetaTitle);
+    effect(() => {
+      meta.admin(this.i18n.t().catalogue.wishlistMetaTitle);
+    });
     this.api
       .contact()
       .pipe(takeUntilDestroyed())
@@ -151,10 +161,7 @@ export class WishlistPage {
         untracked(() => {
           const removed = this.selected().filter((c) => !codes.includes(c));
           this.selected.update((selected) => selected.filter((c) => codes.includes(c)));
-          if (removed.length)
-            this.notice.set(
-              'Một số cuốn đã bị xóa khỏi danh sách và không còn trong nội dung hỏi mua.',
-            );
+          if (removed.length) this.noticeCode.set('removed');
           this.refresh();
         });
     });
@@ -170,7 +177,7 @@ export class WishlistPage {
       if (expired.length)
         untracked(() => {
           for (const b of expired) this.expired.add(b.bookCode + b.saleEndsAt);
-          this.notice.set('Ưu đãi đã kết thúc. Đang xác nhận lại giá với tiệm.');
+          this.noticeCode.set('saleExpired');
           this.refresh();
         });
     });
@@ -197,7 +204,7 @@ export class WishlistPage {
     if (!this.selectable(code)) return;
     this.enquiryMode.set(false);
     this.prepared.set([]);
-    this.notice.set('');
+    this.noticeCode.set('');
     this.selected.update((codes) =>
       checked ? [...new Set([...codes, code])] : codes.filter((c) => c !== code),
     );
@@ -206,7 +213,7 @@ export class WishlistPage {
     if (this.loading() || this.error()) return;
     this.enquiryMode.set(false);
     this.prepared.set([]);
-    this.notice.set('');
+    this.noticeCode.set('');
     this.selected.set(this.store.codes().filter((c) => this.selectable(c)));
   }
   clearSelection() {
@@ -221,7 +228,7 @@ export class WishlistPage {
   prepare() {
     if (this.loading() || this.error() || !this.selected().length) return;
     this.returnFocus = this.document.activeElement as HTMLElement | null;
-    this.notice.set('');
+    this.noticeCode.set('');
     this.enquiryMode.set(true);
     this.requests.next({
       codes: this.store.codes().filter((c) => this.selected().includes(c)),
@@ -252,10 +259,7 @@ export class WishlistPage {
       (c) => currentCodes.includes(c) && !!books[c] && this.eligible(books[c]),
     );
     this.selected.set(selected);
-    if (selected.length < oldSelection.length)
-      this.notice.set(
-        'Một số cuốn không còn hiển thị hoặc đang chờ giá, đã được loại khỏi nội dung hỏi mua.',
-      );
+    if (selected.length < oldSelection.length) this.noticeCode.set('filtered');
     if (this.enquiryMode()) {
       this.prepared.set(currentCodes.filter((c) => selected.includes(c)).map((c) => books[c]));
       if (request.prepare && selected.length && !this.dialog.dialog.nativeElement.open)

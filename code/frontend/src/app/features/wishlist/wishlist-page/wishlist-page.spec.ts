@@ -8,6 +8,7 @@ import { WishlistStore, WISHLIST_KEY, WISHLIST_STORAGE } from '../wishlist-store
 import { PublicApi, PUBLIC_SITE_ORIGIN } from '../../catalogue/public-api';
 import { PublicBook } from '../../catalogue/public.models';
 import { PublicClock } from '../../catalogue/public-clock';
+import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
 
 const book = (code = 'MM-000001', patch: Partial<PublicBook> = {}): PublicBook => ({
   id: code,
@@ -306,5 +307,23 @@ describe('Wishlist selection and verified multi-book enquiry', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).not.toContain('OLD SECRET');
     expect(f.nativeElement.textContent).toContain('Không còn hiển thị');
+  });
+
+  it('renders wishlist UI and enquiry text in English when en-US is selected', () => {
+    const { f, c } = setup(['MM-000001'], [book('MM-000001')]);
+    const i18n = TestBed.inject(PublicI18n);
+    i18n.setLang('en-US');
+    f.detectChanges();
+
+    expect(f.nativeElement.querySelector('h1')?.textContent?.trim()).toBe('Wishlist');
+    expect(f.nativeElement.querySelector('.price')?.textContent?.trim()).toBe('20,000 VND');
+    c.selectAll();
+    c.prepare();
+    f.detectChanges();
+    expect(c.enquiry()).toContain("Hi Mẹ Mây, I'd like to enquire about these books:");
+    expect(c.enquiry()).toContain('20,000 VND');
+
+    i18n.reset();
+    localStorage.removeItem(UI_LANG_KEY);
   });
 });

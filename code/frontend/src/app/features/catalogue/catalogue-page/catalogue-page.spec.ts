@@ -9,6 +9,8 @@ import { BookCard } from '../book-card/book-card';
 import { PublicApi } from '../public-api';
 import { PublicBook, Page } from '../public.models';
 import { testBook } from '../../admin/books/book-test-fixture';
+import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
+import { Pagination } from '../../../shared/pagination/pagination';
 describe('Catalogue numbered pagination', () => {
   it.each(['/sach', '/bo-suu-tap/mua-he'])('keeps applied filters on %s when jumping to a numbered page', async (path) => {
     const book: PublicBook = { ...testBook(), conditionGrade: null, conditionNote: null, title: 'Book', categoryCode: 'BOARD_BOOK', salePriceVnd: null, saleEndsAt: null, variants: [] };
@@ -22,7 +24,7 @@ describe('Catalogue numbered pagination', () => {
     ] });
     const h = await RouterTestingHarness.create();
     const c = await h.navigateByUrl(path + '?q=cat&category=PICTURE_BOOK&age=AGE_4_6&sort=price_asc', CataloguePage);
-    c.draft.age = ['AGE_0_3'];
+    c.draft.update((f) => ({ ...f, age: ['AGE_0_3'] }));
     h.detectChanges();
     const button = h.routeNativeElement!.querySelector<HTMLButtonElement>('app-pagination button[aria-label="Trang 5"]');
     expect(button).not.toBeNull();
@@ -56,7 +58,7 @@ describe('Catalogue route responses', () => {
     expect(c.page()).toBeNull();
     second.next({ items: [], page: 0, size: 20, totalElements: 2, totalPages: 1 });
     expect(c.page()?.totalElements).toBe(2);
-    expect(c.draft.q).toBe('second');
+    expect(c.draft().q).toBe('second');
     expect(c.loading()).toBe(false);
   });
   it('backend failure remains error rather than empty catalogue', async () => {
@@ -130,7 +132,7 @@ describe('Retry stays with the URL request stream', () => {
     });
     const h = await RouterTestingHarness.create();
     const c = await h.navigateByUrl('/sach?q=applied', CataloguePage);
-    c.draft.q = 'not-applied';
+    c.draft.update((f) => ({ ...f, q: 'not-applied' }));
     c.retry();
     expect((books.mock.calls[1][0] as { q: string }).q).toBe('applied');
   });
@@ -139,7 +141,7 @@ describe('Retry stays with the URL request stream', () => {
 describe('Catalogue category sidebar, binding chips, age apply, and collection links', () => {
   const emptyPage: Page<PublicBook> = { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
 
-  it('updates title/<title> by category, shows binding chips only for PICTURE_BOOK, preserves q/age/sort on category links, applies age, and clears q', async () => {
+  it('updates title/<title> by category, hides binding chips for BOARD_BOOK, preserves filters on category links, filters on tick, and clears q', async () => {
     const books = vi.fn(() => of(emptyPage));
     TestBed.configureTestingModule({
       providers: [
@@ -172,7 +174,8 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     expect(el.querySelectorAll('.binding-chips a').length).toBe(3);
     expect(el.querySelector('.search-query-bar')?.textContent).toContain('usborne');
 
-    // Category link preserves q, age, sort and resets page & binding
+    // Category links keep the other filters and reset the page; board books have no binding choice
+    expect(c.categoryParams('HISTORY')).toEqual({ q: 'usborne', category: 'HISTORY', binding: 'HARDCOVER', age: ['AGE_4_6'], sort: 'price_asc' });
     expect(c.categoryParams('BOARD_BOOK')).toEqual({
       q: 'usborne',
       category: 'BOARD_BOOK',
@@ -180,18 +183,19 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
       sort: 'price_asc',
     });
 
-    // Switching away from PICTURE_BOOK hides binding chips and updates title
+    // Board book hides binding chips and updates title
     await h.navigateByUrl('/sach?category=BOARD_BOOK&q=usborne', CataloguePage);
     h.detectChanges();
     expect(c.title()).toBe('Board book');
     expect(title.getTitle()).toBe('Board book | Mẹ Mây');
     expect(el.querySelector('.binding-chips')).toBeNull();
 
-    // Age checkbox requires Apply button
-    c.toggleAge('AGE_0_3', { target: { checked: true } } as unknown as Event);
-    c.apply();
+    // Ticking in the sidebar filters at once, and two quick ticks both count
+    el.querySelector<HTMLInputElement>('aside input[value="AGE_0_3"]')!.click();
+    el.querySelector<HTMLInputElement>('aside input[value="UNDER_30K"]')!.click();
     await h.fixture.whenStable();
     expect(router.url).toContain('age=AGE_0_3');
+    expect(router.url).toContain('price=UNDER_30K');
 
     // Clear q keeps other filters
     c.clearQuery();
@@ -223,7 +227,9 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
 
     expect(c.title()).toBe('Mùa hè');
     expect(c.categoryParams('HISTORY')).toEqual({ category: 'HISTORY' });
-    expect(el.querySelector('.category-links a.active')).toBeNull();
+    expect(el.querySelector('.category-links')).toBeNull();
+    expect(el.querySelector('.binding-chips a')?.getAttribute('href')).toBe('/bo-suu-tap/mua-he?age=AGE_4_6');
+    expect([...el.querySelectorAll('aside [data-group]')].map((g) => g.getAttribute('data-group'))).toEqual(['price', 'age']);
   });
 
   it('renders /chu-de/:slug with centered heading, description, age filter, and supports multi-select ?topic= on /sach', async () => {
@@ -269,11 +275,71 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     const sachComp = await h.navigateByUrl('/sach', CataloguePage);
     h.detectChanges();
     const sachEl = h.routeNativeElement!;
-    expect(sachEl.querySelector('.topic-fieldset')).toBeTruthy();
-    sachComp.toggleTopic('the-thao', { target: { checked: true } } as unknown as Event);
-    sachComp.apply();
+    expect(sachComp.isTopic()).toBe(false);
+    sachEl.querySelector<HTMLInputElement>('aside [data-group="topic"] input[value="the-thao"]')!.click();
     await h.fixture.whenStable();
     expect(TestBed.inject(Router).url).toContain('topic=the-thao');
+  });
+  it('opens used groups, applies dialog ticks only on confirm, and clears the sidebar filters', async () => {
+    const proto = HTMLDialogElement.prototype;
+    const original = { showModal: proto.showModal, close: proto.close };
+    proto.showModal = function () { this.setAttribute('open', ''); };
+    proto.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
+    try {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'sach', component: CataloguePage }]),
+          {
+            provide: PublicApi,
+            useValue: {
+              books: () => of(emptyPage),
+              taxonomy: () => of({
+                categories: [], ageGroups: [], bindings: [],
+                readingLevels: [{ code: 'A1', label: 'Movers · A1', sortOrder: 0 }],
+                features: [{ code: 'FLAP', label: 'Lật mở', sortOrder: 0 }, { code: 'SOUND', label: 'Âm thanh', sortOrder: 1 }],
+              }),
+            },
+          },
+        ],
+      });
+      const h = await RouterTestingHarness.create();
+      const router = TestBed.inject(Router);
+      await h.navigateByUrl('/sach?q=cat&category=HISTORY&binding=PAPERBACK&feature=FLAP&page=3', CataloguePage);
+      h.detectChanges();
+      const el = h.routeNativeElement!;
+      const group = (key: string) => el.querySelector<HTMLDetailsElement>(`aside [data-group="${key}"]`)!;
+      expect(group('feature').open).toBe(true);
+      expect(group('level').open).toBe(false);
+      expect(el.querySelector('.open-filters')?.textContent?.trim()).toBe('Bộ lọc (1)');
+
+      const dialog = el.querySelector('dialog')!;
+      const tick = (value: string) => dialog.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
+      const open = () => el.querySelector<HTMLButtonElement>('.open-filters')!.click();
+      open();
+      tick('A1').click();
+      await h.fixture.whenStable();
+      expect(router.url).not.toContain('level');
+      dialog.querySelector<HTMLButtonElement>('.dialog-close')!.click();
+      h.detectChanges();
+      expect(tick('A1').checked).toBe(false);
+
+      open();
+      tick('A1').click();
+      dialog.querySelector<HTMLButtonElement>('.dialog-actions button:last-child')!.click();
+      await h.fixture.whenStable();
+      h.detectChanges();
+      expect(router.url).toBe('/sach?q=cat&category=HISTORY&binding=PAPERBACK&level=A1&feature=FLAP');
+      expect(tick('A1').checked).toBe(true);
+      expect(dialog.hasAttribute('open')).toBe(false);
+
+      el.querySelector<HTMLButtonElement>('.clear-groups')!.click();
+      await h.fixture.whenStable();
+      h.detectChanges();
+      expect(router.url).toBe('/sach?q=cat&category=HISTORY');
+      expect(el.querySelector('.clear-groups')).toBeNull();
+    } finally {
+      Object.assign(proto, original);
+    }
   });
   it('locks book-card cover frame to 3:4 aspect ratio with cover object-fit, overflow hidden and card border', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -309,5 +375,50 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     expect(getComputedStyle(cover).aspectRatio).toBe('3/4');
     expect(getComputedStyle(cover.querySelector('img')!).objectFit).toBe('cover');
     expect(getComputedStyle(cover).overflow).toBe('hidden');
+  });
+
+  it('translates catalogue controls and localized pagination in en-US while keeping default admin pagination Vietnamese', async () => {
+    const book: PublicBook = {
+      ...testBook(),
+      conditionGrade: null,
+      conditionNote: null,
+      title: 'Book',
+      categoryCode: 'PICTURE_BOOK',
+      salePriceVnd: null,
+      saleEndsAt: null,
+      variants: [],
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'sach', component: CataloguePage }]),
+        {
+          provide: PublicApi,
+          useValue: {
+            books: () => of({ items: [book], page: 0, size: 20, totalElements: 60, totalPages: 3 }),
+            taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }),
+          },
+        },
+      ],
+    });
+    const i18n = TestBed.inject(PublicI18n);
+    i18n.setLang('en-US');
+
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach?category=PICTURE_BOOK', CataloguePage);
+    h.detectChanges();
+    const el = h.routeNativeElement!;
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Picture Books');
+    expect(el.querySelector('.sort-control span')?.textContent?.trim()).toBe('Sort by:');
+    expect(el.querySelector('app-pagination button[aria-label="Page 2"]')).toBeTruthy();
+
+    // Admin pagination (without localized=true) remains Vietnamese
+    const adminPag = TestBed.createComponent(Pagination);
+    adminPag.componentRef.setInput('page', 0);
+    adminPag.componentRef.setInput('totalPages', 3);
+    adminPag.detectChanges();
+    expect(adminPag.nativeElement.querySelector('button[aria-label="Trang 2"]')).toBeTruthy();
+
+    i18n.reset();
+    localStorage.removeItem(UI_LANG_KEY);
   });
 });

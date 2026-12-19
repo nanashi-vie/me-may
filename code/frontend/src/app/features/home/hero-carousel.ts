@@ -16,6 +16,7 @@ import {
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HeroBanner } from '../catalogue/public.models';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 @Component({
   selector: 'app-hero-carousel',
   imports: [RouterLink],
@@ -34,6 +35,7 @@ export class HeroCarousel implements OnChanges {
   private readonly activeImg = viewChild<ElementRef<HTMLImageElement>>('activeImg');
   private readonly doc = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  protected readonly i18n = inject(PublicI18n);
   private ready = false;
   private focused = false;
   private reducedMotion = false;

@@ -1,4 +1,5 @@
-import { Component, ElementRef, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 
 export const COMMUNITY_URL = 'https://zalo.me/g/mwzwwq694';
 
@@ -8,12 +9,19 @@ export const COMMUNITY_URL = 'https://zalo.me/g/mwzwwq694';
   styleUrl: './community-dialog.scss',
 })
 export class CommunityDialog {
+  protected readonly i18n = inject(PublicI18n);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private returnFocus: HTMLElement | null = null;
   readonly url = COMMUNITY_URL;
   readonly qrSource = signal('');
   readonly qrFailed = signal(false);
-  readonly copyMessage = signal('');
+  readonly copyStatus = signal<'idle' | 'copied' | 'failed'>('idle');
+  readonly copyMessage = computed(() => {
+    const s = this.copyStatus();
+    if (s === 'copied') return this.i18n.t().home.communityDialogCopied;
+    if (s === 'failed') return this.i18n.t().home.communityDialogCopyFailed;
+    return '';
+  });
   readonly copying = signal(false);
 
   open(trigger: HTMLElement): boolean {
@@ -22,7 +30,7 @@ export class CommunityDialog {
     if (dialog.open) return true;
 
     this.returnFocus = trigger;
-    this.copyMessage.set('');
+    this.copyStatus.set('idle');
     dialog.showModal();
     if (!this.qrSource()) void this.generateQr();
     return true;
@@ -44,16 +52,16 @@ export class CommunityDialog {
   async copy(): Promise<void> {
     if (this.copying()) return;
     const dialog = this.dialog().nativeElement;
-    this.copyMessage.set('');
+    this.copyStatus.set('idle');
     this.copying.set(true);
     try {
       const clipboard = dialog.ownerDocument.defaultView?.navigator.clipboard;
       if (!clipboard) throw new Error('Clipboard unavailable');
       await clipboard.writeText(this.url);
-      if (dialog.open) this.copyMessage.set('Đã sao chép liên kết.');
+      if (dialog.open) this.copyStatus.set('copied');
     } catch {
       if (dialog.open) {
-        this.copyMessage.set('Chưa sao chép được. Bạn có thể sao chép địa chỉ từ nút Mở bằng Zalo Web.');
+        this.copyStatus.set('failed');
       }
     } finally {
       this.copying.set(false);

@@ -1,3 +1,5 @@
+import { UiLang } from '../../../core/i18n/public-i18n.types';
+
 /** Approved copy (spec HOME-FAQ-01 §2). Change only with the owner's approval. */
 export interface FaqItem {
   question: string;
@@ -55,6 +57,63 @@ export const HOME_FAQ: readonly FaqItem[] = [
       '<p>Không. Danh sách lưu ngay trên trình duyệt của bạn, không gửi lên máy chủ. Đổi máy, đổi trình duyệt hoặc xoá dữ liệu duyệt web thì danh sách sẽ mất.</p>',
   },
 ];
+
+export const HOME_FAQ_TITLE_EN = 'Buying Pre-loved Foreign Books at Mẹ Mây';
+export const HOME_FAQ_INTRO_EN =
+  'Mẹ Mây is a curated pre-loved foreign bookstore. Every listing on our website is an actual copy in stock with real photos. Save your favorite books to your Wishlist, message us on Zalo to see a condition video and confirm final pricing, and receive your books at home.';
+
+export const HOME_FAQ_EN: readonly FaqItem[] = [
+  {
+    question: 'Are books at Mẹ Mây brand new or pre-loved?',
+    answerHtml:
+      '<p>Most of our books are pre-loved, each with its own condition; we also carry a small selection of brand-new titles. Photos on the site show the exact copy in stock, and before confirming your order, we send a real-time condition video so you can inspect it carefully.</p>',
+  },
+  {
+    question: 'Is the website price the final price?',
+    answerHtml:
+      '<p>Website prices are reference estimates. We quote the exact price for each copy when you enquire on Zalo, along with shipping based on our shipping offer tiers.</p>',
+  },
+  {
+    question: 'How do I enquire or order books?',
+    answerHtml:
+      '<ul><li>Tap the heart icon to add books to your <strong>Wishlist</strong>.</li><li>Open your Wishlist and select the titles you want a condition video for.</li><li>Click <strong>Prepare Enquiry</strong>.</li><li>Click <strong>Copy message</strong>, then <strong>Open Zalo</strong>, paste, and send it to our hotline.</li></ul>',
+  },
+  {
+    question: 'What is an Order Hold (14-Day Book Hold)?',
+    answerHtml:
+      '<p>An Order Hold lets us reserve your books after a deposit so you can combine picks from livestreams or later orders into one shipment. We hold books for up to 14 days. See the <strong>14-Day Book Hold</strong> box at the top of the page for details.</p>',
+  },
+  {
+    question: 'How is shipping calculated?',
+    answerHtml:
+      '<table><thead><tr><th scope="col">Order value</th><th scope="col">Shipping fee</th></tr></thead><tbody><tr><td>Under 150,000 VND</td><td>25,000 VND</td></tr><tr><td>150,000 – 300,000 VND</td><td>20,000 VND</td></tr><tr><td>300,000 – 500,000 VND</td><td>16,000 VND</td></tr><tr><td>Over 500,000 VND</td><td>50% off shipping, up to 50,000 VND</td></tr></tbody></table><p>Applies to parcels under 3 kg; each additional kg is 6,000 VND.</p>',
+  },
+  {
+    question: 'How long does delivery take?',
+    answerHtml:
+      '<p>Estimated delivery is 1–2 days within Southern Vietnam and 3–5 days for other provinces.</p>',
+  },
+  {
+    question: 'What payment methods are accepted?',
+    answerHtml:
+      '<p>For immediate shipping: choose Cash on Delivery (COD) or bank transfer in advance. For held orders: place a 100,000 VND deposit to reserve your books (or the full book total if under 100,000 VND); the deposit is deducted from your final order total.</p>',
+  },
+  {
+    question: 'What if a book arrives not matching its stated condition?',
+    answerHtml: '<p>Please contact us right away after opening your parcel so we can resolve it promptly.</p>',
+  },
+  {
+    question: 'Do I need an account for the Wishlist?',
+    answerHtml:
+      '<p>No. Your wishlist is stored locally in your browser and is never sent to a server. Switching devices, changing browsers, or clearing browser data will remove the saved list.</p>',
+  },
+];
+
+export function homeFaqContent(lang: UiLang) {
+  return lang === 'en-US'
+    ? { title: HOME_FAQ_TITLE_EN, intro: HOME_FAQ_INTRO_EN, items: HOME_FAQ_EN }
+    : { title: HOME_FAQ_TITLE, intro: HOME_FAQ_INTRO, items: HOME_FAQ };
+}
 
 /** Plain text of an answer for FAQPage JSON-LD (Google accepts few HTML tags there; no tables). */
 export function faqPlainText(html: string): string {

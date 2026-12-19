@@ -1,8 +1,9 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, ElementRef, ViewChild, inject, output, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, computed, inject, output, signal } from '@angular/core';
 import { PublicApi } from '../../catalogue/public-api';
 import { SHOP_ZALO_URL } from '../../../core/outage/outage-page';
 import { FAQ_ANCHOR_ID } from '../home-faq/faq-content';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 
 @Component({
   selector: 'app-keep-dialog',
@@ -10,15 +11,11 @@ import { FAQ_ANCHOR_ID } from '../home-faq/faq-content';
   styleUrl: './keep-dialog.scss',
 })
 export class KeepDialog {
+  protected readonly i18n = inject(PublicI18n);
   @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
   readonly closed = output<void>();
   readonly zaloUrl = signal(SHOP_ZALO_URL);
-  readonly steps = [
-    'Chốt sách với tiệm qua Zalo.',
-    'Cọc để giữ sách.',
-    'Giữ đến 14 ngày.',
-    'Báo chốt đơn khi muốn nhận.',
-  ] as const;
+  readonly steps = computed(() => this.i18n.t().home.keepDialogSteps);
 
   private readonly document = inject(DOCUMENT);
   private readonly api = inject(PublicApi);

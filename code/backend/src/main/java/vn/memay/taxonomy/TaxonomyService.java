@@ -38,6 +38,19 @@ public class TaxonomyService {
                         """, (r, n) -> new Option(r.getString(1), r.getString(2), r.getInt(3))));
     }
 
+    /** Public filter options: reading levels and features appear once a published book uses them. */
+    public Taxonomy forCustomers() {
+        Taxonomy all = get();
+        String published = " where l.publication_status = 'PUBLISHED' and b.deleted_at is null";
+        List<String> levels = jdbc.queryForList("select distinct l.reading_level from listing l join book_copy b on b.id = l.book_copy_id"
+                + published + " and l.reading_level is not null", String.class);
+        List<String> features = jdbc.queryForList("select distinct lf.feature_code from listing_feature lf join listing l on l.id = lf.listing_id join book_copy b on b.id = l.book_copy_id"
+                + published, String.class);
+        return new Taxonomy(all.categories(), all.ageGroups(), all.bindings(),
+                all.readingLevels().stream().filter(o -> levels.contains(o.code())).toList(),
+                all.features().stream().filter(o -> features.contains(o.code())).toList(), all.topics());
+    }
+
     private List<Option> options(List<String> codes, List<String> labels) {
         var items = new ArrayList<Option>();
         for (int i = 0; i < codes.size(); i++)

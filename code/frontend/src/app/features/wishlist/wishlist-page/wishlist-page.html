@@ -1,38 +1,37 @@
-<app-breadcrumb [items]="breadcrumbs" />
-<p class="eyebrow">Những cuốn bạn muốn xem lại</p>
-<h1 id="wishlist-heading" tabindex="-1">Danh sách quan tâm</h1>
+<app-breadcrumb [items]="breadcrumbs()" />
+<p class="eyebrow">{{ i18n.t().catalogue.wishlistEyebrow }}</p>
+<h1 id="wishlist-heading" tabindex="-1">{{ i18n.t().catalogue.wishlistTitle }}</h1>
 <p class="intro">
-  Lưu trong cùng trình duyệt trên thiết bị này, có thể mất khi xóa dữ liệu hoặc dùng ẩn danh. Danh
-  sách không giữ sách; tiệm xác nhận giá và tình trạng khi trao đổi.
+  {{ i18n.t().catalogue.wishlistIntro }}
 </p>
 @if (!store.ready()) {
-  <p role="status">Đang mở danh sách trên thiết bị…</p>
+  <p role="status">{{ i18n.t().catalogue.wishlistOpening }}</p>
 } @else if (!store.codes().length) {
   <section class="empty">
-    <h2>Chưa có cuốn sách nào được lưu</h2>
-    <p>Bấm trái tim cạnh cuốn bạn thích để xem lại ở đây.</p>
-    <a class="button" routerLink="/sach">Khám phá sách</a>
+    <h2>{{ i18n.t().catalogue.wishlistEmptyTitle }}</h2>
+    <p>{{ i18n.t().catalogue.wishlistEmptyBody }}</p>
+    <a class="button" routerLink="/sach">{{ i18n.t().catalogue.wishlistExploreBtn }}</a>
   </section>
 } @else {
   <div class="toolbar">
-    <span>{{ store.codes().length }} cuốn đã lưu · {{ selected().length }} cuốn được chọn</span>
+    <span>{{ store.codes().length }} {{ i18n.t().catalogue.wishlistSavedCountSuffix }} · {{ selected().length }} {{ i18n.t().catalogue.wishlistSelectedCountSuffix }}</span>
     <button class="secondary" type="button" (click)="refresh()" [disabled]="loading()">
-      Cập nhật giá và tình trạng
+      {{ i18n.t().catalogue.wishlistRefreshBtn }}
     </button>
   </div>
   @if (loading()) {
-    <p role="status">Đang xác nhận giá và tình trạng mới nhất…</p>
+    <p role="status">{{ i18n.t().catalogue.wishlistRefreshing }}</p>
   }
   @if (error()) {
     <section role="alert">
-      <h2>Chưa tải được danh sách</h2>
-      <p>Mã sách vẫn được lưu. Kết nối lại và thử trước khi hỏi mua.</p>
-      <button type="button" (click)="refresh()">Thử lại</button>
+      <h2>{{ i18n.t().catalogue.wishlistErrorTitle }}</h2>
+      <p>{{ i18n.t().catalogue.wishlistErrorBody }}</p>
+      <button type="button" (click)="refresh()">{{ i18n.t().layout.retry }}</button>
     </section>
   } @else {
     <div class="selection-actions">
       <button type="button" class="secondary" [disabled]="loading()" (click)="selectAll()">
-        Chọn tất cả
+        {{ i18n.t().catalogue.wishlistSelectAll }}
       </button>
       <button
         type="button"
@@ -40,10 +39,10 @@
         [disabled]="loading() || !selected().length"
         (click)="clearSelection()"
       >
-        Bỏ chọn tất cả
+        {{ i18n.t().catalogue.wishlistClearSelection }}
       </button>
     </div>
-    <ul class="wishlist" aria-label="Sách đã lưu">
+    <ul class="wishlist" [attr.aria-label]="i18n.t().catalogue.wishlistListAria">
       @for (row of rows(); track row.code) {
         <li class="wishlist-row">
           <input
@@ -52,7 +51,7 @@
             [checked]="selected().includes(row.code)"
             [disabled]="!selectable(row.code)"
             (change)="toggleSelection(row.code, $any($event.target).checked)"
-            [attr.aria-label]="'Chọn hỏi mua ' + row.code"
+            [attr.aria-label]="i18n.t().catalogue.wishlistSelectAriaPrefix + row.code"
           />
           @if (row.book; as b) {
             <a class="cover" [routerLink]="path(b)" tabindex="-1" aria-hidden="true">
@@ -77,28 +76,28 @@
             <div class="cover placeholder" aria-hidden="true">—</div>
             <div class="book-info">
               <span class="code">{{ row.code }}</span>
-              <h2>{{ loading() ? 'Đang kiểm tra…' : 'Không còn hiển thị' }}</h2>
+              <h2>{{ loading() ? i18n.t().catalogue.wishlistChecking : i18n.t().catalogue.wishlistUnavailableTitle }}</h2>
               @if (!loading()) {
-                <p class="muted">Cuốn này không có trong catalogue công khai.</p>
+                <p class="muted">{{ i18n.t().catalogue.wishlistUnavailableBody }}</p>
               }
             </div>
           }
           <button
             class="secondary remove"
             type="button"
-            [attr.aria-label]="'Xóa ' + row.code + ' khỏi danh sách quan tâm'"
+            [attr.aria-label]="i18n.t().catalogue.wishlistRemoveRowPrefix + row.code + i18n.t().catalogue.wishlistRemoveRowSuffix"
             (click)="store.remove(row.code)"
           >
-            Xóa
+            {{ i18n.t().catalogue.wishlistRemoveBtn }}
           </button>
         </li>
       }
     </ul>
     <section class="enquiry-actions">
-      <p>Chọn những cuốn bạn muốn hỏi hôm nay. Các cuốn còn lại vẫn được lưu.</p>
+      <p>{{ i18n.t().catalogue.wishlistEnquiryPrompt }}</p>
       <button type="button" [disabled]="loading() || !selected().length" (click)="prepare()">
-        Chuẩn bị nội dung hỏi mua ({{ selected().length }})</button
-      ><small>Giá và tình trạng sẽ được kiểm tra lại trước khi sao chép.</small>
+        {{ i18n.t().catalogue.wishlistPrepareBtn }} ({{ selected().length }})</button
+      ><small>{{ i18n.t().catalogue.wishlistEnquiryNote }}</small>
     </section>
   }
 }

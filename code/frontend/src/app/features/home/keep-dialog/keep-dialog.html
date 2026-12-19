@@ -1,6 +1,6 @@
 <dialog #dialog (close)="onClose()" (click)="onBackdropClick($event)" aria-labelledby="keep-title">
   <div class="dialog-card">
-    <button type="button" class="close-btn" (click)="close()" aria-label="Đóng hướng dẫn keep đơn">
+    <button type="button" class="close-btn" (click)="close()" [attr.aria-label]="i18n.t().home.keepDialogCloseAria">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="18" y1="6" x2="6" y2="18"></line>
         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -16,15 +16,14 @@
           <path d="M10.5 12v-1a1.5 1.5 0 0 1 3 0v1"></path>
         </svg>
       </div>
-      <h2 id="keep-title" class="dialog-title">Keep đơn tại Mẹ Mây</h2>
+      <h2 id="keep-title" class="dialog-title">{{ i18n.t().home.keepDialogTitle }}</h2>
       <p class="dialog-intro">
-        Chưa muốn nhận ngay? Mẹ Mây giữ sách cho bạn, gom thêm sách từ các buổi live và đơn sau rồi gửi
-        chung một lần cho đỡ phí ship.
+        {{ i18n.t().home.keepDialogIntro }}
       </p>
     </div>
 
     <div class="steps-grid">
-      @for (step of steps; track step) {
+      @for (step of steps(); track step) {
         <div class="step-card">
           <span class="step-badge">{{ $index + 1 }}</span>
           <div class="step-content">
@@ -35,8 +34,8 @@
     </div>
 
     <div class="dialog-footer">
-      <a class="confirm-btn primary-cta" [href]="zaloUrl()" target="_blank" rel="noopener noreferrer">Nhắn Zalo để keep sách</a>
-      <button type="button" class="secondary-cta" (click)="showFaq()">Xem câu hỏi thường gặp</button>
+      <a class="confirm-btn primary-cta" [href]="zaloUrl()" target="_blank" rel="noopener noreferrer">{{ i18n.t().home.keepDialogCta }}</a>
+      <button type="button" class="secondary-cta" (click)="showFaq()">{{ i18n.t().home.keepDialogFaqBtn }}</button>
     </div>
   </div>
 </dialog>

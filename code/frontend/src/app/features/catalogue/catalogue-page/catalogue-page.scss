@@ -1,6 +1,3 @@
-.category-links a:is(:hover, .active) {
-  color: var(--red);
-}
 .catalogue-layout {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
@@ -8,59 +5,153 @@
   margin-bottom: 3rem;
   align-items: start;
 }
-.catalogue-sidebar,
-.category-links,
-.age-options {
+.filter-group {
+  margin-bottom: 0.75rem;
+}
+.filter-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0.2rem 0.75rem;
+  border-radius: 4px;
+  background: var(--action);
+  color: #fff;
+  font: 700 0.98rem/1.3 var(--font-display);
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+}
+.filter-group summary::-webkit-details-marker {
+  display: none;
+}
+.filter-group summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 3px 0 0;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.filter-group[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+.filter-group summary:focus-visible {
+  outline: 3px solid #68552b;
+  outline-offset: 2px;
+}
+.filter-options {
+  display: block;
+  padding: 0.35rem 0 0.2rem;
+}
+.filter-options :is(a, label) {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 32px;
+  margin: 0;
+  padding: 0.2rem 0.75rem;
+  border-radius: 4px;
+  color: var(--ink);
+  font: 400 0.92rem/1.35 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.filter-options :is(a, label):hover {
+  background: var(--surface-hover);
+}
+.filter-options a.active {
+  color: var(--red);
+  font-weight: 700;
+}
+.filter-options input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--action);
+}
+.clear-groups {
+  padding: 0 0 0.55rem;
+  border: 0;
+  background: none;
+  color: var(--red);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.category-chips,
+.open-filters {
+  display: none;
+}
+.filter-dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--page);
+  color: var(--ink);
+}
+.filter-dialog[open] {
   display: flex;
   flex-direction: column;
 }
-.catalogue-sidebar {
-  gap: 1.8rem;
-}
-.sidebar-heading {
-  font: 700 1rem var(--font-display);
-  text-transform: uppercase;
-  margin: 0 0 0.65rem;
-  padding-bottom: 0.55rem;
-  border-bottom: 2px solid var(--line);
-  width: 100%;
-}
-.category-links a {
-  padding: 0.68rem 0.25rem;
+.dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
   border-bottom: 1px solid var(--line);
+}
+.dialog-bar h2 {
+  margin: 0;
+  font: 700 1.25rem var(--font-display);
+}
+.dialog-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
-  text-decoration: none;
-  font-size: 0.92rem;
+  font-size: 1.6rem;
+  line-height: 1;
 }
-.category-links a.active {
-  font-weight: 600;
+.dialog-body {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
 }
-.age-filter,
+.dialog-body :is(summary, label) {
+  min-height: 44px;
+}
+.dialog-body input {
+  width: 20px;
+  height: 20px;
+}
+.dialog-actions {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.dialog-actions button {
+  flex: 1;
+  min-height: 46px;
+  padding: 0.4rem;
+}
 .book-count,
 .clear-query {
   margin: 0;
 }
-.age-options {
-  gap: 0.45rem;
-}
-.check {
+.heading-tools {
   display: flex;
-  gap: 0.55rem;
   align-items: center;
-  margin: 0;
-  font: 400 0.92rem var(--font-sans);
-  cursor: pointer;
-}
-.check input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--red);
-}
-.apply-age {
-  width: 100%;
-  margin-top: 0.9rem;
-  padding: 0.55rem;
-  font-size: 0.9rem;
+  gap: 0.6rem;
 }
 .catalogue-heading {
   display: flex;
@@ -98,7 +189,7 @@ h1 {
     font-weight: 700;
     text-align: center;
   }
-  .sort-control {
+  .heading-tools {
     align-self: flex-end;
   }
 }
@@ -108,9 +199,6 @@ h1 {
   color: var(--muted);
   font-size: 0.94rem;
   line-height: 1.5;
-}
-.topic-fieldset {
-  margin-top: 1.25rem;
 }
 .book-count,
 .sort-control {
@@ -195,18 +283,12 @@ h1 {
     gap: 1rem;
   }
   .catalogue-sidebar,
-  .sidebar-section {
-    min-width: 0;
-    gap: 0.75rem;
-  }
-  .sidebar-heading,
-  .category-links::-webkit-scrollbar,
-  .age-options::-webkit-scrollbar {
+  .category-chips::-webkit-scrollbar {
     display: none;
   }
   .chip-scroll-wrap {
     position: relative;
-    overflow: hidden;
+    margin-bottom: 0.6rem;
   }
   .chip-scroll-wrap::after {
     content: '';
@@ -216,51 +298,51 @@ h1 {
     pointer-events: none;
     background: linear-gradient(to right, transparent, var(--page));
   }
-  .category-links,
-  .age-options {
-    flex-direction: row;
-    overflow-x: auto;
+  .category-chips {
+    display: flex;
     gap: 0.5rem;
+    overflow-x: auto;
     padding: 0.2rem 1.75rem 0.35rem 0;
     scrollbar-width: none;
   }
-  .category-links a,
-  .check {
+  .category-chips a {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
     min-height: 44px;
     padding: 0.45rem 0.9rem;
     border: 1px solid var(--line);
     border-radius: 999px;
-    white-space: nowrap;
-    flex-shrink: 0;
+    color: var(--ink);
     font-size: 0.85rem;
+    text-decoration: none;
+    white-space: nowrap;
   }
-  .category-links a.active {
+  .category-chips a.active {
     background: var(--action);
     border-color: var(--red);
     color: #fff;
   }
-  .check.checked {
-    border-color: var(--red);
-    background: var(--cream);
-    color: var(--red);
-    font-weight: 600;
-  }
-  .age-filter {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.6rem;
-  }
-  .topic-fieldset {
-    margin-top: 0;
-  }
-  .apply-age {
-    width: auto;
-    margin: 0;
+  .open-filters {
+    display: inline-block;
     min-height: 44px;
-    padding: 0.45rem 0.85rem;
+    padding: 0.4rem 1rem;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
     white-space: nowrap;
+  }
+  .heading-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .sort-control span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .sort-control select,
+  .binding-chips a {
+    min-height: 44px;
   }
   .catalogue-heading {
     align-items: flex-start;

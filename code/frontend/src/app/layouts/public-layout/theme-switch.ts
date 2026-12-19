@@ -4,15 +4,16 @@
  *
  * Adapted: native button role=switch thay checkbox, id → class, tôn trọng reduced motion.
  */
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 
 const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 10 10 10 0C10 10 10 10 0 10Z';
 
 @Component({
   selector: 'app-theme-switch',
-  template: `<button type="button" role="switch" class="theme-switch" aria-label="Chế độ tối"
+  template: `<button type="button" role="switch" class="theme-switch" [attr.aria-label]="i18n.t().layout.themeAria"
     [class.dark]="dark()" [attr.aria-checked]="dark()"
-    [title]="dark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
+    [title]="dark() ? i18n.t().layout.themeSwitchToLight : i18n.t().layout.themeSwitchToDark"
     (click)="darkChange.emit(!dark())">
     <span class="slider" aria-hidden="true">
       <span class="sun-moon">
@@ -70,6 +71,7 @@ const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 1
     }`,
 })
 export class ThemeSwitch {
+  protected readonly i18n = inject(PublicI18n);
   readonly dark = input(false);
   readonly darkChange = output<boolean>();
   protected readonly moonDots = ['d1', 'd2', 'd3'];

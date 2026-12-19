@@ -1,7 +1,8 @@
-import { Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { publicPicture } from '../../catalogue/catalogue-state';
 import { TopicSummary } from '../../catalogue/public.models';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 
 const DESKTOP_VISIBLE = 8;
 
@@ -12,6 +13,7 @@ const DESKTOP_VISIBLE = 8;
   styleUrl: './topic-strip.scss',
 })
 export class TopicStrip {
+  protected readonly i18n = inject(PublicI18n);
   readonly topics = input.required<readonly TopicSummary[]>();
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   private readonly maxIndex = computed(() => Math.max(0, this.topics().length - DESKTOP_VISIBLE));

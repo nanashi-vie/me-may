@@ -2,7 +2,7 @@
   <button
     type="button"
     class="carousel-nav prev"
-    [attr.aria-label]="'Trượt sang trái ' + label()"
+    [attr.aria-label]="i18n.t().catalogue.carouselPrevPrefix + label()"
     [disabled]="atStart()"
     (click)="scroll(-1)"
   >
@@ -20,7 +20,7 @@
   <button
     type="button"
     class="carousel-nav next"
-    [attr.aria-label]="'Trượt sang phải ' + label()"
+    [attr.aria-label]="i18n.t().catalogue.carouselNextPrefix + label()"
     [disabled]="atEnd()"
     (click)="scroll(1)"
   >

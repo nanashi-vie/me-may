@@ -6,25 +6,25 @@
   (click)="onBackdropClick($event)"
 >
   <div class="dialog-card">
-    <button type="button" class="close" aria-label="Đóng" autofocus (click)="dialog.close()">×</button>
+    <button type="button" class="close" [attr.aria-label]="i18n.t().home.communityDialogClose" autofocus (click)="dialog.close()">×</button>
     <img class="logo" src="/favicon/web-app-manifest-192x192.png" alt="Mẹ Mây" width="56" height="56" />
     <div class="heading">
-      <h2 id="community-dialog-title">Tham gia cộng đồng Mẹ Mây</h2>
-      <p class="channel">Cộng đồng Zalo · zalo.me</p>
+      <h2 id="community-dialog-title">{{ i18n.t().home.communityDialogTitle }}</h2>
+      <p class="channel">{{ i18n.t().home.communityDialogChannel }}</p>
     </div>
     <p id="community-dialog-description">
-      Quét mã QR bằng Zalo trên điện thoại để tham gia cộng đồng.
+      {{ i18n.t().home.communityDialogIntro }}
     </p>
     @if (qrSource(); as source) {
-      <img class="qr" [src]="source" width="198" height="198" alt="Mã QR cộng đồng Mẹ Mây trên Zalo" />
+      <img class="qr" [src]="source" width="198" height="198" [alt]="i18n.t().home.communityDialogQrAlt" />
     } @else {
       <p class="qr qr-placeholder" role="status">
-        {{ qrFailed() ? 'Chưa tải được mã QR. Bạn có thể mở liên kết bên dưới.' : 'Đang tạo mã QR…' }}
+        {{ qrFailed() ? i18n.t().home.communityDialogQrFailed : i18n.t().home.communityDialogQrLoading }}
       </p>
     }
-    <a class="button" [href]="url" target="_blank" rel="noopener noreferrer">Mở bằng Zalo Web</a>
+    <a class="button" [href]="url" target="_blank" rel="noopener noreferrer">{{ i18n.t().home.communityDialogOpenWeb }}</a>
     <button class="secondary" type="button" [attr.aria-disabled]="copying() || null" (click)="copy()">
-      Sao chép liên kết
+      {{ i18n.t().home.communityDialogCopy }}
     </button>
     <p class="copy-message" role="status">{{ copyMessage() }}</p>
   </div>

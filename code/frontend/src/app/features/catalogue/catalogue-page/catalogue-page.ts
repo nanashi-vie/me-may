@@ -1,6 +1,7 @@
 import { Pagination } from '../../../shared/pagination/pagination';
 import { PublicSkeleton } from '../public-skeleton/public-skeleton';
-import { Component, RESPONSE_INIT, computed, effect, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, ElementRef, RESPONSE_INIT, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,22 +14,32 @@ import {
   DEFAULT_AGE_GROUPS,
   DEFAULT_CATEGORIES,
   filterParams,
+  PRICE_RANGES,
   readFilters,
 } from '../catalogue-state';
 import { BookCard } from '../book-card/book-card';
 import { PublicError } from '../public-error';
 import { PublicClock } from '../public-clock';
 import { PageMetadata } from '../../../core/page-metadata';
+import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { TaxonomyOption } from '../../admin/books/book.models';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 
+type GroupKey = 'price' | 'age' | 'level' | 'feature' | 'topic';
+interface FilterGroup {
+  key: GroupKey;
+  label: string;
+  options: { code: string; label: string }[];
+}
+
 @Component({
   selector: 'app-catalogue-page',
-  imports: [Pagination, PublicSkeleton, FormsModule, RouterLink, BookCard, PublicError, Breadcrumb],
+  imports: [NgTemplateOutlet, Pagination, PublicSkeleton, FormsModule, RouterLink, BookCard, PublicError, Breadcrumb],
   templateUrl: './catalogue-page.html',
   styleUrl: './catalogue-page.scss',
 })
 export class CataloguePage {
+  protected readonly i18n = inject(PublicI18n);
   readonly api = inject(PublicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -38,7 +49,8 @@ export class CataloguePage {
   readonly loading = signal(true);
   readonly error = signal(0);
   readonly page = signal<Page<PublicBook> | null>(null);
-  readonly title = signal('Tất cả sách');
+  readonly collectionName = signal<string | null>(null);
+  readonly topicName = signal<string | null>(null);
   readonly isCollection = signal(false);
   readonly isTopic = signal(false);
   readonly topicDescription = signal<string | null>(null);
@@ -53,38 +65,75 @@ export class CataloguePage {
   });
   readonly topics = computed<TaxonomyOption[]>(() => this.taxonomy()?.topics ?? []);
   readonly applied = signal<CatalogueFilter>(readFilters(this.route.snapshot.queryParamMap));
+  readonly title = computed(() => {
+    if (this.isTopic() && this.topicName()) return this.topicName()!;
+    if (this.isCollection() && this.collectionName()) return this.collectionName()!;
+    const cat = this.applied().category;
+    if (!cat) return this.i18n.t().catalogue.allBooksTitle;
+    const match = this.categories().find((c) => c.code === cat);
+    return this.i18n.categoryLabel(cat, match?.label ?? categoryLabel(cat, this.categories(), this.i18n.lang()));
+  });
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const l = this.i18n.t().layout;
+    const c = this.i18n.t().catalogue;
     if (this.isTopic()) {
       return [
-        { label: 'Trang chủ', link: '/' },
-        { label: 'Tất cả sách', link: '/sach' },
+        { label: l.navHome, link: '/' },
+        { label: c.allBooksTitle, link: '/sach' },
         { label: this.title() },
       ];
     }
     if (this.isCollection()) {
       return [
-        { label: 'Trang chủ', link: '/' },
-        { label: 'Bộ sưu tập' },
+        { label: l.navHome, link: '/' },
+        { label: l.navCollections },
         { label: this.title() },
       ];
     }
     if (this.applied().category) {
       return [
-        { label: 'Trang chủ', link: '/' },
-        { label: 'Tất cả sách', link: '/sach' },
+        { label: l.navHome, link: '/' },
+        { label: c.allBooksTitle, link: '/sach' },
         { label: this.title() },
       ];
     }
     return [
-      { label: 'Trang chủ', link: '/' },
-      { label: 'Tất cả sách' },
+      { label: l.navHome, link: '/' },
+      { label: c.allBooksTitle },
     ];
   });
   readonly now = inject(PublicClock).now;
   private expired = '';
-  draft: CatalogueFilter = readFilters(this.route.snapshot.queryParamMap);
+  /** What the checkboxes show: the applied filter plus ticks whose navigation is pending or, in the dialog, unconfirmed. */
+  readonly draft = signal<CatalogueFilter>(this.applied());
+  private readonly filterDialog = viewChild<ElementRef<HTMLDialogElement>>('filterDialog');
+  private readonly openGroups = signal<ReadonlySet<string>>(new Set(['category', 'price', 'age']));
+  readonly groups = computed<FilterGroup[]>(() => {
+    const t = this.i18n.t().catalogue;
+    const groups: FilterGroup[] = [
+      { key: 'price', label: t.priceHeading, options: PRICE_RANGES.map((code) => ({ code, label: t.priceRanges[code] })) },
+      { key: 'age', label: t.ageHeading, options: this.ageGroups().map((a) => ({ code: a.code, label: a.label + t.ageSuffix })) },
+      { key: 'level', label: t.levelHeading, options: this.taxonomy()?.readingLevels ?? [] },
+      {
+        key: 'feature',
+        label: t.featureHeading,
+        options: (this.taxonomy()?.features ?? []).map((f) => ({ code: f.code, label: this.i18n.featureLabel(f.code, f.label) })),
+      },
+    ];
+    if (!this.isCollection() && !this.isTopic()) groups.push({ key: 'topic', label: t.topicsHeading, options: this.topics() });
+    return groups.filter((g) => g.options.length);
+  });
+  readonly filterCount = computed(() => {
+    const f = this.applied();
+    const topics = this.isCollection() || this.isTopic() ? 0 : f.topic.length;
+    return f.price.length + f.age.length + f.level.length + f.feature.length + topics;
+  });
 
   constructor() {
+    effect(() => {
+      this.i18n.lang();
+      this.syncMetadata();
+    });
     effect(() => {
       const p = this.page(),
         now = this.now();
@@ -114,10 +163,12 @@ export class CataloguePage {
           this.isTopic.set(Boolean(topicMode && slug));
           this.isCollection.set(Boolean(!topicMode && slug));
           this.applied.set(f);
-          this.draft = { ...f, age: [...f.age], topic: [...(f.topic ?? [])] };
+          this.draft.set(f);
+          this.openSelected(f);
           if (!slug) {
             this.topicDescription.set(null);
-            this.title.set(f.category ? categoryLabel(f.category, this.categories()) : 'Tất cả sách');
+            this.topicName.set(null);
+            this.collectionName.set(null);
           }
           this.loading.set(true);
           this.error.set(0);
@@ -145,84 +196,125 @@ export class CataloguePage {
         this.error.set(error);
         if (error) {
           if (this.response) this.response.status = error;
-          this.meta.unavailable(error);
+          this.syncMetadata();
           return;
         }
         const result = data!;
-        let description = 'Sách ngoại văn đã qua sử dụng, ảnh thật và tình trạng rõ ràng.';
         if ('topic' in result) {
-          this.title.set(result.topic.name);
+          this.topicName.set(result.topic.name);
+          this.collectionName.set(null);
           this.topicDescription.set(result.topic.description);
-          if (result.topic.description) description = result.topic.description;
           this.page.set(result.books);
         } else if ('collection' in result) {
           this.topicDescription.set(null);
-          this.title.set(result.collection.name);
+          this.topicName.set(null);
+          this.collectionName.set(result.collection.name);
           this.page.set(result.books);
         } else {
           this.topicDescription.set(null);
-          const cat = this.applied().category;
-          this.title.set(cat ? categoryLabel(cat, this.categories()) : 'Tất cả sách');
+          this.topicName.set(null);
+          this.collectionName.set(null);
           this.page.set(result);
         }
-        this.meta.set(
-          this.title() + ' | Mẹ Mây',
-          description,
-          this.router.url,
-        );
+        this.syncMetadata();
       });
+  }
+
+  private syncMetadata() {
+    const err = this.error();
+    if (err) {
+      this.meta.unavailable(err);
+      return;
+    }
+    if (this.loading() || !this.page()) return;
+    const description =
+      this.isTopic() && this.topicDescription()
+        ? this.topicDescription()!
+        : this.i18n.t().catalogue.metaDefaultDesc;
+    this.meta.set(this.title() + ' | Mẹ Mây', description, this.router.url);
   }
 
   categoryParams(category: string): Params {
     if (this.isCollection()) return category ? { category } : {};
-    return filterParams({ ...this.applied(), category, binding: '', page: 1 });
+    return filterParams({ ...this.applied(), category, page: 1 });
   }
 
   bindingParams(binding: string): Params {
     return filterParams({ ...this.applied(), binding, page: 1 });
   }
 
-  toggleAge(code: string, event: Event) {
-    this.draft.age = (event.target as HTMLInputElement).checked
-      ? [...this.draft.age, code]
-      : this.draft.age.filter((a) => a !== code);
+  isOpen(key: string) {
+    return this.openGroups().has(key) ? '' : null;
   }
 
-  toggleTopic(slug: string, event: Event) {
-    const current = this.draft.topic ?? [];
-    this.draft.topic = (event.target as HTMLInputElement).checked
-      ? [...current, slug]
-      : current.filter((t) => t !== slug);
-  }
-
-  changeSort(sort: string) {
-    this.draft.sort = sort;
-    const f = { ...this.applied(), sort, page: 1 };
-    void this.router.navigate([], { relativeTo: this.route, queryParams: filterParams(f) });
-  }
-
-  clearQuery() {
-    this.draft.q = '';
-    const f = { ...this.applied(), q: '', page: 1 };
-    void this.router.navigate([], { relativeTo: this.route, queryParams: filterParams(f) });
-  }
-
-  apply(page = 1) {
-    const f = { ...this.draft, page };
-    if (!f.category || f.category === 'BOARD_BOOK') f.binding = '';
-    void this.router.navigate([], { relativeTo: this.route, queryParams: filterParams(f) });
-  }
-
-  changePage(page: number) {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: filterParams({ ...this.applied(), page: page + 1 }),
+  onToggle(key: string, event: Event) {
+    const open = (event.target as HTMLDetailsElement).open;
+    if (open === this.openGroups().has(key)) return;
+    this.openGroups.update((keys) => {
+      const next = new Set(keys);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
     });
   }
 
+  private openSelected(f: CatalogueFilter) {
+    const used = (['price', 'age', 'level', 'feature', 'topic'] as const).filter((key) => f[key].length);
+    if (used.some((key) => !this.openGroups().has(key))) this.openGroups.update((keys) => new Set([...keys, ...used]));
+  }
+
+  /** Sidebar ticks filter at once; dialog ticks wait for applyDraft(). */
+  toggle(key: GroupKey, code: string, event: Event, live: boolean) {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.draft.update((f) => ({ ...f, [key]: checked ? [...f[key], code] : f[key].filter((v) => v !== code) }));
+    if (live) this.navigate(this.draft());
+  }
+
+  clearGroups() {
+    this.clearDraft();
+    this.navigate({ ...this.draft(), binding: '' });
+  }
+
+  clearDraft() {
+    this.draft.update((f) => ({ ...f, price: [], age: [], level: [], feature: [], topic: [] }));
+  }
+
+  resetDraft() {
+    this.draft.set(this.applied());
+  }
+
+  openFilters() {
+    this.resetDraft();
+    this.filterDialog()?.nativeElement.showModal();
+  }
+
+  closeFilters() {
+    this.filterDialog()?.nativeElement.close();
+  }
+
+  applyDraft() {
+    this.navigate(this.draft());
+    this.closeFilters();
+  }
+
+  private navigate(f: CatalogueFilter, page = 1) {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: filterParams({ ...f, page }) });
+  }
+
+  changeSort(sort: string) {
+    this.navigate({ ...this.applied(), sort });
+  }
+
+  clearQuery() {
+    this.navigate({ ...this.applied(), q: '' });
+  }
+
+  changePage(page: number) {
+    this.navigate(this.applied(), page + 1);
+  }
+
   reset() {
-    this.draft = readFilters({ get: () => null, getAll: () => [] } as never);
-    this.apply();
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
   }
 
   retry() {
