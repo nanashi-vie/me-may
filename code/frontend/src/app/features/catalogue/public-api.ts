@@ -103,7 +103,8 @@ export class PublicApi {
   ): Observable<Page<PublicBook> | { collection: Collection; books: Page<PublicBook> } | TopicPage> {
     let params = new HttpParams().set('sort', f.sort).set('page', f.page - 1);
     for (const k of ['q', 'category', 'binding'] as const) if (f[k]) params = params.set(k, f[k]);
-    for (const age of f.age) params = params.append('age', age);
+    for (const k of ['age', 'price', 'level', 'feature'] as const)
+      for (const value of f[k]) params = params.append(k, value);
     if (topic) {
       return this.get<TopicPage>('/topics/' + encodeURIComponent(topic), params, true);
     }
@@ -113,7 +114,7 @@ export class PublicApi {
         params, true,
       );
     }
-    for (const t of f.topic ?? []) params = params.append('topic', t);
+    for (const t of f.topic) params = params.append('topic', t);
     return this.get<Page<PublicBook>>('/books', params, true);
   }
   detail(slug: string) {

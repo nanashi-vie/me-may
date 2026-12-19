@@ -48,6 +48,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
+- [Spec Cột lọc trang sách (`CATALOGUE-FILTER-01`, đã triển khai — chờ nghiệm thu)](specs/CATALOGUE_FILTER.md) — tham số URL, quy tắc lọc giá/trình độ/tương tác/kiểu bìa, giao diện desktop và mobile, thứ tự deploy
 - [Spec Đơn Nháp trừ tồn ngay (`ORDER-DRAFT-HOLD-01`, đã code, chờ nghiệm thu)](specs/ORDER_DRAFT_HOLD.md), [plan](specs/ORDER_DRAFT_HOLD_PLAN.md) — sách website vào đơn Nháp trừ tồn ngay, nhãn Thiếu tồn, V54 cho đơn Nháp có sẵn.
 - [Spec Tìm sách trong đơn và tách đơn (`ORDER-SPLIT-01`, đã code, chờ nghiệm thu)](specs/ORDER_SPLIT.md), [plan](specs/ORDER_SPLIT_PLAN.md) — ô tìm trong bảng Sách trong đơn; tích chọn sách ở đơn Nháp/Đang keep để tách sang đơn mới cùng khách, chuyển kèm tiền đã nhận.
 - [Spec Sửa sách trong đơn đã Hoàn tất (`ORDER-CORRECT-01`, đã code, chờ nghiệm thu)](specs/ORDER_CORRECTIONS.md), [plan](specs/ORDER_CORRECTIONS_PLAN.md) — mục 3 chấm "Sửa sách trong đơn" cho mọi đơn Hoàn tất: thêm/bớt/sửa nhiều dòng, một lý do, lưu một lần, tồn website tính lại; bỏ nút Sửa trên dòng đơn Khách tự lấy.

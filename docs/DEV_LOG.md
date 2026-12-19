@@ -6748,3 +6748,26 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Sửa**: `code/frontend/src/app/app.ts` cuộn về đầu ở `NavigationEnd` khi đường dẫn public đổi; bỏ qua Back/Forward, link có `#`, đổi query và admin. Không dùng `scrollPositionRestoration` vì nó cuộn cả khi đổi query (bộ lọc, tab admin). Thêm `app.scroll.spec.ts`; cập nhật DESIGN mục 12.
 - **Kiểm tra** (`code/frontend`): test mới fail trước khi sửa; sau sửa `npx ng test --watch=false` 1198 test đạt; `npx ng build` đạt, còn 3 cảnh báo vượt budget (initial, search-bar.scss, book-detail.scss). Trình duyệt local: catalogue → sách, sách → sách, footer → chính sách, footer → `/sach` đều về 0; Back trả về 1399px; link FAQ vẫn cuộn tới mục. Chưa thử trên điện thoại thật và chưa kiểm production.
 - **Tiếp theo**: owner yêu cầu commit và push `dev` (19/12); còn owner merge `main` và deploy frontend.
+
+### 2026-12-19 — CATALOGUE-FILTER-01 — Chốt thiết kế cột lọc và bản HTML xem trước
+
+- **Yêu cầu (`/grill-me`)**: thu gọn cột Danh mục, thêm bộ lọc theo trường của sách, tiêu đề mục nền đỏ; owner duyệt thiết kế và muốn xem HTML trước khi triển khai.
+- **Owner chốt**: thứ tự Danh mục → Giá → Độ tuổi → Kiểu bìa → Trình độ đọc → Tương tác → Chủ đề (không có Tình trạng, sách hết hàng vẫn hiện). Ba mục đầu mở sẵn, mục đang có lựa chọn tự mở. Giá 4 khoảng: dưới 30k, 30–50k, 50–100k, từ 100k; theo giá khách đang thấy (kể cả Flash Sale), mốc trên thuộc khoảng sau.
+- **Hành vi**: trong mục là hoặc, giữa các mục là và; đổi Danh mục giữ bộ lọc khác, về trang 1. Desktop tick là lọc ngay, có Xóa bộ lọc, bỏ nút Áp dụng và chip kiểu bìa. Mobile giữ chip Danh mục, các mục khác trong nút Bộ lọc (số) mở bảng toàn màn hình, bấm Xem kết quả mới lọc. Không hiện số lượng; ẩn lựa chọn chưa có sách ở Trình độ, Tương tác, Chủ đề. Danh mục và Chủ đề chỉ ở `/sach`.
+- **Kỹ thuật**: cần sửa backend và frontend, không migration; deploy backend trước. Có tiếng Việt và tiếng Anh.
+- **Bản xem trước**: `.local/layout-preview/catalogue-filter/index.html` (Git bỏ qua), dữ liệu công khai 736 cuốn ngày 19/12. Đã thử trong trình duyệt của app: 4 khoảng giá 134/403/135/64 = 736, kết hợp lọc, kết quả trống, khung điện thoại, chế độ tối.
+- **Owner sửa sau khi xem HTML (19/12)**: bỏ mục Kiểu bìa khỏi cột; giữ chip `Tất cả · Paperback · Hardcover` trên lưới ở mọi kết quả, trừ Board book (Board book chỉ có Hardcover).
+- **Chip Hardcover**: bản HTML tính cả 131 Board book (đang không lưu kiểu bìa) theo lời owner, tổng 208 cuốn; agent chọn, chờ owner xác nhận.
+- **Dòng chạy dải đỏ**: owner muốn nêu phí ship 25k, 20k, 16k và hỗ trợ 50%. Owner chọn câu ngắn, agent chỉnh chữ: `Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ được hỗ trợ 50%`. Mức tối đa 50k và các mức 25k/20k/16k vẫn nằm ở popup và FAQ. Dòng chạy hiện ẩn trên mobile. Khi code cần sửa cả tiếng Anh và `app.spec.ts`.
+- **Tiếp theo**: owner duyệt HTML → spec/plan → code. Chưa sửa code ứng dụng; tài liệu còn local, chưa commit.
+
+### 2026-12-19 — CATALOGUE-FILTER-01 — Triển khai cột lọc và dòng chạy phí vận chuyển
+
+- **Yêu cầu**: owner duyệt bản HTML và bảo triển khai; câu chốt `Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%`. Chip Hardcover tính cả Board book, dòng chạy vẫn ẩn trên mobile.
+- **Backend**: `PublicCatalogueService` gom tham số vào record `Filter`, thêm `price`/`level`/`feature`, `binding` dùng được khi chưa chọn thể loại; `PublicCatalogueController` nhận tham số ở `/books`, `/collections/{slug}`, `/topics/{slug}`; `TaxonomyService.forCustomers()` chỉ trả trình độ/tương tác có sách đang đăng (taxonomy quản trị không đổi).
+- **Frontend**: `catalogue-page.*`, `catalogue-state.ts`, `public-api.ts`, `public.models.ts`, `messages-catalogue.ts`, `messages-layout.ts` và test liên quan. Cột lọc và bảng lọc mobile dùng chung một template.
+- **Tài liệu**: [spec](specs/CATALOGUE_FILTER.md), DESIGN (Utility bar, Catalogue), README, PROGRESS.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp verify` từ root: 880 test, 0 lỗi, 3 bỏ qua (lần đầu 2 test mới lỗi vì dữ liệu mẫu đặt `position=0`). `code/frontend`: `npx ng test --watch=false` 1200 test đạt; `npx ng build` đạt, còn 3 cảnh báo budget cũ. Trình duyệt local: lọc giá/trình độ, chip, Back, xóa bộ lọc, Board book ẩn chip, bảng lọc 375px, chế độ tối, tiếng Anh, HTML SSR có sẵn lựa chọn.
+- **Lỗi tìm thấy khi thử**: kiểu chung `nav { display: flex }` làm danh mục thành hàng ngang; sửa bằng `display: block` cho `.filter-options`.
+- **Giới hạn**: dữ liệu local không có sách nào có Tương tác, Chủ đề hay nằm trong Bộ sưu tập, nên ba phần này chỉ kiểm kết quả bằng test tự động. Chưa thử điện thoại thật, chưa chạy `build:workers`, chưa kiểm production.
+- **Tiếp theo**: owner yêu cầu commit và push `dev` (19/12); còn owner nghiệm thu, merge `main`, deploy backend trước rồi frontend.

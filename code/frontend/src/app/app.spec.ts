@@ -31,7 +31,7 @@ describe('public shell', () => {
       'mailto:support@memaybooks.com',
     );
     expect(root.querySelector('.utility-ticker-track')?.textContent).toContain(
-      'Sách ngoại văn đã qua sử dụng cho bé · Ảnh thật từng cuốn',
+      'Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%',
     );
 
     const footer = root.querySelector('.site-footer')!;

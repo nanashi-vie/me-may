@@ -54,9 +54,12 @@ public class PublicCatalogueController {
     public BookDtos.Page<Book> books(@RequestParam(required = false) String q,
             @RequestParam(required = false) String category, @RequestParam(required = false) String binding,
             @RequestParam(name = "age", required = false) List<String> ages,
+            @RequestParam(name = "price", required = false) List<String> prices,
+            @RequestParam(name = "level", required = false) List<String> levels,
+            @RequestParam(name = "feature", required = false) List<String> features,
             @RequestParam(name = "topic", required = false) List<String> topics,
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
-        return catalogue.list(q, category, binding, ages, sort, page, null, topics);
+        return catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, topics, sort, page), null);
     }
 
     @GetMapping("/books/{slug}")
@@ -88,9 +91,13 @@ public class PublicCatalogueController {
     public CollectionPage collection(@PathVariable String slug, @RequestParam(required = false) String q,
             @RequestParam(required = false) String category, @RequestParam(required = false) String binding,
             @RequestParam(name = "age", required = false) List<String> ages,
+            @RequestParam(name = "price", required = false) List<String> prices,
+            @RequestParam(name = "level", required = false) List<String> levels,
+            @RequestParam(name = "feature", required = false) List<String> features,
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
         return new CollectionPage(catalogue.collection(slug),
-                catalogue.list(q, category, binding, ages, sort, page, slug));
+                catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, null, sort, page),
+                        slug));
     }
 
     @GetMapping("/topics")
@@ -102,9 +109,13 @@ public class PublicCatalogueController {
     public TopicPage topic(@PathVariable String slug, @RequestParam(required = false) String q,
             @RequestParam(required = false) String category, @RequestParam(required = false) String binding,
             @RequestParam(name = "age", required = false) List<String> ages,
+            @RequestParam(name = "price", required = false) List<String> prices,
+            @RequestParam(name = "level", required = false) List<String> levels,
+            @RequestParam(name = "feature", required = false) List<String> features,
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
         return new TopicPage(catalogue.topic(slug),
-                catalogue.list(q, category, binding, ages, sort, page, null, List.of(slug)));
+                catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, List.of(slug), sort, page),
+                        null));
     }
 
     public record SitemapEntry(String path, java.time.Instant lastModified) {
@@ -131,7 +142,7 @@ public class PublicCatalogueController {
 
     @GetMapping("/taxonomy")
     public Taxonomy taxonomy() {
-        return taxonomy.get();
+        return taxonomy.forCustomers();
     }
 
     @GetMapping("/home")

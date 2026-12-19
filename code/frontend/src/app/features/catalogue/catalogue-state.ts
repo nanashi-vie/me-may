@@ -11,6 +11,8 @@ export const DEFAULT_CATEGORIES: TaxonomyOption<CategoryCode>[] = Object.entries
 export const DEFAULT_AGE_GROUPS: TaxonomyOption<AgeGroup>[] = Object.entries(AGE_LABELS).map(
   ([code, label], sortOrder) => ({ code: code as AgeGroup, label, sortOrder }),
 );
+export const PRICE_RANGES = ['UNDER_30K', 'FROM_30K_TO_50K', 'FROM_50K_TO_100K', 'FROM_100K'] as const;
+const READING_LEVELS = ['PRE_A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 export function categoryLabel(
   code: string,
   list: TaxonomyOption<CategoryCode>[] = DEFAULT_CATEGORIES,
@@ -37,14 +39,18 @@ export function readFilters(p: ParamMap): CatalogueFilter {
         .filter((v) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v)),
     ),
   ];
+  const pick = (key: string, valid: (value: string) => boolean) => [...new Set(p.getAll(key).filter(valid))];
   return {
     q: (p.get('q') || '').trim().slice(0, 200),
     category,
     binding:
-      category && category !== 'BOARD_BOOK' && ['PAPERBACK', 'HARDCOVER'].includes(p.get('binding') || '')
+      category !== 'BOARD_BOOK' && ['PAPERBACK', 'HARDCOVER'].includes(p.get('binding') || '')
         ? p.get('binding')!
         : '',
-    age: [...new Set(p.getAll('age').filter((a) => a in AGE_LABELS))],
+    age: pick('age', (a) => a in AGE_LABELS),
+    price: pick('price', (v) => (PRICE_RANGES as readonly string[]).includes(v)),
+    level: pick('level', (v) => READING_LEVELS.includes(v)),
+    feature: pick('feature', (v) => /^[A-Z][A-Z0-9_]*$/.test(v)).slice(0, 20),
     topic,
     sort: ['price_asc', 'price_desc'].includes(p.get('sort') || '') ? p.get('sort')! : 'newest',
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
@@ -54,9 +60,12 @@ export function filterParams(f: CatalogueFilter): Params {
   return {
     ...(f.q ? { q: f.q } : {}),
     ...(f.category ? { category: f.category } : {}),
-    ...(f.category && f.category !== 'BOARD_BOOK' && f.binding ? { binding: f.binding } : {}),
+    ...(f.category !== 'BOARD_BOOK' && f.binding ? { binding: f.binding } : {}),
     ...(f.age.length ? { age: f.age } : {}),
-    ...(f.topic?.length ? { topic: f.topic } : {}),
+    ...(f.price.length ? { price: f.price } : {}),
+    ...(f.level.length ? { level: f.level } : {}),
+    ...(f.feature.length ? { feature: f.feature } : {}),
+    ...(f.topic.length ? { topic: f.topic } : {}),
     ...(f.sort !== 'newest' ? { sort: f.sort } : {}),
     ...(f.page > 1 ? { page: f.page } : {}),
   };

@@ -128,7 +128,10 @@ export interface CatalogueFilter {
   category: string;
   binding: string;
   age: string[];
-  topic?: string[];
+  price: string[];
+  level: string[];
+  feature: string[];
+  topic: string[];
   sort: string;
   page: number;
 }
