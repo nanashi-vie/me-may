@@ -2,6 +2,7 @@
   <a
     routerLink="/sach"
     [queryParams]="categoryParams('')"
+    [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
     [class.active]="!applied().category"
     [attr.aria-current]="!applied().category ? 'page' : null"
     >{{ i18n.t().catalogue.allBooksTitle }}</a
@@ -10,6 +11,7 @@
     <a
       routerLink="/sach"
       [queryParams]="categoryParams(c.code)"
+      [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
       [class.active]="applied().category === c.code"
       [attr.aria-current]="applied().category === c.code ? 'page' : null"
       >{{ i18n.categoryLabel(c.code, c.label) }}</a
@@ -90,6 +92,7 @@
         <a
           [routerLink]="[]"
           [queryParams]="bindingParams('')"
+          [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
           [class.active]="!applied().binding"
           [attr.aria-current]="!applied().binding ? 'page' : null"
           >{{ i18n.t().catalogue.bindingAll }}</a
@@ -97,6 +100,7 @@
         <a
           [routerLink]="[]"
           [queryParams]="bindingParams('PAPERBACK')"
+          rel="nofollow"
           [class.active]="applied().binding === 'PAPERBACK'"
           [attr.aria-current]="applied().binding === 'PAPERBACK' ? 'page' : null"
           >{{ i18n.t().catalogue.bindingPaperback }}</a
@@ -104,6 +108,7 @@
         <a
           [routerLink]="[]"
           [queryParams]="bindingParams('HARDCOVER')"
+          rel="nofollow"
           [class.active]="applied().binding === 'HARDCOVER'"
           [attr.aria-current]="applied().binding === 'HARDCOVER' ? 'page' : null"
           >{{ i18n.t().catalogue.bindingHardcover }}</a
@@ -127,7 +132,7 @@
             <app-book-card [book]="b" [now]="now()" [showCode]="false" />
           }
         </div>
-        <app-pagination class="pagination" [localized]="true" [page]="page()!.page" [totalPages]="page()!.totalPages" [disabled]="loading()" (pageChange)="changePage($event)" />
+        <app-pagination class="pagination" [localized]="true" [page]="page()!.page" [totalPages]="page()!.totalPages" [disabled]="loading()" [pageQuery]="pageQuery" [nofollow]="isFacetOrSearch()" (pageChange)="changePage($event)" />
       } @else {
         <div class="empty">
           <h2>{{ i18n.t().catalogue.emptyTitle }}</h2>

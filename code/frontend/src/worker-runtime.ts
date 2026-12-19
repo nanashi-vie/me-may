@@ -76,6 +76,15 @@ export async function handleWorkerRequest(
   } catch {
     return noStore(new Response('Invalid server configuration', { status: 503 }));
   }
+  const siteUrl = new URL(origins.MEMAY_SITE_ORIGIN);
+  if (url.protocol === 'http:' && siteUrl.protocol === 'https:' && url.host === siteUrl.host) {
+    return noStore(
+      new Response(null, {
+        status: 301,
+        headers: { Location: `${origins.MEMAY_SITE_ORIGIN}${url.pathname}${url.search}` },
+      }),
+    );
+  }
   if (url.origin !== origins.MEMAY_SITE_ORIGIN) {
     return noStore(new Response('Unrecognized site origin', { status: 400 }));
   }

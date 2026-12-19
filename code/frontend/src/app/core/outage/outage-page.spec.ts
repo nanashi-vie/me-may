@@ -26,6 +26,7 @@ describe('OutagePage', () => {
     expect(headers.get('retry-after')).toBe('300');
     expect(headers.get('cache-control')).toBe('no-store');
     expect(TestBed.inject(Title).getTitle()).toBe('Tiệm tạm nghỉ | Mẹ Mây');
-    expect(TestBed.inject(Meta).getTag('name="robots"')?.content).toContain('noindex');
+    expect(TestBed.inject(Meta).getTag('name="robots"')).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
   });
 });

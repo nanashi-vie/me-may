@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Pagination, pageTokens } from './pagination';
 
 describe('Pagination', () => {
@@ -79,5 +80,29 @@ describe('Pagination', () => {
     f.detectChanges();
     expect(button('Trang sau').disabled).toBe(true);
     expect(button('Trang trước').disabled).toBe(false);
+  });
+
+  it('renders crawlable anchor links with rel attributes when pageQuery is provided', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const f = TestBed.createComponent(Pagination);
+    f.componentRef.setInput('page', 1);
+    f.componentRef.setInput('totalPages', 5);
+    f.componentRef.setInput('pageQuery', (p: number) => (p === 0 ? {} : { page: p + 1 }));
+    f.detectChanges();
+
+    const prev = f.nativeElement.querySelector('a[aria-label="Trang trước"]') as HTMLAnchorElement;
+    const next = f.nativeElement.querySelector('a[aria-label="Trang sau"]') as HTMLAnchorElement;
+    const current = f.nativeElement.querySelector('a[aria-current="page"]') as HTMLAnchorElement;
+    const page3 = f.nativeElement.querySelector('a[aria-label="Trang 3"]') as HTMLAnchorElement;
+    expect(prev.getAttribute('rel')).toBe('prev');
+    expect(next.getAttribute('rel')).toBe('next');
+    expect(current.textContent?.trim()).toBe('2');
+    expect(page3.getAttribute('href')).toContain('page=3');
+
+    f.componentRef.setInput('nofollow', true);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('a[aria-label="Trang trước"]')?.getAttribute('rel')).toBe('nofollow prev');
+    expect(f.nativeElement.querySelector('a[aria-label="Trang sau"]')?.getAttribute('rel')).toBe('nofollow next');
+    expect(f.nativeElement.querySelector('a[aria-label="Trang 3"]')?.getAttribute('rel')).toBe('nofollow');
   });
 });

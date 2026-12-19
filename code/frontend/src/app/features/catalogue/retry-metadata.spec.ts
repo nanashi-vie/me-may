@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { Meta, Title } from '@angular/platform-browser';
+import { PageMetadata } from '../../core/page-metadata';
 import { HomePage } from '../home/home-page';
 import { FlashSalePage } from './flash-sale-page/flash-sale-page';
 import { PublicApi } from './public-api';
@@ -71,4 +72,21 @@ describe('Leaving page cancels its metadata updates', () => {
       pending.error({ status: 503 });
       expect(TestBed.inject(Title).getTitle()).toBe('Next page');
     });
+});
+
+describe('PageMetadata unavailable status robots handling', () => {
+  it('omits noindex for temporary 503 errors and keeps noindex for 404', () => {
+    TestBed.configureTestingModule({});
+    const metadata = TestBed.inject(PageMetadata);
+    const meta = TestBed.inject(Meta);
+
+    metadata.set('Book | Mẹ Mây', 'Desc', '/sach/book-mm-000001');
+    metadata.unavailable(503);
+    expect(meta.getTag('name="robots"')).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+
+    metadata.unavailable(404);
+    expect(meta.getTag('name="robots"')?.content).toContain('noindex');
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+  });
 });

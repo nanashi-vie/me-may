@@ -279,7 +279,7 @@
       />
       @if (b.publisher) {
         <div class="see-more-wrap">
-          <a [routerLink]="['/sach']" [queryParams]="{ q: b.publisher }">{{ i18n.t().catalogue.seeAllLink }}</a>
+          <a [routerLink]="['/sach']" [queryParams]="{ q: b.publisher }" rel="nofollow">{{ i18n.t().catalogue.seeAllLink }}</a>
         </div>
       }
     } @else {
