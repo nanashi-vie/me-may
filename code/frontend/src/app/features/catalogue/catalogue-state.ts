@@ -61,8 +61,29 @@ export function filterParams(f: CatalogueFilter): Params {
     ...(f.page > 1 ? { page: f.page } : {}),
   };
 }
+export function cleanCredit(value: string | null | undefined): string {
+  const trimmed = (value ?? '').trim();
+  return !trimmed || /^unknown$/i.test(trimmed) ? '' : trimmed;
+}
+export function cleanMetaDescription(
+  text: string | null | undefined,
+  fallback: string,
+  max = 160,
+): string {
+  const normalized = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!normalized) return fallback;
+  if (normalized.length <= max) return normalized;
+  const slice = normalized.slice(0, max);
+  const lastSpace = slice.lastIndexOf(' ');
+  return (lastSpace > max / 2 ? slice.slice(0, lastSpace) : slice).trimEnd() + '…';
+}
 export function bookTitle(b: PublicBook) {
-  return [b.title, b.publisher, b.author, b.ageGroups.map((a) => AGE_LABELS[a]).join(', ')]
+  return [
+    b.title,
+    cleanCredit(b.publisher),
+    cleanCredit(b.author),
+    b.ageGroups.map((a) => AGE_LABELS[a]).join(', '),
+  ]
     .filter(Boolean)
     .join(' | ');
 }

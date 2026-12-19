@@ -1,9 +1,19 @@
 import { PublicSkeleton } from '../public-skeleton/public-skeleton';
 import { publicPicture } from '../catalogue-state';
-import { bookPrice, bookTitle, countdownParts, discountPercent, effectiveBook, enquiryText } from '../catalogue-state';
+import {
+  bookPrice,
+  bookTitle,
+  cleanCredit,
+  cleanMetaDescription,
+  countdownParts,
+  discountPercent,
+  effectiveBook,
+  enquiryText,
+} from '../catalogue-state';
 import { firstValueFrom } from 'rxjs';
 import {
   Component,
+  DestroyRef,
   RESPONSE_INIT,
   inject,
   signal,
@@ -14,7 +24,7 @@ import {
   Injector,
   afterNextRender,
 } from '@angular/core';
-import { isPlatformServer, Location } from '@angular/common';
+import { DOCUMENT, isPlatformServer, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { bookCodeFromParam, bookPath } from '../book-url';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -483,6 +493,7 @@ export class BookDetail {
   private routeCode() {
     return bookCodeFromParam(this.route.snapshot.paramMap.get('slug'));
   }
+  private readonly document = inject(DOCUMENT);
   private readonly meta = inject(PageMetadata);
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   readonly origin = inject(PUBLIC_SITE_ORIGIN);
@@ -537,6 +548,7 @@ export class BookDetail {
       this.syncMetadata();
     });
     const injector = inject(Injector);
+    inject(DestroyRef).onDestroy(() => this.clearStructuredData());
     afterNextRender(() => {
       if (!hasAdminHint()) return;
       injector.get(AuthService).refresh().subscribe({ next: (u) => this.admin.set(!!u), error: () => this.admin.set(false) });
@@ -618,6 +630,7 @@ export class BookDetail {
     if (error) {
       this.related.set(null);
       if (this.response) this.response.status = error;
+      this.clearStructuredData();
       this.meta.unavailable(error);
       return;
     }
@@ -629,6 +642,7 @@ export class BookDetail {
   private syncMetadata() {
     const err = this.error();
     if (err) {
+      this.clearStructuredData();
       this.meta.unavailable(err);
       return;
     }
@@ -636,11 +650,86 @@ export class BookDetail {
     if (b) {
       this.meta.set(
         bookTitle(b) + ' | Mẹ Mây',
-        b.description?.slice(0, 180) || b.title,
+        cleanMetaDescription(b.description, bookTitle(b)),
         bookPath(b),
         this.shareImage(b),
       );
+      this.syncStructuredData(b);
     }
+  }
+  private clearStructuredData() {
+    this.document.head.querySelectorAll('script[data-book-ld]').forEach((s) => s.remove());
+  }
+  private syncStructuredData(b: PublicBook) {
+    this.clearStructuredData();
+    const url = this.origin + bookPath(b);
+    const author = cleanCredit(b.author);
+    const publisher = cleanCredit(b.publisher);
+    const image = this.shareImage(b);
+    const format =
+      b.binding === 'HARDCOVER' || b.categoryCode === 'BOARD_BOOK'
+        ? 'https://schema.org/Hardcover'
+        : b.binding === 'PAPERBACK'
+          ? 'https://schema.org/Paperback'
+          : undefined;
+    const effective = effectiveBook(b, this.clock.now() || Date.now());
+    const singlePrice =
+      effective.salePriceVnd ??
+      (effective.priceMinVnd !== null && effective.priceMinVnd === effective.priceMaxVnd
+        ? effective.priceMinVnd
+        : null);
+    const offers =
+      singlePrice !== null
+        ? { '@type': 'Offer', priceCurrency: 'VND', price: singlePrice, url }
+        : effective.priceMinVnd !== null && effective.priceMaxVnd !== null
+          ? {
+              '@type': 'AggregateOffer',
+              priceCurrency: 'VND',
+              lowPrice: effective.priceMinVnd,
+              highPrice: effective.priceMaxVnd,
+              url,
+            }
+          : undefined;
+    const bookSchema: Record<string, unknown> = {
+      '@type': 'Book',
+      name: b.title,
+      url,
+      identifier: b.bookCode,
+      description: cleanMetaDescription(b.description, bookTitle(b), 500),
+      ...(image ? { image: this.origin + image } : {}),
+      ...(author ? { author: { '@type': 'Person', name: author } } : {}),
+      ...(publisher ? { publisher: { '@type': 'Organization', name: publisher } } : {}),
+      ...(format ? { bookFormat: format } : {}),
+      ...(offers ? { offers } : {}),
+    };
+    const crumbs = this.breadcrumbs(b);
+    const breadcrumbSchema = {
+      '@type': 'BreadcrumbList',
+      itemListElement: crumbs.map((item, idx) => {
+        const params = item.queryParams
+          ? '?' + new URLSearchParams(item.queryParams as Record<string, string>).toString()
+          : '';
+        const itemUrl = item.link
+          ? this.origin + item.link + params
+          : idx === crumbs.length - 1
+            ? url
+            : undefined;
+        return {
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: item.label,
+          ...(itemUrl ? { item: itemUrl } : {}),
+        };
+      }),
+    };
+    const script = this.document.createElement('script');
+    script.type = 'application/ld+json';
+    script.setAttribute('data-book-ld', '');
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [bookSchema, breadcrumbSchema],
+    }).replace(/</g, '\\u003c');
+    this.document.head.appendChild(script);
   }
   refresh() {
     this.refreshRequests.next();

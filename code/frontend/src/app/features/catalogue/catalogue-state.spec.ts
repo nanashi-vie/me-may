@@ -5,6 +5,7 @@ import {
   countdownDayParts,
   filterParams,
   bookTitle,
+  cleanMetaDescription,
   enquiryText,
   countdown,
   countdownParts,
@@ -72,6 +73,13 @@ describe('Public catalogue state', () => {
   });
   it('joins only populated title fields without excess separators', () => {
     expect(bookTitle(book)).toBe('A book | Author | 4–6');
+    expect(bookTitle({ ...book, publisher: 'Unknown', author: ' unknown ' })).toBe('A book | 4–6');
+  });
+  it('cleans meta descriptions by collapsing whitespace and truncating at word boundaries', () => {
+    expect(cleanMetaDescription('  Line 1\n\nLine 2  ', 'Fallback')).toBe('Line 1 Line 2');
+    expect(cleanMetaDescription('   ', 'Fallback')).toBe('Fallback');
+    const longText = 'One two three four five six seven eight nine ten';
+    expect(cleanMetaDescription(longText, 'Fallback', 20)).toBe('One two three four…');
   });
   it('uses the confirmed price and the same wording whether or not the book is in stock', () => {
     expect(enquiryText(book, 'http://localhost:4200/sach/mm-000001')).toContain('7.000 đ');

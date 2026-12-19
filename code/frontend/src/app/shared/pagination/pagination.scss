@@ -10,7 +10,8 @@ nav {
   gap: 4px;
   padding-block: 12px;
 }
-button {
+button,
+a.page-item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -25,18 +26,22 @@ button {
   background: transparent;
   color: var(--ink, #292724);
   font: 800 1rem/1 var(--font-sans, sans-serif);
+  text-decoration: none;
   cursor: pointer;
 }
-button:hover:not(:disabled):not([aria-current]) {
+button:hover:not(:disabled):not([aria-current]),
+a.page-item:hover:not([aria-current]) {
   background: color-mix(in srgb, var(--admin-primary, var(--red, #b32635)) 12%, transparent);
   color: var(--admin-primary, var(--red, #b32635));
 }
-button[aria-current] {
+button[aria-current],
+a.page-item[aria-current] {
   // --action retains a white-text-safe brand red in both public themes.
   background: var(--admin-primary, var(--action, #b32635));
   color: #fff;
 }
-button:focus-visible {
+button:focus-visible,
+a.page-item:focus-visible {
   outline: 2px solid var(--admin-primary, var(--red, #b32635));
   outline-offset: 2px;
 }

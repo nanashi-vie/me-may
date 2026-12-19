@@ -76,10 +76,10 @@ export class OutagePage {
     }
     const meta = inject(PageMetadata);
     const doc = inject(DOCUMENT);
-    meta.admin(this.i18n.t().layout.outageMetaTitle);
+    meta.temporaryError(this.i18n.t().layout.outageMetaTitle);
     effect(() => {
       doc.documentElement.lang = this.i18n.lang() === 'en-US' ? 'en' : 'vi';
-      meta.admin(this.i18n.t().layout.outageMetaTitle);
+      meta.temporaryError(this.i18n.t().layout.outageMetaTitle);
     });
     inject(DestroyRef).onDestroy(() => {
       doc.documentElement.lang = 'vi';
