@@ -6740,3 +6740,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra đã chạy** (từ `code/frontend` trong `../me-may-ui`): `npm test -- --watch=false` đạt `121` file / `1185` test (`0` lỗi); `npm run build` và `npm run build:workers` đều thoát `0` (cảnh báo initial bundle `506.78 kB` vượt budget `500 kB` `6.78 kB` do bộ từ điển i18n, cùng 2 cảnh báo SCSS có sẵn ở `book-detail.scss` và `search-bar.scss`). Chưa kiểm trình duyệt live.
 - **Branch & giới hạn**: hoàn tất trên `dev-ui`, push `origin/dev-ui`, gộp và push `origin/dev` (không merge `main`). Backend và checkout chính không bị sửa ngoài phạm vi merge.
 - **Tiếp theo**: owner kiểm tra trực quan giao diện Tiếng Anh trên trình duyệt local (desktop & mobile) rồi duyệt merge `main` / deploy frontend.
+
+### 2026-12-19 — PUBLIC-SCROLL-TOP-01 — Mở sách khác không về đầu trang
+
+- **Yêu cầu**: owner báo cuộn xuống gần footer rồi bấm một cuốn sách thì trang vẫn đứng ở vị trí cũ.
+- **Nguyên nhân**: router không bật khôi phục vị trí cuộn và không có code nào đưa trang về đầu. Tái hiện trước khi sửa: `/sach` → sách còn ở 1399px, sách → sách còn ở 1785px.
+- **Sửa**: `code/frontend/src/app/app.ts` cuộn về đầu ở `NavigationEnd` khi đường dẫn public đổi; bỏ qua Back/Forward, link có `#`, đổi query và admin. Không dùng `scrollPositionRestoration` vì nó cuộn cả khi đổi query (bộ lọc, tab admin). Thêm `app.scroll.spec.ts`; cập nhật DESIGN mục 12.
+- **Kiểm tra** (`code/frontend`): test mới fail trước khi sửa; sau sửa `npx ng test --watch=false` 1198 test đạt; `npx ng build` đạt, còn 3 cảnh báo vượt budget (initial, search-bar.scss, book-detail.scss). Trình duyệt local: catalogue → sách, sách → sách, footer → chính sách, footer → `/sach` đều về 0; Back trả về 1399px; link FAQ vẫn cuộn tới mục. Chưa thử trên điện thoại thật và chưa kiểm production.
+- **Tiếp theo**: owner yêu cầu commit và push `dev` (19/12); còn owner merge `main` và deploy frontend.
