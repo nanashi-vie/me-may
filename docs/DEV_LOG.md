@@ -6801,3 +6801,35 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp verify` 884 test đạt (3 bỏ qua); `code/frontend`: `npm test -- --watch=false` 122 file / 1223 test đạt, sau khi tách style chạy lại 503 test đơn hàng đạt; `npm run build` đạt (3 cảnh báo budget sẵn có). Trình duyệt local: tiền sách trên card ở năm tab khớp tổng tính từ `me_may_dev`; đơn Đang keep, Nháp thiếu SĐT, ghim khi cuộn, 375px không tràn. Đã chốt thật rồi mở lại DH-000018 (đơn thử local), nên đơn này có thêm một lần chốt/mở lại trong lịch sử. Chưa chạy: `build:workers`, production.
 - **Git**: commit và push `origin/dev` theo yêu cầu owner (không merge `main`). Tài liệu COMBO/VISUAL_SEARCH có sẵn trong cây làm việc không thuộc ticket này, để nguyên chưa commit.
 - **Tiếp theo**: owner merge `main`; **deploy backend trước frontend** (backend cũ bỏ qua tham số tab nên card sẽ ghi tên tab nhưng ra số của mọi đơn).
+
+### 2026-12-20 — ORDER-ITEM-SAVE-BOOK-01 — Thiết kế lưu Sách ngoài vào danh sách sách
+
+- **Yêu cầu**: tận dụng thông tin gõ khi thêm Sách ngoài vào đơn để tạo sẵn sách trên web (tên, thể loại, khối lượng, lô vào ghi chú nội bộ).
+- **Owner chốt**: có ô tích; chỉ lưu thông tin, tồn 0, có mã MM, Chưa xuất bản; lưu cùng lúc với dòng đơn; đồng ý các quy tắc trong [spec](specs/ORDER_ITEM_SAVE_BOOK.md).
+- **File**: spec mới, `docs/README.md`, `docs/PROGRESS.md`. Chỉ đọc code, chưa sửa code, chưa chạy test.
+- **Git**: còn local trên `dev`, chưa commit.
+- **Tiếp theo**: owner duyệt spec, rồi viết plan.
+
+### 2026-12-20 — ORDER-LOT-LIST-01 — Thiết kế danh sách Lô hàng có quản lý
+
+- **Yêu cầu**: lô gõ nhầm còn lưu vết trong gợi ý, chủ muốn xóa; owner muốn siết thay vì lấy theo lịch sử.
+- **Owner chốt**: xóa lô đã có sách = gộp vào lô đúng; có bảng danh sách lô, dòng đơn vẫn giữ tên lô (cách 2). Cũng trong phiên này owner đã duyệt spec ORDER-ITEM-SAVE-BOOK-01.
+- **File**: [spec](specs/ORDER_LOTS.md), `docs/README.md`, `docs/PROGRESS.md`. Chỉ đọc code, chưa sửa code, chưa chạy test.
+- **Git**: còn local trên `dev`, chưa commit.
+- **Tiếp theo**: owner duyệt spec, rồi viết plan cho cả hai việc, lô hàng trước.
+
+### 2026-12-20 — ORDER-LOT-LIST-01, ORDER-ITEM-SAVE-BOOK-01 — Owner duyệt spec, viết kế hoạch
+
+- **Kết quả**: [plan Lô hàng](specs/ORDER_LOTS_PLAN.md) 7 task, [plan lưu Sách ngoài](specs/ORDER_ITEM_SAVE_BOOK_PLAN.md) 3 task; làm Lô hàng trước.
+- **Quyết định kỹ thuật**: gộp/đổi tên lô dùng khóa advisory chung, thao tác ghi dòng sách giữ khóa chia sẻ từ đầu (kể cả tách đơn, sửa đơn Hoàn tất, nhập Excel) để dòng đang lưu dở không mang lô sai trở lại và tránh deadlock.
+- **Kiểm tra**: chỉ đọc code và tự rà plan với spec. Chưa sửa code, chưa chạy test.
+- **Tiếp theo**: owner xem plan, chọn cách thực thi; tạo branch `claude/order-lots` từ `dev`, bắt đầu Task 1.
+
+### 2026-12-20 — ORDER-LOT-LIST-01 — Đã code danh sách Lô hàng
+
+- **Yêu cầu**: owner chọn làm thẳng trong phiên. Branch `claude/order-lots` từ `257fc2e`, checkout chính.
+- **Thay đổi**: V55 `order_lot`; `OrderLotService`/`OrderLotController` (tạo, đổi tên, gộp, xóa, audit); dòng sách, sửa đơn Hoàn tất, tách đơn và Nhập lại Excel dùng danh sách này; frontend `LotPicker` trong hộp Thêm sách và `LotManager` ở danh sách đơn.
+- **Quyết định**: khóa advisory chung cho cả danh sách lô thay khóa từng lô; thao tác ghi dòng giữ khóa chia sẻ trước khi ghi. Tên lô gửi dạng số JSON được đọc như chữ.
+- **Kiểm tra**: `bash code/backend/run-local.sh -B -ntp clean verify` (root) → 910 test, 0 lỗi, 3 live bỏ qua, BUILD SUCCESS. `code/frontend`: `npm test` → 1257 đạt; `npm run build` đạt, còn 3 cảnh báo budget ở bundle chung, `book-detail.scss`, `search-bar.scss` (không phải file của thay đổi này). Test có ca gộp trong lúc dòng hoặc tách đơn đang lưu dở. **Chưa chạy** trình duyệt local: làm cùng ORDER-ITEM-SAVE-BOOK-01.
+- **Lưu ý môi trường**: IDE ghi class lỗi vào `code/backend/target`, nên chạy Maven kèm `clean`.
+- **Tiếp theo**: ORDER-ITEM-SAVE-BOOK-01 trên branch xếp chồng `claude/order-save-book`; COMBO và VISUAL_SEARCH phải đổi số migration vì V55 đã dùng.

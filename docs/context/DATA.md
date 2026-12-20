@@ -305,6 +305,7 @@ V50 (09/12/2026) xóa `orders.discount_amount` (giảm giá đơn chưa từng d
 V51 (10/12/2026) thêm `order_items.checked_at/checked_by` (dấu đối chiếu, nullable), đánh dấu sẵn mọi dòng của đơn
 Đang đóng gói/Hoàn tất, và đổi mọi `orders.fulfillment_type` thành KEEP (mặc định KEEP; CHECK cũ giữ nguyên).
 V52 (11/12/2026) bỏ CHECK `order_items_lot_manual_check`: `lot_label` dùng cho cả dòng CATALOG; không đổi dữ liệu cũ.
+V55 (20/12/2026) thêm `order_lot(id, name, key UNIQUE, created_at, created_by)`, nạp từ các `lot_label` đang có; không sửa `order_items`.
 Customer.orderCount là read aggregate OWNER, không lưu cột counter; STAFF null.
 Bằng chứng transaction/concurrency/privacy: [ORDER_VERIFICATION](../verification/ORDER_VERIFICATION.md).
 
