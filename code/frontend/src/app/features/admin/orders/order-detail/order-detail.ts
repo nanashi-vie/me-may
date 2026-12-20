@@ -897,6 +897,12 @@ export class OrderDetailPage {
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
         this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
+        // Merged or renamed on another page meanwhile: what was typed stays, the list is read again.
+        const lotGone = e.error?.fieldErrors?.lotLabel?.[0];
+        if (lotGone && this.itemForm()?.visible()) {
+          this.itemForm()!.error.set(lotGone);
+          this.itemForm()!.reloadLots();
+        }
         this.shippingForm()?.error.set(orderError(e));
         // The bill form shows what went wrong and holds the retry.
         if (p.kind === 'command' && p.action === 'finalize') this.selectTab('bill');

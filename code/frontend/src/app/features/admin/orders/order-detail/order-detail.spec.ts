@@ -52,7 +52,7 @@ async function setup(id = '1', queryParams: Record<string, string> = {}, page: a
     matches: vi.fn(() => of({ items: [] })),
     addItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
     updateItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
-    lots: vi.fn(() => of([])),
+    lots: vi.fn((_all?: boolean) => of(['Lô 1', 'Lô Mỹ 11'])),
     shippingQuote: vi.fn((..._args: any[]) =>
       of({ actualFee: null, insuranceFee: null, jntTotal: null, shopExtra: null, customerFeeSuggestion: null, codSuggestion: null, codShortfall: null } as any),
     ),
@@ -99,6 +99,20 @@ describe('OrderDetail', () => {
     c.itemSaved({} as any);
     expect(api.updateItem).toHaveBeenCalledOnce();
     expect(read).toHaveBeenCalledOnce();
+  });
+  it('says the lot is gone and reads the list again when it was merged elsewhere', async () => {
+    const { c, api } = await setup();
+    const message = 'Chưa có lô này. Bấm Tạo lô mới hoặc chọn lô có sẵn.';
+    api.addItem.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', message: 'Dữ liệu không hợp lệ', fieldErrors: { lotLabel: [message] } } })));
+    const form = c.itemForm()!;
+    form.open(c.order()!);
+    form.model.title = 'Đang nhập';
+    api.lots.mockClear();
+    c.itemSaved({} as any);
+    expect(form.error()).toBe(message);
+    expect(form.visible()).toBe(true);
+    expect(form.model.title).toBe('Đang nhập');
+    expect(api.lots).toHaveBeenCalledExactlyOnceWith(true);
   });
   it('keeps the form open on the reloaded order after "Thêm và nhập tiếp"', async () => {
     const { c, api } = await setup();

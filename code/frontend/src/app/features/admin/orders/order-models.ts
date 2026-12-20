@@ -300,6 +300,19 @@ export interface DuplicateCustomerMatch {
   customerCode: string;
   fullName: string;
 }
+/** One lot of the official list; books counts its copies in every order, whatever the state. */
+export interface LotRow {
+  id: string;
+  name: string;
+  books: number;
+  lastUsedAt: string | null;
+}
+/** A lot renamed or merged; to is null when an empty lot was removed. */
+export interface LotChange {
+  from: string;
+  to: string | null;
+  books: number;
+}
 export interface MutationResult {
   id: string;
   orderCode: string;

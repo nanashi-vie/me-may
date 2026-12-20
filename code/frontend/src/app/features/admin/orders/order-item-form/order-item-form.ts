@@ -30,10 +30,11 @@ import {
   OrderItem,
   Page,
 } from '../order-models';
-import { integer, product, vnd } from '../order-values';
+import { integer, listedLot, product, vnd } from '../order-values';
 import { CorrectionRow, stockNeed } from '../order-correction';
 import { TitleSuggest, reveal } from './title-suggest';
 import { fold, matchCategories } from './category-match';
+import { LotPicker } from './lot-picker';
 /** Lot of the line added last that has one, website or outside book, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail, rows: CorrectionRow[] | null) {
   const staged = rows?.filter((r) => !r.original && r.line?.lotLabel).at(-1)?.line?.lotLabel;
@@ -70,7 +71,7 @@ interface SourceDraft {
 }
 @Component({
   selector: 'app-order-item-form',
-  imports: [CoverThumb, NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest],
+  imports: [CoverThumb, NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest, LotPicker],
   templateUrl: './order-item-form.html',
   styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
@@ -130,8 +131,8 @@ export class OrderItemForm {
     categoryCode: null as string | null,
     categoryText: '',
   };
-  /** Suggestions for the lot box; typing a new name is always allowed. */
-  readonly lots = signal<string[]>([]);
+  /** The official lots; null until they load or when they failed to, the server then checks the name. */
+  readonly lots = signal<string[] | null>(null);
   /** Categories for the type-to-filter box; empty when they failed to load, the box then stays optional. */
   readonly categories = signal<TaxonomyOption[]>([]);
   readonly categoryOpen = signal(false);
@@ -227,10 +228,7 @@ export class OrderItemForm {
       });
     this.syncCategoryText();
     this.initial = JSON.stringify(this.model);
-    this.api
-      .lots()
-      .pipe(catchError(() => of([] as string[])))
-      .subscribe((lots) => this.lots.set(lots));
+    this.reloadLots();
     this.visible.set(true);
     this.opener = document.activeElement as HTMLElement;
     this.dialog()?.nativeElement.showModal?.();
@@ -238,6 +236,24 @@ export class OrderItemForm {
     this.q = (staged && item?.sourceType === 'CATALOG' && item.bookCodeSnapshot) || '';
     if (this.model.sourceType !== 'MANUAL') this.search();
     this.wantFocus.set(!item);
+  }
+  reloadLots() {
+    this.api
+      .lots(true)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((lots) => this.lots.set(lots));
+  }
+  lotCreated(name: string) {
+    this.lots.update((lots) => (!lots || listedLot(lots, name) ? lots : [name, ...lots]));
+  }
+  /** A typed lot that is not on the list: it has to be created first, so a typing slip never becomes a lot. */
+  lotUnknown() {
+    const lots = this.lots();
+    const name = this.model.lotLabel.trim();
+    return !!lots && !!name && !listedLot(lots, name);
   }
   /** The other source was just picked: puts this side away and brings back what was typed on that one. */
   sourceChanged() {
@@ -567,7 +583,7 @@ export class OrderItemForm {
       (!this.requiresReason() || !!m.reason.trim()) &&
       (!this.staged() || !this.item || this.changed() || this.restocking()) &&
       !!m.soldOn && m.soldOn <= shopDay() &&
-      !!m.lotLabel.trim() && m.lotLabel.trim().length <= 60 &&
+      !!m.lotLabel.trim() && m.lotLabel.trim().length <= 60 && !this.lotUnknown() &&
       !this.categoryInvalid() &&
       (m.sourceType === 'CATALOG'
         ? !!m.bookCopyId
@@ -591,7 +607,7 @@ export class OrderItemForm {
       unitWeightGrams: m.unitWeightGrams,
       reason: m.reason.trim() || null,
       soldOn: m.soldOn,
-      lotLabel: m.lotLabel.trim(),
+      lotLabel: listedLot(this.lots() ?? [], m.lotLabel) ?? m.lotLabel.trim(),
       categoryCode: m.sourceType === 'MANUAL' ? m.categoryCode : null,
       addStock: restock?.add ?? null,
       expectedStock: restock?.stock ?? null,

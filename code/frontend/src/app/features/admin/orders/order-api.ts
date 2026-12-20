@@ -10,6 +10,8 @@ import {
   ItemWrite,
   JntQuote,
   JntQuoteQuery,
+  LotChange,
+  LotRow,
   ManualTitle,
   MatchResult,
   MutationResult,
@@ -85,6 +87,21 @@ export class OrderApi {
   lots(all = false) {
     return this.http.get<string[]>('/orders/lots', all ? new HttpParams().set('all', 'true') : undefined);
   }
+  /** Every lot with its copies, for managing the list. */
+  lotRows() {
+    return this.http.get<LotRow[]>('/orders/lots/manage');
+  }
+  /** confirmSimilar: the owner was told about a nearly identical lot and still wants this one. */
+  createLot(name: string, confirmSimilar = false) {
+    return this.http.mutate<LotRow>('POST', '/orders/lots', { name, confirmSimilar });
+  }
+  renameLot(id: string, name: string, confirmSimilar = false) {
+    return this.http.mutate<LotChange>('PUT', this.lotPath(id), { name, confirmSimilar });
+  }
+  /** Books of the lot go to mergeIntoId; expectedBooks is the count the owner saw. */
+  deleteLot(id: string, expectedBooks: number, mergeIntoId: string | null) {
+    return this.http.mutate<LotChange>('DELETE', this.lotPath(id), { expectedBooks, mergeIntoId });
+  }
   matches(title: string) {
     return this.http.get<MatchResult>(
       '/orders/catalog-match',
@@ -145,6 +162,9 @@ export class OrderApi {
   private send(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: object) {
     const frozen = JSON.parse(JSON.stringify(body));
     return this.http.mutate<MutationResult>(method, path, frozen);
+  }
+  private lotPath(id: string) {
+    return '/orders/lots/' + encodeURIComponent(id);
   }
   private path(id: string) {
     return '/orders/' + encodeURIComponent(id);

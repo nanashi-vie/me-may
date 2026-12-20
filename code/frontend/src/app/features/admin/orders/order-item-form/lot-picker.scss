@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+.category-box li {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.category-box ul {
+  z-index: 7;
+  max-height: 220px;
+}
+.create {
+  border-top: 1px solid var(--line);
+  color: #2563eb;
+  font-weight: 600;
+}
+.similar {
+  margin: 8px 0 0;
+}
+.similar p {
+  margin: 0 0 8px;
+}
+.error {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+}

@@ -13,7 +13,7 @@ import { startRows } from '../order-correction';
 function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
-    lots: vi.fn(() => of(['Lô Mỹ 11'])),
+    lots: vi.fn((_all?: boolean): Observable<string[]> => of(['Lô Mỹ 11', 'Lô 1', 'Lô 3', 'Lô 9', 'Lô 12', 'sunhi'])),
     manualTitles: vi.fn((_q: string): Observable<any[]> => of([])),
     matches: vi.fn(() => of({ normalizedTitle: 'outside', fingerprint: 'fp', items: [] })),
   };
@@ -814,17 +814,14 @@ describe('OrderItemForm', () => {
         { id: '3', sourceType: 'MANUAL', lotLabel: 'Lô Mỹ 11', addedAt: '2026-11-27T03:00:00Z' },
       ],
     } as OrderDetail;
-    it('starts a new outside book with the lot of the last one, offers recent lots and sends it trimmed', () => {
+    it('starts a new outside book with the lot of the last one, reads every lot and sends it trimmed', () => {
       const { c, f, api } = setup();
       c.open(withLots);
       c.model.sourceType = 'MANUAL';
       c.sourceChanged();
       f.detectChanges();
-      expect(api.lots).toHaveBeenCalled();
+      expect(api.lots).toHaveBeenCalledExactlyOnceWith(true);
       expect(c.model.lotLabel).toBe('Lô Mỹ 11');
-      const box = f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement;
-      expect(box.getAttribute('list')).toBe('order-lots');
-      expect(f.nativeElement.querySelector('#order-lots option')?.getAttribute('value')).toBe('Lô Mỹ 11');
       Object.assign(c.model, { title: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, lotLabel: '  Lô 12 ' });
       const saved = vi.fn();
       c.saved.subscribe(saved);
@@ -887,6 +884,39 @@ describe('OrderItemForm', () => {
       box.dispatchEvent(new Event('input'));
       f.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'sunhi' }));
+    });
+    const typed = (lot: string, lots?: Observable<string[]>) => {
+      const t = setup();
+      if (lots) t.api.lots.mockReturnValue(lots);
+      t.c.open(withLots);
+      t.c.choose(book);
+      Object.assign(t.c.model, { unitPriceVnd: 1000, lotLabel: lot });
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      return { ...t, saved };
+    };
+    it('cannot save a lot that is not on the list', () => {
+      const { c, saved } = typed('Lô lạ');
+      c.submit();
+      expect(c.lotUnknown()).toBe(true);
+      expect(saved).not.toHaveBeenCalled();
+    });
+    it('can save once the new lot was created', () => {
+      const { c, saved } = typed('Lô lạ');
+      c.lotCreated('Lô lạ');
+      c.submit();
+      expect(c.lots()?.[0]).toBe('Lô lạ');
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô lạ' }));
+    });
+    it('sends the listed spelling of the lot', () => {
+      const { c, saved } = typed(' LÔ  mỹ 11 ');
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô Mỹ 11' }));
+    });
+    it('leaves the check to the server when the list did not load', () => {
+      const { c, saved } = typed('Lô cũ', throwError(() => new Error('offline')));
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô cũ' }));
     });
     it('keeps the lot when the source changes', () => {
       const { c } = setup();
