@@ -7,6 +7,7 @@
     </div>
     @if (owner()) {
       <div class="heading-actions">
+        <button type="button" class="secondary" aria-haspopup="dialog" (click)="lotManager()?.open()">Quản lý lô</button>
         <div class="sales-export-wrap" (keydown.escape)="exportOpen() && closeExport()">
           <button
             #exportToggle
@@ -401,3 +402,6 @@
   }
 </section>
 <app-trash-dialog kind="orders" (trashed)="onTrashed($event)" (settled)="refresh()" />
+@if (owner()) {
+  <app-lot-manager (changed)="lotsChanged($event)" />
+}

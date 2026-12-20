@@ -1,0 +1,63 @@
+dialog {
+  width: min(620px, calc(100vw - 24px));
+  max-height: min(86dvh, 760px);
+  overflow-y: auto;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+h2 {
+  flex: 1;
+  margin: 0;
+}
+.close {
+  width: 40px;
+  padding: 0;
+}
+.done {
+  min-height: 1.4em;
+  margin: 8px 0;
+  color: #067647;
+  font-weight: 600;
+}
+ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lot,
+.none {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.none {
+  padding: 16px 0;
+  color: var(--muted);
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.line strong {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.line span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.task {
+  margin: 4px 0 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f5f7fb;
+}
+.task p {
+  overflow-wrap: anywhere;
+}
