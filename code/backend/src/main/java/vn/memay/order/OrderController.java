@@ -78,7 +78,7 @@ public class OrderController {
  private JsonNode readTree(String body){try{return db.json.readTree(body);}catch(tools.jackson.core.JacksonException e){throw new AdminApiException(400,"invalid_request");}}
  private <T>T decode(JsonNode body,Class<T> type){strict(body);try{return db.json.readerFor(type).with(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(body.toString());}catch(tools.jackson.core.JacksonException e){throw new AdminApiException(400,"invalid_request");}}
  private static final Set<String> INTEGERS=Set.of("version","unitPriceVnd","quantity","unitWeightGrams","shippingFee","parcelWeightGrams","codAmount","amount","additionalShippingFee","quantityReceived","quantityRestocked","addStock","expectedStock","expectedReserved","transferAmount");
- private static final Set<String> FLAGS=Set.of("actualConfirmed","codConfirmed","parcelWeightConfirmed","parcelWeightOverridden","allowInsufficientDeposit","syncCustomerProfile","checked");
+ private static final Set<String> FLAGS=Set.of("actualConfirmed","codConfirmed","parcelWeightConfirmed","parcelWeightOverridden","allowInsufficientDeposit","syncCustomerProfile","checked","saveToCatalogue");
  private static final Set<String> TEXTS=Set.of("op","customerId","bookCopyId","itemId","requestId","transactionType","fulfillmentType","sourceType","shippingProvider","shippingPaymentType","customerPaymentMode","trackingCode","reason","recipientName","recipientPhone","shippingAddress","title","note","occurredAt","keepUntilDate","normalizedTitle","fingerprint");
  private static void strict(JsonNode n){
   if(n==null||!n.isObject())throw AdminApiException.field("body","Nội dung phải là object");
