@@ -250,3 +250,9 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 4. Smoke OWNER: gõ lô lạ → không lưu được; tạo lô thử, đổi tên, xóa khi còn trống. Chủ tự gộp các lô gõ nhầm, xem kỹ số cuốn trước khi xác nhận
    vì **không hoàn tác được**.
 5. Rollback: backend cũ chạy được trên V55 (bỏ qua bảng mới), nhưng lô gõ lúc đó không vào danh sách; khi lên lại phải nạp bổ sung. Lô đã gộp chỉ tách lại được từ backup.
+
+## Lưu Sách ngoài vào danh sách sách (20/12, không migration)
+
+1. Deploy **backend trước frontend**: backend cũ từ chối field `saveToCatalogue`. Frontend chỉ gửi field này khi chủ tích ô.
+2. Smoke OWNER: thêm Sách ngoài có tích → `/admin/sach` lọc Chưa xuất bản có mã mới, tồn 0, ghi chú `Lô hàng: …`; trang khách không thấy; gõ lại tên đó
+   thì ô khóa. Xong thì xóa dòng và cuốn thử.

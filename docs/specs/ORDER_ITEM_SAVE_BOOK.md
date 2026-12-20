@@ -1,6 +1,6 @@
 # Lưu Sách ngoài vào danh sách sách (`ORDER-ITEM-SAVE-BOOK-01`)
 
-Trạng thái: **owner duyệt 20/12/2026**, [plan](ORDER_ITEM_SAVE_BOOK_PLAN.md) chờ owner xem. Chưa code.
+Trạng thái: **owner duyệt 20/12/2026**, [plan](ORDER_ITEM_SAVE_BOOK_PLAN.md) đã làm trên `claude/order-save-book`, chờ nghiệm thu.
 
 ## Mục đích
 

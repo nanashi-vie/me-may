@@ -24,9 +24,16 @@ Khi kiểm tồn phải cộng mọi dòng cùng mã MM trong đơn; stock hiệ
 các lượng giữ trước đó, không trừ reservation đơn khác thêm lần nữa.
 
 MANUAL bắt buộc tên, đơn giá VND, quantity, gram/quyển. Không tạo book_copy,
-book_variant/listing, không giữ/trừ tồn website. Các FK catalogue phải NULL.
+book_variant/listing (trừ khi chủ tích ô lưu sách, dưới đây), không giữ/trừ tồn website. Các FK catalogue phải NULL.
 CATALOG lưu book_copy_id/listing_id khớp nhau và snapshot mã/tên/giá/trọng lượng.
 Ảnh để nhận diện, thiếu có fallback; không giữ media vĩnh viễn vì item.
+
+**Lưu Sách ngoài vào danh sách sách (`ORDER-ITEM-SAVE-BOOK-01`, owner duyệt 20/12/2026):** ô tích **Lưu vào danh sách sách**, chỉ khi
+thêm mới Sách ngoài ở đơn Nháp/Đang keep; mặc định tắt và tắt lại sau mỗi cuốn. Tích rồi lưu thì cùng transaction tạo **một** mã MM
+**Chưa xuất bản**, tồn 0, dù số lượng dòng là bao nhiêu: lấy tên, thể loại, gram; ghi chú nội bộ `Lô hàng: …` (không đổi theo khi gộp lô).
+Không đưa giá, số lượng, ngày bán sang. Dòng đơn vẫn là `MANUAL`; sửa, xóa dòng hay hủy đơn không đổi cuốn đã lưu. Tên trùng hẳn (§2) thì ô
+khóa, vẫn thêm được vào đơn; server kiểm lại sau khóa `memay.book-import.titles`, trùng → 400 `saveToCatalogue`, không lưu gì. API:
+`saveToCatalogue` ở `POST /orders/{id}/items`, trả `createdBook{id, bookCode}`; gửi lại cùng `requestId` trả đúng mã đó. Audit sách `CREATE` có `source=ORDER`, `orderCode`.
 
 DRAFT/KEEPING được thêm/sửa/xóa; KEEPING xóa/giảm quantity bắt buộc nhập lý do.
 **Đơn Nháp trừ tồn ngay (owner duyệt 17/12/2026):** thêm/tăng sách website trừ tồn, thiếu → 409 `stock_conflict`; giảm,
