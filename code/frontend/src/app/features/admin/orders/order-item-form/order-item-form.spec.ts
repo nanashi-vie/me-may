@@ -13,7 +13,7 @@ import { startRows } from '../order-correction';
 function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
-    lots: vi.fn(() => of(['Lô Mỹ 11'])),
+    lots: vi.fn((_all?: boolean): Observable<string[]> => of(['Lô Mỹ 11', 'Lô 1', 'Lô 3', 'Lô 9', 'Lô 12', 'sunhi'])),
     manualTitles: vi.fn((_q: string): Observable<any[]> => of([])),
     matches: vi.fn(() => of({ normalizedTitle: 'outside', fingerprint: 'fp', items: [] })),
   };
@@ -615,6 +615,116 @@ describe('OrderItemForm', () => {
       expect(named('Thêm và nhập tiếp')).toBeUndefined();
     });
   });
+  describe('saving an outside book to the book list', () => {
+    const exact = { ...book, exact: true };
+    const kept = { ...order, items: [{ id: '3', sourceType: 'MANUAL', lotLabel: 'Lô 1', addedAt: '2026-12-01T00:00:00Z' }] } as OrderDetail;
+    const start = async (edit: OrderItem | null = null, staged = false) => {
+      const t = setup();
+      const el = t.f.nativeElement as HTMLElement;
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      const settle = async (ms = 0) => {
+        if (ms) await new Promise((r) => setTimeout(r, ms));
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      t.c.open(staged ? ({ ...kept, status: 'COMPLETED' } as OrderDetail) : kept, edit, staged ? [] : null);
+      await settle();
+      const box = () => el.querySelector<HTMLInputElement>('input[name=saveToCatalogue]');
+      const type = async (title = 'Totoro') => {
+        t.c.titleChanged(title);
+        Object.assign(t.c.model, { unitPriceVnd: 90000, unitWeightGrams: 300 });
+        await settle(400);
+      };
+      return { ...t, el, saved, settle, box, type };
+    };
+    it('offers the box only for a new outside book', async () => {
+      const t = await start();
+      expect(t.box()!.checked).toBe(false);
+      expect(t.box()!.closest('label')!.textContent).toContain('Lưu vào danh sách sách');
+      expect(t.box()!.closest('label')!.textContent).toContain('Chưa xuất bản, tồn 0');
+      t.c.model.sourceType = 'CATALOG';
+      t.c.sourceChanged();
+      await t.settle();
+      expect(t.box()).toBeNull();
+    });
+    it.each([['an edited line', item, false], ['a completed-order correction', null, true]])('has no box for %s', async (_n, edit, staged) => {
+      const t = await start(edit as OrderItem | null, staged as boolean);
+      t.c.model.sourceType = 'MANUAL';
+      await t.settle();
+      expect(t.box()).toBeNull();
+    });
+    it('sends saveToCatalogue only when ticked', async () => {
+      const t = await start();
+      await t.type();
+      t.c.submit();
+      expect(t.saved.mock.calls[0][0]).not.toHaveProperty('saveToCatalogue');
+      t.box()!.click();
+      await t.settle();
+      t.c.submit();
+      expect(t.saved.mock.calls[1][0].saveToCatalogue).toBe(true);
+    });
+    it('clears and locks the box when the title is already on the website', async () => {
+      const t = await start();
+      t.box()!.click();
+      t.api.matches.mockReturnValue(of<any>(result(exact)));
+      await t.type();
+      expect(t.box()!.checked).toBe(false);
+      expect(t.box()!.disabled).toBe(true);
+      expect(t.box()!.closest('label')!.textContent).toContain('Đã có sách trùng tên trên website');
+      t.c.model.confirmed = true;
+      t.c.submit();
+      expect(t.saved).toHaveBeenCalledOnce();
+      expect(t.saved.mock.calls[0][0]).not.toHaveProperty('saveToCatalogue');
+      t.api.matches.mockReturnValue(of<any>(result()));
+      await t.type('Tên khác');
+      expect(t.box()!.disabled).toBe(false);
+      expect(t.box()!.checked).toBe(false);
+    });
+    it('keeps the box usable when the title check failed', async () => {
+      const t = await start();
+      t.api.matches.mockReturnValue(throwError(() => new Error('offline')));
+      await t.type();
+      expect(t.c.matchState()).toBe('failed');
+      t.box()!.click();
+      t.c.submit();
+      expect(t.saved.mock.calls[0][0].saveToCatalogue).toBe(true);
+    });
+    it('does not send it after switching to a website book', async () => {
+      const t = await start();
+      await t.type();
+      t.box()!.click();
+      await t.settle();
+      t.c.pickSuggestion(book);
+      t.c.model.unitPriceVnd = 1000;
+      t.c.submit();
+      expect(t.saved.mock.calls[0][0]).not.toHaveProperty('saveToCatalogue');
+      t.c.model.sourceType = 'MANUAL';
+      t.c.sourceChanged();
+      await t.settle(400);
+      expect(t.box()!.checked).toBe(false);
+    });
+    it('unticks for the next book and names the saved one', async () => {
+      const t = await start();
+      await t.type();
+      t.c.model.lotLabel = 'Lô 9';
+      t.box()!.click();
+      await t.settle();
+      t.c.submit(true);
+      t.c.done(null, { bookCode: 'MM-000123' });
+      await t.settle();
+      expect(t.el.querySelector('.added')!.textContent).toBe('✓ Đã thêm: Totoro · Đã lưu MM-000123 (Chưa xuất bản)');
+      expect(t.box()!.checked).toBe(false);
+      expect(t.c.model.lotLabel).toBe('Lô 9');
+      await t.type('Ponyo');
+      t.c.submit(true);
+      t.c.done();
+      await t.settle();
+      expect(t.el.querySelector('.added')!.textContent).toBe('✓ Đã thêm: Ponyo');
+    });
+  });
   describe('outside titles entered before', () => {
     const before = { title: 'Bé Học Chữ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: 'HISTORY', categoryName: 'Lịch sử', lotLabel: 'Lô A' };
     const manual = async () => {
@@ -814,17 +924,14 @@ describe('OrderItemForm', () => {
         { id: '3', sourceType: 'MANUAL', lotLabel: 'Lô Mỹ 11', addedAt: '2026-11-27T03:00:00Z' },
       ],
     } as OrderDetail;
-    it('starts a new outside book with the lot of the last one, offers recent lots and sends it trimmed', () => {
+    it('starts a new outside book with the lot of the last one, reads every lot and sends it trimmed', () => {
       const { c, f, api } = setup();
       c.open(withLots);
       c.model.sourceType = 'MANUAL';
       c.sourceChanged();
       f.detectChanges();
-      expect(api.lots).toHaveBeenCalled();
+      expect(api.lots).toHaveBeenCalledExactlyOnceWith(true);
       expect(c.model.lotLabel).toBe('Lô Mỹ 11');
-      const box = f.nativeElement.querySelector('input[name="lot"]') as HTMLInputElement;
-      expect(box.getAttribute('list')).toBe('order-lots');
-      expect(f.nativeElement.querySelector('#order-lots option')?.getAttribute('value')).toBe('Lô Mỹ 11');
       Object.assign(c.model, { title: 'Outside', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, lotLabel: '  Lô 12 ' });
       const saved = vi.fn();
       c.saved.subscribe(saved);
@@ -887,6 +994,39 @@ describe('OrderItemForm', () => {
       box.dispatchEvent(new Event('input'));
       f.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
       expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'sunhi' }));
+    });
+    const typed = (lot: string, lots?: Observable<string[]>) => {
+      const t = setup();
+      if (lots) t.api.lots.mockReturnValue(lots);
+      t.c.open(withLots);
+      t.c.choose(book);
+      Object.assign(t.c.model, { unitPriceVnd: 1000, lotLabel: lot });
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      return { ...t, saved };
+    };
+    it('cannot save a lot that is not on the list', () => {
+      const { c, saved } = typed('Lô lạ');
+      c.submit();
+      expect(c.lotUnknown()).toBe(true);
+      expect(saved).not.toHaveBeenCalled();
+    });
+    it('can save once the new lot was created', () => {
+      const { c, saved } = typed('Lô lạ');
+      c.lotCreated('Lô lạ');
+      c.submit();
+      expect(c.lots()?.[0]).toBe('Lô lạ');
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô lạ' }));
+    });
+    it('sends the listed spelling of the lot', () => {
+      const { c, saved } = typed(' LÔ  mỹ 11 ');
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô Mỹ 11' }));
+    });
+    it('leaves the check to the server when the list did not load', () => {
+      const { c, saved } = typed('Lô cũ', throwError(() => new Error('offline')));
+      c.submit();
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ lotLabel: 'Lô cũ' }));
     });
     it('keeps the lot when the source changes', () => {
       const { c } = setup();

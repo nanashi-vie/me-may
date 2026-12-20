@@ -558,14 +558,17 @@ class OrderListApiTest extends OrderTestSupport {
 
     @Test void listsLotsOncePerKeyNewestFirst() throws Exception {
         long id = order("KEEPING");
+        jdbc.update("delete from order_lot");
         for (int i = 1; i <= 12; i++) {
+            lots("Lô " + i);
             long item = lotLine(id, "Book " + i, "2026-12-09", "Lô " + i);
             jdbc.update("update order_items set added_at=cast(? as timestamptz) where id=?", String.format("2026-12-01T00:%02d:00Z", i), item);
         }
+        jdbc.update("update order_lot set created_at='2026-11-01T00:00:00Z'");
         jdbc.update("update order_items set added_at='2026-12-02T00:00:00Z',lot_label='LÔ  3' where id=?", lotLine(id, "Again", "2026-12-09", null));
         var recent = get("/lots");
         assertThat(recent).hasSize(10);
-        assertThat(recent.get(0).asString()).isEqualTo("LÔ  3");
+        assertThat(recent.get(0).asString()).isEqualTo("Lô 3");
         assertThat(recent.get(1).asString()).isEqualTo("Lô 12");
         assertThat(get("/lots?all=true")).hasSize(12);
         var staff = new AdminHttpClient(port);

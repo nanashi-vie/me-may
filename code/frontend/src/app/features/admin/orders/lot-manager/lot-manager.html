@@ -1,0 +1,101 @@
+<dialog #dialog aria-labelledby="lot-manager-title" (cancel)="busy() && $event.preventDefault()" (close)="visible.set(false)">
+  @if (visible()) {
+    <header>
+      <h2 id="lot-manager-title">Quản lý lô</h2>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="begin({ kind: 'create' })">+ Tạo lô mới</button>
+      <button type="button" class="secondary close" aria-label="Đóng" [disabled]="busy()" (click)="close()">×</button>
+    </header>
+    <p class="done" role="status">{{ notice() }}</p>
+    @if (task()?.kind === 'create') {
+      <ng-container [ngTemplateOutlet]="nameForm" [ngTemplateOutletContext]="{ $implicit: 'Tạo lô' }" />
+    }
+    @if (failed()) {
+      <p class="error" role="alert">
+        Chưa tải được danh sách lô. <button type="button" class="text-button" (click)="load()">Thử lại</button>
+      </p>
+    }
+    @if (lots(); as all) {
+      <input
+        name="lot-search"
+        type="search"
+        autocomplete="off"
+        aria-label="Tìm lô"
+        placeholder="Tìm lô…"
+        [value]="query()"
+        (input)="query.set($any($event.target).value)"
+      />
+      <ul>
+        @for (lot of shown(); track lot.id) {
+          <li class="lot">
+            <div class="line">
+              <strong>{{ lot.name }}</strong>
+              <span>{{ lot.books }} cuốn</span>
+              <button type="button" class="text-button" [disabled]="busy()" (click)="begin({ kind: 'rename', id: lot.id }, lot.name)">Đổi tên</button>
+              <button type="button" class="text-button danger-text" [disabled]="busy()" (click)="begin({ kind: 'delete', id: lot.id })">Xóa</button>
+            </div>
+            @if (doing(lot, 'rename')) {
+              <ng-container [ngTemplateOutlet]="nameForm" [ngTemplateOutletContext]="{ $implicit: 'Lưu tên' }" />
+            }
+            @if (doing(lot, 'delete')) {
+              <div class="task">
+                @if (lot.books) {
+                  <label
+                    ><span>Chuyển {{ lot.books }} cuốn sang lô</span
+                    ><select name="merge-into" [disabled]="busy()" (change)="mergeInto.set($any($event.target).value)">
+                      <option value="" [selected]="!target()">Chọn lô đúng…</option>
+                      @for (o of all; track o.id) {
+                        @if (o.id !== lot.id) {
+                          <option [value]="o.id" [selected]="o.id === mergeInto()">{{ o.name }}</option>
+                        }
+                      }
+                    </select></label
+                  >
+                  @if (target(); as to) {
+                    <p>Chuyển {{ lot.books }} cuốn từ "{{ lot.name }}" sang "{{ to.name }}"? Không hoàn tác được.</p>
+                  }
+                } @else {
+                  <p>Xóa lô "{{ lot.name }}"? Lô này chưa có sách.</p>
+                }
+                <ng-container [ngTemplateOutlet]="problem" />
+                <div class="actions">
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="start(null)">Hủy</button>
+                  <button type="button" class="primary" [disabled]="busy() || (!!lot.books && !target())" (click)="remove(lot)">
+                    {{ lot.books ? 'Gộp và xóa' : 'Xóa lô' }}
+                  </button>
+                </div>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="none">{{ all.length ? 'Không có lô nào khớp.' : 'Chưa có lô nào.' }}</li>
+        }
+      </ul>
+    } @else if (!failed()) {
+      <p role="status">Đang tải…</p>
+    }
+  }
+</dialog>
+<ng-template #problem>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</ng-template>
+<ng-template #nameForm let-action>
+  <form class="task" (submit)="$event.preventDefault(); saveName()">
+    <label
+      ><span>Tên lô</span
+      ><input name="lot-name" maxlength="60" autocomplete="off" [value]="name()" [disabled]="busy()" (input)="typed($any($event.target).value)"
+    /></label>
+    @if (similar(); as other) {
+      <p class="notice" role="alert">
+        Đã có {{ other }}. Nếu là một lô thì dùng lô đó.
+        <button type="button" class="text-button" (click)="saveName(true)">Vẫn dùng tên này</button>
+      </p>
+    }
+    <ng-container [ngTemplateOutlet]="problem" />
+    <div class="actions">
+      <button type="button" class="secondary" [disabled]="busy()" (click)="start(null)">Hủy</button>
+      <button type="submit" class="primary" [disabled]="busy() || !name().trim()">{{ action }}</button>
+    </div>
+  </form>
+</ng-template>

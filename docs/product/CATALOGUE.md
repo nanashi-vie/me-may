@@ -147,7 +147,7 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 - Adapter HTTP giữ presence riêng trước canonical BookWrite; thiếu note/grade/U
   khi update giữ dữ liệu đã lưu, null explicit xóa field optional. Alias note
   khác nội dung trả400. Stock null, mixed stock+variants hoặc vượt limit trả400.
-- Thiếu stock/variants khi update giữ tồn; create phải có một nguồn tồn.
+- Thiếu stock/variants khi update giữ tồn; create phải có một nguồn tồn. Sách cũng có thể sinh từ Sách ngoài trong đơn, Chưa xuất bản, tồn 0 ([ORDER_ITEMS §1](ORDER_ITEMS.md#1-item-catalogmanual-và-giá-chốt-từng-cuốn)).
   Legacy variants vẫn nhận và giữ validation cũ; không tự delete/recreate ID.
 - Các optional field mới tham gia audit/no-op/final fingerprint; giữ serialization
   canonical legacy và retry consumed session cũ. Server không tính lại giá cuối.

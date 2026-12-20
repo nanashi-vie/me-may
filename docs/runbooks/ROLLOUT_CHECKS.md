@@ -239,3 +239,20 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
    cuốn bị từ chối; hủy cả hai → tồn về như cũ.
 5. Rollback: **không quay lại backend cũ sau khi V54 đã chạy**, kể cả chưa ai sửa đơn, vì bản cũ không trả tồn khi bỏ sách khỏi đơn Nháp hay
    đưa đơn vào Thùng rác. Cần quay lại thì phải khôi phục DB từ backup, hoặc sửa tiếp trên bản mới.
+
+## Danh sách lô có quản lý (V55, 20/12)
+
+1. Backup DB. V55 chỉ thêm bảng `order_lot` và nạp các lô đang dùng, không sửa dòng đơn. Ghi lại 3 card theo lô (Tất cả các ngày) trước khi deploy.
+2. Deploy **backend trước, frontend ngay sau**, tải lại các tab quản trị. Frontend cũ gõ lô chưa có sẽ bị từ chối ở ô Lô hàng. Kiểm Flyway đạt 55.
+3. Hai số phải bằng nhau: `select count(*) from order_lot;` và
+   `select count(distinct btrim(regexp_replace(replace(lower(normalize(lot_label,NFD)),'Đ','đ'),'[\s\u00A0]+',' ','g'))) from order_items where btrim(lot_label)<>'';`
+   Card theo lô không đổi.
+4. Smoke OWNER: gõ lô lạ → không lưu được; tạo lô thử, đổi tên, xóa khi còn trống. Chủ tự gộp các lô gõ nhầm, xem kỹ số cuốn trước khi xác nhận
+   vì **không hoàn tác được**.
+5. Rollback: backend cũ chạy được trên V55 (bỏ qua bảng mới), nhưng lô gõ lúc đó không vào danh sách; khi lên lại phải nạp bổ sung. Lô đã gộp chỉ tách lại được từ backup.
+
+## Lưu Sách ngoài vào danh sách sách (20/12, không migration)
+
+1. Deploy **backend trước frontend**: backend cũ từ chối field `saveToCatalogue`. Frontend chỉ gửi field này khi chủ tích ô.
+2. Smoke OWNER: thêm Sách ngoài có tích → `/admin/sach` lọc Chưa xuất bản có mã mới, tồn 0, ghi chú `Lô hàng: …`; trang khách không thấy; gõ lại tên đó
+   thì ô khóa. Xong thì xóa dòng và cuốn thử.

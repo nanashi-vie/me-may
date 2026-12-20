@@ -16,4 +16,12 @@ class OrderLotsTest extends vn.memay.support.OrderTestSupport {
   for(String label:new String[]{"Lô A","LÔ  A"," lô\ta ",Normalizer.normalize("Lô Á",Normalizer.Form.NFD),"Lô\u00A0A","A","ĐỢT 1","đợt 1","T7 100%_+&#","Ữ Ơ Ằ"})
    assertThat(jdbc.queryForObject("select "+OrderLots.sql("cast(? as text)"),String.class,label)).as(label).isEqualTo(OrderLots.key(label));
  }
+ @Test void similarKeyIgnoresSpacingAndPunctuation(){
+  for(String label:new String[]{"T7- 2026","t7-2026","Lô T7 2026","T7–2026"})assertThat(OrderLots.similarKey(label)).as(label).isEqualTo(OrderLots.similarKey("T7 - 2026"));
+  assertThat(OrderLots.similarKey("Lô Á")).isNotEqualTo(OrderLots.similarKey("Lô A"));
+  assertThat(OrderLots.similarKey("T8 - 2026")).isNotEqualTo(OrderLots.similarKey("T7 - 2026"));
+  assertThat(OrderLots.similarKey("Lông vũ")).isNotEqualTo(OrderLots.similarKey("ng vũ"));
+  assertThat(OrderLots.similarKey("--")).isEqualTo(OrderLots.key("--"));
+  assertThat(OrderLots.similarKey("Lô")).isEqualTo(OrderLots.key("Lô"));
+ }
 }

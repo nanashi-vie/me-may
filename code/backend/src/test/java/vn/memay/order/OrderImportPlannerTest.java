@@ -39,6 +39,28 @@ class OrderImportPlannerTest extends OrderTestSupport {
  private void status(long id,String s){jdbc.update("update orders set status=? where id=?",s,id);}
  private static FieldDiff diff(String field,Object before,Object after){return new FieldDiff(field,before==null?null:before.toString(),after==null?null:after.toString());}
 
+ @org.junit.jupiter.api.BeforeEach void knownLots(){lots("Lô 2","Lô 4","Lô mới","Lô MM");}
+ @Test void anUnknownLotSkipsOnlyThatRow(){
+  String message="Chưa có lô \"Lô lạ\", tạo trong Quản lý lô.";
+  for(String state:new String[]{"DRAFT","COMPLETED"}){
+   long o=draft();line(o,"Alpha "+state,1000,1);line(o,"Beta "+state,1000,1);status(o,state);
+   var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Lô hàng"),new Object[]{code(o),"Alpha "+state,"Lô lạ"},new Object[]{code(o),"Beta "+state,"Lô 2"}));
+   assertThat(p.issues()).as(state).singleElement().satisfies(i->{assertThat(i.row()).isEqualTo(2);assertThat(i.column()).isEqualTo("Lô hàng");assertThat(i.message()).isEqualTo(message);});
+   assertThat(changes(p)).singleElement().satisfies(c->assertThat(c.title()).isEqualTo("Beta "+state));
+  }
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->add(s,10,code(o),null,"Outside","Lô lạ",null,1,60000,300));
+  assertThat(messages(p)).containsExactly(message);assertThat(changes(p)).isEmpty();
+ }
+ @Test void aLotSpelledAnotherWayIsNotAChange(){
+  lots("T7 - 2026");long o=draft();long a=line(o,"Alpha",1000,1);jdbc.update("update order_items set lot_label='T7 - 2026' where id=?",a);
+  var p=plan(exported(),s->s.getRow(1).getCell(7).setCellValue("t7  - 2026"));assertThat(p.issues()).isEmpty();assertThat(p.orders()).isEmpty();
+ }
+ @Test void theListedNameIsWhatGetsSaved(){
+  long o=draft();line(o,"Alpha",1000,1);
+  var p=plan(exported(),s->{s.getRow(1).getCell(7).setCellValue("LÔ  mới");add(s,10,code(o),null,"Outside","lô mới",null,1,60000,300);});
+  assertThat(p.issues()).isEmpty();assertThat(changes(p)).hasSize(2).allSatisfy(c->assertThat(c.lot()).isEqualTo("Lô mới"));
+ }
  @Test void saleDateOnly(){
   long o=draft();long a=line(o,"Alpha",1000,1);line(o,"Beta",1000,1);status(o,"KEEPING");
   var p=plan(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(3)));

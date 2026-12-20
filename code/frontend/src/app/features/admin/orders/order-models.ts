@@ -300,6 +300,19 @@ export interface DuplicateCustomerMatch {
   customerCode: string;
   fullName: string;
 }
+/** One lot of the official list; books counts its copies in every order, whatever the state. */
+export interface LotRow {
+  id: string;
+  name: string;
+  books: number;
+  lastUsedAt: string | null;
+}
+/** A lot renamed or merged; to is null when an empty lot was removed. */
+export interface LotChange {
+  from: string;
+  to: string | null;
+  books: number;
+}
 export interface MutationResult {
   id: string;
   orderCode: string;
@@ -308,6 +321,8 @@ export interface MutationResult {
   duplicatePhoneMatches?: DuplicateCustomerMatch[];
   /** The order a split made. */
   createdOrder?: { id: string; orderCode: string };
+  /** The unpublished book an outside line was saved as. */
+  createdBook?: { id: string; bookCode: string };
 }
 export interface ItemWrite extends MutationMeta {
   sourceType: 'CATALOG' | 'MANUAL';
@@ -327,6 +342,8 @@ export interface ItemWrite extends MutationMeta {
   addStock?: number | null;
   expectedStock?: number | null;
   expectedReserved?: number | null;
+  /** New outside lines only: also keep it as one unpublished book, stock 0. Older servers refuse the field, so it is only sent when true. */
+  saveToCatalogue?: boolean;
 }
 /** A book line as the item form returns it, before version and request id are added. */
 export type ItemDraft = Omit<ItemWrite, 'version' | 'requestId' | 'reason'>;

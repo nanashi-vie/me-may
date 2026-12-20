@@ -134,6 +134,21 @@ public class BookCommandService {
         return result;
     }
 
+    /** An outside book typed into an order, kept unpublished and without stock until the owner completes it. */
+    @Transactional
+    public BookDetail createFromOrder(AdminUser actor, String title, String categoryCode, Long weightG, String note, String orderCode) {
+        access.requireOwner(actor);
+        var write = new BookWrite(title, null, null, null, null, null, null, note, null, null, weightG, null, categoryCode,
+                List.of(), null, null, List.of(), List.of(new VariantWrite(null, null, 0L)));
+        var aggregate = createAggregate(actor, write, null, true, null);
+        var result = mapper.detail(aggregate.book(), aggregate.listing());
+        var snapshot = audit.snapshot(result);
+        snapshot.put("source", "ORDER");
+        snapshot.put("orderCode", orderCode);
+        audit.record(actor, "BOOK", aggregate.book().id, "CREATE", Map.of(), snapshot, aggregate.book().version);
+        return result;
+    }
+
     @Transactional
     public BookDetail createPublished(AdminUser actor, BookCreate input) {
         return createPublished(actor,input,BookEntryInput.Options.legacy());

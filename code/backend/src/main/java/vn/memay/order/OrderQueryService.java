@@ -12,8 +12,8 @@ import static vn.memay.order.OrderValidation.*;
 @Service
 @Transactional(readOnly=true)
 public class OrderQueryService {
- private final OrderRepository db;private final OrderMutations access;private final CatalogMatchService catalog;
- public OrderQueryService(OrderRepository db,OrderMutations access,CatalogMatchService catalog){this.db=db;this.access=access;this.catalog=catalog;}
+ private final OrderRepository db;private final OrderMutations access;private final CatalogMatchService catalog;private final OrderLotService lots;
+ public OrderQueryService(OrderRepository db,OrderMutations access,CatalogMatchService catalog,OrderLotService lots){this.db=db;this.access=access;this.catalog=catalog;this.lots=lots;}
  private record Where(String sql,List<Object> args){}
  private static final String END_DATE="((o.keep_until at time zone 'Asia/Ho_Chi_Minh')::date-1)";
  /** A cancelled order with return rows was closed after delivery, not cancelled before it. */
@@ -87,8 +87,8 @@ public class OrderQueryService {
   var d=db.requireDetail(id);Long weight=weightGrams==null?null:number(weightGrams,"weightGrams",1,MAX);Long fee=shippingFee==null?null:number(shippingFee,"shippingFee",0,MAX);
   return JntFees.quote(provider==null||provider.isBlank()?d.shippingProvider():provider,mode,d.totals().goodsTotal(),d.totals().paidAmount(),weight,fee);}
  public Page<CatalogCandidate> catalog(String q,int page,int size,AdminUser actor){access.requireOwner(actor,false);paging(page,size);return catalog.catalogList(q,page,size);}
- /** Lot names newest first, one spelling per lot: ten to save retyping, or all of them for the filter. */
- public List<String> lots(boolean all,AdminUser actor){access.requireOwner(actor,false);return db.jdbc.queryForList("select (array_agg(lot_label order by added_at desc,id desc))[1] from order_items where lot_label is not null group by "+OrderLots.sql("lot_label")+" order by max(added_at) desc,max(id) desc limit "+(all?500:10),String.class);}
+ /** Listed lot names, the one used last first: ten, or all of them. */
+ public List<String> lots(boolean all,AdminUser actor){access.requireOwner(actor,false);return lots.names(all);}
  /** Up to ten outside-book titles entered before, newest first; every typed word must start a word of the title. */
  public List<ManualTitle> manualTitles(String query,AdminUser actor){access.requireOwner(actor,false);
   String q=text(query,"q",300,false),words=TitleMatch.normalize(q);if(q!=null&&words.isEmpty())return List.of();

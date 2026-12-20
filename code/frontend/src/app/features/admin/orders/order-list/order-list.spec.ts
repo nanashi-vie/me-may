@@ -61,6 +61,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
     list: vi.fn((): Observable<any> => of(page('DH-000001'))),
     stats: vi.fn((): Observable<any> => of(stats)),
     excelExport: vi.fn((_q?: unknown): Observable<any> => NEVER),
+    lotRows: vi.fn((): Observable<any[]> => of([])),
     lots: vi.fn((_all?: boolean): Observable<string[]> => of(['Lô B', 'Lô A'])),
     salesSummary: vi.fn((_query?: Record<string, string>): Observable<any> =>
       of({ soldFrom: null, soldTo: null, books: 3, orders: 1, bookAmountVnd: 90000, weightGrams: 600, booksMissingWeight: 0 }),
@@ -106,6 +107,38 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
   };
 }
 describe('OrderList', () => {
+  it('opens the lot list for the owner only', async () => {
+    const t = await setup();
+    expect(t.button('Quản lý lô')).toBeDefined();
+    const open = vi.spyOn(t.c.lotManager()!, 'open').mockImplementation(() => {});
+    t.button('Quản lý lô').click();
+    expect(open).toHaveBeenCalledOnce();
+  });
+  it('hides the lot list from staff', async () => {
+    const t = await setup('STAFF');
+    expect(t.button('Quản lý lô')).toBeUndefined();
+  });
+  it.each([
+    ['follows the filtered lot to the one it was merged into', 't7-  2026', { from: 'T7- 2026', to: 'T7 - 2026', books: 3 }, { lot: 'T7 - 2026' }],
+    ['drops the lot filter when that lot was deleted', 'T7- 2026', { from: 'T7- 2026', to: null, books: 0 }, {}],
+    ['keeps the filter on another lot', 'Lô B', { from: 'T7- 2026', to: 'T7 - 2026', books: 3 }, null],
+    ['keeps the filter when a lot was only created', 'Lô B', null, null],
+  ])('%s', async (_name, filtered, change, expected) => {
+    const t = await setup('OWNER', { lot: filtered });
+    t.c.filterOpen.set(true);
+    await t.settle();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    for (const m of [t.api.list, t.api.lots, t.api.salesSummary]) m.mockClear();
+    t.c.lotsChanged(change);
+    await t.settle();
+    if (expected) {
+      const params = navigate.mock.calls[0][1]!.queryParams!;
+      expect(params['lot'] ?? undefined).toBe((expected as { lot?: string }).lot);
+    } else expect(navigate).not.toHaveBeenCalled();
+    expect(t.api.list).toHaveBeenCalled();
+    expect(t.api.lots).toHaveBeenCalledWith(true);
+    expect(t.api.salesSummary).toHaveBeenCalled();
+  });
   it('indicates provisional shipping total', async () => {
     const { f } = await setup();
     expect(f.nativeElement.textContent).toContain('Quản lý đơn hàng');

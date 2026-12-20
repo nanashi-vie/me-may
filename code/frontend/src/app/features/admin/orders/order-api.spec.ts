@@ -178,6 +178,22 @@ describe('OrderApi', () => {
     req.flush({ id: '5', orderCode: 'DH-000005', version: 2, status: 'DRAFT' });
     http.verify();
   });
+  it('creates, renames and merges lots', () => {
+    const { api, http } = setup();
+    const sent = (path: string) => {
+      http.match('/api/v1/auth/csrf').forEach((r) => r.flush({ headerName: 'X-CSRF-TOKEN', token: 't' }));
+      const r = http.expectOne('/api/v1/admin/orders/lots' + path);
+      return [r.request.method, r.request.body];
+    };
+    api.lotRows().subscribe();
+    expect(sent('/manage')).toEqual(['GET', null]);
+    api.createLot('T9').subscribe();
+    expect(sent('')).toEqual(['POST', { name: 'T9', confirmSimilar: false }]);
+    api.renameLot('2', 'T9', true).subscribe();
+    expect(sent('/2')).toEqual(['PUT', { name: 'T9', confirmSimilar: true }]);
+    api.deleteLot('2', 3, '1').subscribe();
+    expect(sent('/2')).toEqual(['DELETE', { expectedBooks: 3, mergeIntoId: '1' }]);
+  });
   it('posts a split of the order', () => {
     const { api, http } = setup();
     const body = { version: 3, requestId: 'r', items: [{ itemId: '9', quantity: 1 }], transferAmount: 0 };

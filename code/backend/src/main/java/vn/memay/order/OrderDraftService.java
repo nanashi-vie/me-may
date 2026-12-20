@@ -1,6 +1,7 @@
 package vn.memay.order;
 import org.springframework.stereotype.Service;
 import vn.memay.auth.AdminUser;
+import vn.memay.catalogue.BookCommandService;
 import vn.memay.catalogue.BookStockService;
 import vn.memay.customer.CustomerService;
 import vn.memay.customer.CustomerValidation;
@@ -11,8 +12,8 @@ import static vn.memay.order.OrderDtos.*;
 import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderDraftService {
- private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;private final CustomerService customers;
- public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match,CustomerService customers){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;this.customers=customers;}
+ private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;private final CustomerService customers;private final OrderLotService lots;private final BookCommandService books;
+ public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match,CustomerService customers,OrderLotService lots,BookCommandService books){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;this.customers=customers;this.lots=lots;this.books=books;}
  public MutationResult create(CreateRequest r,AdminUser actor){return mutations.run(actor,"CREATE",null,r.meta(),r,()->{
   var c=customer(id(r.customerId(),"customerId"));String type=type(r.fulfillmentType());
   return db.jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,fulfillment_type,recipient_name,recipient_phone,shipping_address,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,?,?) returning id",Long.class,c.get("id"),c.get("customer_code"),c.get("full_name"),c.get("phone"),type,c.get("full_name"),c.get("phone"),c.get("default_address"),actor.getId(),Timestamp.from(db.clock.instant()),Timestamp.from(db.clock.instant()));
@@ -40,7 +41,19 @@ public class OrderDraftService {
   }
   return new OrderMutations.WriteResult(id,matches);
  });}
- public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_ADD",id,r.meta(),r,()->{writeItem(id,null,r,actor);return id;});}
+ public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"ITEM_ADD",id,r.meta(),r,()->{
+  // Before any book row is locked, like the book import, so the two can never wait for each other.
+  if(Boolean.TRUE.equals(r.saveToCatalogue()))db.jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
+  long line=writeItem(id,null,r,actor);
+  return new OrderMutations.WriteResult(id,List.of(),null,Boolean.TRUE.equals(r.saveToCatalogue())?saveBook(id,line,actor):null);
+ });}
+ /** Same transaction as the line: the owner gets both or neither. The title is checked again behind the lock shared with the book import. */
+ private CreatedBook saveBook(long id,long line,AdminUser actor){
+  var d=db.require(id,false);var i=d.items().stream().filter(x->x.id().equals(Long.toString(line))).findFirst().orElseThrow();
+  if(match.find(i.titleSnapshot()).stream().anyMatch(CatalogCandidate::exact))throw AdminApiException.field("saveToCatalogue","Đã có sách trùng tên trên website.");
+  var book=books.createFromOrder(actor,i.titleSnapshot(),i.categoryCode(),i.unitWeightGrams(),"Lô hàng: "+i.lotLabel(),d.orderCode());
+  return new CreatedBook(book.id(),book.bookCode());
+ }
  public MutationResult updateItem(long id,long itemId,ItemRequest r,AdminUser actor){return mutations.run(actor,"ITEM_UPDATE",id,r.meta(),Arrays.asList(itemId,r),()->{writeItem(id,itemId,r,actor);return id;});}
  /** Updates only sold_on and lot_label of an existing line on a COMPLETED order via Excel reconcile import; leaves stock, money, weight and parcel untouched. */
  MutationResult updateCompletedMeta(long id,long itemId,java.time.LocalDate soldOn,String lotLabel,MutationMeta meta,AdminUser actor){
@@ -50,7 +63,7 @@ public class OrderDraftService {
    var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
    var day=soldOn==null?old.soldOn():soldOn;
    if(day.isAfter(today)&&!day.equals(old.soldOn()))throw AdminApiException.field("soldOn","Ngày bán không được sau hôm nay");
-   String lot=text(lotLabel,"lotLabel",60,true);
+   String lot=lots.require(lotLabel);
    db.jdbc.update("update order_items set sold_on=?,lot_label=? where id=? and order_id=?",java.sql.Date.valueOf(day),lot,itemId,id);
    return id;
   });
@@ -76,8 +89,8 @@ public class OrderDraftService {
   try{d=java.time.LocalDate.parse(value.trim());}catch(java.time.format.DateTimeParseException e){throw AdminApiException.field("soldOn","Ngày bán không hợp lệ");}
   if(d.isAfter(today))throw AdminApiException.field("soldOn","Ngày bán không được sau hôm nay");return d;
  }
- private void writeItem(long id,Long itemId,ItemRequest r,AdminUser actor){
-  var d=db.require(id,false);editable(d);writeLine(id,d,itemId,r,actor,false);
+ private long writeItem(long id,Long itemId,ItemRequest r,AdminUser actor){
+  var d=db.require(id,false);editable(d);return writeLine(id,d,itemId,r,actor,false);
  }
  /** A line of a completed-order correction: validated like any line, but stock, checks and notes are the caller's. */
  long writeCompletedLine(long id,Long itemId,ItemRequest r,AdminUser actor){return writeLine(id,db.require(id,false),itemId,r,actor,true);}
@@ -85,6 +98,7 @@ public class OrderDraftService {
   OrderItem old=itemId==null?null:d.items().stream().filter(i->i.id().equals(itemId.toString())).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   String source=text(r.sourceType()==null&&old!=null?old.sourceType():r.sourceType(),"sourceType",16,true);if(!Set.of("CATALOG","MANUAL").contains(source))throw AdminApiException.field("sourceType","Chọn nguồn sách");
   if(old!=null&&!source.equals(old.sourceType()))throw AdminApiException.field("sourceType","Không đổi nguồn của dòng đã thêm");
+  if(Boolean.TRUE.equals(r.saveToCatalogue())&&(old!=null||completed||!source.equals("MANUAL")))throw AdminApiException.field("saveToCatalogue","Chỉ lưu được Sách ngoài đang thêm vào đơn.");
   long price=number(r.unitPriceVnd(),"unitPriceVnd",0,MAX_PRICE),quantity=number(r.quantity(),"quantity",1,999999);Long weight=r.unitWeightGrams();
   boolean reduced=old!=null&&quantity<old.quantity();String reductionReason=completed?null:text(r.reason(),"reason",1000,reduced&&d.status()==Status.KEEPING);
   if(reduced&&reductionReason!=null)db.noteItem(id,"ITEM_QUANTITY_REDUCED",reductionReason,r.meta(),actor,old,old.quantity()-quantity);
@@ -115,7 +129,7 @@ public class OrderDraftService {
   }
   if(weight!=null)number(weight,"unitWeightGrams",1,MAX);
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
-  String lot=text(r.lotLabel(),"lotLabel",60,true);
+  String lot=lots.require(r.lotLabel());
   var catCode=r.categoryCode()==null?"":r.categoryCode().trim();Long category=null;
   if(!catCode.isEmpty()){
    if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");

@@ -34,6 +34,7 @@ import { OrderApi } from '../order-api';
 import {
   defaultOrderFilter,
   ExcelExportQuery,
+  LotChange,
   LotPick,
   OrderDateField,
   OrderFilter,
@@ -62,6 +63,7 @@ import {
   rangeOf,
   tabOf,
 } from './order-groups';
+import { LotManager } from '../lot-manager/lot-manager';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
 import { DayRange, OrderDaySales } from '../order-day-sales/order-day-sales';
@@ -69,7 +71,7 @@ import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
   selector: 'app-order-list',
-  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales],
+  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales, LotManager],
   templateUrl: './order-list.html',
   styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })
@@ -83,6 +85,8 @@ export class OrderList {
   private readonly view = this.document.defaultView;
   private readonly trash = viewChild.required(TrashDialog);
   private readonly daySales = viewChild(OrderDaySales);
+  readonly lotManager = viewChild(LotManager);
+  private readonly lotReloads = new Subject<void>();
   private readonly filterToggle = viewChild<ElementRef<HTMLButtonElement>>('filterToggle');
   private readonly exportToggle = viewChild<ElementRef<HTMLButtonElement>>('exportToggle');
   private readonly exportFromInput = viewChild<ElementRef<HTMLInputElement>>('exportFromInput');
@@ -248,7 +252,7 @@ export class OrderList {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe();
-    combineLatest([toObservable(this.filterOpen), toObservable(this.auth.epoch)])
+    combineLatest([toObservable(this.filterOpen), toObservable(this.auth.epoch), this.lotReloads.pipe(startWith(undefined))])
       .pipe(
         switchMap(([open]) =>
           open && this.owner() ? this.api.lots(true).pipe(catchError(() => of(this.lots()))) : of([]),
@@ -404,6 +408,14 @@ export class OrderList {
   refresh() {
     this.reloads.next();
     this.daySales()?.reload();
+  }
+  /** A lot was created, renamed or merged: the filter follows its books to the new name. */
+  lotsChanged(change: LotChange | null) {
+    const { lot } = this.filter();
+    if (change && lot && lotKey(lot) === lotKey(change.from))
+      this.navigate({ ...lotQuery(change.to ? { lot: change.to } : null), page: 0 });
+    this.lotReloads.next();
+    this.refresh();
   }
   /** The line under the name: one contact channel, else the phone on the order. */
   channelLine(o: OrderSummary) {

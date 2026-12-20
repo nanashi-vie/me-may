@@ -15,6 +15,11 @@ export function product(a: unknown, b: unknown): number | null {
 export const lotName = (label: string) => (/^lô(?!\p{L})/iu.test(label.normalize('NFC')) ? label : 'Lô ' + label);
 /** Same key for names the server counts as one lot: case, spaces and Unicode form do not matter, accents do. */
 export const lotKey = (label: string) => label.normalize('NFD').toLowerCase().replace(/\s+/g, ' ').trim();
+/** The listed spelling of a lot, or undefined when it is not on the list. */
+export const listedLot = (lots: readonly string[], label: string) => {
+  const key = lotKey(label);
+  return lots.find((l) => lotKey(l) === key);
+};
 export function orderError(e: HttpErrorResponse): string {
   const errors: Record<string, string> = {
     version_conflict: 'Đơn đã thay đổi. Tải lại dữ liệu trước khi lưu.',

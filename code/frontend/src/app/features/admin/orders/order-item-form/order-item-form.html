@@ -207,20 +207,18 @@
               min="1"
               step="1"
               [(ngModel)]="model.unitWeightGrams" /></label
-          ><label class="admin-field"
-            ><span class="field-label">Lô hàng *</span
-            ><input
-              name="lot"
-              maxlength="60"
-              autocomplete="off"
-              list="order-lots"
-              required
-              [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
-              @for (lot of lots(); track lot) {
-                <option [value]="lot"></option>
-              }
-            </datalist>@if (item && !item.lotLabel) {<small>Dòng này chưa có lô. Nhập lô để lưu.</small>}</label
           >
+          <div>
+            <app-lot-picker
+              [value]="model.lotLabel"
+              [lots]="lots()"
+              (valueChange)="model.lotLabel = $event"
+              (created)="lotCreated($event)"
+            />
+            @if (item && !item.lotLabel) {
+              <small>Dòng này chưa có lô. Nhập lô để lưu.</small>
+            }
+          </div>
           @if (model.sourceType === 'MANUAL') {
             <div class="category-box admin-field" [class.has-error]="categoryInvalid() && categoryTouched()">
               <label class="field-label" for="item-category">Thể loại</label>
@@ -283,6 +281,19 @@
               [(ngModel)]="model.reason"
             ></textarea>
           </label>
+        }
+        @if (canSaveBook()) {
+          <label class="check save-book"
+            ><input
+              type="checkbox"
+              name="saveToCatalogue"
+              [disabled]="exactMatches().length > 0"
+              [(ngModel)]="model.saveToCatalogue"
+            /><span
+              >Lưu vào danh sách sách
+              <small>{{ exactMatches().length ? 'Đã có sách trùng tên trên website' : 'Chưa xuất bản, tồn 0' }}</small></span
+            ></label
+          >
         }
         <footer class="form-footer">
           <p class="totals">
