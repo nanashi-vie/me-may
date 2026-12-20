@@ -50,7 +50,6 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
 - [Spec Cột lọc trang sách (`CATALOGUE-FILTER-01`, đã triển khai — chờ nghiệm thu)](specs/CATALOGUE_FILTER.md) — tham số URL, quy tắc lọc giá/trình độ/tương tác/kiểu bìa, giao diện desktop và mobile, thứ tự deploy
 - [Spec Danh sách Lô hàng có quản lý (`ORDER-LOT-LIST-01`, đã code, chờ nghiệm thu)](specs/ORDER_LOTS.md), [plan](specs/ORDER_LOTS_PLAN.md) — chỉ chọn lô có sẵn, tạo lô mới có chủ ý, đổi tên, xóa bằng cách gộp vào lô đúng
-- [Spec Lưu Sách ngoài vào danh sách sách (`ORDER-ITEM-SAVE-BOOK-01`, owner duyệt 20/12, chưa code)](specs/ORDER_ITEM_SAVE_BOOK.md), [plan](specs/ORDER_ITEM_SAVE_BOOK_PLAN.md) — ô tích khi thêm Sách ngoài vào đơn, tạo luôn mã MM Chưa xuất bản, tồn 0
 - [Spec Lưu Sách ngoài vào danh sách sách (`ORDER-ITEM-SAVE-BOOK-01`, đã code, chờ nghiệm thu)](specs/ORDER_ITEM_SAVE_BOOK.md), [plan](specs/ORDER_ITEM_SAVE_BOOK_PLAN.md) — ô tích khi thêm Sách ngoài vào đơn, tạo luôn mã MM Chưa xuất bản, tồn 0
 - [Spec Đơn Nháp trừ tồn ngay (`ORDER-DRAFT-HOLD-01`, đã code, chờ nghiệm thu)](specs/ORDER_DRAFT_HOLD.md), [plan](specs/ORDER_DRAFT_HOLD_PLAN.md) — sách website vào đơn Nháp trừ tồn ngay, nhãn Thiếu tồn, V54 cho đơn Nháp có sẵn.
 - [Spec Tìm sách trong đơn và tách đơn (`ORDER-SPLIT-01`, đã code, chờ nghiệm thu)](specs/ORDER_SPLIT.md), [plan](specs/ORDER_SPLIT_PLAN.md) — ô tìm trong bảng Sách trong đơn; tích chọn sách ở đơn Nháp/Đang keep để tách sang đơn mới cùng khách, chuyển kèm tiền đã nhận.
