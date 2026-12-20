@@ -153,8 +153,8 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   màu cam (owner 09/12). "…" là `hôm nay`, `hôm qua`, `ngày dd/MM/yyyy`, `dd/MM – dd/MM/yyyy`, `từ …`, `đến …`.
 - Cộng theo **dòng** có Ngày bán trong khoảng; đơn Nháp, Đang keep, Đang đóng gói, Hoàn tất;
   bỏ Đã hủy, Đã hoàn đơn, Thùng rác (hủy sau đó làm số ngày cũ giảm). Khác doanh thu Tổng quan
-  (theo ngày Hoàn tất). Card theo khoảng lọc **Thêm sách**; không lọc/lọc Tạo đơn/Bàn giao thì
-  là hôm nay (đang lọc lô: §4.2); không đổi theo ô tìm, tab, nút phụ, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
+  (theo ngày Hoàn tất). Card theo tab và bộ lọc như [§4.3](#43-số-bán-theo-tab-owner-duyệt-20122026);
+  không đổi theo ô tìm, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
   ghi "Không tải được số sách bán." + Thử lại, danh sách vẫn dùng; đổi phiên xóa số.
 - `GET /orders/sales-summary?soldFrom&soldTo` (OWNER, `STAFF` 403): trống cả hai = hôm nay giờ
   VN; một đầu = không chặn đầu kia; sai/ngược 400 `soldFrom`. Trả `soldFrom, soldTo, books,
@@ -166,7 +166,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   cuối), bấm được ở mọi tab; tab Tất cả đang lọc Thêm sách mặc định `sold_desc`. Cột ngày thành
   `Ngày tạo / Thêm sách / Bàn giao`; dưới ngày tạo hiện `Thêm sách dd/MM/yyyy` khi khác ngày tạo,
   đậm khi lọc/sắp theo Thêm sách.
-- **Bấm card** (owner duyệt 09/12, đợt 2): cả 3 card là một nút bật/tắt (`aria-pressed`). Bấm
+- **Bấm card** (owner duyệt 09/12, đợt 2; tab khác Tất cả: §4.3): cả 3 card là một nút bật/tắt (`aria-pressed`). Bấm
   khi chưa lọc Thêm sách → tab Tất cả, lọc Thêm sách đúng khoảng ngày card đang hiện (hôm nay
   nếu chưa có số), bỏ nút phụ/sort/loại ngày khác, giữ ô tìm; đơn hủy/hoàn vẫn hiện ở danh sách,
   số lệch thấy ở tab Hủy/Hoàn. Đang lọc Thêm sách thì card nhấn (viền xanh, nền `#eff6ff`), bấm
@@ -185,7 +185,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - **Dòng lô trên 3 card**: cùng thứ tự ở cả 3 card (nhiều cuốn trước, rồi tiền, rồi tên), tối đa 3 lô, "Xem
   thêm N lô" mở cả 3 card cùng lúc, "Chưa có lô" ở cuối. Các dòng luôn cộng lại bằng số lớn (đọc chung một
   transaction); khối lượng từng lô ghi tới gram, số lớn giữ một số lẻ. Không có lô nào thì không hiện. Card rộng từ 340px: lô ở bên phải số lớn; hẹp hơn: bên dưới.
-- **Bấm một lô** trên card: tab Tất cả, lọc lô đó và Thêm sách đúng khoảng ngày của card, giữ ô tìm. **Bộ lọc →
+- **Bấm một lô** trên card ở tab Tất cả (tab khác: §4.3): lọc lô đó và Thêm sách đúng khoảng ngày của card, giữ ô tìm. **Bộ lọc →
   Lô hàng** chỉ thêm điều kiện lô, giữ tab, ngày, từ tìm; danh sách gồm mọi lô đã dùng và "Chưa có lô". Đang
   lọc lô thì card chỉ tính lô đó, theo ngày Thêm sách đang lọc hoặc **tất cả các ngày** nếu không lọc Thêm
   sách; tiêu đề card ghi rõ lô và khoảng ngày. Bấm card lần nữa hoặc Xóa lọc thì bỏ lọc lô.
@@ -194,6 +194,27 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   tự: 400 `lot`). `sales-summary` thêm `all=true` (đi kèm ngày: 400 `soldFrom`) và trả `allDates`,
   `lots[{label, books, bookAmountVnd, weightGrams, booksMissingWeight}]` (`label` null = chưa có lô; trống khi
   đang lọc lô). `GET /orders/lots?all=true` trả mọi lô, tối đa 500. Xuất Excel không lọc theo lô.
+
+### 4.3 Số bán theo tab (owner duyệt 20/12/2026)
+
+- "Doanh thu" ở màn này là **tiền sách**, không gồm ship; giữ tên `Tổng tiền sách bán`. Không có ô lọc "loại đơn" riêng: tab là bộ lọc.
+- 3 card tính đúng những đơn của **tab và nút phụ** đang mở (Đang keep → Quá hạn chỉ tính đơn quá hạn). Không theo ô tìm.
+
+| Đang lọc ngày | Card cộng |
+|---|---|
+| Không, tab Tất cả | Sách có Ngày bán hôm nay (danh sách vẫn đủ mọi đơn) |
+| Không, tab khác (hoặc đang lọc lô) | Tất cả các ngày |
+| Ngày thêm sách | Dòng sách có Ngày bán trong khoảng |
+| Ngày tạo / Ngày bàn giao | Cả đơn tạo / bàn giao trong khoảng, gồm sách thêm sau |
+
+- Tiêu đề ghi đủ phạm vi: `Sách bán Đang keep · Quá hạn · tất cả các ngày`, `Tổng tiền sách bán đơn tạo 01/07 – 20/12/2026`.
+- Tất cả không cộng đơn hủy/hoàn. Tab **Hủy/Hoàn** hiện giá trị sách của các đơn đó với tên `Sách hủy/hoàn`, `Tiền sách hủy/hoàn`,
+  `Khối lượng hủy/hoàn` (nút phụ: `đã hủy`, `đã hoàn đơn`), số không tô xanh lá.
+- Bấm card ở tab Tất cả chưa lọc ngày: như §4.1. Đang lọc Thêm sách hoặc lô: bấm để bỏ lọc, ở lại tab. Còn lại card không bấm được.
+- Bấm lô ở tab khác, hoặc khi đang lọc Ngày tạo/Bàn giao: chỉ thêm lọc lô, giữ tab, nút phụ, ngày và ô tìm.
+- Từ ngày sau Đến ngày: không gọi API, giữ số cũ dưới tên cũ.
+- API: `sales-summary` nhận thêm `group`, `status`, `keepWarning`, `packing`, `createdFrom/To`, `completedFrom/To` cùng quy tắc và lỗi 400
+  như `GET /orders`; không gửi thì như cũ. Frontend gửi `all=true` khi không lọc Thêm sách, trừ tab Tất cả chưa lọc gì. **Deploy backend trước frontend.**
 
 ## 5. Thể loại sách ngoài (owner duyệt 01/12/2026)
 

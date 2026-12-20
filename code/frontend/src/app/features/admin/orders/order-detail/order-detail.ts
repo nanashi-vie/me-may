@@ -45,7 +45,7 @@ import {
 } from '../order-models';
 import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
-import { OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
+import { grams, OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
 import { integer, keepEnd, orderError, vnd } from '../order-values';
 import {
   ACTION_LABELS,
@@ -133,8 +133,7 @@ type Panel =
     './order-payment.scss',
     './order-item-check.scss',
     './order-correction.scss',
-    './order-item-tools.scss',
-  ],
+    './order-item-tools.scss', './order-packing.scss'],
 })
 export class OrderDetailPage {
   private readonly api = inject(OrderApi);
@@ -342,6 +341,28 @@ export class OrderDetailPage {
     if (!d) return [];
     return menuActions(d).filter((a) => a !== 'extend-keep' || this.minKeepDate() <= this.maxKeepDate());
   });
+  readonly grams = grams;
+  /** The bill waiting for a yes before the order is packed. */
+  readonly packing = signal<ShippingDraft | null>(null);
+  /** The one way to packing, from either tab: what the bill form holds now, saved or not. */
+  startPacking() {
+    const form = this.shippingForm();
+    if (!form || this.busy() || this.pending()) return;
+    form.whenQuoted(() => {
+      if (!this.editable() || this.busy() || this.pending()) return;
+      if (form.conflict() || !form.valid()) {
+        this.selectTab('bill');
+        form.showGaps();
+        return;
+      }
+      this.packing.set({ ...form.model });
+      setTimeout(() => document.querySelector<HTMLDialogElement>('#pack-dialog')?.showModal?.(), 0);
+    });
+  }
+  confirmPacking() {
+    this.packing.set(null);
+    this.shippingForm()?.submit();
+  }
   readonly billState = computed(() => {
     const d = this.order();
     return d ? billTab(d) : 'empty';
@@ -628,6 +649,7 @@ export class OrderDetailPage {
     this.itemForm()?.close();
     this.allNotes.set(false);
     this.itemQuery.set('');
+    this.packing.set(null);
     this.selected.set(new Set());
     this.splitting.set(false);
     this.splitDone.set(null);
@@ -876,6 +898,8 @@ export class OrderDetailPage {
         this.shippingForm()?.conflict.set(conflict);
         this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
         this.shippingForm()?.error.set(orderError(e));
+        // The bill form shows what went wrong and holds the retry.
+        if (p.kind === 'command' && p.action === 'finalize') this.selectTab('bill');
       },
     });
   }

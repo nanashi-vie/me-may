@@ -51,25 +51,28 @@ public class OrderQueryService {
   }
   return new Page<>(rows,f.page(),f.size(),count,(count+f.size()-1)/f.size());
  }
- /** Day sales cards: no dates means today in Vietnam unless all is set; only lines whose sale date is in range count. */
+ /** Sales cards: the orders of the list filter (tab, sub-filter, order dates; never the search), and of those only the lines sold in range.
+  *  No sale dates means today in Vietnam unless all is set. Cancelled orders count only in their own tab. */
  @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ) // The lots must add up to the totals.
- public SalesSummary salesSummary(String soldFrom,String soldTo,boolean all,String lot,Boolean noLot,AdminUser actor){access.requireOwner(actor,false);
-  LocalDate from=date(soldFrom,"soldFrom"),to=date(soldTo,"soldTo");
+ public SalesSummary salesSummary(OrderFilter f,boolean all,AdminUser actor){access.requireOwner(actor,false);
+  LocalDate from=date(f.soldFrom(),"soldFrom"),to=date(f.soldTo(),"soldTo");
   if(all&&(from!=null||to!=null))throw AdminApiException.field("soldFrom","Chọn ngày hoặc tất cả các ngày");
-  if(!all&&from==null&&to==null)from=to=db.clock.instant().atZone(ZONE).toLocalDate();
-  if(from!=null&&to!=null&&from.isAfter(to))throw AdminApiException.field("soldFrom","Ngày bắt đầu phải trước ngày kết thúc");
-  var only=OrderLots.filter(lot,noLot);
+  Instant now=db.clock.instant();
+  var w=where(new OrderFilter(null,f.status(),f.customerId(),f.createdFrom(),f.createdTo(),f.completedFrom(),f.completedTo(),f.soldFrom(),f.soldTo(),f.keepWarning(),0,1,f.group(),null,f.packing(),f.lot(),f.noLot()),now);
+  if(!all&&from==null&&to==null)from=to=now.atZone(ZONE).toLocalDate();
+  var only=OrderLots.filter(f.lot(),f.noLot());
   String figures="coalesce(sum(i.quantity),0) books,count(distinct o.id) orders,coalesce(sum(i.unit_price_vnd::numeric*i.quantity),0) amount,"
    +"coalesce(sum(i.unit_weight_grams::numeric*i.quantity) filter(where i.unit_weight_grams is not null),0) grams,coalesce(sum(i.quantity) filter(where i.unit_weight_grams is null),0) missing";
-  var lines=new StringBuilder(" from order_items i join orders o on o.id=i.order_id where o.deleted_at is null and o.status in ('DRAFT','KEEPING','READY_TO_SHIP','COMPLETED')");
-  var args=new ArrayList<Object>();
+  var lines=new StringBuilder(" from order_items i join orders o on o.id=i.order_id").append(w.sql());
+  if(group(f)!=Group.CLOSED)lines.append(" and o.status<>'CANCELLED'");
+  var args=new ArrayList<Object>(w.args());
   if(from!=null){lines.append(" and i.sold_on>=?");args.add(java.sql.Date.valueOf(from));}
   if(to!=null){lines.append(" and i.sold_on<=?");args.add(java.sql.Date.valueOf(to));}
   if(only!=null)only.append(lines,args,"i.lot_label");
   List<LotSales> lots=only!=null?List.of():db.jdbc.query("select (array_agg(i.lot_label order by i.added_at desc,i.id desc))[1] label,"+figures+lines+" group by "+OrderLots.sql("i.lot_label")+" order by ("+OrderLots.sql("i.lot_label")+" is null),books desc,amount desc,"+OrderLots.sql("i.lot_label"),
    (r,n)->new LotSales(r.getString("label"),r.getLong("books"),checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing")),args.toArray());
-  LocalDate f=from,t=to;
-  return db.jdbc.queryForObject("select "+figures+lines,(r,n)->new SalesSummary(f,t,r.getLong("books"),r.getLong("orders"),
+  LocalDate first=from,last=to;
+  return db.jdbc.queryForObject("select "+figures+lines,(r,n)->new SalesSummary(first,last,r.getLong("books"),r.getLong("orders"),
    checked(r.getBigDecimal("amount").toBigIntegerExact(),"bookAmountVnd"),checked(r.getBigDecimal("grams").toBigIntegerExact(),"weightGrams"),r.getLong("missing"),all,lots),args.toArray());
  }
  /** Tab counts: validated like the list, but the open tab, its sub-filter and the page must not change them. */

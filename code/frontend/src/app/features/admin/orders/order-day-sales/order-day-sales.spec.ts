@@ -4,7 +4,8 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { DATE_PRESETS, presetRange, shopDay } from '../../../../shared/date-presets/date-presets';
 import { OrderApi } from '../order-api';
-import { LotPick, SalesSummary } from '../order-models';
+import { defaultOrderFilter, LotPick, OrderFilter, SalesSummary } from '../order-models';
+import { lotQuery } from '../order-list/order-groups';
 import { OrderDaySales } from './order-day-sales';
 
 const summary = (patch: Partial<SalesSummary> = {}): SalesSummary => ({
@@ -23,11 +24,13 @@ const echo = (from: string, to: string) =>
   of(summary(from || to ? { soldFrom: from || null, soldTo: to || null } : {}));
 function setup(
   range: { from: string; to: string } | null = null,
-  reply: (from: string, to: string, lot?: LotPick | null) => Observable<SalesSummary> = echo,
+  reply: (from: string, to: string) => Observable<SalesSummary> = echo,
   lot: LotPick | null = null,
+  patch: Partial<OrderFilter> = {},
 ) {
   const auth = { epoch: signal(0) };
-  const api = { salesSummary: vi.fn((from: string, to: string, l: LotPick | null) => reply(from, to, l)) };
+  const api = { salesSummary: vi.fn((q: Record<string, string>) => reply(q['soldFrom'] ?? '', q['soldTo'] ?? '')) };
+  let current: OrderFilter = { ...defaultOrderFilter(), soldFrom: range?.from ?? '', soldTo: range?.to ?? '', ...lotQuery(lot), ...patch };
   TestBed.configureTestingModule({
     imports: [OrderDaySales],
     providers: [
@@ -36,8 +39,7 @@ function setup(
     ],
   });
   const f = TestBed.createComponent(OrderDaySales);
-  f.componentRef.setInput('range', range);
-  f.componentRef.setInput('lot', lot);
+  f.componentRef.setInput('filter', current);
   f.detectChanges();
   const el = f.nativeElement as HTMLElement;
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -53,7 +55,10 @@ function setup(
     lotButton: (label: string) =>
       Array.from(el.querySelectorAll<HTMLButtonElement>('.card-lots button')).find((b) => text(b).startsWith(label))!,
     set(r: { from: string; to: string } | null) {
-      f.componentRef.setInput('range', r);
+      this.change({ soldFrom: r?.from ?? '', soldTo: r?.to ?? '' });
+    },
+    change(p: Partial<OrderFilter>) {
+      f.componentRef.setInput('filter', (current = { ...current, ...p }));
       f.detectChanges();
     },
   };
@@ -63,7 +68,7 @@ describe('OrderDaySales', () => {
   it('shows today by default from one call without dates', () => {
     const t = setup();
     expect(t.api.salesSummary).toHaveBeenCalledOnce();
-    expect(t.api.salesSummary).toHaveBeenCalledWith('', '', null);
+    expect(t.api.salesSummary).toHaveBeenCalledWith({});
     expect(t.titles()).toEqual(['Sách bán hôm nay', 'Tổng tiền sách bán hôm nay', 'Khối lượng hôm nay']);
     expect(t.cards()).toEqual([
       'Sách bán hôm nay 42 cuốn trong 9 đơn',
@@ -71,7 +76,7 @@ describe('OrderDaySales', () => {
       'Khối lượng hôm nay 18,4 kg',
     ]);
     const section = t.el.querySelector('section')!;
-    expect(section.getAttribute('aria-label')).toBe('Sách bán trong ngày');
+    expect(section.getAttribute('aria-label')).toBe('Số sách bán');
     expect(t.el.querySelector('[aria-live="polite"]')).toBeTruthy();
   });
 
@@ -87,7 +92,7 @@ describe('OrderDaySales', () => {
     const r = range();
     const t = setup(r);
     expect(t.titles()[0]).toBe(title);
-    expect(t.api.salesSummary).toHaveBeenCalledWith(r.from, r.to, null);
+    expect(t.api.salesSummary).toHaveBeenCalledWith({ ...(r.from && { soldFrom: r.from }), ...(r.to && { soldTo: r.to }) });
   });
 
   it.each([
@@ -108,12 +113,11 @@ describe('OrderDaySales', () => {
     const buttons = Array.from(t.el.querySelectorAll<HTMLButtonElement>('button.day-card'));
     expect(buttons).toHaveLength(3);
     expect(buttons.map((b) => b.type)).toEqual(['button', 'button', 'button']);
-    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
     buttons[2].click();
     expect(picked).toEqual([{ from: '2026-12-01', to: '2026-12-05' }]);
-    t.f.componentRef.setInput('active', true);
-    t.f.detectChanges();
-    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    t.set(null);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
   });
 
   it('hands over today when nothing is loaded yet', () => {
@@ -186,7 +190,7 @@ describe('OrderDaySales', () => {
     const t = setup({ from: '2026-12-01', to: '2026-12-02' });
     t.f.componentInstance.reload();
     expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
-    expect(t.api.salesSummary).toHaveBeenLastCalledWith('2026-12-01', '2026-12-02', null);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({ soldFrom: '2026-12-01', soldTo: '2026-12-02' });
   });
 
   it('drops the numbers of another session at once', () => {
@@ -199,6 +203,54 @@ describe('OrderDaySales', () => {
     t.f.detectChanges();
     expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
     expect(t.el.textContent).not.toContain('42 cuốn');
+  });
+
+  describe('tabs and order dates', () => {
+    const all = () => of(summary({ soldFrom: null, soldTo: null, allDates: true }));
+    it.each<[Partial<OrderFilter>, string, object]>([
+      [{ group: 'KEEPING' }, 'Đang keep · tất cả các ngày', { group: 'KEEPING' }],
+      [{ group: 'KEEPING', keepWarning: 'OVERDUE' }, 'Đang keep · Quá hạn · tất cả các ngày', { group: 'KEEPING', keepWarning: 'OVERDUE' }],
+      [{ group: 'PACKING', packing: 'UNCHECKED', lot: 'Lô A' }, 'Đang đóng gói · Chưa đối chiếu · Lô A · tất cả các ngày', { group: 'PACKING', packing: 'UNCHECKED', lot: 'Lô A' }],
+      [{ createdFrom: '2026-07-01', createdTo: '2026-12-20' }, 'đơn tạo 01/07 – 20/12/2026', { createdFrom: '2026-07-01', createdTo: '2026-12-20' }],
+      [{ group: 'COMPLETED', completedFrom: '2026-12-05', completedTo: '2026-12-05' }, 'Hoàn tất · đơn bàn giao ngày 05/12/2026', { group: 'COMPLETED', completedFrom: '2026-12-05', completedTo: '2026-12-05' }],
+    ])('counts and names %j', (patch, words, query) => {
+      const t = setup(null, all, null, patch);
+      expect(t.api.salesSummary).toHaveBeenCalledWith({ ...query, all: 'true' });
+      expect(t.titles()).toEqual(['Sách bán ' + words, 'Tổng tiền sách bán ' + words, 'Khối lượng ' + words]);
+    });
+    it('keeps the book-added days inside a tab', () => {
+      const t = setup({ from: '2026-12-01', to: '2026-12-05' }, echo, null, { group: 'KEEPING' });
+      expect(t.api.salesSummary).toHaveBeenCalledWith({ group: 'KEEPING', soldFrom: '2026-12-01', soldTo: '2026-12-05' });
+      expect(t.titles()[0]).toBe('Sách bán Đang keep · 01/12 – 05/12/2026');
+    });
+    it('does not call cancelled books sales', () => {
+      const t = setup(null, all, null, { group: 'CLOSED' });
+      expect(t.titles()).toEqual(['Sách hủy/hoàn', 'Tiền sách hủy/hoàn', 'Khối lượng hủy/hoàn'].map((x) => x + ' · tất cả các ngày'));
+      expect(t.el.querySelector('.day-cards.closed')).not.toBeNull();
+      t.change({ status: 'RETURNED' });
+      expect(t.titles()[1]).toBe('Tiền sách đã hoàn đơn · tất cả các ngày');
+      t.change({ group: 'KEEPING', status: 'ALL' });
+      expect(t.el.querySelector('.day-cards.closed')).toBeNull();
+    });
+    it('can be clicked only where that changes the list', () => {
+      const t = setup();
+      const card = () => t.el.querySelector<HTMLButtonElement>('button.day-card')!;
+      expect(card().disabled).toBe(false);
+      t.change({ createdFrom: '2026-12-01' });
+      expect(card().disabled).toBe(true);
+      expect(card().hasAttribute('aria-pressed')).toBe(false);
+      t.change({ createdFrom: '', group: 'KEEPING' });
+      expect(card().disabled).toBe(true);
+      t.change({ lot: 'Lô A' });
+      expect(card().disabled).toBe(false);
+    });
+    it('ignores search, order, page and reversed dates', () => {
+      const t = setup();
+      t.change({ q: 'Lan', sort: 'created_asc', page: 3 });
+      t.change({ createdFrom: '2026-12-05', createdTo: '2026-12-01' });
+      expect(t.api.salesSummary).toHaveBeenCalledOnce();
+      expect(t.titles()[0]).toBe('Sách bán hôm nay');
+    });
   });
 
   describe('lots', () => {
@@ -242,21 +294,19 @@ describe('OrderDaySales', () => {
       const days = allDates ? { soldFrom: null, soldTo: null } : {};
       const t = setup(null, () => of(summary({ ...days, allDates, lots: [] })), lot);
       expect(t.titles()[0]).toBe(title);
-      expect(t.api.salesSummary).toHaveBeenCalledWith('', '', lot);
+      expect(t.api.salesSummary).toHaveBeenCalledWith({ ...('lot' in lot ? lot : { noLot: 'true' }), all: 'true' });
     });
     it('keeps the old title until the numbers of the new lot arrive', () => {
       let next = new Subject<SalesSummary>();
       const t = setup(null, () => next);
       next.next(summary());
       next = new Subject<SalesSummary>();
-      t.f.componentRef.setInput('lot', { lot: 'Lô A' });
-      t.f.detectChanges();
+      t.change({ lot: 'Lô A' });
       expect(t.titles()[0]).toBe('Sách bán hôm nay');
       next.next(summary({ soldFrom: null, soldTo: null, allDates: true, books: 5 }));
       t.f.detectChanges();
       expect(t.cards()[0]).toBe('Sách bán Lô A · tất cả các ngày 5 cuốn trong 9 đơn');
-      t.f.componentRef.setInput('lot', { lot: 'Lô A' });
-      t.f.detectChanges();
+      t.change({ lot: 'Lô A' });
       expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
     });
     it('hands over the lot with the days of the card, outside the card button', () => {

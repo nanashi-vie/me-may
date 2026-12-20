@@ -29,6 +29,9 @@
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
+      @if (gapsAsked() && mode === 'finalize' && missing().length) {
+        <p class="error gaps" role="alert">Còn thiếu để đóng gói: {{ missing().join(', ') }}</p>
+      }
       @if (current(); as o) {
         <app-order-bill [order]="o" [draft]="draft()" [dirty]="dirty()">
           <div billContact class="bill-contact">
@@ -157,7 +160,7 @@
             } @else if ((balance() ?? 0) > 0 && !readOnly()) {
               <p>
                 Còn thiếu {{ money(balance()) }}.
-                <button type="button" class="dark small" (click)="paymentRequested.emit()">
+                <button type="button" class="dark small take-deposit" (click)="paymentRequested.emit()">
                   Nhận cọc
                 </button>
               </p>
@@ -240,7 +243,7 @@
           }
         }
         @if (reviewRequired && !readOnly()) {
-          <button type="button" class="secondary" (click)="reviewRequired = false">
+          <button type="button" class="secondary review-done" (click)="reviewRequired = false">
             Đã kiểm tra lại COD và cân nặng
           </button>
         }
@@ -265,9 +268,6 @@
             @if (mode === 'finalize') {
               <button type="button" class="secondary" [disabled]="!draftValid()" (click)="saveDraft()">
                 Lưu bill
-              </button>
-              <button type="button" class="packing-cta" [disabled]="!valid() || form.invalid" (click)="submit()">
-                Chuyển sang đóng gói
               </button>
             } @else {
               <button type="submit" class="primary" [disabled]="!valid() || form.invalid">Lưu bill</button>

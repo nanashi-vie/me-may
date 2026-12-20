@@ -42,6 +42,20 @@ export const lotQuery = (lot: LotPick | null): Pick<OrderFilter, 'lot' | 'noLot'
   lot: lot && 'lot' in lot ? lot.lot : '',
   noLot: lot && 'noLot' in lot ? 'true' : '',
 });
+/** The chosen range ends before it starts; the API would refuse it. */
+export function datesReversed(f: OrderFilter): boolean {
+  const kind = dateKindOf(f);
+  const r = kind && rangeOf(f, kind);
+  return !!r && !!r.from && !!r.to && r.from > r.to;
+}
+/** What the sales cards count: the list filter without search, order and page. Nothing set means today. */
+export function salesQuery(f: OrderFilter): Record<string, string> {
+  const { q, customerId, sort, page, size, ...rest } = f;
+  const query: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rest)) if (value && value !== 'ALL') query[key] = value;
+  if (!f.soldFrom && !f.soldTo && Object.keys(query).length) query['all'] = 'true';
+  return query;
+}
 export interface OrderSub {
   key: 'status' | 'keepWarning' | 'packing';
   value: string;

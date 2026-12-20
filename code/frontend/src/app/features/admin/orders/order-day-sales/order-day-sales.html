@@ -1,9 +1,9 @@
-<section class="day-sales" aria-label="Sách bán trong ngày">
-  <div class="day-cards" aria-live="polite">
+<section class="day-sales" aria-label="Số sách bán">
+  <div class="day-cards" [class.closed]="closed()" aria-live="polite">
     <div class="day-card-box" [class.pressed]="active()">
       <div class="day-card-body">
-        <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
-          <span class="card-title">Sách bán {{ words() }}</span>
+        <button type="button" class="day-card" [disabled]="!clickable()" [attr.aria-pressed]="clickable() ? active() : null" (click)="choose()">
+          <span class="card-title">{{ titles()[0] }}</span>
           @if (summary(); as s) {
             <span class="figure">{{ s.books }} cuốn</span>
             <span class="note">trong {{ s.orders }} đơn</span>
@@ -16,8 +16,8 @@
     </div>
     <div class="day-card-box" [class.pressed]="active()">
       <div class="day-card-body">
-        <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
-          <span class="card-title">Tổng tiền sách bán {{ words() }}</span>
+        <button type="button" class="day-card" [disabled]="!clickable()" [attr.aria-pressed]="clickable() ? active() : null" (click)="choose()">
+          <span class="card-title">{{ titles()[1] }}</span>
           @if (summary(); as s) {
             <span class="figure">{{ money(s.bookAmountVnd) }}</span>
           } @else if (failed()) {
@@ -29,8 +29,8 @@
     </div>
     <div class="day-card-box" [class.pressed]="active()">
       <div class="day-card-body">
-        <button type="button" class="day-card" [attr.aria-pressed]="active()" (click)="choose()">
-          <span class="card-title">Khối lượng {{ words() }}</span>
+        <button type="button" class="day-card" [disabled]="!clickable()" [attr.aria-pressed]="clickable() ? active() : null" (click)="choose()">
+          <span class="card-title">{{ titles()[2] }}</span>
           @if (summary(); as s) {
             <span class="figure">{{ weight(s.weightGrams) }}</span>
             @if (s.booksMissingWeight > 0) {

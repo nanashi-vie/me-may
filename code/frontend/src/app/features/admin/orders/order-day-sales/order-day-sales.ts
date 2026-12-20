@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, catchError, combineLatest, distinctUntilChanged, startWith, switchMap, tap } from 'rxjs';
+import { EMPTY, Subject, catchError, combineLatest, distinctUntilChanged, filter, startWith, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { matchingPreset, shopDay } from '../../../../shared/date-presets/date-presets';
 import { OrderApi } from '../order-api';
-import { LotPick, LotSales, SalesSummary } from '../order-models';
+import { LotPick, LotSales, OrderFilter, SalesSummary } from '../order-models';
+import { dateKindOf, datesReversed, lotOf, rangeOf, salesQuery, tabOf } from '../order-list/order-groups';
 import { lotName, vnd } from '../order-values';
 
 export type DayRange = { from: string; to: string };
@@ -35,7 +36,7 @@ export function weightText(g: number): string {
   return g < 1000 ? grams.format(g) + ' g' : kilos.format(g / 1000) + ' kg';
 }
 
-/** Three cards over the order search: books, book money and weight sold on the chosen days. */
+/** Three cards over the order search: books, book money and weight of the open tab and its filters. */
 @Component({
   selector: 'app-order-day-sales',
   imports: [NgTemplateOutlet],
@@ -44,12 +45,13 @@ export function weightText(g: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrderDaySales {
-  /** Book-added filter of the list; null means today. */
-  readonly range = input<DayRange | null>(null);
-  /** Lot filter of the list; the cards then count that lot only. */
-  readonly lot = input<LotPick | null>(null);
+  readonly filter = input.required<OrderFilter>();
   /** The list is filtered by book-added day or lot, so the cards show as pressed. */
-  readonly active = input(false);
+  readonly active = computed(() => dateKindOf(this.filter()) === 'SOLD' || !!lotOf(this.filter()));
+  /** Clicking can drop those filters, or narrow the unfiltered "Tất cả" to today; elsewhere it would change nothing. */
+  readonly clickable = computed(
+    () => this.active() || (tabOf(this.filter().group).group === 'ALL' && !dateKindOf(this.filter())),
+  );
   /** A card was clicked: the days of the numbers shown (today before anything loads). */
   readonly pick = output<DayRange>();
   /** A lot on a card was clicked, with the days of the numbers shown. */
@@ -57,17 +59,36 @@ export class OrderDaySales {
   private readonly api = inject(OrderApi);
   private readonly auth = inject(AuthService);
   private readonly retries = new Subject<void>();
-  /** The numbers on screen together with the lot they were asked for. */
-  private readonly shown = signal<{ summary: SalesSummary; lot: LotPick | null } | null>(null);
+  /** The numbers on screen together with the filter they were asked for. */
+  private readonly shown = signal<{ summary: SalesSummary; filter: OrderFilter } | null>(null);
   readonly summary = computed(() => this.shown()?.summary ?? null);
   readonly failed = signal(false);
-  /** Names the days of the numbers on screen (the server's echo), so a slow or failed load never
-   *  puts old numbers under new days, and a page left open overnight says "hôm qua". */
-  readonly words = computed(() => {
+  private readonly shownFilter = computed(() => this.shown()?.filter ?? this.filter());
+  /** Cancelled and returned orders: not sales, so other names and no green. */
+  readonly closed = computed(() => this.shownFilter().group === 'CLOSED');
+  /** Card names with the tab, lot and days of the numbers on screen (today is the server's echo), so a slow or
+   *  failed load never puts old numbers under a new filter, and a page left open overnight says "hôm qua". */
+  readonly titles = computed(() => {
+    const f = this.shownFilter();
     const s = this.summary();
-    const lot = this.shown()?.lot;
-    const days = s?.allDates ? 'tất cả các ngày' : rangeWords(s ? { from: s.soldFrom ?? '', to: s.soldTo ?? '' } : this.range());
-    return lot ? `${'lot' in lot ? lotName(lot.lot) : 'chưa có lô'} · ${days}` : days;
+    const tab = tabOf(f.group);
+    const sub = tab.subs.find((x) => f[x.key] === x.value);
+    const lot = lotOf(f);
+    const kind = dateKindOf(f);
+    const days =
+      kind === 'CREATED' || kind === 'COMPLETED'
+        ? (kind === 'CREATED' ? 'đơn tạo ' : 'đơn bàn giao ') + rangeWords(rangeOf(f, kind))
+        : (s ? s.allDates : salesQuery(f)['all'])
+          ? 'tất cả các ngày'
+          : rangeWords(s ? { from: s.soldFrom ?? '', to: s.soldTo ?? '' } : rangeOf(f, 'SOLD'));
+    const words = [
+      ...(tab.group === 'ALL' || this.closed() ? [] : [tab.label, ...(sub ? [sub.label] : [])]),
+      ...(lot ? ['lot' in lot ? lotName(lot.lot) : 'chưa có lô'] : []),
+      days,
+    ].join(' · ');
+    if (!this.closed()) return ['Sách bán ' + words, 'Tổng tiền sách bán ' + words, 'Khối lượng ' + words];
+    const what = sub?.label.toLowerCase() ?? 'hủy/hoàn';
+    return [`Sách ${what} · ${words}`, `Tiền sách ${what} · ${words}`, `Khối lượng ${what} · ${words}`];
   });
   /** Opened on one card, opened on all three. */
   readonly allLots = signal(false);
@@ -90,18 +111,20 @@ export class OrderDaySales {
   constructor() {
     let seenEpoch: number | null = null;
     combineLatest([
-      toObservable(this.range).pipe(distinctUntilChanged((a, b) => a?.from === b?.from && a?.to === b?.to)),
-      toObservable(this.lot).pipe(distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b))),
+      toObservable(this.filter).pipe(
+        filter((f) => !datesReversed(f)),
+        distinctUntilChanged((a, b) => JSON.stringify(salesQuery(a)) === JSON.stringify(salesQuery(b))),
+      ),
       toObservable(this.auth.epoch),
       this.retries.pipe(startWith(undefined)),
     ])
       .pipe(
-        switchMap(([r, lot, epoch]) => {
+        switchMap(([f, epoch]) => {
           if (epoch !== seenEpoch) this.shown.set(null);
           seenEpoch = epoch;
           this.failed.set(false);
-          return this.api.salesSummary(r?.from ?? '', r?.to ?? '', lot).pipe(
-            tap((summary) => this.shown.set({ summary, lot })),
+          return this.api.salesSummary(salesQuery(f)).pipe(
+            tap((summary) => this.shown.set({ summary, filter: f })),
             catchError(() => {
               this.failed.set(true);
               return EMPTY;
@@ -121,8 +144,8 @@ export class OrderDaySales {
   }
   private days(): DayRange {
     const s = this.summary();
-    const r = s ? { from: s.soldFrom ?? '', to: s.soldTo ?? '' } : this.range();
-    return r && (r.from || r.to) ? r : { from: shopDay(), to: shopDay() };
+    const r = s ? { from: s.soldFrom ?? '', to: s.soldTo ?? '' } : rangeOf(this.filter(), 'SOLD');
+    return r.from || r.to ? r : { from: shopDay(), to: shopDay() };
   }
 
   retry() {

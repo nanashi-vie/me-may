@@ -38,18 +38,18 @@ describe('OrderApi', () => {
     r.flush({ items: [], page: 1, size: 20, totalElements: 0, totalPages: 0 });
     http.verify();
   });
-  it('asks for every date of one lot unless days are given', () => {
+  it('sends the sales filter as it is', () => {
     const { api, http } = setup();
     const params = () => {
       const r = http.expectOne((r) => r.url === '/api/v1/admin/orders/sales-summary');
       r.flush({});
       return r.request.urlWithParams.split('?')[1] ?? '';
     };
-    api.salesSummary('', '').subscribe();
+    api.salesSummary({}).subscribe();
     expect(params()).toBe('');
-    api.salesSummary('', '', { lot: 'T7 100%_+&#' }).subscribe();
+    api.salesSummary({ lot: 'T7 100%_+&#', all: 'true' }).subscribe();
     expect(params()).toBe('lot=T7%20100%25_%2B%26%23&all=true');
-    api.salesSummary('2026-12-01', '', { noLot: true }).subscribe();
+    api.salesSummary({ noLot: 'true', soldFrom: '2026-12-01' }).subscribe();
     expect(params()).toBe('noLot=true&soldFrom=2026-12-01');
   });
   it('asks for outside titles entered before', () => {

@@ -17,7 +17,7 @@
   position: relative;
   overflow: hidden;
   min-height: 104px;
-  &:has(.day-card:hover) {
+  &:has(.day-card:hover:not(:disabled)) {
     border-color: color-mix(in srgb, var(--admin-primary, #2563eb) 40%, transparent);
   }
   &.pressed {
@@ -38,7 +38,7 @@
   flex-direction: column;
   min-height: 100%;
 }
-/* Click filters the list by the card's days, click again clears it. */
+/* Click filters the list by the card's days, click again clears it; disabled where there is nothing to filter. */
 .day-card {
   flex: 1 1 auto;
   min-width: 0;
@@ -52,6 +52,10 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
+  &:disabled {
+    opacity: 1;
+    cursor: default;
+  }
 }
 .day-card:focus-visible,
 .card-lots button:focus-visible {
@@ -147,6 +151,9 @@
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 0.85rem;
+}
+.closed .figure {
+  color: var(--ink);
 }
 .missing-weight {
   color: #b45309;

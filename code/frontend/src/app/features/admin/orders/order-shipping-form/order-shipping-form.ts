@@ -1,4 +1,4 @@
-import { Component, inject, input, OnDestroy, output, signal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, input, OnDestroy, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { VndInput } from '../../books/vnd-input';
 import { OrderBill } from '../order-bill/order-bill';
@@ -29,7 +29,7 @@ const finished = (o: OrderDetail) =>
   o.status === 'COMPLETED' || (o.status === 'CANCELLED' && o.returns?.length > 0);
 /** Packaging allowance on top of the books; the owner can still type the real weight. */
 const PACKAGING_GRAMS = 1000;
-const grams = (n: number) => new Intl.NumberFormat('vi-VN').format(n) + ' g';
+export const grams = (n: number) => new Intl.NumberFormat('vi-VN').format(n) + ' g';
 @Component({
   selector: 'app-order-shipping-form',
   imports: [FormsModule, VndInput, OrderBill],
@@ -45,6 +45,11 @@ export class OrderShippingForm implements OnDestroy {
   feeAuto = false;
   private quoteTimer: ReturnType<typeof setTimeout> | undefined;
   private quoteSeq = 0;
+  private quoting = false;
+  private afterQuote: (() => void) | null = null;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  readonly gapsAsked = signal(false);
   private initial = '';
   readonly uncheckedItems = input(0);
   readonly totalItems = input(0);
@@ -125,6 +130,8 @@ export class OrderShippingForm implements OnDestroy {
     this.conflict.set(false);
     this.refreshing.set(false);
     this.reviewRequired = false;
+    this.gapsAsked.set(false);
+    this.afterQuote = null;
     this.manualWeight = keepSavedWeight;
     this.manualCod = keepSavedCod;
     this.feeAuto = !finished(order) && carrier !== 'PICKUP' && order.shippingFee === null;
@@ -264,8 +271,10 @@ export class OrderShippingForm implements OnDestroy {
         this.suggestCod();
         this.emitChange();
       }
+      this.quoteDone();
       return;
     }
+    this.quoting = true;
     this.quoteTimer = setTimeout(() => {
       const m = this.model;
       this.api
@@ -276,8 +285,16 @@ export class OrderShippingForm implements OnDestroy {
           mode: m.customerPaymentMode,
         })
         .subscribe({
-          next: (q) => seq === this.quoteSeq && this.applyQuote(q, settle),
-          error: () => seq === this.quoteSeq && this.quote.set(null),
+          next: (q) => {
+            if (seq !== this.quoteSeq) return;
+            this.applyQuote(q, settle);
+            this.quoteDone();
+          },
+          error: () => {
+            if (seq !== this.quoteSeq) return;
+            this.quote.set(null);
+            this.quoteDone();
+          },
         });
     }, settle ? 0 : 250);
   }
@@ -292,6 +309,7 @@ export class OrderShippingForm implements OnDestroy {
   ngOnDestroy() {
     clearTimeout(this.quoteTimer);
     this.quoteSeq++;
+    this.afterQuote = null;
   }
   /** Flexible validation for saving a draft bill without moving to READY_TO_SHIP. */
   draftValid() {
@@ -321,23 +339,52 @@ export class OrderShippingForm implements OnDestroy {
       this.billTotal() !== null
     );
   }
-  /** What still blocks saving, named the way the bill shows it. */
-  missing() {
+  /** What still blocks saving, named the way the bill shows it, and where to fix it. */
+  private gaps(): { name: string; at: string }[] {
     const m = this.model;
-    const contact: [boolean, string][] = [
-      [!m.recipientName.trim(), 'người nhận'],
-      [!m.recipientPhone.trim(), 'SĐT'],
+    const gap = (missing: boolean, name: string, at: string) => (missing ? [{ name, at }] : []);
+    const contact = [
+      ...gap(!m.recipientName.trim(), 'người nhận', '[name=name]'),
+      ...gap(!m.recipientPhone.trim(), 'SĐT', '[name=phone]'),
     ];
-    if (this.pickup()) return contact.filter(([gap]) => gap).map(([, name]) => name);
+    if (this.pickup()) return contact;
     return [
       ...contact,
-      [!m.shippingAddress.trim(), 'địa chỉ'],
-      [!integer(m.shippingFee), 'phí ship'],
-      [!m.customerPaymentMode, 'phương thức thanh toán'],
-      [!integer(m.parcelWeightGrams, 1), 'cân nặng'],
-    ]
-      .filter(([gap]) => gap)
-      .map(([, name]) => name as string);
+      ...gap(!m.shippingAddress.trim(), 'địa chỉ', '[name=address]'),
+      ...gap(!integer(m.shippingFee), 'phí ship', '[name=fee]'),
+      ...gap(!m.customerPaymentMode, 'phương thức thanh toán', '[name=mode]'),
+      ...gap(!integer(m.parcelWeightGrams, 1), 'cân nặng', '[name=weight]'),
+      ...gap(m.customerPaymentMode === 'RECIPIENT' && !integer(m.codAmount), 'tiền thu hộ COD', '[name=cod]'),
+      ...gap(m.customerPaymentMode === 'MONTHLY' && (this.balance() ?? 0) > 0, 'thu đủ tiền trước khi thanh toán cuối tháng', '.take-deposit'),
+      ...gap(this.reviewRequired, 'kiểm tra lại COD và cân nặng', '.review-done'),
+    ];
+  }
+  missing() {
+    return this.gaps().map((g) => g.name);
+  }
+  /** Packing was asked for while something is missing: name it on top and go to the first place to fix. */
+  showGaps() {
+    this.gapsAsked.set(true);
+    const at = this.gaps()[0]?.at;
+    afterNextRender(
+      () => {
+        const field = at ? this.host.nativeElement.querySelector<HTMLElement>(at) : null;
+        field?.focus({ preventScroll: true });
+        field?.scrollIntoView?.({ block: 'center' });
+      },
+      { injector: this.injector },
+    );
+  }
+  /** Runs once the fee and COD match what is typed, so nothing is confirmed on numbers about to change. */
+  whenQuoted(then: () => void) {
+    if (this.quoting) this.afterQuote = then;
+    else then();
+  }
+  private quoteDone() {
+    this.quoting = false;
+    const then = this.afterQuote;
+    this.afterQuote = null;
+    then?.();
   }
   autoFillProfileHint(): string {
     const p = this.order?.customerProfile;
