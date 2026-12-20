@@ -18,9 +18,9 @@ public class OrderImportService {
  static final String NOTE="RECONCILE_IMPORT";
  private static final Map<String,String> COLUMNS=Map.of("quantity","Số lượng","unitPriceVnd","Giá bán","unitWeightGrams","Trọng lượng","title","Tên sách","soldOn","Ngày bán","categoryCode","Thể loại","lotLabel",OrderExcelFormat.LOT,"bookCopyId","Mã sách","reason","Mã đơn");
  private final OrderSheetReader reader;private final OrderImportPlanner planner;private final OrderDraftService drafts;private final OrderRepository db;
- private final OrderMutations access;private final CatalogMatchService match;private final BookImportGate gate;private final TransactionTemplate tx;
- public OrderImportService(OrderSheetReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,PlatformTransactionManager transactions){
-  this.reader=reader;this.planner=planner;this.drafts=drafts;this.db=db;this.access=access;this.match=match;this.gate=gate;this.tx=new TransactionTemplate(transactions);
+ private final OrderMutations access;private final CatalogMatchService match;private final BookImportGate gate;private final OrderLotService lots;private final TransactionTemplate tx;
+ public OrderImportService(OrderSheetReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,OrderLotService lots,PlatformTransactionManager transactions){
+  this.reader=reader;this.planner=planner;this.drafts=drafts;this.db=db;this.access=access;this.match=match;this.gate=gate;this.lots=lots;this.tx=new TransactionTemplate(transactions);
  }
  public Preview preview(AdminUser actor,byte[] file){
   access.requireOwner(actor,false);
@@ -32,7 +32,7 @@ public class OrderImportService {
   try(var permit=gate.acquire(actor.getId())){
    gate.charge(actor.getId());var parsed=reader.read(file);
    return tx.execute(s->{
-    lock(parsed.rows().stream().map(OrderSheetReader.FileRow::orderCode).filter(c->!c.isEmpty()).distinct().toList());
+    lock(parsed.rows().stream().map(OrderSheetReader.FileRow::orderCode).filter(c->!c.isEmpty()).distinct().toList());lots.hold();
     var preview=planner.plan(parsed);
     if(!preview.fingerprint().equals(fingerprint))throw BookImportException.file(409,"fingerprint_mismatch","Đơn hoặc file vừa thay đổi. Kiểm tra lại trước khi nhập.");
     return apply(actor,preview,chosen(preview,new HashSet<>(removeItemIds),new HashSet<>(addRows)));

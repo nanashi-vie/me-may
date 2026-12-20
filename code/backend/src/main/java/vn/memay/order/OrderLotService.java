@@ -24,6 +24,8 @@ public class OrderLotService {
  private static LotRow row(java.sql.ResultSet r)throws java.sql.SQLException{var used=r.getTimestamp("last_used");return new LotRow(r.getString("id"),r.getString("name"),r.getLong("books"),used==null?null:used.toInstant());}
  /** The listed name of this lot, however it was typed. */
  public Optional<String> find(String label){return db.jdbc.queryForList("select name from order_lot where key=?",String.class,OrderLots.key(label)).stream().findFirst();}
+ /** Every listed name by key, to check many lines at once. */
+ Map<String,String> byKey(){var result=new HashMap<String,String>();db.jdbc.query("select key,name from order_lot",r->{result.put(r.getString(1),r.getString(2));});return result;}
  /** The listed name to write on an order line. Holds the list first, so the lot cannot be merged away before this commits. */
  String require(String label){
   hold();String wanted=text(label,"lotLabel",60,true);
