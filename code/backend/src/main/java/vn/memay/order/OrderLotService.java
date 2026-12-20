@@ -24,6 +24,11 @@ public class OrderLotService {
  private static LotRow row(java.sql.ResultSet r)throws java.sql.SQLException{var used=r.getTimestamp("last_used");return new LotRow(r.getString("id"),r.getString("name"),r.getLong("books"),used==null?null:used.toInstant());}
  /** The listed name of this lot, however it was typed. */
  public Optional<String> find(String label){return db.jdbc.queryForList("select name from order_lot where key=?",String.class,OrderLots.key(label)).stream().findFirst();}
+ /** The listed name to write on an order line. Holds the list first, so the lot cannot be merged away before this commits. */
+ String require(String label){
+  hold();String wanted=text(label,"lotLabel",60,true);
+  return find(wanted).orElseThrow(()->AdminApiException.field("lotLabel","Chưa có lô này. Bấm Tạo lô mới hoặc chọn lô có sẵn."));
+ }
  @Transactional public LotRow create(String name,boolean confirmSimilar,AdminUser actor){
   access.requireOwner(actor);String wanted=text(name,"name",60,true);
   if(find(wanted).isEmpty()){

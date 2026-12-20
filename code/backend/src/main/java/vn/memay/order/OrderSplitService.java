@@ -14,10 +14,11 @@ import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderSplitService {
  static final int NOTE_MAX=1000;
- private final OrderRepository db;private final OrderMutations mutations;private final OrderDraftService drafts;private final OrderInventory inventory;private final BookStockService stock;
- public OrderSplitService(OrderRepository db,OrderMutations mutations,OrderDraftService drafts,OrderInventory inventory,BookStockService stock){this.db=db;this.mutations=mutations;this.drafts=drafts;this.inventory=inventory;this.stock=stock;}
+ private final OrderRepository db;private final OrderMutations mutations;private final OrderDraftService drafts;private final OrderInventory inventory;private final BookStockService stock;private final OrderLotService lots;
+ public OrderSplitService(OrderRepository db,OrderMutations mutations,OrderDraftService drafts,OrderInventory inventory,BookStockService stock,OrderLotService lots){this.db=db;this.mutations=mutations;this.drafts=drafts;this.inventory=inventory;this.stock=stock;this.lots=lots;}
 
  public MutationResult split(long id,SplitRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"ORDER_SPLIT",id,r.meta(),r,()->{
+  lots.hold(); // A split line copies its lot name.
   var d=db.require(id,false);transition(d.status()==Status.DRAFT||d.status()==Status.KEEPING);boolean kept=d.status()==Status.KEEPING;
   var moved=chosen(d,r.items());
   long money=number(r.transferAmount(),"transferAmount",0,d.totals().paidAmount());

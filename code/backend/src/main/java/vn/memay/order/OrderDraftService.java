@@ -11,8 +11,8 @@ import static vn.memay.order.OrderDtos.*;
 import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderDraftService {
- private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;private final CustomerService customers;
- public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match,CustomerService customers){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;this.customers=customers;}
+ private final OrderRepository db;private final OrderMutations mutations;private final BookStockService stock;private final OrderInventory inventory;private final CatalogMatchService match;private final CustomerService customers;private final OrderLotService lots;
+ public OrderDraftService(OrderRepository db,OrderMutations mutations,BookStockService stock,OrderInventory inventory,CatalogMatchService match,CustomerService customers,OrderLotService lots){this.db=db;this.mutations=mutations;this.stock=stock;this.inventory=inventory;this.match=match;this.customers=customers;this.lots=lots;}
  public MutationResult create(CreateRequest r,AdminUser actor){return mutations.run(actor,"CREATE",null,r.meta(),r,()->{
   var c=customer(id(r.customerId(),"customerId"));String type=type(r.fulfillmentType());
   return db.jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,fulfillment_type,recipient_name,recipient_phone,shipping_address,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,?,?) returning id",Long.class,c.get("id"),c.get("customer_code"),c.get("full_name"),c.get("phone"),type,c.get("full_name"),c.get("phone"),c.get("default_address"),actor.getId(),Timestamp.from(db.clock.instant()),Timestamp.from(db.clock.instant()));
@@ -50,7 +50,7 @@ public class OrderDraftService {
    var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
    var day=soldOn==null?old.soldOn():soldOn;
    if(day.isAfter(today)&&!day.equals(old.soldOn()))throw AdminApiException.field("soldOn","Ngày bán không được sau hôm nay");
-   String lot=text(lotLabel,"lotLabel",60,true);
+   String lot=lots.require(lotLabel);
    db.jdbc.update("update order_items set sold_on=?,lot_label=? where id=? and order_id=?",java.sql.Date.valueOf(day),lot,itemId,id);
    return id;
   });
@@ -115,7 +115,7 @@ public class OrderDraftService {
   }
   if(weight!=null)number(weight,"unitWeightGrams",1,MAX);
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
-  String lot=text(r.lotLabel(),"lotLabel",60,true);
+  String lot=lots.require(r.lotLabel());
   var catCode=r.categoryCode()==null?"":r.categoryCode().trim();Long category=null;
   if(!catCode.isEmpty()){
    if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");

@@ -31,6 +31,7 @@ class OrderExcelExportTest extends OrderTestSupport {
  private Sheet sheet(byte[] bytes)throws Exception{return new XSSFWorkbook(new ByteArrayInputStream(bytes)).getSheet(OrderExcelFormat.MAIN);}
  private static String text(Row r,int c){var cell=r.getCell(c);return cell==null||cell.getCellType()==CellType.BLANK?"":cell.getStringCellValue();}
  private static List<String> column(Sheet s,int c){return IntStream.rangeClosed(1,s.getLastRowNum()).mapToObj(i->text(s.getRow(i),c)).toList();}
+ @org.junit.jupiter.api.BeforeEach void knownLots(){lots("@lot","Lô 1");}
  @Test void exportsAllColumnsSortedByCustomerThenOrder()throws Exception{
   var web=ready();jdbc.update("update listing set category_id=(select id from category where code='BOARD_BOOK') where book_copy_id=?",Long.parseLong(web.id()));jdbc.update("update book_variant set stock=5 where book_copy_id=?",Long.parseLong(web.id()));
   long b=order("B Khách"),a2=order("a Khách"),a1=order("a Khách");

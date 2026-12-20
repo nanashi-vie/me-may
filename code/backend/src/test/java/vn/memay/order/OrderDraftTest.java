@@ -36,7 +36,7 @@ class OrderDraftTest extends OrderTestSupport {
  }
  @Autowired OrderQueryService orderQueries;
  @Test void outsideBookLotIsTrimmedRequiredAndSuggested(){
-  long id=draft();
+  lots("Lô Mỹ 11/26");long id=draft();
   drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Lot synthetic",1000L,1L,100L,null,null,null,"  Lô Mỹ 11/26 "),owner);
   var line=orders.require(id,false).items().getFirst();assertThat(line.lotLabel()).isEqualTo("Lô Mỹ 11/26");
   assertThat(orderQueries.lots(false,owner)).first().isEqualTo("Lô Mỹ 11/26");
@@ -47,11 +47,22 @@ class OrderDraftTest extends OrderTestSupport {
   assertThat(orders.require(id,false).items()).singleElement().satisfies(i->assertThat(i.lotLabel()).isEqualTo("Lô Mỹ 11/26"));
   assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"Long lot",1000L,1L,100L,null,null,null,"x".repeat(61)),owner)).isInstanceOf(AdminApiException.class);
  }
+ private MutationResult add(long order,long version,String lot){return drafts.addItem(order,new ItemRequest(version,UUID.randomUUID(),"MANUAL",null,"Lot list synthetic",1000L,1L,100L,null,null,null,lot),owner);}
+ @Test void aLineOnlyTakesALotFromTheListAndStoresItsListedName(){
+  lots("T7 - 2026");long id=draft();
+  lotRefused(()->add(id,0,"T7- 2026"));assertThat(orders.require(id,false).items()).isEmpty();
+  add(id,0,"t7  - 2026");assertThat(orders.require(id,false).items().getFirst().lotLabel()).isEqualTo("T7 - 2026");
+ }
+ @Test void editingALineAlsoChecksTheLot(){
+  long id=draft();add(id,0,"L");var line=orders.require(id,false).items().getFirst();
+  lotRefused(()->drafts.updateItem(id,Long.parseLong(line.id()),new ItemRequest(1L,UUID.randomUUID(),null,null,line.titleSnapshot(),2000L,1L,100L,null,null,null,"Lô lạ"),owner));
+  assertThat(orders.require(id,false).items().getFirst()).isEqualTo(line);
+ }
  private static void lotRefused(org.assertj.core.api.ThrowableAssert.ThrowingCallable call){
   assertThatThrownBy(call).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsOnlyKeys("lotLabel");});
  }
  @Test void anOldLineWithoutALotNeedsOneOnlyWhenItIsEdited(){
-  long id=draft();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Old synthetic",1000L,1L,100L,null,null,null,"L"),owner);
+  lots("L2");long id=draft();drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Old synthetic",1000L,1L,100L,null,null,null,"L"),owner);
   jdbc.update("update order_items set lot_label=null where order_id=?",id);long line=Long.parseLong(orders.require(id,false).items().getFirst().id());
   drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"MANUAL",null,"Another synthetic",1000L,1L,100L,null,null,null,"L"),owner);
   lotRefused(()->drafts.updateItem(id,line,new ItemRequest(2L,UUID.randomUUID(),null,null,"Old synthetic",2000L,1L,100L,null,null,null,null),owner));
@@ -59,7 +70,7 @@ class OrderDraftTest extends OrderTestSupport {
   assertThat(orders.require(id,false).items()).extracting(OrderItem::lotLabel).contains("L2");
  }
  @Test void websiteBookKeepsItsOwnLotPerLine(){
-  var b=ready();jdbc.update("update book_variant set stock=2 where book_copy_id=?",Long.parseLong(b.id()));long id=draft();
+  lots("Lô 3","Lô 5");var b=ready();jdbc.update("update book_variant set stock=2 where book_copy_id=?",Long.parseLong(b.id()));long id=draft();
   drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,"Lô 3"),owner);
   drafts.addItem(id,new ItemRequest(1L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null," Lô 5 "),owner);
   var lines=orders.require(id,false).items();assertThat(lines).extracting(OrderItem::lotLabel).containsExactly("Lô 3","Lô 5");long first=Long.parseLong(lines.getFirst().id());

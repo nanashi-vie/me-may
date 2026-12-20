@@ -40,6 +40,7 @@ class OrderImportServiceTest extends OrderTestSupport {
   jdbc.update("update orders set fulfillment_type='KEEP' where id=?",order);
   keeps.keep(order,new OrderDtos.KeepRequest(v,UUID.randomUUID(),true,"Owner exception"),owner);
  }
+ @org.junit.jupiter.api.BeforeEach void knownLots(){lots("Lô 2","Lô 3","Lô 5","Lô A","Lô A2","Lô B");}
  @Test void websiteLotSurvivesOtherEditsAndImportsOnce(){
   var web=ready();long o=draft();long id=catalogLine(o,web.id(),1);jdbc.update("update order_items set lot_label='Lô 3' where id=?",id);
   confirm(edit(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(2))));
