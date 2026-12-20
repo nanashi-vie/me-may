@@ -125,6 +125,10 @@ describe('LotPicker', () => {
     expect(t.text()).toContain('Chọn lô có sẵn hoặc bấm Tạo lô mới');
     expect(t.box.getAttribute('aria-invalid')).toBe('true');
   });
+  it('says at once that a prefilled lot is no longer on the list', () => {
+    const t = setup(undefined, 'T7- 2026');
+    expect(t.text()).toContain('Chọn lô có sẵn hoặc bấm Tạo lô mới');
+  });
   it('keeps the typed name and shows the error when creating fails', () => {
     const t = setup();
     t.api.createLot.mockReturnValueOnce(refused({}, 503));

@@ -79,4 +79,18 @@ class OrderSaveBookTest extends OrderTestSupport {
   var r=add(draft(),0,true,"Totoro",null,1);
   assertThat(jdbc.queryForMap("select after_data->>'source' source,after_data->>'orderCode' code,after_data->>'title' title from audit_event where target_type='BOOK' and target_id=? and action='CREATE'",Long.parseLong(r.createdBook().id()))).containsEntry("source","ORDER").containsEntry("code",r.orderCode()).containsEntry("title","Totoro");
  }
+ @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
+ /** The book import takes the title lock and then its book rows; a ticked add has to queue in the same order. */
+ @Test void waitingForTheTitleLockHoldsNoBookOfTheOrder()throws Exception{
+  var web=ready();long book=Long.parseLong(web.id()),id=draft();
+  drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"CATALOG",web.id(),null,1000L,1L,100L,null,null,null,"L"),owner);
+  try(var pool=Executors.newSingleThreadExecutor()){
+   var added=new org.springframework.transaction.support.TransactionTemplate(transactions).execute(s->{
+    jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
+    var waiting=pool.submit(()->add(id,1,true,"Totoro",null,1));
+    assertThatThrownBy(()->waiting.get(700,TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+    assertThatCode(()->jdbc.queryForList("select id from book_copy where id=? for update nowait",book)).doesNotThrowAnyException();return waiting;});
+   assertThat(added.get(10,TimeUnit.SECONDS).createdBook()).isNotNull();
+  }
+ }
 }

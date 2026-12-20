@@ -37,6 +37,9 @@ export class LotManager {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  /** The change being sent, kept after a lost answer so a retry can still tell the page what happened. */
+  private sent: LotChange | null = null;
+  private unsure: LotChange | null = null;
   open() {
     this.query.set('');
     this.notice.set('');
@@ -62,6 +65,7 @@ export class LotManager {
     this.mergeInto.set('');
     this.similar.set(null);
     this.error.set('');
+    this.unsure = null;
   }
   begin(task: Task, name = '') {
     this.notice.set('');
@@ -76,17 +80,26 @@ export class LotManager {
     this.similar.set(null);
     this.error.set('');
   }
+  private row(id: string) {
+    return this.lots()?.find((l) => l.id === id);
+  }
   saveName(confirmSimilar = false) {
     const t = this.task();
     const name = this.name().trim();
     if (this.busy() || !t || t.kind === 'delete' || !name) return;
+    const old = t.kind === 'create' ? undefined : this.row(t.id);
+    this.sent = old ? { from: old.name, to: name, books: old.books } : null;
     if (t.kind === 'create')
       this.send(this.api.createLot(name, confirmSimilar), (lot) => [null, `Đã tạo lô "${lot.name}".`]);
     else
-      this.send(this.api.renameLot(t.id, name, confirmSimilar), (c) => [c, `Đã đổi "${c.from}" thành "${c.to}".`]);
+      this.send(this.api.renameLot(t.id, name, confirmSimilar), (c) => {
+        const change = this.unsure && c.from === c.to ? { ...c, from: this.unsure.from } : c;
+        return [change, `Đã đổi "${change.from}" thành "${change.to}".`];
+      });
   }
   remove(lot: LotRow) {
     if (this.busy() || (lot.books && !this.target())) return;
+    this.sent = { from: lot.name, to: lot.books ? this.target()!.name : null, books: lot.books };
     this.send(this.api.deleteLot(lot.id, lot.books, lot.books ? this.mergeInto() : null), (c) => [
       c,
       c.to ? `Đã chuyển ${c.books} cuốn từ "${c.from}" sang "${c.to}".` : `Đã xóa lô "${c.from}".`,
@@ -124,12 +137,16 @@ export class LotManager {
         this.error.set('Số cuốn vừa thay đổi. Kiểm tra lại rồi xác nhận.');
         this.load();
         return;
-      case 'lot_not_found':
+      case 'lot_not_found': {
+        const change = this.unsure;
         this.start(null);
+        if (change) this.changed.emit(change);
         this.notice.set('Lô này không còn. Danh sách đã tải lại.');
         this.load();
         return;
+      }
     }
+    if (e.status === 0 || e.status >= 500) this.unsure ??= this.sent;
     this.error.set(
       e.status === 0 || e.status >= 500
         ? 'Chưa rõ đã lưu hay chưa. Thử lại để kiểm tra.'

@@ -152,6 +152,26 @@ describe('LotManager', () => {
     expect(t.text()).toContain('Chưa rõ đã lưu hay chưa. Thử lại để kiểm tra.');
     expect(t.button('Gộp và xóa').disabled).toBe(false);
   });
+  it('tells the page about a merge whose answer was lost once the retry finds the lot gone', async () => {
+    const t = await setup();
+    t.press('Xóa', t.row('T7- 2026'));
+    t.type('select[name=merge-into]', '1', 'change');
+    t.api.deleteLot.mockReturnValueOnce(refused('', 0)).mockReturnValueOnce(refused('lot_not_found', 404));
+    t.press('Gộp và xóa');
+    expect(t.changed).not.toHaveBeenCalled();
+    t.press('Gộp và xóa');
+    expect(t.changed).toHaveBeenCalledExactlyOnceWith({ from: 'T7- 2026', to: 'T7 - 2026', books: 3 });
+  });
+  it('names the old lot after a rename whose answer was lost', async () => {
+    const t = await setup();
+    t.press('Đổi tên', t.row('T7- 2026'));
+    t.type('input[name=lot-name]', 'T9');
+    t.api.renameLot.mockReturnValueOnce(refused('', 0)).mockReturnValueOnce(of({ from: 'T9', to: 'T9', books: 3 }));
+    t.press('Lưu tên');
+    t.press('Lưu tên');
+    expect(t.changed).toHaveBeenCalledExactlyOnceWith({ from: 'T7- 2026', to: 'T9', books: 3 });
+    expect(t.text()).toContain('Đã đổi "T7- 2026" thành "T9".');
+  });
   it('says so when the list cannot be read', async () => {
     const t = await setup();
     t.api.lotRows.mockReturnValueOnce(refused('', 503));

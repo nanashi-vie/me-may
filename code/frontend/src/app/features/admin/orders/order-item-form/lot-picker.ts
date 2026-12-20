@@ -31,7 +31,8 @@ export class LotPicker {
   /** The listed lot the new name looks like, until the owner decides. */
   readonly similar = signal<string | null>(null);
   private readonly typing = signal(false);
-  private readonly left = signal(false);
+  /** True until something is typed: a prefilled lot merged away meanwhile must say so at once. */
+  private readonly left = signal(true);
   /** Opening shows every lot; typing narrows them. */
   readonly rows = computed(() => {
     const lots = this.lots() ?? [];

@@ -42,13 +42,14 @@ public class OrderDraftService {
   return new OrderMutations.WriteResult(id,matches);
  });}
  public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"ITEM_ADD",id,r.meta(),r,()->{
+  // Before any book row is locked, like the book import, so the two can never wait for each other.
+  if(Boolean.TRUE.equals(r.saveToCatalogue()))db.jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
   long line=writeItem(id,null,r,actor);
   return new OrderMutations.WriteResult(id,List.of(),null,Boolean.TRUE.equals(r.saveToCatalogue())?saveBook(id,line,actor):null);
  });}
- /** Same transaction as the line: the owner gets both or neither. The title is checked again behind the lock every title writer takes. */
+ /** Same transaction as the line: the owner gets both or neither. The title is checked again behind the lock shared with the book import. */
  private CreatedBook saveBook(long id,long line,AdminUser actor){
   var d=db.require(id,false);var i=d.items().stream().filter(x->x.id().equals(Long.toString(line))).findFirst().orElseThrow();
-  db.jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
   if(match.find(i.titleSnapshot()).stream().anyMatch(CatalogCandidate::exact))throw AdminApiException.field("saveToCatalogue","Đã có sách trùng tên trên website.");
   var book=books.createFromOrder(actor,i.titleSnapshot(),i.categoryCode(),i.unitWeightGrams(),"Lô hàng: "+i.lotLabel(),d.orderCode());
   return new CreatedBook(book.id(),book.bookCode());
