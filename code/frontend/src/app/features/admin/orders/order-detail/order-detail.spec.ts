@@ -715,22 +715,95 @@ describe('OrderDetail', () => {
     expect(text(tags[0])).toBe('Flash Sale');
     expect(tags[0].getAttribute('title')).toBe('Sale 12.12');
   });
-  it('opens the bill tab from the header and from old links', async () => {
+  describe('packing from the header', () => {
+    const pack = (f: any) => buttonNamed(f, 'Chuyển sang đóng gói')!;
+    const dialog = (f: any) => f.nativeElement.querySelector('#pack-dialog') as HTMLElement | null;
+    const timer = () => new Promise((r) => setTimeout(r, 5));
+    it('confirms what the bill form holds, then packs and stays on the tab', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(billable({ shippingFee: 30000 }));
+      await settle(f);
+      await timer();
+      c.shippingForm()!.model.recipientName = 'Typed, not saved';
+      c.shippingForm()!.emitChange();
+      pack(f).click();
+      await settle(f);
+      expect(api.command).not.toHaveBeenCalled();
+      expect(text(dialog(f))).toContain('Typed, not saved');
+      expect(text(dialog(f))).toContain('Phí ship30.000đCOD180.000đCân nặng1.500 g');
+      expect(text(dialog(f))).toContain('Đã đối chiếu 0/1 dòng sách');
+      buttonNamed(f, 'Quay lại')!.click();
+      await settle(f);
+      expect(dialog(f)).toBeNull();
+      pack(f).click();
+      await settle(f);
+      buttonNamed(f, 'Xác nhận đóng gói')!.click();
+      await settle(f);
+      expect(api.command).toHaveBeenCalledExactlyOnceWith('1', 'finalize', expect.objectContaining({ recipientName: 'Typed, not saved', codAmount: 180000, codConfirmed: true }));
+      expect(dialog(f)).toBeNull();
+      expect(c.tab()).toBe('detail');
+    });
+    it('asks only for the contact when the customer collects', async () => {
+      const { f, c } = await setup();
+      c.order.set(billable({ shippingProvider: 'PICKUP', shippingFee: 0 }));
+      await settle(f);
+      pack(f).click();
+      await settle(f);
+      expect(text(dialog(f))).toContain('Khách tự lấy');
+      expect(text(dialog(f))).not.toMatch(/COD|Phí ship|Cân nặng|Địa chỉ/);
+    });
+    it('opens the bill on the first gap instead of confirming', async () => {
+      const { f, c } = await setup();
+      c.order.set(billable({ shippingAddress: null, shippingFee: 30000 }));
+      await settle(f);
+      await timer();
+      pack(f).click();
+      await settle(f);
+      expect(dialog(f)).toBeNull();
+      expect(c.tab()).toBe('bill');
+      expect(text(f.nativeElement.querySelector('.gaps'))).toBe('Còn thiếu để đóng gói: địa chỉ');
+    });
+    it('waits for the J&T fee before showing the numbers', async () => {
+      const { f, c, api } = await setup();
+      const quote = new Subject<any>();
+      api.shippingQuote.mockReturnValue(quote);
+      c.order.set(billable());
+      await settle(f);
+      await timer();
+      pack(f).click();
+      await settle(f);
+      expect(dialog(f)).toBeNull();
+      expect(c.tab()).toBe('detail');
+      quote.next({ actualFee: 22000, insuranceFee: 162, jntTotal: 22162, shopExtra: 0, customerFeeSuggestion: 25000, codSuggestion: 152838, codShortfall: null });
+      await settle(f);
+      expect(text(dialog(f))).toContain('Phí ship25.000đCOD152.838đ');
+    });
+    it('shows the bill when packing is refused', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(billable({ shippingFee: 30000 }));
+      await settle(f);
+      await timer();
+      api.command.mockReturnValueOnce(throwError(() => ({ status: 409, error: { error: 'version_conflict' } })) as any);
+      pack(f).click();
+      await settle(f);
+      buttonNamed(f, 'Xác nhận đóng gói')!.click();
+      await settle(f);
+      expect(c.tab()).toBe('bill');
+      expect(text(f.nativeElement.querySelector('#order-bill-panel'))).toContain('Tải lại dữ liệu đơn');
+    });
+  });
+  it('offers packing in the header while the order is open', async () => {
     const { f, c } = await setup();
     c.order.set(billable());
     await settle(f);
     expect(c.tab()).toBe('detail');
-    buttonNamed(f, 'Xuất bill')!.click();
-    await settle(f);
-    expect(c.tab()).toBe('bill');
-    expect(f.nativeElement.querySelector('#order-bill-tab').getAttribute('aria-selected')).toBe('true');
     for (const patch of [
       { status: 'DRAFT' },
       { status: 'KEEPING' },
     ]) {
       c.order.set(billable(patch));
       await settle(f);
-      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).toContain('Xuất bill');
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).toContain('Chuyển sang đóng gói');
     }
     for (const patch of [
       { status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] },
@@ -739,7 +812,7 @@ describe('OrderDetail', () => {
     ]) {
       c.order.set(billable(patch));
       await settle(f);
-      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).not.toContain('Xuất bill');
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).not.toContain('Chuyển sang đóng gói');
       expect(f.nativeElement.querySelector('#order-bill-tab')).not.toBeNull();
     }
     TestBed.resetTestingModule();
@@ -839,7 +912,7 @@ describe('OrderDetail', () => {
     c.order.set(billable({ status: 'CANCELLED' }));
     await settle(f);
     expect(text(f.nativeElement.querySelector('#order-bill-panel'))).toContain('Đơn đã hủy, không xuất bill.');
-    expect(f.nativeElement.querySelector('.head-actions').textContent).not.toContain('Xuất bill');
+    expect(f.nativeElement.querySelector('.head-actions').textContent).not.toContain('Chuyển sang đóng gói');
     c.order.set(billable({ status: 'COMPLETED', shippingFee: 30000 }));
     await settle(f);
     expect(f.nativeElement.querySelector('#order-bill-panel fieldset').disabled).toBe(true);

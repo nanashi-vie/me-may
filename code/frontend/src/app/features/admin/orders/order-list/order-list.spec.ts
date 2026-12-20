@@ -62,7 +62,7 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
     stats: vi.fn((): Observable<any> => of(stats)),
     excelExport: vi.fn((_q?: unknown): Observable<any> => NEVER),
     lots: vi.fn((_all?: boolean): Observable<string[]> => of(['Lô B', 'Lô A'])),
-    salesSummary: vi.fn((_from?: string, _to?: string): Observable<any> =>
+    salesSummary: vi.fn((_query?: Record<string, string>): Observable<any> =>
       of({ soldFrom: null, soldTo: null, books: 3, orders: 1, bookAmountVnd: 90000, weightGrams: 600, booksMissingWeight: 0 }),
     ),
   };
@@ -784,25 +784,31 @@ describe('OrderList', () => {
     await showRow({ createdAt: '2026-11-28T05:00:00Z', lastSoldOn: '2026-12-09', completedAt: null });
     expect(dateCell().querySelector('.sold-active')).toBeTruthy();
   });
-  it('puts the day sales cards above the search and keeps them on today unless filtering by book-added day', async () => {
+  it('puts the day sales cards above the search and counts the open tab and its dates', async () => {
     const t = await setup();
     const cards = t.el.querySelector('app-order-day-sales')!;
     expect(cards).toBeTruthy();
     expect(cards.compareDocumentPosition(t.el.querySelector('.toolbar .search')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
-    expect(t.api.salesSummary).toHaveBeenLastCalledWith('', '', null);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({});
+    await t.go({ q: 'Lan', page: '2', sort: 'created_asc' });
+    expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
     await t.go({ nhom: 'dang-keep' });
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({ group: 'KEEPING', all: 'true' });
     await t.go({ nhom: 'dang-keep', q: 'Lan' });
-    await t.go({ nhom: 'dang-keep', q: 'Lan', page: '2', sort: 'created_asc' });
+    expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
+    await t.go({ nhom: 'dang-keep', keepWarning: 'OVERDUE' });
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({ group: 'KEEPING', keepWarning: 'OVERDUE', all: 'true' });
     const yesterday = presetRange(DATE_PRESETS[1]).from;
     await t.go({ createdFrom: yesterday, createdTo: yesterday });
-    expect(t.api.salesSummary).toHaveBeenCalledTimes(1);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({ createdFrom: yesterday, createdTo: yesterday, all: 'true' });
     await t.go({ soldFrom: yesterday, soldTo: yesterday });
-    expect(t.api.salesSummary).toHaveBeenCalledTimes(2);
-    expect(t.api.salesSummary).toHaveBeenLastCalledWith(yesterday, yesterday, null);
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({ soldFrom: yesterday, soldTo: yesterday });
+    await t.go({});
+    expect(t.api.salesSummary).toHaveBeenLastCalledWith({});
   });
   it('filters the whole list by the days of the cards and clears on a second click', async () => {
-    const t = await setup('OWNER', { nhom: 'dang-keep', status: 'KEEPING', q: 'Lan', sort: 'created_asc', createdFrom: '2026-12-01' });
+    const t = await setup('OWNER', { q: 'Lan', sort: 'created_asc' });
     const today = shopDay();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const card = (i: number) => t.el.querySelectorAll<HTMLButtonElement>('app-order-day-sales button.day-card')[i];
@@ -826,7 +832,7 @@ describe('OrderList', () => {
     };
     const spy = () => vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     it('filters by a lot clicked on a card', async () => {
-      const t = await setup('OWNER', { nhom: 'dang-keep', q: 'Lan', sort: 'created_asc', createdFrom: '2026-12-01' });
+      const t = await setup('OWNER', { q: 'Lan', sort: 'created_asc' });
       const navigate = spy();
       const range = { from: '2026-12-01', to: '2026-12-02' };
       t.c.pickCardLot({ range, lot: { lot: 'Lô A' } });
@@ -835,6 +841,15 @@ describe('OrderList', () => {
       t.c.pickCardLot({ range, lot: { noLot: true } });
       expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ noLot: 'true', soldFrom: range.from, soldTo: range.to });
     });
+    it.each<Record<string, string>>([{ nhom: 'dang-keep', keepWarning: 'OVERDUE', q: 'Lan' }, { createdFrom: '2026-12-01', createdTo: '2026-12-05' }])(
+      'only adds the lot where the cards count whole orders %j',
+      async (query) => {
+        const t = await setup('OWNER', query);
+        const navigate = spy();
+        t.c.pickCardLot({ range: { from: '2026-12-09', to: '2026-12-09' }, lot: { lot: 'Lô A' } });
+        expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ ...query, lot: 'Lô A' });
+      },
+    );
     it('adds a lot from the filter row without touching tab, dates or search', async () => {
       const query = { nhom: 'dang-keep', q: 'Lan', createdFrom: '2026-12-01', createdTo: '2026-12-05' };
       const t = await setup('OWNER', query);
@@ -884,7 +899,7 @@ describe('OrderList', () => {
     });
     it('counts all dates for a lot without a book-added range', async () => {
       const t = await setup('OWNER', { lot: 'Lô A', createdFrom: '2026-12-01', createdTo: '2026-12-05' });
-      expect(t.api.salesSummary).toHaveBeenLastCalledWith('', '', { lot: 'Lô A' });
+      expect(t.api.salesSummary).toHaveBeenLastCalledWith({ lot: 'Lô A', createdFrom: '2026-12-01', createdTo: '2026-12-05', all: 'true' });
       expect(t.api.list).toHaveBeenLastCalledWith(expect.objectContaining({ lot: 'Lô A' }));
     });
     it('marks the filter button while a lot is active', async () => {

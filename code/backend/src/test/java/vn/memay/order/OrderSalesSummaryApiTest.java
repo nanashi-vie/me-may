@@ -208,6 +208,58 @@ class OrderSalesSummaryApiTest extends OrderTestSupport {
         }
     }
 
+    private void dates(long order, String created, String completed) {
+        jdbc.update("update orders set created_at=cast(? as timestamptz), completed_at=cast(? as timestamptz) where id=?", created, completed, order);
+    }
+
+    @Test void countsOneTabAtATime() throws Exception {
+        long n = 1;
+        for (String status : new String[] {"DRAFT", "KEEPING", "READY_TO_SHIP", "COMPLETED", "CANCELLED"})
+            line(order(status), "2026-11-01", 1000, n++, 10L);
+        expect(get("?all=true"), 10, 4, 10000, 100, 0);
+        String[] tabs = {"ACTION", "KEEPING", "PACKING", "COMPLETED", "CLOSED"};
+        for (int i = 0; i < tabs.length; i++)
+            expect(get("?all=true&group=" + tabs[i]), i + 1, 1, (i + 1) * 1000L, (i + 1) * 10L, 0);
+        expect(get("?group=KEEPING"), 0, 0, 0, 0, 0);
+        expect(get("?all=true&group=KEEPING&q=khong-co-don-nay"), 2, 1, 2000, 20, 0);
+    }
+
+    @Test void followsTheSubFilters() throws Exception {
+        long late = order("KEEPING"), soon = order("KEEPING");
+        line(late, "2026-11-01", 1000, 1, 10L);
+        line(soon, "2026-11-01", 1000, 2, 10L);
+        for (long id : new long[] {late, soon})
+            jdbc.update("update orders set keep_started_at=cast('2026-11-20T00:00:00Z' as timestamptz), keep_until=cast(? as timestamptz) where id=?",
+                    id == late ? "2026-12-05T17:00:00Z" : "2026-12-10T17:00:00Z", id);
+        expect(get("?all=true&group=KEEPING&keepWarning=OVERDUE"), 1, 1, 1000, 10, 0);
+        expect(get("?all=true&group=KEEPING&keepWarning=SOON"), 2, 1, 2000, 20, 0);
+        line(order("READY_TO_SHIP"), "2026-11-01", 1000, 4, 10L);
+        expect(get("?all=true&group=PACKING&packing=UNCHECKED"), 4, 1, 4000, 40, 0);
+        expect(get("?all=true&group=PACKING&packing=CHECKED"), 0, 0, 0, 0, 0);
+        line(order("CANCELLED"), "2026-11-01", 1000, 8, 10L);
+        expect(get("?all=true&group=CLOSED&status=CANCELLED"), 8, 1, 8000, 80, 0);
+        expect(get("?all=true&group=CLOSED&status=RETURNED"), 0, 0, 0, 0, 0);
+    }
+
+    @Test void orderDatesCountTheWholeOrder() throws Exception {
+        long keep = order("KEEPING"), done = order("COMPLETED");
+        dates(keep, "2026-12-01T03:00:00Z", null);
+        line(keep, "2026-12-01", 100000, 1, 100L);
+        line(keep, "2026-12-20", 200000, 1, 100L);
+        dates(done, "2026-11-01T03:00:00Z", "2026-12-02T03:00:00Z");
+        line(done, "2026-11-01", 50000, 1, 100L);
+        expect(get("?all=true&createdFrom=2026-12-01&createdTo=2026-12-01"), 2, 1, 300000, 200, 0);
+        expect(get("?soldFrom=2026-12-20&soldTo=2026-12-20&group=KEEPING"), 1, 1, 200000, 100, 0);
+        expect(get("?all=true&completedFrom=2026-12-02&completedTo=2026-12-02"), 1, 1, 50000, 100, 0);
+        expect(get("?all=true&createdFrom=2026-12-01&createdTo=2026-12-01&group=COMPLETED"), 0, 0, 0, 0, 0);
+    }
+
+    @Test void refusesBadListFilters() throws Exception {
+        for (String bad : new String[] {"?group=X", "?keepWarning=X", "?packing=X", "?status=X", "?all=true&createdFrom=2026-12-02&createdTo=2026-12-01",
+                "?createdFrom=2026-12-01&soldFrom=2026-12-01"})
+            assertThat(api.send("GET", BASE + bad, null, false).statusCode()).as(bad).isEqualTo(400);
+    }
+
     @Test void staffIsForbidden() throws Exception {
         var staff = new AdminHttpClient(port);
         staff.login("staff@catalogue.test");

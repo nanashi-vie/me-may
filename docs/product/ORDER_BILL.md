@@ -8,14 +8,20 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 ## Header
 
 - Trái: "Đơn DH-…", badge trạng thái và badge Thanh toán ngay cạnh (nền đặc đậm, chấm tròn trắng, chữ trắng, không viền; giữ bảng danh sách đơn kiểu pastel nhẹ), rồi "Tạo lúc …". Không còn dòng Keep sách/Giao ngay trên tiêu đề.
-- Phải: **Xuất bill** (chỉ chuyển sang tab Xuất bill; chỉ hiện ở Nháp và Đang keep khi đã có sách; ẩn ở Đang đóng gói, Hoàn tất, Đã hoàn đơn, Đã hủy và đơn chưa có sách),
-  **1 nút chính** và menu **⋮**. Chọn nút hoặc mục ⋮ mở panel thao tác dưới header như cũ.
+- Phải: **Chuyển sang đóng gói** (owner 20/12, thay nút Xuất bill và nút cùng tên cuối form; chỉ hiện ở Nháp và Đang keep khi
+  đã có sách), **1 nút chính** và menu **⋮**. Chọn nút hoặc mục ⋮ mở panel thao tác dưới header như cũ. Muốn xem bill thì bấm tab Xuất bill.
+  Màn từ 1024px ghim header khi cuộn; nhỏ hơn thì không.
+- **Bấm Chuyển sang đóng gói** (cả hai tab như nhau, dùng nội dung đang có trên form kể cả chưa lưu, chờ tính xong phí J&T):
+  thiếu thông tin thì mở tab Xuất bill, đưa con trỏ tới chỗ thiếu đầu tiên và hiện "Còn thiếu để đóng gói: …" (gồm cả thanh toán
+  cuối tháng chưa thu đủ và COD/cân nặng cần kiểm tra lại); đủ thì mở hộp xác nhận người nhận, SĐT, địa chỉ, hãng giao, phí ship,
+  COD, cân nặng (Khách tự lấy chỉ tên và SĐT), nhắc `Đã đối chiếu X/Y` nếu chưa đủ nhưng không chặn. Xác nhận thì lưu và chốt, ở lại tab
+  đang mở; lỗi thì mở tab Xuất bill để thấy thông báo.
 - Nút **＋ Thêm sách** và **Nhận cọc** (cả trên card Chi tiết đơn và phần Nội bộ tab Xuất bill) dùng nút nền đen chữ trắng (`.dark`).
 
 | Trạng thái | Nút chính | Mục trong ⋮ |
 |---|---|---|
 | Nháp | Bắt đầu keep | Sửa thông tin, Hủy đơn |
-| Đang keep | (không; Xuất bill mang màu nút chính) | Sửa thông tin, Gia hạn keep (còn gia hạn được), Hủy đơn |
+| Đang keep | (không; Chuyển sang đóng gói màu cam `#fed7aa`/`#b45309`) | Sửa thông tin, Gia hạn keep (còn gia hạn được), Hủy đơn |
 | Đang đóng gói | Đã bàn giao vận chuyển (khóa tới khi đối chiếu đủ, kèm dòng "Đã đối chiếu 3/5" và link mở đối chiếu) | Mở lại đơn đã chốt, Hủy đơn (cả hai khi chưa từng bàn giao) |
 | Hoàn tất | Hoàn đơn | Sửa mã vận đơn |
 | Đã hủy / Đã hoàn đơn | (không) | (không có ⋮) |
@@ -82,7 +88,7 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 |---|---|
 | Chưa có sách | "Đơn chưa có sách." và nút về tab Chi tiết đơn; form vẫn giữ chữ đang gõ (ẩn) |
 | Đã hủy | "Đơn đã hủy, không xuất bill." |
-| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, không đổi tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); **Chuyển sang đóng gói** (nút cam pastel `#fed7aa`/`#b45309` khớp màu tab Đang đóng gói, không cần đối chiếu trước; còn dòng chưa đối chiếu thì nhắc kèm link `Mở đối chiếu sách →`) lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
+| Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, không đổi tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); còn dòng chưa đối chiếu thì nhắc kèm link `Mở đối chiếu sách →`; chốt bằng nút **Chuyển sang đóng gói** ở [header](#header), lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
 | Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
 

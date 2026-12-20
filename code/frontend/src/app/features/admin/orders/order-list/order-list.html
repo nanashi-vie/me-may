@@ -94,7 +94,7 @@
   @if (!owner()) {
     <p class="error" role="alert">Chỉ chủ tiệm được quản lý đơn hàng.</p>
   } @else {
-    <app-order-day-sales [range]="soldRange()" [lot]="lot()" [active]="!!soldRange() || !!lot()" (pick)="toggleDaySales($event)" (pickLot)="pickCardLot($event)" />
+    <app-order-day-sales [filter]="filter()" (pick)="toggleDaySales($event)" (pickLot)="pickCardLot($event)" />
     <div class="list-filters">
     <div class="toolbar">
       <label class="search"

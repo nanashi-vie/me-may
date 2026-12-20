@@ -216,9 +216,7 @@ describe('OrderShippingForm', () => {
         (b) => b.textContent!.trim() === label,
       )!;
     expect(btn('Lưu bill').disabled).toBe(true);
-    expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
-    expect(btn('Chuyển sang đóng gói').classList.contains('packing-cta')).toBe(true);
-    expect(btn('Chuyển sang đóng gói').classList.contains('primary')).toBe(false);
+    expect(btn('Chuyển sang đóng gói')).toBeUndefined();
     expect(el.querySelector('.missing')!.textContent).toContain('Còn thiếu để đóng gói:');
     const drafts: any[] = [];
     const finalized: any[] = [];
@@ -233,7 +231,7 @@ describe('OrderShippingForm', () => {
     expect(t.c.draftValid()).toBe(true);
     expect(t.c.valid()).toBe(false);
     expect(btn('Lưu bill').disabled).toBe(false);
-    expect(btn('Chuyển sang đóng gói').disabled).toBe(true);
+    expect(el.querySelector('.missing')!.textContent).toContain('địa chỉ, thu đủ tiền trước khi thanh toán cuối tháng');
     el.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(finalized).toHaveLength(0);
     expect(drafts).toHaveLength(1);
@@ -313,16 +311,33 @@ describe('OrderShippingForm', () => {
       expect(t.c.model.codAmount).toBe(170000 + 30000);
     });
   });
+  it('names what is missing on top and goes to the first place to fix it', async () => {
+    const t = await shown(order({ shippingAddress: null, shippingFee: null }));
+    const el = t.f.nativeElement as HTMLElement;
+    document.body.append(el);
+    expect(el.querySelector('.gaps')).toBeNull();
+    t.c.showGaps();
+    await t.repaint();
+    expect(el.querySelector('.gaps')!.textContent).toContain('Còn thiếu để đóng gói: địa chỉ, phí ship');
+    expect(document.activeElement).toBe(el.querySelector('[name=address]'));
+    t.c.model.shippingAddress = 'Số 1';
+    t.c.model.shippingFee = 0;
+    t.c.emitChange();
+    await t.repaint();
+    expect(el.querySelector('.gaps')).toBeNull();
+    t.c.reviewRequired = true;
+    t.c.showGaps();
+    await t.repaint();
+    expect(document.activeElement).toBe(el.querySelector('.review-done'));
+    el.remove();
+  });
   it('reminds of unchecked books without blocking packing', async () => {
     const t = await shown(order());
     t.f.componentRef.setInput('uncheckedItems', 2);
     t.f.componentRef.setInput('totalItems', 3);
     t.f.detectChanges();
     const el = t.f.nativeElement as HTMLElement;
-    const packing = Array.from(el.querySelectorAll<HTMLButtonElement>('.form-footer button')).find(
-      (b) => b.textContent!.trim() === 'Chuyển sang đóng gói',
-    )!;
-    expect(packing.disabled).toBe(false);
+    expect(t.c.valid()).toBe(true);
     expect(el.querySelector('.check-missing')?.textContent).toContain('Đã đối chiếu 1/3');
 
     let requested = 0;

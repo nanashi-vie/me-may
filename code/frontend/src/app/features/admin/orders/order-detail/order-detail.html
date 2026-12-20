@@ -171,11 +171,12 @@
         @if (state === 'edit' && editable()) {
           <button
             type="button"
-            [class.primary]="!primary()"
+            [class.packing-cta]="!primary()"
             [class.secondary]="!!primary()"
-            (click)="selectTab('bill')"
+            [disabled]="busy() || !!pending() || loading()"
+            (click)="startPacking()"
           >
-            Xuất bill
+            Chuyển sang đóng gói
           </button>
         }
         @if (!correctionRows()) {
@@ -203,6 +204,38 @@
         Đã đối chiếu {{ checkedItemCount() }}/{{ d.items.length }} dòng sách. Đối chiếu đủ mới bàn giao được.
         <button type="button" class="text-button" (click)="openBookCheck()">Mở đối chiếu sách →</button>
       </p>
+    }
+    @if (packing(); as bill) {
+      <dialog id="pack-dialog" aria-labelledby="pack-title" (cancel)="$event.preventDefault(); packing.set(null)">
+        <h2 id="pack-title">Chuyển {{ d.orderCode }} sang đóng gói?</h2>
+        <dl class="pack-summary">
+          <dt>Người nhận</dt>
+          <dd>{{ bill.recipientName }}</dd>
+          <dt>SĐT</dt>
+          <dd>{{ bill.recipientPhone }}</dd>
+          <dt>Giao hàng</dt>
+          <dd>{{ carrierLabels[bill.shippingProvider] }}</dd>
+          @if (bill.shippingProvider !== 'PICKUP') {
+            <dt>Địa chỉ</dt>
+            <dd>{{ bill.shippingAddress }}</dd>
+            <dt>Phí ship</dt>
+            <dd>{{ bill.shippingFee === 0 ? 'Miễn phí' : money(bill.shippingFee) }}</dd>
+            <dt>COD</dt>
+            <dd>{{ bill.customerPaymentMode === 'MONTHLY' ? 'Không thu · thanh toán cuối tháng' : money(bill.codAmount) }}</dd>
+            <dt>Cân nặng</dt>
+            <dd>{{ grams(bill.parcelWeightGrams ?? 0) }}</dd>
+          }
+        </dl>
+        @if (uncheckedItemCount()) {
+          <p class="pack-unchecked">
+            Đã đối chiếu {{ checkedItemCount() }}/{{ d.items.length }} dòng sách. Vẫn đóng gói được, cần đối chiếu đủ trước khi bàn giao.
+          </p>
+        }
+        <div class="actions">
+          <button type="button" class="secondary" (click)="packing.set(null)">Quay lại</button>
+          <button type="button" class="primary" [disabled]="loading()" (click)="confirmPacking()">Xác nhận đóng gói</button>
+        </div>
+      </dialog>
     }
     @if (panel(); as action) {
       @if (action === 'payment') {

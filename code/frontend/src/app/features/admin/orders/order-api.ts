@@ -10,7 +10,6 @@ import {
   ItemWrite,
   JntQuote,
   JntQuoteQuery,
-  LotPick,
   ManualTitle,
   MatchResult,
   MutationResult,
@@ -34,14 +33,9 @@ export class OrderApi {
   stats(f: OrderFilter) {
     return this.http.get<OrderStats>('/orders/stats', this.params(f));
   }
-  /** Day sales cards; empty dates mean today on the server's clock, or every date when one lot is asked for. */
-  salesSummary(from: string, to: string, lot: LotPick | null = null) {
-    let p = new HttpParams();
-    if (lot) p = 'lot' in lot ? p.set('lot', lot.lot) : p.set('noLot', 'true');
-    if (lot && !from && !to) p = p.set('all', 'true');
-    if (from) p = p.set('soldFrom', from);
-    if (to) p = p.set('soldTo', to);
-    return this.http.get<SalesSummary>('/orders/sales-summary', p);
+  /** Sales cards; an empty query means today on the server's clock. */
+  salesSummary(query: Record<string, string>) {
+    return this.http.get<SalesSummary>('/orders/sales-summary', new HttpParams({ fromObject: query }));
   }
   /** Order lines as an Excel file by sale date (yyyy-MM-dd, both ends included) or all dates. */
   excelExport(q: ExcelExportQuery) {
