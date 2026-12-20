@@ -102,6 +102,8 @@ public final class OrderDtos {
  public record KeepRequest(Long version,UUID requestId,Boolean allowInsufficientDeposit,String reason){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
  /** One lot of the official list; books counts the copies of every order line carrying it, whatever the order's state. */
  public record LotRow(String id,String name,long books,Instant lastUsedAt){}
+ /** A lot renamed or merged; to is null when an empty lot was removed. */
+ public record LotChange(String from,String to,long books){}
  /** Ticks or unticks one book line; version guards against ticking a line that changed elsewhere. */
  public record CheckRequest(Long version,Boolean checked){}
  public record ExtendRequest(Long version,UUID requestId,String keepUntilDate,String reason){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
