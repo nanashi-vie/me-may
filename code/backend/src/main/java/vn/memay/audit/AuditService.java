@@ -56,6 +56,13 @@ public class AuditService {
                 version, java.sql.Timestamp.from(clock.instant()));
         publicCache.changed();
     }
+    /** Lots are internal: their history never touches the public cache. */
+    public void recordLot(AdminUser actor, long lotId, String action, Map<String, Object> before, Map<String, Object> after) {
+        jdbc.update(
+                "insert into audit_event(actor_id,target_type,target_id,action,before_data,after_data,aggregate_version,created_at) values (?,'ORDER_LOT',?,?,cast(? as jsonb),cast(? as jsonb),0,?)",
+                actor.getId(), lotId, action, mapper.writeValueAsString(before), mapper.writeValueAsString(after),
+                java.sql.Timestamp.from(clock.instant()));
+    }
     public void recordOrder(AdminUser actor,long targetId,String action,Map<String,Object> before,Map<String,Object> after,long version) {
         var fields=Set.of("status","fulfillmentType","customerId","keepUntil","shippingFee","parcelWeightGrams","codAmount","declaredValue","customerPaymentMode","shippingPaymentType","orderItems","orderPayments","orderShipments","orderNotes","orderReturns","recipientNameChanged","recipientPhoneChanged","shippingAddressChanged");
         var a=new LinkedHashMap<String,Object>();var b=new LinkedHashMap<String,Object>();
