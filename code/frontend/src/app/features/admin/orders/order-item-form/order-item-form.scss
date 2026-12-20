@@ -167,6 +167,7 @@ fieldset {
   }
   .heading .added:not(:empty) {
     flex-basis: 100%;
+    white-space: normal;
   }
   .form-footer > .totals {
     flex: 1 1 100%;
@@ -193,4 +194,10 @@ fieldset {
   display: block;
   margin-top: 6px;
   color: #b45309;
+}
+.save-book {
+  margin: 16px 0 8px;
+}
+.save-book small {
+  display: block;
 }
