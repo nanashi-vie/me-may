@@ -6843,3 +6843,9 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local** (4218 → 18080, `me_may_dev`, trước ba sửa sau soát): V55 nạp 8 lô, khớp 8 khóa đang dùng; lô gần giống được hỏi; tạo, gộp lô: cuốn/tiền/gram cộng đúng, bảng `orders` không đổi, bộ lọc theo lô đích; lưu sách ra mã Chưa xuất bản, tồn 0, API khách 404; gõ lại tên thì ô khóa; 375 px không tràn. Sửa luôn hàng nút đầu trang và câu báo bị cắt trên màn nhỏ. Chưa thử tay đơn Đang keep, Hoàn tất, Thùng rác và Nhập lại Excel (có test tích hợp).
 - **Dữ liệu thử còn lại ở local**: một dòng "QA Totoro 2012" trong DH-000019 và mã MM-000014.
 - **Tiếp theo**: owner nghiệm thu, cho phép gộp hai branch vào `dev`; sau nghiệm thu gộp spec/plan rồi xóa.
+
+### 2026-12-20 — ORDER-LOT-LIST-01, ORDER-ITEM-SAVE-BOOK-01 — Gộp và push `dev`
+
+- **Yêu cầu**: owner cho phép gộp và push `dev`. Gộp fast-forward `claude/order-save-book` (gồm `claude/order-lots`) vào `dev`; `origin/dev` không có commit mới nên không xung đột. Không đụng `main`, chưa deploy.
+- **Kiểm tra**: code trùng commit `66fe4bf` đã chạy đủ backend 922 test, frontend 1272 test và build; không chạy lại vì sau đó chỉ đổi tài liệu.
+- **Tiếp theo**: owner nghiệm thu, merge `dev` qua `main`, deploy backend trước frontend theo ROLLOUT_CHECKS (V55).
