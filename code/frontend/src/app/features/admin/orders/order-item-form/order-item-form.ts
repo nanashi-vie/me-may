@@ -130,6 +130,7 @@ export class OrderItemForm {
     lotLabel: '',
     categoryCode: null as string | null,
     categoryText: '',
+    saveToCatalogue: false,
   };
   /** The official lots; null until they load or when they failed to, the server then checks the name. */
   readonly lots = signal<string[] | null>(null);
@@ -163,6 +164,7 @@ export class OrderItemForm {
       .subscribe((r) => {
         this.match.set(r.match);
         this.matchState.set(r.state);
+        this.dropSaveIfListed();
       });
     this.queries
       .pipe(
@@ -215,6 +217,7 @@ export class OrderItemForm {
       lotLabel: item ? (item.lotLabel ?? '') : lastLot(order, staged),
       categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
       categoryText: '',
+      saveToCatalogue: false,
     };
     this.categoryOpen.set(false);
     this.categoryTouched.set(false);
@@ -261,6 +264,7 @@ export class OrderItemForm {
     this.drafts[to === 'MANUAL' ? 'CATALOG' : 'MANUAL'] = this.draft();
     const kept = this.drafts[to];
     this.restock.set(null);
+    this.model.saveToCatalogue = false;
     this.enteredCode = null;
     const { chosen = null, lastPrice = null, ...fields } = kept ?? {
       title: '',
@@ -320,6 +324,7 @@ export class OrderItemForm {
     this.drafts.MANUAL = this.draft();
     this.model.categoryCode = null;
     this.model.categoryText = '';
+    this.model.saveToCatalogue = false;
     this.categoryOpen.set(false);
     this.lastPrice.set(null);
     this.model.sourceType = 'CATALOG';
@@ -492,6 +497,13 @@ export class OrderItemForm {
   exactMatches() {
     return this.match()?.items.filter((b) => b.exact) ?? [];
   }
+  /** Only a new outside line can also become a book; a line may be a whole box, so the owner picks each time. */
+  canSaveBook() {
+    return !this.item && !this.staged() && this.model.sourceType === 'MANUAL';
+  }
+  private dropSaveIfListed() {
+    if (this.exactMatches().length) this.model.saveToCatalogue = false;
+  }
   nearMatches() {
     return this.match()?.items.filter((b) => !b.exact) ?? [];
   }
@@ -619,19 +631,21 @@ export class OrderItemForm {
               fingerprint: this.match()!.fingerprint,
             }
           : null,
+      ...(this.canSaveBook() && m.saveToCatalogue ? { saveToCatalogue: true } : {}),
     });
   }
   setMatches(result: MatchResult) {
     this.match.set(result);
     this.matchState.set('ready');
     this.model.confirmed = false;
+    this.dropSaveIfListed();
   }
-  /** The line was saved. rows: the correction including it. */
-  done(rows: CorrectionRow[] | null = null) {
+  /** The line was saved. rows: the correction including it; book: the unpublished book made from it. */
+  done(rows: CorrectionRow[] | null = null, book?: { bookCode: string }) {
     if (!this.addNext) return this.close();
     this.addNext = false;
     if (rows) this.rows = rows;
-    this.added.set(this.preview().titleSnapshot);
+    this.added.set(this.preview().titleSnapshot + (book ? ` · Đã lưu ${book.bookCode} (Chưa xuất bản)` : ''));
     this.drafts = {};
     this.chosen.set(null);
     this.restock.set(null);
@@ -643,6 +657,7 @@ export class OrderItemForm {
       unitWeightGrams: null,
       quantity: 1,
       confirmed: false,
+      saveToCatalogue: false,
     });
     this.ngForm()?.form.markAsUntouched();
     this.categoryTouched.set(false);

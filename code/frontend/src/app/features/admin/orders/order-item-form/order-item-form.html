@@ -282,6 +282,19 @@
             ></textarea>
           </label>
         }
+        @if (canSaveBook()) {
+          <label class="check save-book"
+            ><input
+              type="checkbox"
+              name="saveToCatalogue"
+              [disabled]="exactMatches().length > 0"
+              [(ngModel)]="model.saveToCatalogue"
+            /><span
+              >Lưu vào danh sách sách
+              <small>{{ exactMatches().length ? 'Đã có sách trùng tên trên website' : 'Chưa xuất bản, tồn 0' }}</small></span
+            ></label
+          >
+        }
         <footer class="form-footer">
           <p class="totals">
             Thành tiền <strong>{{ money(totalPrice()) }}</strong>

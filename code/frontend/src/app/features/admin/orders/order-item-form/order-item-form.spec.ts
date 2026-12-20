@@ -615,6 +615,116 @@ describe('OrderItemForm', () => {
       expect(named('Thêm và nhập tiếp')).toBeUndefined();
     });
   });
+  describe('saving an outside book to the book list', () => {
+    const exact = { ...book, exact: true };
+    const kept = { ...order, items: [{ id: '3', sourceType: 'MANUAL', lotLabel: 'Lô 1', addedAt: '2026-12-01T00:00:00Z' }] } as OrderDetail;
+    const start = async (edit: OrderItem | null = null, staged = false) => {
+      const t = setup();
+      const el = t.f.nativeElement as HTMLElement;
+      const saved = vi.fn();
+      t.c.saved.subscribe(saved);
+      const settle = async (ms = 0) => {
+        if (ms) await new Promise((r) => setTimeout(r, ms));
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      t.c.open(staged ? ({ ...kept, status: 'COMPLETED' } as OrderDetail) : kept, edit, staged ? [] : null);
+      await settle();
+      const box = () => el.querySelector<HTMLInputElement>('input[name=saveToCatalogue]');
+      const type = async (title = 'Totoro') => {
+        t.c.titleChanged(title);
+        Object.assign(t.c.model, { unitPriceVnd: 90000, unitWeightGrams: 300 });
+        await settle(400);
+      };
+      return { ...t, el, saved, settle, box, type };
+    };
+    it('offers the box only for a new outside book', async () => {
+      const t = await start();
+      expect(t.box()!.checked).toBe(false);
+      expect(t.box()!.closest('label')!.textContent).toContain('Lưu vào danh sách sách');
+      expect(t.box()!.closest('label')!.textContent).toContain('Chưa xuất bản, tồn 0');
+      t.c.model.sourceType = 'CATALOG';
+      t.c.sourceChanged();
+      await t.settle();
+      expect(t.box()).toBeNull();
+    });
+    it.each([['an edited line', item, false], ['a completed-order correction', null, true]])('has no box for %s', async (_n, edit, staged) => {
+      const t = await start(edit as OrderItem | null, staged as boolean);
+      t.c.model.sourceType = 'MANUAL';
+      await t.settle();
+      expect(t.box()).toBeNull();
+    });
+    it('sends saveToCatalogue only when ticked', async () => {
+      const t = await start();
+      await t.type();
+      t.c.submit();
+      expect(t.saved.mock.calls[0][0]).not.toHaveProperty('saveToCatalogue');
+      t.box()!.click();
+      await t.settle();
+      t.c.submit();
+      expect(t.saved.mock.calls[1][0].saveToCatalogue).toBe(true);
+    });
+    it('clears and locks the box when the title is already on the website', async () => {
+      const t = await start();
+      t.box()!.click();
+      t.api.matches.mockReturnValue(of<any>(result(exact)));
+      await t.type();
+      expect(t.box()!.checked).toBe(false);
+      expect(t.box()!.disabled).toBe(true);
+      expect(t.box()!.closest('label')!.textContent).toContain('Đã có sách trùng tên trên website');
+      t.c.model.confirmed = true;
+      t.c.submit();
+      expect(t.saved).toHaveBeenCalledOnce();
+      expect(t.saved.mock.calls[0][0]).not.toHaveProperty('saveToCatalogue');
+      t.api.matches.mockReturnValue(of<any>(result()));
+      await t.type('Tên khác');
+      expect(t.box()!.disabled).toBe(false);
+      expect(t.box()!.checked).toBe(false);
+    });
+    it('keeps the box usable when the title check failed', async () => {
+      const t = await start();
+      t.api.matches.mockReturnValue(throwError(() => new Error('offline')));
+      await t.type();
+      expect(t.c.matchState()).toBe('failed');
+      t.box()!.click();
+      t.c.submit();
+      expect(t.saved.mock.calls[0][0].saveToCatalogue).toBe(true);
+    });
+    it('does not send it after switching to a website book', async () => {
+      const t = await start();
+      await t.type();
+      t.box()!.click();
+      await t.settle();
+      t.c.pickSuggestion(book);
+      t.c.model.unitPriceVnd = 1000;
+      t.c.submit();
+      expect(t.saved.mock.calls[0][0]).not.toHaveProperty('saveToCatalogue');
+      t.c.model.sourceType = 'MANUAL';
+      t.c.sourceChanged();
+      await t.settle(400);
+      expect(t.box()!.checked).toBe(false);
+    });
+    it('unticks for the next book and names the saved one', async () => {
+      const t = await start();
+      await t.type();
+      t.c.model.lotLabel = 'Lô 9';
+      t.box()!.click();
+      await t.settle();
+      t.c.submit(true);
+      t.c.done(null, { bookCode: 'MM-000123' });
+      await t.settle();
+      expect(t.el.querySelector('.added')!.textContent).toBe('✓ Đã thêm: Totoro · Đã lưu MM-000123 (Chưa xuất bản)');
+      expect(t.box()!.checked).toBe(false);
+      expect(t.c.model.lotLabel).toBe('Lô 9');
+      await t.type('Ponyo');
+      t.c.submit(true);
+      t.c.done();
+      await t.settle();
+      expect(t.el.querySelector('.added')!.textContent).toBe('✓ Đã thêm: Ponyo');
+    });
+  });
   describe('outside titles entered before', () => {
     const before = { title: 'Bé Học Chữ', unitPriceVnd: 45000, unitWeightGrams: 250, categoryCode: 'HISTORY', categoryName: 'Lịch sử', lotLabel: 'Lô A' };
     const manual = async () => {

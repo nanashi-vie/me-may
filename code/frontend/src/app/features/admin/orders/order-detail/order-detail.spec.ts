@@ -114,6 +114,44 @@ describe('OrderDetail', () => {
     expect(form.model.title).toBe('Đang nhập');
     expect(api.lots).toHaveBeenCalledExactlyOnceWith(true);
   });
+  describe('an outside book saved to the book list', () => {
+    const createdBook = { id: '7', bookCode: 'MM-000123' };
+    it.each([
+      [{ id: '1', version: 4, createdBook }, 'Đã lưu thao tác. Đã lưu MM-000123 (Chưa xuất bản).'],
+      [{ id: '1', version: 4 }, 'Đã lưu thao tác.'],
+    ])('says which book was made', async (reply, message) => {
+      const { c, api } = await setup();
+      const toast = vi.spyOn(TestBed.inject(Toast), 'show');
+      const done = vi.spyOn(c.itemForm()!, 'done');
+      api.addItem.mockReturnValue(of(reply));
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({} as any);
+      expect(toast).toHaveBeenLastCalledWith(message);
+      expect(done).toHaveBeenLastCalledWith(null, (reply as any).createdBook);
+    });
+    it('shows why the server did not save the book and keeps what was typed', async () => {
+      const { c, api } = await setup();
+      api.addItem.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { saveToCatalogue: ['Đã có sách trùng tên trên website.'] } } })));
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      form.model.title = 'Totoro';
+      const check = vi.spyOn(form, 'retryMatch');
+      c.itemSaved({} as any);
+      expect(form.error()).toBe('Đã có sách trùng tên trên website.');
+      expect(form.model.title).toBe('Totoro');
+      expect(check).toHaveBeenCalledOnce();
+    });
+    it('retries a lost answer with the same request', async () => {
+      const { c, api } = await setup();
+      api.addItem.mockReturnValueOnce(throwError(() => ({ status: 0 })));
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({ title: 'Totoro', saveToCatalogue: true } as any);
+      c.retry();
+      expect(api.addItem).toHaveBeenCalledTimes(2);
+      expect(api.addItem.mock.calls[1]).toEqual(api.addItem.mock.calls[0]);
+      expect(api.addItem.mock.calls[1][1]).toMatchObject({ saveToCatalogue: true, requestId: expect.any(String) });
+    });
+  });
   it('keeps the form open on the reloaded order after "Thêm và nhập tiếp"', async () => {
     const { c, api } = await setup();
     const form = c.itemForm()!;

@@ -321,6 +321,8 @@ export interface MutationResult {
   duplicatePhoneMatches?: DuplicateCustomerMatch[];
   /** The order a split made. */
   createdOrder?: { id: string; orderCode: string };
+  /** The unpublished book an outside line was saved as. */
+  createdBook?: { id: string; bookCode: string };
 }
 export interface ItemWrite extends MutationMeta {
   sourceType: 'CATALOG' | 'MANUAL';
@@ -340,6 +342,8 @@ export interface ItemWrite extends MutationMeta {
   addStock?: number | null;
   expectedStock?: number | null;
   expectedReserved?: number | null;
+  /** New outside lines only: also keep it as one unpublished book, stock 0. Older servers refuse the field, so it is only sent when true. */
+  saveToCatalogue?: boolean;
 }
 /** A book line as the item form returns it, before version and request id are added. */
 export type ItemDraft = Omit<ItemWrite, 'version' | 'requestId' | 'reason'>;

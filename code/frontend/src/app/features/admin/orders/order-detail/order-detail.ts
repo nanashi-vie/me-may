@@ -849,7 +849,7 @@ export class OrderDetailPage {
         this.lockForms(false);
         this.panel.set('');
         this.selectedCustomer.set(null);
-        this.itemForm()?.done();
+        this.itemForm()?.done(null, r.createdBook);
         if (p.kind === 'payment') this.chooseProof(null);
         if (p.kind === 'correct') {
           this.correctionRows.set(null);
@@ -862,7 +862,8 @@ export class OrderDetailPage {
           this.selected.set(new Set());
           this.splitDone.set({ ...r.createdOrder, books: p.body.items.reduce((n: number, i: { quantity: number }) => n + i.quantity, 0) });
           this.focusAfterRender('.split-done a');
-        } else this.toast.show('Đã lưu thao tác.');
+        } else
+          this.toast.show('Đã lưu thao tác.' + (r.createdBook ? ` Đã lưu ${r.createdBook.bookCode} (Chưa xuất bản).` : ''));
         if (p.kind === 'create') {
           this.selectedCustomer.set(null);
           void this.router.navigate(['/admin/orders', r.id]);
@@ -902,6 +903,11 @@ export class OrderDetailPage {
         if (lotGone && this.itemForm()?.visible()) {
           this.itemForm()!.error.set(lotGone);
           this.itemForm()!.reloadLots();
+        }
+        const bookRefused = e.error?.fieldErrors?.saveToCatalogue?.[0];
+        if (bookRefused && this.itemForm()?.visible()) {
+          this.itemForm()!.error.set(bookRefused);
+          this.itemForm()!.retryMatch();
         }
         this.shippingForm()?.error.set(orderError(e));
         // The bill form shows what went wrong and holds the retry.
