@@ -29,6 +29,9 @@
         @if (row.error) {
           <p class="error" role="alert">{{ row.error }}</p>
           <button type="button" class="secondary small" (click)="retry(row)">Thử lại</button>
+          @if (replaced(row) && !locked()) {
+            <button type="button" class="secondary small" (click)="keepOld(row)">Giữ ảnh cũ</button>
+          }
         }
         @if (!locked()) {
           <div class="row-actions">
