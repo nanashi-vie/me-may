@@ -135,7 +135,7 @@ lựa chọn**. Cảnh báo khi mô tả có số + "cuốn"/"quyển" hoặc ch
 | GET | `/api/v1/admin/combos?q&status&stock&page&size` | Page `ComboSummary` (`inStock`, `blockers`, `sold`, `itemCount`) |
 | GET | `/api/v1/admin/combos/{id}` | `ComboDetail`: thông tin, `books` (còn bán, publication, `sharedWith`), ảnh, giá tham chiếu |
 | POST | `/api/v1/admin/combos` | `{name, description, priceVnd, topicIds, ageGroups, bookCopyIds, mediaIds, status, sourceComboId, requestId}` → 201 |
-| PUT | `/api/v1/admin/combos/{id}` | Như POST + `version`, không `sourceComboId`/`requestId`; `status` trống là giữ nguyên |
+| PUT | `/api/v1/admin/combos/{id}` | Như POST + `version`, không `sourceComboId`/`requestId`; `status` trống là giữ nguyên; thiếu `bookCopyIds` → 400 (gửi `[]` để bỏ hết sách) |
 | PATCH | `/api/v1/admin/combos/{id}/status` | `{version, status}` |
 | POST/GET | `/api/v1/admin/combos/uploads[/{id}[/content]]` | Upload ảnh (202 + job), trạng thái, xem trước |
 | GET | `/api/v1/admin/combos/books?ids&exclude`, `/picker?q`, `/images/{mediaId}/content` | Sách đang chọn; picker cho đơn; ảnh đã lưu (OWNER/STAFF) |
