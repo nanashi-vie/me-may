@@ -43,11 +43,11 @@
 }
 <div class="fields">
   <div>
-    <app-lot-picker [value]="lot()" [lots]="lots()" (valueChange)="lot.set($event)" (created)="lotCreated.emit($event)" />
+    <app-lot-picker [value]="lot()" [lots]="lots()" (valueChange)="setLot($event)" (created)="lotCreated.emit($event)" />
   </div>
   <label class="admin-field"
     ><span class="field-label">Ngày bán *</span
-    ><input name="comboSoldOn" type="date" required [max]="today" [ngModel]="date()" (ngModelChange)="date.set($event)"
+    ><input name="comboSoldOn" type="date" required [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)"
   /></label>
   <div class="admin-field">
     <span class="field-label">Giá combo</span>

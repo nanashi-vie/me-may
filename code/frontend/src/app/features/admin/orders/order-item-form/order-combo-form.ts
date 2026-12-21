@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
@@ -38,14 +38,19 @@ export class OrderComboForm implements OnInit {
   readonly saved = output<ComboItemsWrite>();
   readonly lotCreated = output<string>();
   readonly cancel = output<void>();
+  /** Lot and date go back to the Add books form, so every source and the next opening see the same ones. */
+  readonly lotLabelChange = output<string>();
+  readonly soldOnChange = output<string>();
+  /** A combo was picked by hand, so the refusal of the one before no longer applies. */
+  readonly chose = output<void>();
   readonly money = vnd;
   readonly today = shopDay();
   readonly combos = signal<ComboPick[]>([]);
   readonly picked = signal<ComboPick | null>(null);
   readonly searching = signal(false);
   readonly failed = signal(false);
-  readonly lot = signal('');
-  readonly date = signal('');
+  readonly lot = linkedSignal(() => this.lotLabel());
+  readonly date = linkedSignal(() => this.soldOn());
   lines: Line[] = [];
   q = '';
   private readonly queries = new Subject<string>();
@@ -59,8 +64,6 @@ export class OrderComboForm implements OnInit {
       .subscribe((r) => this.loaded(r));
   }
   ngOnInit() {
-    this.lot.set(this.lotLabel());
-    this.date.set(this.soldOn());
     this.load('').subscribe((r) => this.loaded(r));
   }
   private load(q: string) {
@@ -78,6 +81,19 @@ export class OrderComboForm implements OnInit {
   choose(c: ComboPick) {
     this.picked.set(c);
     this.lines = c.books.map((b) => ({ book: b.book, price: b.unitPriceVnd, weight: b.book.weightG }));
+    this.chose.emit();
+  }
+  setLot(value: string) {
+    this.lot.set(value);
+    this.lotLabelChange.emit(value);
+  }
+  setDate(value: string) {
+    this.date.set(value);
+    this.soldOnChange.emit(value);
+  }
+  /** Something to lose on closing: a picked combo with its prices and weights. Lot and date live in the form. */
+  dirty() {
+    return !!this.picked();
   }
   change() {
     this.picked.set(null);
@@ -87,6 +103,22 @@ export class OrderComboForm implements OnInit {
   reselect() {
     this.change();
     this.load(this.q).subscribe((r) => this.loaded(r));
+  }
+  /**
+   * The stock moved under the picked combo: read the picker again and show each book's stock as it is now, keeping
+   * the prices and weights typed. A combo no longer offered cannot be sold now, so it has to be picked again.
+   */
+  refreshStock() {
+    this.load(this.q).subscribe((r) => {
+      this.loaded(r);
+      const picked = this.picked();
+      if (!r || !picked) return;
+      const fresh = r.find((c) => c.id === picked.id);
+      if (!fresh) return this.change();
+      const books = new Map(fresh.books.map((b) => [b.book.bookCopyId, b.book]));
+      this.picked.set(fresh);
+      this.lines = this.lines.map((l) => ({ ...l, book: books.get(l.book.bookCopyId) ?? l.book }));
+    });
   }
   total() {
     return this.lines.reduce((n, l) => n + (l.price ?? 0), 0);

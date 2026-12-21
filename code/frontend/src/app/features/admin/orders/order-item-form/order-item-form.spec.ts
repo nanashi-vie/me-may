@@ -609,6 +609,102 @@ describe('OrderItemForm', () => {
         expect(t.saved).not.toHaveBeenCalled();
         expect(t.c.visible()).toBe(true);
       });
+      const comboPick = (stock = 1) => ({
+        id: '3', code: 'CB-000003', name: 'Combo', priceVnd: 100000, status: 'PUBLISHED',
+        books: [1, 2].map((n) => ({ book: { bookCopyId: String(n), bookCode: 'MM-00000' + n, title: 'S' + n, coverUrl: null, referenceVnd: 60000, weightG: 100 * n, stock }, unitPriceVnd: 50000 })),
+      });
+      const pickCombo = async (t: Awaited<ReturnType<typeof start>>) => {
+        t.api.comboPicker.mockReturnValue(of([comboPick()]));
+        t.c.open(last({}));
+        t.source('COMBO');
+        await t.settle();
+        (t.el.querySelector('.combo-result') as HTMLButtonElement).click();
+        await t.settle();
+      };
+      it('keeps the picked combo while the dialog is open and the source is changed and back', async () => {
+        const t = await start();
+        await pickCombo(t);
+        const price = t.el.querySelector('input[name=price0]') as HTMLInputElement;
+        price.value = '45000';
+        price.dispatchEvent(new Event('input'));
+        await t.settle();
+        t.source('MANUAL');
+        await t.settle();
+        expect(t.el.querySelector('input[name=title]')).not.toBeNull();
+        t.source('COMBO');
+        await t.settle();
+        expect(t.el.querySelectorAll('.combo-line').length).toBe(2);
+        expect((t.el.querySelector('input[name=price0]') as HTMLInputElement).value).toBe('45.000');
+        expect(t.api.comboPicker).toHaveBeenCalledTimes(1);
+        // A new opening starts the combo side afresh.
+        t.c.close();
+        await t.settle();
+        t.c.open(last({}));
+        await t.settle();
+        t.source('COMBO');
+        await t.settle();
+        expect(t.el.querySelector('.combo-line')).toBeNull();
+      });
+      it('writes the lot and date typed on the combo side back to the form', async () => {
+        const t = await start();
+        await pickCombo(t);
+        const date = t.el.querySelector('input[name=comboSoldOn]') as HTMLInputElement;
+        date.value = '2026-12-02';
+        date.dispatchEvent(new Event('input'));
+        await t.settle();
+        expect(t.c.model.soldOn).toBe('2026-12-02');
+        t.c.comboForm()!.setLot('Lô 9');
+        expect(t.c.model.lotLabel).toBe('Lô 9');
+        t.source('MANUAL');
+        await t.settle();
+        expect(t.c.model).toMatchObject({ lotLabel: 'Lô 9', soldOn: '2026-12-02' });
+      });
+      it('asks before closing once a combo is picked', async () => {
+        const t = await start();
+        t.c.open(last({ sourceType: 'CATALOG' }));
+        await t.settle();
+        t.api.comboPicker.mockReturnValue(of([comboPick()]));
+        t.source('COMBO');
+        await t.settle();
+        expect(t.c.comboForm()!.dirty()).toBe(false);
+        (t.el.querySelector('.combo-result') as HTMLButtonElement).click();
+        await t.settle();
+        expect(t.c.comboForm()!.dirty()).toBe(true);
+        expect(t.c.dirty()).toBe(true);
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        expect(t.c.requestClose()).toBe(false);
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(t.c.visible()).toBe(true);
+        confirm.mockRestore();
+      });
+      it('reads the combo stock again after a stock refusal so the same request is not sent again', async () => {
+        const t = await start();
+        await pickCombo(t);
+        t.api.comboPicker.mockReturnValue(of([comboPick(0)]));
+        t.c.comboStockChanged();
+        await t.settle();
+        expect(t.el.textContent).toContain('Hết hàng: MM-000001, MM-000002');
+        expect(t.named('Thêm vào đơn')!.disabled).toBe(true);
+        // The combo is gone from the picker once it cannot be sold: it is picked again.
+        t.api.comboPicker.mockReturnValue(of([]));
+        t.c.comboStockChanged();
+        await t.settle();
+        expect(t.el.querySelector('.combo-line')).toBeNull();
+      });
+      it('clears the refusal once another combo is picked', async () => {
+        const t = await start();
+        await pickCombo(t);
+        t.c.fieldErrors.set({ 'items[0].bookCopyId': ['Combo đã đổi'] });
+        t.c.comboRefused();
+        t.c.error.set('Combo vừa được sửa. Chọn lại combo.');
+        await t.settle();
+        expect(t.el.textContent).toContain('Combo vừa được sửa');
+        (t.el.querySelector('.combo-result') as HTMLButtonElement).click();
+        await t.settle();
+        expect(t.c.error()).toBe('');
+        expect(t.c.fieldErrors()).toEqual({});
+        expect(t.el.textContent).not.toContain('Combo vừa được sửa');
+      });
     });
     it('moves to the price after a website book or an earlier outside title is picked', async () => {
       const { c, focused, source, settle } = await start();
