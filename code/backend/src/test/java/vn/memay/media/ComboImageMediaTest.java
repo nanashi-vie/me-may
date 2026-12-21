@@ -71,6 +71,13 @@ class ComboImageMediaTest extends CatalogueTestSupport {
   attach(combo(),0,id);
   assertThat(media.attached(id,800,"jpg").bytes()).isNotEmpty();
  }
+ @Test void adminReadsSavedComboImagesForOwnerAndStaff()throws Exception{
+  var a=api(owner.getEmail());UUID saved=uploaded(a);finish();UUID loose=uploaded(a);finish();
+  attach(combo(),0,saved);
+  for(var c:List.of(a,api(staff.getEmail())))assertThat(c.download("/api/v1/admin/combos/images/"+saved+"/content").statusCode()).isEqualTo(200);
+  assertThat(a.download("/api/v1/admin/combos/images/"+loose+"/content").statusCode()).isEqualTo(404);
+  assertThat(new AdminHttpClient(port).download("/api/v1/admin/combos/images/"+saved+"/content").statusCode()).isIn(401,403);
+ }
  private void finish()throws Exception{
   var lease=worker.claim().orElseThrow();
   String script="import {runJob} from './src/index.mjs'; const j=JSON.parse(process.argv[2]); await runJob({complete:async(_,m)=>process.stdout.write(JSON.stringify(m)),fail:async(_,c)=>{throw Error(c)}},process.argv[1],j);";

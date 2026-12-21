@@ -26,7 +26,8 @@ public class AuditService {
             "categoryCode", "ageGroups",
             "readingLevel", "readingVideoUrl", "collectionIds", "topicIds", "publication", "availability", "media", "variants",
             "features", "totalStock", "internalNote", "unitPricePerKgVnd", "pricePerKgVnd", "storageBoxNumber",
-            "confirmedActualCopy", "name", "slug", "coverBookCopyId", "coverBookCode", "sortOrder", "active", "featuredOnHome", "bookCodes", "matchedCount", "updatedCount", "enabled", "startsAt", "endsAt", "items", "shelves", "source", "orderCode", "importBatchId", "deletedAt");
+            "confirmedActualCopy", "name", "slug", "coverBookCopyId", "coverBookCode", "sortOrder", "active", "featuredOnHome", "bookCodes", "matchedCount", "updatedCount", "enabled", "startsAt", "endsAt", "items", "shelves", "source", "orderCode", "importBatchId", "deletedAt",
+            "code", "priceVnd", "status", "bookCopyIds", "mediaIds", "sourceComboId");
 
     public Map<String, Object> snapshot(Object value) {
         var result = new LinkedHashMap<String, Object>();

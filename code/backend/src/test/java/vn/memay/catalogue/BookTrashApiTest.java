@@ -82,4 +82,20 @@ class BookTrashApiTest extends CatalogueTestSupport {
         assertThat(receipt.books().getFirst().purged()).isTrue();
         assertThat(receipt.books().getFirst().bookCode()).isEqualTo(book.bookCode());
     }
+
+    @Test void purgeRefusesABookInACombo() throws Exception {
+        var api=new AdminHttpClient(port);
+        api.login("owner@catalogue.test");
+        var inCombo=ready();
+        var free=ready();
+        long combo=jdbc.queryForObject("insert into combo(code,name,status,request_id,created_by) values('CB-000001','Combo','HIDDEN',gen_random_uuid(),?) returning id",Long.class,owner.getId());
+        jdbc.update("insert into combo_item(combo_id,book_copy_id,position) values(?,?,0)",combo,Long.parseLong(inCombo.id()));
+        var deleted=Instant.parse("2020-01-01T00:00:00Z");
+        jdbc.update("update book_copy set deleted_at=?",Timestamp.from(deleted));
+        var r=api.send("POST","/api/v1/admin/books/trash/bulk",json(Map.of("items",java.util.List.of(Map.of("id",inCombo.id(),"version",inCombo.version())),"permanent",true,"ownerPin",OWNER_PIN)),true);
+        assertThat(r.statusCode()).isEqualTo(409);
+        assertThat(tree(r).path("error").asString()).isEqualTo("book_in_combo");
+        trash.purgeExpired(deleted.plusSeconds(604801));
+        assertThat(jdbc.queryForList("select id::text from book_copy",String.class)).containsExactly(inCombo.id());
+    }
 }
