@@ -134,11 +134,36 @@ describe('ComboEditor', () => {
     expect(el.querySelector('.combo-footer')).toBeNull();
   });
 
-  it('shows one full-width Lưu for a published combo and two buttons for a new one', () => {
+  it('gives a published combo one Lưu in the left half of the same two-column footer', () => {
     const published = setup({ id: '7' });
     published.fixture.detectChanges();
-    const labels = Array.from(published.el.querySelectorAll('.combo-footer button')).map((b) => b.textContent?.trim());
+    const footer = published.el.querySelector('.combo-footer')!;
+    const labels = Array.from(footer.querySelectorAll('button')).map((b) => b.textContent?.trim());
     expect(labels).toEqual(['Lưu']);
+    expect(footer.classList.contains('single')).toBe(false);
+  });
+
+  it('explains a combo whose books are locked by an order', () => {
+    const update = vi.fn(() => throwError(() => ({ status: 409, error: { error: 'combo_items_locked' } })));
+    const { c, fixture, el } = setup({ id: '7', api: { update } });
+    c.touch();
+    c.save(null);
+    fixture.detectChanges();
+    expect(el.querySelector('p.error')?.textContent).toContain('Combo đã có trong đơn nên không đổi được sách. Muốn đổi sách thì Nhân bản.');
+    expect(c.dirty()).toBe(true);
+  });
+
+  it('keeps the typed changes on a version conflict and says to reload', () => {
+    const update = vi.fn(() => throwError(() => ({ status: 409, error: { error: 'version_conflict' } })));
+    const { c, fixture, el } = setup({ id: '7', api: { update } });
+    c.name.set('Tên mới');
+    c.touch('name');
+    c.save(null);
+    fixture.detectChanges();
+    expect(update).toHaveBeenCalledWith('7', expect.objectContaining({ version: 4 }));
+    expect(el.querySelector('p.error')?.textContent).toContain('Combo đã được sửa ở phiên khác. Tải lại trang để xem bản mới; phần đang nhập chưa bị mất.');
+    expect(c.name()).toBe('Tên mới');
+    expect(c.dirty()).toBe(true);
   });
 
   it('new combo footer has Lưu (Ẩn) and Lưu và xuất bản', () => {

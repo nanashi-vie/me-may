@@ -164,7 +164,7 @@
 </fieldset>
 
 @if (owner()) {
-  <div class="combo-footer" [class.single]="!!id() && status() === 'PUBLISHED'">
+  <div class="combo-footer">
     @if (!id()) {
       <button type="button" class="secondary" [disabled]="!canSave()" (click)="save('HIDDEN')">Lưu (Ẩn)</button>
       <button type="button" class="primary" [disabled]="!canSave()" (click)="save('PUBLISHED')">Lưu và xuất bản</button>
@@ -175,6 +175,7 @@
       <button type="button" class="secondary" [disabled]="!canSave()" (click)="save(null)">Lưu</button>
       <button type="button" class="primary" [disabled]="!canSave()" (click)="save('HIDDEN')">Lưu và chuyển về Ẩn</button>
     } @else {
+      <!-- Spec §5.2: a published combo keeps the left half for Lưu, so the footer reads the same in every state. -->
       <button type="button" class="primary" [disabled]="!canSave()" (click)="save(null)">Lưu</button>
     }
   </div>
