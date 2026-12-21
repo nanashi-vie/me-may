@@ -129,6 +129,10 @@ public class PublicCatalogueController {
         entries.add(new SitemapEntry("/sach", null));
         for (String page : List.of("/ve-chung-toi", "/chinh-sach-bao-mat", "/dieu-khoan-su-dung", "/van-chuyen-doi-tra"))
             entries.add(new SitemapEntry(page, null));
+        entries.add(new SitemapEntry("/combo-sach", null));
+        entries.addAll(jdbc.query("SELECT name,code,updated_at FROM combo WHERE status='PUBLISHED' ORDER BY id",
+                (r, i) -> new SitemapEntry("/combo-sach/" + BookUrls.slug(r.getString(1), r.getString(2)),
+                        r.getTimestamp(3).toInstant())));
         catalogue.collections().forEach(c -> entries.add(new SitemapEntry("/bo-suu-tap/" + c.slug(), null)));
         catalogue.topics().stream().filter(t -> t.bookCount() > 0)
                 .forEach(t -> entries.add(new SitemapEntry("/chu-de/" + t.slug(), null)));

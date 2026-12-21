@@ -22,8 +22,11 @@ public class PublicCatalogueService {
     private HeroBannerService heroBanners;
 
     private final MediaReadService mediaReader;
+    private final vn.memay.combo.PublicComboService combos;
 
-    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader) {
+    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader,
+            vn.memay.combo.PublicComboService combos) {
+        this.combos = combos;
         this.jdbc = jdbc;
         this.mediaReader = mediaReader;
     }
@@ -188,7 +191,7 @@ public class PublicCatalogueService {
                             + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and l.category_id = ? order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10", currentId, categoryId);
         }
 
-        return new RelatedBooks(samePublisher, sameCategory);
+        return new RelatedBooks(samePublisher, sameCategory, combos.containing(currentId));
     }
 
     public List<Book> lookup(List<String> codes) {

@@ -63,7 +63,8 @@ public final class PublicCatalogueDtos {
     public record Contact(String hotlineUrl, String groupUrl) {
     }
 
-    public record RelatedBooks(List<Book> samePublisherBooks, List<Book> sameCategoryBooks) {
+    public record RelatedBooks(List<Book> samePublisherBooks, List<Book> sameCategoryBooks,
+            List<vn.memay.combo.PublicComboService.ComboCard> combos) {
     }
 
     public record BookSuggestion(String bookCode, String slug, String title, String publisher,
