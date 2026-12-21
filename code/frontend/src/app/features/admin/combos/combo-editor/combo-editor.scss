@@ -36,4 +36,5 @@ ol.books li:not(:has(.grip)) { grid-template-columns: 42px minmax(0, 1fr) auto a
 .small { padding: .3rem .75rem; font-size: .84rem; min-height: 0; }
 .combo-footer { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; position: sticky; bottom: 0; background: #f4f5f7; padding: .8rem 0; z-index: 3; margin-top: 1.1rem;
   &.single { grid-template-columns: 1fr; } button { padding: .75rem; } }
-@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } .mv, .grip { display: none; } }
+.field-error { display: block; color: #d92d20; font-size: .83rem; margin-top: .35rem; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } .grip { display: none; } ol.books li { grid-template-columns: 42px minmax(0, 1fr) auto auto; } }

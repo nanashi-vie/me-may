@@ -3,6 +3,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { HttpResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { ComboImages } from '../combo-images/combo-images';
 import { ComboEditor } from './combo-editor';
 import { ComboApi } from '../combo-api';
 import { ComboBook, ComboDetail } from '../combo-model';
@@ -165,5 +166,40 @@ describe('ComboEditor', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     expect(c.canLeave()).toBe(false);
     expect(confirm).toHaveBeenCalled();
+  });
+
+  it('shows 400 field errors under the matching cards', () => {
+    const create = vi.fn(() => throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: {
+      priceVnd: ['Nhập giá combo'], mediaIds: ['Cần ít nhất 1 ảnh'] } } })));
+    const { c, fixture, el } = setup({ api: { create } });
+    c.name.set('Combo');
+    c.save('PUBLISHED');
+    fixture.detectChanges();
+    const priceCard = Array.from(el.querySelectorAll('section.admin-card')).find((x) => x.querySelector('input[name="price"]'));
+    const infoCard = Array.from(el.querySelectorAll('section.admin-card')).find((x) => x.querySelector('input[name="name"]'));
+    expect(priceCard?.textContent).toContain('Nhập giá combo');
+    expect(infoCard?.textContent).not.toContain('Nhập giá combo');
+    const imagesCol = el.querySelector('app-combo-images')?.parentElement;
+    expect(imagesCol?.textContent).toContain('Cần ít nhất 1 ảnh');
+    expect(priceCard?.textContent).not.toContain('Cần ít nhất 1 ảnh');
+    expect(el.querySelector('p.error')?.textContent).toContain('Kiểm tra các mục');
+  });
+
+  it('blocks Save and says why while an image has failed', () => {
+    const { c, fixture, el, api } = setup();
+    const images = fixture.debugElement.query((d) => d.componentInstance instanceof ComboImages).componentInstance as ComboImages;
+    images.rows.set([{ key: 'k', id: null, preview: '', pending: false, progress: 0, error: 'lỗi', attempt: 0 }]);
+    fixture.detectChanges();
+    expect(c.canSave()).toBe(false);
+    c.name.set('x');
+    c.save('HIDDEN');
+    expect(api.create).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Có ảnh chưa tải được');
+  });
+
+  it('prints the percent with one decimal in Vietnamese format', () => {
+    const { c } = setup();
+    expect(c.percent(12.5)).toBe('12,5%');
+    expect(c.percent(25)).toBe('25,0%');
   });
 });

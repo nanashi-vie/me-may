@@ -84,4 +84,14 @@ describe('ComboImages', () => {
     c.addFiles([png()]);
     expect(upload).not.toHaveBeenCalled();
   });
+
+  it('keeps the saved id when replacing an image fails', async () => {
+    const { c, upload } = setup(two);
+    upload.mockReturnValueOnce(throwError(() => ({ status: 500 })) as never);
+    c.replaceFile(png('new.png'), c.rows()[1]);
+    await vi.waitFor(() => expect(c.pending()).toBe(false));
+    expect(c.rows()[1].error).toBeTruthy();
+    expect(c.hasFailed()).toBe(true);
+    expect(c.ids()).toEqual(['m1', 'm2', 'm3']);
+  });
 });

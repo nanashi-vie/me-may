@@ -32,7 +32,7 @@ export class ComboEditor implements OnInit {
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
   private readonly destroy = inject(DestroyRef);
-  private readonly images = viewChild(ComboImages);
+  readonly images = viewChild(ComboImages);
 
   readonly id = signal<string | null>(null);
   readonly loaded = signal<ComboDetail | null>(null);
@@ -41,6 +41,7 @@ export class ComboEditor implements OnInit {
   readonly saving = signal(false);
   readonly dirty = signal(false);
   readonly error = signal('');
+  readonly fieldErrors = signal<Record<string, string[]>>({});
   readonly savedId = signal<string | null>(null);
   readonly name = signal('');
   readonly description = signal('');
@@ -65,7 +66,7 @@ export class ComboEditor implements OnInit {
   readonly statusLabels = STATUS_LABELS;
   readonly maxBooks = MAX_BOOKS;
   readonly vnd = vnd;
-  readonly canSave = computed(() => this.owner() && !this.saving() && !this.loading() && !this.images()?.pending());
+  readonly canSave = computed(() => this.owner() && !this.saving() && !this.loading() && !this.images()?.pending() && !this.images()?.hasFailed());
   /** Source books for a duplicate; the owner picks again from those still on sale. */
   readonly sourceBooks = computed(() => this.source()?.books ?? []);
 
@@ -115,6 +116,10 @@ export class ComboEditor implements OnInit {
   }
 
   touch() { this.dirty.set(true); }
+  fe(...keys: string[]) { return keys.flatMap((k) => this.fieldErrors()[k] ?? []); }
+  percent(p: number | null) {
+    return p === null ? '' : new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p) + '%';
+  }
   canLeave() { return !this.dirty() || window.confirm('Combo có thay đổi chưa lưu. Rời trang và bỏ thay đổi?'); }
 
   setPrice(v: number | null) { this.price.set(v); this.touch(); }
@@ -133,7 +138,7 @@ export class ComboEditor implements OnInit {
   private search(q: string, then?: (items: CatalogCandidate[]) => void) {
     this.orders.catalog(q.trim()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (p) => {
-        if (q !== this.query()) return;
+        if (q.trim() !== this.query().trim()) return;
         this.results.set(p.items);
         then?.(p.items);
       },
@@ -241,6 +246,7 @@ export class ComboEditor implements OnInit {
     };
     this.saving.set(true);
     this.error.set('');
+    this.fieldErrors.set({});
     this.savedId.set(null);
     const call = id ? this.api.update(id, body) : this.api.create(body);
     call.pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -270,7 +276,12 @@ export class ComboEditor implements OnInit {
       return this.error.set('Combo đã có trong đơn nên không đổi được sách. Muốn đổi sách thì Nhân bản.');
     if (e.status === 409)
       return this.error.set('Combo đã được sửa ở phiên khác. Tải lại trang để xem bản mới; phần đang nhập chưa bị mất.');
-    if (e.status === 400 && fields.length) return this.error.set(fields.join(' '));
+    if (e.status === 400 && fields.length) {
+      this.fieldErrors.set(e.error?.fieldErrors ?? {});
+      const shown = ['name', 'description', 'topicIds', 'ageGroups', 'priceVnd', 'bookCopyIds', 'mediaIds'];
+      const rest = Object.entries(e.error?.fieldErrors ?? {}).filter(([k]) => !shown.includes(k)).flatMap(([, v]) => v);
+      return this.error.set(rest.length ? rest.join(' ') : 'Kiểm tra các mục báo lỗi bên dưới rồi lưu lại.');
+    }
     if (e.status === 403) return this.error.set('Chỉ chủ tiệm mới sửa được combo.');
     this.error.set(!e.status
       ? 'Chưa nhận được phản hồi nên chưa rõ combo đã lưu chưa. Bấm Lưu lại: hệ thống sẽ không tạo combo trùng.'

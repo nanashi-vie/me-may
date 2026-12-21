@@ -43,6 +43,8 @@
           <span class="field-label">Mô tả chung</span>
           <textarea name="description" rows="4" [ngModel]="description()" (ngModelChange)="description.set($event); touch()"></textarea>
         </label>
+@for (m of fe('name'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+        @for (m of fe('description'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
         @if (warning(); as w) {
           <p class="note warn" role="status">{{ w }}</p>
         }
@@ -62,6 +64,7 @@
             }
           </div>
         </div>
+        @for (m of fe('topicIds', 'ageGroups'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
       </section>
 
       @if (source(); as s) {
@@ -134,11 +137,14 @@
             <li class="empty">Chưa chọn sách nào. Combo cần 2–50 cuốn để xuất bản.</li>
           }
         </ol>
+        @for (m of fe('bookCopyIds'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
       </section>
     </div>
 
     <div class="col">
       <app-combo-images [initial]="savedImages()" [readOnly]="readOnly()" (changed)="touch()" />
+      @for (m of fe('mediaIds'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+      @if (images()?.hasFailed()) { <small class="field-error" role="alert">Có ảnh chưa tải được. Bấm Thử lại hoặc xóa ảnh đó trước khi lưu.</small> }
       <section class="admin-card">
         <h2>Giá</h2>
         <label class="admin-field">
@@ -148,8 +154,9 @@
         <dl class="sum">
           <dt>Tổng giá lẻ</dt><dd>{{ vnd(totals().reference) }}</dd>
           <dt>Khách tiết kiệm</dt>
-          <dd>@if (totals().saving !== null) { {{ vnd(totals().saving) }} ({{ totals().percent }}%) } @else { – }</dd>
+          <dd>@if (totals().saving !== null) { {{ vnd(totals().saving) }} ({{ percent(totals().percent) }}) } @else { – }</dd>
         </dl>
+        @for (m of fe('priceVnd'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
       </section>
     </div>
   </div>

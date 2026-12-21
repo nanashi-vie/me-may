@@ -41,8 +41,8 @@ export class ComboImages {
   readonly dragging = signal<ImageRow | null>(null);
   readonly pending = computed(() => this.rows().some((r) => r.pending));
   readonly hasFailed = computed(() => this.rows().some((r) => !!r.error));
-  /** Ready photos in order; a failed or loading one has no id yet and is left out. */
-  readonly ids = computed(() => this.rows().filter((r) => r.id && !r.pending && !r.error).map((r) => r.id as string));
+  /** Photos in order. A new upload has no id until ready; a replaced saved photo keeps its old id until the new one is ready. */
+  readonly ids = computed(() => this.rows().filter((r) => r.id).map((r) => r.id as string));
   readonly locked = computed(() => this.readOnly() || this.auth.user()?.role !== 'OWNER');
   private readonly jobs = new Map<ImageRow, Subscription>();
 
@@ -63,7 +63,7 @@ export class ComboImages {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (row) this.replace(files[0], row);
+    if (row) this.replaceFile(files[0], row);
     else this.addFiles(files);
   }
 
@@ -90,7 +90,7 @@ export class ComboImages {
     }
   }
 
-  private replace(file: File | undefined, row: ImageRow) {
+  replaceFile(file: File | undefined, row: ImageRow) {
     if (!file || this.locked()) return;
     const problem = this.check(file);
     if (problem) return this.error.set(problem);
