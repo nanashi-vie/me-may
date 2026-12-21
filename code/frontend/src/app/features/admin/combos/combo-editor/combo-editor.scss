@@ -23,7 +23,7 @@ ul.plain { list-style: none; margin: 0; padding: 0; li { display: flex; gap: .8r
 .finder { position: relative; }
 .finder-input { width: 100%; }
 .results { position: absolute; z-index: 5; left: 0; right: 0; list-style: none; margin: .2rem 0 0; padding: .25rem; background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; box-shadow: 0 8px 24px #10182820; max-height: 320px; overflow: auto;
-  button { display: flex; gap: .8rem; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; color: inherit; padding: .5rem; min-height: 0; &:hover { background: #f3f4f6; } } }
+  li { display: flex; gap: .8rem; border-radius: 6px; padding: .5rem; cursor: pointer; &:hover, &.active { background: #f3f4f6; } } }
 ol.books { list-style: none; margin: .5rem 0 0; padding: 0; }
 ol.books li { display: grid; grid-template-columns: auto 42px minmax(0, 1fr) auto auto; gap: .8rem; align-items: center; padding: .65rem 0; border-bottom: 1px solid #eaecf0;
   &:last-child { border-bottom: 0; } &.dragging { opacity: .45; } &.empty { display: block; color: #667085; } }

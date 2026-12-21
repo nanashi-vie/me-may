@@ -37,13 +37,13 @@
         <h2>Thông tin</h2>
         <label class="admin-field">
           <span class="field-label">Tên combo *</span>
-          <input type="text" name="name" maxlength="300" [ngModel]="name()" (ngModelChange)="name.set($event); touch()" />
+          <input type="text" name="name" maxlength="300" [ngModel]="name()" (ngModelChange)="name.set($event); touch('name')" />
         </label>
         <label class="admin-field">
           <span class="field-label">Mô tả chung</span>
-          <textarea name="description" rows="4" [ngModel]="description()" (ngModelChange)="description.set($event); touch()"></textarea>
+          <textarea name="description" rows="4" [ngModel]="description()" (ngModelChange)="description.set($event); touch('description')"></textarea>
         </label>
-@for (m of fe('name'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+        @for (m of fe('name'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
         @for (m of fe('description'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
         @if (warning(); as w) {
           <p class="note warn" role="status">{{ w }}</p>
@@ -95,17 +95,18 @@
         } @else if (owner()) {
           <div class="finder">
             <input type="search" class="finder-input" autocomplete="off" aria-label="Tìm sách để thêm"
-              placeholder="Nhập mã MM hoặc tên sách, Enter để thêm"
-              [ngModel]="query()" (ngModelChange)="onQuery($event)" (keydown.enter)="enter(); $event.preventDefault()" name="finder" />
+              placeholder="Nhập mã MM hoặc tên sách, Enter để thêm" role="combobox" aria-autocomplete="list"
+              aria-controls="combo-book-results" [attr.aria-expanded]="results().length > 0"
+              [attr.aria-activedescendant]="results().length && active() >= 0 ? 'combo-book-' + active() : null"
+              [ngModel]="query()" (ngModelChange)="onQuery($event)" (keydown)="key($event)" (blur)="active.set(-1)" name="finder" />
             @if (results().length) {
-              <ul class="results" role="listbox" aria-label="Kết quả tìm sách">
-                @for (r of results(); track r.id) {
-                  <li>
-                    <button type="button" role="option" (click)="add(r)">
-                      <span class="grow"><b>{{ r.title }}</b>
-                        <small>{{ r.bookCode }} · Còn bán {{ r.stock }} · {{ r.publication === 'PUBLISHED' ? 'Xuất bản' : 'Ẩn' }}</small></span>
-                      <span>{{ vnd(r.salePriceVnd ?? r.priceMinVnd) }}</span>
-                    </button>
+              <ul id="combo-book-results" class="results" role="listbox" aria-label="Kết quả tìm sách">
+                @for (r of results(); track r.id; let i = $index) {
+                  <li role="option" [id]="'combo-book-' + i" [attr.aria-selected]="i === active()" [class.active]="i === active()"
+                    (mousedown)="$event.preventDefault()" (click)="add(r)">
+                    <span class="grow"><b>{{ r.title }}</b>
+                      <small>{{ r.bookCode }} · Còn bán {{ r.stock }} · {{ r.publication === 'PUBLISHED' ? 'Xuất bản' : 'Ẩn' }}</small></span>
+                    <span>{{ vnd(r.salePriceVnd ?? r.priceMinVnd) }}</span>
                   </li>
                 }
               </ul>
@@ -142,7 +143,7 @@
     </div>
 
     <div class="col">
-      <app-combo-images [initial]="savedImages()" [readOnly]="readOnly()" (changed)="touch()" />
+      <app-combo-images [initial]="savedImages()" [readOnly]="readOnly()" (changed)="touch('mediaIds')" />
       @for (m of fe('mediaIds'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
       @if (images()?.hasFailed()) { <small class="field-error" role="alert">Có ảnh chưa tải được. Bấm Thử lại hoặc xóa ảnh đó trước khi lưu.</small> }
       <section class="admin-card">

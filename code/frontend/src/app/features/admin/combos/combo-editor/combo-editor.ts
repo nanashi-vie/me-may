@@ -53,6 +53,8 @@ export class ComboEditor implements OnInit {
   readonly query = signal('');
   readonly results = signal<CatalogCandidate[]>([]);
   readonly notice = signal('');
+  /** Result highlighted with the arrow keys; -1 keeps Enter for the typed code. */
+  readonly active = signal(-1);
   readonly dragging = signal<ComboBook | null>(null);
 
   readonly owner = computed(() => this.auth.user()?.role === 'OWNER');
@@ -73,6 +75,8 @@ export class ComboEditor implements OnInit {
   private requestId = crypto.randomUUID();
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshSeq = 0;
+  /** Enter was pressed on this text and its search result is still on its way. */
+  private entered: string | null = null;
 
   ngOnInit() {
     this.topicApi.list().pipe(takeUntilDestroyed(this.destroy)).subscribe((t) => this.topics.set(t));
@@ -115,7 +119,12 @@ export class ComboEditor implements OnInit {
     this.dirty.set(false);
   }
 
-  touch() { this.dirty.set(true); }
+  /** keys: the fields just changed, whose errors from the last refused save no longer apply. */
+  touch(...keys: string[]) {
+    this.dirty.set(true);
+    if (keys.some((k) => k in this.fieldErrors()))
+      this.fieldErrors.update((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !keys.includes(k))));
+  }
   fe(...keys: string[]) { return keys.flatMap((k) => this.fieldErrors()[k] ?? []); }
   percent(p: number | null) {
     return p === null ? '' : new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p) + '%';
@@ -128,40 +137,75 @@ export class ComboEditor implements OnInit {
   }
   canLeave() { return !this.dirty() || window.confirm('Combo có thay đổi chưa lưu. Rời trang và bỏ thay đổi?'); }
 
-  setPrice(v: number | null) { this.price.set(v); this.touch(); }
+  setPrice(v: number | null) { this.price.set(v); this.touch('priceVnd'); }
   toggle(list: WritableSignal<string[]>, value: string) {
     list.update((l) => (l.includes(value) ? l.filter((x) => x !== value) : [...l, value]));
-    this.touch();
+    this.touch(list === this.topicIds ? 'topicIds' : 'ageGroups');
   }
 
   // ---- books
   onQuery(value: string) {
     this.query.set(value);
+    this.entered = null;
+    this.active.set(-1);
     clearTimeout(this.searchTimer);
     if (!value.trim()) return this.results.set([]);
     this.searchTimer = setTimeout(() => this.search(value), 250);
   }
-  private search(q: string, then?: (items: CatalogCandidate[]) => void) {
+  private search(q: string) {
     this.orders.catalog(q.trim()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (p) => {
         if (q.trim() !== this.query().trim()) return;
         this.results.set(p.items);
-        then?.(p.items);
+        this.active.set(-1);
+        if (this.entered === q.trim()) {
+          this.entered = null;
+          this.pickEntered(q.trim(), p.items);
+        }
       },
-      error: () => this.notice.set('Chưa tìm được sách. Thử lại sau.'),
+      error: () => {
+        if (this.entered === q.trim()) this.entered = null;
+        this.notice.set('Chưa tìm được sách. Thử lại sau.');
+      },
     });
   }
-  /** A full code plus Enter picks the book at once; otherwise a single hit is picked. */
-  enter() {
-    const q = this.query().trim();
-    if (!q || this.booksLocked()) return;
-    clearTimeout(this.searchTimer);
-    const n = bookNumber(q);
-    this.search(q, (items) => {
-      const hit = n ? items.find((b) => bookNumber(b.bookCode) === n) : items.length === 1 ? items[0] : undefined;
+  /** Arrows move through the results, Enter takes the highlighted one or the typed code, Escape closes the list. */
+  key(event: KeyboardEvent) {
+    // Enter that only finishes a Vietnamese or other composed word is not a choice.
+    if (event.isComposing) return;
+    const n = this.results().length;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!n) return;
+      event.preventDefault();
+      this.active.update((i) => Math.min(n - 1, Math.max(-1, i + (event.key === 'ArrowDown' ? 1 : -1))));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const hit = this.results()[this.active()];
       if (hit) this.add(hit);
-      else this.notice.set(items.length ? 'Chọn một sách trong danh sách.' : 'Không tìm thấy sách phù hợp.');
-    });
+      else this.enter((event.target as HTMLInputElement).value);
+    } else if (event.key === 'Escape' && n) {
+      event.preventDefault();
+      this.results.set([]);
+      this.active.set(-1);
+    }
+  }
+  /**
+   * A full code plus Enter picks the book; otherwise a single hit is picked. The text is read from the box, which
+   * may be ahead of the model while a word is being composed, and the choice waits for the search of that text.
+   */
+  enter(value = this.query()) {
+    const q = value.trim();
+    if (!q || this.booksLocked()) return;
+    if (value !== this.query()) this.query.set(value);
+    clearTimeout(this.searchTimer);
+    this.entered = q;
+    this.search(q);
+  }
+  private pickEntered(q: string, items: CatalogCandidate[]) {
+    const n = bookNumber(q);
+    const hits = n ? items.filter((b) => bookNumber(b.bookCode) === n) : items.length === 1 ? items : [];
+    if (hits.length === 1) this.add(hits[0]);
+    else this.notice.set(hits.length || (!n && items.length) ? 'Chọn một sách trong danh sách.' : 'Không tìm thấy sách phù hợp.');
   }
   add(c: CatalogCandidate) {
     this.notice.set('');
@@ -175,6 +219,7 @@ export class ComboEditor implements OnInit {
     }]);
     this.query.set('');
     this.results.set([]);
+    this.active.set(-1);
     this.changedBooks();
   }
   remove(b: ComboBook) {
@@ -187,7 +232,7 @@ export class ComboEditor implements OnInit {
     if (this.booksLocked() || to < 0 || to >= list.length) return;
     list.splice(to, 0, ...list.splice(i, 1));
     this.books.set(list);
-    this.touch();
+    this.touch('bookCopyIds');
   }
   dragStart(b: ComboBook, e: DragEvent) {
     if (this.booksLocked()) return;
@@ -208,11 +253,11 @@ export class ComboEditor implements OnInit {
     this.books.update((l) => [...l, ...pick].slice(0, MAX_BOOKS));
     this.changedBooks();
   }
-  clearBooks() { this.books.set([]); this.touch(); }
+  clearBooks() { this.books.set([]); this.touch('bookCopyIds'); }
 
   /** Live stock and sharing for the chosen books, fetched after every change to the list. */
   private changedBooks() {
-    this.touch();
+    this.touch('bookCopyIds');
     const ids = this.books().map((b) => b.bookCopyId);
     if (!ids.length) return;
     const seq = ++this.refreshSeq;
