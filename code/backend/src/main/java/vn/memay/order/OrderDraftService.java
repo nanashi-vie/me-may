@@ -92,15 +92,19 @@ public class OrderDraftService {
  private long writeItem(long id,Long itemId,ItemRequest r,AdminUser actor){
   var d=db.require(id,false);editable(d);return writeLine(id,d,itemId,r,actor,false);
  }
- /** One book of a combo: a new catalogue line written like any other, then tied to its combo. A combo price is never a Flash Sale sale. */
- long writeComboLine(long id,ItemRequest r,long comboId,AdminUser actor){
-  long line=writeItem(id,null,r,actor);
+ /**
+  * One book of a combo: a new catalogue line written like any other, then tied to its combo. A combo price is never a Flash Sale sale.
+  * d is the order the caller loaded once for the whole combo (new lines only read its status); the caller refreshes weight and COD once after the last line.
+  */
+ long writeComboLine(long id,OrderDetail d,ItemRequest r,long comboId,AdminUser actor){
+  editable(d);long line=writeLine(id,d,null,r,actor,false,false);
   db.jdbc.update("update order_items set combo_id=?,flash_sale_campaign_id=null where id=? and order_id=?",comboId,line,id);
   return line;
  }
  /** A line of a completed-order correction: validated like any line, but stock, checks and notes are the caller's. */
  long writeCompletedLine(long id,Long itemId,ItemRequest r,AdminUser actor){return writeLine(id,db.require(id,false),itemId,r,actor,true);}
- private long writeLine(long id,OrderDetail d,Long itemId,ItemRequest r,AdminUser actor,boolean completed){
+ private long writeLine(long id,OrderDetail d,Long itemId,ItemRequest r,AdminUser actor,boolean completed){return writeLine(id,d,itemId,r,actor,completed,true);}
+ private long writeLine(long id,OrderDetail d,Long itemId,ItemRequest r,AdminUser actor,boolean completed,boolean refresh){
   OrderItem old=itemId==null?null:d.items().stream().filter(i->i.id().equals(itemId.toString())).findFirst().orElseThrow(()->new AdminApiException(404,"not_found"));
   String source=text(r.sourceType()==null&&old!=null?old.sourceType():r.sourceType(),"sourceType",16,true);if(!Set.of("CATALOG","MANUAL").contains(source))throw AdminApiException.field("sourceType","Chọn nguồn sách");
   if(old!=null&&!source.equals(old.sourceType()))throw AdminApiException.field("sourceType","Không đổi nguồn của dòng đã thêm");
@@ -148,7 +152,7 @@ public class OrderDraftService {
    db.jdbc.update("update order_items set title_snapshot=?,unit_price_vnd=?,quantity=?,unit_weight_grams=?,manual_match_evidence=?,sold_on=?,lot_label=?,category_id=?,flash_sale_campaign_id=?,checked_at=case when ? then null else checked_at end,checked_by=case when ? then null else checked_by end where id=? and order_id=?",title,price,quantity,weight,evidence,java.sql.Date.valueOf(soldOn),lot,category,campaign,recheck,recheck,itemId,id);}
   if(completed)return lineId;
   if(d.status()==Status.KEEPING)inventory.sync(id,actor);else inventory.syncDraft(id,old==null||quantity>old.quantity()?book:null,actor);
-  refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
+  if(refresh)refresh(id,old==null||old.quantity()!=quantity||!Objects.equals(old.unitWeightGrams(),weight),old==null||old.quantity()!=quantity||old.unitPriceVnd()!=price);
   return lineId;
  }
  /** wanted: copies this order needs from the sellable stock; the order already took its held lines out. */

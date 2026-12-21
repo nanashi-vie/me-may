@@ -35,8 +35,9 @@ public class OrderComboService {
   requireStock(wanted,inOrder,held);
   for(int n=0;n<lines.size();n++){var l=lines.get(n);
    var line=new ItemRequest(r.version(),r.requestId(),"CATALOG",l.bookCopyId(),null,l.unitPriceVnd(),1L,l.unitWeightGrams(),null,null,r.soldOn(),r.lotLabel());
-   try{drafts.writeComboLine(id,line,combo,actor);}catch(AdminApiException e){throw prefixed(e,n);}
+   try{drafts.writeComboLine(id,d,line,combo,actor);}catch(AdminApiException e){throw prefixed(e,n);}
   }
+  drafts.refresh(id,true,true); // Every line is new, so weight and COD change as for one added line.
   return id;
  });}
 

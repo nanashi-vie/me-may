@@ -64,6 +64,10 @@ class OrderComboTest extends OrderShippingTestSupport {
   assertThat(rows.stream().map(r->(Long)r.get("book_copy_id")).toList()).containsExactlyElementsOf(books);
   for(long b:books)assertThat(stockOf(b)).isEqualTo(1);
   assertThat(sold(c)).isTrue();
+  // Weight and COD are refreshed as for any added line, once all five are in.
+  var o=jdbc.queryForMap("select parcel_weight_grams,cod_needs_review from orders where id=?",order);
+  assertThat(((Number)o.get("parcel_weight_grams")).longValue()).isEqualTo(rows.stream().mapToLong(r->(Long)r.get("unit_weight_grams")).sum()).isPositive();
+  assertThat(o.get("cod_needs_review")).isEqualTo(true);
   var detail=api.send("GET","/api/v1/admin/orders/"+order,null,false);
   assertThat(tree(detail).path("items").get(0).path("comboCode").asString()).isEqualTo(comboCode(c));
   assertThat(tree(detail).path("items").get(0).path("comboId").asString()).isEqualTo(Long.toString(c));
