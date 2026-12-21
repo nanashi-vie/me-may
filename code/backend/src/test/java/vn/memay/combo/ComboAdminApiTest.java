@@ -150,6 +150,16 @@ class ComboAdminApiTest extends ComboTestSupport {
   field(put(p,body("Lên kệ",null,"PUBLISHED",books,img)),"priceVnd");
   assertThat(get(p).path("priceVnd").asLong()).isEqualTo(18000);
  }
+ @Test void databaseRejectsBadImagePositionAndUploadPurpose()throws Exception{
+  var c=created(body("Kiểm tra",null,"HIDDEN",List.of(),List.of()));long id=c.path("id").asLong();
+  for(int bad:new int[]{-1,8}){UUID m=image();
+   assertThatThrownBy(()->jdbc.update("insert into combo_image(combo_id,position,media_id) values(?,?,?)",id,bad,m)).as("position "+bad)
+    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class).hasMessageContaining("combo_image_position_check");
+  }
+  UUID m=image();jdbc.update("insert into combo_image(combo_id,position,media_id) values(?,7,?)",id,m);
+  assertThatThrownBy(()->jdbc.update("update hero_banner_upload set purpose='OTHER' where media_id=?",m))
+   .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class).hasMessageContaining("hero_banner_upload_purpose_check");
+ }
  @Test void staleVersionIs409()throws Exception{
   var c=created(body("Cũ",null,"HIDDEN",List.of(),List.of()));
   var b=body("Mới",null,null,List.of(),List.of());b.put("version",7);
