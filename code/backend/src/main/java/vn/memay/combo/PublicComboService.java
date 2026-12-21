@@ -22,7 +22,7 @@ public class PublicComboService {
  private static final String CARDS="select c.id,c.code,c.name,c.description,c.price_vnd,(select count(*) from combo_item ci where ci.combo_id=c.id) item_count from combo c where ";
  private static final int PAGE=20,RELATED=6;
  private final JdbcTemplate jdbc;private final ComboQueryService query;private final PublicCatalogueService catalogue;
- public PublicComboService(JdbcTemplate jdbc,ComboQueryService query,@org.springframework.context.annotation.Lazy PublicCatalogueService catalogue){this.jdbc=jdbc;this.query=query;this.catalogue=catalogue;}
+ public PublicComboService(JdbcTemplate jdbc,ComboQueryService query,PublicCatalogueService catalogue){this.jdbc=jdbc;this.query=query;this.catalogue=catalogue;}
 
  public BookDtos.Page<ComboCard> list(int page){
   BookQueryService.page(page,PAGE);

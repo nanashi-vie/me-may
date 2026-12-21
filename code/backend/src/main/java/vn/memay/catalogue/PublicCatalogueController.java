@@ -24,11 +24,14 @@ public class PublicCatalogueController {
     private final MediaReadService media;
     private final Contact contact;
     private final vn.memay.cache.PublicCacheInvalidation publicCache;
+    private final vn.memay.combo.PublicComboService combos;
 
     public PublicCatalogueController(PublicCatalogueService catalogue, TaxonomyService taxonomy, JdbcTemplate jdbc,
             MediaReadService media, @Value("${CONTACT_ZALO_HOTLINE_URL:}") String hotline,
-            @Value("${CONTACT_ZALO_GROUP_URL:}") String group, vn.memay.cache.PublicCacheInvalidation publicCache) {
+            @Value("${CONTACT_ZALO_GROUP_URL:}") String group, vn.memay.cache.PublicCacheInvalidation publicCache,
+            vn.memay.combo.PublicComboService combos) {
         this.catalogue = catalogue;
+        this.combos = combos;
         this.publicCache = publicCache;
         this.taxonomy = taxonomy;
         this.jdbc = jdbc;
@@ -69,7 +72,7 @@ public class PublicCatalogueController {
 
     @GetMapping("/books/{slug}/related")
     public RelatedBooks related(@PathVariable String slug) {
-        return catalogue.related(slug);
+        return catalogue.related(slug, combos::containing);
     }
 
     @GetMapping("/books/lookup")
