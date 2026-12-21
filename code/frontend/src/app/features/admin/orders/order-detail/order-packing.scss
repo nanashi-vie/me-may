@@ -1,0 +1,35 @@
+// Moving an order to packing: the header button, its confirmation and the header that stays in view.
+.head-actions .packing-cta {
+  background: #fed7aa;
+  border: 1px solid color-mix(in srgb, #b45309 28%, transparent);
+  color: #b45309;
+  font-weight: 650;
+}
+.head-actions .packing-cta:hover:not(:disabled) {
+  background: #fdba74;
+  border-color: color-mix(in srgb, #b45309 42%, transparent);
+  color: #9a3412;
+}
+.head-actions .packing-cta:focus-visible {
+  outline: 2px solid #b45309;
+  outline-offset: 2px;
+}
+.pack-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 20px;
+  margin: 16px 0;
+  dt { color: var(--muted); }
+  dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+}
+/* The bill is long and its only packing button lives up here (owner 20/12/2026). */
+@media (min-width: 1024px) {
+  .page-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin-bottom: 8px;
+    padding-block: 12px;
+    background: #f4f5f7;
+  }
+}

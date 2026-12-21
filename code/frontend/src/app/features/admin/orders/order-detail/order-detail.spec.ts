@@ -51,8 +51,10 @@ async function setup(id = '1', queryParams: Record<string, string> = {}, page: a
     catalog: vi.fn(() => of({ items: [], totalPages: 0 })),
     matches: vi.fn(() => of({ items: [] })),
     addItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
+    addCombo: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
+    comboPicker: vi.fn((_q: string) => of([])),
     updateItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
-    lots: vi.fn(() => of([])),
+    lots: vi.fn((_all?: boolean) => of(['Lô 1', 'Lô Mỹ 11'])),
     shippingQuote: vi.fn((..._args: any[]) =>
       of({ actualFee: null, insuranceFee: null, jntTotal: null, shopExtra: null, customerFeeSuggestion: null, codSuggestion: null, codShortfall: null } as any),
     ),
@@ -99,6 +101,75 @@ describe('OrderDetail', () => {
     c.itemSaved({} as any);
     expect(api.updateItem).toHaveBeenCalledOnce();
     expect(read).toHaveBeenCalledOnce();
+  });
+  it('says the lot is gone and reads the list again when it was merged elsewhere', async () => {
+    const { c, api } = await setup();
+    const message = 'Chưa có lô này. Bấm Tạo lô mới hoặc chọn lô có sẵn.';
+    api.addItem.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', message: 'Dữ liệu không hợp lệ', fieldErrors: { lotLabel: [message] } } })));
+    const form = c.itemForm()!;
+    form.open(c.order()!);
+    form.model.title = 'Đang nhập';
+    api.lots.mockClear();
+    c.itemSaved({} as any);
+    expect(form.error()).toBe(message);
+    expect(form.visible()).toBe(true);
+    expect(form.model.title).toBe('Đang nhập');
+    expect(api.lots).toHaveBeenCalledExactlyOnceWith(true);
+  });
+  describe('an outside book saved to the book list', () => {
+    const createdBook = { id: '7', bookCode: 'MM-000123' };
+    it.each([
+      [{ id: '1', version: 4, createdBook }, 'Đã lưu thao tác. Đã lưu MM-000123 (Chưa xuất bản).'],
+      [{ id: '1', version: 4 }, 'Đã lưu thao tác.'],
+    ])('says which book was made', async (reply, message) => {
+      const { c, api } = await setup();
+      const toast = vi.spyOn(TestBed.inject(Toast), 'show');
+      const done = vi.spyOn(c.itemForm()!, 'done');
+      api.addItem.mockReturnValue(of(reply));
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({} as any);
+      expect(toast).toHaveBeenLastCalledWith(message);
+      expect(done).toHaveBeenLastCalledWith(null, (reply as any).createdBook);
+    });
+    it('shows why the server did not save the book and keeps what was typed', async () => {
+      const { c, api } = await setup();
+      api.addItem.mockReturnValue(throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: { saveToCatalogue: ['Đã có sách trùng tên trên website.'] } } })));
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      form.model.title = 'Totoro';
+      const check = vi.spyOn(form, 'retryMatch');
+      c.itemSaved({} as any);
+      expect(form.error()).toBe('Đã có sách trùng tên trên website.');
+      expect(form.model.title).toBe('Totoro');
+      expect(check).toHaveBeenCalledOnce();
+    });
+    it('retries a lost answer with the same request', async () => {
+      const { c, api } = await setup();
+      api.addItem.mockReturnValueOnce(throwError(() => ({ status: 0 })));
+      c.itemForm()!.open(c.order()!);
+      c.itemSaved({ title: 'Totoro', saveToCatalogue: true } as any);
+      c.retry();
+      expect(api.addItem).toHaveBeenCalledTimes(2);
+      expect(api.addItem.mock.calls[1]).toEqual(api.addItem.mock.calls[0]);
+      expect(api.addItem.mock.calls[1][1]).toMatchObject({ saveToCatalogue: true, requestId: expect.any(String) });
+    });
+  });
+  it('keeps the form open on the reloaded order after "Thêm và nhập tiếp"', async () => {
+    const { c, api } = await setup();
+    const form = c.itemForm()!;
+    form.open(c.order()!);
+    form.choose({ id: '6', title: 'Book', weightG: 200, stock: 3, reservedQuantity: 0 } as any);
+    Object.assign(form.model, { unitPriceVnd: 1000, lotLabel: 'Lô 1' });
+    api.detail.mockReturnValue(of({ ...detail, version: 4 }));
+    form.submit(true);
+    expect(api.addItem).toHaveBeenCalledOnce();
+    expect(form.visible()).toBe(true);
+    expect(form.model.bookCopyId).toBeNull();
+    form.choose({ id: '7', title: 'Next', weightG: 200, stock: 3, reservedQuantity: 0 } as any);
+    form.model.unitPriceVnd = 2000;
+    form.submit();
+    expect(api.addItem).toHaveBeenLastCalledWith('1', expect.objectContaining({ bookCopyId: '7', version: 4, lotLabel: 'Lô 1' }));
+    expect(form.visible()).toBe(false);
   });
   it('offers a deposit while open and a refund only while the shop holds money', async () => {
     const { f, c } = await setup();
@@ -183,6 +254,19 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).toHaveLength(3);
       expect(f.nativeElement.querySelector('tr.added')?.textContent).toContain('Book C');
       expect(f.nativeElement.querySelector('tr.added')?.textContent).toContain('Mới');
+    });
+    it('stages one book after another without closing the form', async () => {
+      const { c } = await start();
+      const form = c.itemForm()!;
+      c.openCorrectionItem(null);
+      for (const [id, next] of [['8', true], ['9', false]] as const) {
+        form.model.sourceType = 'CATALOG';
+        form.choose({ id, title: 'Book ' + id, bookCode: 'MM-00000' + id, weightG: 200, stock: 3, reservedQuantity: 0 } as any);
+        Object.assign(form.model, { unitPriceVnd: 1000, lotLabel: 'Lô 1' });
+        form.submit(next);
+        expect(form.visible()).toBe(next);
+      }
+      expect(c.correctionRows()!.filter((r) => !r.original).map((r) => r.view.titleSnapshot)).toEqual(['Book 8', 'Book 9']);
     });
     it('saves every change with one reason and leaves the mode', async () => {
       const { f, c, api } = await start();
@@ -538,6 +622,70 @@ describe('OrderDetail', () => {
     f.detectChanges();
   }
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  it('shows a chip with the combo code that opens the combo in a new tab', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    c.order.set(billable({ status: 'DRAFT', items: [{ ...line, id: '1', titleSnapshot: 'Alone' }, { ...line, id: '2', titleSnapshot: 'Boxed', comboId: '9', comboCode: 'CB-000001' }] }));
+    await settle(f);
+    const chips = [...f.nativeElement.querySelectorAll('tr[data-item] a.combo-chip')] as HTMLAnchorElement[];
+    expect(chips.map((a) => text(a))).toEqual(['CB-000001']);
+    expect(chips[0].getAttribute('href')).toBe('/admin/combo/9');
+    expect(chips[0].target).toBe('_blank');
+    expect(chips[0].closest('tr')!.dataset['item']).toBe('2');
+  });
+  describe('adding a combo', () => {
+    const body = { comboId: '3', items: [{ bookCopyId: '1', unitPriceVnd: 50000, unitWeightGrams: 100 }], soldOn: '2026-12-19', lotLabel: 'Lô 1' };
+    const refusal = (error: string, fieldErrors: object = {}) => throwError(() => ({ status: 409, error: { error, fieldErrors } }));
+    it('sends the combo with the order version and one request id', async () => {
+      const { c, api } = await setup();
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      c.comboSaved(body);
+      expect(api.addCombo).toHaveBeenCalledExactlyOnceWith('1', { ...body, version: 3, requestId: expect.any(String) });
+    });
+    it('retries a lost answer with exactly the same body', async () => {
+      const { c, api } = await setup();
+      api.addCombo.mockReturnValueOnce(throwError(() => ({ status: 0 })));
+      c.itemForm()!.open(c.order()!);
+      c.comboSaved(body);
+      expect(c.pending()?.kind).toBe('comboAdd');
+      c.retry();
+      expect(api.addCombo).toHaveBeenCalledTimes(2);
+      expect(api.addCombo.mock.calls[1]).toEqual(api.addCombo.mock.calls[0]);
+      expect(api.addCombo.mock.calls[1][1].requestId).toBeTruthy();
+      expect(api.addItem).not.toHaveBeenCalled();
+    });
+    it('closes the box and says it was saved', async () => {
+      const { c } = await setup();
+      const toast = vi.spyOn(TestBed.inject(Toast), 'show');
+      c.itemForm()!.open(c.order()!);
+      c.comboSaved(body);
+      expect(toast).toHaveBeenCalledWith('Đã lưu thao tác.');
+      expect(c.itemForm()!.visible()).toBe(false);
+    });
+    it('asks to pick the combo again when it changed, keeping the box, lot and date', async () => {
+      const { c, api } = await setup();
+      api.addCombo.mockReturnValue(refusal('combo_changed'));
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      const again = vi.spyOn(form, 'comboRefused');
+      c.comboSaved(body);
+      expect(form.error()).toBe('Combo vừa được sửa. Chọn lại combo.');
+      expect(again).toHaveBeenCalledOnce();
+      expect(form.visible()).toBe(true);
+      expect(form.locked()).toBe(false);
+      expect(c.pending()).toBeNull();
+    });
+    it('hands the books the server refused to the form', async () => {
+      const { c, api } = await setup();
+      const fieldErrors = { 'items[1].bookCopyId': ['MM-000002 đã hết.'] };
+      api.addCombo.mockReturnValue(refusal('stock_conflict', fieldErrors));
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      c.comboSaved(body);
+      expect(form.fieldErrors()).toEqual(fieldErrors);
+    });
+  });
   it('marks the draft books that are out of stock', async () => {
     const { f, c } = await setup();
     const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
@@ -685,22 +833,95 @@ describe('OrderDetail', () => {
     expect(text(tags[0])).toBe('Flash Sale');
     expect(tags[0].getAttribute('title')).toBe('Sale 12.12');
   });
-  it('opens the bill tab from the header and from old links', async () => {
+  describe('packing from the header', () => {
+    const pack = (f: any) => buttonNamed(f, 'Chuyển sang đóng gói')!;
+    const dialog = (f: any) => f.nativeElement.querySelector('#pack-dialog') as HTMLElement | null;
+    const timer = () => new Promise((r) => setTimeout(r, 5));
+    it('confirms what the bill form holds, then packs and stays on the tab', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(billable({ shippingFee: 30000 }));
+      await settle(f);
+      await timer();
+      c.shippingForm()!.model.recipientName = 'Typed, not saved';
+      c.shippingForm()!.emitChange();
+      pack(f).click();
+      await settle(f);
+      expect(api.command).not.toHaveBeenCalled();
+      expect(text(dialog(f))).toContain('Typed, not saved');
+      expect(text(dialog(f))).toContain('Phí ship30.000đCOD180.000đCân nặng1.500 g');
+      expect(text(dialog(f))).toContain('Đã đối chiếu 0/1 dòng sách');
+      buttonNamed(f, 'Quay lại')!.click();
+      await settle(f);
+      expect(dialog(f)).toBeNull();
+      pack(f).click();
+      await settle(f);
+      buttonNamed(f, 'Xác nhận đóng gói')!.click();
+      await settle(f);
+      expect(api.command).toHaveBeenCalledExactlyOnceWith('1', 'finalize', expect.objectContaining({ recipientName: 'Typed, not saved', codAmount: 180000, codConfirmed: true }));
+      expect(dialog(f)).toBeNull();
+      expect(c.tab()).toBe('detail');
+    });
+    it('asks only for the contact when the customer collects', async () => {
+      const { f, c } = await setup();
+      c.order.set(billable({ shippingProvider: 'PICKUP', shippingFee: 0 }));
+      await settle(f);
+      pack(f).click();
+      await settle(f);
+      expect(text(dialog(f))).toContain('Khách tự lấy');
+      expect(text(dialog(f))).not.toMatch(/COD|Phí ship|Cân nặng|Địa chỉ/);
+    });
+    it('opens the bill on the first gap instead of confirming', async () => {
+      const { f, c } = await setup();
+      c.order.set(billable({ shippingAddress: null, shippingFee: 30000 }));
+      await settle(f);
+      await timer();
+      pack(f).click();
+      await settle(f);
+      expect(dialog(f)).toBeNull();
+      expect(c.tab()).toBe('bill');
+      expect(text(f.nativeElement.querySelector('.gaps'))).toBe('Còn thiếu để đóng gói: địa chỉ');
+    });
+    it('waits for the J&T fee before showing the numbers', async () => {
+      const { f, c, api } = await setup();
+      const quote = new Subject<any>();
+      api.shippingQuote.mockReturnValue(quote);
+      c.order.set(billable());
+      await settle(f);
+      await timer();
+      pack(f).click();
+      await settle(f);
+      expect(dialog(f)).toBeNull();
+      expect(c.tab()).toBe('detail');
+      quote.next({ actualFee: 22000, insuranceFee: 162, jntTotal: 22162, shopExtra: 0, customerFeeSuggestion: 25000, codSuggestion: 152838, codShortfall: null });
+      await settle(f);
+      expect(text(dialog(f))).toContain('Phí ship25.000đCOD152.838đ');
+    });
+    it('shows the bill when packing is refused', async () => {
+      const { f, c, api } = await setup();
+      c.order.set(billable({ shippingFee: 30000 }));
+      await settle(f);
+      await timer();
+      api.command.mockReturnValueOnce(throwError(() => ({ status: 409, error: { error: 'version_conflict' } })) as any);
+      pack(f).click();
+      await settle(f);
+      buttonNamed(f, 'Xác nhận đóng gói')!.click();
+      await settle(f);
+      expect(c.tab()).toBe('bill');
+      expect(text(f.nativeElement.querySelector('#order-bill-panel'))).toContain('Tải lại dữ liệu đơn');
+    });
+  });
+  it('offers packing in the header while the order is open', async () => {
     const { f, c } = await setup();
     c.order.set(billable());
     await settle(f);
     expect(c.tab()).toBe('detail');
-    buttonNamed(f, 'Xuất bill')!.click();
-    await settle(f);
-    expect(c.tab()).toBe('bill');
-    expect(f.nativeElement.querySelector('#order-bill-tab').getAttribute('aria-selected')).toBe('true');
     for (const patch of [
       { status: 'DRAFT' },
       { status: 'KEEPING' },
     ]) {
       c.order.set(billable(patch));
       await settle(f);
-      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).toContain('Xuất bill');
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).toContain('Chuyển sang đóng gói');
     }
     for (const patch of [
       { status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }] },
@@ -709,7 +930,7 @@ describe('OrderDetail', () => {
     ]) {
       c.order.set(billable(patch));
       await settle(f);
-      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).not.toContain('Xuất bill');
+      expect(text(f.nativeElement.querySelector('.head-actions')), patch.status).not.toContain('Chuyển sang đóng gói');
       expect(f.nativeElement.querySelector('#order-bill-tab')).not.toBeNull();
     }
     TestBed.resetTestingModule();
@@ -809,7 +1030,7 @@ describe('OrderDetail', () => {
     c.order.set(billable({ status: 'CANCELLED' }));
     await settle(f);
     expect(text(f.nativeElement.querySelector('#order-bill-panel'))).toContain('Đơn đã hủy, không xuất bill.');
-    expect(f.nativeElement.querySelector('.head-actions').textContent).not.toContain('Xuất bill');
+    expect(f.nativeElement.querySelector('.head-actions').textContent).not.toContain('Chuyển sang đóng gói');
     c.order.set(billable({ status: 'COMPLETED', shippingFee: 30000 }));
     await settle(f);
     expect(f.nativeElement.querySelector('#order-bill-panel fieldset').disabled).toBe(true);

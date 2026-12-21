@@ -42,10 +42,11 @@ import {
   Carrier,
   carrierOf,
   JntQuote,
+  ComboItemsWrite,
 } from '../order-models';
 import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
-import { OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
+import { grams, OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
 import { integer, keepEnd, orderError, vnd } from '../order-values';
 import {
   ACTION_LABELS,
@@ -86,7 +87,7 @@ type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
 const tabOf = (q: string | null | undefined): Tab => (q === 'bill' || q === 'total' ? 'bill' : 'detail');
 type Pending = {
-  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct' | 'split';
+  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'comboAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct' | 'split';
   action?: OrderAction;
   itemId?: string;
   orderId?: string;
@@ -133,8 +134,7 @@ type Panel =
     './order-payment.scss',
     './order-item-check.scss',
     './order-correction.scss',
-    './order-item-tools.scss',
-  ],
+    './order-item-tools.scss', './order-packing.scss'],
 })
 export class OrderDetailPage {
   private readonly api = inject(OrderApi);
@@ -342,6 +342,28 @@ export class OrderDetailPage {
     if (!d) return [];
     return menuActions(d).filter((a) => a !== 'extend-keep' || this.minKeepDate() <= this.maxKeepDate());
   });
+  readonly grams = grams;
+  /** The bill waiting for a yes before the order is packed. */
+  readonly packing = signal<ShippingDraft | null>(null);
+  /** The one way to packing, from either tab: what the bill form holds now, saved or not. */
+  startPacking() {
+    const form = this.shippingForm();
+    if (!form || this.busy() || this.pending()) return;
+    form.whenQuoted(() => {
+      if (!this.editable() || this.busy() || this.pending()) return;
+      if (form.conflict() || !form.valid()) {
+        this.selectTab('bill');
+        form.showGaps();
+        return;
+      }
+      this.packing.set({ ...form.model });
+      setTimeout(() => document.querySelector<HTMLDialogElement>('#pack-dialog')?.showModal?.(), 0);
+    });
+  }
+  confirmPacking() {
+    this.packing.set(null);
+    this.shippingForm()?.submit();
+  }
   readonly billState = computed(() => {
     const d = this.order();
     return d ? billTab(d) : 'empty';
@@ -628,6 +650,7 @@ export class OrderDetailPage {
     this.itemForm()?.close();
     this.allNotes.set(false);
     this.itemQuery.set('');
+    this.packing.set(null);
     this.selected.set(new Set());
     this.splitting.set(false);
     this.splitDone.set(null);
@@ -798,6 +821,7 @@ export class OrderDetailPage {
     this.fieldErrors.set({});
     this.duplicatePhoneWarning.set([]);
     this.lockForms(true);
+    this.itemForm()?.fieldErrors.set({});
     const id = p.orderId ?? '';
     const request =
       p.kind === 'create'
@@ -806,7 +830,9 @@ export class OrderDetailPage {
           ? this.api.update(id, p.body)
           : p.kind === 'itemAdd'
             ? this.api.addItem(id, p.body)
-            : p.kind === 'itemUpdate'
+            : p.kind === 'comboAdd'
+              ? this.api.addCombo(id, p.body)
+              : p.kind === 'itemUpdate'
               ? this.api.updateItem(id, p.itemId!, p.body)
               : p.kind === 'remove'
                 ? this.api.removeItem(id, p.itemId!, p.body)
@@ -827,7 +853,7 @@ export class OrderDetailPage {
         this.lockForms(false);
         this.panel.set('');
         this.selectedCustomer.set(null);
-        this.itemForm()?.close();
+        this.itemForm()?.done(null, r.createdBook);
         if (p.kind === 'payment') this.chooseProof(null);
         if (p.kind === 'correct') {
           this.correctionRows.set(null);
@@ -840,7 +866,8 @@ export class OrderDetailPage {
           this.selected.set(new Set());
           this.splitDone.set({ ...r.createdOrder, books: p.body.items.reduce((n: number, i: { quantity: number }) => n + i.quantity, 0) });
           this.focusAfterRender('.split-done a');
-        } else this.toast.show('Đã lưu thao tác.');
+        } else
+          this.toast.show('Đã lưu thao tác.' + (r.createdBook ? ` Đã lưu ${r.createdBook.bookCode} (Chưa xuất bản).` : ''));
         if (p.kind === 'create') {
           this.selectedCustomer.set(null);
           void this.router.navigate(['/admin/orders', r.id]);
@@ -874,8 +901,26 @@ export class OrderDetailPage {
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
+        if (p.kind === 'comboAdd') {
+          this.itemForm()?.fieldErrors.set(e.error?.fieldErrors ?? {});
+          // The combo picked is gone or different now: it has to be picked again, nothing else is lost.
+          if (['combo_changed', 'combo_retired'].includes(e.error?.error)) this.itemForm()?.comboRefused();
+        }
         this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
+        // Merged or renamed on another page meanwhile: what was typed stays, the list is read again.
+        const lotGone = e.error?.fieldErrors?.lotLabel?.[0];
+        if (lotGone && this.itemForm()?.visible()) {
+          this.itemForm()!.error.set(lotGone);
+          this.itemForm()!.reloadLots();
+        }
+        const bookRefused = e.error?.fieldErrors?.saveToCatalogue?.[0];
+        if (bookRefused && this.itemForm()?.visible()) {
+          this.itemForm()!.error.set(bookRefused);
+          this.itemForm()!.retryMatch();
+        }
         this.shippingForm()?.error.set(orderError(e));
+        // The bill form shows what went wrong and holds the retry.
+        if (p.kind === 'command' && p.action === 'finalize') this.selectTab('bill');
       },
     });
   }
@@ -897,6 +942,17 @@ export class OrderDetailPage {
       kind: item ? 'itemUpdate' : 'itemAdd',
       orderId: d.id,
       itemId: item?.id,
+      body: { ...body, version: d.version, requestId: crypto.randomUUID() },
+    });
+  }
+  /** A whole combo becomes one line per book; the request is kept as it is, so a retry sends the same one. */
+  comboSaved(body: ComboItemsWrite) {
+    const d = this.order();
+    if (!d) return;
+    this.flashFor = { before: new Set(d.items.map((i) => i.id)) };
+    this.sendNew({
+      kind: 'comboAdd',
+      orderId: d.id,
       body: { ...body, version: d.version, requestId: crypto.randomUUID() },
     });
   }
@@ -1394,7 +1450,7 @@ export class OrderDetailPage {
     };
     this.correctionRows.set(editing ? stageUpdate(rows, editing.id, line, view) : stageAdd(rows, line, view));
     this.showLine(view);
-    form?.close();
+    form?.done(this.correctionRows());
   }
   toggleCheckMode() {
     if (!this.checkable()) return;

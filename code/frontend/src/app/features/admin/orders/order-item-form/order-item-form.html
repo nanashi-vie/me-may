@@ -26,27 +26,66 @@
           <button type="button" class="secondary" (click)="requestClose()" aria-label="Đóng">
             ×
           </button>
+          <div class="source" role="radiogroup" aria-label="Nguồn sách">
+            <label
+              ><input
+                type="radio"
+                name="source"
+                value="CATALOG"
+                [(ngModel)]="model.sourceType"
+                (ngModelChange)="sourceChanged()"
+                [disabled]="!!item"
+              />Sách website</label
+            >@if (comboAllowed()) {
+              <label
+                ><input
+                  type="radio"
+                  name="source"
+                  value="COMBO"
+                  [(ngModel)]="model.sourceType"
+                  (ngModelChange)="sourceChanged()"
+                />Combo</label
+              >
+            }<label
+              ><input
+                type="radio"
+                name="source"
+                value="MANUAL"
+                [(ngModel)]="model.sourceType"
+                (ngModelChange)="sourceChanged()"
+                [disabled]="!!item"
+              />Sách ngoài</label
+            >
+          </div>
+          <p class="added" role="status">{{ added() ? '✓ Đã thêm: ' + added() : '' }}</p>
         </header>
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
         }
-        <label
-          ><span>Nguồn sách</span
-          ><select
-            name="source"
-            [(ngModel)]="model.sourceType"
-            (ngModelChange)="sourceChanged()"
-            [disabled]="!!item"
-          >
-            <option value="CATALOG">Sách website</option>
-            <option value="MANUAL">Sách ngoài — nhập thủ công</option>
-          </select></label
-        >
+        @if (model.sourceType === 'COMBO') {
+          <app-order-combo-form
+            [lots]="lots()"
+            [lotLabel]="model.lotLabel"
+            [soldOn]="model.soldOn"
+            [keeping]="keepingOrder()"
+            [locked]="locked() || refreshing()"
+            [errors]="fieldErrors()"
+            (lotCreated)="lotCreated($event)"
+            (cancel)="requestClose()"
+            (saved)="comboSaved.emit($event)"
+          />
+        } @else {
         @if (model.sourceType === 'CATALOG') {
           @if (!item && !chosen()) {
-            <label
-              ><span>Tìm tên hoặc mã MM</span
-              ><input name="q" type="search" [(ngModel)]="q" (ngModelChange)="search()"
+            <label class="admin-field"
+              ><span class="field-label">Tìm tên hoặc mã MM</span
+              ><input
+                name="q"
+                type="search"
+                autocomplete="off"
+                [(ngModel)]="q"
+                (ngModelChange)="searchTyped()"
+                (keydown.enter)="enterCode($event)"
             /></label>
             @if (searching()) {
               <p role="status">Đang tìm sách…</p>
@@ -113,7 +152,6 @@
                 </div>
               }
             </div>
-            <p class="muted">Nhập giá chốt cụ thể cho khách.</p>
           } @else if (model.bookCopyId) {
             <p class="notice">Đã chọn: {{ model.title }}. Nhập giá chốt cụ thể cho khách.</p>
           }
@@ -158,17 +196,23 @@
             }
           </div>
         }
-        <div class="grid">
-          <label
-            ><span>Đơn giá chốt (VNĐ) *</span
-            ><input
-              appVndInput
-              name="price"
-              inputmode="numeric"
-              required
-              [(ngModel)]="model.unitPriceVnd" />@if (lastPrice() !== null) {<small class="last-price">Lần trước: {{ money(lastPrice()) }}</small>}</label
-          ><label
-            ><span>Số lượng *</span
+        <div class="fields" [class.website]="model.sourceType === 'CATALOG'">
+          <div>
+            <label class="admin-field"
+              ><span class="field-label">Đơn giá chốt (đ) *</span
+              ><input
+                appVndInput
+                name="price"
+                inputmode="numeric"
+                required
+                [(ngModel)]="model.unitPriceVnd"
+            /></label>
+            @if (lastPrice() !== null && lastPrice() !== model.unitPriceVnd) {
+              <button type="button" class="text-button last-price" (click)="useLastPrice()">Dùng giá lần trước: {{ money(lastPrice()) }}</button>
+            }
+          </div>
+          <label class="admin-field"
+            ><span class="field-label">Số lượng *</span
             ><input
               name="quantity"
               type="number"
@@ -178,31 +222,29 @@
               required
               [(ngModel)]="model.quantity"
               (ngModelChange)="quantityChanged()" /></label
-          ><label
-            ><span>Trọng lượng mỗi quyển (gram) {{ model.sourceType === 'MANUAL' ? '*' : '' }}</span
+          ><label class="admin-field"
+            ><span class="field-label">Trọng lượng (g){{ model.sourceType === 'MANUAL' ? ' *' : '' }}</span
             ><input
               name="weight"
               type="number"
               min="1"
               step="1"
               [(ngModel)]="model.unitWeightGrams" /></label
-          ><label
-            ><span>Lô hàng *</span
-            ><input
-              name="lot"
-              maxlength="60"
-              autocomplete="off"
-              list="order-lots"
-              required
-              [(ngModel)]="model.lotLabel" /><datalist id="order-lots">
-              @for (lot of lots(); track lot) {
-                <option [value]="lot"></option>
-              }
-            </datalist>@if (item && !item.lotLabel) {<small>Dòng này chưa có lô. Nhập lô để lưu.</small>}</label
           >
+          <div>
+            <app-lot-picker
+              [value]="model.lotLabel"
+              [lots]="lots()"
+              (valueChange)="model.lotLabel = $event"
+              (created)="lotCreated($event)"
+            />
+            @if (item && !item.lotLabel) {
+              <small>Dòng này chưa có lô. Nhập lô để lưu.</small>
+            }
+          </div>
           @if (model.sourceType === 'MANUAL') {
-            <div class="category-box full">
-              <label for="item-category"><span>Thể loại</span></label>
+            <div class="category-box admin-field" [class.has-error]="categoryInvalid() && categoryTouched()">
+              <label class="field-label" for="item-category">Thể loại</label>
               <input
                 id="item-category"
                 name="category"
@@ -242,11 +284,8 @@
               }
             </div>
           }
-          <small class="full"
-            >Trọng lượng lưu riêng cho dòng sách.{{ staged() ? '' : ' Khác giá hoặc gram: thêm dòng mới.' }}</small
-          >
-          <label
-            ><span>Ngày bán *</span
+          <label class="admin-field"
+            ><span class="field-label">Ngày bán *</span
             ><input
               name="soldOn"
               type="date"
@@ -256,8 +295,8 @@
           /></label>
         </div>
         @if (requiresReason()) {
-          <label
-            ><span>Lý do giảm số lượng *</span
+          <label class="admin-field"
+            ><span class="field-label">Lý do giảm số lượng *</span
             ><textarea
               name="reason"
               required
@@ -266,18 +305,37 @@
             ></textarea>
           </label>
         }
-        <p class="split-line">
-          <span>Thành tiền</span><strong>{{ money(totalPrice()) }}</strong>
-        </p>
-        <p class="split-line">
-          <span>Tổng trọng lượng</span><strong>{{ totalWeight() ?? 'Chưa đủ' }} g</strong>
-        </p>
+        @if (canSaveBook()) {
+          <label class="check save-book"
+            ><input
+              type="checkbox"
+              name="saveToCatalogue"
+              [disabled]="exactMatches().length > 0"
+              [(ngModel)]="model.saveToCatalogue"
+            /><span
+              >Lưu vào danh sách sách
+              <small>{{ exactMatches().length ? 'Đã có sách trùng tên trên website' : 'Chưa xuất bản, tồn 0' }}</small></span
+            ></label
+          >
+        }
         <footer class="form-footer">
-          <button type="button" class="secondary" (click)="requestClose()">Hủy</button
-          ><button class="primary" [disabled]="!valid() || form.invalid">
+          <p class="totals">
+            Thành tiền <strong>{{ money(totalPrice()) }}</strong>
+            @if (totalWeight(); as grams) {
+              · {{ grams }} g
+            }
+          </p>
+          <button type="button" class="secondary" (click)="requestClose()">Hủy</button>
+          @if (!item) {
+            <button type="button" class="secondary" [disabled]="!valid() || form.invalid" (click)="submit(true)">
+              Thêm và nhập tiếp
+            </button>
+          }
+          <button class="primary" [disabled]="!valid() || form.invalid">
             {{ staged() ? (item ? 'Cập nhật dòng' : 'Thêm dòng') : item ? 'Lưu dòng sách' : 'Thêm vào đơn' }}
           </button>
         </footer>
+        }
       </fieldset>
     </form>
   }

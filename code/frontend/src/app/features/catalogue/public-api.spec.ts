@@ -33,6 +33,10 @@ describe('Public catalogue HTTP', () => {
         category: 'PICTURE_BOOK',
         binding: 'HARDCOVER',
         age: ['AGE_4_6', 'AGE_7_9'],
+        price: ['UNDER_30K', 'FROM_100K'],
+        level: ['A1'],
+        feature: ['FLAP'],
+        topic: [],
         sort: 'price_asc',
         page: 2,
       })
@@ -40,6 +44,9 @@ describe('Public catalogue HTTP', () => {
     const req = http.expectOne((r) => r.url === '/api/v1/books');
     expect(req.request.params.get('q')).toBe('100% O_Reilly');
     expect(req.request.params.getAll('age')).toEqual(['AGE_4_6', 'AGE_7_9']);
+    expect(req.request.params.getAll('price')).toEqual(['UNDER_30K', 'FROM_100K']);
+    expect(req.request.params.getAll('level')).toEqual(['A1']);
+    expect(req.request.params.getAll('feature')).toEqual(['FLAP']);
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.withCredentials).toBe(false);
     expect(req.request.credentials).toBe('omit');

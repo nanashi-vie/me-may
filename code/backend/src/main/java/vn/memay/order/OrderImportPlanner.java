@@ -14,8 +14,8 @@ import java.util.*;
 public class OrderImportPlanner {
  static final int MAX_ISSUES=1000;
  static final Set<String> COMPLETED_FIELDS=Set.of("soldOn","lot");
- private final OrderRepository db;private final CatalogMatchService match;
- public OrderImportPlanner(OrderRepository db,CatalogMatchService match){this.db=db;this.match=match;}
+ private final OrderRepository db;private final CatalogMatchService match;private final OrderLotService lots;
+ public OrderImportPlanner(OrderRepository db,CatalogMatchService match,OrderLotService lots){this.db=db;this.match=match;this.lots=lots;}
  private record Book(long id,String code,Long weight){}
  private record Category(String code,String name){}
  private record Current(long id,String code,long version,String customerCode,String customerName,String channel,Set<String> names,Status status,boolean trashed){}
@@ -24,9 +24,9 @@ public class OrderImportPlanner {
  }
  /** Collects what one file says about one order. */
  private final class Draft {
-  final String sheet;final LocalDate today;final Current order;final List<ImportIssue> issues;
+  final String sheet;final LocalDate today;final Current order;final List<ImportIssue> issues;final Map<String,String> lots;
   final List<Change> changes=new ArrayList<>();final Set<String> warnings=new LinkedHashSet<>();int unchanged;
-  Draft(String sheet,LocalDate today,Current order,List<ImportIssue> issues){this.sheet=sheet;this.today=today;this.order=order;this.issues=issues;}
+  Draft(String sheet,LocalDate today,Current order,List<ImportIssue> issues,Map<String,String> lots){this.lots=lots;this.sheet=sheet;this.today=today;this.order=order;this.issues=issues;}
   boolean editable(){return OrderExcelFormat.EDITABLE.contains(order.status());}
   boolean completedMeta(){return order.status()==Status.COMPLETED;}
   void issue(FileRow r,String column,String message){issues.add(new ImportIssue(sheet,r.row(),column,"invalid",message));}
@@ -35,6 +35,12 @@ public class OrderImportPlanner {
   void completedOnlyMeta(FileRow r){issue(r,"Mã đơn","Đơn "+order.code()+" đã Hoàn tất, nhập Excel chỉ sửa Lô hàng và Ngày bán.");}
   /** Every line written needs a lot; an old line without one is left alone until the file changes it. */
   boolean lot(FileRow r,String lot){if(!s(lot).isBlank())return true;issue(r,OrderExcelFormat.LOT,"Nhập Lô hàng cho dòng này.");return false;}
+  /** The listed name of the lot in the file; an unknown one skips the row. An order that is only shown says so instead. */
+  String listed(FileRow r){
+   String name=lots.get(OrderLots.key(r.lot()));
+   if(name!=null||!editable()&&!completedMeta())return name==null?r.lot():name;
+   issue(r,OrderExcelFormat.LOT,"Chưa có lô \""+r.lot()+"\", tạo trong Quản lý lô.");return r.lot();
+  }
   /** Blank keeps the given value; null with an issue when the cell is not usable. */
   Long amount(FileRow r,String column,String value,Long blank,long min,long max){
    if(value.isEmpty())return blank;
@@ -61,7 +67,7 @@ public class OrderImportPlanner {
    Long qty=amount(r,"Số lượng",r.quantity(),line.quantity(),1,999999),price=amount(r,"Giá bán",r.unitPrice(),line.unitPrice(),0,OrderValidation.MAX_PRICE),weight=amount(r,"Trọng lượng",r.weight(),line.weight(),1,OrderValidation.MAX);
    var soldOn=day(r,line.soldOn());
    String title=line.title(),lot=line.lot(),categoryCode=line.categoryCode(),category=line.category();
-   if(!r.lot().isEmpty()&&!r.lot().equals(s(line.lot()).trim())&&fits(r,OrderExcelFormat.LOT,r.lot(),60))lot=r.lot();
+   if(!r.lot().isEmpty()&&!OrderLots.key(r.lot()).equals(OrderLots.key(line.lot()))&&fits(r,OrderExcelFormat.LOT,r.lot(),60))lot=listed(r);
    if(line.manual()){
     if(by==By.ITEM_ID&&!r.title().isEmpty()&&!r.title().equals(s(line.title()).trim())&&fits(r,"Tên sách",r.title(),300))title=r.title();
    }
@@ -91,7 +97,7 @@ public class OrderImportPlanner {
    int before=issues.size();var warnings=new ArrayList<String>();
    Long qty=amount(r,"Số lượng",r.quantity(),1L,1,999999),price=amount(r,"Giá bán",r.unitPrice(),null,0,OrderValidation.MAX_PRICE),weight=amount(r,"Trọng lượng",r.weight(),null,1,OrderValidation.MAX);
    if(r.unitPrice().isEmpty())issue(r,"Giá bán","Nhập Giá bán cho dòng thêm mới.");
-   var soldOn=day(r,today);String source,bookId=null,bookCode=null,title=null,lot=r.lot(),categoryCode=null;if(lot(r,lot))fits(r,OrderExcelFormat.LOT,lot,60);
+   var soldOn=day(r,today);String source,bookId=null,bookCode=null,title=null,lot=r.lot(),categoryCode=null;if(lot(r,lot)&&fits(r,OrderExcelFormat.LOT,lot,60))lot=listed(r);
    if(!r.bookCode().isEmpty()){
     source="CATALOG";var book=book(r.bookCode());
     if(book==null)issue(r,"Mã sách","Không tìm thấy sách có mã này.");
@@ -119,7 +125,7 @@ public class OrderImportPlanner {
   private void keptByCatalogue(FileRow r){note(r,"Tên sách và Thể loại của sách MM giữ theo kho sách.");}
  }
  public Preview plan(Parsed p){
-  var issues=new ArrayList<ImportIssue>(p.issues());var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();
+  var issues=new ArrayList<ImportIssue>(p.issues());var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var listed=lots.byKey();
   var byOrder=new LinkedHashMap<String,List<FileRow>>();var plans=new ArrayList<OrderPlan>();var ids=new HashMap<Long,Integer>();
   for(var r:p.rows()){Long id=whole(r.itemId());if(id!=null)ids.merge(id,1,Integer::sum);}
   for(var r:p.rows())if(!r.orderCode().isEmpty())byOrder.computeIfAbsent(r.orderCode(),k->new ArrayList<>()).add(r);
@@ -131,7 +137,7 @@ public class OrderImportPlanner {
     for(var r:rows)issues.add(new ImportIssue(p.sheet(),r.row(),"Mã đơn","invalid",message));
     return;
    }
-   var plan=plan(new Draft(p.sheet(),today,order,issues),rows,ids);
+   var plan=plan(new Draft(p.sheet(),today,order,issues,listed),rows,ids);
    if(plan!=null)plans.add(plan);
   });
   plans.sort(Comparator.comparing((OrderPlan o)->s(o.customerName()).toLowerCase(Locale.ROOT)).thenComparing(o->s(o.customerCode())).thenComparing(OrderPlan::orderCode));

@@ -49,11 +49,11 @@ class BookImportV2IntegrationTest extends CatalogueTestSupport {
         assertThat(count("book_copy")).isEqualTo(2);assertThat(queries.detail(id,owner).title()).isEqualTo("Owner edited");
         assertThat(queries.detail(id,owner).totalStock()).isEqualTo(9);assertThat(queries.detail(id,owner).version()).isEqualTo(7);
     }
-    @Test void referenceErrorsKeepTheV2PreviewIdentityAndDoNotCreateBooks()throws Exception {
+    @Test void retiredCollectionColumnKeepsTheV2PreviewIdentityAndDoesNotCreateBooks()throws Exception {
         byte[] file=file(List.of(BookImportV2Test.change(BookImportV2Test.values(),"bo_suu_tap","not-active")));
         var response=request("preview",file,null);assertThat(response.statusCode()).isEqualTo(200);
         var doc=tree(response).path("document");assertThat(doc.path("schemaVersion").asInt()).isEqualTo(2);
-        assertThat(doc.path("fingerprint").isNull()).isTrue();assertThat(response.body()).contains("bo_suu_tap");assertThat(count("book_copy")).isZero();
+        assertThat(doc.path("issues").size()).isZero();assertThat(doc.path("fingerprint").asString()).hasSize(64);assertThat(count("book_copy")).isZero();
     }
     @Test void legacyReceiptAndDigestStillReplayAlongsideV2()throws Exception {
         byte[] legacy=BookImportParserTest.csv(BookImportValidationTest.row(2,"A","","1").cells());

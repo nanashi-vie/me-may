@@ -1,0 +1,109 @@
+<header class="head">
+  <div>
+    <h1>Combo sách</h1>
+    <p class="hint">{{ page()?.totalElements ?? 0 }} combo</p>
+  </div>
+  @if (owner()) {
+    <a class="button primary" routerLink="/admin/combo/moi">+ Tạo combo</a>
+  }
+</header>
+
+<section class="admin-card filters" aria-label="Lọc combo">
+  <label class="admin-field">
+    <span class="field-label">Tìm theo tên hoặc mã CB</span>
+    <input type="search" [value]="filter().q" (input)="change({ q: $any($event.target).value }, 300)" />
+  </label>
+  <label class="admin-field">
+    <span class="field-label">Trạng thái</span>
+    <select [value]="filter().status" (change)="change({ status: $any($event.target).value })">
+      <option value="">Mọi trạng thái</option>
+      <option value="PUBLISHED">Xuất bản</option>
+      <option value="HIDDEN">Ẩn</option>
+      <option value="RETIRED">Lưu trữ</option>
+    </select>
+  </label>
+  <label class="admin-field">
+    <span class="field-label">Sách trong combo</span>
+    <select [value]="filter().stock" (change)="change({ stock: $any($event.target).value })">
+      <option value="">Còn và hết sách</option>
+      <option value="IN">Còn đủ sách</option>
+      <option value="OUT">Hết sách</option>
+    </select>
+  </label>
+</section>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+<section class="admin-card table-card" aria-label="Danh sách combo">
+  @if (loading()) {
+    <p role="status">Đang tải combo…</p>
+  } @else if (page(); as result) {
+    @if (result.items.length) {
+      <div class="table-scroll" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Ảnh</th>
+              <th scope="col">Combo</th>
+              <th scope="col" class="n">Số cuốn</th>
+              <th scope="col" class="n">Giá combo</th>
+              <th scope="col">Trạng thái</th>
+              <th scope="col">Sách trong combo</th>
+              <th scope="col">Đã bán</th>
+              <th scope="col">Ngày tạo</th>
+              <th scope="col"><span class="sr-only">Thao tác</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of result.items; track c.id) {
+              <tr>
+                <td>
+                  <span class="thumb">
+                    @if (c.coverUrl) {
+                      <img [src]="c.coverUrl" alt="" loading="lazy" />
+                    }
+                  </span>
+                </td>
+                <td><strong>{{ c.name }}</strong><small class="code">{{ c.code }}</small></td>
+                <td class="n">{{ c.itemCount }}</td>
+                <td class="n">{{ vnd(c.priceVnd) }}</td>
+                <td><span class="badge" [class.ok]="c.status === 'PUBLISHED'" [class.warn]="c.status === 'RETIRED'">{{ statusLabels[c.status] }}</span></td>
+                <td>
+                  @if (c.inStock) {
+                    <span class="badge ok">Còn đủ</span>
+                  } @else {
+                    <span class="badge bad">Hết</span>
+                    <small class="code">Hết: {{ blockerCodes(c) }}</small>
+                  }
+                </td>
+                <td>{{ c.sold ? 'Có' : 'Chưa' }}</td>
+                <td>{{ c.createdAt | slice: 0 : 10 }}</td>
+                <td>
+                  <div class="actions">
+                    <a class="button secondary small" [routerLink]="['/admin/combo', c.id]">{{ owner() ? 'Sửa' : 'Xem' }}</a>
+                    @if (owner()) {
+                      <button type="button" class="secondary small" (click)="duplicate(c)">Nhân bản</button>
+                      @if (c.status === 'RETIRED') {
+                        <button type="button" class="secondary small" [disabled]="busy()" (click)="unretire(c)">Chuyển về Ẩn</button>
+                      } @else {
+                        <button type="button" class="secondary small" [disabled]="busy()" (click)="toggle(c)">
+                          {{ c.status === 'PUBLISHED' ? 'Ẩn' : 'Xuất bản' }}
+                        </button>
+                        <button type="button" class="secondary small" [disabled]="busy()" (click)="retire(c)">Lưu trữ</button>
+                      }
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination [page]="result.page" [totalPages]="result.totalPages" label="Phân trang combo" (pageChange)="goto($event)" />
+    } @else {
+      <p>Không có combo nào khớp.</p>
+    }
+  }
+</section>

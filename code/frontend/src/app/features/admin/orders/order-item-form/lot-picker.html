@@ -1,0 +1,66 @@
+<div class="category-box" [class.has-error]="invalid()">
+  <label class="admin-field"
+    ><span class="field-label">Lô hàng *</span
+    ><input
+      name="lot"
+      role="combobox"
+      maxlength="60"
+      autocomplete="off"
+      required
+      placeholder="Chọn lô…"
+      aria-autocomplete="list"
+      aria-controls="item-lot-list"
+      [attr.aria-expanded]="shown()"
+      [attr.aria-activedescendant]="shown() && active() >= 0 ? 'item-lot-' + active() : null"
+      [attr.aria-invalid]="invalid()"
+      [value]="value()"
+      (input)="typed($any($event.target).value)"
+      (click)="show()"
+      (blur)="blurred()"
+      (keydown)="key($event)"
+  /></label>
+  @if (shown()) {
+    <ul id="item-lot-list" role="listbox" aria-label="Lô hàng">
+      @for (name of rows(); track name; let i = $index) {
+        <li
+          role="option"
+          [id]="'item-lot-' + i"
+          [attr.aria-selected]="i === active()"
+          [class.active]="i === active()"
+          (mousedown)="$event.preventDefault()"
+          (click)="pick(name)"
+        >
+          {{ name }}
+        </li>
+      }
+      @if (unlisted(); as name) {
+        <li
+          role="option"
+          class="create"
+          [id]="'item-lot-' + rows().length"
+          [attr.aria-selected]="rows().length === active()"
+          [attr.aria-disabled]="busy()"
+          [class.active]="rows().length === active()"
+          (mousedown)="$event.preventDefault()"
+          (click)="create()"
+        >
+          + Tạo lô mới "{{ name }}"
+        </li>
+      }
+    </ul>
+  }
+</div>
+<div aria-live="polite">
+  @if (similar(); as name) {
+    <div class="notice similar">
+      <p>Đã có {{ name }}, dùng lô này?</p>
+      <button type="button" class="secondary" (click)="useSimilar()">Dùng {{ name }}</button>
+      <button type="button" class="text-button" (click)="create(true)">Vẫn tạo lô mới</button>
+    </div>
+  }
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  } @else if (invalid()) {
+    <p class="error">Chọn lô có sẵn hoặc bấm Tạo lô mới</p>
+  }
+</div>

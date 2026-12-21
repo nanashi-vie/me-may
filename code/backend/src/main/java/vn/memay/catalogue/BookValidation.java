@@ -107,6 +107,7 @@ public class BookValidation {
         if (w.ageGroups().size() > 4 || w.ageGroups().stream().anyMatch(Objects::isNull)
                 || new HashSet<>(w.ageGroups()).size() != w.ageGroups().size() || !AGES.containsAll(w.ageGroups()))
             errors.put("ageGroups", List.of("Nhóm tuổi không hợp lệ hoặc trùng"));
+        // Collections are retired (COMBO-01): collectionIds is ignored, but kept and checked so the request hash stays stable.
         if (w.collectionIds().size() > 100 || w.collectionIds().stream().anyMatch(Objects::isNull)
                 || new HashSet<>(w.collectionIds()).size() != w.collectionIds().size())
             errors.put("collectionIds", List.of("Bộ sưu tập không hợp lệ hoặc trùng"));

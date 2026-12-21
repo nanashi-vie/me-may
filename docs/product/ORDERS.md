@@ -85,7 +85,7 @@ Tìm mã đơn/tên/SĐT/mã KH. Pagination backend20/max100, page bắt đầu0
   tiêu đề, ô tìm và bộ lọc (áp cho mọi tab) nằm ngoài, trên hàng tab; tab kiểu trình duyệt mở
   lên một tấm xám lạnh `#f4f5f7` chung (theo mẫu owner) chứa nút phụ, bảng và phân trang; chỉ chữ
   tab mở đổi màu nhãn. Card trắng viền `#e8e6e1` + bóng mảnh. Chi tiết đơn dùng cùng tấm.
-- Dải card Sách bán trong ngày, loại ngày **Thêm sách** (`soldFrom/To`) và sort `sold_*`: xem [ORDER_ITEMS §4.1](ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026).
+- Dải card Sách bán trong ngày, loại ngày **Thêm sách** (`soldFrom/To`) và sort `sold_*`: xem [ORDER_ITEMS §4.1](ORDER_ITEMS.md#41-sách-bán-trong-ngày-và-lọc-theo-ngày-thêm-sách-owner-duyệt-09122026); card tính theo tab: [§4.3](ORDER_ITEMS.md#43-số-bán-theo-tab-owner-duyệt-20122026).
 - Lọc nhanh `Hôm nay ▾` / `Hôm qua ▾` (28/11, bổ sung ngày bàn giao 29/11) cạnh ô tìm: hover hoặc
   bấm mở dropdown chọn `Tạo đơn` (`createdFrom/To`) hoặc `Bàn giao`
   (`completedFrom/To`, giờ VN qua `shared/date-presets`, gồm cả đơn `RETURNED` giữ `completed_at`);

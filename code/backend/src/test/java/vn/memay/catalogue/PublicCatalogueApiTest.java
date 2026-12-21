@@ -65,10 +65,7 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   var first=tree(anon.send("GET","/api/v1/books?sort=price_asc",null,false));var next=tree(anon.send("GET","/api/v1/books?sort=price_asc&page=1",null,false));assertThat(first.path("items").size()).isEqualTo(20);assertThat(next.path("items").size()).isEqualTo(2);assertThat(first.path("items").get(19).path("bookCode").asString()).isNotEqualTo(next.path("items").get(0).path("bookCode").asString());
   for(String q:List.of("page=-1","sort=arbitrary","age=INVALID","category=INVALID","q="+"x".repeat(201)))assertThat(anon.send("GET","/api/v1/books?"+q,null,false).statusCode()).as(q).isEqualTo(400);
  }
- @Test void activeCollectionsAndContactNoFakeLinks()throws Exception{
-  jdbc.update("insert into collection(name,slug,active) values ('Visible','visible',true),('Hidden','hidden',false)");
-  assertThat(anon.send("GET","/api/v1/collections",null,false).body()).contains("Visible").doesNotContain("Hidden");
-  assertThat(anon.send("GET","/api/v1/collections/hidden",null,false).statusCode()).isEqualTo(404);
+ @Test void taxonomyAndContactNoFakeLinks()throws Exception{
   assertThat(anon.send("GET","/api/v1/taxonomy",null,false).statusCode()).isEqualTo(200);
   var contact=anon.send("GET","/api/v1/contact",null,false);assertThat(contact.statusCode()).isEqualTo(200);assertThat(tree(contact).path("hotlineUrl").isNull()).isTrue();
   assertThat(anon.send("GET","/api/v1/admin/books",null,false).statusCode()).isEqualTo(401);
@@ -152,5 +149,47 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   assertThat(tree(byAuthor).path("keywords").get(0).asString()).isEqualTo("Neville Astley");
 
   assertThat(anon.send("GET", "/api/v1/books/suggest?q=" + "x".repeat(201), null, false).statusCode()).isEqualTo(400);
+ }
+ private int count(String query)throws Exception{var r=anon.send("GET","/api/v1/"+query,null,false);assertThat(r.statusCode()).as(query+r.body()).isEqualTo(200);var t=tree(r);return (t.has("books")?t.path("books"):t).path("totalElements").asInt();}
+ private void price(BookDtos.BookDetail b,long min,long max){jdbc.update("update listing set price_min_vnd=?,price_max_vnd=? where book_copy_id=?",min,max,Long.parseLong(b.id()));}
+ private long listing(BookDtos.BookDetail b){return jdbc.queryForObject("select id from listing where book_copy_id=?",Long.class,Long.parseLong(b.id()));}
+
+ @Test void filtersByThePriceOnTheCardWithHalfOpenRanges()throws Exception{
+  var a=published();var b=published();var c=published();var d=published();
+  price(a,29999,60000);price(b,30000,49999);price(c,50000,50000);price(d,100000,120000);
+  assertThat(count("books?price=UNDER_30K")).isEqualTo(1);assertThat(count("books?price=FROM_30K_TO_50K")).isEqualTo(1);
+  assertThat(count("books?price=FROM_50K_TO_100K")).isEqualTo(1);assertThat(count("books?price=FROM_100K")).isEqualTo(1);
+  assertThat(count("books?price=UNDER_30K&price=FROM_100K")).isEqualTo(2);
+  jdbc.update("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Now',current_timestamp-interval '1 hour',current_timestamp+interval '1 hour',(select min(id) from admin_user))");
+  jdbc.update("insert into flash_sale_campaign_item(campaign_id,listing_id,sale_price_vnd,position) values((select max(id) from flash_sale_campaign),?,20000,0)",listing(d));
+  assertThat(count("books?price=UNDER_30K")).isEqualTo(2);assertThat(count("books?price=FROM_100K")).isZero();
+ }
+ @Test void combinesLevelAndFeatureOnEveryListing()throws Exception{
+  var a=published();var b=published();var c=published();
+  jdbc.update("update listing set reading_level='A1' where id=?",listing(a));jdbc.update("update listing set reading_level='B1' where id=?",listing(b));jdbc.update("update listing set reading_level=null where id=?",listing(c));
+  for(var book:List.of(a,c))jdbc.update("insert into listing_feature(listing_id,feature_code,position) values(?,'FLAP',1)",listing(book));
+  jdbc.update("insert into listing_feature(listing_id,feature_code,position) values(?,'SOUND',1)",listing(b));
+  assertThat(count("books?level=A1&level=B1")).isEqualTo(2);assertThat(count("books?feature=FLAP")).isEqualTo(2);assertThat(count("books?feature=FLAP&feature=SOUND")).isEqualTo(3);
+  assertThat(count("books?feature=FLAP&level=A1")).isEqualTo(1);assertThat(count("books?feature=UNKNOWN")).isZero();
+  jdbc.update("insert into topic(name,slug,active) values('Chủ đề','chu-de',true)");
+  for(var book:List.of(a,b)){jdbc.update("insert into listing_topic(listing_id,topic_id) select ?,id from topic where slug='chu-de'",listing(book));}
+  for(String path:List.of("topics/chu-de")){assertThat(count(path)).isEqualTo(2);assertThat(count(path+"?feature=FLAP&level=A1")).isEqualTo(1);assertThat(count(path+"?price=FROM_100K&price=UNDER_30K&level=A2")).isZero();}
+  for(String q:List.of("price=CHEAP","level=Z9"))assertThat(anon.send("GET","/api/v1/books?"+q,null,false).statusCode()).as(q).isEqualTo(400);
+ }
+ @Test void bindingWorksWithoutCategoryAndHardcoverIncludesBoardBooks()throws Exception{
+  var paper=published();var hard=published();var board=published();
+  jdbc.update("update book_copy set binding='PAPERBACK' where id=?",Long.parseLong(paper.id()));jdbc.update("update book_copy set binding='HARDCOVER' where id=?",Long.parseLong(hard.id()));
+  jdbc.update("update book_copy set binding=null where id=?",Long.parseLong(board.id()));jdbc.update("update listing set category_id=(select id from category where code='BOARD_BOOK') where id=?",listing(board));
+  assertThat(count("books?binding=PAPERBACK")).isEqualTo(1);assertThat(count("books?binding=HARDCOVER")).isEqualTo(2);
+  assertThat(count("books?binding=HARDCOVER&category=PICTURE_BOOK")).isEqualTo(1);assertThat(count("books?binding=PAPERBACK&category=BOARD_BOOK")).isEqualTo(1);
+ }
+ @Test void publicTaxonomyOffersOnlyLevelsAndFeaturesOfPublishedBooks()throws Exception{
+  var shown=published();var draft=ready();
+  jdbc.update("update listing set reading_level='A2' where id=?",listing(shown));jdbc.update("update listing set reading_level='C2' where id=?",listing(draft));
+  jdbc.update("insert into listing_feature(listing_id,feature_code,position) values(?,'FLAP',1)",listing(shown));jdbc.update("insert into listing_feature(listing_id,feature_code,position) values(?,'SOUND',1)",listing(draft));
+  var t=tree(anon.send("GET","/api/v1/taxonomy",null,false));
+  assertThat(t.path("readingLevels").size()).isEqualTo(1);assertThat(t.path("readingLevels").get(0).path("code").asString()).isEqualTo("A2");
+  assertThat(t.path("features").size()).isEqualTo(1);assertThat(t.path("features").get(0).path("code").asString()).isEqualTo("FLAP");
+  assertThat(t.path("ageGroups").size()).isEqualTo(4);assertThat(t.path("categories").size()).isEqualTo(9);
  }
 }

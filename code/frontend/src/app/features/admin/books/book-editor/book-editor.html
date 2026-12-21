@@ -312,20 +312,6 @@
       /></label>
     </div>
     <fieldset class="choices">
-      <legend>Bộ sưu tập</legend>
-      @for (c of availableCollections(); track c.id) {
-        <label
-          ><input
-            type="checkbox"
-            [checked]="form.controls.collectionIds.value.includes(c.id)"
-            (change)="toggleCollection(c.id, $any($event.target).checked)"
-          />{{ c.name }} {{ c.active ? '' : '(ngừng dùng)' }}</label
-        >
-      } @empty {
-        <p class="muted">Chưa có bộ sưu tập để chọn.</p>
-      }
-    </fieldset>
-    <fieldset class="choices">
       <legend>Chủ đề</legend>
       @for (t of availableTopics(); track t.id) {
         <label

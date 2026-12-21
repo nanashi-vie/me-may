@@ -26,7 +26,8 @@ public class AuditService {
             "categoryCode", "ageGroups",
             "readingLevel", "readingVideoUrl", "collectionIds", "topicIds", "publication", "availability", "media", "variants",
             "features", "totalStock", "internalNote", "unitPricePerKgVnd", "pricePerKgVnd", "storageBoxNumber",
-            "confirmedActualCopy", "name", "slug", "coverBookCopyId", "coverBookCode", "sortOrder", "active", "featuredOnHome", "bookCodes", "matchedCount", "updatedCount", "enabled", "startsAt", "endsAt", "items", "shelves", "source", "importBatchId", "deletedAt");
+            "confirmedActualCopy", "name", "slug", "coverBookCopyId", "coverBookCode", "sortOrder", "active", "featuredOnHome", "bookCodes", "matchedCount", "updatedCount", "enabled", "startsAt", "endsAt", "items", "shelves", "source", "orderCode", "importBatchId", "deletedAt",
+            "code", "priceVnd", "status", "bookCopyIds", "mediaIds", "sourceComboId");
 
     public Map<String, Object> snapshot(Object value) {
         var result = new LinkedHashMap<String, Object>();
@@ -55,6 +56,13 @@ public class AuditService {
                 actor.getId(), targetType, targetId, action, mapper.writeValueAsString(a), mapper.writeValueAsString(b),
                 version, java.sql.Timestamp.from(clock.instant()));
         publicCache.changed();
+    }
+    /** Lots are internal: their history never touches the public cache. */
+    public void recordLot(AdminUser actor, long lotId, String action, Map<String, Object> before, Map<String, Object> after) {
+        jdbc.update(
+                "insert into audit_event(actor_id,target_type,target_id,action,before_data,after_data,aggregate_version,created_at) values (?,'ORDER_LOT',?,?,cast(? as jsonb),cast(? as jsonb),0,?)",
+                actor.getId(), lotId, action, mapper.writeValueAsString(before), mapper.writeValueAsString(after),
+                java.sql.Timestamp.from(clock.instant()));
     }
     public void recordOrder(AdminUser actor,long targetId,String action,Map<String,Object> before,Map<String,Object> after,long version) {
         var fields=Set.of("status","fulfillmentType","customerId","keepUntil","shippingFee","parcelWeightGrams","codAmount","declaredValue","customerPaymentMode","shippingPaymentType","orderItems","orderPayments","orderShipments","orderNotes","orderReturns","recipientNameChanged","recipientPhoneChanged","shippingAddressChanged");

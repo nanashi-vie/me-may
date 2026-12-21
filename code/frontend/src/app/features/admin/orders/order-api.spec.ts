@@ -38,18 +38,18 @@ describe('OrderApi', () => {
     r.flush({ items: [], page: 1, size: 20, totalElements: 0, totalPages: 0 });
     http.verify();
   });
-  it('asks for every date of one lot unless days are given', () => {
+  it('sends the sales filter as it is', () => {
     const { api, http } = setup();
     const params = () => {
       const r = http.expectOne((r) => r.url === '/api/v1/admin/orders/sales-summary');
       r.flush({});
       return r.request.urlWithParams.split('?')[1] ?? '';
     };
-    api.salesSummary('', '').subscribe();
+    api.salesSummary({}).subscribe();
     expect(params()).toBe('');
-    api.salesSummary('', '', { lot: 'T7 100%_+&#' }).subscribe();
+    api.salesSummary({ lot: 'T7 100%_+&#', all: 'true' }).subscribe();
     expect(params()).toBe('lot=T7%20100%25_%2B%26%23&all=true');
-    api.salesSummary('2026-12-01', '', { noLot: true }).subscribe();
+    api.salesSummary({ noLot: 'true', soldFrom: '2026-12-01' }).subscribe();
     expect(params()).toBe('noLot=true&soldFrom=2026-12-01');
   });
   it('asks for outside titles entered before', () => {
@@ -177,6 +177,22 @@ describe('OrderApi', () => {
     expect(req.request.body.shippingFee).toBe(25000);
     req.flush({ id: '5', orderCode: 'DH-000005', version: 2, status: 'DRAFT' });
     http.verify();
+  });
+  it('creates, renames and merges lots', () => {
+    const { api, http } = setup();
+    const sent = (path: string) => {
+      http.match('/api/v1/auth/csrf').forEach((r) => r.flush({ headerName: 'X-CSRF-TOKEN', token: 't' }));
+      const r = http.expectOne('/api/v1/admin/orders/lots' + path);
+      return [r.request.method, r.request.body];
+    };
+    api.lotRows().subscribe();
+    expect(sent('/manage')).toEqual(['GET', null]);
+    api.createLot('T9').subscribe();
+    expect(sent('')).toEqual(['POST', { name: 'T9', confirmSimilar: false }]);
+    api.renameLot('2', 'T9', true).subscribe();
+    expect(sent('/2')).toEqual(['PUT', { name: 'T9', confirmSimilar: true }]);
+    api.deleteLot('2', 3, '1').subscribe();
+    expect(sent('/2')).toEqual(['DELETE', { expectedBooks: 3, mergeIntoId: '1' }]);
   });
   it('posts a split of the order', () => {
     const { api, http } = setup();

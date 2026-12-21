@@ -1,6 +1,6 @@
 <div class="category-box">
-  <label
-    ><span>Tên sách *</span
+  <label class="admin-field"
+    ><span class="field-label">Tên sách *</span
     ><input
       name="title"
       maxlength="300"
@@ -14,7 +14,6 @@
       [attr.aria-activedescendant]="shown() && active() >= 0 ? 'item-title-' + active() : null"
       [value]="value()"
       (input)="typed($any($event.target).value)"
-      (focus)="show()"
       (click)="show()"
       (blur)="close()"
       (keydown)="key($event)"

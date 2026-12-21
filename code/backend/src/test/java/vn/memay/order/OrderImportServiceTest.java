@@ -40,6 +40,7 @@ class OrderImportServiceTest extends OrderTestSupport {
   jdbc.update("update orders set fulfillment_type='KEEP' where id=?",order);
   keeps.keep(order,new OrderDtos.KeepRequest(v,UUID.randomUUID(),true,"Owner exception"),owner);
  }
+ @org.junit.jupiter.api.BeforeEach void knownLots(){lots("Lô 2","Lô 3","Lô 5","Lô A","Lô A2","Lô B");}
  @Test void websiteLotSurvivesOtherEditsAndImportsOnce(){
   var web=ready();long o=draft();long id=catalogLine(o,web.id(),1);jdbc.update("update order_items set lot_label='Lô 3' where id=?",id);
   confirm(edit(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(2))));
@@ -216,6 +217,14 @@ class OrderImportServiceTest extends OrderTestSupport {
   a.login("staff@catalogue.test");
   assertThat(a.multipart("/api/v1/admin/orders/reconcile-import/preview","don.xlsx",file,Map.of(),true).statusCode()).isEqualTo(403);
   assertThat(a.multipart("/api/v1/admin/orders/reconcile-import/confirm","don.xlsx",file,Map.of("fingerprint",fp),true).statusCode()).isEqualTo(403);
+ }
+ @Autowired OrderLotService lotList;
+ @Test void aLotMergedAfterThePreviewAsksToCheckAgain(){
+  long o=draft();long a=line(o,"Alpha",1000,1);
+  var file=edit(exported(),s->s.getRow(1).getCell(7).setCellValue("Lô A"));String fp=imports.preview(owner,file).fingerprint();
+  lotList.delete(jdbc.queryForObject("select id from order_lot where name='Lô A'",Long.class),0L,jdbc.queryForObject("select id::text from order_lot where name='Lô B'",String.class),owner);
+  rejected(409,"fingerprint_mismatch",()->imports.confirm(owner,file,fp,List.of(),List.of()));
+  assertThat(itemRow(a)).containsEntry("lot_label","L");
  }
  @Test void completedOrderUpdatesLotAndSoldOnOnly(){
   var web=ready();jdbc.update("update book_variant set stock=4 where book_copy_id=?",Long.parseLong(web.id()));

@@ -1,78 +1,71 @@
+<ng-template #categoryLinks>
+  <a
+    routerLink="/sach"
+    [queryParams]="categoryParams('')"
+    [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
+    [class.active]="!applied().category"
+    [attr.aria-current]="!applied().category ? 'page' : null"
+    >{{ i18n.t().catalogue.allBooksTitle }}</a
+  >
+  @for (c of categories(); track c.code) {
+    <a
+      routerLink="/sach"
+      [queryParams]="categoryParams(c.code)"
+      [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
+      [class.active]="applied().category === c.code"
+      [attr.aria-current]="applied().category === c.code ? 'page' : null"
+      >{{ i18n.categoryLabel(c.code, c.label) }}</a
+    >
+  }
+</ng-template>
+<ng-template #filterGroups let-live="live">
+  @for (g of groups(); track g.key) {
+    <details class="filter-group" [attr.data-group]="g.key" [attr.open]="isOpen(g.key)" (toggle)="onToggle(g.key, $event)">
+      <summary>{{ g.label }}</summary>
+      <div class="filter-options" role="group" [attr.aria-label]="g.label">
+        @for (o of g.options; track o.code) {
+          <label>
+            <input
+              type="checkbox"
+              [value]="o.code"
+              [checked]="draft()[g.key].includes(o.code)"
+              (change)="toggle(g.key, o.code, $event, live)"
+            />
+            <span>{{ o.label }}</span>
+          </label>
+        }
+      </div>
+    </details>
+  }
+</ng-template>
 <app-breadcrumb [items]="breadcrumbs()" />
 <div class="catalogue-layout">
   <aside class="catalogue-sidebar" [attr.aria-label]="i18n.t().catalogue.sidebarAria">
-    @if (!isCollection() && !isTopic()) {
-      <div class="sidebar-section">
-        <h2 class="sidebar-heading">{{ i18n.t().catalogue.categoriesHeading }}</h2>
-        <div class="chip-scroll-wrap">
-          <nav class="category-links" [attr.aria-label]="i18n.t().catalogue.categoriesAria">
-            <a
-              routerLink="/sach"
-              [queryParams]="categoryParams('')"
-              [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
-              [class.active]="!applied().category"
-              [attr.aria-current]="!applied().category ? 'page' : null"
-              >{{ i18n.t().catalogue.allBooksTitle }}</a
-            >
-            @for (c of categories(); track c.code) {
-              <a
-                routerLink="/sach"
-                [queryParams]="categoryParams(c.code)"
-                [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
-                [class.active]="applied().category === c.code"
-                [attr.aria-current]="applied().category === c.code ? 'page' : null"
-                >{{ i18n.categoryLabel(c.code, c.label) }}</a
-              >
-            }
-          </nav>
-        </div>
-      </div>
+    @if (filterCount()) {
+      <button type="button" class="clear-groups" (click)="clearGroups()">{{ i18n.t().catalogue.resetFilters }}</button>
     }
-    <form class="age-filter" (ngSubmit)="apply()">
-      <fieldset>
-        <legend class="sidebar-heading">{{ i18n.t().catalogue.ageHeading }}</legend>
-        <div class="chip-scroll-wrap">
-          <div class="age-options">
-            @for (a of ageGroups(); track a.code) {
-              <label class="check" [class.checked]="draft.age.includes(a.code)">
-                <input
-                  type="checkbox"
-                  [checked]="draft.age.includes(a.code)"
-                  (change)="toggleAge(a.code, $event)"
-                />
-                <span>{{ a.label }}</span>
-              </label>
-            }
-          </div>
-        </div>
-      </fieldset>
-      @if (!isCollection() && !isTopic() && topics().length) {
-        <fieldset class="topic-fieldset">
-          <legend class="sidebar-heading">{{ i18n.t().catalogue.topicsHeading }}</legend>
-          <div class="chip-scroll-wrap">
-            <div class="age-options">
-              @for (tp of topics(); track tp.code) {
-                <label class="check" [class.checked]="draft.topic?.includes(tp.code)">
-                  <input
-                    type="checkbox"
-                    [checked]="draft.topic?.includes(tp.code)"
-                    (change)="toggleTopic(tp.code, $event)"
-                  />
-                  <span>{{ tp.label }}</span>
-                </label>
-              }
-            </div>
-          </div>
-        </fieldset>
-      }
-      <button type="submit" class="apply-age">{{ i18n.t().catalogue.applyFilters }}</button>
-    </form>
+    @if (!isTopic()) {
+      <details class="filter-group" [attr.open]="isOpen('category')" (toggle)="onToggle('category', $event)">
+        <summary>{{ i18n.t().catalogue.categoriesHeading }}</summary>
+        <nav class="filter-options category-links" [attr.aria-label]="i18n.t().catalogue.categoriesAria">
+          <ng-container [ngTemplateOutlet]="categoryLinks" />
+        </nav>
+      </details>
+    }
+    <ng-container [ngTemplateOutlet]="filterGroups" [ngTemplateOutletContext]="{ live: true }" />
   </aside>
   <div class="catalogue-main">
+    @if (!isTopic()) {
+      <div class="chip-scroll-wrap">
+        <nav class="category-chips" [attr.aria-label]="i18n.t().catalogue.categoriesAria">
+          <ng-container [ngTemplateOutlet]="categoryLinks" />
+        </nav>
+      </div>
+    }
     <header class="catalogue-heading" [class.is-topic]="isTopic()">
       <div class="heading-title">
         <h1>{{ title() }}</h1>
-        @if ((isCollection() || isTopic()) && !loading() && !error()) {
+        @if (isTopic() && !loading() && !error()) {
           @let total = page()?.totalElements ?? 0;
           <p class="book-count">{{ total }} {{ total === 1 ? i18n.t().catalogue.bookCountOne : i18n.t().catalogue.bookCountMany }}</p>
         }
@@ -80,6 +73,10 @@
           <p class="topic-desc">{{ topicDescription() }}</p>
         }
       </div>
+      <div class="heading-tools">
+      <button type="button" class="open-filters" aria-haspopup="dialog" (click)="openFilters()">
+        {{ i18n.t().catalogue.filterButton }}@if (filterCount()) { ({{ filterCount() }})}
+      </button>
       <label class="sort-control">
         <span>{{ i18n.t().catalogue.sortLabel }}</span>
         <select name="sort" [ngModel]="applied().sort" (ngModelChange)="changeSort($event)">
@@ -88,11 +85,12 @@
           <option value="price_desc">{{ i18n.t().catalogue.sortPriceDesc }}</option>
         </select>
       </label>
+      </div>
     </header>
-    @if (!isCollection() && !isTopic() && applied().category && applied().category !== 'BOARD_BOOK') {
+    @if (applied().category !== 'BOARD_BOOK') {
       <nav class="binding-chips" [attr.aria-label]="i18n.t().catalogue.bindingAria">
         <a
-          routerLink="/sach"
+          [routerLink]="[]"
           [queryParams]="bindingParams('')"
           [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
           [class.active]="!applied().binding"
@@ -100,7 +98,7 @@
           >{{ i18n.t().catalogue.bindingAll }}</a
         >
         <a
-          routerLink="/sach"
+          [routerLink]="[]"
           [queryParams]="bindingParams('PAPERBACK')"
           rel="nofollow"
           [class.active]="applied().binding === 'PAPERBACK'"
@@ -108,7 +106,7 @@
           >{{ i18n.t().catalogue.bindingPaperback }}</a
         >
         <a
-          routerLink="/sach"
+          [routerLink]="[]"
           [queryParams]="bindingParams('HARDCOVER')"
           rel="nofollow"
           [class.active]="applied().binding === 'HARDCOVER'"
@@ -145,3 +143,16 @@
     </section>
   </div>
 </div>
+<dialog #filterDialog class="filter-dialog" aria-labelledby="filter-dialog-title" (close)="resetDraft()">
+  <div class="dialog-bar">
+    <h2 id="filter-dialog-title">{{ i18n.t().catalogue.filterButton }}</h2>
+    <button type="button" class="dialog-close" [attr.aria-label]="i18n.t().catalogue.closeFilters" (click)="closeFilters()">×</button>
+  </div>
+  <div class="dialog-body">
+    <ng-container [ngTemplateOutlet]="filterGroups" [ngTemplateOutletContext]="{ live: false }" />
+  </div>
+  <div class="dialog-bar dialog-actions">
+    <button type="button" class="secondary" (click)="clearDraft()">{{ i18n.t().catalogue.resetFilters }}</button>
+    <button type="button" (click)="applyDraft()">{{ i18n.t().catalogue.showResults }}</button>
+  </div>
+</dialog>

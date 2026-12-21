@@ -34,6 +34,7 @@ import { OrderApi } from '../order-api';
 import {
   defaultOrderFilter,
   ExcelExportQuery,
+  LotChange,
   LotPick,
   OrderDateField,
   OrderFilter,
@@ -54,6 +55,7 @@ import {
   OrderTab,
   dateKindOf,
   dateRange,
+  datesReversed,
   lotOf,
   lotQuery,
   orderQuery,
@@ -61,6 +63,7 @@ import {
   rangeOf,
   tabOf,
 } from './order-groups';
+import { LotManager } from '../lot-manager/lot-manager';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
 import { DayRange, OrderDaySales } from '../order-day-sales/order-day-sales';
@@ -68,7 +71,7 @@ import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
   selector: 'app-order-list',
-  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales],
+  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales, LotManager],
   templateUrl: './order-list.html',
   styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })
@@ -82,6 +85,8 @@ export class OrderList {
   private readonly view = this.document.defaultView;
   private readonly trash = viewChild.required(TrashDialog);
   private readonly daySales = viewChild(OrderDaySales);
+  readonly lotManager = viewChild(LotManager);
+  private readonly lotReloads = new Subject<void>();
   private readonly filterToggle = viewChild<ElementRef<HTMLButtonElement>>('filterToggle');
   private readonly exportToggle = viewChild<ElementRef<HTMLButtonElement>>('exportToggle');
   private readonly exportFromInput = viewChild<ElementRef<HTMLInputElement>>('exportFromInput');
@@ -122,7 +127,7 @@ export class OrderList {
   readonly manualDated = computed(() => this.dated() && !this.activePreset());
   readonly activeFrom = computed(() => rangeOf(this.filter(), this.dateField()).from);
   readonly activeTo = computed(() => rangeOf(this.filter(), this.dateField()).to);
-  /** Day range the sales cards follow: the book-added filter, or null for today. */
+  /** The book-added filter, or null. */
   readonly soldRange = computed(() => {
     const { soldFrom, soldTo } = this.filter();
     return soldFrom || soldTo ? { from: soldFrom, to: soldTo } : null;
@@ -164,11 +169,7 @@ export class OrderList {
   });
   /** What the box shows; kept apart from the query so typing is never trimmed under the cursor. */
   readonly searchText = signal('');
-  readonly datesReversed = computed(() => {
-    const field = dateKindOf(this.filter());
-    const r = field && rangeOf(this.filter(), field);
-    return !!r && !!r.from && !!r.to && r.from > r.to;
-  });
+  readonly datesReversed = computed(() => datesReversed(this.filter()));
   readonly filterOpen = signal(false);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -251,7 +252,7 @@ export class OrderList {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe();
-    combineLatest([toObservable(this.filterOpen), toObservable(this.auth.epoch)])
+    combineLatest([toObservable(this.filterOpen), toObservable(this.auth.epoch), this.lotReloads.pipe(startWith(undefined))])
       .pipe(
         switchMap(([open]) =>
           open && this.owner() ? this.api.lots(true).pipe(catchError(() => of(this.lots()))) : of([]),
@@ -354,9 +355,12 @@ export class OrderList {
     }
     this.showSold(r, null);
   }
-  /** A lot on a card: the orders with books of that lot added on the cards' days. */
+  /** A lot on a card: on "Tất cả" the orders with books of that lot added on the cards' days; in a tab or with
+   *  order dates the cards count whole orders, so only the lot is added. */
   pickCardLot({ range, lot }: { range: DayRange; lot: LotPick }) {
-    this.showSold(range, lot);
+    const kind = dateKindOf(this.filter());
+    if (this.tab().group === 'ALL' && (!kind || kind === 'SOLD')) this.showSold(range, lot);
+    else this.navigate({ ...lotQuery(lot), page: 0 });
   }
   /** Value of the lot box: '', 'none' or 'lot:' and the name. */
   changeLot(value: string) {
@@ -404,6 +408,14 @@ export class OrderList {
   refresh() {
     this.reloads.next();
     this.daySales()?.reload();
+  }
+  /** A lot was created, renamed or merged: the filter follows its books to the new name. */
+  lotsChanged(change: LotChange | null) {
+    const { lot } = this.filter();
+    if (change && lot && lotKey(lot) === lotKey(change.from))
+      this.navigate({ ...lotQuery(change.to ? { lot: change.to } : null), page: 0 });
+    this.lotReloads.next();
+    this.refresh();
   }
   /** The line under the name: one contact channel, else the phone on the order. */
   channelLine(o: OrderSummary) {

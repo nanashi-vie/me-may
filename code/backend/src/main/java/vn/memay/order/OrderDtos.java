@@ -27,17 +27,19 @@ public final class OrderDtos {
  public record DuplicateCustomerMatch(String id,String customerCode,String fullName){}
  /** The order a split made; null for every other command, and in receipts saved before V53. */
  public record CreatedOrder(String id,String orderCode){}
- public record MutationResult(String id,String orderCode,long version,Status status,@JsonInclude(JsonInclude.Include.NON_EMPTY) List<DuplicateCustomerMatch> duplicatePhoneMatches,@JsonInclude(JsonInclude.Include.NON_NULL) CreatedOrder createdOrder){
+ /** The unpublished book an outside line was saved as. */
+ public record CreatedBook(String id,String bookCode){}
+ public record MutationResult(String id,String orderCode,long version,Status status,@JsonInclude(JsonInclude.Include.NON_EMPTY) List<DuplicateCustomerMatch> duplicatePhoneMatches,@JsonInclude(JsonInclude.Include.NON_NULL) CreatedOrder createdOrder,@JsonInclude(JsonInclude.Include.NON_NULL) CreatedBook createdBook){
   public MutationResult{duplicatePhoneMatches=duplicatePhoneMatches==null?List.of():List.copyOf(duplicatePhoneMatches);}
-  public MutationResult(String id,String orderCode,long version,Status status){this(id,orderCode,version,status,List.of(),null);}
+  public MutationResult(String id,String orderCode,long version,Status status){this(id,orderCode,version,status,List.of(),null,null);}
  }
  public record ItemValue(Long unitPriceVnd,long quantity,Long unitWeightGrams){}
  public record PaymentValue(PaymentType type,long amount,boolean voided){}
  public record Totals(long subtotal,long goodsTotal,Long orderTotal,long paidAmount,Long balance,Long totalBookWeightGrams,boolean provisional,String paymentStatus){}
  /** stockShort: a draft line whose website book is not fully taken out of the sellable stock for this order. */
- public record OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel,String categoryCode,String categoryName,String flashSaleCampaignId,String flashSaleCampaignName,Instant checkedAt,boolean stockShort){
-  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,soldOn,lotLabel,null,null,null,null,null,false);}
-  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,addedAt==null?null:addedAt.atZone(OrderValidation.ZONE).toLocalDate(),null,null,null,null,null,null,false);}
+ public record OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel,String categoryCode,String categoryName,String flashSaleCampaignId,String flashSaleCampaignName,Instant checkedAt,boolean stockShort,String comboId,String comboCode){
+  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,soldOn,lotLabel,null,null,null,null,null,false,null,null);}
+  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,addedAt==null?null:addedAt.atZone(OrderValidation.ZONE).toLocalDate(),null,null,null,null,null,null,false,null,null);}
   public ItemValue value(){return new ItemValue(unitPriceVnd,quantity,unitWeightGrams);}
  }
  public record OrderPayment(String id,PaymentType transactionType,long amount,Instant occurredAt,String note,String createdBy,Instant createdAt,Instant voidedAt,String voidReason,boolean hasProof,String transferOrderCode){
@@ -92,7 +94,10 @@ public final class OrderDtos {
   public UpdateRequest(Long version,UUID requestId,String customerId,String fulfillmentType,String recipientName,String recipientPhone,String shippingAddress,Long shippingFee,Long parcelWeightGrams,Boolean parcelWeightOverridden){this(version,requestId,customerId,fulfillmentType,recipientName,recipientPhone,shippingAddress,shippingFee,parcelWeightGrams,parcelWeightOverridden,null);}
   public MutationMeta meta(){return new MutationMeta(version,requestId);}
  }
- public record ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode,Long addStock,Long expectedStock,Long expectedReserved){
+ public record ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode,Long addStock,Long expectedStock,Long expectedReserved,
+  /** New outside lines only: also keep the title as one unpublished book. Absent from fingerprints when not sent. */
+  @JsonInclude(JsonInclude.Include.NON_NULL) Boolean saveToCatalogue){
+  public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode,Long addStock,Long expectedStock,Long expectedReserved){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,soldOn,lotLabel,categoryCode,addStock,expectedStock,expectedReserved,null);}
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel,String categoryCode){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,soldOn,lotLabel,categoryCode,null,null,null);}
   public ItemRequest(Long version,UUID requestId,String sourceType,String bookCopyId,String title,Long unitPriceVnd,Long quantity,Long unitWeightGrams,MatchConfirmation matchConfirmation,String reason,String soldOn,String lotLabel){this(version,requestId,sourceType,bookCopyId,title,unitPriceVnd,quantity,unitWeightGrams,matchConfirmation,reason,soldOn,lotLabel,null);}
   public MutationMeta meta(){return new MutationMeta(version,requestId);}
@@ -100,6 +105,10 @@ public final class OrderDtos {
 
  public record ActionNote(String id,String operation,String reason,long version,String actorId,Instant createdAt,String itemId,String bookCodeSnapshot,String titleSnapshot,Long quantityRemoved){}
  public record KeepRequest(Long version,UUID requestId,Boolean allowInsufficientDeposit,String reason){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ /** One lot of the official list; books counts the copies of every order line carrying it, whatever the order's state. */
+ public record LotRow(String id,String name,long books,Instant lastUsedAt){}
+ /** A lot renamed or merged; to is null when an empty lot was removed. */
+ public record LotChange(String from,String to,long books){}
  /** Ticks or unticks one book line; version guards against ticking a line that changed elsewhere. */
  public record CheckRequest(Long version,Boolean checked){}
  public record ExtendRequest(Long version,UUID requestId,String keepUntilDate,String reason){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
@@ -112,6 +121,9 @@ public final class OrderDtos {
  public record SplitItem(String itemId,Long quantity){}
  /** Books leaving this order for a new one of the same customer, and how much of the received money goes along. */
  public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ /** A whole combo into an order: items must be exactly the combo's books, each becoming one catalogue line of one copy. */
+ public record ComboItemsRequest(Long version,UUID requestId,String comboId,List<ComboLine> items,String soldOn,String lotLabel){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ public record ComboLine(String bookCopyId,Long unitPriceVnd,Long unitWeightGrams){}
 
  /** Without a receipt image the note must say why (owner 27/11/2026). */
  public record PaymentRequest(Long version,UUID requestId,PaymentType transactionType,Long amount,String note,Boolean actualConfirmed){public MutationMeta meta(){return new MutationMeta(version,requestId);}}

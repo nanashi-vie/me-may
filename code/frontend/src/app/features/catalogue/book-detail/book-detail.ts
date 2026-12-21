@@ -38,6 +38,7 @@ import { ContactDialog } from '../contact-dialog/contact-dialog';
 import { PublicClock } from '../public-clock';
 import { WishlistButton } from '../../wishlist/wishlist-button';
 import { BookCarousel } from '../book-carousel/book-carousel';
+import { ComboCardView } from '../../combo/combo-card/combo-card';
 import { RelatedBooks } from '../public.models';
 import {
   AGE_LABELS,
@@ -50,7 +51,7 @@ import { ContentProtection } from '../../../shared/content-protection/content-pr
 import { AuthService, hasAdminHint } from '../../../core/auth/auth.service';
 @Component({
   selector: 'app-book-detail',
-  imports: [PublicSkeleton, RouterLink, PublicError, ContactDialog, WishlistButton, BookCarousel, Breadcrumb],
+  imports: [PublicSkeleton, RouterLink, PublicError, ContactDialog, WishlistButton, BookCarousel, Breadcrumb, ComboCardView],
   hostDirectives: [ContentProtection],
   templateUrl: './book-detail.html',
   styleUrl: './book-detail.scss',

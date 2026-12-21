@@ -3,6 +3,8 @@ import { HttpParams } from '@angular/common/http';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import {
   CatalogCandidate,
+  ComboItemsWrite,
+  ComboPick,
   ExcelExportQuery,
   ReconcilePreview,
   ReconcileResult,
@@ -10,9 +12,11 @@ import {
   ItemWrite,
   JntQuote,
   JntQuoteQuery,
-  LotPick,
+  LotChange,
+  LotRow,
   ManualTitle,
   MatchResult,
+  MutationMeta,
   MutationResult,
   OrderAction,
   OrderDetail,
@@ -34,14 +38,9 @@ export class OrderApi {
   stats(f: OrderFilter) {
     return this.http.get<OrderStats>('/orders/stats', this.params(f));
   }
-  /** Day sales cards; empty dates mean today on the server's clock, or every date when one lot is asked for. */
-  salesSummary(from: string, to: string, lot: LotPick | null = null) {
-    let p = new HttpParams();
-    if (lot) p = 'lot' in lot ? p.set('lot', lot.lot) : p.set('noLot', 'true');
-    if (lot && !from && !to) p = p.set('all', 'true');
-    if (from) p = p.set('soldFrom', from);
-    if (to) p = p.set('soldTo', to);
-    return this.http.get<SalesSummary>('/orders/sales-summary', p);
+  /** Sales cards; an empty query means today on the server's clock. */
+  salesSummary(query: Record<string, string>) {
+    return this.http.get<SalesSummary>('/orders/sales-summary', new HttpParams({ fromObject: query }));
   }
   /** Order lines as an Excel file by sale date (yyyy-MM-dd, both ends included) or all dates. */
   excelExport(q: ExcelExportQuery) {
@@ -83,6 +82,10 @@ export class OrderApi {
       new HttpParams({ fromObject: { q, page, size } }),
     );
   }
+  /** Combos that can be sold now, each with its prices already split over its books. */
+  comboPicker(q: string) {
+    return this.http.get<ComboPick[]>('/combos/picker', new HttpParams().set('q', q));
+  }
   /** Outside books entered before, newest first; empty text gives the last ten. */
   manualTitles(q: string) {
     return this.http.get<ManualTitle[]>('/orders/manual-titles', new HttpParams().set('q', q));
@@ -90,6 +93,21 @@ export class OrderApi {
   /** Lot names newest first: the last ten, or every one for the filter. */
   lots(all = false) {
     return this.http.get<string[]>('/orders/lots', all ? new HttpParams().set('all', 'true') : undefined);
+  }
+  /** Every lot with its copies, for managing the list. */
+  lotRows() {
+    return this.http.get<LotRow[]>('/orders/lots/manage');
+  }
+  /** confirmSimilar: the owner was told about a nearly identical lot and still wants this one. */
+  createLot(name: string, confirmSimilar = false) {
+    return this.http.mutate<LotRow>('POST', '/orders/lots', { name, confirmSimilar });
+  }
+  renameLot(id: string, name: string, confirmSimilar = false) {
+    return this.http.mutate<LotChange>('PUT', this.lotPath(id), { name, confirmSimilar });
+  }
+  /** Books of the lot go to mergeIntoId; expectedBooks is the count the owner saw. */
+  deleteLot(id: string, expectedBooks: number, mergeIntoId: string | null) {
+    return this.http.mutate<LotChange>('DELETE', this.lotPath(id), { expectedBooks, mergeIntoId });
   }
   matches(title: string) {
     return this.http.get<MatchResult>(
@@ -105,6 +123,9 @@ export class OrderApi {
   }
   addItem(id: string, body: ItemWrite) {
     return this.send('POST', this.path(id) + '/items', body);
+  }
+  addCombo(id: string, body: ComboItemsWrite & MutationMeta) {
+    return this.send('POST', this.path(id) + '/items/combo', body);
   }
   updateItem(id: string, itemId: string, body: ItemWrite) {
     return this.send('PATCH', this.path(id) + '/items/' + encodeURIComponent(itemId), body);
@@ -151,6 +172,9 @@ export class OrderApi {
   private send(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: object) {
     const frozen = JSON.parse(JSON.stringify(body));
     return this.http.mutate<MutationResult>(method, path, frozen);
+  }
+  private lotPath(id: string) {
+    return '/orders/lots/' + encodeURIComponent(id);
   }
   private path(id: string) {
     return '/orders/' + encodeURIComponent(id);

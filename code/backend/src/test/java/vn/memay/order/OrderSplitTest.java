@@ -39,6 +39,7 @@ class OrderSplitTest extends OrderShippingTestSupport {
  /** Two outside books of 700.000 and 500.000 with money received. */
  private long paid(long amount){long id=draft();manual(id,700000,1,250);manual(id,500000,1,300);deposit(id,0,amount);keep.keep(id,new KeepRequest(1L,UUID.randomUUID(),false,null),owner);return id;}
 
+ @org.junit.jupiter.api.BeforeEach void knownLots(){lots("Lô 1","Lô 2");}
  @Test void movesWholeAndPartialLinesWithTheirHeldStock(){
   long id=kept();var old=lines(id);
   long campaign=jdbc.queryForObject("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Synthetic','2025-01-01','2025-01-02',?) returning id",Long.class,owner.getId());

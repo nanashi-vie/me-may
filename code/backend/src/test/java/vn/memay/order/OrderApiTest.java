@@ -62,6 +62,15 @@ class OrderApiTest extends OrderTestSupport {
   assertThat(a.send("POST",BASE,json(Map.of("customerId",Long.toString(customer()),"requestId",UUID.randomUUID(),"status","COMPLETED")),true).statusCode()).isEqualTo(400);
   assertThat(jdbc.queryForObject("select count(*) from order_items",Integer.class)).isZero();
  }
+ @Test void outsideBookIsSavedToTheCatalogueOverHttp()throws Exception{
+  var a=api();long id=draft();String path=BASE+"/"+id+"/items";
+  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title","Totoro","unitPriceVnd",1000,"quantity",1,"unitWeightGrams",250,"lotLabel","L"));
+  body.put("saveToCatalogue","yes");var bad=a.send("POST",path,json(body),true);assertThat(bad.statusCode()).isEqualTo(400);assertThat(tree(bad).path("fieldErrors").has("saveToCatalogue")).isTrue();
+  body.put("saveToCatalogue",true);var ok=a.send("POST",path,json(body),true);assertThat(ok.statusCode()).isEqualTo(200);assertThat(tree(ok).path("createdBook").path("bookCode").asString()).startsWith("MM-");
+  body.put("version",1);body.put("requestId",UUID.randomUUID());body.put("title","Ponyo");body.remove("saveToCatalogue");
+  var plain=a.send("POST",path,json(body),true);assertThat(plain.statusCode()).isEqualTo(200);assertThat(tree(plain).has("createdBook")).isFalse();
+  body.put("saveToCatalogue",false);var again=a.send("POST",path,json(body),true);assertThat(again.statusCode()).isEqualTo(200);assertThat(tree(again).path("version").asLong()).isEqualTo(2);
+ }
  @Test void restockFieldsMustBeIntegers()throws Exception{
   var a=api();var b=ready();long id=draft();
   for(Object bad:List.of("1",1.5)){

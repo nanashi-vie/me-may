@@ -90,6 +90,12 @@ describe('BookImport file and session boundaries',()=>{
     expect(preview.querySelector('summary')?.textContent).toContain('Tồn 1');
     expect(c.canConfirm()).toBe(true);
   });
+  it('says the bo_suu_tap column is ignored and shows no Bộ sưu tập in the preview',()=>{
+    const f=setup();ready(f.componentInstance);f.detectChanges();
+    const root=f.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Cột bo_suu_tap không còn dùng; giá trị trong cột được bỏ qua.');
+    expect(root.querySelector('[aria-labelledby="preview-title"]')?.textContent).not.toContain('Bộ sưu tập');
+  });
   it('keeps source group labels for the legacy preview',()=>{
     const f=setup();ready(f.componentInstance);f.detectChanges();
     expect(f.nativeElement.querySelector('[aria-labelledby="preview-title"] summary')?.textContent).toContain('A · Synthetic');

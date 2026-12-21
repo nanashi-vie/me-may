@@ -1,0 +1,180 @@
+<header class="head">
+  <div>
+    <h1>{{ id() ? (loaded()?.name ?? 'Combo') : 'Tạo combo' }}</h1>
+    <p class="hint">
+      @if (loaded(); as l) {
+        {{ l.code }} · <span class="badge" [class.ok]="l.status === 'PUBLISHED'">{{ statusLabels[l.status] }}</span>
+        @if (l.sold) { <span class="badge info">Đã bán</span> }
+      } @else if (source(); as s) {
+        Nhân bản từ {{ s.code }}
+      } @else {
+        Mã CB được cấp khi lưu lần đầu
+      }
+    </p>
+  </div>
+  @if (id() && owner()) {
+    <button type="button" class="secondary" (click)="duplicate()">Nhân bản</button>
+  }
+</header>
+
+@if (error()) {
+  <p class="error" role="alert">
+    {{ error() }}
+    @if (savedId(); as sid) {
+      <a [routerLink]="['/admin/combo', sid]">Mở combo đã lưu</a>
+    }
+  </p>
+}
+@if (loading()) {
+  <p role="status">Đang tải combo…</p>
+}
+
+<fieldset class="editor" [disabled]="readOnly() || saving()">
+  <legend class="sr-only">Thông tin combo</legend>
+  <div class="two">
+    <div class="col">
+      <section class="admin-card">
+        <h2>Thông tin</h2>
+        <label class="admin-field">
+          <span class="field-label">Tên combo *</span>
+          <input type="text" name="name" maxlength="300" [ngModel]="name()" (ngModelChange)="name.set($event); touch()" />
+        </label>
+        <label class="admin-field">
+          <span class="field-label">Mô tả chung</span>
+          <textarea name="description" rows="4" [ngModel]="description()" (ngModelChange)="description.set($event); touch()"></textarea>
+        </label>
+@for (m of fe('name'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+        @for (m of fe('description'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+        @if (warning(); as w) {
+          <p class="note warn" role="status">{{ w }}</p>
+        }
+        <div class="chips-group">
+          <span class="chips-label">Chủ đề</span>
+          <div class="chips">
+            @for (t of topics(); track t.id) {
+              <button type="button" class="chip" [attr.aria-pressed]="topicIds().includes(t.id)" (click)="toggle(topicIds, t.id)">{{ t.name }}</button>
+            }
+          </div>
+        </div>
+        <div class="chips-group">
+          <span class="chips-label">Độ tuổi</span>
+          <div class="chips">
+            @for (a of ageOptions; track a[0]) {
+              <button type="button" class="chip" [attr.aria-pressed]="ageGroups().includes(a[0])" (click)="toggle(ageGroups, a[0])">{{ a[1] }} tuổi</button>
+            }
+          </div>
+        </div>
+        @for (m of fe('topicIds', 'ageGroups'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+      </section>
+
+      @if (source(); as s) {
+        <section class="admin-card">
+          <h2>Sách của {{ s.code }} (tham khảo)</h2>
+          <p class="hint">Không tự thêm vào combo mới.</p>
+          <ul class="plain">
+            @for (b of sourceBooks(); track b.bookCopyId) {
+              <li>
+                <span class="grow"><b>{{ b.title }}</b><small>{{ b.bookCode }} · {{ vnd(b.referenceVnd) }}</small></span>
+                @if (b.trashed) { <span class="badge bad">Thùng rác</span> }
+                @else if (b.stock < 1) { <span class="badge bad">Hết</span> }
+                @else { <span class="badge ok">Còn {{ b.stock }}</span> }
+              </li>
+            }
+          </ul>
+          <div class="btn-row">
+            <button type="button" class="primary small" (click)="repick()">Chọn lại sách còn bán</button>
+            <button type="button" class="secondary small" (click)="clearBooks()">Xóa toàn bộ lựa chọn</button>
+          </div>
+        </section>
+      }
+
+      <section class="admin-card">
+        <h2>Sách trong combo · {{ books().length }} cuốn</h2>
+        @if (loaded()?.sold) {
+          <p class="note info">Combo đã có trong đơn. Muốn đổi sách thì Nhân bản.</p>
+        } @else if (owner()) {
+          <div class="finder">
+            <input type="search" class="finder-input" autocomplete="off" aria-label="Tìm sách để thêm"
+              placeholder="Nhập mã MM hoặc tên sách, Enter để thêm"
+              [ngModel]="query()" (ngModelChange)="onQuery($event)" (keydown.enter)="enter(); $event.preventDefault()" name="finder" />
+            @if (results().length) {
+              <ul class="results" role="listbox" aria-label="Kết quả tìm sách">
+                @for (r of results(); track r.id) {
+                  <li>
+                    <button type="button" role="option" (click)="add(r)">
+                      <span class="grow"><b>{{ r.title }}</b>
+                        <small>{{ r.bookCode }} · Còn bán {{ r.stock }} · {{ r.publication === 'PUBLISHED' ? 'Xuất bản' : 'Ẩn' }}</small></span>
+                      <span>{{ vnd(r.salePriceVnd ?? r.priceMinVnd) }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          @if (notice()) { <p class="note warn" role="status">{{ notice() }}</p> }
+        }
+        <ol class="books">
+          @for (b of books(); track b.bookCopyId; let i = $index) {
+            <li [attr.draggable]="booksLocked() ? null : 'true'" [class.dragging]="dragging() === b"
+              (dragstart)="dragStart(b, $event)" (dragover)="dragOver($event)" (drop)="drop(b, $event)" (dragend)="dragging.set(null)">
+              @if (!booksLocked()) { <span class="grip" aria-hidden="true">⠿</span> }
+              <span class="cover">@if (b.coverUrl) { <img [src]="b.coverUrl" alt="" loading="lazy" /> }</span>
+              <span class="grow">
+                <b>{{ b.title }}</b>
+                <small>{{ b.bookCode }} · {{ vnd(b.priceMinVnd) }} · Còn bán {{ b.stock }}
+                  @if (b.publication !== 'PUBLISHED') { · <span class="badge">Ẩn</span> }</small>
+                @for (w of warnings(b); track w) { <small class="warn-text">{{ w }}</small> }
+              </span>
+              @if (!booksLocked()) {
+                <span class="mv">
+                  <button type="button" class="nudge" data-up (click)="move(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Đưa ' + b.bookCode + ' lên'">↑</button>
+                  <button type="button" class="nudge" data-down (click)="move(i, 1)" [disabled]="i === books().length - 1" [attr.aria-label]="'Đưa ' + b.bookCode + ' xuống'">↓</button>
+                </span>
+                <button type="button" class="x" data-remove (click)="remove(b)" [attr.aria-label]="'Bỏ ' + b.bookCode">✕</button>
+              }
+            </li>
+          } @empty {
+            <li class="empty">Chưa chọn sách nào. Combo cần 2–50 cuốn để xuất bản.</li>
+          }
+        </ol>
+        @for (m of fe('bookCopyIds'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+      </section>
+    </div>
+
+    <div class="col">
+      <app-combo-images [initial]="savedImages()" [readOnly]="readOnly()" (changed)="touch()" />
+      @for (m of fe('mediaIds'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+      @if (images()?.hasFailed()) { <small class="field-error" role="alert">Có ảnh chưa tải được. Bấm Thử lại hoặc xóa ảnh đó trước khi lưu.</small> }
+      <section class="admin-card">
+        <h2>Giá</h2>
+        <label class="admin-field">
+          <span class="field-label">Giá combo (đ) *</span>
+          <input type="text" inputmode="numeric" appVndInput name="price" [ngModel]="price()" (ngModelChange)="setPrice($event)" />
+        </label>
+        <dl class="sum">
+          <dt>Tổng giá lẻ</dt><dd>{{ vnd(totals().reference) }}</dd>
+          <dt>Khách tiết kiệm</dt>
+          <dd>@if (totals().saving !== null) { {{ vnd(totals().saving) }} ({{ percent(totals().percent) }}) } @else { – }</dd>
+        </dl>
+        @for (m of fe('priceVnd'); track m) { <small class="field-error" role="alert">{{ m }}</small> }
+      </section>
+    </div>
+  </div>
+</fieldset>
+
+@if (owner()) {
+  <div class="combo-footer" [class.single]="!!id() && status() === 'PUBLISHED'">
+    @if (!id()) {
+      <button type="button" class="secondary" [disabled]="!canSave()" (click)="save('HIDDEN')">Lưu (Ẩn)</button>
+      <button type="button" class="primary" [disabled]="!canSave()" (click)="save('PUBLISHED')">Lưu và xuất bản</button>
+    } @else if (status() === 'HIDDEN') {
+      <button type="button" class="secondary" [disabled]="!canSave()" (click)="save(null)">Lưu (Ẩn)</button>
+      <button type="button" class="primary" [disabled]="!canSave()" (click)="save('PUBLISHED')">Lưu và xuất bản</button>
+    } @else if (status() === 'RETIRED') {
+      <button type="button" class="secondary" [disabled]="!canSave()" (click)="save(null)">Lưu</button>
+      <button type="button" class="primary" [disabled]="!canSave()" (click)="save('HIDDEN')">Lưu và chuyển về Ẩn</button>
+    } @else {
+      <button type="button" class="primary" [disabled]="!canSave()" (click)="save(null)">Lưu</button>
+    }
+  </div>
+}

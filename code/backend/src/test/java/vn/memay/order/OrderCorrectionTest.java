@@ -121,6 +121,19 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     }
 
     @Test
+    void correctionWithAnUnknownLotChangesNothing() {
+        long a = book(2), c = book(3);
+        long id = completed(a, 1);
+        var before = order(id);
+        var bad = new ItemRequest(null, null, "CATALOG", Long.toString(c), null, 80000L, 1L, 250L, null, null, null, "Lô lạ");
+        assertThatThrownBy(() -> correct(id, "Extra copy", add(bad)))
+                .satisfies(e -> assertThat(error(e).fieldErrors).containsOnlyKeys("changes[0].lotLabel"));
+        assertThat(order(id).version()).isEqualTo(before.version());
+        assertThat(order(id).items()).isEqualTo(before.items());
+        assertThat(stock(c)).isEqualTo(3);
+    }
+
+    @Test
     void addingWithoutStockIsRefusedAndChangesNothing() {
         long a = book(1), c = book(0);
         long id = completed(a, 1);
@@ -315,6 +328,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
 
     @Test
     void outsideBookFieldsAreCorrectedAndListedInTheNote() {
+        lots("Lot 11");
         long id = draft();
         drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Wrogn title", 100000L, 1L, 250L, null, null, null, "L"), owner);
         checkAll(id);

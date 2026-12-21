@@ -16,7 +16,6 @@ describe('HomeFeaturedEditor', () => {
         title: 'Sách mới đăng',
         href: '/sach',
         categoryCode: null,
-        collectionSlug: null,
         items: [
           {
             id: '1',

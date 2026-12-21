@@ -1,8 +1,182 @@
-label > span,
-.split-line > span {
-  color: var(--ink);
+/* Same outlined boxes as the book page (.admin-field in styles.scss), with bold titles. */
+:host {
+  --admin-field-radius: 8px;
+}
+.admin-field {
+  margin: 8px 0 0;
+}
+.admin-field .field-label {
+  margin: 0;
   font-weight: 700;
 }
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-top: 12px;
+}
+.fields > * {
+  min-width: 0;
+}
+.fields.website {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.fields.website > * {
+  grid-column: span 2;
+}
+.fields.website > :nth-child(n + 4) {
+  grid-column: span 3;
+}
+.fields + .admin-field {
+  margin-top: 20px;
+}
+.last-price {
+  min-height: 28px;
+  padding: 4px 0 0;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+/* Title and buttons stay in view; only the fields between them scroll. */
+dialog {
+  padding: 0;
+  scroll-padding: 120px 0 90px;
+}
+dialog > .notice {
+  margin: 16px 24px 0;
+}
+fieldset {
+  padding: 0 24px;
+}
+.heading,
+.form-footer {
+  position: sticky;
+  background: #fff;
+  margin-inline: -24px;
+  padding-inline: 24px;
+}
+.heading {
+  z-index: 6;
+  top: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 8px;
+  padding-block: 16px 8px;
+}
+.heading h2 {
+  margin: 0;
+  white-space: nowrap;
+}
+.heading > button {
+  order: 3;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+}
+.heading .added {
+  order: 2;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: #067647;
+  font-size: 0.88rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-footer {
+  z-index: 4;
+  bottom: 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.totals {
+  flex: 1 1 160px;
+  margin: 0;
+  color: var(--ink);
+}
+.source {
+  display: inline-flex;
+  order: 1;
+  padding: 3px;
+  border-radius: 10px;
+  background: #eef1f6;
+}
+.source label {
+  position: relative;
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 8px;
+  color: #475467;
+  font-weight: 600;
+  cursor: pointer;
+}
+.source label:has(:checked) {
+  background: #2563eb;
+  color: #fff;
+}
+.source label:has(:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.source label:has(:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.source input {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.catalog-results {
+  max-height: min(300px, 36vh);
+  margin: 12px 0;
+}
+/* The last row sits just above the buttons, so its list opens upwards. */
+.fields .category-box ul {
+  top: auto;
+  bottom: 100%;
+  z-index: 7;
+  max-height: 190px;
+}
+@media (max-width: 600px) {
+  .fields,
+  .fields.website {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fields > *,
+  .fields.website > :nth-child(n) {
+    grid-column: auto;
+  }
+  .fields > :first-child {
+    grid-column: 1 / -1;
+  }
+  .heading h2 {
+    flex: 1;
+  }
+  .heading > button {
+    order: 0;
+  }
+  .heading .added:not(:empty) {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .form-footer > .totals {
+    flex: 1 1 100%;
+  }
+  .form-footer button {
+    padding-inline: 12px;
+  }
+}
+
 .restock {
   flex: 1 1 100%;
 }
@@ -20,4 +194,10 @@ label > span,
   display: block;
   margin-top: 6px;
   color: #b45309;
+}
+.save-book {
+  margin: 16px 0 8px;
+}
+.save-book small {
+  display: block;
 }

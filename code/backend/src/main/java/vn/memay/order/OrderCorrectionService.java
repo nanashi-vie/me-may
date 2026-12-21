@@ -15,10 +15,11 @@ import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderCorrectionService {
  static final int REASON_MAX=300,CHANGES_MAX=200,NOTE_MAX=1000;
- private final OrderRepository db;private final OrderMutations mutations;private final OrderDraftService drafts;private final OrderInventory inventory;private final BookStockService stock;private final CatalogMatchService match;
- public OrderCorrectionService(OrderRepository db,OrderMutations mutations,OrderDraftService drafts,OrderInventory inventory,BookStockService stock,CatalogMatchService match){this.db=db;this.mutations=mutations;this.drafts=drafts;this.inventory=inventory;this.stock=stock;this.match=match;}
+ private final OrderRepository db;private final OrderMutations mutations;private final OrderDraftService drafts;private final OrderInventory inventory;private final BookStockService stock;private final CatalogMatchService match;private final OrderLotService lots;
+ public OrderCorrectionService(OrderRepository db,OrderMutations mutations,OrderDraftService drafts,OrderInventory inventory,BookStockService stock,CatalogMatchService match,OrderLotService lots){this.db=db;this.mutations=mutations;this.drafts=drafts;this.inventory=inventory;this.stock=stock;this.match=match;this.lots=lots;}
 
  public MutationResult correct(long id,CorrectionRequest r,AdminUser actor){return mutations.run(actor,"ORDER_CORRECT",id,r.meta(),r,()->{
+  lots.hold();
   var d=db.require(id,false);transition(d.status()==Status.COMPLETED);
   String reason=text(r.reason(),"reason",REASON_MAX,true);
   var changes=r.changes()==null?List.<CorrectionChange>of():r.changes();

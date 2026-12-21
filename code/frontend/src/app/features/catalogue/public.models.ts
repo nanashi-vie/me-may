@@ -83,10 +83,43 @@ export interface SearchSuggestions {
 export interface RelatedBooks {
   samePublisherBooks: PublicBook[];
   sameCategoryBooks: PublicBook[];
+  /** Combos on sale that hold this book; absent in data cached before COMBO. */
+  combos?: ComboCard[];
 }
-export interface Collection {
-  slug: string;
+export interface ComboImage {
+  id: string;
+  src: string;
+  srcset: string;
+  width: number;
+  height: number;
+}
+export interface ComboCard {
+  code: string;
+  urlSlug: string;
   name: string;
+  itemCount: number;
+  priceVnd: number;
+  referenceVnd: number | null;
+  savingVnd: number | null;
+  cover: ComboImage | null;
+}
+/** Only the title is set for a book that is not on sale to the public. */
+export interface ComboPageBook {
+  title: string;
+  bookCode: string | null;
+  urlSlug: string | null;
+  priceMinVnd: number | null;
+  priceMaxVnd: number | null;
+  salePriceVnd: number | null;
+  cover: PublicBookMedia | null;
+}
+export interface ComboDetail {
+  combo: ComboCard;
+  referenceVnd: number | null;
+  description: string | null;
+  images: ComboImage[];
+  books: ComboPageBook[];
+  related: ComboCard[];
 }
 export interface TopicSummary {
   id: string;
@@ -128,7 +161,10 @@ export interface CatalogueFilter {
   category: string;
   binding: string;
   age: string[];
-  topic?: string[];
+  price: string[];
+  level: string[];
+  feature: string[];
+  topic: string[];
   sort: string;
   page: number;
 }

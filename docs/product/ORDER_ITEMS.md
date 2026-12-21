@@ -13,6 +13,11 @@ Cho chọn sách Ẩn còn tồn; không chọn sách trong Thùng rác. CATALOG
 không đồng nghĩa đang public; không publish hay tạo listing mới khi thêm đơn.
 Thiếu giá/trọng lượng catalogue không tự điền0: admin bổ sung snapshot.
 
+**Nguồn Combo (`COMBO-01`, 21/12/2026):** nút nguồn thứ ba trong hộp Thêm sách. Chọn combo Ẩn/Xuất bản còn
+đủ sách → N dòng CATALOG, mỗi mã 1 cuốn, đơn giá chia sẵn theo giá lẻ tham chiếu (sửa được), `combo_id` gắn
+vào từng dòng, chip `CB-…` trong bảng. Thiếu một mã → 409 `stock_conflict`, không thêm dòng nào; combo đổi sách
+sau khi mở hộp → `combo_changed`. Quy tắc đầy đủ ở [Combo sách](COMBOS.md#5-bán-combo-trong-đơn-nội-bộ).
+
 **Giá user chốt16/11:** admin nhập/chỉnh đơn giá bán cụ thể từng cuốn lúc thêm;
 hiển thị khoảng giá/sale để tham khảo, không tự chốt priceMin/priceMax/sale.
 Giá cụ thể bắt buộc trước khi lưu dòng, kể cả DRAFT; chưa nhập không thêm dòng.
@@ -24,9 +29,16 @@ Khi kiểm tồn phải cộng mọi dòng cùng mã MM trong đơn; stock hiệ
 các lượng giữ trước đó, không trừ reservation đơn khác thêm lần nữa.
 
 MANUAL bắt buộc tên, đơn giá VND, quantity, gram/quyển. Không tạo book_copy,
-book_variant/listing, không giữ/trừ tồn website. Các FK catalogue phải NULL.
+book_variant/listing (trừ khi chủ tích ô lưu sách, dưới đây), không giữ/trừ tồn website. Các FK catalogue phải NULL.
 CATALOG lưu book_copy_id/listing_id khớp nhau và snapshot mã/tên/giá/trọng lượng.
 Ảnh để nhận diện, thiếu có fallback; không giữ media vĩnh viễn vì item.
+
+**Lưu Sách ngoài vào danh sách sách (`ORDER-ITEM-SAVE-BOOK-01`, owner duyệt 20/12/2026):** ô tích **Lưu vào danh sách sách**, chỉ khi
+thêm mới Sách ngoài ở đơn Nháp/Đang keep; mặc định tắt và tắt lại sau mỗi cuốn. Tích rồi lưu thì cùng transaction tạo **một** mã MM
+**Chưa xuất bản**, tồn 0, dù số lượng dòng là bao nhiêu: lấy tên, thể loại, gram; ghi chú nội bộ `Lô hàng: …` (không đổi theo khi gộp lô).
+Không đưa giá, số lượng, ngày bán sang. Dòng đơn vẫn là `MANUAL`; sửa, xóa dòng hay hủy đơn không đổi cuốn đã lưu. Tên trùng hẳn (§2) thì ô
+khóa, vẫn thêm được vào đơn; server kiểm lại sau khóa `memay.book-import.titles`, trùng → 400 `saveToCatalogue`, không lưu gì. API:
+`saveToCatalogue` ở `POST /orders/{id}/items`, trả `createdBook{id, bookCode}`; gửi lại cùng `requestId` trả đúng mã đó. Audit sách `CREATE` có `source=ORDER`, `orderCode`.
 
 DRAFT/KEEPING được thêm/sửa/xóa; KEEPING xóa/giảm quantity bắt buộc nhập lý do.
 **Đơn Nháp trừ tồn ngay (owner duyệt 17/12/2026):** thêm/tăng sách website trừ tồn, thiếu → 409 `stock_conflict`; giảm,
@@ -36,6 +48,11 @@ lại các mã này, keep/chốt bill bắt buộc phải đủ. Không tự nh�
 cuối từ đơn A sang đơn C, vừa sửa đơn Nháp B đang thiếu đúng mã đó thì B có thể lấy trước và cả file bị từ chối; tách hai file.
 Form Thêm sách gắn nhãn đỏ "Hết hàng" cạnh tên sách website còn bán 0 (gồm cả sách đã giữ hết cho đơn khác),
 ở kết quả tìm, sách đã chọn và gợi ý trùng tên (17/12/2026).
+**Nhập nhanh trong hộp Thêm sách (owner duyệt 17/12/2026):** nguồn là 2 nút Sách website | Sách ngoài, mở sẵn theo dòng
+thêm gần nhất (đơn trống: Sách website); đổi qua lại giữ nội dung từng bên, khóa khi sửa dòng. Con trỏ vào sẵn ô tên/ô
+tìm, chọn sách xong vào ô giá; gõ đủ mã MM rồi Enter thì chọn luôn, gõ tên thì không. **Thêm và nhập tiếp** lưu rồi giữ
+hộp mở cùng nguồn, lô, ngày bán, thể loại (có cả khi sửa đơn Hoàn tất); Enter vẫn là Thêm vào đơn. Ô nhập dùng kiểu
+`.admin-field` như Chi tiết sách, nhãn in đậm; tiêu đề và thanh nút (kèm Thành tiền) ghim, chỉ phần giữa cuộn.
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
@@ -108,7 +125,7 @@ khách cũ; kết quả kiểm keep về muộn bị bỏ. Lỗi kiểm keep có
 lỗi tải danh sách khách không chặn khách đã chọn.
 Hộp sửa đơn nháp: danh sách chỉ hiện sau khi gõ, chọn xong thu gọn, có "Đổi khách" và "Giữ
 khách hiện tại"; đóng không lưu hoặc mở lại thì xóa lựa chọn và từ khóa.
-Focus chuyển tới nút đổi sau khi chọn và tới ô tìm sau khi đổi.
+Focus chuyển tới nút đổi khách sau khi chọn và tới ô tìm sau khi đổi.
 
 Triển khai backend trước frontend; không migration. Giao diện cũ với backend mới tạm thời
 vẫn bắt xác nhận cả gợi ý gần giống.
@@ -122,9 +139,8 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   (`completed_at`) của đơn, cộng phí ship (xem [thiết kế dashboard](DASHBOARD.md)).
   Ngày bán vẫn dùng cho bảng Sách và các bộ lọc ở mục này.
 - **Lô hàng** (`lot_label`, tối đa 60 ký tự, V41; cả sách website từ V52, 11/12): lưu theo **từng dòng
-  đơn**, không lưu vào sách, vì cùng một cuốn có thể thuộc lô khác nhau (thêm hai dòng). Chữ tự do theo
-  quy tắc của chủ tiệm, **bắt buộc từ 17/12/2026**; bỏ khoảng trắng hai đầu, giữ hoa/thường và dấu. Ô nằm ngang
-  Trọng lượng (5:5). Gợi ý 10 lô dùng gần nhất (`GET /orders/lots`, chỉ OWNER) qua `datalist`. Dòng
+  đơn**, không lưu vào sách, vì cùng một cuốn có thể thuộc lô khác nhau (thêm hai dòng). Từ 20/12/2026 chỉ nhận
+  **lô trong danh sách lô** (§4.4); dòng ghi đúng tên trong danh sách. **Bắt buộc từ 17/12/2026**. Dòng
   mới (cả hai nguồn) điền sẵn lô của dòng thêm gần nhất có lô trong đơn; dòng đầu tiên để trống. Đổi Nguồn
   sách giữ lô đang nhập.
 - **Bắt buộc lô** (owner 17/12): mọi lần thêm hoặc sửa dòng, kể cả sửa sách của đơn Hoàn tất; thiếu → 400
@@ -149,8 +165,8 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   màu cam (owner 09/12). "…" là `hôm nay`, `hôm qua`, `ngày dd/MM/yyyy`, `dd/MM – dd/MM/yyyy`, `từ …`, `đến …`.
 - Cộng theo **dòng** có Ngày bán trong khoảng; đơn Nháp, Đang keep, Đang đóng gói, Hoàn tất;
   bỏ Đã hủy, Đã hoàn đơn, Thùng rác (hủy sau đó làm số ngày cũ giảm). Khác doanh thu Tổng quan
-  (theo ngày Hoàn tất). Card theo khoảng lọc **Thêm sách**; không lọc/lọc Tạo đơn/Bàn giao thì
-  là hôm nay (đang lọc lô: §4.2); không đổi theo ô tìm, tab, nút phụ, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
+  (theo ngày Hoàn tất). Card theo tab và bộ lọc như [§4.3](#43-số-bán-theo-tab-owner-duyệt-20122026);
+  không đổi theo ô tìm, sort, trang. Tải riêng, giữ số cũ khi tải, lỗi
   ghi "Không tải được số sách bán." + Thử lại, danh sách vẫn dùng; đổi phiên xóa số.
 - `GET /orders/sales-summary?soldFrom&soldTo` (OWNER, `STAFF` 403): trống cả hai = hôm nay giờ
   VN; một đầu = không chặn đầu kia; sai/ngược 400 `soldFrom`. Trả `soldFrom, soldTo, books,
@@ -162,7 +178,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   cuối), bấm được ở mọi tab; tab Tất cả đang lọc Thêm sách mặc định `sold_desc`. Cột ngày thành
   `Ngày tạo / Thêm sách / Bàn giao`; dưới ngày tạo hiện `Thêm sách dd/MM/yyyy` khi khác ngày tạo,
   đậm khi lọc/sắp theo Thêm sách.
-- **Bấm card** (owner duyệt 09/12, đợt 2): cả 3 card là một nút bật/tắt (`aria-pressed`). Bấm
+- **Bấm card** (owner duyệt 09/12, đợt 2; tab khác Tất cả: §4.3): cả 3 card là một nút bật/tắt (`aria-pressed`). Bấm
   khi chưa lọc Thêm sách → tab Tất cả, lọc Thêm sách đúng khoảng ngày card đang hiện (hôm nay
   nếu chưa có số), bỏ nút phụ/sort/loại ngày khác, giữ ô tìm; đơn hủy/hoàn vẫn hiện ở danh sách,
   số lệch thấy ở tab Hủy/Hoàn. Đang lọc Thêm sách thì card nhấn (viền xanh, nền `#eff6ff`), bấm
@@ -176,20 +192,54 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 
 - **Cùng một lô**: khác hoa/thường, khoảng trắng thừa hay cách mã hóa Unicode vẫn là một lô; khác dấu là lô
   khác ("Lô Á", "A" không phải "Lô A"). `OrderLots` giữ một quy tắc cho cả Java và SQL: tách dấu (NFD)
-  trước khi hạ chữ vì database dùng locale `C`. Tên hiện ra là cách viết dùng gần nhất, thêm "Lô " phía trước nếu
+  trước khi hạ chữ vì database dùng locale `C`. Tên hiện ra là tên trong danh sách lô, thêm "Lô " phía trước nếu
   tên chưa bắt đầu bằng chữ đó; dữ liệu không bị sửa. Chủ tự chuẩn hóa các cách viết khác.
 - **Dòng lô trên 3 card**: cùng thứ tự ở cả 3 card (nhiều cuốn trước, rồi tiền, rồi tên), tối đa 3 lô, "Xem
   thêm N lô" mở cả 3 card cùng lúc, "Chưa có lô" ở cuối. Các dòng luôn cộng lại bằng số lớn (đọc chung một
   transaction); khối lượng từng lô ghi tới gram, số lớn giữ một số lẻ. Không có lô nào thì không hiện. Card rộng từ 340px: lô ở bên phải số lớn; hẹp hơn: bên dưới.
-- **Bấm một lô** trên card: tab Tất cả, lọc lô đó và Thêm sách đúng khoảng ngày của card, giữ ô tìm. **Bộ lọc →
-  Lô hàng** chỉ thêm điều kiện lô, giữ tab, ngày, từ tìm; danh sách gồm mọi lô đã dùng và "Chưa có lô". Đang
+- **Bấm một lô** trên card ở tab Tất cả (tab khác: §4.3): lọc lô đó và Thêm sách đúng khoảng ngày của card, giữ ô tìm. **Bộ lọc →
+  Lô hàng** chỉ thêm điều kiện lô, giữ tab, ngày, từ tìm; danh sách gồm mọi lô ở §4.4 và "Chưa có lô". Đang
   lọc lô thì card chỉ tính lô đó, theo ngày Thêm sách đang lọc hoặc **tất cả các ngày** nếu không lọc Thêm
   sách; tiêu đề card ghi rõ lô và khoảng ngày. Bấm card lần nữa hoặc Xóa lọc thì bỏ lọc lô.
 - Lọc cả lô và Thêm sách: **cùng một dòng** phải đúng cả hai. Dòng sách xanh dưới tên khách theo lô đang lọc.
 - API (OWNER): `lot` hoặc `noLot=true` ở `GET /orders`, `/stats`, `/sales-summary` (gửi cả hai, hoặc lô quá 60 ký
   tự: 400 `lot`). `sales-summary` thêm `all=true` (đi kèm ngày: 400 `soldFrom`) và trả `allDates`,
   `lots[{label, books, bookAmountVnd, weightGrams, booksMissingWeight}]` (`label` null = chưa có lô; trống khi
-  đang lọc lô). `GET /orders/lots?all=true` trả mọi lô, tối đa 500. Xuất Excel không lọc theo lô.
+  đang lọc lô). `GET /orders/lots?all=true` trả tên mọi lô trong danh sách. Xuất Excel không lọc theo lô.
+
+### 4.3 Số bán theo tab (owner duyệt 20/12/2026)
+
+- "Doanh thu" ở màn này là **tiền sách**, không gồm ship; giữ tên `Tổng tiền sách bán`. Không có ô lọc "loại đơn" riêng: tab là bộ lọc.
+- 3 card tính đúng những đơn của **tab và nút phụ** đang mở (Đang keep → Quá hạn chỉ tính đơn quá hạn). Không theo ô tìm.
+
+| Đang lọc ngày | Card cộng |
+|---|---|
+| Không, tab Tất cả | Sách có Ngày bán hôm nay (danh sách vẫn đủ mọi đơn) |
+| Không, tab khác (hoặc đang lọc lô) | Tất cả các ngày |
+| Ngày thêm sách | Dòng sách có Ngày bán trong khoảng |
+| Ngày tạo / Ngày bàn giao | Cả đơn tạo / bàn giao trong khoảng, gồm sách thêm sau |
+
+- Tiêu đề ghi đủ phạm vi: `Sách bán Đang keep · Quá hạn · tất cả các ngày`, `Tổng tiền sách bán đơn tạo 01/07 – 20/12/2026`.
+- Tất cả không cộng đơn hủy/hoàn. Tab **Hủy/Hoàn** hiện giá trị sách của các đơn đó với tên `Sách hủy/hoàn`, `Tiền sách hủy/hoàn`,
+  `Khối lượng hủy/hoàn` (nút phụ: `đã hủy`, `đã hoàn đơn`), số không tô xanh lá.
+- Bấm card ở tab Tất cả chưa lọc ngày: như §4.1. Đang lọc Thêm sách hoặc lô: bấm để bỏ lọc, ở lại tab. Còn lại card không bấm được.
+- Bấm lô ở tab khác, hoặc khi đang lọc Ngày tạo/Bàn giao: chỉ thêm lọc lô, giữ tab, nút phụ, ngày và ô tìm.
+- Từ ngày sau Đến ngày: không gọi API, giữ số cũ dưới tên cũ.
+- API: `sales-summary` nhận thêm `group`, `status`, `keepWarning`, `packing`, `createdFrom/To`, `completedFrom/To` cùng quy tắc và lỗi 400
+  như `GET /orders`; không gửi thì như cũ. Frontend gửi `all=true` khi không lọc Thêm sách, trừ tab Tất cả chưa lọc gì. **Deploy backend trước frontend.**
+
+### 4.4 Danh sách lô có quản lý (`ORDER-LOT-LIST-01`, owner duyệt 20/12/2026)
+
+- Bảng `order_lot` (V55) giữ tên và khóa `OrderLots.key`; dòng đơn vẫn lưu **tên lô**. V55 nạp sẵn mọi lô đang dùng, kể cả lô gõ nhầm.
+- Muốn có lô mới phải bấm **+ Tạo lô mới** ở ô Lô hàng hoặc ở **Quản lý lô** (nút cạnh Xuất Excel, chỉ OWNER). Lô lạ → 400 `lotLabel`,
+  nội dung đang nhập giữ nguyên. Chỉ khác hoa/thường, khoảng trắng thì dùng lô có sẵn. Chỉ khác dấu cách, gạch, dấu câu
+  (`T7-2026` và `T7 - 2026`) → 409 `lot_similar`, chủ chọn dùng lô có sẵn hoặc vẫn tạo riêng.
+- **Đổi tên** đổi mọi dòng mang lô; trùng lô khác → 409 `lot_exists`. **Xóa**: lô trống xóa sau một lần xác nhận; lô có sách phải
+  chọn lô đúng để **Gộp và xóa**, số cuốn khác lúc chủ xem → 409 `lot_changed`, hỏi lại. Áp dụng cho đơn mọi trạng thái, đã
+  hủy, trong Thùng rác; không đổi tiền, tồn, ngày bán, đối chiếu, version đơn. Không hoàn tác; có audit. Đang lọc lô bị đổi thì bộ lọc theo lô mới.
+- Mọi transaction ghi dòng sách gọi `OrderLotService.hold()` **trước khi ghi**; gộp/đổi tên đợi các transaction đó rồi mới chạy, nên lô
+  vừa gộp không quay lại. Code mới ghi `lot_label` phải giữ quy tắc này.
+- API OWNER dưới `/orders/lots`: `GET /manage` (kèm số cuốn), `POST`, `PUT /{id}` (`name`, `confirmSimilar`), `DELETE /{id}` (`expectedBooks`, `mergeIntoId`).
 
 ## 5. Thể loại sách ngoài (owner duyệt 01/12/2026)
 
@@ -226,7 +276,7 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 - **Sheet `Don hang`**, mỗi dòng sách trong đơn một dòng: Mã dòng · Mã khách · Tên khách · Nguồn
   khách (`Kênh · giá trị` từ hồ sơ hiện tại, ưu tiên như chip đơn) · Mã đơn · Trạng thái · Mã sách
   · Lô hàng · Ngày bán (`dd/MM/yy`) · Thể loại · Tên sách · Số lượng · Giá bán (0 hiện "-") · Trọng
-  lượng. Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
+  lượng · Mã combo (cột cuối từ 21/12, chỉ đọc, Nhập lại bỏ qua). Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
   chỉ có một sheet này. **Ô trắng = Nhập lại nhận sửa**, ô xám = không: đơn Nháp/Đang keep để trắng
   Lô hàng, Ngày bán, Số lượng, Giá bán, Trọng lượng (sách ngoài thêm Thể loại, Tên sách); **đơn Hoàn
   tất để trắng Lô hàng và Ngày bán** (từ 15/12/2026); đơn Đang đóng gói xám hết. File cũ có cột
@@ -243,7 +293,7 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 - **Cần tích mới làm**: cuốn web có mà file không có ở đơn Nháp/Đang keep (mặc định giữ lại, tích để xóa);
   dòng thêm có tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.
 - **Dòng lỗi bị bỏ qua kèm lý do, dòng khác vẫn nhập**: sai Mã đơn, Mã khách khác khách của đơn, Mã
-  dòng lặp hoặc thuộc đơn khác, số/ngày sai, thiếu lô ở dòng thêm mới hoặc dòng có thay đổi mà cả web lẫn file đều
+  dòng lặp hoặc thuộc đơn khác, số/ngày sai, lô chưa có trong danh sách (§4.4; "Chưa có lô …, tạo trong Quản lý lô."), thiếu lô ở dòng thêm mới hoặc dòng có thay đổi mà cả web lẫn file đều
   trống lô (17/12; ô trống vẫn giữ lô đang có trên web, dòng không đổi gì không báo), công thức không có kết quả, đơn Đang đóng gói có
   thay đổi ("chỉ để xem"), hoặc đơn Hoàn tất thêm dòng/sửa ngoài Lô hàng và Ngày bán. Mã dòng lặp thì bỏ qua mọi dòng
   mang mã đó. Cuốn của dòng lỗi (kể cả dòng sai Mã đơn) không bị coi là thiếu trong file. Tên khách khác hồ sơ
@@ -281,14 +331,14 @@ nhập Excel.
 - Chỉ khi thêm Sách ngoài. Bấm vào ô Tên sách hiện 10 tên dùng gần nhất; gõ thì lọc không dấu, mỗi từ gõ phải khớp
   đầu một từ trong tên. Tên trùng sau chuẩn hóa (§2) chỉ hiện một dòng, theo lần nhập mới nhất, kèm giá, gram, lô.
   Lấy từ mọi đơn trừ Thùng rác.
-- Chọn một tên điền **tên, trọng lượng, thể loại**; giá và lô không đổi, dưới ô giá ghi "Lần trước: …". Vẫn kiểm
+- Chọn một tên điền **tên, trọng lượng, thể loại**; giá và lô không đổi, dưới ô giá có nút "Dùng giá lần trước: …" (chỉ điền khi bấm). Vẫn kiểm
   trùng với sách website như §2.
 - Không tô sẵn dòng đầu: Enter giữ tên đang gõ, mũi tên rồi Enter mới chọn; Escape đóng danh sách trước. Lỗi tải gợi
   ý thì ô vẫn nhập bình thường.
 - `GET /orders/manual-titles?q=` (OWNER, `q` ≤ 300): `[{title, unitPriceVnd, unitWeightGrams, categoryCode,
   categoryName, lotLabel}]`.
 
-Ngoài phạm vi của §4.2, §7, §8 (owner 11/12): lô trên bill và Tổng quan, lọc lô khi xuất Excel, trang quản lý lô, ghi lô
+Ngoài phạm vi của §4.2, §7, §8 (owner 11/12): lô trên bill và Tổng quan, lọc lô khi xuất Excel, ghi lô
 cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và gram rất lớn là hợp lệ, không cảnh báo.
 
 ## 9. Tìm sách và tách đơn (owner duyệt 16/12/2026)
@@ -308,7 +358,7 @@ cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và 
   cọc ở lại đơn cũ. Không hỏi lý do, PIN hay cọc lại.
 - Đơn mới chép khách, người nhận, hãng, trạng thái, ngày bắt đầu/hạn/số lần gia hạn keep; phí ship, COD, hình thức thu để trống. Khách đã
   lưu trữ và đơn quá hạn vẫn tách được.
-- Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
+- Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, `combo_id`, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
   đơn mới có dòng mới. Phần giữ tồn chuyển thẳng (cả đơn Nháp), số còn bán không đổi lúc nào; mã Thiếu tồn vẫn thiếu ở cả hai đơn.
 - Cân nặng hai đơn tính lại (cân nhập tay của đơn cũ: giữ, cần xem lại), COD đơn cũ cần xem lại, phí ship đơn cũ giữ. Chính sách ship
   tính theo từng đơn nên có thể tăng tổng ship.

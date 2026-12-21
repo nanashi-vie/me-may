@@ -4,7 +4,7 @@ Quy tắc dữ liệu tại [DATA](../context/DATA.md), UI tại [DESIGN](DESIGN
 
 ## 1. Phạm vi
 
-OWNER tạo/sửa/ẩn/hiện sách, tồn và collection; STAFF chỉ đọc quản trị. Nhập thủ công
+OWNER tạo/sửa/ẩn/hiện sách, tồn và combo ([Combo sách](COMBOS.md)); STAFF chỉ đọc quản trị. Nhập thủ công
 upload vào phiên tạm trước rồi final tạoARCHIVED/PUBLISHED nguyên tử; import tạoARCHIVED có
 receipt theo [BOOK_IMPORT](BOOK_IMPORT.md). Quản lý đơn nội bộ theo [ORDERS](ORDERS.md).
 Mã MM là một mục sách với tồn gộp, dùng chung ảnh và khoảng giá.
@@ -16,9 +16,9 @@ V3/7cột tiếp tục không cần giá; editor bổ sung/sửa giá khi thêm 
 ## 2. Kiến trúc và giao dịch
 
 - Kế thừa session/CSRF/OWNER/STAFF của M1. Angular dùng standalone, Reactive Forms và HttpClient; không thêm state framework/UI kit.
-- Backend giữ modular monolith: catalogue điều phối aggregate, listing quản lý xuất bản, taxonomy cung cấp nhãn/collection, media quản lý provider, audit lưu lịch sử.
+- Backend giữ modular monolith: catalogue điều phối aggregate, listing quản lý xuất bản, taxonomy cung cấp nhãn/chủ đề, combo nằm ở package `combo`, media quản lý provider, audit lưu lịch sử.
 - Controller chỉ bind/validate DTO; service kiểm quyền và điều phối transaction; Spring JDBC truy cập PostgreSQL/Flyway hiện có.
-- BookCopy là gốc aggregate: mọi thay đổi nội dung, Listing, age/collection mapping, ảnh hoặc trạng thái đều phải kiểm và tăng version của BookCopy.
+- BookCopy là gốc aggregate: mọi thay đổi nội dung, Listing, age mapping, ảnh hoặc trạng thái đều phải kiểm và tăng version của BookCopy.
 - Một transaction DB gồm thay đổi dữ liệu và AuditEvent; lỗi audit thì rollback dữ liệu. Không giữ transaction/row lock trong lúc gọi Cloudinary.
 - Listing không có version độc lập trong M2 để tránh hai cơ chế chống ghi đè. Đây là cụ thể hóa mô hình version minh họa trong master.
 - API aggregate thay ví dụ tạo BookCopy/Listing hai bước; auth hiện hành không đổi.
@@ -47,6 +47,8 @@ Các bảng/constraint hiện hành; FK không cascade-delete bằng chứng/aud
 | listing_age_group | listing_id FK + age_group CHECK, composite PK chống trùng |
 | collection | bigint identity PK; name varchar(100) NOT NULL; slug varchar(120) UNIQUE NOT NULL; sort_order integer >=0; active boolean; version bigint; timestamps |
 | listing_collection | listing_id FK + collection_id FK, composite PK |
+
+`collection`/`listing_collection` là dữ liệu Bộ sưu tập cũ: từ COMBO-01 (21/12/2026) giữ nguyên trong DB nhưng không còn đọc/ghi; purge sách vẫn xóa dòng `listing_collection` của sách đó.
 | book_media | UUID PK; book_copy_id FK, có thể rỗng khi chờ dọn; role CHECK FRONT/BACK/SPINE/INSIDE_1/INSIDE_2/INSIDE_3/INSIDE_4/INSIDE_5; state CHECK UPLOADING/ACTIVE/DELETE_PENDING; storage_public_id UNIQUE NOT NULL; cloud asset ID/format/bytes/dimensions nullable trước upload; alt varchar(300), source_ref varchar(500) nullable; created_at/updated_at |
 | book_variant | UUID PK; book_copy_id FK; name tối đa100; stock0..999999; thứ tự và unique tên trong sách; chi tiết ở ARCHITECTURE/DATA |
 | audit_event | bigint identity PK; actor_id FK admin_user; target_type/target_id; action; before/after JSONB chỉ chứa field cho phép; aggregate_version; created_at |
@@ -62,7 +64,7 @@ Các bảng/constraint hiện hành; FK không cascade-delete bằng chứng/aud
 - reading_level: PRE_A1/A1/A2/B1/B2/C1/C2 hoặc null; không yêu cầu căn cứ khi gán mức.
 - Nhãn và thứ tự đọc theo DATA, Flyers/Key chung A2. Không suy ra level/tuổi từ nhau hoặc từ category.
 - Các enum cố định được seed/định nghĩa trong code, không làm trình chỉnh sửa danh sách mức/tuổi/thể loại trong M2.
-- Owner quản lý collection; collection inactive không được gán mới, mapping cũ giữ nguyên và hiện rõ là ngừng dùng. Không tự ẩn sách thành viên.
+- Bộ sưu tập đã gỡ (COMBO-01): không còn quản lý collection hay gán sách vào collection; nhóm sách bán chung dùng [Combo sách](COMBOS.md).
 - Không migrate bảng bán hàng trong ảnh; không chép tên khách hoặc coi giá bán lịch sử là giá tham khảo mới.
 
 ## 5. Validation, xuất bản và preview
@@ -88,10 +90,10 @@ Các bảng/constraint hiện hành; FK không cascade-delete bằng chứng/aud
 | Thao tác | STAFF | OWNER |
 |---|---|---|
 | List/detail/audit/preview quản trị | Có, mọi trạng thái | Có |
-| Tạo sách; sửa nội dung/ảnh/collection mapping mọi trạng thái | Không | Có |
+| Tạo sách; sửa nội dung/ảnh mọi trạng thái | Không | Có |
 | Sửa PUBLISHED hoặc ARCHIVED, kể cả ảnh | Không | Có |
 | Đổi publication hoặc availability | Không | Có |
-| Tạo/sửa/ẩn collection | Không | Có |
+| Tạo/sửa/nhân bản/ẩn/xuất bản combo | Không | Có |
 
 - Check role và trạng thái hiện tại trong service/transaction; frontend guard/nút ẩn không thay backend enforcement.
 - Dùng principal/session để lấy actor, không tin actor/version/timestamps do client giả làm metadata server.
@@ -122,12 +124,10 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 | GET /books/{id}/media/{role}/content | Stream bytes của media ACTIVE, kiểm session; không redirect sang cloud; `?size=320&format=webp` cho ảnh nhỏ |
 | GET /books/{id}/audit | page/size như list, 200 Page<AuditSummary>, mới nhất trước |
 | GET /taxonomy | category/ageGroups/bindings/readingLevels kèm code, label, sortOrder |
-| GET /collections | Danh sách collection active và inactive cho admin |
-| POST /collections | {name,slug,sortOrder,active}; Owner, 201 Collection |
-| PUT /collections/{id} | {version,name,sortOrder,active}; Owner, 200 Collection; slug bất biến |
+| (đã gỡ) /collections | Từ COMBO-01 không còn endpoint collection admin/public; combo dùng `/api/v1/admin/combos` ([Combo sách](COMBOS.md#7-api)) |
 
-- BookWrite canonical legacy giữ shape để hash import/final retry không đổi; gồm title,isbn,publisher,author,language,binding,conditionGrade,conditionNote,weightG,priceMinVnd,priceMaxVnd,description,categoryCode,ageGroups,readingLevel,readingVideoUrl,collectionIds,variants.
-- Field BookWrite nullable theo quy tắc sửa ARCHIVED; create/hiện lại kiểm đầy đủ, ageGroups/collectionIds là mảng không trùng (tối đa 4/100); PUT gửi đủ field, không chứa code/slug/publication/availability.
+- BookWrite canonical legacy giữ shape để hash import/final retry không đổi; gồm title,isbn,publisher,author,language,binding,conditionGrade,conditionNote,weightG,priceMinVnd,priceMaxVnd,description,categoryCode,ageGroups,readingLevel,readingVideoUrl,collectionIds,variants. `collectionIds` giữ trong shape để hash không đổi nhưng bị bỏ qua từ COMBO-01; frontend gửi `[]`.
+- Field BookWrite nullable theo quy tắc sửa ARCHIVED; create/hiện lại kiểm đầy đủ, ageGroups/collectionIds là mảng không trùng (tối đa 4/100; collectionIds vẫn kiểm trùng/quá 100 → 400 dù bị bỏ qua); PUT gửi đủ field, không chứa code/slug/publication/availability.
 - Field unknown/server-managed bị trả 400; không mass assignment. Tạo không nhận availability; publication optional chỉ nhận ARCHIVED/PUBLISHED.
 - BookDetail gồm id,bookCode,slug,version, các field BookWrite,publication,availability,publishedAt,createdAt,updatedAt và media[{id,role,alt,sourceRef,contentPath}],variants,totalStock.
 - BookSummary là id,bookCode,title,priceMinVnd,priceMaxVnd,publication,availability,version,updatedAt,frontContentPath?,totalStock,publishedAt; không có cloud URL hoặc dữ liệu nội bộ.
@@ -135,8 +135,7 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 - `Page<T>` = {items,page,size,totalElements,totalPages}; `BookPage` thêm `totalStock` (`SUM(book_variant.stock)` trên toàn tập sách chưa xóa khớp bộ lọc GET /books). Sort list updated_at DESC,id DESC, audit created_at DESC,id DESC.
 - q trim, tối đa 200 ký tự; mã so khớp không phân biệt hoa/thường, tên tìm substring không phân biệt hoa/thường, escape wildcard và bind SQL parameters.
 - Không hứa tìm admin tiếng Việt không dấu; publicsearch ở ARCHITECTURE. Filter admin không tự thêm filter public.
-- Metadata taxonomy giữ thứ tự DATA. Collection slug do Owner nhập, lowercase ASCII [a-z0-9]+(-[a-z0-9]+)*, tối đa 120; duplicate trả 409.
-- Collection response gồm id,name,slug,sortOrder,active,version,createdAt,updatedAt; GET /collections sắp sortOrder ASC,id ASC. AuditSummary gồm id,actorId,action,before,after,aggregateVersion,createdAt.
+- Metadata taxonomy giữ thứ tự DATA. AuditSummary gồm id,actorId,action,before,after,aggregateVersion,createdAt.
 - Mọi mutation gửi CSRF token mới theo cơ chế M1, credentials và version hiện tại; GET không thay dữ liệu.
 - Public/wishlist có contract riêng tại ARCHITECTURE; import tại BOOK_IMPORT.
 
@@ -147,7 +146,7 @@ Các path dưới đây có prefix `/api/v1/admin`. ID bigint trả qua JSON dư
 - Adapter HTTP giữ presence riêng trước canonical BookWrite; thiếu note/grade/U
   khi update giữ dữ liệu đã lưu, null explicit xóa field optional. Alias note
   khác nội dung trả400. Stock null, mixed stock+variants hoặc vượt limit trả400.
-- Thiếu stock/variants khi update giữ tồn; create phải có một nguồn tồn.
+- Thiếu stock/variants khi update giữ tồn; create phải có một nguồn tồn. Sách cũng có thể sinh từ Sách ngoài trong đơn, Chưa xuất bản, tồn 0 ([ORDER_ITEMS §1](ORDER_ITEMS.md#1-item-catalogmanual-và-giá-chốt-từng-cuốn)).
   Legacy variants vẫn nhận và giữ validation cũ; không tự delete/recreate ID.
 - Các optional field mới tham gia audit/no-op/final fingerprint; giữ serialization
   canonical legacy và retry consumed session cũ. Server không tính lại giá cuối.
@@ -208,7 +207,7 @@ Quy trình upload/thay slot:
 - Hai request cùng version: tối đa một request thành công; request còn lại rollback toàn bộ và trả 409 currentVersion, không tự merge hoặc retry mutation.
 - Kiểm quyền theo trạng thái hiện tại và kiểm version trong cùng transaction; mọi ghi kiểm OWNER đang active tại transaction.
 - No-op trả snapshot hiện tại, không tăng version hoặc tạo audit; vẫn phải qua quyền/version/validation. Request publication cùng trạng thái không tạo mốc publish mới.
-- Audit ghi CREATE, UPDATE, PUBLICATION_CHANGED, MEDIA_ATTACHED/REPLACED/UPDATED/REMOVED; collection có CREATE/UPDATE riêng.
+- Audit ghi CREATE, UPDATE, PUBLICATION_CHANGED, MEDIA_ATTACHED/REPLACED/UPDATED/REMOVED; combo có `COMBO_CREATE/UPDATE/STATUS/MEDIA` riêng.
 - Before/after chỉ field nghiệp vụ thay đổi; media ghi ID/role thay vì signed URL, source_ref nội bộ không public. Actor/time/version lấy server; không audit cookie/password/token/file bytes.
 - Audit API chỉ đọc, không có sửa/xóa. Lỗi cloud upload hoặc request bị từ chối không sinh event thành công; dùng technical log không có secret để điều tra.
 
@@ -301,16 +300,16 @@ Thay quy tắc6ảnh/tạoPUBLISHED-only trước đây; không đổi kiến tr
 - Admin detail/preview/publicBook trả features:[{code,label}] theo position;
   canonical BookWrite/import receiptsV1–V4 giữ bytecompat, features nằm HTTP extras.
 - Public projection dùng JSON aggregation trong query catalogue, không thêm JDBC
-  query mỗi book. Bao phủ list/detail/home/related/collection/lookup/flashsale.
+  query mỗi book. Bao phủ list/detail/home/related/lookup/flashsale.
 - Tag không thay category/binding/grade/flashsale; không filter/search/AI tự gán.
   UI và tiêu chí accessibility ở DESIGN; migration/rollout ở BOOK_ENTRY_ROLLOUT.
 
 ## 13. Kệ sách Trang chủ 10 cuốn & Cấu hình sách nổi bật (`V16`) — 07/11/2026
 
-- `GET /api/v1/home`: mỗi kệ trả tối đa **10 cuốn**. Hệ thống lấy các sách đã ghim trong `home_featured_item` theo `position ASC` đang thỏa `PUBLISHED` + `AVAILABLE` và đúng phạm vi thể loại/bộ sưu tập của kệ trước; nếu chưa đủ 10 cuốn thì tự động lấy bù sách mới nhất (`preferAvailable = true`, không trùng lặp) cho đủ tối đa 10 cuốn.
+- `GET /api/v1/home`: mỗi kệ trả tối đa **10 cuốn**. Hệ thống lấy các sách đã ghim trong `home_featured_item` theo `position ASC` đang thỏa `PUBLISHED` + `AVAILABLE` và đúng phạm vi thể loại của kệ trước; nếu chưa đủ 10 cuốn thì tự động lấy bù sách mới nhất (`preferAvailable = true`, không trùng lặp) cho đủ tối đa 10 cuốn.
 - `GET /api/v1/admin/home-featured`: trả `version` và danh sách các kệ trên Home kèm các cuốn đang ghim và cờ `activeOnHome`.
 - `GET /api/v1/admin/home-featured/candidates?shelfKey=...&q=...`: gợi ý tối đa 20 sách `PUBLISHED` + `AVAILABLE` thuộc phạm vi kệ khớp từ khóa `q` (mã sách, tên sách, NXB).
-- `PUT /api/v1/admin/home-featured`: chỉ `OWNER`, kiểm tra `version` (409 nếu lệch), tối đa 10 mã sách/kệ, không trùng mã trong cùng kệ, đúng phạm vi thể loại/bộ sưu tập; ghi audit `HOME_FEATURED` và kích hoạt `PublicCacheInvalidation`.
+- `PUT /api/v1/admin/home-featured`: chỉ `OWNER`, kiểm tra `version` (409 nếu lệch), tối đa 10 mã sách/kệ, không trùng mã trong cùng kệ, đúng phạm vi thể loại; key kệ `COLLECTION:` cũ trả 400 (dòng ghim cũ giữ trong DB, không đọc); ghi audit `HOME_FEATURED` và kích hoạt `PublicCacheInvalidation`.
 
 ## Thao tác từ danh sách
 
@@ -350,7 +349,7 @@ phân biệt tất cả, công khai, ẩn từng đăng và chưa xuất bản.
 - Xét tên, thể loại, kiểu bìa khi áp dụng, NXB, tác giả, ngôn ngữ, hai đầu
   khoảng giá, gram, đơn giá/kg, mô tả, tuổi, mức đọc, video, đặc điểm, FRONT/BACK
   đang gắn và có hiệu lực. Null, chuỗi trắng, danh sách rỗng, Chưa xác định
-  được tính là thiếu. ISBN, ghi chú nội bộ, bộ sưu tập, trường hệ thống,
+  được tính là thiếu. ISBN, ghi chú nội bộ, trường hệ thống,
   tình trạng legacy và metadata/ảnh tùy chọn nằm ngoài bộ rà. Tồn 0 hợp lệ.
 - Trường tùy chọn thiếu vẫn có thể xuất bản. Khi đổi sang thể loại cần kiểu
   bìa hoặc xóa kiểu bìa của sách công khai, phải chọn Paperback/Hardcover.
@@ -377,4 +376,4 @@ Duyệt 14/12/2026 (`BOOK-URL-01`, [spec](../specs/BOOK_URLS.md)).
 - Trang sách là `/sach/<tên-không-dấu>-<mã thường>`, ví dụ `/sach/365-stories-and-rhymes-for-girls-mm-000767`. Backend tính `urlSlug` lúc đọc bằng `BookUrls.slug(title, bookCode)`: phần tên tối đa 80 ký tự, tên rỗng thì chỉ còn mã. Không lưu vào DB.
 - `listing.slug` (= mã thường) vẫn là khóa của API `/api/v1/books/{slug}` và URL ảnh. Frontend lấy mã ở cuối URL bằng `bookCodeFromParam` và dựng link bằng `bookPath`.
 - Link chỉ có mã, tên cũ hoặc viết hoa: SSR trả 301 về link đúng (giữ query), trình duyệt dùng `replaceState`. Không có mã thì 404.
-- Worker phục vụ `/robots.txt` (chặn `/admin`, `/quan-tam`) và `/sitemap.xml` dựng từ `GET /api/v1/sitemap` theo origin của request. Sitemap gồm trang chủ, `/sach`, bộ sưu tập, chủ đề có sách và sách `PUBLISHED` chưa xóa.
+- Worker phục vụ `/robots.txt` (chặn `/admin`, `/quan-tam`) và `/sitemap.xml` dựng từ `GET /api/v1/sitemap` theo origin của request. Sitemap gồm trang chủ, `/sach`, chủ đề có sách, sách `PUBLISHED` chưa xóa, `/combo-sach` và mọi combo `PUBLISHED`. `/bo-suu-tap` và `/bo-suu-tap/*` trả 301 về `/combo-sach`.

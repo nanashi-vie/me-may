@@ -31,6 +31,7 @@ class OrderExcelExportTest extends OrderTestSupport {
  private Sheet sheet(byte[] bytes)throws Exception{return new XSSFWorkbook(new ByteArrayInputStream(bytes)).getSheet(OrderExcelFormat.MAIN);}
  private static String text(Row r,int c){var cell=r.getCell(c);return cell==null||cell.getCellType()==CellType.BLANK?"":cell.getStringCellValue();}
  private static List<String> column(Sheet s,int c){return IntStream.rangeClosed(1,s.getLastRowNum()).mapToObj(i->text(s.getRow(i),c)).toList();}
+ @org.junit.jupiter.api.BeforeEach void knownLots(){lots("@lot","Lô 1");}
  @Test void exportsAllColumnsSortedByCustomerThenOrder()throws Exception{
   var web=ready();jdbc.update("update listing set category_id=(select id from category where code='BOARD_BOOK') where book_copy_id=?",Long.parseLong(web.id()));jdbc.update("update book_variant set stock=5 where book_copy_id=?",Long.parseLong(web.id()));
   long b=order("B Khách"),a2=order("a Khách"),a1=order("a Khách");
@@ -39,9 +40,9 @@ class OrderExcelExportTest extends OrderTestSupport {
   line(a2,"MANUAL",null,"Second order",1000,DAY.minusDays(5).toString(),null,null);
   status(b,"KEEPING");status(a1,"COMPLETED");
   var s=sheet(export.render(range(FROM,TO),owner));
-  var h=s.getRow(0);assertThat(h.getLastCellNum()).isEqualTo((short)14);
-  assertThat(IntStream.range(0,14).mapToObj(c->text(h,c)).toList()).containsExactlyElementsOf(OrderExcelFormat.HEADERS);
-  assertThat(OrderExcelFormat.HEADERS).containsExactly("Mã dòng","Mã khách","Tên khách","Nguồn khách","Mã đơn","Trạng thái","Mã sách","Lô hàng","Ngày bán","Thể loại","Tên sách","Số lượng","Giá bán","Trọng lượng");
+  var h=s.getRow(0);assertThat(h.getLastCellNum()).isEqualTo((short)15);
+  assertThat(IntStream.range(0,15).mapToObj(c->text(h,c)).toList()).containsExactlyElementsOf(OrderExcelFormat.HEADERS);
+  assertThat(OrderExcelFormat.HEADERS).containsExactly("Mã dòng","Mã khách","Tên khách","Nguồn khách","Mã đơn","Trạng thái","Mã sách","Lô hàng","Ngày bán","Thể loại","Tên sách","Số lượng","Giá bán","Trọng lượng","Mã combo");
   assertThat(column(s,ORDER)).containsExactly(code(a2),code(a1),code(b));
   var r=s.getRow(2);assertThat(text(r,ID)).isEqualTo(Long.toString(first));assertThat(r.getCell(ID).getCellType()).isEqualTo(CellType.STRING);
   assertThat(text(r,CUSTOMER_CODE)).isEqualTo("KH-TEST");assertThat(text(r,CUSTOMER)).isEqualTo("a Khách");assertThat(text(r,STATUS)).isEqualTo("Hoàn tất");
@@ -89,7 +90,7 @@ class OrderExcelExportTest extends OrderTestSupport {
   assertThat(white(completed.getRow(1))).containsExactly(LOT,SOLD);assertThat(white(completed.getRow(2))).containsExactly(LOT,SOLD);
   assertThat(completed.getRow(1).getCell(SOLD).getCellStyle().getDataFormatString()).isEqualTo("dd/MM/yy");
  }
- private static List<Integer> white(Row r){return IntStream.range(0,14).filter(c->r.getCell(c).getCellStyle().getFillPattern()==FillPatternType.NO_FILL).boxed().toList();}
+ private static List<Integer> white(Row r){return IntStream.range(0,15).filter(c->r.getCell(c).getCellStyle().getFillPattern()==FillPatternType.NO_FILL).boxed().toList();}
  @Test void zeroPriceShowsDashAndFormulaLikeTextStaysText()throws Exception{
   long o=order("Z");line(o,"MANUAL",null,"=1+1",0,DAY.toString(),"@lot",null);
   var r=sheet(export.render(range(FROM,TO),owner)).getRow(1);

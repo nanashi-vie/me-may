@@ -14,10 +14,11 @@ import static vn.memay.order.OrderValidation.*;
 @Service
 public class OrderSplitService {
  static final int NOTE_MAX=1000;
- private final OrderRepository db;private final OrderMutations mutations;private final OrderDraftService drafts;private final OrderInventory inventory;private final BookStockService stock;
- public OrderSplitService(OrderRepository db,OrderMutations mutations,OrderDraftService drafts,OrderInventory inventory,BookStockService stock){this.db=db;this.mutations=mutations;this.drafts=drafts;this.inventory=inventory;this.stock=stock;}
+ private final OrderRepository db;private final OrderMutations mutations;private final OrderDraftService drafts;private final OrderInventory inventory;private final BookStockService stock;private final OrderLotService lots;
+ public OrderSplitService(OrderRepository db,OrderMutations mutations,OrderDraftService drafts,OrderInventory inventory,BookStockService stock,OrderLotService lots){this.db=db;this.mutations=mutations;this.drafts=drafts;this.inventory=inventory;this.stock=stock;this.lots=lots;}
 
  public MutationResult split(long id,SplitRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"ORDER_SPLIT",id,r.meta(),r,()->{
+  lots.hold(); // A split line copies its lot name.
   var d=db.require(id,false);transition(d.status()==Status.DRAFT||d.status()==Status.KEEPING);boolean kept=d.status()==Status.KEEPING;
   var moved=chosen(d,r.items());
   long money=number(r.transferAmount(),"transferAmount",0,d.totals().paidAmount());
@@ -27,7 +28,7 @@ public class OrderSplitService {
   long created=db.jdbc.queryForObject("insert into orders(customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,status,fulfillment_type,keep_started_at,keep_until,keep_extension_count,required_deposit_vnd,recipient_name,recipient_phone,shipping_address,shipping_provider,created_by,created_at,updated_at) select customer_id,customer_code_snapshot,customer_name_snapshot,customer_phone_snapshot,status,fulfillment_type,keep_started_at,keep_until,keep_extension_count,required_deposit_vnd,recipient_name,recipient_phone,shipping_address,shipping_provider,?,?,? from orders where id=? returning id",Long.class,actor.getId(),now,now,id);
   for(var e:moved.entrySet()){var item=e.getKey();long line=Long.parseLong(item.id()),quantity=e.getValue();
    if(quantity==item.quantity()){db.jdbc.update("update order_items set order_id=? where id=? and order_id=?",created,line,id);continue;}
-   db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id,checked_at,checked_by) select ?,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,?,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id,checked_at,checked_by from order_items where id=?",created,quantity,line);
+   db.jdbc.update("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id,checked_at,checked_by,combo_id) select ?,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,?,unit_weight_grams,manual_match_override_reason,manual_match_evidence,created_by,added_at,sold_on,lot_label,category_id,flash_sale_campaign_id,checked_at,checked_by,combo_id from order_items where id=?",created,quantity,line);
    db.jdbc.update("update order_items set quantity=quantity-? where id=?",quantity,line);
   }
   inventory.moveHeld(id,created);if(kept){inventory.verify(id,"ACTIVE");inventory.verify(created,"ACTIVE");}

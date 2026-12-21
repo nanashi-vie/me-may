@@ -10,7 +10,6 @@ import java.sql.SQLException;
 import vn.memay.common.AdminApiException;
 import vn.memay.media.MediaReadService;
 import vn.memay.catalogue.PublicCatalogueDtos.*;
-import vn.memay.catalogue.PublicCatalogueDtos.Collection;
 
 @Service
 @Transactional(readOnly = true)
@@ -22,8 +21,11 @@ public class PublicCatalogueService {
     private HeroBannerService heroBanners;
 
     private final MediaReadService mediaReader;
+    private final vn.memay.combo.PublicComboService combos;
 
-    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader) {
+    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader,
+            vn.memay.combo.PublicComboService combos) {
+        this.combos = combos;
         this.jdbc = jdbc;
         this.mediaReader = mediaReader;
     }
@@ -41,18 +43,36 @@ public class PublicCatalogueService {
 
     private static final java.util.regex.Pattern TOPIC_SLUG = java.util.regex.Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
 
-    public BookDtos.Page<Book> list(String q, String category, String binding, List<String> ages, String sort, int page,
-            String collection) {
-        return list(q, category, binding, ages, sort, page, collection, List.of(), false);
+    /** Customer filters: values inside one list are alternatives, the lists narrow each other. */
+    public record Filter(String q, String category, String binding, List<String> ages, List<String> prices,
+            List<String> levels, List<String> features, List<String> topics, String sort, int page) {
+        static Filter shelf(String category, String topic) {
+            return new Filter(null, category, null, null, null, null, null, topic == null ? null : List.of(topic),
+                    "newest", 0);
+        }
     }
 
-    public BookDtos.Page<Book> list(String q, String category, String binding, List<String> ages, String sort, int page,
-            String collection, List<String> topics) {
-        return list(q, category, binding, ages, sort, page, collection, topics, false);
+    /** The price on the book card: the running campaign price, else the lowest list price. */
+    private static final String SHOWN_PRICE = "(case when " + SALE + " then fs.sale_price_vnd else l.price_min_vnd end)";
+    private static final Map<String, String> PRICE_RANGES = Map.of(
+            "UNDER_30K", SHOWN_PRICE + "<30000",
+            "FROM_30K_TO_50K", "(" + SHOWN_PRICE + ">=30000 and " + SHOWN_PRICE + "<50000)",
+            "FROM_50K_TO_100K", "(" + SHOWN_PRICE + ">=50000 and " + SHOWN_PRICE + "<100000)",
+            "FROM_100K", SHOWN_PRICE + ">=100000");
+
+    private static List<String> distinct(List<String> values) {
+        return values == null ? List.of() : values.stream().distinct().toList();
     }
 
-    private BookDtos.Page<Book> list(String q, String category, String binding, List<String> ages, String sort,
-            int page, String collection, List<String> topics, boolean preferAvailable) {
+    public BookDtos.Page<Book> list(Filter filter) {
+        return list(filter, false);
+    }
+
+    private BookDtos.Page<Book> list(Filter filter, boolean preferAvailable) {
+        String q = filter.q(), category = filter.category(), binding = filter.binding(), sort = filter.sort();
+        int page = filter.page();
+        List<String> ages = distinct(filter.ages()), prices = distinct(filter.prices()),
+                levels = distinct(filter.levels()), features = distinct(filter.features());
         if (page < 0)
             throw AdminApiException.field("page", "Trang không hợp lệ");
         q = BookValidation.trim(q);
@@ -60,15 +80,19 @@ public class PublicCatalogueService {
             throw AdminApiException.field("q", "Tối đa200 ký tự");
         if (!List.of("newest", "price_asc", "price_desc").contains(sort))
             throw AdminApiException.field("sort", "Thứ tự không hợp lệ");
-        if (ages == null)
-            ages = List.of();
         if (ages.size() > 4 || !BookValidation.AGES.containsAll(ages))
             throw AdminApiException.field("age", "Nhóm tuổi không hợp lệ");
-        List<String> topicSlugs = normalizeTopicSlugs(topics);
+        if (!PRICE_RANGES.keySet().containsAll(prices))
+            throw AdminApiException.field("price", "Khoảng giá không hợp lệ");
+        if (!BookValidation.LEVELS.containsAll(levels))
+            throw AdminApiException.field("level", "Trình độ đọc không hợp lệ");
+        if (features.size() > 20)
+            throw AdminApiException.field("feature", "Quá nhiều lựa chọn tương tác");
+        List<String> topicSlugs = normalizeTopicSlugs(filter.topics());
         if (category != null
                 && !jdbc.queryForObject("select exists(select 1 from category where code=?)", Boolean.class, category))
             throw AdminApiException.field("category", "Thể loại không hợp lệ");
-        if (!BookValidation.usesBinding(category))
+        if ("BOARD_BOOK".equals(category))
             binding = null;
         if (binding != null && !List.of("ALL", "PAPERBACK", "HARDCOVER").contains(binding))
             throw AdminApiException.field("binding", "Kiểu bìa không hợp lệ");
@@ -89,7 +113,8 @@ public class PublicCatalogueService {
             args.add(category);
         }
         if (binding != null && !binding.equals("ALL")) {
-            where.append(" and b.binding=?");
+            // Board books are always hardcover and store no binding.
+            where.append(binding.equals("HARDCOVER") ? " and (b.binding=? or c.code='BOARD_BOOK')" : " and b.binding=?");
             args.add(binding);
         }
         if (!ages.isEmpty()) {
@@ -97,11 +122,16 @@ public class PublicCatalogueService {
                     + String.join(",", Collections.nCopies(ages.size(), "?")) + "))");
             args.addAll(ages);
         }
-        if (collection != null) {
-            collection(collection);
-            where.append(
-                    " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
-            args.add(collection);
+        if (!prices.isEmpty())
+            where.append(" and (").append(String.join(" or ", prices.stream().map(PRICE_RANGES::get).toList())).append(")");
+        if (!levels.isEmpty()) {
+            where.append(" and l.reading_level in (" + marks(levels.size()) + ")");
+            args.addAll(levels);
+        }
+        if (!features.isEmpty()) {
+            where.append(" and exists(select 1 from listing_feature lf where lf.listing_id=l.id and lf.feature_code in ("
+                    + marks(features.size()) + "))");
+            args.addAll(features);
         }
         if (!topicSlugs.isEmpty()) {
             where.append(" and exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and tp.slug in ("
@@ -154,7 +184,7 @@ public class PublicCatalogueService {
                             + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and l.category_id = ? order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10", currentId, categoryId);
         }
 
-        return new RelatedBooks(samePublisher, sameCategory);
+        return new RelatedBooks(samePublisher, sameCategory, combos.containing(currentId));
     }
 
     public List<Book> lookup(List<String> codes) {
@@ -406,16 +436,6 @@ public class PublicCatalogueService {
         return slugs.stream().filter(bySlug::containsKey).map(bySlug::get).toList();
     }
 
-    public List<Collection> collections() {
-        return jdbc.query("select slug,name from collection where active order by sort_order,id",
-                (r, n) -> new Collection(r.getString(1), r.getString(2)));
-    }
-
-    public Collection collection(String slug) {
-        return collections().stream().filter(c -> c.slug().equals(slug)).findFirst()
-                .orElseThrow(() -> new AdminApiException(404, "not_found"));
-    }
-
     public List<TopicSummary> topics() {
         return resolveTopics(false, null);
     }
@@ -429,16 +449,15 @@ public class PublicCatalogueService {
 
     public Home home() {
         List<Shelf> shelves = new ArrayList<>();
-        shelf(shelves, "NEWEST", "Sách mới đăng", "/sach", null, null, null);
-        shelf(shelves, "CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null, null);
-        shelf(shelves, "CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK", null, null);
-        List<Collection> featuredTopics = jdbc.query(
+        shelf(shelves, "NEWEST", "Sách mới đăng", "/sach", null, null);
+        shelf(shelves, "CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null);
+        shelf(shelves, "CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK", null);
+        record FeaturedTopic(String slug, String name) {}
+        List<FeaturedTopic> featuredTopics = jdbc.query(
                 "select slug, name from topic where active and featured_on_home order by sort_order, id",
-                (r, n) -> new Collection(r.getString(1), r.getString(2)));
-        for (Collection tp : featuredTopics)
-            shelf(shelves, "TOPIC:" + tp.slug(), tp.name(), "/chu-de/" + tp.slug(), null, null, tp.slug());
-        for (Collection c : collections().stream().limit(2).toList())
-            shelf(shelves, "COLLECTION:" + c.slug(), c.name(), "/bo-suu-tap/" + c.slug(), null, c.slug(), null);
+                (r, n) -> new FeaturedTopic(r.getString(1), r.getString(2)));
+        for (FeaturedTopic tp : featuredTopics)
+            shelf(shelves, "TOPIC:" + tp.slug(), tp.name(), "/chu-de/" + tp.slug(), null, tp.slug());
         return new Home(shelves, heroBanners.published(), resolveTopics(true, null));
     }
 
@@ -548,7 +567,7 @@ public class PublicCatalogueService {
     }
 
     private void shelf(List<Shelf> rows, String shelfKey, String title, String href, String category,
-            String collection, String topic) {
+            String topic) {
         StringBuilder pinnedWhere = new StringBuilder(
                 " join home_featured_item hfi on hfi.listing_id=l.id where hfi.shelf_key=? and l.publication_status='PUBLISHED' and b.deleted_at is null and b.availability='AVAILABLE'");
         List<Object> args = new ArrayList<>();
@@ -556,11 +575,6 @@ public class PublicCatalogueService {
         if (category != null) {
             pinnedWhere.append(" and c.code=?");
             args.add(category);
-        }
-        if (collection != null) {
-            pinnedWhere.append(
-                    " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
-            args.add(collection);
         }
         if (topic != null) {
             pinnedWhere.append(
@@ -573,8 +587,7 @@ public class PublicCatalogueService {
             Set<String> seenIds = new HashSet<>();
             for (Book b : combined)
                 seenIds.add(b.id());
-            List<Book> autoItems = list(null, category, null, List.of(), "newest", 0, collection,
-                    topic == null ? List.of() : List.of(topic), true).items();
+            List<Book> autoItems = list(Filter.shelf(category, topic), true).items();
             for (Book b : autoItems) {
                 if (combined.size() >= 10)
                     break;

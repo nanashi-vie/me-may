@@ -32,7 +32,7 @@ Fixture CSV và wireframe M0 được giữ làm bằng chứng thiết kế tr�
 | age_groups | Mapping listing | Chọn nhiều nhóm trong 0–3 / 4–6 / 7–9 / 10+; để trống nếu chưa xác định, không tự suy từ mức đọc |
 | reading_level | Listing | Một trong Pre A1 / A1 / A2 / B1 / B2 / C1 / C2 hoặc chưa xác định; nhãn Cambridge theo bảng bên dưới |
 | reading_video_url | Listing | Link ngoài tới video đọc sách, tùy chọn; không upload video hoặc lưu bản sách trong MVP |
-| collection | Mapping | Bộ sưu tập biên tập; không phải bộ lọc chủ đề của MVP |
+| collection | Mapping (đã gỡ) | Bộ sưu tập cũ; từ COMBO-01 dữ liệu giữ trong DB nhưng không đọc/ghi. `collectionIds` trong API sách vẫn nhận, kiểm trùng/>100 (400) để giữ hash, rồi bỏ qua |
 | ảnh tối đa8vai trò | BookMedia | FRONT/BACK bắt buộc khi xuất bản; SPINE và INSIDE_1..INSIDE_5 tùy chọn; bìa trước là thumbnail; fixture không có ảnh |
 | media type/order/alt | BookMedia | Tám vai trò theo thứ tự FRONT/BACK/SPINE/INSIDE_1..INSIDE_5, mỗi vai trò tối đa một ảnh ACTIVE; metadata từng ảnh, không gom URL thành chuỗi. Ghi chú riêng nằm trong condition_note; ảnh/video/tình trạng bản cụ thể xác nhận qua Zalo |
 | source_ref | BookMedia | Tùy chọn, tham chiếu nguồn ảnh nội bộ không chứa dữ liệu khách; không public mặc định |
@@ -120,7 +120,7 @@ chung. Luồng, xung đột và giới hạn ở [BOOK_IMPORT](../product/BOOK_I
 | the_loai, kieu_bia, trinh_do_doc, tinh_trang | Nhãn hoặc mã (không phân biệt hoa/thường) | → mã; nhãn legacy V2–V4 vẫn nhận |
 | dac_diem | `;` nhãn/mã đặc điểm, giữ thứ tự, tối đa 3 | → mã; mã inactive đang lưu được giữ |
 | do_tuoi | `;` nhãn/mã nhóm tuổi | → mã, sắp theo thứ tự tuổi |
-| bo_suu_tap | `;` tên/slug | → slug, sắp theo slug |
+| bo_suu_tap | Giữ cột, xuất để trống | Nhập bỏ qua giá trị (COMBO-01), không tính là thay đổi |
 | link_video, mo_ta_sach, ghi_chu_noi_bo | Sửa được | CRLF→LF; mô tả/ghi chú giữ xuống dòng |
 | trong_luong_g, don_gia_kg, gia_tu, gia_den, ton_kho, thung | Số nguyên | bỏ `.0`; ton_kho là tổng tồn gộp |
 
@@ -162,7 +162,7 @@ editor rồi tự xuất bản. Hai dòng giống nhau vẫn tạo hai sách tro
 | mo_ta_sach | Không | Text tối đa10000 |
 | trinh_do_doc | Không | Nhãn website hoặc PRE_A1/A1/A2/B1/B2/C1/C2; trống là chưa xác định |
 | link_video | Không | AbsoluteHTTPS plain text theo editor, không fetch URL |
-| bo_suu_tap | Không | Slugactive, ngăn`;`, tốiđa100, khôngtrùng |
+| bo_suu_tap | Không | Bỏ qua giá trị từ COMBO-01 (trước đó: slug active, ngăn `;`, tối đa 100) |
 
 Nhãn/code V2 bỏ khoảngtrắng đầu/cuối, không phân biệt hoa thường; chỉ ánh xạ
 alias biết trước, không đoán gần đúng. [Bảng nhãn](../product/BOOK_IMPORT.md#format-v2--chốt0111).
@@ -305,6 +305,7 @@ V50 (09/12/2026) xóa `orders.discount_amount` (giảm giá đơn chưa từng d
 V51 (10/12/2026) thêm `order_items.checked_at/checked_by` (dấu đối chiếu, nullable), đánh dấu sẵn mọi dòng của đơn
 Đang đóng gói/Hoàn tất, và đổi mọi `orders.fulfillment_type` thành KEEP (mặc định KEEP; CHECK cũ giữ nguyên).
 V52 (11/12/2026) bỏ CHECK `order_items_lot_manual_check`: `lot_label` dùng cho cả dòng CATALOG; không đổi dữ liệu cũ.
+V55 (20/12/2026) thêm `order_lot(id, name, key UNIQUE, created_at, created_by)`, nạp từ các `lot_label` đang có; không sửa `order_items`.
 Customer.orderCount là read aggregate OWNER, không lưu cột counter; STAFF null.
 Bằng chứng transaction/concurrency/privacy: [ORDER_VERIFICATION](../verification/ORDER_VERIFICATION.md).
 
@@ -328,6 +329,16 @@ attendance_month_note(month DATE PK (ngày 01), note_text TEXT, version BIGINT, 
 ```
 
 Ghi chú tháng tối đa 2000 ký tự cho dữ liệu mới; bản ghép từ dữ liệu cũ có thể dài hơn. Contract: [ATTENDANCE](../product/ATTENDANCE.md#7-cấu-trúc-dữ-liệu).
+
+## Combo sách — V56 (21/12/2026)
+
+- `combo` (mã `CB-000001` từ `combo_code_seq`, tên, mô tả, `price_vnd` 1..999999999999 hoặc NULL khi Ẩn,
+  `status` HIDDEN/PUBLISHED/RETIRED, `source_combo_id`, `request_id` unique theo người tạo, `published_at`,
+  `version`), `combo_item` (mã MM, mỗi mã 1 cuốn, `position`), `combo_image` (0..7 → `hero_banner_upload`),
+  `combo_topic`, `combo_age_group`. Cột mới `hero_banner_upload.purpose` (BANNER/COMBO) và
+  `order_items.combo_id` (chỉ dòng CATALOG).
+- Không lưu số cuốn, giá lẻ tham chiếu, còn/hết hay slug. V56 chỉ thêm; bảng `collection*` giữ nguyên.
+  Quy tắc đầy đủ ở [Combo sách](../product/COMBOS.md).
 
 ## Tham chiếu vị trí lưu trữ
 

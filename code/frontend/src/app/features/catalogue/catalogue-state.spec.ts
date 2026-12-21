@@ -56,6 +56,9 @@ describe('Public catalogue state', () => {
       category: 'BOARD_BOOK',
       binding: '',
       age: ['AGE_4_6'],
+      price: [],
+      level: [],
+      feature: [],
       topic: [],
       sort: 'newest',
       page: 1,
@@ -70,6 +73,13 @@ describe('Public catalogue state', () => {
     expect(
       filterParams({ ...readFilters(convertToParamMap({})), q: 'MM-000001', page: 2 }),
     ).toEqual({ q: 'MM-000001', page: 2 });
+  });
+  it('round-trips price, level and feature, and keeps binding without a category', () => {
+    const params = { binding: 'HARDCOVER', price: ['UNDER_30K', 'FROM_100K'], level: ['A1'], feature: ['FLAP', 'POP_UP'] };
+    expect(filterParams(readFilters(convertToParamMap(params)))).toEqual(params);
+    expect(
+      filterParams(readFilters(convertToParamMap({ price: ['CHEAP', 'UNDER_30K', 'UNDER_30K'], level: 'Z9', feature: "x'--" }))),
+    ).toEqual({ price: ['UNDER_30K'] });
   });
   it('joins only populated title fields without excess separators', () => {
     expect(bookTitle(book)).toBe('A book | Author | 4–6');

@@ -77,6 +77,7 @@ public class BookTrashService {
                 select id from book_copy b where deleted_at<=?
                 and not exists(select 1 from order_items i where i.book_copy_id=b.id)
                 and not exists(select 1 from order_reservation r where r.book_copy_id=b.id)
+                and not exists(select 1 from combo_item c where c.book_copy_id=b.id)
                 order by deleted_at,id
                 limit 100 for update skip locked
                 """, Long.class, Timestamp.from(now.minus(RETENTION)));
@@ -111,6 +112,9 @@ public class BookTrashService {
         for (long id : ids) {
             if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from order_items where book_copy_id=?) or exists(select 1 from order_reservation where book_copy_id=?)",Boolean.class,id,id)))
                 throw new AdminApiException(409,"book_order_reference");
+            // A combo keeps its books: the owner takes the book out of an unsold combo first, or keeps it.
+            if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from combo_item where book_copy_id=?)",Boolean.class,id)))
+                throw new AdminApiException(409,"book_in_combo");
             jdbc.update("""
                     update book_media set book_copy_id=null,
                         state=case when state='ACTIVE' then 'DELETE_PENDING' else state end

@@ -38,7 +38,7 @@ function setup(reply: (q: string) => Observable<ManualTitle[]> = () => of([row()
     rows: () => Array.from(el.querySelectorAll('[role=option]'), (o) => o.textContent!.replace(/\s+/g, ' ').trim()),
     option: (i: number) => el.querySelectorAll<HTMLElement>('[role=option]')[i],
     focus() {
-      box.dispatchEvent(new Event('focus'));
+      box.dispatchEvent(new Event('click'));
       f.detectChanges();
     },
     blur() {

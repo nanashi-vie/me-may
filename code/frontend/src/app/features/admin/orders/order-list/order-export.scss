@@ -85,3 +85,16 @@
   justify-content: flex-end;
   gap: 8px;
 }
+.heading-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.heading-actions button,
+.heading-actions .button {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .heading-actions {
+    justify-content: flex-start;
+  }
+}

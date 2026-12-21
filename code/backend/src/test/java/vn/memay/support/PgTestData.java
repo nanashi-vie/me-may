@@ -26,6 +26,7 @@ public final class PgTestData {
     media_ids UUID[];
     t TEXT;
    BEGIN
+    IF to_regclass('combo_image') IS NOT NULL THEN DELETE FROM combo_image; END IF;
     IF to_regclass('hero_banner_upload') IS NOT NULL THEN
      SELECT COALESCE(array_agg(media_id), ARRAY[]::UUID[]) INTO media_ids FROM hero_banner_upload;
      DELETE FROM hero_banner_item;
@@ -40,7 +41,7 @@ public final class PgTestData {
     END IF;
     FOREACH t IN ARRAY ARRAY[
      'site_visit_daily','book_view_daily','order_action_notes','order_mutation_receipt','order_returns','order_shipments',
-     'order_payments','order_reservation','order_items','orders','customer',
+     'order_payments','order_reservation','order_items','order_lot','orders','combo_item','combo_topic','combo_age_group','combo','customer',
      'flash_sale_campaign_item','flash_sale_campaign',
      'drive_image_batch_item','drive_image_batch','image_recovery_item',
      'image_recovery_operation','image_migration_rollback','image_migration_apply_item',
