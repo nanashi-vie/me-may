@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, OnInit, signal, viewChild, WritableSignal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, inject, OnInit, signal, viewChild, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -119,6 +119,12 @@ export class ComboEditor implements OnInit {
   fe(...keys: string[]) { return keys.flatMap((k) => this.fieldErrors()[k] ?? []); }
   percent(p: number | null) {
     return p === null ? '' : new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p) + '%';
+  }
+  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent) {
+    if (this.dirty() || this.images()?.pending()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
   canLeave() { return !this.dirty() || window.confirm('Combo có thay đổi chưa lưu. Rời trang và bỏ thay đổi?'); }
 

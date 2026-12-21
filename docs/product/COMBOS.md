@@ -36,7 +36,7 @@ Thùng rác combo; combo không dùng nữa thì Lưu trữ.
 |---|---|---|---|
 | `HIDDEN` | Ẩn (cũng là nháp) | 404 | Xuất bản (validate đầy đủ), Lưu trữ |
 | `PUBLISHED` | Xuất bản | 200, kể cả khi hết sách | Ẩn, Lưu trữ |
-| `RETIRED` | Lưu trữ | 404 | Ẩn (để sửa rồi xuất bản lại) |
+| `RETIRED` | Lưu trữ | 404 | Ẩn (để sửa rồi xuất bản lại): nút **Chuyển về Ẩn** ở danh sách, **Lưu và chuyển về Ẩn** trong form |
 
 - Không có `DRAFT`. Tạo mới chỉ ở Ẩn hoặc Xuất bản. Mỗi lần chuyển kiểm `version` (409 nếu lệch) và ghi audit.
 - **Khả dụng** (`available`) = `PUBLISHED` **và** mọi mã còn bán ≥ 1 (đã trừ phần đơn đang giữ) **và** không mã
@@ -79,7 +79,8 @@ thái và lọc còn/hết; mới nhất trước; phân trang theo [quy ước]
 ### 4.3 Giá lẻ tham chiếu và tiết kiệm
 
 - Giá lẻ mỗi cuốn = giá Flash Sale đang hiệu lực nếu có, ngược lại `price_min_vnd`.
-- Tổng giá lẻ chỉ có khi **mọi** cuốn có giá. Tiết kiệm = tổng − giá combo, chỉ hiện khi > 0.
+- Tổng giá lẻ chỉ có khi **mọi** cuốn có giá. Với khách, cuốn chưa Xuất bản hoặc trong thùng rác tính là không có giá:
+  bỏ tổng lẻ và tiết kiệm của combo đó (nếu không, tổng làm lộ giá sách Ẩn). Số của admin không đổi. Tiết kiệm = tổng − giá combo, chỉ hiện khi > 0.
 - Admin thấy số tiền và `round(tiết kiệm / tổng × 100, 1)`% (ví dụ "81.236đ (12,5%)"). Khách chỉ thấy số tiền
   ("Mua lẻ từ 649.887 đ · Tiết kiệm 81.236 đ"), không có %.
 - Sửa giá sách lẻ không đổi giá combo.

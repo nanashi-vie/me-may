@@ -37,7 +37,7 @@
         <h2>Thông tin</h2>
         <label class="admin-field">
           <span class="field-label">Tên combo *</span>
-          <input type="text" name="name" maxlength="200" [ngModel]="name()" (ngModelChange)="name.set($event); touch()" />
+          <input type="text" name="name" maxlength="300" [ngModel]="name()" (ngModelChange)="name.set($event); touch()" />
         </label>
         <label class="admin-field">
           <span class="field-label">Mô tả chung</span>
@@ -163,13 +163,16 @@
 </fieldset>
 
 @if (owner()) {
-  <div class="combo-footer" [class.single]="!!id() && status() !== 'HIDDEN'">
+  <div class="combo-footer" [class.single]="!!id() && status() === 'PUBLISHED'">
     @if (!id()) {
       <button type="button" class="secondary" [disabled]="!canSave()" (click)="save('HIDDEN')">Lưu (Ẩn)</button>
       <button type="button" class="primary" [disabled]="!canSave()" (click)="save('PUBLISHED')">Lưu và xuất bản</button>
     } @else if (status() === 'HIDDEN') {
       <button type="button" class="secondary" [disabled]="!canSave()" (click)="save(null)">Lưu (Ẩn)</button>
       <button type="button" class="primary" [disabled]="!canSave()" (click)="save('PUBLISHED')">Lưu và xuất bản</button>
+    } @else if (status() === 'RETIRED') {
+      <button type="button" class="secondary" [disabled]="!canSave()" (click)="save(null)">Lưu</button>
+      <button type="button" class="primary" [disabled]="!canSave()" (click)="save('HIDDEN')">Lưu và chuyển về Ẩn</button>
     } @else {
       <button type="button" class="primary" [disabled]="!canSave()" (click)="save(null)">Lưu</button>
     }

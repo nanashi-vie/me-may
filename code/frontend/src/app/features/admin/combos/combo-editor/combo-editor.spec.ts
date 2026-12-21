@@ -158,6 +158,31 @@ describe('ComboEditor', () => {
     expect(api.books).toHaveBeenCalledWith(['8'], null);
   });
 
+  it('offers Lưu và chuyển về Ẩn for a retired combo and saves HIDDEN', () => {
+    const { c, el, fixture, api } = setup({ id: '7', api: { detail: vi.fn(() => of(detail({ status: 'RETIRED' }))) } });
+    fixture.detectChanges();
+    const labels = Array.from(el.querySelectorAll('.combo-footer button')).map((b) => b.textContent?.trim());
+    expect(labels).toEqual(['Lưu', 'Lưu và chuyển về Ẩn']);
+    c.save('HIDDEN');
+    expect(api.update).toHaveBeenCalledWith('7', expect.objectContaining({ status: 'HIDDEN' }));
+  });
+
+  it('allows 300 characters in the name', () => {
+    const { el } = setup();
+    expect(el.querySelector('input[name="name"]')?.getAttribute('maxlength')).toBe('300');
+  });
+
+  it('warns on tab close only with unsaved changes', () => {
+    const { c } = setup();
+    const clean = new Event('beforeunload', { cancelable: true });
+    c.beforeUnload(clean as BeforeUnloadEvent);
+    expect(clean.defaultPrevented).toBe(false);
+    c.touch();
+    const dirty = new Event('beforeunload', { cancelable: true });
+    c.beforeUnload(dirty as BeforeUnloadEvent);
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+
   it('asks before leaving with unsaved changes', () => {
     const { c } = setup();
     expect(c.canLeave()).toBe(true);

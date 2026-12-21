@@ -58,7 +58,8 @@ public class PublicComboService {
   var codes=new HashMap<Long,String>();rows.forEach(r->codes.put(((Number)r.get("id")).longValue(),(String)r.get("code")));
   var items=new HashMap<Long,List<Long>>();
   jdbc.query("select combo_id,book_copy_id from combo_item where combo_id in ("+marks(ids.size())+") order by combo_id,position",rs->{items.computeIfAbsent(rs.getLong(1),k->new ArrayList<>()).add(rs.getLong(2));},ids.toArray());
-  var refs=query.books(items.values().stream().flatMap(List::stream).distinct().toList(),null,null).stream().collect(Collectors.toMap(b->Long.parseLong(b.bookCopyId()),ComboDtos.ComboBook::referenceVnd,(a,b)->a));
+  /* A book that is not on sale to the public has no price here: otherwise the total would reveal it (spec §5.3). */
+  var refs=query.books(items.values().stream().flatMap(List::stream).distinct().toList(),null,null).stream().filter(b->"PUBLISHED".equals(b.publication())&&!b.trashed()).collect(Collectors.toMap(b->Long.parseLong(b.bookCopyId()),ComboDtos.ComboBook::referenceVnd,(a,b)->a));
   var images=images(codes);
   var out=new ArrayList<ComboCard>();
   for(var r:rows){

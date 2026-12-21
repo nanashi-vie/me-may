@@ -283,5 +283,8 @@ Thay Bộ sưu tập bằng combo `CB-…`. Quy tắc: [Combo sách](../product/
    - Trang một sách trong combo có khối "Sách này có trong combo".
    - Dọn dữ liệu thử: chuyển combo thử sang Lưu trữ (không có xóa combo trong MVP).
 7. Gửi lại sitemap trên Google Search Console (sitemap mới có `/combo-sach` và combo Xuất bản, bỏ bộ sưu tập).
-8. Rollback: chỉ code, **không đảo V56** (bảng/cột mới vô hại với bản cũ). Bản cũ đọc lại Bộ sưu tập vì dữ liệu cũ
-   còn nguyên; combo và dòng đơn có `combo_id` được giữ nhưng bản cũ không hiện.
+8. Rollback: chỉ code, **không đảo V56**. Bản cũ đọc lại Bộ sưu tập vì dữ liệu cũ
+   còn nguyên; combo và dòng đơn có `combo_id` được giữ nhưng bản cũ không hiện. **Không hoàn toàn vô hại:** (a) dọn thùng rác
+   của bản cũ không biết `combo_item`: sách còn trong combo gây lỗi FK và cả lô dọn theo lịch bị hoàn tác. Trước
+   hạn dọn, gỡ sách thùng rác khỏi combo hoặc Lưu trữ/xóa các combo đó. (b) tách đơn của bản cũ làm mất `combo_id`
+   nên dòng tách không còn nhãn "Đã bán".

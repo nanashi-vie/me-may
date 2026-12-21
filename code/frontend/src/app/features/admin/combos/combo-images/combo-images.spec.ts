@@ -30,6 +30,17 @@ describe('ComboImages', () => {
   }
   const two = [{ id: 'm1', url: '/i/1' }, { id: 'm2', url: '/i/2' }, { id: 'm3', url: '/i/3' }];
 
+  it('keeps the file inputs focusable instead of display:none', () => {
+    const { fixture } = setup(two);
+    const inputs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input[type=file]'));
+    expect(inputs.length).toBeGreaterThan(1);
+    for (const i of inputs) {
+      expect(getComputedStyle(i).display).not.toBe('none');
+      i.focus();
+      expect(document.activeElement).toBe(i);
+    }
+  });
+
   it('rejects a wrong type and an oversized file without sending', () => {
     const { c, upload } = setup();
     c.addFiles([png('a.gif', 100, 'image/gif'), png('big.png', 10 * 1024 * 1024 + 1)]);

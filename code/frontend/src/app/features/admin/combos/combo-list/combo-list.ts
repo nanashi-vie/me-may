@@ -59,6 +59,7 @@ export class ComboList implements OnInit {
     void this.router.navigate(['/admin/combo/moi'], { queryParams: { nguon: c.id } });
   }
   toggle(c: ComboSummary) { this.setStatus(c, c.status === 'PUBLISHED' ? 'HIDDEN' : 'PUBLISHED'); }
+  unretire(c: ComboSummary) { this.setStatus(c, 'HIDDEN'); }
   retire(c: ComboSummary) {
     if (window.confirm(`Lưu trữ ${c.code}? Combo sẽ ngừng hiện với khách; đơn cũ không đổi.`)) this.setStatus(c, 'RETIRED');
   }

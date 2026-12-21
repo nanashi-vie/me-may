@@ -116,6 +116,14 @@ class ComboAdminApiTest extends ComboTestSupport {
   var taken=put(other,body("Khác",null,null,List.of(),List.of(kept)));
   assertThat(taken.statusCode()).isEqualTo(409);assertThat(tree(taken).path("error").asString()).isEqualTo("combo_image_unavailable");
  }
+ @Test void retiredComboGoesBackToHiddenWithEdits()throws Exception{
+  var books=books(2,1);var c=created(body("Lưu trữ",15000L,"PUBLISHED",books,List.of(image())));
+  c=tree(api.send("PATCH",ROOT+"/"+c.path("id").asString()+"/status",json(Map.of("version",c.path("version").asLong(),"status","RETIRED")),true));
+  var b=body("Sửa rồi ẩn",16000L,"HIDDEN",books,List.of());b.put("version",c.path("version").asLong());
+  var r=api.send("PUT",ROOT+"/"+c.path("id").asString(),json(b),true);
+  assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+  assertThat(tree(r).path("status").asString()).isEqualTo("HIDDEN");assertThat(tree(r).path("name").asString()).isEqualTo("Sửa rồi ẩn");assertThat(tree(r).path("priceVnd").asLong()).isEqualTo(16000);
+ }
  @Test void staleVersionIs409()throws Exception{
   var c=created(body("Cũ",null,"HIDDEN",List.of(),List.of()));
   var b=body("Mới",null,null,List.of(),List.of());b.put("version",7);

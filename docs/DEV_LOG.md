@@ -6904,3 +6904,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Lưu ý import** (từ Task 9): file V1–V4 đã nhập trước deploy có `bo_suu_tap` khác rỗng không còn khớp biên nhận cũ, tải lại gặp lỗi tên trùng; preview trước deploy, xác nhận sau deploy nhận 409. Đã ghi vào BOOK_IMPORT và rollout.
 - **Git**: commit trên `claude/combo`, chưa gộp `dev`, chưa push. `docs/specs/VISUAL_SEARCH.md` chưa theo dõi, không thuộc việc này, để nguyên. Spec/plan COMBO giữ tới review cuối.
 - **Tiếp theo**: controller review cuối; owner cho phép gộp `claude/combo` vào `dev` và push; trước deploy owner chạy truy vấn đếm Bộ sưu tập trên production và ghi vào log; xử lý dropdown Bộ sưu tập trên `dev-ui` trước khi gộp nhánh đó. Sau nghiệm thu: gộp nốt spec/plan rồi xóa.
+
+### 2026-12-21 — COMBO-01 — Sửa theo review cuối
+
+- **Phạm vi**: 8 mục review cuối của `claude/combo` (base `4e1ce48`). Không gộp `dev`, không push.
+- **Sửa**: (1) Combo Lưu trữ về Ẩn được: nút "Chuyển về Ẩn" ở danh sách, "Lưu và chuyển về Ẩn" trong form. (2) `PublicComboService.cards()` bỏ giá cuốn không công khai → combo có cuốn Ẩn/thùng rác không có tổng lẻ/tiết kiệm với khách (admin giữ nguyên). (3) input ảnh combo ẩn bằng kiểu visually-hidden, có viền khi focus. (4) cảnh báo `beforeunload` ở form combo. (5) rollback V56 trong ROLLOUT_CHECKS nói đúng rủi ro dọn thùng rác/tách đơn. (6) thùng rác có thông báo `book_in_combo`. (7) tên combo `maxlength` 300. (8) bỏ chữ "Bộ sưu tập" ở danh sách chủ đề. Cập nhật COMBOS.md.
+- **Test**: backend `PublicComboApiTest` (RED trước fix: `hiddenBookShowsOnlyItsTitle` fail, rồi pass), `ComboAdminApiTest` thêm RETIRED→HIDDEN kèm sửa; frontend thêm spec cho danh sách, form, ảnh, thùng rác. Full suite: backend `verify` 970 test, 0 lỗi, 3 bỏ qua; frontend `npm test` 131 file, 1360 test; `ng build` và `build:workers` đạt.
+- **Còn lệch spec (đã biết)**: ảnh bìa nhỏ là JPG thay vì WebP 320; combo đã Xuất bản chỉ có một nút Lưu rộng; `/admin/combo` tràn ngang ở 375 px.

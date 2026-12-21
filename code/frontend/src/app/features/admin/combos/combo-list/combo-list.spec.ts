@@ -61,4 +61,14 @@ describe('ComboList', () => {
     fixture.componentInstance.toggle(row());
     expect(setStatus).toHaveBeenCalledWith('5', 2, 'HIDDEN');
   });
+  it('offers Chuyển về Ẩn on a retired row to the OWNER only', () => {
+    const owner = setup([row({ status: 'RETIRED' })]);
+    const btn = Array.from(owner.el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Chuyển về Ẩn');
+    expect(btn).toBeTruthy();
+    btn!.click();
+    expect(owner.setStatus).toHaveBeenCalledWith('5', 2, 'HIDDEN');
+    TestBed.resetTestingModule();
+    const staff = setup([row({ status: 'RETIRED' })], 'STAFF');
+    expect(staff.el.textContent).not.toContain('Chuyển về Ẩn');
+  });
 });

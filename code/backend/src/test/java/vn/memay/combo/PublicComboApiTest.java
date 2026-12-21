@@ -56,6 +56,8 @@ class PublicComboApiTest extends ComboTestSupport {
   assertThat(hidden.path("title").asString()).isEqualTo("Sách 1");
   for(String k:List.of("bookCode","urlSlug","priceMinVnd","priceMaxVnd","salePriceVnd","cover"))assertThat(hidden.path(k).isNull()).as(k).isTrue();
   assertThat(p.toString()).doesNotContain(code(books.get(1)));
+  assertThat(p.path("combo").path("referenceVnd").isNull()).isTrue();assertThat(p.path("combo").path("savingVnd").isNull()).isTrue();assertThat(p.path("referenceVnd").isNull()).isTrue();
+  assertThat(tree(anon.send("GET","/api/v1/combos",null,false)).path("items").get(0).path("referenceVnd").isNull()).isTrue();
  }
  @Test void responseHasNoInternalFields()throws Exception{
   var books=books(2,1);publish(books);var c=combo("Sạch",15000L,"PUBLISHED",books);
