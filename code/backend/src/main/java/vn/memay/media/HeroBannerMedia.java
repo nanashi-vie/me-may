@@ -38,9 +38,10 @@ public class HeroBannerMedia {
    UUID inputId=UUID.randomUUID();LocalImageStore.StagedInput staged;
    try{staged=store.stage(inputId,input);}catch(IOException e){throw new AdminApiException(422,"invalid_image_input");}
    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){public void afterCompletion(int status){if(status!=STATUS_COMMITTED)discard(inputId);}});
-   var old=jdbc.queryForList("select media_id,sha256 from hero_banner_upload where owner_id=? and request_key=?",a.getId(),requestKey);
+   var old=jdbc.queryForList("select media_id,sha256,purpose from hero_banner_upload where owner_id=? and request_key=?",a.getId(),requestKey);
    if(!old.isEmpty()){
-    discard(inputId);if(!staged.sha256().equals(old.getFirst().get("sha256")))throw new AdminApiException(409,"request_key_reused");
+    discard(inputId);if(!purpose.name().equals(old.getFirst().get("purpose")))throw new AdminApiException(409,"request_key_reused");
+    if(!staged.sha256().equals(old.getFirst().get("sha256")))throw new AdminApiException(409,"request_key_reused");
     return status(a,(UUID)old.getFirst().get("media_id"));
    }
    int drafts=jdbc.queryForObject("select count(*) from hero_banner_upload where owner_id=? and purpose=? and published_at is null and expires_at>clock_timestamp() and expires_at<>'infinity'",Integer.class,a.getId(),purpose.name());
@@ -65,7 +66,7 @@ public class HeroBannerMedia {
   if(!Set.of(800,1600,3200).contains(size)||!Set.of("jpg","webp").contains(format))throw new AdminApiException(400,"invalid_banner_variant");
   if(privatePreview)status(actor,id);
   String mime=format.equals("jpg")?"image/jpeg":"image/webp";
-  var variants=jdbc.query("select v.* from hero_banner_upload u join image_job j on j.id=u.job_id join image_variant v on v.generation_id=u.generation_id where u.media_id=? and j.status='READY' and u.expires_at>clock_timestamp() and (? or u.published_at is not null) and v.name=? and v.mime=?",(r,n)->new ImageTypes.Variant(r.getString("name"),r.getString("storage_key"),r.getString("mime"),r.getInt("width"),r.getInt("height"),r.getLong("bytes"),r.getString("sha256")),id,privatePreview,Integer.toString(size),mime);
+  var variants=jdbc.query("select v.* from hero_banner_upload u join image_job j on j.id=u.job_id join image_variant v on v.generation_id=u.generation_id where u.media_id=? and j.status='READY' and u.expires_at>clock_timestamp() and (? or (u.published_at is not null and u.purpose='BANNER')) and v.name=? and v.mime=?",(r,n)->new ImageTypes.Variant(r.getString("name"),r.getString("storage_key"),r.getString("mime"),r.getInt("width"),r.getInt("height"),r.getLong("bytes"),r.getString("sha256")),id,privatePreview,Integer.toString(size),mime);
   if(variants.isEmpty())throw new AdminApiException(404,"banner_not_found");
   var v=variants.getFirst();
   try{return new Content(store.readVariant(id,v),mime,"\""+v.sha256()+"\"");}catch(IOException e){throw new AdminApiException(404,"banner_not_found");}

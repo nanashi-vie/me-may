@@ -40,7 +40,15 @@ class ComboImageMediaTest extends CatalogueTestSupport {
  }
  @Test void bannerCannotUseAComboImage()throws Exception{
   var a=api(owner.getEmail());UUID id=uploaded(a);finish();
-  assertThat(a.send("PUT","/api/v1/admin/hero-banners",json(Map.of("version",0,"banners",List.of(Map.of("id",id,"alt","X")))),true).statusCode()).isEqualTo(409);
+  var put=a.send("PUT","/api/v1/admin/hero-banners",json(Map.of("version",0,"banners",List.of(Map.of("id",id,"alt","X")))),true);
+  assertThat(put.statusCode()).isEqualTo(409);assertThat(put.body()).contains("banner_not_available");
+ }
+ @Test void comboUploadNeverServedPubliclyAndKeyIsNotSharedWithBanners()throws Exception{
+  var a=api(owner.getEmail());var key=UUID.randomUUID();var r=upload(a,key);UUID id=UUID.fromString(tree(r).path("id").asString());finish();
+  jdbc.update("update hero_banner_upload set published_at=now() where media_id=?",id);
+  assertThat(new AdminHttpClient(port).download("/api/v1/hero-banners/"+id+"/content?size=800&format=jpg").statusCode()).isEqualTo(404);
+  var same=a.multipart("/api/v1/admin/hero-banners/uploads","b.jpg",ImageValidatorTest.image("jpeg"),Map.of("requestKey",key.toString()),true);
+  assertThat(same.statusCode()).isEqualTo(409);assertThat(tree(same).toString()).contains("request_key_reused");
  }
  @Test void cleanupKeepsAttachedComboImages()throws Exception{
   var a=api(owner.getEmail());UUID kept=uploaded(a),gone=uploaded(a);long c=combo();
