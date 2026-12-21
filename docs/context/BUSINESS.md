@@ -31,8 +31,10 @@ Quy tắc cọc/hạn keep áp dụng theo contract của đơn; wishlist chỉ 
 
 ## Combo và chính sách bán
 
-Master plan loại combo tự động khỏi phạm vi ban đầu. Repo chưa xác lập
-quy trình riêng cho định giá, tách dòng hoặc trừ tồn theo combo. Nếu đầu
-việc liên quan combo, cần chủ tiệm xác nhận cách chốt và ghi sổ thực tế.
+Từ 21/12/2026 (`COMBO-01`) tiệm bán combo `CB-…` thay cho Bộ sưu tập: chủ tự
+chọn 2–50 mã MM (mỗi mã 1 cuốn), tự đặt giá, tự chụp ảnh. Combo không giữ
+tồn; bán combo là thêm combo vào đơn nội bộ, thành N dòng sách, mỗi mã trừ
+1 cuốn. Mỗi đợt bán bộ là một combo mới, dùng Nhân bản. Không có combo tự
+động. [Combo sách](../product/COMBOS.md)
 Các chính sách giao hàng, đổi trả và ưu đãi công khai cần nguồn từ tiệm.
 [Phạm vi và quyết định sản phẩm](MASTER_PLAN.md)

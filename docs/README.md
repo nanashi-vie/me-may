@@ -10,6 +10,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Khi cần | Nguồn chính |
 |---|---|
 | Hiểu cách bán qua Page, livestream, website; tồn hoặc combo | [Nghiệp vụ tiệm](context/BUSINESS.md) |
+| Sửa combo sách: `/admin/combo`, nhân bản, ảnh combo, nguồn Combo trong đơn, `/combo-sach`, khối combo trên trang sách; Bộ sưu tập đã gỡ | [Combo sách](product/COMBOS.md), [rollout V56](runbooks/ROLLOUT_CHECKS.md#combo-sách-v56-2112) |
 | Hiểu phạm vi đã duyệt, lý do chọn và roadmap | [Quyết định](context/DECISIONS.md), [master plan và DoD](context/MASTER_PLAN.md), [tiến độ](PROGRESS.md) |
 | Tìm module, luồng SSR, cache, PostgreSQL, schema | [Kiến trúc](context/ARCHITECTURE.md), [dữ liệu](context/DATA.md) |
 | Phân biệt cấu hình repo và tình trạng máy chủ, kiểm quyền hoặc truy cập | [Hạ tầng](context/INFRASTRUCTURE.md), [bảo mật](context/SECURITY.md) |
@@ -51,7 +52,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 - [Spec Cột lọc trang sách (`CATALOGUE-FILTER-01`, đã triển khai — chờ nghiệm thu)](specs/CATALOGUE_FILTER.md) — tham số URL, quy tắc lọc giá/trình độ/tương tác/kiểu bìa, giao diện desktop và mobile, thứ tự deploy
 - [Spec Danh sách Lô hàng có quản lý (`ORDER-LOT-LIST-01`, đã code, chờ nghiệm thu)](specs/ORDER_LOTS.md), [plan](specs/ORDER_LOTS_PLAN.md) — chỉ chọn lô có sẵn, tạo lô mới có chủ ý, đổi tên, xóa bằng cách gộp vào lô đúng
 - [Spec Lưu Sách ngoài vào danh sách sách (`ORDER-ITEM-SAVE-BOOK-01`, đã code, chờ nghiệm thu)](specs/ORDER_ITEM_SAVE_BOOK.md), [plan](specs/ORDER_ITEM_SAVE_BOOK_PLAN.md) — ô tích khi thêm Sách ngoài vào đơn, tạo luôn mã MM Chưa xuất bản, tồn 0
-- [Spec Combo sách thay Bộ sưu tập (`COMBO-01`, owner duyệt 19/12, chưa code)](specs/COMBO.md), [plan](specs/COMBO_PLAN.md) — combo mã `CB-…` gồm các mã MM, không giữ tồn, bán qua đơn nội bộ, nhân bản, `/combo-sach`, gợi ý trên trang sách, gỡ Bộ sưu tập.
+- [Spec Combo sách thay Bộ sưu tập (`COMBO-01`, đã code trên `claude/combo`, chờ review cuối và owner cho gộp `dev`)](specs/COMBO.md), [plan](specs/COMBO_PLAN.md) — contract đã gộp vào [Combo sách](product/COMBOS.md); giữ spec/plan tới khi review cuối xong.
 - [Spec Đơn Nháp trừ tồn ngay (`ORDER-DRAFT-HOLD-01`, đã code, chờ nghiệm thu)](specs/ORDER_DRAFT_HOLD.md), [plan](specs/ORDER_DRAFT_HOLD_PLAN.md) — sách website vào đơn Nháp trừ tồn ngay, nhãn Thiếu tồn, V54 cho đơn Nháp có sẵn.
 - [Spec Tìm sách trong đơn và tách đơn (`ORDER-SPLIT-01`, đã code, chờ nghiệm thu)](specs/ORDER_SPLIT.md), [plan](specs/ORDER_SPLIT_PLAN.md) — ô tìm trong bảng Sách trong đơn; tích chọn sách ở đơn Nháp/Đang keep để tách sang đơn mới cùng khách, chuyển kèm tiền đã nhận.
 - [Spec Sửa sách trong đơn đã Hoàn tất (`ORDER-CORRECT-01`, đã code, chờ nghiệm thu)](specs/ORDER_CORRECTIONS.md), [plan](specs/ORDER_CORRECTIONS_PLAN.md) — mục 3 chấm "Sửa sách trong đơn" cho mọi đơn Hoàn tất: thêm/bớt/sửa nhiều dòng, một lý do, lưu một lần, tồn website tính lại; bỏ nút Sửa trên dòng đơn Khách tự lấy.

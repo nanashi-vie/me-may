@@ -256,3 +256,32 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 1. Deploy **backend trước frontend**: backend cũ từ chối field `saveToCatalogue`. Frontend chỉ gửi field này khi chủ tích ô.
 2. Smoke OWNER: thêm Sách ngoài có tích → `/admin/sach` lọc Chưa xuất bản có mã mới, tồn 0, ghi chú `Lô hàng: …`; trang khách không thấy; gõ lại tên đó
    thì ô khóa. Xong thì xóa dòng và cuốn thử.
+
+## Combo sách (V56, 21/12)
+
+Thay Bộ sưu tập bằng combo `CB-…`. Quy tắc: [Combo sách](../product/COMBOS.md). V56 chỉ thêm bảng `combo*`, cột
+`hero_banner_upload.purpose` (mặc định `BANNER`) và `order_items.combo_id`; không sửa hay xóa dữ liệu cũ.
+
+1. Backup DB như [runbook triển khai](DEPLOYMENT.md). Kiểm Flyway đang ở 55 (lô hàng) trước khi deploy.
+2. Đếm dữ liệu Bộ sưu tập sẽ ngừng dùng, ghi số vào DEV_LOG (bảng vẫn giữ, xóa là việc riêng sau khi owner xác nhận):
+   `select count(*) from collection; select count(*) from listing_collection;`
+   Nên đếm thêm kệ trang chủ đang ghim theo bộ sưu tập: `select count(*) from home_featured_item where shelf_key like 'COLLECTION:%';`
+3. Xác nhận recipe ảnh banner đã có, vì ảnh combo dùng chung: `select version from image_recipe where version='hero-v1';`
+   phải trả 1 dòng. Không cần build worker mới hay đăng ký recipe.
+4. Deploy **backend trước, frontend ngay sau đó**. Giữa hai lần, giao diện cũ mất menu và trang Bộ sưu tập (API
+   `/collections` đã gỡ) nên rút ngắn khoảng này. Tải lại các tab quản trị đang mở; form sách cũ vẫn gửi
+   `collectionIds` và được nhận (bỏ qua).
+5. Lưu ý import sau deploy: file V1–V4 đã nhập trước đó mà cột `bo_suu_tap` có giá trị sẽ không còn khớp biên nhận
+   cũ, tải lại gặp lỗi tên trùng (không tạo trùng). Preview làm trước deploy mà xác nhận sau deploy nhận 409
+   "kiểm tra lại": chọn lại file.
+6. Smoke OWNER (dữ liệu thử đặt tên rõ, ví dụ "TEST COMBO"):
+   - `/admin/combo` → Tạo combo: 2+ mã còn bán, giá, **Lưu (Ẩn)**; tải một ảnh JPG/PNG/WebP, chờ ảnh hiện; sửa và
+     **Xuất bản** (hoặc đổi trạng thái ở danh sách).
+   - Mở `/combo-sach` và trang combo trên Workers: ảnh, giá, Combo bao gồm; xem nguồn trang có title, `og:image`,
+     canonical, JSON-LD `Product` không có `availability`.
+   - Đổi tên combo → link cũ 301 về slug mới. `/bo-suu-tap/<slug-cũ>` 301 về `/combo-sach`.
+   - Trang một sách trong combo có khối "Sách này có trong combo".
+   - Dọn dữ liệu thử: chuyển combo thử sang Lưu trữ (không có xóa combo trong MVP).
+7. Gửi lại sitemap trên Google Search Console (sitemap mới có `/combo-sach` và combo Xuất bản, bỏ bộ sưu tập).
+8. Rollback: chỉ code, **không đảo V56** (bảng/cột mới vô hại với bản cũ). Bản cũ đọc lại Bộ sưu tập vì dữ liệu cũ
+   còn nguyên; combo và dòng đơn có `combo_id` được giữ nhưng bản cũ không hiện.
