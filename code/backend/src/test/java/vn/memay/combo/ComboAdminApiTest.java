@@ -1,5 +1,6 @@
 package vn.memay.combo;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static vn.memay.support.AdminHttpClient.*;
@@ -142,5 +143,33 @@ class ComboAdminApiTest extends ComboTestSupport {
   var keep=body("Chủ đề 2",null,null,List.of(),List.of());keep.put("topicIds",List.of(String.valueOf(on)));
   var r=put(c,keep);assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
   assertThat(tree(r).path("topicIds").get(0).asString()).isEqualTo(String.valueOf(on));
+ }
+ @Test void deletingATopicTakesItOffCombos()throws Exception{
+  long topic=jdbc.queryForObject("insert into topic(name,slug,active) values('Xóa','xoa',true) returning id",Long.class);
+  var b=body("Có chủ đề",null,"HIDDEN",List.of(),List.of());b.put("topicIds",List.of(String.valueOf(topic)));var c=created(b);
+  assertThat(api.send("DELETE","/api/v1/admin/topics/"+topic,null,true).statusCode()).isEqualTo(204);
+  assertThat(get(c).path("topicIds").size()).isZero();
+ }
+ @Autowired javax.sql.DataSource data;
+ /** Another save with the same requestId holds the photo row and commits while this one waits: still a replay, not a photo error. */
+ @Test void replayRacingAnUnfinishedSaveStillAnswersAlreadySaved()throws Exception{
+  var books=books(2,1);UUID img=image();var b=body("Đua",15000L,"PUBLISHED",books,List.of(img));
+  long first;
+  try(var other=data.getConnection()){
+   other.setAutoCommit(false);
+   try(var st=other.prepareStatement("insert into combo(code,name,status,request_id,created_by) values('CB-999999','Đua','HIDDEN',?::uuid,?) returning id")){
+    st.setString(1,(String)b.get("requestId"));st.setLong(2,owner.getId());var rs=st.executeQuery();rs.next();first=rs.getLong(1);
+   }
+   try(var st=other.prepareStatement("update hero_banner_upload set expires_at='infinity' where media_id=?")){st.setObject(1,img);st.executeUpdate();}
+   try(var st=other.prepareStatement("insert into combo_image(combo_id,position,media_id) values(?,0,?)")){st.setLong(1,first);st.setObject(2,img);st.executeUpdate();}
+   var pending=java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return create(b);}catch(Exception e){throw new IllegalStateException(e);}});
+   Thread.sleep(700);
+   assertThat(pending.isDone()).as("the replay waits on the unfinished save").isFalse();
+   other.commit();
+   var r=pending.get(30,java.util.concurrent.TimeUnit.SECONDS);
+   assertThat(r.statusCode()).as(r.body()).isEqualTo(409);assertThat(tree(r).path("error").asString()).isEqualTo("combo_already_saved");
+   assertThat(tree(r).path("fieldErrors").path("id").get(0).asString()).isEqualTo(String.valueOf(first));
+  }
+  assertThat(jdbc.queryForObject("select count(*) from combo",Long.class)).isEqualTo(1);
  }
 }

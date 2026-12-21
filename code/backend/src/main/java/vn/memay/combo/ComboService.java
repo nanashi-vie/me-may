@@ -22,17 +22,26 @@ public class ComboService {
  public ComboDetail create(AdminUser actor,ComboWrite w){
   access.requireOwner(actor);
   if(w.requestId()==null)throw AdminApiException.field("requestId","Thiếu requestId");
-  var saved=jdbc.queryForList("select id from combo where created_by=? and request_id=?",Long.class,actor.getId(),w.requestId());
-  if(!saved.isEmpty())throw alreadySaved(saved.getFirst());
-  Long source=w.sourceComboId()==null?null:id(w.sourceComboId(),"sourceComboId");
-  if(source!=null&&jdbc.queryForList("select id from combo where id=?",Long.class,source).isEmpty())throw AdminApiException.field("sourceComboId","Không tìm thấy combo nguồn");
-  Status status=w.status()==null?Status.HIDDEN:w.status();
-  if(status==Status.RETIRED)throw AdminApiException.field("status","Combo mới chỉ lưu Ẩn hoặc Xuất bản");
-  var in=validate(w,status,List.of(),Set.of(),false);
-  requireImages(in.media(),actor,null);
+  // Replays of one save queue here, so the later one sees the combo the first one committed.
+  jdbc.query("select pg_advisory_xact_lock(hashtextextended(?,0))",rs->{},"combo:"+actor.getId()+":"+w.requestId());
+  var saved=savedId(actor,w.requestId());
+  if(saved!=null)throw alreadySaved(saved);
+  Long source;Status status;Input in;
+  try{
+   source=w.sourceComboId()==null?null:id(w.sourceComboId(),"sourceComboId");
+   if(source!=null&&jdbc.queryForList("select id from combo where id=?",Long.class,source).isEmpty())throw AdminApiException.field("sourceComboId","Không tìm thấy combo nguồn");
+   status=w.status()==null?Status.HIDDEN:w.status();
+   if(status==Status.RETIRED)throw AdminApiException.field("status","Combo mới chỉ lưu Ẩn hoặc Xuất bản");
+   in=validate(w,status,List.of(),Set.of(),false);
+   requireImages(in.media(),actor,null);
+  }catch(AdminApiException e){
+   // A save with this requestId may have committed while we waited (e.g. on its photo rows): answer as a replay.
+   var committed=savedId(actor,w.requestId());
+   throw committed==null?e:alreadySaved(committed);
+  }
   var ids=jdbc.queryForList("insert into combo(code,name,description,price_vnd,status,source_combo_id,request_id,published_at,created_by) values('CB-'||lpad(nextval('combo_code_seq')::text,6,'0'),?,?,?,?,?,?,case when ?='PUBLISHED' then now() end,?) on conflict(created_by,request_id) do nothing returning id",
    Long.class,in.name(),in.description(),in.price(),status.name(),source,w.requestId(),status.name(),actor.getId());
-  if(ids.isEmpty())throw alreadySaved(jdbc.queryForObject("select id from combo where created_by=? and request_id=?",Long.class,actor.getId(),w.requestId()));
+  if(ids.isEmpty())throw alreadySaved(savedId(actor,w.requestId()));
   long id=ids.getFirst();
   write(id,in,List.of(),List.of());
   audit.record(actor,"COMBO",id,"COMBO_CREATE",Map.of(),state(id),0);
@@ -89,6 +98,10 @@ public class ComboService {
  private static void requireTransition(Status from,Status to){
   if(from==Status.RETIRED&&to==Status.PUBLISHED)throw AdminApiException.field("status","Chuyển combo Lưu trữ về Ẩn trước khi xuất bản");
  }
+ private Long savedId(AdminUser actor,UUID requestId){
+  var ids=jdbc.queryForList("select id from combo where created_by=? and request_id=?",Long.class,actor.getId(),requestId);
+  return ids.isEmpty()?null:ids.getFirst();
+ }
  private static AdminApiException alreadySaved(long id){return new AdminApiException(409,"combo_already_saved",Map.of("id",List.of(Long.toString(id))),null);}
 
  /** Saving hidden needs only a name; publishing needs the whole combo. A combo already published re-checks stock only for books just added. */
@@ -96,7 +109,6 @@ public class ComboService {
   var errors=new LinkedHashMap<String,List<String>>();
   String name=BookValidation.trim(w.name()),description=BookValidation.trim(w.description());
   if(name==null||name.length()>300)error(errors,"name","Nhập tên combo, tối đa 300 ký tự");
-  if(description!=null&&description.length()>20000)error(errors,"description","Mô tả tối đa 20.000 ký tự");
   Long price=w.priceVnd();
   if(price!=null&&(price<1||price>MAX_VND))error(errors,"priceVnd","Giá từ 1 đến 999.999.999.999đ");
   var topics=ids(w.topicIds(),"topicIds");
