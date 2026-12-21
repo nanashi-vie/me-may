@@ -79,6 +79,24 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'combo',
+        title: 'Combo sách | Mẹ Mây',
+        loadComponent: () => import('./features/admin/combos/combo-list/combo-list').then((m) => m.ComboList),
+      },
+      {
+        path: 'combo/moi',
+        title: 'Tạo combo | Mẹ Mây',
+        canActivate: [requireOwner],
+        canDeactivate: [pendingBookChanges],
+        loadComponent: () => import('./features/admin/combos/combo-editor/combo-editor').then((m) => m.ComboEditor),
+      },
+      {
+        path: 'combo/:id',
+        title: 'Combo | Mẹ Mây',
+        canDeactivate: [pendingBookChanges],
+        loadComponent: () => import('./features/admin/combos/combo-editor/combo-editor').then((m) => m.ComboEditor),
+      },
+      {
         path: 'bo-suu-tap',
         title: 'Bộ sưu tập | Mẹ Mây',
         canActivate: [

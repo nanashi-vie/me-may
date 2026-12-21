@@ -71,6 +71,14 @@
             Chủ đề
           </a>
 
+          <a
+            routerLink="/admin/combo"
+            routerLinkActive="active"
+            class="nav-sub-item"
+          >
+            Combo sách
+          </a>
+
           @if (auth.user()?.role === 'OWNER') {
             <a
               routerLink="/admin/bo-suu-tap"
