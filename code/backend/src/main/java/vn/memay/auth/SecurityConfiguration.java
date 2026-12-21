@@ -104,7 +104,7 @@ public class SecurityConfiguration {
                                                                 "/api/v1/taxonomy", "/api/v1/home", "/api/v1/contact",
                                                                 "/api/v1/flash-sale", "/api/v1/cache-policy", "/api/v1/hero-banners/**", "/api/v1/sitemap")
                                                 .permitAll()
-                                                .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**")
+                                                .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**", "/api/v1/admin/combos/uploads/**")
                                                 .hasRole("OWNER")
                                                 .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**", "/api/v1/admin/dashboard").hasRole("OWNER")
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
