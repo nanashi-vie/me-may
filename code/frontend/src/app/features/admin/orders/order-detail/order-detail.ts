@@ -42,6 +42,7 @@ import {
   Carrier,
   carrierOf,
   JntQuote,
+  ComboItemsWrite,
 } from '../order-models';
 import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
@@ -86,7 +87,7 @@ type Tab = 'detail' | 'bill';
 /** `total` is the old name of the bill tab, kept so saved links still open it. */
 const tabOf = (q: string | null | undefined): Tab => (q === 'bill' || q === 'total' ? 'bill' : 'detail');
 type Pending = {
-  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct' | 'split';
+  kind: 'command' | 'create' | 'update' | 'itemAdd' | 'comboAdd' | 'itemUpdate' | 'remove' | 'void' | 'payment' | 'correct' | 'split';
   action?: OrderAction;
   itemId?: string;
   orderId?: string;
@@ -820,6 +821,7 @@ export class OrderDetailPage {
     this.fieldErrors.set({});
     this.duplicatePhoneWarning.set([]);
     this.lockForms(true);
+    this.itemForm()?.fieldErrors.set({});
     const id = p.orderId ?? '';
     const request =
       p.kind === 'create'
@@ -828,7 +830,9 @@ export class OrderDetailPage {
           ? this.api.update(id, p.body)
           : p.kind === 'itemAdd'
             ? this.api.addItem(id, p.body)
-            : p.kind === 'itemUpdate'
+            : p.kind === 'comboAdd'
+              ? this.api.addCombo(id, p.body)
+              : p.kind === 'itemUpdate'
               ? this.api.updateItem(id, p.itemId!, p.body)
               : p.kind === 'remove'
                 ? this.api.removeItem(id, p.itemId!, p.body)
@@ -897,6 +901,11 @@ export class OrderDetailPage {
         this.paymentConflict.set(p.kind === 'payment' && conflict);
         this.itemForm()?.conflict.set(conflict);
         this.shippingForm()?.conflict.set(conflict);
+        if (p.kind === 'comboAdd') {
+          this.itemForm()?.fieldErrors.set(e.error?.fieldErrors ?? {});
+          // The combo picked is gone or different now: it has to be picked again, nothing else is lost.
+          if (['combo_changed', 'combo_retired'].includes(e.error?.error)) this.itemForm()?.comboRefused();
+        }
         this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
         // Merged or renamed on another page meanwhile: what was typed stays, the list is read again.
         const lotGone = e.error?.fieldErrors?.lotLabel?.[0];
@@ -933,6 +942,17 @@ export class OrderDetailPage {
       kind: item ? 'itemUpdate' : 'itemAdd',
       orderId: d.id,
       itemId: item?.id,
+      body: { ...body, version: d.version, requestId: crypto.randomUUID() },
+    });
+  }
+  /** A whole combo becomes one line per book; the request is kept as it is, so a retry sends the same one. */
+  comboSaved(body: ComboItemsWrite) {
+    const d = this.order();
+    if (!d) return;
+    this.flashFor = { before: new Set(d.items.map((i) => i.id)) };
+    this.sendNew({
+      kind: 'comboAdd',
+      orderId: d.id,
       body: { ...body, version: d.version, requestId: crypto.randomUUID() },
     });
   }

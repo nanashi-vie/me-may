@@ -34,9 +34,6 @@ public class BookMapper {
                 var ages = jdbc.queryForList(
                                 "select age_group from listing_age_group where listing_id=? order by case age_group when 'AGE_0_3' then 0 when 'AGE_4_6' then 1 when 'AGE_7_9' then 2 else 3 end",
                                 String.class, l.id);
-                var cols = jdbc.queryForList(
-                                "select collection_id::text from listing_collection where listing_id=? order by collection_id",
-                                String.class, l.id);
                 var topics = jdbc.queryForList(
                                 "select topic_id::text from listing_topic where listing_id=? order by topic_id",
                                 String.class, l.id);
@@ -62,7 +59,7 @@ public class BookMapper {
                                 b.author,
                                 b.language, b.binding, b.conditionGrade, b.conditionNote, l.priceMinVnd, l.priceMaxVnd,
                                 b.weightG, l.description, category, ages,
-                                l.readingLevel, l.readingVideoUrl, cols, l.publicationStatus, b.availability,
+                                l.readingLevel, l.readingVideoUrl, List.of(), l.publicationStatus, b.availability,
                                 l.publishedAt,
                                 b.createdAt, b.updatedAt, images, stock,
                                 stock.stream().mapToLong(VariantView::stock).sum(), b.unitPricePerKgVnd, features.read(l.id), b.storageBoxNumber, topics);

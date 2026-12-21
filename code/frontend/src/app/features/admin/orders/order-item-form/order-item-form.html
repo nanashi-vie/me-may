@@ -36,7 +36,17 @@
                 (ngModelChange)="sourceChanged()"
                 [disabled]="!!item"
               />Sách website</label
-            ><label
+            >@if (comboAllowed()) {
+              <label
+                ><input
+                  type="radio"
+                  name="source"
+                  value="COMBO"
+                  [(ngModel)]="model.sourceType"
+                  (ngModelChange)="sourceChanged()"
+                />Combo</label
+              >
+            }<label
               ><input
                 type="radio"
                 name="source"
@@ -52,6 +62,19 @@
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
         }
+        @if (model.sourceType === 'COMBO') {
+          <app-order-combo-form
+            [lots]="lots()"
+            [lotLabel]="model.lotLabel"
+            [soldOn]="model.soldOn"
+            [keeping]="keepingOrder()"
+            [locked]="locked() || refreshing()"
+            [errors]="fieldErrors()"
+            (lotCreated)="lotCreated($event)"
+            (cancel)="requestClose()"
+            (saved)="comboSaved.emit($event)"
+          />
+        } @else {
         @if (model.sourceType === 'CATALOG') {
           @if (!item && !chosen()) {
             <label class="admin-field"
@@ -312,6 +335,7 @@
             {{ staged() ? (item ? 'Cập nhật dòng' : 'Thêm dòng') : item ? 'Lưu dòng sách' : 'Thêm vào đơn' }}
           </button>
         </footer>
+        }
       </fieldset>
     </form>
   }

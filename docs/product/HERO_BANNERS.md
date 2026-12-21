@@ -62,6 +62,9 @@ Contract hiện hành14/11/2026, thay spec/plan đã triển khai. OWNER duyệt
 | GET `/admin/hero-banners/uploads/{id}/content` | Preview800JPEG, OWNER có quyền, no-store |
 | GET `/hero-banners/{id}/content?size=800&format=webp` | Public đã publish, size800/1600/3200, jpg/webp |
 
+- Ảnh combo (`COMBO-01`, V56) dùng chung bảng, worker và recipe `hero-v1`: `hero_banner_upload.purpose`
+  = `BANNER` (mặc định) hoặc `COMBO`; endpoint riêng `/admin/combos/uploads…` và `/combos/{code}/images/…`.
+  Combo chỉ nhận ảnh upload `COMBO` READY. [Combo sách](COMBOS.md)
 - Session/CSRF/activeOWNER kiểm backend; anonymous401, STAFF403, thiếuCSRF403.
 - V33 thêm `hero_banner_config` singleton/version, `hero_banner_item` position0–9,
   `hero_banner_upload` liên kết asset/generation/job/owner/key/hash/expiry/publication.

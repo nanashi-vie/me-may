@@ -195,7 +195,6 @@ describe('HomePage banner info boxes', () => {
       readingVideoUrl: null,
       availability: 'AVAILABLE' as const,
       media: [],
-      collectionSlugs: [],
       features: [],
     }));
 
@@ -397,7 +396,7 @@ describe('HomePage Flash Sale strip', () => {
           ageGroups: [], categoryCode: 'PICTURE_BOOK', binding: 'HARDCOVER', conditionGrade: null,
           conditionNote: null, priceMinVnd: 50000, priceMaxVnd: 50000, salePriceVnd: 30000,
           saleEndsAt: inHours(2), weightG: 200, description: null, readingLevel: null,
-          readingVideoUrl: null, availability: 'AVAILABLE', media: [], collectionSlugs: [],
+          readingVideoUrl: null, availability: 'AVAILABLE', media: [],
           features: [],
         },
       ],

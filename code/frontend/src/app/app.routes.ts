@@ -79,19 +79,24 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'bo-suu-tap',
-        title: 'Bộ sưu tập | Mẹ Mây',
-        canActivate: [
-          () =>
-            inject(AuthService).user()?.role === 'OWNER' ||
-            inject(Router).createUrlTree(['/admin/sach']),
-        ],
-        canDeactivate: [pendingBookChanges],
-        loadComponent: () =>
-          import('./features/admin/collections/collection-list/collection-list').then(
-            (m) => m.CollectionList,
-          ),
+        path: 'combo',
+        title: 'Combo sách | Mẹ Mây',
+        loadComponent: () => import('./features/admin/combos/combo-list/combo-list').then((m) => m.ComboList),
       },
+      {
+        path: 'combo/moi',
+        title: 'Tạo combo | Mẹ Mây',
+        canActivate: [requireOwner],
+        canDeactivate: [pendingBookChanges],
+        loadComponent: () => import('./features/admin/combos/combo-editor/combo-editor').then((m) => m.ComboEditor),
+      },
+      {
+        path: 'combo/:id',
+        title: 'Combo | Mẹ Mây',
+        canDeactivate: [pendingBookChanges],
+        loadComponent: () => import('./features/admin/combos/combo-editor/combo-editor').then((m) => m.ComboEditor),
+      },
+      { path: 'bo-suu-tap', pathMatch: 'full', redirectTo: 'combo' },
       {
         path: 'chu-de',
         title: 'Chủ đề | Mẹ Mây',
@@ -166,10 +171,17 @@ export const routes: Routes = [
           import('./features/catalogue/book-detail/book-detail').then((m) => m.BookDetail),
       },
       {
-        path: 'bo-suu-tap/:slug',
+        path: 'combo-sach',
         loadComponent: () =>
-          import('./features/catalogue/catalogue-page/catalogue-page').then((m) => m.CataloguePage),
+          import('./features/combo/combo-list-page/combo-list-page').then((m) => m.ComboListPage),
       },
+      {
+        path: 'combo-sach/:slug',
+        loadComponent: () =>
+          import('./features/combo/combo-detail-page/combo-detail-page').then((m) => m.ComboDetailPage),
+      },
+      { path: 'bo-suu-tap', pathMatch: 'full', redirectTo: '/combo-sach' },
+      { path: 'bo-suu-tap/:slug', redirectTo: '/combo-sach' },
       {
         path: 'chu-de/:slug',
         data: { mode: 'topic' },

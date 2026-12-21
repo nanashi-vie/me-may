@@ -10,7 +10,6 @@ import java.sql.SQLException;
 import vn.memay.common.AdminApiException;
 import vn.memay.media.MediaReadService;
 import vn.memay.catalogue.PublicCatalogueDtos.*;
-import vn.memay.catalogue.PublicCatalogueDtos.Collection;
 
 @Service
 @Transactional(readOnly = true)
@@ -22,8 +21,11 @@ public class PublicCatalogueService {
     private HeroBannerService heroBanners;
 
     private final MediaReadService mediaReader;
+    private final vn.memay.combo.PublicComboService combos;
 
-    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader) {
+    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader,
+            vn.memay.combo.PublicComboService combos) {
+        this.combos = combos;
         this.jdbc = jdbc;
         this.mediaReader = mediaReader;
     }
@@ -62,11 +64,11 @@ public class PublicCatalogueService {
         return values == null ? List.of() : values.stream().distinct().toList();
     }
 
-    public BookDtos.Page<Book> list(Filter filter, String collection) {
-        return list(filter, collection, false);
+    public BookDtos.Page<Book> list(Filter filter) {
+        return list(filter, false);
     }
 
-    private BookDtos.Page<Book> list(Filter filter, String collection, boolean preferAvailable) {
+    private BookDtos.Page<Book> list(Filter filter, boolean preferAvailable) {
         String q = filter.q(), category = filter.category(), binding = filter.binding(), sort = filter.sort();
         int page = filter.page();
         List<String> ages = distinct(filter.ages()), prices = distinct(filter.prices()),
@@ -131,12 +133,6 @@ public class PublicCatalogueService {
                     + marks(features.size()) + "))");
             args.addAll(features);
         }
-        if (collection != null) {
-            collection(collection);
-            where.append(
-                    " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
-            args.add(collection);
-        }
         if (!topicSlugs.isEmpty()) {
             where.append(" and exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and tp.slug in ("
                     + marks(topicSlugs.size()) + "))");
@@ -188,7 +184,7 @@ public class PublicCatalogueService {
                             + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and l.category_id = ? order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10", currentId, categoryId);
         }
 
-        return new RelatedBooks(samePublisher, sameCategory);
+        return new RelatedBooks(samePublisher, sameCategory, combos.containing(currentId));
     }
 
     public List<Book> lookup(List<String> codes) {
@@ -440,16 +436,6 @@ public class PublicCatalogueService {
         return slugs.stream().filter(bySlug::containsKey).map(bySlug::get).toList();
     }
 
-    public List<Collection> collections() {
-        return jdbc.query("select slug,name from collection where active order by sort_order,id",
-                (r, n) -> new Collection(r.getString(1), r.getString(2)));
-    }
-
-    public Collection collection(String slug) {
-        return collections().stream().filter(c -> c.slug().equals(slug)).findFirst()
-                .orElseThrow(() -> new AdminApiException(404, "not_found"));
-    }
-
     public List<TopicSummary> topics() {
         return resolveTopics(false, null);
     }
@@ -463,16 +449,15 @@ public class PublicCatalogueService {
 
     public Home home() {
         List<Shelf> shelves = new ArrayList<>();
-        shelf(shelves, "NEWEST", "Sách mới đăng", "/sach", null, null, null);
-        shelf(shelves, "CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null, null);
-        shelf(shelves, "CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK", null, null);
-        List<Collection> featuredTopics = jdbc.query(
+        shelf(shelves, "NEWEST", "Sách mới đăng", "/sach", null, null);
+        shelf(shelves, "CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null);
+        shelf(shelves, "CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK", null);
+        record FeaturedTopic(String slug, String name) {}
+        List<FeaturedTopic> featuredTopics = jdbc.query(
                 "select slug, name from topic where active and featured_on_home order by sort_order, id",
-                (r, n) -> new Collection(r.getString(1), r.getString(2)));
-        for (Collection tp : featuredTopics)
-            shelf(shelves, "TOPIC:" + tp.slug(), tp.name(), "/chu-de/" + tp.slug(), null, null, tp.slug());
-        for (Collection c : collections().stream().limit(2).toList())
-            shelf(shelves, "COLLECTION:" + c.slug(), c.name(), "/bo-suu-tap/" + c.slug(), null, c.slug(), null);
+                (r, n) -> new FeaturedTopic(r.getString(1), r.getString(2)));
+        for (FeaturedTopic tp : featuredTopics)
+            shelf(shelves, "TOPIC:" + tp.slug(), tp.name(), "/chu-de/" + tp.slug(), null, tp.slug());
         return new Home(shelves, heroBanners.published(), resolveTopics(true, null));
     }
 
@@ -582,7 +567,7 @@ public class PublicCatalogueService {
     }
 
     private void shelf(List<Shelf> rows, String shelfKey, String title, String href, String category,
-            String collection, String topic) {
+            String topic) {
         StringBuilder pinnedWhere = new StringBuilder(
                 " join home_featured_item hfi on hfi.listing_id=l.id where hfi.shelf_key=? and l.publication_status='PUBLISHED' and b.deleted_at is null and b.availability='AVAILABLE'");
         List<Object> args = new ArrayList<>();
@@ -590,11 +575,6 @@ public class PublicCatalogueService {
         if (category != null) {
             pinnedWhere.append(" and c.code=?");
             args.add(category);
-        }
-        if (collection != null) {
-            pinnedWhere.append(
-                    " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)");
-            args.add(collection);
         }
         if (topic != null) {
             pinnedWhere.append(
@@ -607,7 +587,7 @@ public class PublicCatalogueService {
             Set<String> seenIds = new HashSet<>();
             for (Book b : combined)
                 seenIds.add(b.id());
-            List<Book> autoItems = list(Filter.shelf(category, topic), collection, true).items();
+            List<Book> autoItems = list(Filter.shelf(category, topic), true).items();
             for (Book b : autoItems) {
                 if (combined.size() >= 10)
                     break;

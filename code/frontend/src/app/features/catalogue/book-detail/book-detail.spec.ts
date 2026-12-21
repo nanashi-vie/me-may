@@ -1026,3 +1026,59 @@ describe('Readable book links (BOOK-URL-01)', () => {
     expect(document.head.querySelector('script[data-book-ld]')).toBeNull();
   });
 });
+
+describe('Combos that hold this book (COMBO §6)', () => {
+  const combo = (over = {}) => ({
+    code: 'CB-000001', urlSlug: 'combo-bien-xanh-cb-000001', name: 'Combo biển xanh', itemCount: 5,
+    priceVnd: 350000, referenceVnd: 400000, savingVnd: 50000, cover: null, ...over,
+  });
+  const open = async (combos: unknown[] | undefined) => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'sach/:slug', component: BookDetail }]),
+      { provide: PublicApi, useValue: {
+        detail: () => of(a),
+        contact: () => of({ hotlineUrl: null, groupUrl: null }),
+        related: () => of({ samePublisherBooks: [], sameCategoryBooks: [], ...(combos ? { combos } : {}) }),
+      } },
+    ] });
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach/mm-000001', BookDetail);
+    h.detectChanges();
+    return h;
+  };
+  it('renders no block when the book is in no combo', async () => {
+    for (const combos of [[], undefined]) {
+      TestBed.resetTestingModule();
+      const el = (await open(combos)).routeNativeElement!;
+      expect(el.querySelector('.in-combos')).toBeNull();
+      expect(el.textContent).not.toContain('Sách này có trong combo');
+    }
+  });
+  it('shows name, count, price, saving and a link for each combo, below the main info', async () => {
+    const h = await open([combo(), combo({ code: 'CB-000002', urlSlug: 'combo-hai-cb-000002', name: 'Combo hai', itemCount: 3, priceVnd: 190000, referenceVnd: null, savingVnd: null })]);
+    const el = h.routeNativeElement!;
+    const block = el.querySelector('.in-combos')!;
+    expect(block.textContent).toContain('Sách này có trong combo');
+    const cards = block.querySelectorAll('app-combo-card');
+    expect(cards.length).toBe(2);
+    expect(cards[0].textContent).toContain('Combo biển xanh');
+    expect(cards[0].textContent).toContain('5 cuốn');
+    expect(cards[0].textContent).toContain('350.000');
+    expect(cards[0].textContent).toContain('Tiết kiệm 50.000');
+    expect(cards[1].textContent).not.toContain('Tiết kiệm');
+    expect(cards[0].querySelector('a')!.getAttribute('href')).toBe('/combo-sach/combo-bien-xanh-cb-000001');
+    const layout = el.querySelector('.detail-layout')!;
+    expect(layout.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.textContent).not.toMatch(/còn hàng|hết hàng|%/i);
+  });
+  it('is English in en-US', async () => {
+    const h = await open([combo()]);
+    TestBed.inject(PublicI18n).setLang('en-US');
+    h.detectChanges();
+    const text = h.routeNativeElement!.querySelector('.in-combos')!.textContent!;
+    expect(text).toContain('This book is in a combo');
+    expect(text).toContain('5 books');
+    expect(text).not.toMatch(/in stock|out of stock|%/i);
+    localStorage.removeItem(UI_LANG_KEY);
+  });
+});

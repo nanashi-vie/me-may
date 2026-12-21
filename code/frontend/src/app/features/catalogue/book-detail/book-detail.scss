@@ -100,3 +100,7 @@ dd { margin: 0; }
 /* Chống lấy ảnh: tắt menu nhấn giữ (iOS) và chọn ảnh; lớp phủ trong suốt trên khung ảnh chính. */
 [data-protect-image] img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .main-media-stage::after { content: ''; position: absolute; inset: 0; }
+
+.in-combos { margin: 0 0 2.5rem; h2 { font-size: 1.2rem; margin: 0 0 .8rem; } }
+.in-combos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+@media (max-width: 720px) { .in-combos-grid { grid-template-columns: minmax(0, 1fr); } }

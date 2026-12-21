@@ -265,45 +265,12 @@
     [attr.aria-current]="isActive('sale') ? 'page' : null"
     >{{ i18n.t().layout.navFlashSale }}</a
   >
-  <div
-    class="nav-dropdown"
-    [class.open]="openMenu() === 'collections'"
-    (pointerdown)="onDropdownPointerDown()"
-    (mouseenter)="openMenu.set('collections')"
-    (mouseleave)="openMenu.set(null)"
-    (focusin)="onDropdownFocusIn('collections')"
-    (focusout)="onDropdownFocusOut($event, 'collections')"
-    (keydown.escape)="closeDropdown('collections', collectionsTrigger)"
+  <a
+    routerLink="/combo-sach"
+    [class.active]="isActive('combo')"
+    [attr.aria-current]="isActive('combo') ? 'page' : null"
+    >{{ i18n.t().layout.navCombos }}</a
   >
-    <button
-      #collectionsTrigger
-      type="button"
-      class="nav-button"
-      [class.active]="isActive('collection')"
-      [attr.aria-expanded]="openMenu() === 'collections'"
-      aria-controls="nav-collections-menu"
-      (click)="toggleDropdown('collections')"
-    >
-      {{ i18n.t().layout.navCollections }} <span aria-hidden="true">▾</span>
-    </button>
-    <div
-      id="nav-collections-menu"
-      class="dropdown-panel"
-      [hidden]="openMenu() !== 'collections'"
-    >
-      @for (c of collections(); track c.slug) {
-        <a
-          [routerLink]="['/bo-suu-tap', c.slug]"
-          [class.active]="currentPath() === '/bo-suu-tap/' + c.slug"
-          [attr.aria-current]="currentPath() === '/bo-suu-tap/' + c.slug ? 'page' : null"
-          (click)="openMenu.set(null)"
-          >{{ c.name }}</a
-        >
-      } @empty {
-        <span class="dropdown-empty">{{ i18n.t().layout.navEmptyCollections }}</span>
-      }
-    </div>
-  </div>
   @if (topics().length > 0) {
     <div
       class="nav-dropdown"
@@ -430,47 +397,13 @@
         (click)="closeSidebar()"
         >{{ i18n.t().layout.navFlashSale }}</a
       >
-      <div class="sidebar-group">
-        <div class="sidebar-row">
-          <button
-            type="button"
-            class="sidebar-label-btn"
-            [class.active]="isActive('collection')"
-            [attr.aria-expanded]="sidebarCollectionsOpen()"
-            aria-controls="sidebar-collections-sub"
-            (click)="sidebarCollectionsOpen.set(!sidebarCollectionsOpen())"
-          >
-            {{ i18n.t().layout.navCollections }}
-          </button>
-          <button
-            type="button"
-            class="sidebar-expand"
-            [attr.aria-label]="i18n.t().layout.navExpandCollectionsAria"
-            aria-controls="sidebar-collections-sub"
-            [attr.aria-expanded]="sidebarCollectionsOpen()"
-            (click)="sidebarCollectionsOpen.set(!sidebarCollectionsOpen())"
-          >
-            ›
-          </button>
-        </div>
-        @if (sidebarCollectionsOpen()) {
-          <div id="sidebar-collections-sub" class="sidebar-sub">
-            @for (c of collections(); track c.slug) {
-              <a
-                [routerLink]="['/bo-suu-tap', c.slug]"
-                [class.active]="currentPath() === '/bo-suu-tap/' + c.slug"
-                [attr.aria-current]="
-                  currentPath() === '/bo-suu-tap/' + c.slug ? 'page' : null
-                "
-                (click)="closeSidebar()"
-                >{{ c.name }}</a
-              >
-            } @empty {
-              <span class="sidebar-empty">{{ i18n.t().layout.navEmptyCollections }}</span>
-            }
-          </div>
-        }
-      </div>
+      <a
+        routerLink="/combo-sach"
+        [class.active]="isActive('combo')"
+        [attr.aria-current]="isActive('combo') ? 'page' : null"
+        (click)="closeSidebar()"
+        >{{ i18n.t().layout.navCombos }}</a
+      >
       @if (topics().length > 0) {
         <div class="sidebar-group">
           <div class="sidebar-row">

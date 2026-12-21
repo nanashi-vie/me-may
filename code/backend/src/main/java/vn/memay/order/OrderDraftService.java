@@ -44,7 +44,7 @@ public class OrderDraftService {
  public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"ITEM_ADD",id,r.meta(),r,()->{
   // Before any book row is locked, like the book import, so the two can never wait for each other.
   if(Boolean.TRUE.equals(r.saveToCatalogue()))db.jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
-  long line=writeItem(id,null,r,actor);
+  long line=writeItem(id,null,r,actor); // writeLine may tie the line to a running sale when the price equals it; nothing reads that tag before this update in the same transaction.
   return new OrderMutations.WriteResult(id,List.of(),null,Boolean.TRUE.equals(r.saveToCatalogue())?saveBook(id,line,actor):null);
  });}
  /** Same transaction as the line: the owner gets both or neither. The title is checked again behind the lock shared with the book import. */
@@ -91,6 +91,12 @@ public class OrderDraftService {
  }
  private long writeItem(long id,Long itemId,ItemRequest r,AdminUser actor){
   var d=db.require(id,false);editable(d);return writeLine(id,d,itemId,r,actor,false);
+ }
+ /** One book of a combo: a new catalogue line written like any other, then tied to its combo. A combo price is never a Flash Sale sale. */
+ long writeComboLine(long id,ItemRequest r,long comboId,AdminUser actor){
+  long line=writeItem(id,null,r,actor);
+  db.jdbc.update("update order_items set combo_id=?,flash_sale_campaign_id=null where id=? and order_id=?",comboId,line,id);
+  return line;
  }
  /** A line of a completed-order correction: validated like any line, but stock, checks and notes are the caller's. */
  long writeCompletedLine(long id,Long itemId,ItemRequest r,AdminUser actor){return writeLine(id,db.require(id,false),itemId,r,actor,true);}

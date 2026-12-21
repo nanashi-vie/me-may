@@ -266,6 +266,16 @@
       }
     </article>
   </div>
+  @if (related()?.combos?.length) {
+    <section class="in-combos" [attr.aria-label]="i18n.t().catalogue.combo.inBookHeading">
+      <h2>{{ i18n.t().catalogue.combo.inBookHeading }}</h2>
+      <div class="in-combos-grid">
+        @for (c of related()!.combos!; track c.code) {
+          <app-combo-card [combo]="c" layout="row" />
+        }
+      </div>
+    </section>
+  }
   <section class="related-section" [attr.aria-label]="i18n.t().catalogue.relatedPublisherHeading">
     <div class="section-divider">
       <span>{{ i18n.t().catalogue.relatedPublisherHeading }}</span>

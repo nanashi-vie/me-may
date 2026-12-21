@@ -45,7 +45,6 @@ export function buildBookForm() {
       ageGroups: new FormControl<AgeGroup[]>([], { nonNullable: true }),
       readingLevel: new FormControl<ReadingLevel | null>(null),
       readingVideoUrl: text(2048),
-      collectionIds: new FormControl<string[]>([], { nonNullable: true }),
       topicIds: new FormControl<string[]>([], { nonNullable: true }),
     },
     {
@@ -88,5 +87,7 @@ export function toBookWrite(form: BookForm): BookWrite {
     description: trim(w.description),
     binding: w.categoryCode && w.categoryCode !== 'BOARD_BOOK' ? w.binding : null,
     readingVideoUrl: trim(w.readingVideoUrl),
+    // Bộ sưu tập is retired; the API still takes the field and ignores it.
+    collectionIds: [],
   };
 }

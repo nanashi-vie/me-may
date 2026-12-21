@@ -19,6 +19,10 @@ public class HeroBannerController {
  @GetMapping("/api/v1/hero-banners/{id}/content") public ResponseEntity<byte[]> content(@PathVariable UUID id,@RequestParam(defaultValue="1600") int size,@RequestParam(defaultValue="webp") String format,@RequestHeader(value="If-None-Match",required=false) String tag){
   var s=media.getIfAvailable();if(s==null)throw new AdminApiException(404,"banner_not_found");return response(s.content(null,id,size,format,false),false,tag);
  }
+ @PostMapping("/api/v1/admin/combos/uploads") @ResponseStatus(HttpStatus.ACCEPTED)
+ public HeroBannerMedia.Upload comboUpload(Authentication a,@RequestParam UUID requestKey,@RequestParam MultipartFile file)throws IOException{try(var input=file.getInputStream()){return service().upload(actors.current(a),requestKey,input,HeroBannerMedia.Purpose.COMBO);}}
+ @GetMapping("/api/v1/admin/combos/uploads/{id}") public HeroBannerMedia.Upload comboStatus(Authentication a,@PathVariable UUID id){return service().status(actors.current(a),id);}
+ @GetMapping("/api/v1/admin/combos/uploads/{id}/content") public ResponseEntity<byte[]> comboPreview(Authentication a,@PathVariable UUID id){return response(service().content(actors.current(a),id,800,"jpg",true),true,null);}
  private ResponseEntity<byte[]> response(HeroBannerMedia.Content c,boolean preview,String tag){
   var builder=ResponseEntity.status(!preview&&c.etag().equals(tag)?304:200).header("Cache-Control",preview?"no-store":"public, max-age=86400, immutable").header("X-Content-Type-Options","nosniff").contentType(MediaType.parseMediaType(c.mime()));
   if(!preview)builder.eTag(c.etag());return builder.body(!preview&&c.etag().equals(tag)?null:c.bytes());

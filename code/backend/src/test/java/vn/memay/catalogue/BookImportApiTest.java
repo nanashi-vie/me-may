@@ -38,15 +38,10 @@ class BookImportApiTest extends CatalogueTestSupport {
         var limit=request("preview",different,null);assertThat(limit.statusCode()).isEqualTo(429);assertThat(limit.headers().firstValue("retry-after")).isPresent();
         assertThat(jdbc.queryForObject("select count(*) from book_copy",Long.class)).isEqualTo(1);
     }
-    @Test void reportsAllMissingFieldsAndRechecksCollectionOnConfirm()throws Exception {
+    @Test void reportsAllMissingFields()throws Exception {
         var bad=BookImportValidationTest.change(BookImportValidationTest.change(BookImportValidationTest.row(2,"A","","1"),"ngon_ngu",""),"gia_tu","");
         var response=request("preview",BookImportParserTest.csv(bad.cells()),null);assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("ngon_ngu","gia_tu");assertThat(tree(response).path("document").path("fingerprint").isNull()).isTrue();
-        jdbc.update("insert into collection(name,slug,active) values('New','new',true)");
-        var bytes=BookImportParserTest.csv(BookImportValidationTest.change(BookImportValidationTest.row(2,"A","","1"),"bo_suu_tap","new").cells());
-        String fingerprint=tree(request("preview",bytes,null)).path("document").path("fingerprint").asString();
-        jdbc.update("update collection set active=false where slug='new'");
-        var result=request("confirm",bytes,fingerprint);assertThat(result.statusCode()).isEqualTo(422);assertThat(result.body()).contains("bo_suu_tap");
         assertThat(jdbc.queryForObject("select count(*) from book_copy",Long.class)).isZero();
     }
     @Test void ownerCsrfAndFileBoundsAreEnforced()throws Exception {
@@ -58,8 +53,9 @@ class BookImportApiTest extends CatalogueTestSupport {
         assertThat(api.send("GET","/api/v1/admin/book-imports/options",null,false).statusCode()).isEqualTo(403);
     }
     @Test void templatesAndOptionsArePrivateAndOnlyContainActiveReferences()throws Exception {
-        jdbc.update("insert into collection(name,slug,active) values('Active','active',true),('Hidden','inactive',false)");
+        jdbc.update("insert into topic(name,slug,active) values('Active','active',true),('Hidden','inactive',false)");
         var options=api.send("GET","/api/v1/admin/book-imports/options",null,false);assertThat(options.statusCode()).isEqualTo(200);assertThat(options.body()).contains("active").doesNotContain("inactive");
+        assertThat(tree(options).path("collections").size()).isZero();
         for(String format:List.of("csv","xlsx")) {
             var response=api.download("/api/v1/admin/book-imports/templates?format="+format);assertThat(response.statusCode()).isEqualTo(200);
             assertThat(response.headers().firstValue("cache-control").orElse("")).contains("no-store");

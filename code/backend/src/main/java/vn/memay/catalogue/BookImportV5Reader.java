@@ -62,7 +62,7 @@ public class BookImportV5Reader {
             case "the_loai","kieu_bia","trinh_do_doc","tinh_trang"->maps.single(column,value);
             case "do_tuoi"->maps.ages(value);
             case "dac_diem"->maps.features(value);
-            case "bo_suu_tap"->maps.collections(value);
+            case "bo_suu_tap"->""; // retired column: values are ignored
             case "chu_de"->maps.topics(value);
             default->value;
         };
@@ -75,7 +75,7 @@ public class BookImportV5Reader {
     /** Case-insensitive label/code lookups built from the options (the same labels the export writes). */
     private static final class Maps {
         final Map<String,Map<String,String>> single=new HashMap<>();
-        final Map<String,String> ages=new HashMap<>(),features=new HashMap<>(),collections=new HashMap<>(),topics=new HashMap<>();
+        final Map<String,String> ages=new HashMap<>(),features=new HashMap<>(),topics=new HashMap<>();
         Maps(ImportOptions options) {
             var t=options.taxonomy();
             fill(single("the_loai"),t.categories());fill(single("kieu_bia"),t.bindings());fill(single("trinh_do_doc"),t.readingLevels());
@@ -83,7 +83,6 @@ public class BookImportV5Reader {
             var condition=single("tinh_trang");
             condition.put(BookImportV5Export.CONDITION_HIGH.toLowerCase(Locale.ROOT),"HIGH_FRESHNESS");
             condition.put(BookImportV5Export.CONDITION_MINOR.toLowerCase(Locale.ROOT),"MINOR_FLAWS");
-            for(var c:options.collections()) {collections.put(c.name().toLowerCase(Locale.ROOT),c.slug());collections.put(c.slug().toLowerCase(Locale.ROOT),c.slug());}
             for(var tp:options.topics()) {topics.put(tp.name().toLowerCase(Locale.ROOT),tp.slug());topics.put(tp.slug().toLowerCase(Locale.ROOT),tp.slug());}
         }
         Map<String,String> single(String column) { return single.computeIfAbsent(column,k->new HashMap<>()); }
@@ -110,9 +109,6 @@ public class BookImportV5Reader {
             return String.join(";",list);
         }
         String features(String value) { return String.join(";",items(value,features,null)); }
-        String collections(String value) {
-            var list=items(value,collections,null);Collections.sort(list);return String.join(";",list);
-        }
         String topics(String value) {
             var list=items(value,topics,null);Collections.sort(list);return String.join(";",list);
         }

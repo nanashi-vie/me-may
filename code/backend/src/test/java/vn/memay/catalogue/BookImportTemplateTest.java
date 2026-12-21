@@ -47,7 +47,7 @@ class BookImportTemplateTest {
         assertThat(read.issues()).isEmpty();assertThat(read.rows()).hasSize(1);
         var cells=read.rows().getFirst().cells();
         assertThat(cells).containsEntry("ten_sach","Alpha").containsEntry("isbn","0123456789").containsEntry("the_loai","PICTURE_BOOK").containsEntry("kieu_bia","HARDCOVER")
-                .containsEntry("do_tuoi","AGE_0_3;AGE_4_6").containsEntry("dac_diem","POP_UP").containsEntry("bo_suu_tap","moi-ve")
+                .containsEntry("do_tuoi","AGE_0_3;AGE_4_6").containsEntry("dac_diem","POP_UP").containsEntry("bo_suu_tap","")
                 .containsEntry("trong_luong_g","250").containsEntry("don_gia_kg","80000").containsEntry("tinh_trang","MINOR_FLAWS").containsEntry("gia_tu","");
         assertThat(read.rows().getFirst().bookCode()).isNull();
     }

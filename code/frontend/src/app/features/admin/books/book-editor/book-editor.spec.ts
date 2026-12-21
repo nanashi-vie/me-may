@@ -5,7 +5,6 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { BookEditor } from './book-editor';
 import { BookApi } from '../book-api';
-import { CollectionApi } from '../../collections/collection-api';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { BookDetail } from '../book.models';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -48,7 +47,6 @@ describe('BookEditor safe final saves', () => {
             audit: () => of({items:[],page:0,size:20,totalElements:0,totalPages:0}),
           },
         },
-        { provide: CollectionApi, useValue: { list: () => of([]) } },
         { provide: AuthService, useValue: { user: () => ({ role }), epoch:signal(0) } },
       ],
     });
@@ -163,6 +161,14 @@ describe('BookEditor safe final saves', () => {
     expect(write.stock).toBe(3);expect(write.internalNote).toBeNull();
     expect(write).not.toHaveProperty('variants');expect(write).not.toHaveProperty('conditionNote');
     expect(write).not.toHaveProperty('conditionGrade');
+  });
+  it('has no Bộ sưu tập picker and sends an empty collectionIds the API ignores', async () => {
+    vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
+    const fixture=TestBed.createComponent(BookEditor);const e=fixture.componentInstance;ready(e);fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Bộ sưu tập');
+    expect(e.form.contains('collectionIds')).toBe(false);
+    await e.save(true);
+    expect(create.mock.calls[0][0].write.collectionIds).toEqual([]);
   });
   it('retains large stock and dirty values after a conflict',async()=>{
     const e=editor();e.accept({...saved,variants:[{id:'a',name:'A',stock:999999},{id:'b',name:'B',stock:999999}],totalStock:1999998});

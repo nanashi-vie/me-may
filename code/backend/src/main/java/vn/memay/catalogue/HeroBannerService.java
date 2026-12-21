@@ -50,7 +50,7 @@ public class HeroBannerService {
    if(alt.isEmpty())alt="Xem tất cả sách tại Mẹ Mây";next.add(new Item(item.id(),alt));
   }
   for(UUID id:ids.stream().sorted().toList()){
-   var rows=jdbc.queryForList("select u.media_id from hero_banner_upload u join image_job j on j.id=u.job_id where u.media_id=? and j.status='READY' and u.expires_at>clock_timestamp() and (u.owner_id=? or u.published_at is not null) for update of u",UUID.class,id,actor.getId());
+   var rows=jdbc.queryForList("select u.media_id from hero_banner_upload u join image_job j on j.id=u.job_id where u.media_id=? and u.purpose='BANNER' and j.status='READY' and u.expires_at>clock_timestamp() and (u.owner_id=? or u.published_at is not null) for update of u",UUID.class,id,actor.getId());
    if(rows.isEmpty())throw new AdminApiException(409,"banner_not_available");
   }
   var before=current();var old=before.banners().stream().map(b->new Item(UUID.fromString(b.id()),b.alt())).toList();if(old.equals(next))return before;

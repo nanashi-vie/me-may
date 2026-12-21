@@ -165,11 +165,11 @@ class BookImportV5PreviewIntegrationTest extends CatalogueTestSupport {
         var pub=ready();var a=book("Alpha");
         jdbc.update("update listing set publication_status='PUBLISHED',published_at=now() where book_copy_id=?",Long.parseLong(pub.id()));
         jdbc.update("insert into collection(name,slug,active) values('Tắt','tat',false)");
-        var file=export();
+        var file=export(); // bo_suu_tap is retired: any value there is ignored
         file=edit(file,pub.bookCode(),Map.of("gia_tu","","gia_den",""));
         file=edit(file,a.bookCode(),Map.of("thung","99","bo_suu_tap","tat","tinh_trang","VERY_GOOD","dac_diem","Không có"));
         var doc=preview(file);
-        assertThat(issueCodes(doc)).containsExactlyInAnyOrder("gia_tu/invalid@2","thung/invalid@3","bo_suu_tap/reference@3","tinh_trang/invalid@3","dac_diem/invalid@3");
+        assertThat(issueCodes(doc)).containsExactlyInAnyOrder("gia_tu/invalid@2","thung/invalid@3","tinh_trang/invalid@3","dac_diem/invalid@3");
         assertThat(item(doc,pub.bookCode()).path("published").asBoolean()).isTrue();
         assertThat(count("audit_event")).isEqualTo(2);
     }

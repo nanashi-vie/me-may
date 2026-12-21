@@ -211,6 +211,8 @@ public class TopicService {
         var t = topics.findById(id).orElseThrow(() -> new AdminApiException(404, "not_found"));
         TopicDto before = findDto(id);
         jdbc.update("DELETE FROM home_featured_item WHERE shelf_key = ?", "TOPIC:" + t.slug);
+        // Combos lose the topic the same way books do (listing_topic cascades).
+        jdbc.update("DELETE FROM combo_topic WHERE topic_id = ?", id);
         topics.delete(t);
         em.flush();
         audit.record(actor, "TOPIC", id, "DELETE", audit.snapshot(before), Map.of(), t.version);

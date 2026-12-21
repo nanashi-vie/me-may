@@ -12,14 +12,14 @@ import { testBook } from '../../admin/books/book-test-fixture';
 import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
 import { Pagination } from '../../../shared/pagination/pagination';
 describe('Catalogue numbered pagination', () => {
-  it.each(['/sach', '/bo-suu-tap/mua-he'])('keeps applied filters on %s when jumping to a numbered page', async (path) => {
+  it.each(['/sach', '/chu-de/mua-he'])('keeps applied filters on %s when jumping to a numbered page', async (path) => {
     const book: PublicBook = { ...testBook(), conditionGrade: null, conditionNote: null, title: 'Book', categoryCode: 'BOARD_BOOK', salePriceVnd: null, saleEndsAt: null, variants: [] };
     const books = vi.fn((filter: { page: number }) => {
       const page = { items: [book], page: filter.page - 1, size: 20, totalElements: 200, totalPages: 10 };
-      return of(path.startsWith('/bo-suu-tap') ? { collection: { slug: 'mua-he', name: 'Mùa hè' }, books: page } : page);
+      return of(path.startsWith('/chu-de') ? { topic: { id: '1', slug: 'mua-he', name: 'Mùa hè', description: null, bookCount: 200, cover: null }, books: page } : page);
     });
     TestBed.configureTestingModule({ providers: [
-      provideRouter([{ path: 'sach', component: CataloguePage }, { path: 'bo-suu-tap/:slug', component: CataloguePage }]),
+      provideRouter([{ path: 'sach', component: CataloguePage }, { path: 'chu-de/:slug', data: { mode: 'topic' }, component: CataloguePage }]),
       { provide: PublicApi, useValue: { books, taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }) } },
     ] });
     const h = await RouterTestingHarness.create();
@@ -139,17 +139,14 @@ describe('Retry stays with the URL request stream', () => {
   });
 });
 
-describe('Catalogue category sidebar, binding chips, age apply, and collection links', () => {
+describe('Catalogue category sidebar, binding chips and age apply', () => {
   const emptyPage: Page<PublicBook> = { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
 
   it('updates title/<title> by category, hides binding chips for BOARD_BOOK, preserves filters on category links, filters on tick, and clears q', async () => {
     const books = vi.fn(() => of(emptyPage));
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: 'sach', component: CataloguePage },
-          { path: 'bo-suu-tap/:slug', component: CataloguePage },
-        ]),
+        provideRouter([{ path: 'sach', component: CataloguePage }]),
         {
           provide: PublicApi,
           useValue: {
@@ -205,34 +202,6 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     expect(router.url).toContain('category=BOARD_BOOK');
   });
 
-  it('links categories on collection page cleanly to /sach?category= without marking active category', async () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([
-          { path: 'sach', component: CataloguePage },
-          { path: 'bo-suu-tap/:slug', component: CataloguePage },
-        ]),
-        {
-          provide: PublicApi,
-          useValue: {
-            books: () => of({ collection: { slug: 'mua-he', name: 'Mùa hè' }, books: emptyPage }),
-            taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }),
-          },
-        },
-      ],
-    });
-    const h = await RouterTestingHarness.create();
-    const c = await h.navigateByUrl('/bo-suu-tap/mua-he?age=AGE_4_6', CataloguePage);
-    h.detectChanges();
-    const el = h.routeNativeElement!;
-
-    expect(c.title()).toBe('Mùa hè');
-    expect(c.categoryParams('HISTORY')).toEqual({ category: 'HISTORY' });
-    expect(el.querySelector('.category-links')).toBeNull();
-    expect(el.querySelector('.binding-chips a')?.getAttribute('href')).toBe('/bo-suu-tap/mua-he?age=AGE_4_6');
-    expect([...el.querySelectorAll('aside [data-group]')].map((g) => g.getAttribute('data-group'))).toEqual(['price', 'age']);
-  });
-
   it('renders /chu-de/:slug with centered heading, description, age filter, and supports multi-select ?topic= on /sach', async () => {
     const booksSpy = vi.fn(() =>
       of({
@@ -270,7 +239,7 @@ describe('Catalogue category sidebar, binding chips, age apply, and collection l
     expect(el.querySelector('.catalogue-heading.is-topic h1')?.textContent?.trim()).toBe('Thể thao');
     expect(el.querySelector('.topic-desc')?.textContent?.trim()).toBe('Mô tả chủ đề');
     expect(el.querySelector('.category-links')).toBeNull();
-    expect(booksSpy).toHaveBeenLastCalledWith(expect.anything(), undefined, 'the-thao');
+    expect(booksSpy).toHaveBeenLastCalledWith(expect.anything(), 'the-thao');
 
     booksSpy.mockReturnValue(of(emptyPage) as never);
     const sachComp = await h.navigateByUrl('/sach', CataloguePage);

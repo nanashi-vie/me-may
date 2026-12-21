@@ -16,6 +16,7 @@ function setup() {
     lots: vi.fn((_all?: boolean): Observable<string[]> => of(['Lô Mỹ 11', 'Lô 1', 'Lô 3', 'Lô 9', 'Lô 12', 'sunhi'])),
     manualTitles: vi.fn((_q: string): Observable<any[]> => of([])),
     matches: vi.fn(() => of({ normalizedTitle: 'outside', fingerprint: 'fp', items: [] })),
+    comboPicker: vi.fn((_q: string): Observable<any[]> => of([])),
   };
   const books = {
     taxonomy: vi.fn(() =>
@@ -538,6 +539,76 @@ describe('OrderItemForm', () => {
       await settle();
       expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000, unitWeightGrams: 215 });
       expect(c.chosen()?.id).toBe('6');
+    });
+    describe('the Combo source', () => {
+      const sources = (el: HTMLElement) => [...el.querySelectorAll('input[name=source]')].map((s) => (s as HTMLInputElement).value);
+      const rendered = async (t: Awaited<ReturnType<typeof start>>) => {
+        t.f.changeDetectorRef.markForCheck();
+        await t.settle();
+      };
+      it('is offered only when adding a new line to a draft or keeping order', async () => {
+        const t = await start();
+        expect(sources(t.el)).toEqual(['CATALOG', 'COMBO', 'MANUAL']);
+        t.c.open({ ...last({}), status: 'KEEPING' } as OrderDetail);
+        await rendered(t);
+        expect(sources(t.el)).toEqual(['CATALOG', 'COMBO', 'MANUAL']);
+        t.c.open(last({}), item);
+        await rendered(t);
+        expect(sources(t.el)).toEqual(['CATALOG', 'MANUAL']);
+        t.c.open({ ...last({}), status: 'COMPLETED' } as OrderDetail);
+        await rendered(t);
+        expect(sources(t.el)).toEqual(['CATALOG', 'MANUAL']);
+        t.c.open(last({}), null, startRows({ ...last({}), status: 'COMPLETED' } as OrderDetail));
+        await rendered(t);
+        expect(sources(t.el)).toEqual(['CATALOG', 'MANUAL']);
+      });
+      it('keeps the website and outside books being typed while Combo is shown', async () => {
+        const { c, source, settle, el } = await start();
+        c.titleChanged('Sách ngoài');
+        Object.assign(c.model, { unitPriceVnd: 90000, unitWeightGrams: 300 });
+        source('CATALOG');
+        await settle();
+        c.choose(book);
+        c.model.unitPriceVnd = 70000;
+        source('COMBO');
+        await settle();
+        expect(el.querySelector('app-order-combo-form')).not.toBeNull();
+        expect(el.querySelector('input[name=price]')).toBeNull();
+        source('MANUAL');
+        await settle();
+        expect(c.model).toMatchObject({ title: 'Sách ngoài', unitPriceVnd: 90000, unitWeightGrams: 300 });
+        source('CATALOG');
+        await settle();
+        expect(c.model).toMatchObject({ bookCopyId: '6', unitPriceVnd: 70000 });
+        expect(c.chosen()?.id).toBe('6');
+      });
+      it('hands the whole combo to the page and closes only after the page says it was saved', async () => {
+        const t = await start();
+        const pick = {
+          id: '3', code: 'CB-000003', name: 'Combo', priceVnd: 100000, status: 'PUBLISHED',
+          books: [1, 2].map((n) => ({ book: { bookCopyId: String(n), bookCode: 'MM-00000' + n, title: 'S' + n, coverUrl: null, referenceVnd: 60000, weightG: 100 * n, stock: 1 }, unitPriceVnd: 50000 })),
+        };
+        t.api.comboPicker.mockReturnValue(of([pick]));
+        t.c.open(last({}));
+        t.source('COMBO');
+        await t.settle();
+        const comboSaved = vi.fn();
+        t.c.comboSaved.subscribe(comboSaved);
+        (t.el.querySelector('.combo-result') as HTMLButtonElement).click();
+        await t.settle();
+        t.named('Thêm vào đơn')!.click();
+        expect(comboSaved).toHaveBeenCalledExactlyOnceWith({
+          comboId: '3',
+          items: [
+            { bookCopyId: '1', unitPriceVnd: 50000, unitWeightGrams: 100 },
+            { bookCopyId: '2', unitPriceVnd: 50000, unitWeightGrams: 200 },
+          ],
+          soldOn: t.c.today,
+          lotLabel: 'Lô 1',
+        });
+        expect(t.saved).not.toHaveBeenCalled();
+        expect(t.c.visible()).toBe(true);
+      });
     });
     it('moves to the price after a website book or an earlier outside title is picked', async () => {
       const { c, focused, source, settle } = await start();

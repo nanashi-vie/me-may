@@ -1458,6 +1458,7 @@
     (retry)="retry()"
     (refreshRequested)="refresh()"
     (saved)="itemSaved($event)"
+    (comboSaved)="comboSaved($event)"
   />
 }
 @if (viewing(); as p) {
@@ -1471,6 +1472,9 @@
     <a class="book-link" [href]="'/admin/sach/' + item.bookCopyId" target="_blank" rel="noopener"><strong>{{ item.titleSnapshot }}</strong></a>
   } @else {
     <strong>{{ item.titleSnapshot }}</strong>
+  }
+  @if (item.comboId) {
+    <a class="combo-chip" [href]="'/admin/combo/' + item.comboId" target="_blank" rel="noopener" title="Mở combo (tab mới)">{{ item.comboCode }}</a>
   }
 </ng-template>
 <ng-template #trackingCell let-d>

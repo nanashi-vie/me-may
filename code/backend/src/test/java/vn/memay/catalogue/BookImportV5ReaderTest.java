@@ -42,7 +42,7 @@ class BookImportV5ReaderTest {
         var cells=read.rows().getFirst().cells();
         assertThat(cells).containsEntry("don_gia_kg","80000").containsEntry("isbn","1234567890").containsEntry("mo_ta_sach","a\nb")
                 .containsEntry("the_loai","PICTURE_BOOK").containsEntry("do_tuoi","AGE_0_3;AGE_4_6").containsEntry("tinh_trang","HIGH_FRESHNESS")
-                .containsEntry("dac_diem","SOUND;POP_UP").containsEntry("bo_suu_tap","moi-ve;sach-hay").containsEntry("chu_de","cong-chua;the-thao").containsEntry("trinh_do_doc","A1");
+                .containsEntry("dac_diem","SOUND;POP_UP").containsEntry("bo_suu_tap","").containsEntry("chu_de","cong-chua;the-thao").containsEntry("trinh_do_doc","A1");
         assertThat(cells.keySet()).containsExactlyElementsOf(BookImportSchema.V5_EDITABLE);
         var text=reader.read(List.of(row(2,Map.of("isbn","123456789.0"))),options());
         assertThat(text.rows().getFirst().cells()).containsEntry("isbn","123456789.0");
