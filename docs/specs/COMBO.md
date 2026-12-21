@@ -187,7 +187,7 @@ Không hiện Còn/Hết hàng; nút luôn **Liên hệ** (tin nhắn Zalo có m
 
 | Method | Path | Kết quả |
 |---|---|---|
-| GET | `?q&status&stock&page&size` | Page `ComboSummary` (có `available`, `blockers`, `sold`, `itemCount`) |
+| GET | `?q&status&stock&page&size` | Page `ComboSummary` (có `inStock` = đủ sách, chưa xét trạng thái; `blockers`, `sold`, `itemCount`) |
 | GET | `/{id}` | `ComboDetail`: thông tin, items (sách + còn bán + publication), ảnh, giá tham chiếu, combo dùng chung mã |
 | POST | `` | `{name, description, priceVnd, topicIds, ageGroups, bookCopyIds[], mediaIds[], status, sourceComboId, requestId}` → 201; `requestId` đã dùng → 409 `combo_already_saved` |
 | PUT | `/{id}` | Như POST + `version`, không có `sourceComboId`, `requestId`; `status` bỏ trống là giữ nguyên → 200; 409 khi lệch version hoặc `combo_items_locked` |
@@ -279,3 +279,5 @@ Không đổi nghiệp vụ đã duyệt, trừ dòng đầu là thu hẹp dữ 
 - Khối "Sách này có trong combo" lấy từ API sách liên quan mà trang sách đang gọi sẵn.
 - Tách đơn phải mang theo `combo_id` của dòng, nếu không combo mất dấu "Đã bán".
 - Dòng combo nhập được trọng lượng, vì đơn Đang keep bắt buộc có trọng lượng từng cuốn.
+- Combo mới chỉ tạo ở Ẩn hoặc Xuất bản; Lưu trữ chỉ có được bằng cách chuyển trạng thái (theo bảng 4.3).
+- Xóa một chủ đề thì combo mất chủ đề đó, như sách.
