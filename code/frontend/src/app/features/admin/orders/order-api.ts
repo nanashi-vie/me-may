@@ -3,6 +3,8 @@ import { HttpParams } from '@angular/common/http';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import {
   CatalogCandidate,
+  ComboItemsWrite,
+  ComboPick,
   ExcelExportQuery,
   ReconcilePreview,
   ReconcileResult,
@@ -14,6 +16,7 @@ import {
   LotRow,
   ManualTitle,
   MatchResult,
+  MutationMeta,
   MutationResult,
   OrderAction,
   OrderDetail,
@@ -79,6 +82,10 @@ export class OrderApi {
       new HttpParams({ fromObject: { q, page, size } }),
     );
   }
+  /** Combos that can be sold now, each with its prices already split over its books. */
+  comboPicker(q: string) {
+    return this.http.get<ComboPick[]>('/combos/picker', new HttpParams().set('q', q));
+  }
   /** Outside books entered before, newest first; empty text gives the last ten. */
   manualTitles(q: string) {
     return this.http.get<ManualTitle[]>('/orders/manual-titles', new HttpParams().set('q', q));
@@ -116,6 +123,9 @@ export class OrderApi {
   }
   addItem(id: string, body: ItemWrite) {
     return this.send('POST', this.path(id) + '/items', body);
+  }
+  addCombo(id: string, body: ComboItemsWrite & MutationMeta) {
+    return this.send('POST', this.path(id) + '/items/combo', body);
   }
   updateItem(id: string, itemId: string, body: ItemWrite) {
     return this.send('PATCH', this.path(id) + '/items/' + encodeURIComponent(itemId), body);

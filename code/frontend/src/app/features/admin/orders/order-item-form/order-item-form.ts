@@ -23,6 +23,7 @@ import { TaxonomyOption } from '../../books/book.models';
 import { OrderApi } from '../order-api';
 import {
   CatalogCandidate,
+  ComboItemsWrite,
   ItemWrite,
   ManualTitle,
   MatchResult,
@@ -35,6 +36,7 @@ import { CorrectionRow, stockNeed } from '../order-correction';
 import { TitleSuggest, reveal } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 import { LotPicker } from './lot-picker';
+import { OrderComboForm } from './order-combo-form';
 /** Lot of the line added last that has one, website or outside book, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail, rows: CorrectionRow[] | null) {
   const staged = rows?.filter((r) => !r.original && r.line?.lotLabel).at(-1)?.line?.lotLabel;
@@ -71,7 +73,7 @@ interface SourceDraft {
 }
 @Component({
   selector: 'app-order-item-form',
-  imports: [CoverThumb, NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest, LotPicker],
+  imports: [CoverThumb, NgTemplateOutlet, Pagination, FormsModule, VndInput, TitleSuggest, LotPicker, OrderComboForm],
   templateUrl: './order-item-form.html',
   styleUrls: ['../orders.scss', '../order-picker.scss', './order-item-form.scss'],
 })
@@ -88,6 +90,8 @@ export class OrderItemForm {
   readonly refreshing = signal(false);
   readonly retry = output<void>();
   readonly saved = output<FormLine>();
+  /** A whole combo to add; the Combo source never goes through the line form. */
+  readonly comboSaved = output<ComboItemsWrite>();
   readonly visible = signal(false);
   readonly locked = signal(false);
   readonly error = signal('');
@@ -117,8 +121,13 @@ export class OrderItemForm {
   /** Enter was pressed on a full MM code whose result is still on its way. */
   private enteredCode: string | null = null;
   private readonly ngForm = viewChild(NgForm);
+  private readonly comboForm = viewChild(OrderComboForm);
+  /** Field errors of the refused combo save, shown on the books they name. */
+  readonly fieldErrors = signal<Record<string, string[]>>({});
+  /** Source shown before the last change, to put its draft away. */
+  private from: 'CATALOG' | 'MANUAL' | 'COMBO' = 'CATALOG';
   model = {
-    sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL',
+    sourceType: 'CATALOG' as 'CATALOG' | 'MANUAL' | 'COMBO',
     bookCopyId: null as string | null,
     title: '',
     unitPriceVnd: null as number | null,
@@ -146,7 +155,9 @@ export class OrderItemForm {
     effect(() => {
       if (!this.wantFocus() || !this.visible() || this.locked() || this.refreshing()) return;
       this.wantFocus.set(false);
-      this.focusAfterRender(this.model.sourceType === 'MANUAL' ? 'input[name=title]' : 'input[name=q]');
+      this.focusAfterRender(
+        { MANUAL: 'input[name=title]', COMBO: 'input[name=comboQ]', CATALOG: 'input[name=q]' }[this.model.sourceType],
+      );
     });
     this.titles
       .pipe(
@@ -200,6 +211,7 @@ export class OrderItemForm {
     this.restock.set(null);
     this.lastPrice.set(null);
     this.drafts = {};
+    this.fieldErrors.set({});
     this.added.set('');
     this.addNext = false;
     this.enteredCode = null;
@@ -230,6 +242,7 @@ export class OrderItemForm {
         this.syncCategoryText();
       });
     this.syncCategoryText();
+    this.from = this.model.sourceType;
     this.initial = JSON.stringify(this.model);
     this.reloadLots();
     this.visible.set(true);
@@ -261,11 +274,17 @@ export class OrderItemForm {
   /** The other source was just picked: puts this side away and brings back what was typed on that one. */
   sourceChanged() {
     const to = this.model.sourceType;
-    this.drafts[to === 'MANUAL' ? 'CATALOG' : 'MANUAL'] = this.draft();
-    const kept = this.drafts[to];
+    if (this.from !== 'COMBO') this.drafts[this.from] = this.draft();
+    this.from = to;
     this.restock.set(null);
     this.model.saveToCatalogue = false;
     this.enteredCode = null;
+    this.fieldErrors.set({});
+    if (to === 'COMBO') {
+      this.wantFocus.set(true);
+      return;
+    }
+    const kept = this.drafts[to];
     const { chosen = null, lastPrice = null, ...fields } = kept ?? {
       title: '',
       bookCopyId: null,
@@ -328,6 +347,7 @@ export class OrderItemForm {
     this.categoryOpen.set(false);
     this.lastPrice.set(null);
     this.model.sourceType = 'CATALOG';
+    this.from = 'CATALOG';
     this.model.bookCopyId = book.id;
     this.model.title = book.title;
     this.model.unitWeightGrams = book.weightG ?? this.model.unitWeightGrams;
@@ -533,6 +553,17 @@ export class OrderItemForm {
   staged() {
     return !!this.rows;
   }
+  /** Combos are sold into a draft or keeping order as a new line, never in a line edit or a completed-order correction. */
+  comboAllowed() {
+    return !this.item && !this.staged() && ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '');
+  }
+  keepingOrder() {
+    return this.order?.status === 'KEEPING';
+  }
+  /** The combo was edited or retired meanwhile: it is picked again, the lot and the date stay. */
+  comboRefused() {
+    this.comboForm()?.reselect();
+  }
   private writable() {
     return ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '') || this.staged();
   }
@@ -609,6 +640,7 @@ export class OrderItemForm {
     if (!this.valid() || this.locked() || this.refreshing()) return;
     this.addNext = next && !this.item;
     const m = this.model;
+    if (m.sourceType === 'COMBO') return;
     const restock = this.restocking() ? this.restock() : null;
     this.saved.emit({
       sourceType: m.sourceType,

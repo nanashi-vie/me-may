@@ -1,3 +1,4 @@
+import type { ComboBook, ComboStatus } from '../combos/combo-model';
 export type OrderStatus =
   'DRAFT' | 'KEEPING' | 'READY_TO_SHIP' | 'COMPLETED' | 'CANCELLED';
 /** What staff see: a cancelled order closed after delivery is shown as RETURNED. */
@@ -160,6 +161,9 @@ export interface OrderItem {
   checkedAt?: string | null;
   /** Draft line whose website book ran out before this order could take it out of the stock. */
   stockShort?: boolean;
+  /** Combo this line was sold with; null for a normal line. */
+  comboId?: string | null;
+  comboCode?: string | null;
 }
 export interface OrderPayment {
   id: string;
@@ -344,6 +348,22 @@ export interface ItemWrite extends MutationMeta {
   expectedReserved?: number | null;
   /** New outside lines only: also keep it as one unpublished book, stock 0. Older servers refuse the field, so it is only sent when true. */
   saveToCatalogue?: boolean;
+}
+/** A combo for the Add books box: its books in order, each with the price share its order line starts from. */
+export interface ComboPick {
+  id: string;
+  code: string;
+  name: string;
+  priceVnd: number | null;
+  status: ComboStatus;
+  books: { book: ComboBook; unitPriceVnd: number }[];
+}
+/** A whole combo into an order, as the combo form returns it, before version and request id are added. */
+export interface ComboItemsWrite {
+  comboId: string;
+  items: { bookCopyId: string; unitPriceVnd: number; unitWeightGrams: number | null }[];
+  soldOn: string;
+  lotLabel: string;
 }
 /** A book line as the item form returns it, before version and request id are added. */
 export type ItemDraft = Omit<ItemWrite, 'version' | 'requestId' | 'reason'>;
