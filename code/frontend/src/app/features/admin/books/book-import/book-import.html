@@ -10,6 +10,7 @@
   <h1>Import sách</h1>
 </div>
 <p>Nhập thông tin từ file CSV/Excel, sau đó thêm ảnh và tự xuất bản từng sách. File xuất từ nút Xuất Excel ở danh sách sách chỉ ghi các dòng có thay đổi.</p>
+<p class="muted">Cột bo_suu_tap không còn dùng; giá trị trong cột được bỏ qua.</p>
 @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
 @if (notice()) { <p role="status">{{ notice() }}</p> }
 @if (needsLogin()) {
@@ -91,7 +92,7 @@
       }
       @for (group of result.document.groups; track group.key) {
         <details><summary>{{ (result.document.schemaVersion ?? 1) >= 2 ? 'Dòng ' + group.rows[0] : group.key }} · {{ group.write.title || 'Chưa có tên' }} · {{ price(group.write.priceMinVnd,group.write.priceMaxVnd) }} · Tồn {{ stock(group.write) }}</summary>
-          <dl>@if (group.unitPricePerKgVnd != null) {<dt>Đơn giá/kg</dt><dd>{{ price(group.unitPricePerKgVnd,group.unitPricePerKgVnd) }}/kg</dd>}@for (field of metadata; track field.key) {<dt>{{ field.label }}</dt><dd>{{ display(group.write[field.key]) }}</dd>}<dt>Bộ sưu tập</dt><dd>{{ display(group.collectionSlugs) }}</dd></dl>
+          <dl>@if (group.unitPricePerKgVnd != null) {<dt>Đơn giá/kg</dt><dd>{{ price(group.unitPricePerKgVnd,group.unitPricePerKgVnd) }}/kg</dd>}@for (field of metadata; track field.key) {<dt>{{ field.label }}</dt><dd>{{ display(group.write[field.key]) }}</dd>}</dl>
         </details>
       }
       @if (!reviewed()) {

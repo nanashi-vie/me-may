@@ -5,7 +5,6 @@ import { PublicClock } from './public-clock';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   CatalogueFilter,
-  Collection,
   ComboCard,
   ComboDetail,
   ContactConfig,
@@ -43,7 +42,7 @@ export class PublicApi {
 
   invalidateMetadata() {
     this.metadata.clear();
-    for (const path of ['/taxonomy', '/collections', '/topics', '/contact'])
+    for (const path of ['/taxonomy', '/topics', '/contact'])
       this.state.remove(makeStateKey('memay-public:' + path));
   }
 
@@ -98,23 +97,13 @@ export class PublicApi {
         map((r) => r.body as T),
       );
   }
-  books(
-    f: CatalogueFilter,
-    collection?: string,
-    topic?: string,
-  ): Observable<Page<PublicBook> | { collection: Collection; books: Page<PublicBook> } | TopicPage> {
+  books(f: CatalogueFilter, topic?: string): Observable<Page<PublicBook> | TopicPage> {
     let params = new HttpParams().set('sort', f.sort).set('page', f.page - 1);
     for (const k of ['q', 'category', 'binding'] as const) if (f[k]) params = params.set(k, f[k]);
     for (const k of ['age', 'price', 'level', 'feature'] as const)
       for (const value of f[k]) params = params.append(k, value);
     if (topic) {
       return this.get<TopicPage>('/topics/' + encodeURIComponent(topic), params, true);
-    }
-    if (collection) {
-      return this.get<{ collection: Collection; books: Page<PublicBook> }>(
-        '/collections/' + encodeURIComponent(collection),
-        params, true,
-      );
     }
     for (const t of f.topic) params = params.append('topic', t);
     return this.get<Page<PublicBook>>('/books', params, true);
@@ -140,9 +129,6 @@ export class PublicApi {
   }
   taxonomy() {
     return this.shared<Taxonomy>('/taxonomy');
-  }
-  collections() {
-    return this.shared<Collection[]>('/collections');
   }
   topics() {
     return this.shared<TopicSummary[]>('/topics');

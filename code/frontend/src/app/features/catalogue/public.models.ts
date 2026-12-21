@@ -121,10 +121,6 @@ export interface ComboDetail {
   books: ComboPageBook[];
   related: ComboCard[];
 }
-export interface Collection {
-  slug: string;
-  name: string;
-}
 export interface TopicSummary {
   id: string;
   slug: string;

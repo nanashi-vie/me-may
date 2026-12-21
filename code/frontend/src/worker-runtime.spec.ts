@@ -540,6 +540,20 @@ describe('old contact page (HOME-FAQ-01)', () => {
       expect(r.headers.get('location')).toBe('http://127.0.0.1:8787/ve-chung-toi?utm_source=zalo');
     });
 });
+describe('retired collections (COMBO §8)', () => {
+  for (const path of ['/bo-suu-tap', '/bo-suu-tap/', '/bo-suu-tap/mua-he?x=1'])
+    it(`redirects ${path} to /combo-sach`, async () => {
+      const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787' + path), env, async () => {
+        throw Error('unexpected SSR');
+      });
+      expect(r.status).toBe(301);
+      expect(r.headers.get('location')).toBe('http://127.0.0.1:8787/combo-sach');
+    });
+  it('leaves look-alike paths to SSR', async () => {
+    const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/bo-suu-tap-moi'), env, async () => null);
+    expect(r.status).not.toBe(301);
+  });
+});
 describe('robots.txt and sitemap.xml (BOOK-URL-01)', () => {
   it('serves robots.txt that hides admin and points to the sitemap on this origin', async () => {
     const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/robots.txt'), env, async () => null);

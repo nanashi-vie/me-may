@@ -24,7 +24,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { BookApi } from '../book-api';
 import { BookDetail, Taxonomy, AgeGroup, AdminApiError, CategoryCode, Binding, BookWrite, ReadingLevel } from '../book.models';
 import { buildBookForm, toBookWrite } from '../book-form';
-import { CollectionApi, CollectionDto } from '../../collections/collection-api';
 import { TopicApi, TopicDto } from '../../topics/topic-api';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { BookMediaPanel } from '../book-media-panel/book-media-panel';
@@ -46,7 +45,6 @@ export class BookEditor {
   private metadataRequests=new Subscription();
   private loadSequence=0;
   readonly auth = inject(AuthService);
-  private readonly collectionApi = inject(CollectionApi);
   private readonly topicApi = inject(TopicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -64,7 +62,6 @@ export class BookEditor {
     bindings: [],
     readingLevels: [],
   });
-  readonly collections = signal<CollectionDto[]>([]);
   readonly topics = signal<TopicDto[]>([]);
   readonly storageBoxes = signal<number[]>([]);
   readonly addingBox = signal(false);
@@ -222,10 +219,6 @@ export class BookEditor {
       message: messages.join(' '),
     }));
   }
-  availableCollections() {
-    const existing = this.book()?.collectionIds ?? [];
-    return this.collections().filter((c) => c.active || existing.includes(c.id));
-  }
   availableTopics() {
     const existing = this.book()?.topicIds ?? [];
     return this.topics().filter((t) => t.active || existing.includes(t.id));
@@ -325,8 +318,6 @@ export class BookEditor {
     this.metadataRequests.unsubscribe();this.metadataRequests=new Subscription();
     this.metadataRequests.add((refresh?this.api.refreshTaxonomy():this.api.taxonomy()).pipe(takeUntilDestroyed(this.destroy))
       .subscribe({next:t=>this.taxonomy.set(t),error:e=>this.fail(e)}));
-    this.metadataRequests.add((refresh?this.collectionApi.refresh():this.collectionApi.list()).pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({next:c=>this.collections.set(c),error:e=>this.fail(e)}));
     this.metadataRequests.add((refresh?this.topicApi.refresh():this.topicApi.list()).pipe(takeUntilDestroyed(this.destroy))
       .subscribe({next:t=>this.topics.set(t),error:e=>this.fail(e)}));
   }
@@ -404,11 +395,6 @@ export class BookEditor {
   toggleAge(age: AgeGroup, checked: boolean) {
     const values = this.form.controls.ageGroups;
     values.setValue(checked ? [...values.value, age] : values.value.filter((a) => a !== age));
-    values.markAsDirty();
-  }
-  toggleCollection(id: string, checked: boolean) {
-    const values = this.form.controls.collectionIds;
-    values.setValue(checked ? [...values.value, id] : values.value.filter((c) => c !== id));
     values.markAsDirty();
   }
   toggleTopic(id: string, checked: boolean) {

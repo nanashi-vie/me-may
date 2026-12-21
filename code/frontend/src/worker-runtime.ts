@@ -228,6 +228,9 @@ export async function handleWorkerRequest(
   if (url.pathname === '/lien-he' || url.pathname === '/lien-he/') {
     return noStore(new Response(null, { status: 301, headers: { Location: `${url.origin}/ve-chung-toi${url.search}` } }));
   }
+  if (url.pathname === '/bo-suu-tap' || url.pathname.startsWith('/bo-suu-tap/')) {
+    return noStore(new Response(null, { status: 301, headers: { Location: `${url.origin}/combo-sach` } }));
+  }
   if (url.pathname === '/robots.txt') {
     const robots = ['User-agent: *', 'Disallow: /admin', 'Disallow: /quan-tam', '', `Sitemap: ${url.origin}/sitemap.xml`, ''];
     return noStore(new Response(robots.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));

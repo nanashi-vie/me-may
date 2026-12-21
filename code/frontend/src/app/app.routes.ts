@@ -96,20 +96,7 @@ export const routes: Routes = [
         canDeactivate: [pendingBookChanges],
         loadComponent: () => import('./features/admin/combos/combo-editor/combo-editor').then((m) => m.ComboEditor),
       },
-      {
-        path: 'bo-suu-tap',
-        title: 'Bộ sưu tập | Mẹ Mây',
-        canActivate: [
-          () =>
-            inject(AuthService).user()?.role === 'OWNER' ||
-            inject(Router).createUrlTree(['/admin/sach']),
-        ],
-        canDeactivate: [pendingBookChanges],
-        loadComponent: () =>
-          import('./features/admin/collections/collection-list/collection-list').then(
-            (m) => m.CollectionList,
-          ),
-      },
+      { path: 'bo-suu-tap', pathMatch: 'full', redirectTo: 'combo' },
       {
         path: 'chu-de',
         title: 'Chủ đề | Mẹ Mây',
@@ -193,11 +180,8 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/combo/combo-detail-page/combo-detail-page').then((m) => m.ComboDetailPage),
       },
-      {
-        path: 'bo-suu-tap/:slug',
-        loadComponent: () =>
-          import('./features/catalogue/catalogue-page/catalogue-page').then((m) => m.CataloguePage),
-      },
+      { path: 'bo-suu-tap', pathMatch: 'full', redirectTo: '/combo-sach' },
+      { path: 'bo-suu-tap/:slug', redirectTo: '/combo-sach' },
       {
         path: 'chu-de/:slug',
         data: { mode: 'topic' },

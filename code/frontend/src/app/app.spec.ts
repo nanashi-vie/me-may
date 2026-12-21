@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
+import { Router } from '@angular/router';
 import { Meta } from '@angular/platform-browser';
 import { WISHLIST_KEY, WishlistStore } from './features/wishlist/wishlist-store';
 import { SHOP_ADDRESS } from './features/information/shop-info';
@@ -240,5 +241,22 @@ describe('public shell', () => {
     expect(root.querySelector('.public-nav a[routerLink="/"]')?.textContent?.trim()).toBe('Trang chủ');
 
     localStorage.removeItem(UI_LANG_KEY);
+  });
+});
+
+describe('retired collection routes (COMBO §8)', () => {
+  it('sends old public collection links to /combo-sach', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient()] });
+    const harness = await RouterTestingHarness.create();
+    for (const url of ['/bo-suu-tap', '/bo-suu-tap/mua-he?x=1']) {
+      await harness.navigateByUrl(url);
+      expect(TestBed.inject(Router).url).toBe('/combo-sach');
+    }
+  });
+  it('sends /admin/bo-suu-tap to /admin/combo', () => {
+    const admin = routes.find((r) => r.path === 'admin')!;
+    const old = admin.children!.filter((r) => r.path === 'bo-suu-tap');
+    expect(old).toEqual([{ path: 'bo-suu-tap', pathMatch: 'full', redirectTo: 'combo' }]);
+    expect(admin.children!.some((r) => r.path === 'combo')).toBe(true);
   });
 });

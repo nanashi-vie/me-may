@@ -44,7 +44,7 @@
     @if (filterCount()) {
       <button type="button" class="clear-groups" (click)="clearGroups()">{{ i18n.t().catalogue.resetFilters }}</button>
     }
-    @if (!isCollection() && !isTopic()) {
+    @if (!isTopic()) {
       <details class="filter-group" [attr.open]="isOpen('category')" (toggle)="onToggle('category', $event)">
         <summary>{{ i18n.t().catalogue.categoriesHeading }}</summary>
         <nav class="filter-options category-links" [attr.aria-label]="i18n.t().catalogue.categoriesAria">
@@ -55,7 +55,7 @@
     <ng-container [ngTemplateOutlet]="filterGroups" [ngTemplateOutletContext]="{ live: true }" />
   </aside>
   <div class="catalogue-main">
-    @if (!isCollection() && !isTopic()) {
+    @if (!isTopic()) {
       <div class="chip-scroll-wrap">
         <nav class="category-chips" [attr.aria-label]="i18n.t().catalogue.categoriesAria">
           <ng-container [ngTemplateOutlet]="categoryLinks" />
@@ -65,7 +65,7 @@
     <header class="catalogue-heading" [class.is-topic]="isTopic()">
       <div class="heading-title">
         <h1>{{ title() }}</h1>
-        @if ((isCollection() || isTopic()) && !loading() && !error()) {
+        @if (isTopic() && !loading() && !error()) {
           @let total = page()?.totalElements ?? 0;
           <p class="book-count">{{ total }} {{ total === 1 ? i18n.t().catalogue.bookCountOne : i18n.t().catalogue.bookCountMany }}</p>
         }
