@@ -98,6 +98,13 @@ describe('OrderComboForm', () => {
     expect(keeping.submit().disabled).toBe(false);
   });
 
+  it('sends no weight for a draft book without one; the server fills it from the book (OrderComboTest)', async () => {
+    const { pick, submit, saved } = setup({}, [combo({ books: [{ book: book(1, { weightG: null }), unitPriceVnd: 50000 }, { book: book(2), unitPriceVnd: 50000 }] })]);
+    await pick();
+    submit().click();
+    expect(saved.mock.calls[0][0].items.map((i: { unitWeightGrams: number | null }) => i.unitWeightGrams)).toEqual([null, 202]);
+  });
+
   it('emits the combo, each book with its edited price and weight, the lot and the date', async () => {
     const { pick, submit, saved, type } = setup();
     await pick();
