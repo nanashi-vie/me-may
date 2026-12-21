@@ -37,9 +37,9 @@ public final class OrderDtos {
  public record PaymentValue(PaymentType type,long amount,boolean voided){}
  public record Totals(long subtotal,long goodsTotal,Long orderTotal,long paidAmount,Long balance,Long totalBookWeightGrams,boolean provisional,String paymentStatus){}
  /** stockShort: a draft line whose website book is not fully taken out of the sellable stock for this order. */
- public record OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel,String categoryCode,String categoryName,String flashSaleCampaignId,String flashSaleCampaignName,Instant checkedAt,boolean stockShort){
-  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,soldOn,lotLabel,null,null,null,null,null,false);}
-  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,addedAt==null?null:addedAt.atZone(OrderValidation.ZONE).toLocalDate(),null,null,null,null,null,null,false);}
+ public record OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel,String categoryCode,String categoryName,String flashSaleCampaignId,String flashSaleCampaignName,Instant checkedAt,boolean stockShort,String comboId,String comboCode){
+  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl,java.time.LocalDate soldOn,String lotLabel){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,soldOn,lotLabel,null,null,null,null,null,false,null,null);}
+  public OrderItem(String id,String sourceType,String bookCopyId,String listingId,String bookCodeSnapshot,String titleSnapshot,long unitPriceVnd,long quantity,Long unitWeightGrams,Instant addedAt,String coverUrl){this(id,sourceType,bookCopyId,listingId,bookCodeSnapshot,titleSnapshot,unitPriceVnd,quantity,unitWeightGrams,addedAt,coverUrl,addedAt==null?null:addedAt.atZone(OrderValidation.ZONE).toLocalDate(),null,null,null,null,null,null,false,null,null);}
   public ItemValue value(){return new ItemValue(unitPriceVnd,quantity,unitWeightGrams);}
  }
  public record OrderPayment(String id,PaymentType transactionType,long amount,Instant occurredAt,String note,String createdBy,Instant createdAt,Instant voidedAt,String voidReason,boolean hasProof,String transferOrderCode){
@@ -120,6 +120,9 @@ public final class OrderDtos {
 
  public record SplitItem(String itemId,Long quantity){}
  /** Books leaving this order for a new one of the same customer, and how much of the received money goes along. */
+ /** A whole combo into an order: items must be exactly the combo's books, each becoming one catalogue line of one copy. */
+ public record ComboItemsRequest(Long version,UUID requestId,String comboId,List<ComboLine> items,String soldOn,String lotLabel){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ public record ComboLine(String bookCopyId,Long unitPriceVnd,Long unitWeightGrams){}
  public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
 
  /** Without a receipt image the note must say why (owner 27/11/2026). */

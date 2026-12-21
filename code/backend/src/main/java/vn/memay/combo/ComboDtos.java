@@ -21,4 +21,7 @@ public final class ComboDtos {
  public record ComboWrite(Long version,UUID requestId,String name,String description,Long priceVnd,List<String> topicIds,
   List<String> ageGroups,List<String> bookCopyIds,List<UUID> mediaIds,Status status,String sourceComboId){}
  public record StatusWrite(Long version,Status status){}
+ /** A combo for the order's Add books box: its books in order, each with the price share the order line starts from. */
+ public record ComboPick(String id,String code,String name,Long priceVnd,Status status,List<ComboPickBook> books){}
+ public record ComboPickBook(ComboBook book,long unitPriceVnd){}
 }

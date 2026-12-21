@@ -17,7 +17,7 @@ public class OrderExcelExport {
  static final int MAX_DAYS=366;
  /** from/to both null = every sale date. */
  public record ExportFilter(LocalDate from,LocalDate to,Long customerId,Set<Status> statuses){}
- private record Line(long itemId,boolean manual,String customerCode,String customerName,String channel,String orderCode,Status status,String bookCode,String lot,LocalDate soldOn,String category,String title,long quantity,long unitPrice,Long weight){}
+ private record Line(long itemId,boolean manual,String customerCode,String customerName,String channel,String orderCode,Status status,String bookCode,String lot,LocalDate soldOn,String category,String title,long quantity,long unitPrice,Long weight,String combo){}
  private final OrderRepository db;private final OrderMutations access;
  public OrderExcelExport(OrderRepository db,OrderMutations access){this.db=db;this.access=access;}
  static void validate(ExportFilter f){
@@ -38,8 +38,8 @@ public class OrderExcelExport {
  @Transactional(readOnly=true)
  public byte[] render(ExportFilter f,AdminUser actor){
   access.requireOwner(actor,false);validate(f);
-  var sql=new StringBuilder("select oi.id,oi.source_type,o.customer_code_snapshot,o.customer_name_snapshot,o.order_code,o.status,oi.book_code_snapshot,oi.lot_label,oi.sold_on,cat.name category,oi.title_snapshot,oi.quantity,oi.unit_price_vnd,oi.unit_weight_grams,"+OrderRepository.CHANNEL
-   +" from order_items oi join orders o on o.id=oi.order_id left join customer c on c.id=o.customer_id left join listing l on l.book_copy_id=oi.book_copy_id left join category cat on cat.id=coalesce(oi.category_id,l.category_id) where o.deleted_at is null and o.status in (");
+  var sql=new StringBuilder("select oi.id,oi.source_type,o.customer_code_snapshot,o.customer_name_snapshot,o.order_code,o.status,oi.book_code_snapshot,oi.lot_label,oi.sold_on,cat.name category,oi.title_snapshot,oi.quantity,oi.unit_price_vnd,oi.unit_weight_grams,cb.code combo_code,"+OrderRepository.CHANNEL
+   +" from order_items oi join orders o on o.id=oi.order_id left join customer c on c.id=o.customer_id left join listing l on l.book_copy_id=oi.book_copy_id left join category cat on cat.id=coalesce(oi.category_id,l.category_id) left join combo cb on cb.id=oi.combo_id where o.deleted_at is null and o.status in (");
   var args=new ArrayList<Object>();var statuses=f.statuses().stream().sorted().toList();
   for(int i=0;i<statuses.size();i++){sql.append(i==0?"?":",?");args.add(statuses.get(i).name());}
   sql.append(")");
@@ -49,7 +49,7 @@ public class OrderExcelExport {
   var lines=new ArrayList<Line>();
   db.jdbc.query(sql.toString(),rs->{
    String type=rs.getString("channel_type");
-   lines.add(new Line(rs.getLong("id"),"MANUAL".equals(rs.getString("source_type")),rs.getString("customer_code_snapshot"),rs.getString("customer_name_snapshot"),type==null?null:OrderExcelFormat.CHANNEL_LABELS.getOrDefault(type,type)+" · "+rs.getString("channel_value"),rs.getString("order_code"),Status.valueOf(rs.getString("status")),rs.getString("book_code_snapshot"),rs.getString("lot_label"),rs.getObject("sold_on",LocalDate.class),rs.getString("category"),rs.getString("title_snapshot"),rs.getLong("quantity"),rs.getLong("unit_price_vnd"),rs.getObject("unit_weight_grams",Long.class)));
+   lines.add(new Line(rs.getLong("id"),"MANUAL".equals(rs.getString("source_type")),rs.getString("customer_code_snapshot"),rs.getString("customer_name_snapshot"),type==null?null:OrderExcelFormat.CHANNEL_LABELS.getOrDefault(type,type)+" · "+rs.getString("channel_value"),rs.getString("order_code"),Status.valueOf(rs.getString("status")),rs.getString("book_code_snapshot"),rs.getString("lot_label"),rs.getObject("sold_on",LocalDate.class),rs.getString("category"),rs.getString("title_snapshot"),rs.getLong("quantity"),rs.getLong("unit_price_vnd"),rs.getObject("unit_weight_grams",Long.class),rs.getString("combo_code")));
   },args.toArray());
   try(var book=new XSSFWorkbook();var out=new ByteArrayOutputStream()){
    var st=new Styles(book);var sheet=book.createSheet(OrderExcelFormat.MAIN);
@@ -60,7 +60,7 @@ public class OrderExcelExport {
     text(row,4,l.orderCode(),st.lock);text(row,5,OrderExcelFormat.STATUS_LABELS.get(l.status()),st.lock);text(row,6,l.bookCode(),st.lock);text(row,7,l.lot(),metaOpen?st.open:st.lock);
     var d=row.createCell(8);d.setCellValue(l.soldOn());d.setCellStyle(metaOpen?st.date:st.lockDate);
     text(row,9,l.category(),text?st.open:st.lock);text(row,10,l.title(),text?st.open:st.lock);
-    number(row,11,l.quantity(),open?st.count:st.lockCount);number(row,12,l.unitPrice(),open?st.money:st.lockMoney);number(row,13,l.weight(),open?st.count:st.lockCount);
+    number(row,11,l.quantity(),open?st.count:st.lockCount);number(row,12,l.unitPrice(),open?st.money:st.lockMoney);number(row,13,l.weight(),open?st.count:st.lockCount);text(row,14,l.combo(),st.lock);
    }
    sheet.createFreezePane(0,1);for(int c=0;c<OrderExcelFormat.HEADERS.size();c++)sheet.setColumnWidth(c,c==10?40*256:c==2||c==3?24*256:14*256);
    book.setActiveSheet(0);book.write(out);return out.toByteArray();

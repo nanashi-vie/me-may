@@ -83,6 +83,24 @@ public class ComboQueryService {
   return ids.stream().map(found::get).filter(Objects::nonNull).toList();
  }
 
+ /** Combos an order can take now (spec COMBO §5.5): hidden or published, priced, every book in stock; newest first, at most 20. */
+ public List<ComboPick> picker(String q,AdminUser actor){
+  String query=OrderValidation.text(q,"q",200,false);var args=new ArrayList<Object>();
+  var sql=new StringBuilder("select c.id,c.code,c.name,c.price_vnd,c.status from combo c where c.status in ('HIDDEN','PUBLISHED') and c.price_vnd is not null and "+IN_STOCK);
+  if(query!=null){
+   sql.append(" and (").append(NAME).append(" like ? escape '!' or lower(c.code) like ? escape '!')");
+   args.add("%"+literal(OrderValidation.normalizeTitle(query))+"%");args.add("%"+literal(query.toLowerCase(Locale.ROOT))+"%");
+  }
+  var rows=jdbc.queryForList(sql+" order by c.created_at desc,c.id desc limit 20",args.toArray());
+  var out=new ArrayList<ComboPick>();
+  for(var r:rows){long id=((Number)r.get("id")).longValue(),price=((Number)r.get("price_vnd")).longValue();
+   var books=books(jdbc.queryForList("select book_copy_id from combo_item where combo_id=? order by position",Long.class,id),id,actor);
+   var shares=ComboPricing.split(price,books.stream().map(ComboBook::referenceVnd).toList());
+   var picks=new ArrayList<ComboPickBook>();for(int i=0;i<books.size();i++)picks.add(new ComboPickBook(books.get(i),shares.get(i)));
+   out.add(new ComboPick(Long.toString(id),(String)r.get("code"),(String)r.get("name"),price,Status.valueOf((String)r.get("status")),picks));
+  }
+  return out;
+ }
  static String url(UUID media){return ROOT+"/images/"+media+"/content";}
  static String marks(int n){return String.join(",",Collections.nCopies(n,"?"));}
  static Status parse(String status){

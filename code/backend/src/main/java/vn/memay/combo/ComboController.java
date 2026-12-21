@@ -17,6 +17,7 @@ public class ComboController {
  @GetMapping public Page<ComboSummary> list(Authentication a,@RequestParam(required=false) String q,@RequestParam(required=false) String status,@RequestParam(required=false) String stock,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){
   return query.list(actors.current(a),q,status,stock,page,size);
  }
+ @GetMapping("/picker") public List<ComboPick> picker(Authentication a,@RequestParam(required=false) String q){return query.picker(q,actors.current(a));}
  @GetMapping("/{id}") public ComboDetail detail(Authentication a,@PathVariable long id){return query.detail(id,actors.current(a));}
  @GetMapping("/books") public List<ComboBook> books(Authentication a,@RequestParam(required=false) List<String> ids,@RequestParam(required=false) Long exclude){
   var list=new ArrayList<Long>();
