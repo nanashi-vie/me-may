@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, Params, provideRouter, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { ComboList } from './combo-list';
 import { ComboApi } from '../combo-api';
@@ -14,20 +14,22 @@ const row = (over: Partial<ComboSummary> = {}): ComboSummary => ({
 });
 
 describe('ComboList', () => {
-  function setup(items: ComboSummary[], role = 'OWNER') {
+  function setup(items: ComboSummary[], role = 'OWNER', params: Params = {}) {
+    const query = new BehaviorSubject<ParamMap>(convertToParamMap(params));
     const list = vi.fn(() => of({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 }));
     const setStatus = vi.fn(() => of({}));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: ComboApi, useValue: { list, setStatus } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
         { provide: AuthService, useValue: { user: () => ({ role }), epoch: () => 0 } },
         Toast,
       ],
     });
     const fixture = TestBed.createComponent(ComboList);
     fixture.detectChanges();
-    return { fixture, list, setStatus, el: fixture.nativeElement as HTMLElement };
+    return { fixture, list, setStatus, query, el: fixture.nativeElement as HTMLElement };
   }
 
   it('shows blocking codes for a combo that ran out', () => {
@@ -70,5 +72,43 @@ describe('ComboList', () => {
     TestBed.resetTestingModule();
     const staff = setup([row({ status: 'RETIRED' })], 'STAFF');
     expect(staff.el.textContent).not.toContain('Chuyển về Ẩn');
+  });
+  it('restores the filters from the URL on load and on back', () => {
+    const { fixture, list, query, el } = setup([row()], 'OWNER', { q: 'biển', status: 'HIDDEN', stock: 'OUT', page: '2' });
+    expect(list).toHaveBeenLastCalledWith({ q: 'biển', status: 'HIDDEN', stock: 'OUT', page: 2, size: 20 });
+    const selects = el.querySelectorAll('select');
+    expect((el.querySelector('input[type=search]') as HTMLInputElement).value).toBe('biển');
+    expect(selects[0].value).toBe('HIDDEN');
+    expect(selects[1].value).toBe('OUT');
+    query.next(convertToParamMap({ status: 'NOPE', page: '-1' }));
+    fixture.detectChanges();
+    expect(list).toHaveBeenLastCalledWith({ q: '', status: '', stock: '', page: 0, size: 20 });
+  });
+
+  it('writes filter changes and pages to the URL, back to page 0 on a new filter', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture } = setup([row()], 'OWNER', { stock: 'IN', page: '3' });
+      const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const c = fixture.componentInstance;
+      c.change({ status: 'PUBLISHED' });
+      vi.runAllTimers();
+      expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { q: null, status: 'PUBLISHED', stock: 'IN', page: null },
+      }));
+      c.change({ q: 'bi' }, 300);
+      c.change({ q: 'biển' }, 300);
+      vi.advanceTimersByTime(300);
+      expect(nav).toHaveBeenCalledTimes(2);
+      expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { q: 'biển', status: null, stock: 'IN', page: null },
+      }));
+      c.goto(4);
+      expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { q: null, status: null, stock: 'IN', page: 4 },
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
