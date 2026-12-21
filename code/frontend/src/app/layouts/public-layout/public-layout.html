@@ -60,7 +60,7 @@
 </svg>
 <a class="skip-link" href="#main">{{ i18n.t().layout.skipToContent }}</a>
 <div class="utility">
-  <div class="utility-inner wrap">
+  <div class="utility-inner nav-wrap">
     <div class="utility-socials" [attr.aria-label]="i18n.t().layout.socialsAria">
       <a
         href="https://www.facebook.com/sachngoaivanmemay/"
@@ -95,44 +95,8 @@
         </div>
       </div>
     </div>
-    <div class="utility-contact">
-      <a href="mailto:support@memaybooks.com" class="utility-email" [attr.aria-label]="i18n.t().layout.supportEmailAria">
-        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2Zm0 4.24-8 5-8-5V6l8 5 8-5v2.24Z"
-          />
-        </svg>
-        <span>support@memaybooks.com</span>
-      </a>
-    </div>
-  </div>
-</div>
-<header class="site-header wrap">
-  <div class="header-brand-row">
-    <a routerLink="/" class="brand" [attr.aria-label]="i18n.t().layout.brandAria">
-      <img src="/favicon/web-app-manifest-192x192.png" alt="" width="72" height="72" />
-      <span class="brand-name">Mẹ Mây<small>{{ i18n.t().layout.brandSubtitle }}</small></span>
-    </a>
-    <div class="header-links">
-      <a
-        class="wishlist-link"
-        routerLink="/quan-tam"
-        [class.active]="isActive('wishlist')"
-        [attr.aria-current]="isActive('wishlist') ? 'page' : null"
-        [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? i18n.t().layout.wishlistLink + ' (' + wishlist.codes().length + ' ' + i18n.t().layout.wishlistCountSuffix + ')' : i18n.t().layout.wishlistLink"
-      >
-        <span class="wishlist-icon-wrap">
-          <svg class="wishlist-heart-svg" width="24" height="24" aria-hidden="true">
-            <use href="#icon-wishlist-heart" />
-          </svg>
-          @if (wishlist.ready() && wishlist.codes().length > 0) {
-            <span class="wishlist-count" aria-hidden="true">{{ wishlist.codes().length }}</span>
-          }
-        </span>
-        <span class="wl-label">{{ i18n.t().layout.wishlistLink }}</span>
-      </a>
-      <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" />
+    <div class="utility-controls">
+      <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" [compact]="true" />
       <div class="lang-switcher" #langSwitcher>
         <button
           #langTrigger
@@ -144,15 +108,15 @@
           [attr.aria-label]="i18n.t().layout.langSwitcherAriaPrefix + ' ' + currentLangOption().label"
           (click)="toggleLangMenu()"
         >
-          <svg class="lang-flag" width="22" height="15" aria-hidden="true">
+          <svg class="lang-flag" width="20" height="13" aria-hidden="true">
             <use [attr.href]="'#' + currentLangOption().flagId" />
           </svg>
-          <svg class="lang-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <svg class="lang-chevron" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
             <path
               d="M2.5 4.25 6 7.75l3.5-3.5"
               fill="none"
               stroke="currentColor"
-              stroke-width="1.5"
+              stroke-width="1.6"
               stroke-linecap="round"
               stroke-linejoin="round"
             />
@@ -183,7 +147,9 @@
       </div>
     </div>
   </div>
-  <div class="header-search-row">
+</div>
+<header class="site-header">
+  <div class="header-top-row">
     <button
       #menuTrigger
       type="button"
@@ -193,163 +159,176 @@
       [attr.aria-expanded]="sidebarOpen()"
       (click)="openSidebar()"
     >
-      ☰
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
     </button>
+    <a routerLink="/" class="brand" [attr.aria-label]="i18n.t().layout.brandAria">
+      <img src="/favicon/web-app-manifest-192x192.png" alt="" width="40" height="40" />
+      <span class="brand-name">Mẹ Mây</span>
+    </a>
+    <nav class="public-nav" [attr.aria-label]="i18n.t().layout.mainNavAria">
+      <div
+        class="nav-dropdown"
+        [class.open]="openMenu() === 'books'"
+        (pointerdown)="onDropdownPointerDown()"
+        (mouseenter)="openMenu.set('books')"
+        (mouseleave)="openMenu.set(null)"
+        (focusin)="onDropdownFocusIn('books')"
+        (focusout)="onDropdownFocusOut($event, 'books')"
+        (keydown.escape)="closeDropdown('books', booksTrigger)"
+      >
+        <div class="nav-dropdown-trigger">
+          <a
+            #booksTrigger
+            routerLink="/sach"
+            [class.active]="isActive('books')"
+            [attr.aria-current]="isActive('books') && !currentCategory() ? 'page' : null"
+            [attr.aria-expanded]="openMenu() === 'books'"
+            aria-controls="nav-books-menu"
+            >{{ i18n.t().layout.navAllBooks }}</a
+          >
+          <button
+            type="button"
+            class="dropdown-caret"
+            [attr.aria-label]="i18n.t().layout.navCategoryListAria"
+            [attr.aria-expanded]="openMenu() === 'books'"
+            aria-controls="nav-books-menu"
+            (click)="toggleDropdown('books')"
+          >
+            ▾
+          </button>
+        </div>
+        <div id="nav-books-menu" class="dropdown-panel" [hidden]="openMenu() !== 'books'">
+          <a
+            routerLink="/sach"
+            [class.active]="isActive('books') && !currentCategory()"
+            [attr.aria-current]="isActive('books') && !currentCategory() ? 'page' : null"
+            (click)="openMenu.set(null)"
+            >{{ i18n.t().layout.navAllCategories }}</a
+          >
+          @for (c of categories(); track c.code) {
+            <a
+              routerLink="/sach"
+              [queryParams]="{ category: c.code }"
+              [class.active]="isActive('books') && currentCategory() === c.code"
+              [attr.aria-current]="isActive('books') && currentCategory() === c.code ? 'page' : null"
+              (click)="openMenu.set(null)"
+              >{{ i18n.categoryLabel(c.code, c.label) }}</a
+            >
+          }
+        </div>
+      </div>
+      <div
+        class="nav-dropdown"
+        [class.open]="openMenu() === 'collections'"
+        (pointerdown)="onDropdownPointerDown()"
+        (mouseenter)="openMenu.set('collections')"
+        (mouseleave)="openMenu.set(null)"
+        (focusin)="onDropdownFocusIn('collections')"
+        (focusout)="onDropdownFocusOut($event, 'collections')"
+        (keydown.escape)="closeDropdown('collections', collectionsTrigger)"
+      >
+        <button
+          #collectionsTrigger
+          type="button"
+          class="nav-button"
+          [class.active]="isActive('collection')"
+          [attr.aria-expanded]="openMenu() === 'collections'"
+          aria-controls="nav-collections-menu"
+          (click)="toggleDropdown('collections')"
+        >
+          {{ i18n.t().layout.navCollections }} <span aria-hidden="true">▾</span>
+        </button>
+        <div
+          id="nav-collections-menu"
+          class="dropdown-panel"
+          [hidden]="openMenu() !== 'collections'"
+        >
+          @for (c of collections(); track c.slug) {
+            <a
+              [routerLink]="['/bo-suu-tap', c.slug]"
+              [class.active]="currentPath() === '/bo-suu-tap/' + c.slug"
+              [attr.aria-current]="currentPath() === '/bo-suu-tap/' + c.slug ? 'page' : null"
+              (click)="openMenu.set(null)"
+              >{{ c.name }}</a
+            >
+          } @empty {
+            <span class="dropdown-empty">{{ i18n.t().layout.navEmptyCollections }}</span>
+          }
+        </div>
+      </div>
+      @if (topics().length > 0) {
+        <div
+          class="nav-dropdown"
+          [class.open]="openMenu() === 'topics'"
+          (pointerdown)="onDropdownPointerDown()"
+          (mouseenter)="openMenu.set('topics')"
+          (mouseleave)="openMenu.set(null)"
+          (focusin)="onDropdownFocusIn('topics')"
+          (focusout)="onDropdownFocusOut($event, 'topics')"
+          (keydown.escape)="closeDropdown('topics', topicsTrigger)"
+        >
+          <button
+            #topicsTrigger
+            type="button"
+            class="nav-button"
+            [class.active]="isActive('topic')"
+            [attr.aria-expanded]="openMenu() === 'topics'"
+            aria-controls="nav-topics-menu"
+            (click)="toggleDropdown('topics')"
+          >
+            {{ i18n.t().layout.navTopics }} <span aria-hidden="true">▾</span>
+          </button>
+          <div
+            id="nav-topics-menu"
+            class="dropdown-panel"
+            [hidden]="openMenu() !== 'topics'"
+          >
+            @for (t of topics(); track t.slug) {
+              <a
+                [routerLink]="['/chu-de', t.slug]"
+                [class.active]="currentPath() === '/chu-de/' + t.slug"
+                [attr.aria-current]="currentPath() === '/chu-de/' + t.slug ? 'page' : null"
+                (click)="openMenu.set(null)"
+                >{{ t.name }}</a
+              >
+            }
+          </div>
+        </div>
+      }
+      <a
+        routerLink="/ve-chung-toi"
+        [class.active]="isActive('about')"
+        [attr.aria-current]="isActive('about') ? 'page' : null"
+        >{{ i18n.t().layout.navAbout }}</a
+      >
+    </nav>
+    <a
+      class="wishlist-link"
+      routerLink="/quan-tam"
+      [class.active]="isActive('wishlist')"
+      [attr.aria-current]="isActive('wishlist') ? 'page' : null"
+      [title]="i18n.t().layout.wishlistLink"
+      [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? i18n.t().layout.wishlistLink + ' (' + wishlist.codes().length + ' ' + i18n.t().layout.wishlistCountSuffix + ')' : i18n.t().layout.wishlistLink"
+    >
+      <span class="wishlist-icon-wrap">
+        <svg class="wishlist-heart-svg" width="22" height="22" aria-hidden="true">
+          <use href="#icon-wishlist-heart" />
+        </svg>
+        @if (wishlist.ready() && wishlist.codes().length > 0) {
+          <span class="wishlist-count" aria-hidden="true">{{ wishlist.codes().length }}</span>
+        }
+      </span>
+    </a>
+  </div>
+  <div class="header-search-row">
     <app-search-bar #searchBar [initialQuery]="q()" />
   </div>
 </header>
 @if (wishlist.warning()) {
   <p class="storage-warning wrap" role="status">{{ wishlist.warning() }}</p>
 }
-<nav class="public-nav wrap" [attr.aria-label]="i18n.t().layout.mainNavAria">
-  <a
-    routerLink="/"
-    [class.active]="isActive('home')"
-    [attr.aria-current]="isActive('home') ? 'page' : null"
-    >{{ i18n.t().layout.navHome }}</a
-  >
-  <div
-    class="nav-dropdown"
-    [class.open]="openMenu() === 'books'"
-    (pointerdown)="onDropdownPointerDown()"
-    (mouseenter)="openMenu.set('books')"
-    (mouseleave)="openMenu.set(null)"
-    (focusin)="onDropdownFocusIn('books')"
-    (focusout)="onDropdownFocusOut($event, 'books')"
-    (keydown.escape)="closeDropdown('books', booksTrigger)"
-  >
-    <div class="nav-dropdown-trigger">
-      <a
-        #booksTrigger
-        routerLink="/sach"
-        [class.active]="isActive('books')"
-        [attr.aria-current]="isActive('books') && !currentCategory() ? 'page' : null"
-        [attr.aria-expanded]="openMenu() === 'books'"
-        aria-controls="nav-books-menu"
-        >{{ i18n.t().layout.navAllBooks }}</a
-      >
-      <button
-        type="button"
-        class="dropdown-caret"
-        [attr.aria-label]="i18n.t().layout.navCategoryListAria"
-        [attr.aria-expanded]="openMenu() === 'books'"
-        aria-controls="nav-books-menu"
-        (click)="toggleDropdown('books')"
-      >
-        ▾
-      </button>
-    </div>
-    <div id="nav-books-menu" class="dropdown-panel" [hidden]="openMenu() !== 'books'">
-      <a
-        routerLink="/sach"
-        [class.active]="isActive('books') && !currentCategory()"
-        [attr.aria-current]="isActive('books') && !currentCategory() ? 'page' : null"
-        (click)="openMenu.set(null)"
-        >{{ i18n.t().layout.navAllCategories }}</a
-      >
-      @for (c of categories(); track c.code) {
-        <a
-          routerLink="/sach"
-          [queryParams]="{ category: c.code }"
-          [class.active]="isActive('books') && currentCategory() === c.code"
-          [attr.aria-current]="isActive('books') && currentCategory() === c.code ? 'page' : null"
-          (click)="openMenu.set(null)"
-          >{{ i18n.categoryLabel(c.code, c.label) }}</a
-        >
-      }
-    </div>
-  </div>
-  <a
-    routerLink="/flash-sale"
-    [class.active]="isActive('sale')"
-    [attr.aria-current]="isActive('sale') ? 'page' : null"
-    >{{ i18n.t().layout.navFlashSale }}</a
-  >
-  <div
-    class="nav-dropdown"
-    [class.open]="openMenu() === 'collections'"
-    (pointerdown)="onDropdownPointerDown()"
-    (mouseenter)="openMenu.set('collections')"
-    (mouseleave)="openMenu.set(null)"
-    (focusin)="onDropdownFocusIn('collections')"
-    (focusout)="onDropdownFocusOut($event, 'collections')"
-    (keydown.escape)="closeDropdown('collections', collectionsTrigger)"
-  >
-    <button
-      #collectionsTrigger
-      type="button"
-      class="nav-button"
-      [class.active]="isActive('collection')"
-      [attr.aria-expanded]="openMenu() === 'collections'"
-      aria-controls="nav-collections-menu"
-      (click)="toggleDropdown('collections')"
-    >
-      {{ i18n.t().layout.navCollections }} <span aria-hidden="true">▾</span>
-    </button>
-    <div
-      id="nav-collections-menu"
-      class="dropdown-panel"
-      [hidden]="openMenu() !== 'collections'"
-    >
-      @for (c of collections(); track c.slug) {
-        <a
-          [routerLink]="['/bo-suu-tap', c.slug]"
-          [class.active]="currentPath() === '/bo-suu-tap/' + c.slug"
-          [attr.aria-current]="currentPath() === '/bo-suu-tap/' + c.slug ? 'page' : null"
-          (click)="openMenu.set(null)"
-          >{{ c.name }}</a
-        >
-      } @empty {
-        <span class="dropdown-empty">{{ i18n.t().layout.navEmptyCollections }}</span>
-      }
-    </div>
-  </div>
-  @if (topics().length > 0) {
-    <div
-      class="nav-dropdown"
-      [class.open]="openMenu() === 'topics'"
-      (pointerdown)="onDropdownPointerDown()"
-      (mouseenter)="openMenu.set('topics')"
-      (mouseleave)="openMenu.set(null)"
-      (focusin)="onDropdownFocusIn('topics')"
-      (focusout)="onDropdownFocusOut($event, 'topics')"
-      (keydown.escape)="closeDropdown('topics', topicsTrigger)"
-    >
-      <button
-        #topicsTrigger
-        type="button"
-        class="nav-button"
-        [class.active]="isActive('topic')"
-        [attr.aria-expanded]="openMenu() === 'topics'"
-        aria-controls="nav-topics-menu"
-        (click)="toggleDropdown('topics')"
-      >
-        {{ i18n.t().layout.navTopics }} <span aria-hidden="true">▾</span>
-      </button>
-      <div
-        id="nav-topics-menu"
-        class="dropdown-panel"
-        [hidden]="openMenu() !== 'topics'"
-      >
-        @for (t of topics(); track t.slug) {
-          <a
-            [routerLink]="['/chu-de', t.slug]"
-            [class.active]="currentPath() === '/chu-de/' + t.slug"
-            [attr.aria-current]="currentPath() === '/chu-de/' + t.slug ? 'page' : null"
-            (click)="openMenu.set(null)"
-            >{{ t.name }}</a
-          >
-        }
-      </div>
-    </div>
-  }
-  <a
-    routerLink="/ve-chung-toi"
-    [class.active]="isActive('about')"
-    [attr.aria-current]="isActive('about') ? 'page' : null"
-    >{{ i18n.t().layout.navAbout }}</a
-  >
-</nav>
 <dialog
   #sidebarDialog
   id="mobile-sidebar"
@@ -423,13 +402,6 @@
           </div>
         }
       </div>
-      <a
-        routerLink="/flash-sale"
-        [class.active]="isActive('sale')"
-        [attr.aria-current]="isActive('sale') ? 'page' : null"
-        (click)="closeSidebar()"
-        >{{ i18n.t().layout.navFlashSale }}</a
-      >
       <div class="sidebar-group">
         <div class="sidebar-row">
           <button

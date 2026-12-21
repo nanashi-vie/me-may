@@ -298,6 +298,19 @@ describe('Public theme switch', () => {
     }
   });
 
+  it('renders single-row header structure, compact theme switch in utility bar, and omits Flash Sale from nav and drawer', async () => {
+    const { f } = await setup();
+    const root = f.nativeElement as HTMLElement;
+    expect(root.querySelector('.utility .utility-controls app-theme-switch.compact')).not.toBeNull();
+    expect(root.querySelector('.utility .utility-email')).toBeNull();
+    expect(root.querySelector('.site-header .public-nav')).not.toBeNull();
+    expect(root.querySelector('.site-header app-search-bar')).not.toBeNull();
+    expect(root.querySelector('.site-header a.wishlist-link')).not.toBeNull();
+    expect(root.querySelector('.public-nav a[href="/flash-sale"]')).toBeNull();
+    expect(root.querySelector('#mobile-sidebar a[href="/flash-sale"]')).toBeNull();
+    expect(root.querySelector('#mobile-sidebar a[href="/"]')).not.toBeNull();
+  });
+
   it('smooth-scrolls to FAQ section when clicking footer FAQ link on home page', async () => {
     const section = document.createElement('section');
     section.id = FAQ_ANCHOR_ID;
