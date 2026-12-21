@@ -78,6 +78,20 @@ class ComboImageMediaTest extends CatalogueTestSupport {
   assertThat(a.download("/api/v1/admin/combos/images/"+loose+"/content").statusCode()).isEqualTo(404);
   assertThat(new AdminHttpClient(port).download("/api/v1/admin/combos/images/"+saved+"/content").statusCode()).isIn(401,403);
  }
+ @Test void publicComboImageIsCachedAndRevalidated()throws Exception{
+  var a=api(owner.getEmail());UUID id=uploaded(a);finish();long c=combo();attach(c,0,id);
+  String code=jdbc.queryForObject("select code from combo where id=?",String.class,c);
+  var anon=new AdminHttpClient(port);String path="/api/v1/combos/"+code+"/images/"+id+"/content?size=800&format=jpg";
+  assertThat(anon.download(path).statusCode()).isEqualTo(404);
+  jdbc.update("update combo set status='PUBLISHED' where id=?",c);
+  var ok=anon.download(path);
+  assertThat(ok.statusCode()).isEqualTo(200);assertThat(ok.body()).isNotEmpty();
+  assertThat(ok.headers().firstValue("cache-control")).hasValue("public, max-age=86400, immutable");
+  String tag=ok.headers().firstValue("etag").orElseThrow();
+  var req=java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:"+port+path)).header("If-None-Match",tag).GET().build();
+  var again=java.net.http.HttpClient.newHttpClient().send(req,java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+  assertThat(again.statusCode()).isEqualTo(304);assertThat(again.headers().firstValue("cache-control")).hasValue("public, max-age=86400, immutable");
+ }
  private void finish()throws Exception{
   var lease=worker.claim().orElseThrow();
   String script="import {runJob} from './src/index.mjs'; const j=JSON.parse(process.argv[2]); await runJob({complete:async(_,m)=>process.stdout.write(JSON.stringify(m)),fail:async(_,c)=>{throw Error(c)}},process.argv[1],j);";
