@@ -6,6 +6,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   CatalogueFilter,
   Collection,
+  ComboCard,
+  ComboDetail,
   ContactConfig,
   FlashSale,
   HomeData,
@@ -147,6 +149,12 @@ export class PublicApi {
   }
   contact() {
     return this.shared<ContactConfig>('/contact');
+  }
+  combos(page: number) {
+    return this.get<Page<ComboCard>>('/combos', new HttpParams().set('page', page), true);
+  }
+  combo(code: string) {
+    return this.get<ComboDetail>('/combos/' + encodeURIComponent(code), undefined, true);
   }
   sale() {
     return this.get<FlashSale>('/flash-sale');

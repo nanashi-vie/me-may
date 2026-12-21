@@ -10,6 +10,7 @@ import { PublicApi } from '../../features/catalogue/public-api';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 import { AuthService } from '../../core/auth/auth.service';
 import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-store';
+import { PublicI18n } from '../../core/i18n/public-i18n';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
 
 @Component({ template: '' })
@@ -47,6 +48,25 @@ describe('Public theme switch', () => {
     expect(links.length).toBe(3);
     for (const link of links) expect(link.textContent?.trim()).toBe('Về chúng tôi');
     expect(root.querySelector('.public-nav a[href="/ve-chung-toi"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('links Book Combos from the desktop menu and the mobile menu and marks it current', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: '', component: PublicLayout, children: [{ path: 'combo-sach', component: DummyPage }, { path: 'combo-sach/:slug', component: DummyPage }, { path: '', component: DummyPage }] }]),
+      { provide: PublicApi, useValue: { collections: () => of([]), topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/combo-sach/combo-bien-xanh-cb-000001');
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('a[href="/combo-sach"]')];
+    expect(links.length).toBe(2);
+    for (const link of links) expect(link.textContent?.trim()).toBe('Combo sách');
+    expect(root.querySelector('.public-nav a[href="/combo-sach"]')?.getAttribute('aria-current')).toBe('page');
+    TestBed.inject(PublicI18n).setLang('en-US');
+    harness.detectChanges();
+    expect([...root.querySelectorAll<HTMLAnchorElement>('a[href="/combo-sach"]')].map((a) => a.textContent?.trim())).toEqual(['Book Combos', 'Book Combos']);
   });
 
   it('links the three policy pages from the footer with the keep note', async () => {

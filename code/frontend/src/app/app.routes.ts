@@ -184,6 +184,16 @@ export const routes: Routes = [
           import('./features/catalogue/book-detail/book-detail').then((m) => m.BookDetail),
       },
       {
+        path: 'combo-sach',
+        loadComponent: () =>
+          import('./features/combo/combo-list-page/combo-list-page').then((m) => m.ComboListPage),
+      },
+      {
+        path: 'combo-sach/:slug',
+        loadComponent: () =>
+          import('./features/combo/combo-detail-page/combo-detail-page').then((m) => m.ComboDetailPage),
+      },
+      {
         path: 'bo-suu-tap/:slug',
         loadComponent: () =>
           import('./features/catalogue/catalogue-page/catalogue-page').then((m) => m.CataloguePage),

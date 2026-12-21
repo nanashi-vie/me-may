@@ -265,6 +265,12 @@
     [attr.aria-current]="isActive('sale') ? 'page' : null"
     >{{ i18n.t().layout.navFlashSale }}</a
   >
+  <a
+    routerLink="/combo-sach"
+    [class.active]="isActive('combo')"
+    [attr.aria-current]="isActive('combo') ? 'page' : null"
+    >{{ i18n.t().layout.navCombos }}</a
+  >
   <div
     class="nav-dropdown"
     [class.open]="openMenu() === 'collections'"
@@ -429,6 +435,13 @@
         [attr.aria-current]="isActive('sale') ? 'page' : null"
         (click)="closeSidebar()"
         >{{ i18n.t().layout.navFlashSale }}</a
+      >
+      <a
+        routerLink="/combo-sach"
+        [class.active]="isActive('combo')"
+        [attr.aria-current]="isActive('combo') ? 'page' : null"
+        (click)="closeSidebar()"
+        >{{ i18n.t().layout.navCombos }}</a
       >
       <div class="sidebar-group">
         <div class="sidebar-row">
