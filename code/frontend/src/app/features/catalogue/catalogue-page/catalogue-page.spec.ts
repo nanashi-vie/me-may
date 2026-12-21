@@ -250,7 +250,7 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     await h.fixture.whenStable();
     expect(TestBed.inject(Router).url).toContain('topic=the-thao');
   });
-  it('opens used groups, applies dialog ticks only on confirm, and clears the sidebar filters', async () => {
+  it('opens all filter groups by default, keeps manual collapse, reopens active ones, and applies dialog ticks only on confirm', async () => {
     const proto = HTMLDialogElement.prototype;
     const original = { showModal: proto.showModal, close: proto.close };
     proto.showModal = function () { this.setAttribute('open', ''); };
@@ -267,6 +267,7 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
                 categories: [], ageGroups: [], bindings: [],
                 readingLevels: [{ code: 'A1', label: 'Movers · A1', sortOrder: 0 }],
                 features: [{ code: 'FLAP', label: 'Lật mở', sortOrder: 0 }, { code: 'SOUND', label: 'Âm thanh', sortOrder: 1 }],
+                topics: [{ code: 'the-thao', label: 'Thể thao', sortOrder: 0 }],
               }),
             },
           },
@@ -278,9 +279,17 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
       h.detectChanges();
       const el = h.routeNativeElement!;
       const group = (key: string) => el.querySelector<HTMLDetailsElement>(`aside [data-group="${key}"]`)!;
-      expect(group('feature').open).toBe(true);
-      expect(group('level').open).toBe(false);
+      expect(el.querySelector<HTMLDetailsElement>('aside > details.filter-group')!.open).toBe(true);
+      for (const key of ['price', 'age', 'level', 'feature', 'topic']) {
+        expect(group(key).open).toBe(true);
+      }
       expect(el.querySelector('.open-filters')?.textContent?.trim()).toBe('Bộ lọc (1)');
+
+      // Manually collapsing a group keeps it collapsed until a URL filter targets it
+      group('level').open = false;
+      group('level').dispatchEvent(new Event('toggle'));
+      h.detectChanges();
+      expect(group('level').open).toBe(false);
 
       const dialog = el.querySelector('dialog')!;
       const tick = (value: string) => dialog.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
@@ -292,6 +301,7 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
       dialog.querySelector<HTMLButtonElement>('.dialog-close')!.click();
       h.detectChanges();
       expect(tick('A1').checked).toBe(false);
+      expect(group('level').open).toBe(false);
 
       open();
       tick('A1').click();
@@ -300,6 +310,7 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
       h.detectChanges();
       expect(router.url).toBe('/sach?q=cat&category=HISTORY&binding=PAPERBACK&level=A1&feature=FLAP');
       expect(tick('A1').checked).toBe(true);
+      expect(group('level').open).toBe(true);
       expect(dialog.hasAttribute('open')).toBe(false);
 
       el.querySelector<HTMLButtonElement>('.clear-groups')!.click();

@@ -6936,3 +6936,18 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - **Chưa chạy**: kiểm trực quan tự động trên Chrome do `chrome_devtools` MCP trả lỗi `403` (chưa bật remote debugging trong Chrome); đã khởi chạy thử dev server `127.0.0.1:4298` thành công và đã tắt sạch.
 - **Trạng thái Git**: chuẩn bị commit trên branch `dev-ui` (không push, không merge `dev`/`main`).
 - **Tiếp theo**: owner mở `npm --prefix code/frontend run start -- --port 4298` để xem trực quan ở `1440px`, `1280px`, `1024px`, `820px`, `390px` (cả sáng/tối, search mở rộng, `#lang-menu`, dropdown `Tất cả sách`), rồi quyết định chỉnh tinh hoặc merge vào `dev`.
+
+### 2026-12-21 — CATALOGUE-SIDEBAR-01 — Đồng bộ `dev` vào `dev-ui`, cột lọc sticky & mở sẵn tất cả nhóm lọc
+
+- **Yêu cầu (owner 21/12)**: trên trang sách, cột `Danh mục` sticky dính khi cuộn và tự động mở sẵn toàn bộ nhóm lọc thay vì chỉ `Danh mục`, `Giá`, `Độ tuổi`.
+- **Đồng bộ branch**: gộp `dev` (`cdaf83f`, gồm `CATALOGUE-FILTER-01`, `COMBO-01`, `ORDER-LOT-LIST-01`, `ORDER-ITEM-SAVE-BOOK-01`) vào `dev-ui` (merge `0a24834`). Đã giải quyết 4 xung đột (`public-layout.html` giữ navbar 1 hàng của `NAVBAR-REDESIGN-01` và đổi `Bộ sưu tập ▾` sang link `Combo sách`; `DESIGN.md`, `PROGRESS.md`, `DEV_LOG.md` giữ đủ nội dung hai nhánh).
+- **File thay đổi** (`/Users/daoquanghung/Projects/me-may-ui`, branch `dev-ui`, không đụng checkout chính):
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.ts`: khởi tạo `openGroups` gồm cả 6 key `['category', 'price', 'age', 'level', 'feature', 'topic']` (giữ `onToggle()` và `openSelected()`).
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.scss`: `.catalogue-sidebar` `position: sticky; top: 80px; max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px;` (tablet `721–960px`: `top: 68px; max-height: calc(100dvh - 84px);`).
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.spec.ts`: cập nhật test assert cả 6 nhóm mở mặc định, đóng tay giữ nguyên đóng, và điều hướng URL có filter tự mở lại nhóm đó.
+  - `docs/product/DESIGN.md`, `docs/specs/CATALOGUE_FILTER.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may-ui/code/frontend`):
+  - `npm test -- --watch=false && npm run build && npm run build:workers`: **`131` file / `1361` test đạt (`29.45s`)**; `build` và `build:workers` đạt (`0` lỗi; không có cảnh báo budget mới ở `public-layout.scss` hay `catalogue-page.scss`; 4 cảnh báo sẵn có: initial `510.67 kB`, `search-bar.scss` `6.25 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`).
+  - **Chưa chạy**: kiểm trình duyệt tự động (Chrome DevTools MCP lỗi `403` từ phiên trước).
+- **Trạng thái Git**: chuẩn bị commit trên `dev-ui` (chưa push, chưa merge `dev`/`main`).
+- **Tiếp theo**: owner kiểm trực quan trang `/sach` ở desktop (`1440px`, `1280px`), tablet (`820px`) và mobile (`390px`), cùng navbar mới có `Combo sách`, trước khi push/merge qua `dev`.

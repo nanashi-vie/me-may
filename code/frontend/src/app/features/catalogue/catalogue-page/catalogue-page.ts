@@ -113,7 +113,9 @@ export class CataloguePage {
   /** What the checkboxes show: the applied filter plus ticks whose navigation is pending or, in the dialog, unconfirmed. */
   readonly draft = signal<CatalogueFilter>(this.applied());
   private readonly filterDialog = viewChild<ElementRef<HTMLDialogElement>>('filterDialog');
-  private readonly openGroups = signal<ReadonlySet<string>>(new Set(['category', 'price', 'age']));
+  private readonly openGroups = signal<ReadonlySet<string>>(
+    new Set(['category', 'price', 'age', 'level', 'feature', 'topic']),
+  );
   readonly groups = computed<FilterGroup[]>(() => {
     const t = this.i18n.t().catalogue;
     const groups: FilterGroup[] = [
