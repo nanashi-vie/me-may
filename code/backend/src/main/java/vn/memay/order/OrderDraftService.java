@@ -44,7 +44,7 @@ public class OrderDraftService {
  public MutationResult addItem(long id,ItemRequest r,AdminUser actor){return mutations.runWithWarnings(actor,"ITEM_ADD",id,r.meta(),r,()->{
   // Before any book row is locked, like the book import, so the two can never wait for each other.
   if(Boolean.TRUE.equals(r.saveToCatalogue()))db.jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
-  long line=writeItem(id,null,r,actor);
+  long line=writeItem(id,null,r,actor); // writeLine may tie the line to a running sale when the price equals it; nothing reads that tag before this update in the same transaction.
   return new OrderMutations.WriteResult(id,List.of(),null,Boolean.TRUE.equals(r.saveToCatalogue())?saveBook(id,line,actor):null);
  });}
  /** Same transaction as the line: the owner gets both or neither. The title is checked again behind the lock shared with the book import. */

@@ -50,6 +50,7 @@ class OrderComboTest extends OrderShippingTestSupport {
  HttpResponse<String> post(long order,Map<String,Object> body)throws Exception{return api.send("POST","/api/v1/admin/orders/"+order+"/items/combo",json(body),true);}
  JsonNode ok(long order,Map<String,Object> body)throws Exception{var r=post(order,body);assertThat(r.statusCode()).as(r.body()).isEqualTo(200);return tree(r);}
  static void refused(HttpResponse<String> r,int status,String error){assertThat(r.statusCode()).as(r.body()).isEqualTo(status);assertThat(tree(r).path("error").asString()).as(r.body()).isEqualTo(error);}
+ static List<String> ids(JsonNode list){var out=new ArrayList<String>();list.forEach(n->out.add(n.path("id").asString()));return out;}
  List<Map<String,Object>> rows(long order){return jdbc.queryForList("select * from order_items where order_id=? order by id",order);}
 
  @Test void addsOneLinePerBookAndTakesStockOnce()throws Exception{
@@ -177,6 +178,6 @@ class OrderComboTest extends OrderShippingTestSupport {
   assertThat(pick.path("books").get(0).path("book").path("bookCode").asString()).isEqualTo(code(books.get(0)));
   var byCode=tree(api.send("GET","/api/v1/admin/combos/picker?q="+comboCode(shown).toLowerCase(),null,false));assertThat(byCode.size()).isEqualTo(1);
   assertThat(tree(api.send("GET","/api/v1/admin/combos/picker?q=khong-co",null,false)).size()).isZero();
-  assertThat(out).isPositive();
+  assertThat(ids(list)).doesNotContain(Long.toString(out));
  }
 }

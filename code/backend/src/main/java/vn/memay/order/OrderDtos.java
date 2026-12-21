@@ -120,10 +120,10 @@ public final class OrderDtos {
 
  public record SplitItem(String itemId,Long quantity){}
  /** Books leaving this order for a new one of the same customer, and how much of the received money goes along. */
+ public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
  /** A whole combo into an order: items must be exactly the combo's books, each becoming one catalogue line of one copy. */
  public record ComboItemsRequest(Long version,UUID requestId,String comboId,List<ComboLine> items,String soldOn,String lotLabel){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
  public record ComboLine(String bookCopyId,Long unitPriceVnd,Long unitWeightGrams){}
- public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
 
  /** Without a receipt image the note must say why (owner 27/11/2026). */
  public record PaymentRequest(Long version,UUID requestId,PaymentType transactionType,Long amount,String note,Boolean actualConfirmed){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
