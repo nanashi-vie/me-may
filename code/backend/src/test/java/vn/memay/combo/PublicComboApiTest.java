@@ -40,7 +40,7 @@ class PublicComboApiTest extends ComboTestSupport {
   assertThat(listed()).isEmpty();
   for(var c:List.of(hidden,retired)){
    var image=jdbc.queryForObject("select media_id from combo_image where combo_id=?",UUID.class,c.path("id").asLong());
-   if(c==retired)assertThat(anon.send("GET","/api/v1/combos/"+c.path("code").asString()+"/images/"+image+"/content",null,false).statusCode()).isEqualTo(404);
+   assertThat(anon.send("GET","/api/v1/combos/"+c.path("code").asString()+"/images/"+image+"/content",null,false).statusCode()).as(c.path("status").asString()).isEqualTo(404);
   }
   var foreign=image();
   assertThat(anon.send("GET","/api/v1/combos/"+published.path("code").asString()+"/images/"+foreign+"/content",null,false).statusCode()).isEqualTo(404);
@@ -56,6 +56,7 @@ class PublicComboApiTest extends ComboTestSupport {
   assertThat(hidden.path("title").asString()).isEqualTo("Sách 1");
   for(String k:List.of("bookCode","urlSlug","priceMinVnd","priceMaxVnd","salePriceVnd","cover"))assertThat(hidden.path(k).isNull()).as(k).isTrue();
   assertThat(p.toString()).doesNotContain(code(books.get(1)));
+  assertThat(p.path("description").asString()).isEqualTo("Mô tả");
   assertThat(p.path("combo").path("referenceVnd").isNull()).isTrue();assertThat(p.path("combo").path("savingVnd").isNull()).isTrue();assertThat(p.path("referenceVnd").isNull()).isTrue();
   assertThat(tree(anon.send("GET","/api/v1/combos",null,false)).path("items").get(0).path("referenceVnd").isNull()).isTrue();
  }
