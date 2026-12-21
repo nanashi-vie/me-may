@@ -6741,6 +6741,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Branch & giới hạn**: hoàn tất trên `dev-ui`, push `origin/dev-ui`, gộp và push `origin/dev` (không merge `main`). Backend và checkout chính không bị sửa ngoài phạm vi merge.
 - **Tiếp theo**: owner kiểm tra trực quan giao diện Tiếng Anh trên trình duyệt local (desktop & mobile) rồi duyệt merge `main` / deploy frontend.
 
+### 2026-12-18 — COMBO-01 — Rà spec Combo sách theo code hiện tại
+
+- **Yêu cầu**: owner gửi spec "Combo sách" v1.0 (thay Bộ sưu tập), yêu cầu brainstorm rồi "rà soát và chỉnh sửa theo code hiện tại". Chưa code.
+- **Kết quả**: viết `docs/specs/COMBO.md` (265 dòng), đăng ký ở `docs/README.md`, cập nhật `docs/PROGRESS.md`. Mục 2 của spec liệt kê 14 điểm lệch giữa spec gốc và code; quan trọng nhất: `book_copy` là mã MM tồn gộp (không phải cuốn vật lý); đơn nội bộ đã trừ tồn từ đơn Nháp (V54) nên bán combo đi qua đơn, không có nút Đánh dấu đã bán; `HOME-STOCK-LABEL-01` cấm nhãn Còn/Hết trên trang khách; giá sách là khoảng giá + Flash Sale; slug tính khi đọc như `BOOK-URL-01`; không còn ảnh nội bộ từ V24; Bộ sưu tập dùng ở 9 chỗ gồm cột `bo_suu_tap` Excel V5.
+- **Lựa chọn của agent cần owner xác nhận** (đánh dấu **[agent]** trong spec): đơn Nháp tính là đã bán; giá lẻ tham chiếu = sale hoặc giá từ; chia giá combo theo tỉ lệ khi thêm vào đơn; trần 50 sách/combo; chặn Dọn sách đang thuộc combo; chưa có bộ lọc ở `/combo-sach`.
+- **Kiểm tra**: chỉ đọc code/tài liệu (routes, migration V2/V33/V34, `HomeFeaturedService`, `BookImportSchema`, `PublicCatalogueDtos`, ORDERS/ORDER_ITEMS/IMAGES/TRASH/BOOK_URLS/TOPICS). Chưa chạy test; chưa đếm dữ liệu collection trên production.
+- **Git**: thay đổi còn local trên `dev`, chưa commit (`docs/specs/VISUAL_SEARCH.md` untracked có sẵn từ trước, không đụng).
+- **Tiếp theo**: owner duyệt/sửa spec → viết plan `docs/specs/COMBO_PLAN.md` → code trên `claude/combo` từ `dev`.
+
 ### 2026-12-19 — PUBLIC-SCROLL-TOP-01 — Mở sách khác không về đầu trang
 
 - **Yêu cầu**: owner báo cuộn xuống gần footer rồi bấm một cuốn sách thì trang vẫn đứng ở vị trí cũ.
@@ -6792,6 +6801,17 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trạng thái Git**: đã commit và push trên `dev-ui` (`296507a`), đã merge và push lên `origin/dev` (không merge `main`).
 - **Tiếp theo**: owner merge `main` & deploy (lưu ý `CATALOGUE-FILTER-01` cần deploy backend trước frontend); sau deploy: kiểm `curl -I http://memaybooks.com/`, HTML SSR trang sách (JSON-LD, meta description) và phân trang `<a href>`, rồi bấm *"Xác thực kết quả khắc phục"* trên Search Console. Lưu ý nếu còn 2 cuốn `MM-000278`/`MM-000279` trùng mô tả hoặc `HISTORY`/`BIBLE` chưa có sách, owner cân nhắc cập nhật nội dung DB sau.
 
+### 2026-12-19 — COMBO-01 — Owner duyệt spec, viết kế hoạch
+
+- **Yêu cầu**: owner duyệt `docs/specs/COMBO.md` và yêu cầu viết kế hoạch. Chưa code.
+- **Kết quả**: `docs/specs/COMBO_PLAN.md`, 10 task; spec thêm mục 11 ghi các chỉnh kỹ thuật khi viết plan.
+- **Quyết định và lý do**: ảnh combo dùng lại `hero_banner_upload` và recipe `hero-v1` (code worker dùng `fit: inside`, không cắt) nên không cần build worker hay đăng ký recipe; khối combo trên trang sách lấy từ API `related` đã gọi sẵn; `OrderSplitService` phải chép `combo_id`; `requestId` chống tạo trùng combo; sách Ẩn trong combo chỉ hiện tên cho khách vì AGENTS.md giữ dữ liệu sách Ẩn trong quản trị.
+- **Phát hiện**: `BookCommandService.mappings` xóa rồi chèn lại `listing_collection` mỗi lần lưu sách; khi gỡ Bộ sưu tập phải bỏ cả câu xóa, nếu không dữ liệu cũ mất dần.
+- **Kiểm tra**: chỉ đọc code và tự rà plan với spec. Chưa chạy test; chưa đếm collection trên production.
+- **Git**: thay đổi còn local trên `dev`, chưa commit (`docs/specs/VISUAL_SEARCH.md` có sẵn từ trước, không đụng).
+- **Tiếp theo**: owner xem plan, chọn cách thực thi; tạo branch `claude/combo` từ `dev`, bắt đầu Task 1.
+- **Xem trước giao diện** (19/12, owner yêu cầu trước khi code): dựng HTML tĩnh 8 màn ở `.local/combo-preview/combo-sach-xem-truoc.html` (Git bỏ qua; nguồn `src.html`, ghép bằng `build.py`), dữ liệu và ảnh mẫu. Đã kiểm trong trình duyệt cỡ máy tính và 375 px: không tràn ngang, không lỗi console. Chờ owner góp ý rồi mới bắt đầu Task 1.
+
 ### 2026-12-20 — ORDER-TAB-SALES-01 — Số bán theo tab, một nút Chuyển sang đóng gói
 
 - **Yêu cầu**: owner muốn xem doanh thu theo loại đơn, và thay nút Xuất bill góc phải bằng Chuyển sang đóng gói. Đã hỏi và chốt 16 quyết định; nội dung ở [ORDER_ITEMS §4.3](product/ORDER_ITEMS.md#43-số-bán-theo-tab-owner-duyệt-20122026) và [ORDER_BILL Header](product/ORDER_BILL.md#header).
@@ -6815,6 +6835,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Yêu cầu**: lô gõ nhầm còn lưu vết trong gợi ý, chủ muốn xóa; owner muốn siết thay vì lấy theo lịch sử.
 - **Owner chốt**: xóa lô đã có sách = gộp vào lô đúng; có bảng danh sách lô, dòng đơn vẫn giữ tên lô (cách 2). Cũng trong phiên này owner đã duyệt spec ORDER-ITEM-SAVE-BOOK-01.
 - **File**: [spec](specs/ORDER_LOTS.md), `docs/README.md`, `docs/PROGRESS.md`. Chỉ đọc code, chưa sửa code, chưa chạy test.
+- **Lưu ý**: COMBO và VISUAL_SEARCH cùng dự kiến V55; việc merge sau phải đổi số migration.
 - **Git**: còn local trên `dev`, chưa commit.
 - **Tiếp theo**: owner duyệt spec, rồi viết plan cho cả hai việc, lô hàng trước.
 
@@ -6822,7 +6843,9 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - **Kết quả**: [plan Lô hàng](specs/ORDER_LOTS_PLAN.md) 7 task, [plan lưu Sách ngoài](specs/ORDER_ITEM_SAVE_BOOK_PLAN.md) 3 task; làm Lô hàng trước.
 - **Quyết định kỹ thuật**: gộp/đổi tên lô dùng khóa advisory chung, thao tác ghi dòng sách giữ khóa chia sẻ từ đầu (kể cả tách đơn, sửa đơn Hoàn tất, nhập Excel) để dòng đang lưu dở không mang lô sai trở lại và tránh deadlock.
+- **Lưu ý**: V55 cũng được COMBO và VISUAL_SEARCH dự kiến; kiểm số trống trước khi code.
 - **Kiểm tra**: chỉ đọc code và tự rà plan với spec. Chưa sửa code, chưa chạy test.
+- **Git**: tài liệu còn local trên `dev`, chưa commit (có sẵn thay đổi COMBO/VISUAL_SEARCH của việc khác trong cùng cây).
 - **Tiếp theo**: owner xem plan, chọn cách thực thi; tạo branch `claude/order-lots` từ `dev`, bắt đầu Task 1.
 
 ### 2026-12-20 — ORDER-LOT-LIST-01 — Đã code danh sách Lô hàng
@@ -6849,3 +6872,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Yêu cầu**: owner cho phép gộp và push `dev`. Gộp fast-forward `claude/order-save-book` (gồm `claude/order-lots`) vào `dev`; `origin/dev` không có commit mới nên không xung đột. Không đụng `main`, chưa deploy.
 - **Kiểm tra**: code trùng commit `66fe4bf` đã chạy đủ backend 922 test, frontend 1272 test và build; không chạy lại vì sau đó chỉ đổi tài liệu.
 - **Tiếp theo**: owner nghiệm thu, merge `dev` qua `main`, deploy backend trước frontend theo ROLLOUT_CHECKS (V55).
+
+### 2026-12-21 — COMBO-01 — Bắt đầu triển khai
+
+- **Yêu cầu**: owner duyệt giao diện xem trước, yêu cầu bắt đầu triển khai và kiểm tra branch trước vì đã code thêm phần khác.
+- **Kiểm branch**: `dev` = `origin/dev` ở `e1aa9f3` (thêm danh sách Lô hàng V55 và lưu Sách ngoài thành sách). `dev-ui` ở worktree `../me-may-ui` hơn `origin/dev-ui` 1 commit (header public mới), chưa vào `dev`, đụng `public-layout`.
+- **Chỉnh plan**: migration combo thành V56; `OrderComboService` gọi `lots.hold()` trước mọi khóa; hộp Combo dùng `LotPicker`; Task 8–9 hỏi owner về `dev-ui` trước khi sửa menu public.
+- **Git**: tạo `claude/combo` từ `dev`; commit spec, plan và log trước khi code. Thực thi subagent từng task.
