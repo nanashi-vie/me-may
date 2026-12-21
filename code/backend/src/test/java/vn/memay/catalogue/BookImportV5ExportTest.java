@@ -55,7 +55,7 @@ class BookImportV5ExportTest extends CatalogueTestSupport {
             assertThat(cell.apply("trang_thai").getStringCellValue()).isEqualTo("Công khai");
             assertThat(cell.apply("phien_ban").getStringCellValue()).isEqualTo(String.valueOf(first.version()));
             assertThat(cell.apply("mo_ta_sach").getStringCellValue()).isEqualTo("Dòng một\nDòng hai");
-            assertThat(cell.apply("bo_suu_tap").getStringCellValue()).isEqualTo("moi-ve");
+            assertThat(cell.apply("bo_suu_tap") == null ? "" : cell.apply("bo_suu_tap").getStringCellValue()).isEmpty();
             assertThat(cell.apply("dac_diem").getStringCellValue()).isEqualTo("Pop-up;Âm thanh");
             assertThat(cell.apply("the_loai").getStringCellValue()).isEqualTo("Picture book");
             assertThat(cell.apply("kieu_bia").getStringCellValue()).isEqualTo("Hardcover");
@@ -93,14 +93,15 @@ class BookImportV5ExportTest extends CatalogueTestSupport {
         assertThat(ok.headers().firstValue("content-disposition").orElse("")).matches("attachment; filename=\"me-may-sach-\\d{8}-\\d{4}\\.xlsx\"");
     }
 
-    @Test void inactiveCollectionExportsRawSlug() throws Exception {
+    @Test void storedCollectionExportsEmpty() throws Exception {
         var b = book("Alpha", List.of(), List.of());
         long collection = jdbc.queryForObject("insert into collection(name,slug,active) values('Tắt','tat',true) returning id", Long.class);
         jdbc.update("insert into listing_collection values(?,?)", listingId(b), collection);
         jdbc.update("update collection set active=false where id=?", collection);
         try (var wb = new XSSFWorkbook(new ByteArrayInputStream(export.render(options())))) {
             var sheet = wb.getSheet("Sach");
-            assertThat(sheet.getRow(1).getCell(BookImportSchema.V5_HEADERS.indexOf("bo_suu_tap")).getStringCellValue()).isEqualTo("tat");
+            var cell = sheet.getRow(1).getCell(BookImportSchema.V5_HEADERS.indexOf("bo_suu_tap"));
+            assertThat(cell == null ? "" : cell.getStringCellValue()).isEmpty();
         }
     }
 

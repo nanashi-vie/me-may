@@ -33,7 +33,7 @@ public class BookImportV5Plan {
     public ImportOptions options() {
         return new ImportOptions(
                 taxonomy.get(),
-                jdbc.query("select slug,name from collection where active=true order by sort_order,id",(r,n)->new CollectionOption(r.getString(1),r.getString(2))),
+                List.of(),
                 jdbc.query("select slug,name from topic where active=true order by sort_order,id",(r,n)->new CollectionOption(r.getString(1),r.getString(2))));
     }
 
@@ -103,13 +103,6 @@ public class BookImportV5Plan {
             long limit=Math.min(9007199254740991L,refs.variantRows.getOrDefault(cur.id(),1L)*999999L);
             if(stock>limit)check.add("ton_kho","limit","Tồn tối đa "+limit+" với số dòng tồn kho hiện có.");
         }
-        var stored=new HashSet<>(split(cur.cells().get("bo_suu_tap")));var ids=new ArrayList<String>();
-        for(String slug:split(next.get("bo_suu_tap"))) {
-            var c=refs.collections.get(slug);
-            if(c==null || !c.active() && !stored.contains(slug)) {
-                if(changed.contains("bo_suu_tap"))check.add("bo_suu_tap","reference","Bộ sưu tập không tồn tại hoặc đã ngừng dùng.");
-            } else ids.add(Long.toString(c.id()));
-        }
         var storedTopics=new HashSet<>(split(cur.cells().get("chu_de")));var topicIds=new ArrayList<String>();var seenTopicSlugs=new HashSet<String>();
         for(String slug:split(next.get("chu_de"))) {
             if(!seenTopicSlugs.add(slug)) {
@@ -122,7 +115,7 @@ public class BookImportV5Plan {
             } else topicIds.add(Long.toString(tp.id()));
         }
         if(topicIds.size()>100 && changed.contains("chu_de"))check.add("chu_de","invalid","Chọn tối đa 100 chủ đề.");
-        var w=write(next,min,max,weight,ids,List.of());
+        var w=write(next,min,max,weight,List.of());
         if((changed.contains("don_gia_kg") || changed.contains("trong_luong_g")) && !changed.contains("gia_tu") && !changed.contains("gia_den") && unit!=null && weight!=null) {
             w=BookImportValidator.withCalculatedPrices(w,unit,check.cellRow(),check.issues);
             next.put("gia_tu",text(w.priceMinVnd()));next.put("gia_den",text(w.priceMaxVnd()));
@@ -157,12 +150,10 @@ public class BookImportV5Plan {
         var codes=split(c.get("dac_diem"));
         if(!codes.isEmpty())check.features(codes,List.of());
         if(box!=null && !refs.boxes.contains(box.intValue()))check.add("thung","invalid","Thùng này chưa tồn tại.");
-        var w=write(c,min,max,weight,List.of(),List.of(new VariantWrite(null,null,stock==null?1L:stock)));
+        var w=write(c,min,max,weight,List.of(new VariantWrite(null,null,stock==null?1L:stock)));
         if(unit!=null && weight!=null && min==null && max==null)w=BookImportValidator.withCalculatedPrices(w,unit,check.cellRow(),check.issues);
         validation.importMetadataErrors(w).forEach((f,m)->m.forEach(x->check.add(COLUMNS.getOrDefault(f,f),"required",x)));
         validation.writeErrors(w).forEach((f,m)->m.forEach(x->check.add(COLUMNS.getOrDefault(f,f),"invalid",x)));
-        var slugs=split(c.get("bo_suu_tap"));
-        if(slugs.size()>100 || new HashSet<>(slugs).size()!=slugs.size())check.add("bo_suu_tap","invalid","Bộ sưu tập không hợp lệ hoặc trùng.");
         boolean topicsSupplied=row.cells().containsKey("chu_de");
         var topicSlugs=topicsSupplied?split(c.get("chu_de")):List.<String>of();
         var topicIds=new ArrayList<String>();
@@ -177,15 +168,15 @@ public class BookImportV5Plan {
                 }
             }
         }
-        groups.add(new ImportGroup("R"+row.row(),w,slugs,List.of(row.row()),unit));
+        groups.add(new ImportGroup("R"+row.row(),w,List.of(),List.of(row.row()),unit));
         extras.put(row.row(),new BookEntryInput.Options(true,w.conditionNote(),true,unit!=null,unit,true,stock,false,!codes.isEmpty(),codes,box!=null,box==null?null:box.intValue(),topicsSupplied,List.copyOf(topicIds)));
         items.add(new V5Item(V5Kind.NEW,row.row(),null,null,c.get("ten_sach"),false,List.of(),List.of()));
     }
 
-    private static BookWrite write(Map<String,String> c,Long min,Long max,Long weight,List<String> collectionIds,List<VariantWrite> variants) {
+    private static BookWrite write(Map<String,String> c,Long min,Long max,Long weight,List<VariantWrite> variants) {
         return new BookWrite(blank(c.get("ten_sach")),blank(c.get("isbn")),blank(c.get("nha_xuat_ban")),blank(c.get("tac_gia")),blank(c.get("ngon_ngu")),
                 blank(c.get("kieu_bia")),blank(c.get("tinh_trang")),blank(c.get("ghi_chu_noi_bo")),min,max,weight,blank(c.get("mo_ta_sach")),
-                blank(c.get("the_loai")),split(c.get("do_tuoi")),blank(c.get("trinh_do_doc")),blank(c.get("link_video")),collectionIds,variants);
+                blank(c.get("the_loai")),split(c.get("do_tuoi")),blank(c.get("trinh_do_doc")),blank(c.get("link_video")),List.of(),variants);
     }
 
     /** Rows whose changed title matches another book (lower(trim), like the editor and V4); warning only. */
@@ -228,24 +219,19 @@ public class BookImportV5Plan {
 
     /** Reference data loaded once per build (no per-row detail queries). */
     private final class Refs {
-        record CollectionRef(long id,boolean active) {}
+        record TopicRef(long id,boolean active) {}
         final Set<String> categories=new HashSet<>(jdbc.queryForList("select code from category",String.class));
         final Set<Integer> boxes=new HashSet<>(BookImportV5Plan.this.boxes.list());
         final Map<String,String> featureLookup=new HashMap<>();
-        final Map<String,CollectionRef> collections=new HashMap<>();
-        final Map<String,CollectionRef> topics=new HashMap<>();
+        final Map<String,TopicRef> topics=new HashMap<>();
         final Map<Long,Long> variantRows=new HashMap<>();
         Refs(List<V5Row> rows,java.util.Collection<Current> current,boolean lock) {
             jdbc.query("select code,label from book_feature",(org.springframework.jdbc.core.RowCallbackHandler)r->{
                 featureLookup.put(r.getString(1).toLowerCase(Locale.ROOT),r.getString(1));featureLookup.putIfAbsent(r.getString(2).toLowerCase(Locale.ROOT),r.getString(1));});
-            var slugs=new TreeSet<String>();
-            rows.forEach(r->slugs.addAll(split(r.cells().get("bo_suu_tap"))));current.forEach(c->slugs.addAll(split(c.cells().get("bo_suu_tap"))));
-            if(!slugs.isEmpty())jdbc.query("select id,slug,active from collection where slug=any(?) order by id"+(lock?" for share":""),
-                    (org.springframework.jdbc.core.RowCallbackHandler)r->collections.put(r.getString(2),new CollectionRef(r.getLong(1),r.getBoolean(3))),(Object)slugs.toArray(String[]::new));
             var topicSlugs=new TreeSet<String>();
             rows.forEach(r->topicSlugs.addAll(split(r.cells().get("chu_de"))));current.forEach(c->topicSlugs.addAll(split(c.cells().get("chu_de"))));
             if(!topicSlugs.isEmpty())jdbc.query("select id,slug,active from topic where slug=any(?) order by id"+(lock?" for share":""),
-                    (org.springframework.jdbc.core.RowCallbackHandler)r->topics.put(r.getString(2),new CollectionRef(r.getLong(1),r.getBoolean(3))),(Object)topicSlugs.toArray(String[]::new));
+                    (org.springframework.jdbc.core.RowCallbackHandler)r->topics.put(r.getString(2),new TopicRef(r.getLong(1),r.getBoolean(3))),(Object)topicSlugs.toArray(String[]::new));
             if(!current.isEmpty())jdbc.query("select book_copy_id,count(*) from book_variant where book_copy_id=any(?) group by book_copy_id",
                     (org.springframework.jdbc.core.RowCallbackHandler)r->variantRows.put(r.getLong(1),r.getLong(2)),(Object)current.stream().map(Current::id).toArray(Long[]::new));
         }

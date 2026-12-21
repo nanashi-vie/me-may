@@ -45,11 +45,9 @@ class BookImportTransactionTest extends CatalogueTestSupport {
             assertThat(count("book_import_batch")).isEqualTo(1);assertThat(count("book_copy")).isEqualTo(2);assertThat(count("book_variant")).isEqualTo(3);
         } finally {pool.shutdownNow();}
     }
-    @Test void retryAfterCollectionDeactivationDoesNotOverwriteEditedBook() {
-        jdbc.update("insert into collection(name,slug,active) values('New','new',true)");
-        var doc=validator.normalize(List.of(BookImportValidationTest.change(BookImportValidationTest.row(2,"A","","1"),"bo_suu_tap","new")));
+    @Test void retryDoesNotOverwriteEditedBook() {
+        var doc=validator.normalize(List.of(BookImportValidationTest.row(2,"A","","1")));
         var first=imports.commit(owner,doc);String id=first.receipt().books().getFirst().id();
-        jdbc.update("update collection set active=false where slug='new'");
         jdbc.update("update book_copy set title='Edited',version=7 where id=?",Long.parseLong(id));
         jdbc.update("update book_variant set stock=9 where book_copy_id=?",Long.parseLong(id));
         var retry=imports.commit(owner,doc);assertThat(retry.created()).isFalse();assertThat(retry.receipt()).isEqualTo(first.receipt());

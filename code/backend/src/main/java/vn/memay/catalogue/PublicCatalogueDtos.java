@@ -45,12 +45,6 @@ public final class PublicCatalogueDtos {
         }
     }
 
-    public record Collection(String slug, String name) {
-    }
-
-    public record CollectionPage(Collection collection, BookDtos.Page<Book> books) {
-    }
-
     public record Shelf(String title, String href, List<Book> books) {
     }
 
