@@ -64,14 +64,17 @@ public class ComboQueryService {
  }
 
  /** Current facts of the given books, in the given order; unknown ids are left out. excludeComboId is the combo being edited. */
- public List<ComboBook> books(List<Long> ids,Long excludeComboId,AdminUser actor){
+ public List<ComboBook> books(List<Long> ids,Long excludeComboId,AdminUser actor){return books(ids,excludeComboId,true);}
+ /** The same facts without sharedWith (always empty), for public reads that never show it. */
+ List<ComboBook> publicBooks(List<Long> ids){return books(ids,null,false);}
+ private List<ComboBook> books(List<Long> ids,Long excludeComboId,boolean withShared){
   if(ids.isEmpty())return List.of();
-  var args=new ArrayList<Object>();args.add(excludeComboId);args.addAll(ids);
+  var args=new ArrayList<Object>();if(withShared)args.add(excludeComboId);args.addAll(ids);
   var found=new HashMap<Long,ComboBook>();
   jdbc.query("select b.id,b.book_code,b.title,b.weight_g,b.deleted_at,l.price_min_vnd,l.price_max_vnd,l.publication_status,"+STOCK+" stock,"
    +"exists(select 1 from book_media m where m.book_copy_id=b.id and m.role='FRONT' and m.state='ACTIVE') has_cover,"
    +"case when "+FlashSaleSql.SALE+" then fs.sale_price_vnd end sale_price_vnd,"
-   +"array(select o.code from combo_item oi join combo o on o.id=oi.combo_id where oi.book_copy_id=b.id and o.status='PUBLISHED' and o.id is distinct from cast(? as bigint) order by o.code) shared "
+   +(withShared?"array(select o.code from combo_item oi join combo o on o.id=oi.combo_id where oi.book_copy_id=b.id and o.status='PUBLISHED' and o.id is distinct from cast(? as bigint) order by o.code) shared ":"cast(array[] as text[]) shared ")
    +"from book_copy b join listing l on l.book_copy_id=b.id"+FlashSaleSql.RUNNING_JOIN+"where b.id in ("+marks(ids.size())+")",rs->{
     long stock=rs.getLong("stock");Long sale=rs.getObject("sale_price_vnd",Long.class),min=rs.getObject("price_min_vnd",Long.class);
     var shared=Arrays.asList((String[])rs.getArray("shared").getArray());
