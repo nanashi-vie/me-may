@@ -470,7 +470,9 @@ describe('BookList', () => {
         {provide: BookImportApi, useValue: {exportAll}},
         {provide: BookApi, useValue: {storageBoxes: () => of([]), list: () => of({items: [], page: 0, size: 20, totalElements: 0, totalPages: 1})}}]});
       const f = TestBed.createComponent(BookList); f.detectChanges();
-      const button = () => Array.from((f.nativeElement as HTMLElement).querySelectorAll('button, a'))
+      const root = f.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('.heading-row .actions-menu-toggle')?.click(); f.detectChanges();
+      const button = () => Array.from(root.querySelectorAll('[role="menuitem"]'))
         .find(n => n.textContent?.trim() === 'Xuất Excel') as HTMLElement | undefined;
       return {f, button};
     }

@@ -13,6 +13,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TopicApi, TopicDto } from '../topic-api';
 import { TopicBooksDialog } from '../topic-books-dialog/topic-books-dialog';
+import { ActionMenu } from '../../../../shared/action-menu/action-menu';
 
 export { parseBookCodes } from '../topic-api';
 
@@ -32,7 +33,7 @@ export function slugifyVietnamese(raw: string): string {
 
 @Component({
   selector: 'app-topic-list',
-  imports: [CoverThumb, ReactiveFormsModule, TopicBooksDialog],
+  imports: [ActionMenu, CoverThumb, ReactiveFormsModule, TopicBooksDialog],
   templateUrl: './topic-list.html',
   styleUrl: './topic-list.scss',
 })

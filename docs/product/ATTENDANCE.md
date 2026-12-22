@@ -66,7 +66,7 @@ PIN xác định nhân viên chấm công, không phải lớp phân quyền qu�
 
 - Danh sách ở cột trái 40%. Khung bên phải 60% trên desktop mở khi bấm Thêm nhân viên hoặc chọn Thông tin hồ sơ.
 - Mục cha **Nhân viên** chứa **Hồ sơ nhân viên**, **Lịch làm việc** và **Bảng công**.
-- Bấm tên nhân viên **đang hoạt động** vào thẳng `/admin/nhan-vien/:id/cham-cong`; nhân viên ngừng hoạt động mở Thông tin hồ sơ. Nút **⋯** cuối dòng có Thông tin hồ sơ và Xóa hồ sơ. Không còn lịch làm việc cá nhân.
+- Bấm tên nhân viên **đang hoạt động** vào thẳng `/admin/nhan-vien/:id/cham-cong`; nhân viên ngừng hoạt động mở Thông tin hồ sơ. Nút **⋮** cuối dòng có Thông tin hồ sơ và Xóa hồ sơ. Không còn lịch làm việc cá nhân.
 - Mỗi dòng hiện trạng thái ca: "Đang làm từ 08:35", hoặc "Cần kiểm tra · từ 08:35" khi ca mở từ 20:30 ngày bắt đầu; không trong ca thì để trống. Cập nhật khi tải trang/bấm Tải lại, không polling. API danh sách trả `openShiftStartedAt` (null nếu không có ca mở).
 - Họ tên dùng trên giao diện, bảng công và Excel. Tên hiển thị đã lưu được giữ để tương thích dữ liệu.
 - PIN được hash BCrypt tại backend, không lưu bản rõ. Nhân viên nghỉ việc không bị xóa lịch sử chấm công.
@@ -90,7 +90,7 @@ Thiết kế sẵn liên kết tài khoản tùy chọn cho tương lai, chưa t
 
 Lịch tổng hợp dùng `/admin/cham-cong/lich` (không còn lịch cá nhân `/admin/nhan-vien/:employeeId/lich`). Hiển thị dạng **Calendar 7 cột ngày** (Thứ Hai đến Chủ nhật theo múi giờ Việt Nam):
 
-- Đầu lịch gồm huy hiệu ngày hôm nay, tiêu đề tháng/khoảng tuần, thanh điều hướng tuần (`‹ | Tuần này | ›`), `Sao chép tuần trước` và `Lưu lịch`.
+- Đầu lịch gồm huy hiệu ngày hôm nay, tiêu đề tháng/khoảng tuần, thanh điều hướng tuần (`‹ | Tuần này | ›`), `Lưu lịch` và `Sao chép tuần trước` trong ⋮.
 - Dải chip nhân viên (`Tất cả` và từng nhân viên kèm số ngày đã đăng ký trong tuần) dùng để xem nhanh và lọc riêng từng người.
 - Mỗi cột ngày hiện sĩ số (`N NV` / `Trống`) và các thẻ pastel theo nhân viên (chỉ hiện họ tên, không hiện mã nhân viên). Bấm `×` trên thẻ để gỡ nhanh; bấm `+ Thêm` để mở popover chọn nhân viên chưa có lịch trong ngày đó (tuần đã qua ẩn `×` và `+ Thêm`). Lịch lưu theo từng tuần thực tế, không phải cấu hình lặp vĩnh viễn.
 
@@ -103,7 +103,7 @@ Lịch tổng hợp dùng `/admin/cham-cong/lich` (không còn lịch cá nhân 
 Luồng:
 
 1. Owner mở tuần cần đăng ký.
-2. Bấm **Sao chép tuần trước**.
+2. Bấm ⋮ → **Sao chép tuần trước**.
 3. Hệ thống đọc lịch tuần liền trước.
 4. Sao chép các thứ đã chọn của từng nhân viên sang tuần đang mở.
 5. Hiển thị kết quả trong bảng dưới dạng thay đổi chưa lưu.

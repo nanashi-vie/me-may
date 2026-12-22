@@ -190,11 +190,11 @@
               {{ actionLabel(a, d) }}
             </button>
           }
-          <app-order-actions-menu
-            [orderCode]="d.orderCode"
-            [actions]="menu()"
+          <app-action-menu
+            [label]="'Thao tác ' + d.orderCode"
+            [items]="menu()"
             [disabled]="busy() || !!pending()"
-            (select)="runHeaderAction($event)"
+            (pick)="runHeaderAction($event)"
           />
         }
       </div>

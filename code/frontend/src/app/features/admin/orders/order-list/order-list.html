@@ -7,19 +7,9 @@
     </div>
     @if (owner()) {
       <div class="heading-actions">
-        <button type="button" class="secondary" aria-haspopup="dialog" (click)="lotManager()?.open()">Quản lý lô</button>
+        <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
         <div class="sales-export-wrap" (keydown.escape)="exportOpen() && closeExport()">
-          <button
-            #exportToggle
-            type="button"
-            class="secondary"
-            aria-haspopup="dialog"
-            aria-controls="sales-export"
-            [attr.aria-expanded]="exportOpen()"
-            (click)="toggleExport()"
-          >
-            Xuất Excel
-          </button>
+          <app-action-menu label="Thao tác khác" [items]="headerMenu" (pick)="runHeaderAction($event)" />
           @if (exportOpen()) {
             <form
               id="sales-export"
@@ -87,8 +77,6 @@
             </form>
           }
         </div>
-        <a class="secondary button" routerLink="/admin/orders/nhap-doi-chieu">Nhập lại</a>
-        <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
       </div>
     }
   </header>

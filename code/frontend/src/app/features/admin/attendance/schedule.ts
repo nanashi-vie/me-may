@@ -4,6 +4,7 @@ import {
   addDays, displayDay, employeeTone, errorMessage, monday, monthBadge, today, weekdays, weekdayShort, weekMonthTitle,
 } from './attendance-display';
 import { Toast } from '../../../shared/toast/toast';
+import { ActionMenu } from '../../../shared/action-menu/action-menu';
 
 export const NOTE_LIMIT = 2000;
 interface NoteBox { note: MonthNote; text: string; error: string; saving: boolean }
@@ -11,6 +12,7 @@ const length = (text: string) => [...text].length;
 const noteChanged = (box: NoteBox) => box.text !== box.note.text;
 
 @Component({
+  imports: [ActionMenu],
   templateUrl: './schedule.html',
   styleUrls: ['./attendance.scss', './schedule.scss'],
 })

@@ -1,4 +1,4 @@
-@if (actions().length) {
+@if (items().length) {
   <button
     type="button"
     class="actions-menu-toggle"
@@ -6,7 +6,7 @@
     [attr.aria-expanded]="open()"
     [attr.aria-controls]="menuId"
     (keydown.escape)="open() && keydown($any($event))"
-    [attr.aria-label]="'Thao tác ' + orderCode()"
+    [attr.aria-label]="label()"
     [disabled]="disabled()"
     (click)="toggle()"
   >
@@ -19,14 +19,25 @@
       class="actions-menu"
       role="menu"
       [id]="menuId"
-      [attr.aria-label]="'Thao tác ' + orderCode()"
+      [attr.aria-label]="label()"
       (focusout)="focusout($event)"
       (keydown)="keydown($event)"
     >
-      @for (a of actions(); track a) {
-        <button type="button" role="menuitem" [class.danger-item]="a === 'cancel'" (click)="choose(a)">
-          {{ labels[a] }}
-        </button>
+      @for (item of items(); track item.key) {
+        @if (item.link) {
+          <a role="menuitem" class="menu-item" [routerLink]="item.link" (click)="close(false)">{{ item.label }}</a>
+        } @else {
+          <button
+            type="button"
+            role="menuitem"
+            class="menu-item"
+            [class.danger-item]="item.danger"
+            [disabled]="item.disabled"
+            (click)="choose(item.key)"
+          >
+            {{ item.label }}
+          </button>
+        }
       }
     </div>
   }

@@ -7081,3 +7081,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): 131 file / 1398 test đạt; `build`, `build:workers` đạt. Trình duyệt trong app, đơn DH-000012/16/19 ở 1440, 1280×620, 375 px: ô nhập đứng yên trước, trong và sau khi kiểm tra; rê, bấm, Esc với menu con. Không lưu gì vào đơn. Chưa thử Safari thật; máy local không có combo bán được nên chưa xem danh sách combo có dữ liệu.
 - **Giới hạn**: tab Sách website, giá/số lượng nằm dưới phần kết quả, chọn sách xong mới thấy hết không cần cuộn.
 - **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+
+### 2026-12-22 — ADMIN-UX-01 (chỉnh lần 2) — Sửa vỡ tab Sách website, gom nút phụ vào ⋮
+
+- **Yêu cầu (owner)**: sửa layout vỡ ở tab Sách website; gom nút phụ vào menu 3 chấm dọc, kiểm cả các trang khác.
+- **Nguyên nhân vỡ**: bản trước đổi danh sách kết quả từ `max-height` sang `height` cố định nên grid ép mỗi dòng về 44px; lúc đó chỉ đo vị trí, không chụp lại tab này. Sửa bằng `grid-auto-rows: max-content`. Hộp còn thanh cuộn thứ hai vì danh sách + các ô cao hơn hộp: danh sách giờ lấp phần trống (`flex: 1 1 0`), ẩn phân trang khi chỉ có một trang. Hết giới hạn đã ghi ở checkpoint trước.
+- **Menu ⋮**: `order-actions-menu` chuyển thành `shared/action-menu` (nhận mục có link, khóa, đỏ), đặt `position: fixed` để không bị bảng cắt, mở lên trên khi sát đáy, đóng khi cuộn. Áp cho: danh sách đơn (Quản lý lô, Xuất Excel, Nhập lại), Quản lý sách (Xuất Excel, Import), Chủ đề (Tải lại; từng dòng: Thêm / xóa sách, Xóa), Combo (từng dòng), Sách nổi bật (Tải lại dữ liệu), hồ sơ khách (Lưu trữ/Khôi phục), nhân viên (Tải lại; từng dòng thay nút ⋯), lịch làm việc (Sao chép tuần trước).
+- **Giữ nguyên**: Chuyển sang đóng gói ở đơn (owner chốt 20/12), Xuất Excel/Khóa ở Bảng công, Tải lại ở Flash Sale (nút duy nhất), nút cuối form, menu Xóa ở dòng đơn.
+- **Lỗi gặp khi xem thật**: ở 390px hộp Xuất Excel tràn mép trái 79px sau khi đổi chỗ nút → neo từ mép trái dưới 700px.
+- **Kiểm tra** (`code/frontend`): 131 file / 1402 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app 1440px: mọi trang trên, cả 3 tab của hộp; hộp thêm 1280×640 và 390px; danh sách đơn 390px. Dòng Combo và Chủ đề xem bằng dữ liệu tạm đặt trong bộ nhớ trang vì local không có, không lưu gì. Chưa thử Safari thật; chưa xem bản điện thoại của các trang còn lại.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.

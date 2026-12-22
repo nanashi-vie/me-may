@@ -66,12 +66,13 @@ import {
 import { LotManager } from '../lot-manager/lot-manager';
 import { OrderDayPreset } from './order-day-preset';
 import { OrderRowMenu } from './order-row-menu';
+import { ActionMenu } from '../../../../shared/action-menu/action-menu';
 import { DayRange, OrderDaySales } from '../order-day-sales/order-day-sales';
 import { Toast } from '../../../../shared/toast/toast';
 const normalize = (q: string) => q.trim().replace(/\s+/g, ' ');
 @Component({
   selector: 'app-order-list',
-  imports: [Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales, LotManager],
+  imports: [ActionMenu, Pagination, RouterLink, DatePipe, TrashDialog, OrderDayPreset, OrderRowMenu, OrderDaySales, LotManager],
   templateUrl: './order-list.html',
   styleUrls: ['../orders.scss', './order-list.scss', './order-export.scss'],
 })
@@ -88,10 +89,9 @@ export class OrderList {
   readonly lotManager = viewChild(LotManager);
   private readonly lotReloads = new Subject<void>();
   private readonly filterToggle = viewChild<ElementRef<HTMLButtonElement>>('filterToggle');
-  private readonly exportToggle = viewChild<ElementRef<HTMLButtonElement>>('exportToggle');
+  private readonly headerActions = viewChild(ActionMenu);
   private readonly exportFromInput = viewChild<ElementRef<HTMLInputElement>>('exportFromInput');
   private readonly injector = inject(Injector);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly reloads = new Subject<void>();
   private readonly searches = new Subject<string>();
   private typing = false;
@@ -507,23 +507,30 @@ export class OrderList {
       order.filter((s) => (s === value ? on : list.includes(s))),
     );
   }
-  toggleExport() {
-    if (this.exportOpen()) this.closeExport();
-    else {
-      this.exportError.set('');
-      this.exportOnlyCustomer.set(true);
-      this.exportOpen.set(true);
-      afterNextRender(() => this.exportFromInput()?.nativeElement.focus(), { injector: this.injector });
-    }
+  readonly headerMenu = [
+    { key: 'lots', label: 'Quản lý lô' },
+    { key: 'export', label: 'Xuất Excel' },
+    { key: 'reimport', label: 'Nhập lại', link: '/admin/orders/nhap-doi-chieu' },
+  ];
+  runHeaderAction(key: string) {
+    if (key === 'lots') this.lotManager()?.open();
+    if (key === 'export') this.openExport();
+  }
+  private openExport() {
+    this.exportError.set('');
+    this.exportOnlyCustomer.set(true);
+    this.exportOpen.set(true);
+    afterNextRender(() => this.exportFromInput()?.nativeElement.focus(), { injector: this.injector });
   }
   closeExport(refocus = true) {
     this.exportOpen.set(false);
-    if (refocus) this.exportToggle()?.nativeElement.focus();
+    if (refocus) this.headerActions()?.focus();
   }
   @HostListener('document:click', ['$event'])
   outsideExport(event: MouseEvent) {
-    const wrap = this.host.nativeElement.querySelector('.sales-export-wrap');
-    if (this.exportOpen() && !this.exportBusy() && wrap && !wrap.contains(event.target as Node))
+    // The path, not contains(): the menu item that opened the box is already gone from the page.
+    const inside = event.composedPath().some((n) => (n as Element).matches?.('.sales-export, [role="menuitem"]'));
+    if (this.exportOpen() && !this.exportBusy() && !inside)
       this.closeExport(false);
   }
   downloadSalesExport() {

@@ -29,8 +29,9 @@
               (click)="changeWeek(date(currentWeek.monday, 7))" [disabled]="busy()">›</button>
           </div>
           @if (canEdit()) {
-            <button type="button" (click)="copy()" [disabled]="busy()">Sao chép tuần trước</button>
             <button type="button" class="primary" (click)="save()" [disabled]="busy() || !dirty()">Lưu lịch</button>
+            <app-action-menu label="Thao tác khác" [items]="[{ key: 'copy', label: 'Sao chép tuần trước' }]"
+              [disabled]="busy()" (pick)="copy()" />
           }
         </div>
       </div>

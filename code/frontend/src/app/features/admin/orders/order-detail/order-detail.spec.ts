@@ -224,7 +224,7 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).toHaveLength(2);
       expect(text()).toContain('Đang sửa sách trong đơn — thay đổi chưa được lưu');
       expect(buttonNamed(f, 'Hoàn đơn & nhập lại tồn') ?? buttonNamed(f, 'Hoàn đơn')).toBeUndefined();
-      expect(f.nativeElement.querySelector('app-order-actions-menu button')).toBeNull();
+      expect(f.nativeElement.querySelector('app-action-menu button')).toBeNull();
       expect(buttonNamed(f, 'Nhận cọc')).toBeUndefined();
       expect(buttonNamed(f, '＋ Thêm sách')).toBeDefined();
       expect(buttonNamed(f, 'Xong, nhập lý do')!.disabled).toBe(true);
@@ -554,7 +554,7 @@ describe('OrderDetail', () => {
       f.detectChanges();
       const text = f.nativeElement.textContent;
       expect(!!buttonNamed(f, 'Hoàn đơn'), status).toBe(status === 'COMPLETED');
-      expect(c.menu().includes('cancel'), status).toBe(['DRAFT', 'KEEPING', 'READY_TO_SHIP'].includes(status));
+      expect(c.menu().some((a) => a.key === 'cancel'), status).toBe(['DRAFT', 'KEEPING', 'READY_TO_SHIP'].includes(status));
       for (const gone of ['không thành công', 'Không thành công', 'gửi lại', 'Gửi lại'])
         expect(text.includes(gone), status + gone).toBe(false);
     }

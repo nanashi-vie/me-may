@@ -9,9 +9,10 @@ import { CustomerDetail, SOCIAL_FIELDS } from '../customer-models';
 import { CustomerOrderHistory } from '../../orders/customer-order-history/customer-order-history';
 import { CustomerForm } from '../customer-form/customer-form';
 import { Toast } from '../../../../shared/toast/toast';
+import { ActionMenu } from '../../../../shared/action-menu/action-menu';
 @Component({
   selector: 'app-customer-detail',
-  imports: [DatePipe, RouterLink, CustomerForm, CustomerOrderHistory],
+  imports: [ActionMenu, DatePipe, RouterLink, CustomerForm, CustomerOrderHistory],
   templateUrl: './customer-detail.html',
   styleUrls: ['../customer-pages.scss'],
 })

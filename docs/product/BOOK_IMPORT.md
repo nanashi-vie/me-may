@@ -275,7 +275,7 @@ mục 1: quyết định "chỉ tạo mới, không sửa sách đã có" chỉ 
 có `ma_sach` thì cập nhật sách đó; dòng không mã tạo sách Ẩn như V4. Cột và chuẩn
 hóa ở [DATA](../context/DATA.md#v5--24-cột-xuất-và-nhập-lại-29112026).
 
-**Luồng.** OWNER bấm **Xuất Excel** ở `/admin/sach` (STAFF không thấy nút) → sửa file →
+**Luồng.** OWNER bấm ⋮ → **Xuất Excel** ở `/admin/sach` (STAFF không thấy nút) → sửa file →
 **Import sách** → Kiểm tra file → rà soát → Kiểm tra lại → Xác nhận. Preview không ghi DB;
 fingerprint, biên nhận, gate (10 lần/10 phút), CSRF và no-store giữ như V1–V4.
 

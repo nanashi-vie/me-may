@@ -63,7 +63,7 @@ import {
   primaryAction,
 } from './order-detail-view';
 import { OrderTimeline } from './order-timeline';
-import { OrderActionsMenu } from './order-actions-menu';
+import { ActionMenu } from '../../../../shared/action-menu/action-menu';
 import { matchesItem } from '../order-item-search';
 import { orderIdOfCode, splitLines, splitNoteOrder } from '../order-split';
 import { OrderSplitDialog, SplitDraft } from './order-split-dialog';
@@ -120,7 +120,7 @@ type Panel =
     OrderItemForm,
     OrderShippingForm,
     OrderTimeline,
-    OrderActionsMenu,
+    ActionMenu,
     OrderCorrectionDialog,
     OrderSplitDialog,
     FileUpload,
@@ -340,7 +340,9 @@ export class OrderDetailPage {
   readonly menu = computed(() => {
     const d = this.order();
     if (!d) return [];
-    return menuActions(d).filter((a) => a !== 'extend-keep' || this.minKeepDate() <= this.maxKeepDate());
+    return menuActions(d)
+      .filter((a) => a !== 'extend-keep' || this.minKeepDate() <= this.maxKeepDate())
+      .map((key) => ({ key, label: ACTION_LABELS[key], danger: key === 'cancel' }));
   });
   readonly grams = grams;
   /** The bill waiting for a yes before the order is packed. */

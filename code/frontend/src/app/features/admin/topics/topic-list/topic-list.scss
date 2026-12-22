@@ -195,7 +195,7 @@
 .topic-desc { margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--muted); }
 .item-actions {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 0.45rem;
   flex: 0 0 auto;
   button { font-size: 0.84rem; padding: 0.38rem 0.75rem; }

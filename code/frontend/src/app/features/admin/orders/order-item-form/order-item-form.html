@@ -105,8 +105,8 @@
                 </button>
               }
             </div>
-            @if (catalog; as result) {
-              <app-pagination [page]="page" [totalPages]="result.totalPages" [disabled]="searching() || locked() || refreshing()" (pageChange)="search($event)" />
+            @if (catalog && catalog.totalPages > 1) {
+              <app-pagination [page]="page" [totalPages]="catalog.totalPages" [disabled]="searching() || locked() || refreshing()" (pageChange)="search($event)" />
             }
           }
           @if (chosen(); as book) {

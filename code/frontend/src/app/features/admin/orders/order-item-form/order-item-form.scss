@@ -20,6 +20,7 @@
 }
 .fields.website {
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-bottom: 16px;
 }
 .fields.website > * {
   grid-column: span 2;
@@ -198,8 +199,15 @@ fieldset {
 /* As tall with one result as with ten, so the fields below stay put. */
 .catalog-results {
   align-content: start;
+  grid-auto-rows: max-content; /* a fixed height would squeeze the rows */
   height: min(300px, 36vh);
   margin: 12px 0;
+}
+/* Website books take the room the fields leave, so the popup itself has nothing to scroll. */
+fieldset > .catalog-results {
+  flex: 1 1 0;
+  height: auto;
+  min-height: min(170px, 30vh);
 }
 /* The last row sits just above the buttons, so its list opens upwards. */
 .fields .category-box ul {

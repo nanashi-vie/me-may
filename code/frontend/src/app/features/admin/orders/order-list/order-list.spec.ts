@@ -94,6 +94,16 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
     button: (label: string) =>
       Array.from(el.querySelectorAll('button')).find((b) => text(b).startsWith(label)) as HTMLButtonElement,
     text,
+    more: () => el.querySelector<HTMLButtonElement>('.sales-export-wrap .actions-menu-toggle')!,
+    /** Presses one of the secondary actions behind the header's ⋮. */
+    async header(label: string) {
+      el.querySelector<HTMLButtonElement>('.sales-export-wrap .actions-menu-toggle')!.click();
+      f.detectChanges();
+      const items = Array.from(el.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      items.find((i) => text(i) === label)!.click();
+      await f.whenStable();
+      f.detectChanges();
+    },
     async settle() {
       await f.whenStable();
       f.detectChanges();
@@ -109,14 +119,13 @@ async function setup(role: 'OWNER' | 'STAFF' = 'OWNER', query: Record<string, st
 describe('OrderList', () => {
   it('opens the lot list for the owner only', async () => {
     const t = await setup();
-    expect(t.button('Quản lý lô')).toBeDefined();
     const open = vi.spyOn(t.c.lotManager()!, 'open').mockImplementation(() => {});
-    t.button('Quản lý lô').click();
+    await t.header('Quản lý lô');
     expect(open).toHaveBeenCalledOnce();
   });
   it('hides the lot list from staff', async () => {
     const t = await setup('STAFF');
-    expect(t.button('Quản lý lô')).toBeUndefined();
+    expect(t.more()).toBeNull();
   });
   it.each([
     ['follows the filtered lot to the one it was merged into', 't7-  2026', { from: 'T7- 2026', to: 'T7 - 2026', books: 3 }, { lot: 'T7 - 2026' }],
@@ -1104,8 +1113,7 @@ describe('OrderList', () => {
 describe('OrderList sold-books Excel export', () => {
   const today = shopDay();
   const open = async (t: Awaited<ReturnType<typeof setup>>) => {
-    t.button('Xuất Excel').click();
-    await t.settle();
+    await t.header('Xuất Excel');
   };
   const input = (t: Awaited<ReturnType<typeof setup>>, label: string) =>
     Array.from(t.el.querySelectorAll('.sales-export label'))
@@ -1120,9 +1128,23 @@ describe('OrderList sold-books Excel export', () => {
   const fail = (status: number, error: unknown = null) =>
     throwError(() => new HttpErrorResponse({ status, error }));
 
+  it('stays open after the menu click that opened it, closes on a click elsewhere', async () => {
+    const t = await setup();
+    document.body.appendChild(t.el);
+    await open(t);
+    expect(t.el.querySelector('.sales-export')).not.toBeNull();
+    input(t, 'Từ ngày').click();
+    await t.settle();
+    expect(t.el.querySelector('.sales-export')).not.toBeNull();
+    document.body.click();
+    await t.settle();
+    expect(t.el.querySelector('.sales-export')).toBeNull();
+    t.el.remove();
+  });
+
   it('hides the button from STAFF', async () => {
     const t = await setup('STAFF');
-    expect(t.button('Xuất Excel')).toBeUndefined();
+    expect(t.more()).toBeNull();
   });
 
   it('opens a popover with both dates defaulting to the shop day', async () => {
@@ -1142,12 +1164,12 @@ describe('OrderList sold-books Excel export', () => {
     t.button('Hủy').click();
     await t.settle();
     expect(t.el.querySelector('.sales-export')).toBeNull();
-    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    expect(document.activeElement).toBe(t.more());
     await open(t);
     input(t, 'Từ ngày').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await t.settle();
     expect(t.el.querySelector('.sales-export')).toBeNull();
-    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    expect(document.activeElement).toBe(t.more());
     t.el.remove();
   });
 
@@ -1157,11 +1179,11 @@ describe('OrderList sold-books Excel export', () => {
     await open(t);
     await t.settle();
     expect(document.activeElement).toBe(input(t, 'Từ ngày'));
-    t.button('Xuất Excel').focus();
-    t.button('Xuất Excel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    t.more().focus();
+    t.more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await t.settle();
     expect(t.el.querySelector('.sales-export')).toBeNull();
-    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    expect(document.activeElement).toBe(t.more());
     t.el.remove();
   });
 
@@ -1202,7 +1224,7 @@ describe('OrderList sold-books Excel export', () => {
       expect(t.api.excelExport).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30', statuses: ['DRAFT', 'KEEPING', 'READY_TO_SHIP', 'COMPLETED'] });
       expect(click).toHaveBeenCalledOnce();
       expect(t.el.querySelector('.sales-export')).toBeNull();
-      expect(document.activeElement).toBe(t.button('Xuất Excel'));
+      expect(document.activeElement).toBe(t.more());
     } finally {
       t.el.remove();
       click.mockRestore();
@@ -1256,7 +1278,7 @@ describe('OrderList sold-books Excel export', () => {
     input(t, 'Từ ngày').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await t.settle();
     expect(t.el.querySelector('.sales-export')).toBeNull();
-    expect(document.activeElement).toBe(t.button('Xuất Excel'));
+    expect(document.activeElement).toBe(t.more());
     t.el.remove();
   });
   it('renders Facebook and Instagram customer channel labels', async () => {
@@ -1281,8 +1303,7 @@ describe('OrderList sold-books Excel export', () => {
 describe('OrderList Excel export choices', () => {
   const today = shopDay();
   const open = async (t: Awaited<ReturnType<typeof setup>>) => {
-    t.button('Xuất Excel').click();
-    await t.settle();
+    await t.header('Xuất Excel');
   };
   const form = (t: Awaited<ReturnType<typeof setup>>) => t.el.querySelector('.sales-export') as HTMLElement;
   const field = (t: Awaited<ReturnType<typeof setup>>, label: string) =>
@@ -1383,6 +1404,8 @@ describe('OrderList Excel export choices', () => {
 
   it('links to the re-import page', async () => {
     const t = await setup();
+    t.more().click();
+    t.f.detectChanges();
     expect(t.el.querySelector('[href="/admin/orders/nhap-doi-chieu"]')?.textContent).toContain('Nhập lại');
   });
 });

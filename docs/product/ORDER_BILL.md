@@ -26,9 +26,9 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 | Hoàn tất | Hoàn đơn | Sửa mã vận đơn |
 | Đã hủy / Đã hoàn đơn | (không) | (không có ⋮) |
 
-- Menu ⋮: `aria-label "Thao tác DH-…"`, `aria-controls` trỏ tới menu, mở thì focus mục đầu,
+- Menu ⋮ (component chung `shared/action-menu`): `aria-label "Thao tác DH-…"`, `aria-controls` trỏ tới menu, mở thì focus mục đầu,
   ↑/↓/Home/End; Esc (cả khi focus ở nút ⋮) đóng và trả focus; bấm ngoài hoặc Tab ra khỏi menu
-  thì đóng; Hủy đơn chữ đỏ.
+  hoặc cuộn trang thì đóng; chọn xong focus về nút ⋮; Hủy đơn chữ đỏ.
 - Form bill còn thay đổi chưa lưu mà bấm nút chính hoặc mục ⋮: hỏi "Bill có thay đổi chưa lưu.
   Bỏ các thay đổi này và tiếp tục?"; không đồng ý thì quay về tab Xuất bill.
 

@@ -9,7 +9,7 @@
         <h2>Danh sách nhân viên</h2>
         <div class="controls">
           <button type="button" aria-controls="employee-profile-panel" [attr.aria-expanded]="creating" (click)="add()" [disabled]="busy()">Thêm nhân viên</button>
-          <button type="button" (click)="load()" [disabled]="busy()">Tải lại</button>
+          <app-action-menu label="Thao tác khác" [items]="[{ key: 'reload', label: 'Tải lại' }]" [disabled]="busy()" (pick)="load()" />
         </div>
         <ul class="employee-list">
           @for (employee of employees(); track employee.id) {
@@ -22,17 +22,15 @@
                   <span class="shift-status" [class.warning]="shift.review">{{ shift.text }}</span>
                 }
               </button>
-              <div class="employee-actions" (keydown.escape)="menuEmployee.set(null); more.focus()">
-                <button class="employee-more" type="button" [attr.aria-label]="'Thao tác cho ' + employee.fullName"
-                  aria-haspopup="true" [attr.aria-expanded]="menuEmployee() === employee.id"
-                  (click)="toggleMenu(employee.id)" [disabled]="busy()" #more>⋯</button>
-                @if (menuEmployee() === employee.id) {
-                  <ul class="employee-menu" [attr.aria-label]="'Thao tác cho ' + employee.fullName">
-                    <li><button type="button" (click)="select(employee)">Thông tin hồ sơ</button></li>
-                    <li><button type="button" class="delete-employee" (click)="confirmRemove(employee)">Xóa hồ sơ</button></li>
-                  </ul>
-                }
-              </div>
+              <app-action-menu
+                [label]="'Thao tác cho ' + employee.fullName"
+                [items]="[
+                  { key: 'profile', label: 'Thông tin hồ sơ' },
+                  { key: 'delete', label: 'Xóa hồ sơ', danger: true },
+                ]"
+                [disabled]="busy()"
+                (pick)="$event === 'profile' ? select(employee) : confirmRemove(employee)"
+              />
             </li>
           } @empty {
             <li>{{ busy() ? 'Đang tải…' : 'Chưa có hồ sơ.' }}</li>

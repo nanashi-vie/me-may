@@ -16,6 +16,7 @@ import { TopicApi, TopicDto } from '../../topics/topic-api';
 import { Availability, Binding, BookFilter, BookPage, BookSummary, CategoryCode, Publication } from '../book.models';
 import { CATEGORY_LABELS, MEDIA_LABELS, PUBLICATION_LABELS } from '../book-copy';
 import { Toast } from '../../../../shared/toast/toast';
+import { ActionMenu } from '../../../../shared/action-menu/action-menu';
 type FilterGroup = 'publication' | 'availability' | 'category' | 'topic' | 'storageBoxNumber' | 'missingOnly';
 function createFilters() { return new FormGroup({
     q: new FormControl('', { nonNullable: true }),
@@ -33,7 +34,7 @@ function createFilters() { return new FormGroup({
 
 @Component({
   selector: 'app-book-list',
-  imports: [CoverThumb, Pagination, RouterLink, TrashIcon, OwnerPinField, ReactiveFormsModule, DatePipe],
+  imports: [ActionMenu, CoverThumb, Pagination, RouterLink, TrashIcon, OwnerPinField, ReactiveFormsModule, DatePipe],
   templateUrl: './book-list.html',
   styleUrl: './book-list.scss',
 })

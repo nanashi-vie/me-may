@@ -58,6 +58,7 @@ trong ô nhập; kết quả trùng/gần giống nằm dưới các ô và cu�
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
+Tab Sách website: danh sách kết quả lấp phần trống phía trên các ô giá/số lượng và tự cuộn, hộp không cuộn; chỉ hiện phân trang khi có từ 2 trang.
 
 ### 1.1 Sửa sách trong đơn đã Hoàn tất (owner duyệt 14/12/2026, thay bản 11/12)
 
@@ -233,7 +234,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 ### 4.4 Danh sách lô có quản lý (`ORDER-LOT-LIST-01`, owner duyệt 20/12/2026)
 
 - Bảng `order_lot` (V55) giữ tên và khóa `OrderLots.key`; dòng đơn vẫn lưu **tên lô**. V55 nạp sẵn mọi lô đang dùng, kể cả lô gõ nhầm.
-- Muốn có lô mới phải bấm **+ Tạo lô mới** ở ô Lô hàng hoặc ở **Quản lý lô** (nút cạnh Xuất Excel, chỉ OWNER). Lô lạ → 400 `lotLabel`,
+- Muốn có lô mới phải bấm **+ Tạo lô mới** ở ô Lô hàng hoặc ở **Quản lý lô** (menu ⋮ ở đầu danh sách đơn, chỉ OWNER). Lô lạ → 400 `lotLabel`,
   nội dung đang nhập giữ nguyên. Chỉ khác hoa/thường, khoảng trắng thì dùng lô có sẵn. Chỉ khác dấu cách, gạch, dấu câu
   (`T7-2026` và `T7 - 2026`) → 409 `lot_similar`, chủ chọn dùng lô có sẵn hoặc vẫn tạo riêng.
 - **Đổi tên** đổi mọi dòng mang lô; trùng lô khác → 409 `lot_exists`. **Xóa**: lô trống xóa sau một lần xác nhận; lô có sách phải
@@ -267,7 +268,7 @@ Thay file "Sách đã bán" 8 cột (01/12). Mục đích: giai đoạn chuyển
 xuất đơn ra Excel, đối chiếu từng khách (đủ sách, đúng giá từng cuốn; tổng tiền tự tính trong
 Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 403).
 
-- **Hộp Xuất Excel** (`/admin/orders`): ghi "Lọc theo Ngày bán (mặc định là ngày thêm sách vào
+- **Hộp Xuất Excel** (`/admin/orders`, mở từ menu ⋮ cạnh Tạo đơn hàng, cùng chỗ với Nhập lại): ghi "Lọc theo Ngày bán (mặc định là ngày thêm sách vào
   đơn)"; chip Hôm nay / Hôm qua / 7 ngày / Tất cả (Tất cả bỏ giới hạn ngày, còn lại tối đa 366
   ngày, 400 `range`); Từ/Đến sửa tay bỏ chip. Khi ô tìm cho ra đơn của đúng một khách: chọn "Tất cả
   khách" hoặc "Đang lọc: <tên>" (mặc định khách đang lọc). Ô tích Nháp, Đang keep, Đóng gói, Hoàn
