@@ -7098,3 +7098,25 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: `order-detail.{ts,spec.ts}`, `docs/product/ORDER_PAYMENTS.md`.
 - **Kiểm tra** (`code/frontend`): 131 file / 1404 test đạt (thêm 2); `build`, `build:workers` đạt; trình duyệt trong app mở Nhận cọc ở DH-000019, con trỏ đúng ô, không lưu gì.
 - **Git**: push `origin/dev` theo yêu cầu owner; chưa merge `main`, chưa deploy. **Tiếp theo**: owner tự merge `main`.
+
+### 2026-12-22 — QUICK-NOTES-01 (spec) — Ghi chú nhanh ở sidebar admin
+
+- **Yêu cầu (owner)**: tận dụng khoảng trống dưới Thùng rác cho ghi chú vận hành kiểu Notes của Facebook, chung hoặc theo khách, có hạn tự xóa. Qua phác thảo đã chốt: gom ghi chú chung vào một nút cố định; chấm đỏ là chưa xem, chỉ tắt khi bấm; chỉ có tick để xóa; `Ghi chú +` là một nút; đồng bộ bằng polling.
+- **Phát hiện khi đọc code**: phiên admin 60 phút trượt nên polling phải dừng khi không thao tác; `AuditService.record` làm mới cache public nên ghi chú không ghi audit; sidebar `overflow` cắt bong bóng nên phải render ngoài `<aside>`; `Toast` chưa có nút hành động.
+- **Thay đổi**: thêm `docs/specs/QUICK_NOTES.md`, cập nhật chỉ mục và PROGRESS. Chưa có code.
+- **Kiểm tra**: chỉ đối chiếu spec với source; chưa chạy test vì chưa có code.
+- **Git**: thay đổi còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt spec, đặc biệt mục 3, rồi viết plan.
+
+### 2026-12-22 — QUICK-NOTES-01 (spec, sửa lần 2) — Tag khách bằng `@`
+
+- **Yêu cầu (owner)**: bỏ bước chọn khách; mỗi ghi chú một ô tròn; gõ `@` để tag khách, giữ chữ `@`, đậm và nghiêng; tên lấy như chip nguồn `TikTok · Leo`. Thay cho nút gom ghi chú chung ở checkpoint trước.
+- **Quyết định**: lưu chữ thuần kèm `customer_id` và `mention_label`; tên theo thứ tự kênh của `OrderRepository.CHANNEL`, không có kênh thì dùng tên khách; FK đổi sang `ON DELETE SET NULL`; ô nhập là textarea thường nên định dạng chỉ hiện ở bong bóng.
+- **Thay đổi**: `docs/specs/QUICK_NOTES.md`, chỉ mục, PROGRESS. **Kiểm tra**: chỉ đối chiếu source, chưa có code hay test.
+- **Git**: còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt spec rồi viết plan.
+
+### 2026-12-22 — QUICK-NOTES-01 (plan) — Kế hoạch triển khai ghi chú nhanh
+
+- **Yêu cầu (owner)**: duyệt spec, viết plan. **Thay đổi**: thêm `docs/specs/QUICK_NOTES_PLAN.md` (7 task), cập nhật spec, chỉ mục, PROGRESS.
+- **Chỉnh spec khi viết plan**: bong bóng render trong sidebar thay vì ngoài `<aside>`, vì `position: fixed` không bị `overflow` cắt, chỉ cần `z-index: 40`; Enter không lưu khi gợi ý còn tải; làm rõ điều kiện giữ tag của khách đã xóa.
+- **Kiểm tra**: rà plan với spec và source; chưa có code, chưa chạy test.
+- **Git**: còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt plan và chọn cách chạy, rồi tạo `claude/quick-notes` từ `dev`.
