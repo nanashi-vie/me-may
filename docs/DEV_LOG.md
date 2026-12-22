@@ -6953,3 +6953,43 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa chạy**: Safari; danh sách combo admin sau khi sửa bộ lọc trên trình duyệt; các ca chưa chạy của Task 10; đếm Bộ sưu tập trên production.
 - **Để lại, không sửa**: biên nhận Excel V1–V4 có `bo_suu_tap` không khớp lại (hệ quả gỡ Bộ sưu tập); bundle vượt 500 kB (đã có trên `dev` từ trước); lỗi 400 thiếu `bookCopyIds` không gộp với lỗi ô khác; combo bị bỏ chọn sau khi hết hàng vẫn hiện thông báo cũ; `aria-controls` trỏ danh sách chưa có khi không có kết quả; test race dọn thùng rác gắn với câu SQL.
 - **Tiếp theo**: owner cho phép push `dev`; trước deploy làm theo [rollout V56](runbooks/ROLLOUT_CHECKS.md#combo-sách-v56-2112).
+
+### 2026-12-21 — NAVBAR-REDESIGN-01 — Làm mới header & navbar công khai 1 hàng kiểu Lofree trên `dev-ui`
+
+- **Mục tiêu & quyết định (owner duyệt 21/12)**: gộp header/nav 2 tầng về 1 hàng dính gọn theo PA 2 (`max-width: 1440px`, kiểu Lofree) kết hợp giữ `app-theme-switch` hoạt hình dạng thu gọn trên dải đỏ; giữ khung input tìm kiếm (kèm tìm bằng ảnh & gợi ý); bỏ `Flash Sale` khỏi nav desktop & drawer mobile; bỏ `Trang chủ` khỏi nav desktop (click Logo về `/`); bỏ dòng phụ dưới Logo và bỏ chữ *"Danh sách quan tâm"* dưới `♡`; bỏ email khỏi dải đỏ; mobile bỏ 3 MXH trên dải đỏ và dùng 2 hàng trắng gọn (`☰ · Logo · ♡` + search sticky trắng).
+- **Phạm vi & file thay đổi** (`/Users/daoquanghung/Projects/me-may-ui`, branch `dev-ui`, không sửa checkout chính `dev`):
+  - `code/frontend/src/app/layouts/public-layout/theme-switch.ts`: thêm input `compact` (`[class.compact]`, desktop `42×26px` scale `0.7`, mobile `38×24px` scale `0.62`, focus outline trắng).
+  - `code/frontend/src/app/layouts/public-layout/public-layout.html`: chuyển `app-theme-switch` (`[compact]="true"`) và `.lang-switcher` vào `.utility-controls`, bỏ `.utility-contact`; gộp `<header class="site-header">` chứa `.header-top-row` (`☰` SVG, `.brand` 40px, `.public-nav` 4 mục Title Case, `.wishlist-link` icon-only có `title`/`aria-label`) và `.header-search-row`; bỏ `Flash Sale` khỏi `#mobile-sidebar`.
+  - `code/frontend/src/styles.scss`: thêm `.nav-wrap`, `.utility` (`z-index: 45`), `.utility-controls`, mobile ẩn `.utility-socials` & hiện `.utility-ticker` (chống tràn khi reduced-motion), style `.utility .lang-switcher .lang-trigger` nền mờ trắng trên đỏ và `#lang-menu` (`z-index: 50`), grid `.site-header` dính `64px`, gỡ rule `.site-header` legacy ở `@media (max-width: 640px)`.
+  - `code/frontend/src/_public-theme.scss`: thu hẹp override dark-mode từ `.lang-trigger, .lang-menu` về `.lang-menu` để nút ngôn ngữ giữ màu trắng mờ trên dải đỏ.
+  - `code/frontend/src/app/layouts/public-layout/public-layout.scss`: bố cục desktop `>960px` 1 hàng (dropdown kéo cao hết hàng nav sát viền đáy, `z-index: 42`), tablet & mobile `≤960px` 2 hàng trắng gọn (`44px 1fr 44px` + search sticky nền `--page`, `max-width: 680px` ở `721–960px`).
+  - `code/frontend/src/app/layouts/public-layout/search-bar.scss`: pill gọn `38px` (`100%` slot), `.search-card` neo phải (`right: 0; left: auto`) nở mượt sang trái `min(320px, calc(100vw - 120px))` khi focus và `min(400px, calc(100vw - 96px))` khi mở gợi ý; `≤960px` giữ full-width.
+  - `code/frontend/src/app/app.spec.ts`, `code/frontend/src/app/layouts/public-layout/public-layout.spec.ts`: cập nhật kiểm tra cấu trúc mới và thêm test assert `app-theme-switch.compact` trong `.utility-controls`, bỏ email ở `.utility`, bỏ `Trang chủ`/`Flash Sale` ở nav và bỏ `Flash Sale` ở drawer.
+  - `docs/product/DESIGN.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may-ui/code/frontend`):
+  - `npm test -- --watch=false && npm run build && npm run build:workers`: **`121` file / `1192` test đạt (`19.19s`)**; `build` và `build:workers` đạt (`0` lỗi; `public-layout.scss` không còn cảnh báo budget; 3 cảnh báo sẵn có: initial `507.66 kB` / `500 kB`, `search-bar.scss` `6.25 kB` / `6.00 kB`, `book-detail.scss` `6.50 kB` / `6.00 kB`).
+  - **Chưa chạy**: kiểm trực quan tự động trên Chrome do `chrome_devtools` MCP trả lỗi `403` (chưa bật remote debugging trong Chrome); đã khởi chạy thử dev server `127.0.0.1:4298` thành công và đã tắt sạch.
+- **Trạng thái Git**: chuẩn bị commit trên branch `dev-ui` (không push, không merge `dev`/`main`).
+- **Tiếp theo**: owner mở `npm --prefix code/frontend run start -- --port 4298` để xem trực quan ở `1440px`, `1280px`, `1024px`, `820px`, `390px` (cả sáng/tối, search mở rộng, `#lang-menu`, dropdown `Tất cả sách`), rồi quyết định chỉnh tinh hoặc merge vào `dev`.
+
+### 2026-12-21 — CATALOGUE-SIDEBAR-01 — Đồng bộ `dev` vào `dev-ui`, cột lọc sticky & mở sẵn tất cả nhóm lọc
+
+- **Yêu cầu (owner 21/12)**: trên trang sách, cột `Danh mục` sticky dính khi cuộn và tự động mở sẵn toàn bộ nhóm lọc thay vì chỉ `Danh mục`, `Giá`, `Độ tuổi`.
+- **Đồng bộ branch**: gộp `dev` (`cdaf83f`, gồm `CATALOGUE-FILTER-01`, `COMBO-01`, `ORDER-LOT-LIST-01`, `ORDER-ITEM-SAVE-BOOK-01`) vào `dev-ui` (merge `0a24834`). Đã giải quyết 4 xung đột (`public-layout.html` giữ navbar 1 hàng của `NAVBAR-REDESIGN-01` và đổi `Bộ sưu tập ▾` sang link `Combo sách`; `DESIGN.md`, `PROGRESS.md`, `DEV_LOG.md` giữ đủ nội dung hai nhánh).
+- **File thay đổi** (`/Users/daoquanghung/Projects/me-may-ui`, branch `dev-ui`, không đụng checkout chính):
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.ts`: khởi tạo `openGroups` gồm cả 6 key `['category', 'price', 'age', 'level', 'feature', 'topic']` (giữ `onToggle()` và `openSelected()`).
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.scss`: `.catalogue-sidebar` `position: sticky; top: 80px; max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px;` (tablet `721–960px`: `top: 68px; max-height: calc(100dvh - 84px);`).
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.spec.ts`: cập nhật test assert cả 6 nhóm mở mặc định, đóng tay giữ nguyên đóng, và điều hướng URL có filter tự mở lại nhóm đó.
+  - `docs/product/DESIGN.md`, `docs/specs/CATALOGUE_FILTER.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may-ui/code/frontend`):
+  - `npm test -- --watch=false && npm run build && npm run build:workers`: **`131` file / `1361` test đạt (`29.45s`)**; `build` và `build:workers` đạt (`0` lỗi; không có cảnh báo budget mới ở `public-layout.scss` hay `catalogue-page.scss`; 4 cảnh báo sẵn có: initial `510.67 kB`, `search-bar.scss` `6.25 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`).
+  - **Chưa chạy**: kiểm trình duyệt tự động (Chrome DevTools MCP lỗi `403` từ phiên trước).
+- **Trạng thái Git**: chuẩn bị commit trên `dev-ui` (chưa push, chưa merge `dev`/`main`).
+- **Tiếp theo**: owner kiểm trực quan trang `/sach` ở desktop (`1440px`, `1280px`), tablet (`820px`) và mobile (`390px`), cùng navbar mới có `Combo sách`, trước khi push/merge qua `dev`.
+
+### 2026-12-22 — Merge `dev-ui` (`NAVBAR-REDESIGN-01`, `CATALOGUE-SIDEBAR-01`) vào `dev`
+
+- **Phạm vi**: owner yêu cầu gộp `dev-ui` (`8838dcf8`) về `dev` (`443d61ea`) tại `/Users/daoquanghung/Projects/me-may`. Không push, không đụng `main`, giữ nguyên file chưa theo dõi `docs/specs/VISUAL_SEARCH.md`.
+- **Xung đột**: chỉ 2 file tài liệu (`docs/PROGRESS.md`, `docs/DEV_LOG.md`), toàn bộ code tự merge sạch (gồm cả `catalogue-page.ts`). Đã giữ đủ lịch sử `COMBO-01` + 3 đợt sửa lỗi nhỏ + `NAVBAR-REDESIGN-01` + `CATALOGUE-SIDEBAR-01`, gỡ lưu ý cũ về dropdown Bộ sưu tập trên `dev-ui`.
+- **Kiểm tra sau gộp** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`18.30s`)**; `build` & `build:workers` đạt (`0` lỗi; không có cảnh báo style budget mới ở `public-layout.scss` hay `catalogue-page.scss`; 4 cảnh báo sẵn có: initial `510.72 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`, `search-bar.scss` `6.25 kB`). Chưa chạy backend `verify` vì merge chỉ chạm frontend/tài liệu. Chưa kiểm trình duyệt trực tiếp.
+- **Tiếp theo**: owner kiểm trực quan navbar mới (có `Combo sách`) và cột lọc `/sach` trên `dev`, rồi cho phép push `origin/dev` / merge `main`.

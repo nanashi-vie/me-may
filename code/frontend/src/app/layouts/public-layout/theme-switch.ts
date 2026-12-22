@@ -11,6 +11,7 @@ const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 1
 
 @Component({
   selector: 'app-theme-switch',
+  host: { '[class.compact]': 'compact()' },
   template: `<button type="button" role="switch" class="theme-switch" [attr.aria-label]="i18n.t().layout.themeAria"
     [class.dark]="dark()" [attr.aria-checked]="dark()"
     [title]="dark() ? i18n.t().layout.themeSwitchToLight : i18n.t().layout.themeSwitchToDark"
@@ -61,10 +62,17 @@ const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 1
     .s4 { width:18px; top:0; left:18px; animation-delay:1.3s; }
     @keyframes cloud { 40% { transform:translateX(4px); } 80% { transform:translateX(-4px); } }
     @keyframes twinkle { 40% { transform:scale(1.2); } 80% { transform:scale(.8); } }
+    :host.compact { flex:0 0 42px; width:42px; height:26px; }
+    :host.compact .theme-switch { width:42px; height:26px; }
+    :host.compact .theme-switch:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+    :host.compact .slider { transform:scale(.7); transform-origin:center; }
     @media (max-width: 720px) {
       :host { flex:0 0 48px; width:48px; height:38px; }
       .theme-switch { width:48px; height:38px; }
       .slider { transform:scale(.78); transform-origin:center; }
+      :host.compact { flex:0 0 38px; width:38px; height:24px; }
+      :host.compact .theme-switch { width:38px; height:24px; }
+      :host.compact .slider { transform:scale(.62); }
     }
     @media (prefers-reduced-motion: reduce) {
       * { animation:none !important; transition:none !important; }
@@ -73,6 +81,7 @@ const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 1
 export class ThemeSwitch {
   protected readonly i18n = inject(PublicI18n);
   readonly dark = input(false);
+  readonly compact = input(false);
   readonly darkChange = output<boolean>();
   protected readonly moonDots = ['d1', 'd2', 'd3'];
   protected readonly rays = ['r1', 'r2', 'r3'];
