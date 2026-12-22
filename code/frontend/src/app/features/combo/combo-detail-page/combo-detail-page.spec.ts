@@ -197,11 +197,24 @@ describe('Combo detail page', () => {
     }
   });
 
+  /**
+   * jsdom has no showModal/close, and other specs in the same worker leave stubs that never fire `close`.
+   * Install a dialog that behaves like a browser's, whatever ran before.
+   */
+  function browserDialog(dialog: HTMLDialogElement) {
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    };
+  }
+
   it('closes the large photo with Esc and gives focus back to the photo that opened it', async () => {
     const h = await open(() => of(detail()));
     const el = h.routeNativeElement!;
     document.body.appendChild(h.fixture.nativeElement);
     const dialog = el.querySelector<HTMLDialogElement>('dialog.lightbox')!;
+    browserDialog(dialog);
     const stage = el.querySelector<HTMLButtonElement>('.stage')!;
     stage.click();
     const close = dialog.querySelector<HTMLButtonElement>('.lightbox-close')!;
@@ -217,6 +230,7 @@ describe('Combo detail page', () => {
     const el = h.routeNativeElement!;
     document.body.appendChild(h.fixture.nativeElement);
     const dialog = el.querySelector<HTMLDialogElement>('dialog.lightbox')!;
+    browserDialog(dialog);
     const stage = el.querySelector<HTMLButtonElement>('.stage')!;
     stage.click();
     dialog.querySelector<HTMLButtonElement>('.lightbox-close')!.focus();
