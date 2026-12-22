@@ -38,6 +38,16 @@ describe('AdminLayout', () => {
     expect(nav.lastElementChild!.textContent).toContain('Ghi chú');
   });
 
+  it('a press takes the name of an icon away, so it does not cover what opens', () => {
+    localStorage.setItem('memay.admin-sidebar.v1', 'rail');
+    const { fixture, component } = setup();
+    const icon = fixture.nativeElement.querySelector('.notes-rail') as HTMLElement;
+    icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(component.tip()?.text).toBe('Ghi chú');
+    icon.click();
+    expect(component.tip()).toBeNull();
+  });
+
   it('stops reading notes when it is left', () => {
     vi.useFakeTimers();
     try {

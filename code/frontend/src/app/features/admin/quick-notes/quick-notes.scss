@@ -103,6 +103,9 @@ button.notes-title:hover {
   border-radius: 18px;
   background: #1f2328;
   color: #fff;
+  --soft: #d0d5dd;
+  --lit: rgb(255 255 255 / 14%);
+  --ring: #93c5fd;
   font-size: 0.92rem;
   line-height: 1.45;
   box-shadow: 0 10px 28px rgb(16 24 40 / 24%);
@@ -151,6 +154,68 @@ button.notes-title:hover {
     opacity: 0;
   }
 }
+/* Collapsed sidebar: one icon like the others, with a list beside it like the submenus. */
+.notes-rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.62rem 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475467;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: #f3f4f6;
+    color: #1f2328;
+  }
+
+  .note-dot {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 5px);
+    box-sizing: content-box;
+    border: 2px solid #fff;
+  }
+}
+.note-flyout {
+  position: fixed;
+  z-index: 60;
+  left: calc(var(--sidebar-w) + 4px);
+  box-sizing: border-box;
+  width: 300px;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2328;
+  --soft: #667085;
+  --lit: #f3f4f6;
+  --ring: #2563eb;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgb(16 24 40 / 16%);
+
+  &:focus {
+    outline: none;
+  }
+
+  .note-list {
+    padding: 4px 0 4px 0.8rem;
+  }
+
+  .note-row + .note-row {
+    border-top-color: #eaecf0;
+  }
+}
+.note-none {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--soft);
+}
 .note-list {
   max-height: min(420px, 60vh);
   overflow-y: auto;
@@ -186,19 +251,20 @@ button.notes-title:hover {
   }
 }
 button.note-text:hover {
-  background: rgb(255 255 255 / 8%);
+  background: var(--lit);
 }
 .note-tick,
 .note-action {
   background: transparent;
-  color: #fff;
+  color: inherit;
 
   &:hover {
-    background: rgb(255 255 255 / 16%);
+    background: var(--lit);
   }
 }
-.note-bubble :is(button, a):focus-visible {
-  outline-color: #93c5fd;
+.note-row :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 .note-tick {
   display: inline-flex;
@@ -215,7 +281,7 @@ button.note-text:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #d0d5dd;
+  color: var(--soft);
   font-size: 0.8rem;
 }
 .note-action {

@@ -17,8 +17,11 @@ const LEAVE_MS = 180;
 const EDGE = 8;
 const GAP = 12;
 
-/** `id` is the note of a bubble, or the pressed row of the list behind "+N". A pinned one stays until it is left on purpose. */
-type Opened = { kind: 'note' | 'more'; id: string | null; pinned: boolean };
+/**
+ * One note, the list behind "+N", or every note beside the collapsed sidebar. `id` is the note of a bubble, or the
+ * pressed row of a list. A pinned one stays until it is left on purpose.
+ */
+type Opened = { kind: 'note' | 'more' | 'all'; id: string | null; pinned: boolean };
 
 @Component({
   selector: 'app-quick-notes',
@@ -49,6 +52,7 @@ export class QuickNotes {
   readonly rows = computed(() => {
     const opened = this.opened();
     if (!opened) return [];
+    if (opened.kind === 'all') return this.store.notes();
     return opened.kind === 'more' ? this.hidden() : this.store.notes().filter((n) => n.id === opened.id);
   });
   readonly place = signal({ left: 0, top: 0, tail: 0, below: false });
@@ -76,7 +80,12 @@ export class QuickNotes {
       if (event instanceof NavigationStart) this.close();
     });
     effect(() => {
-      if (this.opened() && !this.rows().length) untracked(() => this.close());
+      const opened = this.opened();
+      if (opened && opened.kind !== 'all' && !this.rows().length) untracked(() => this.close());
+    });
+    effect(() => {
+      this.rail();
+      untracked(() => this.close());
     });
     afterRenderEffect({
       read: () => {
@@ -128,9 +137,9 @@ export class QuickNotes {
     this.open({ kind: 'note', id: note.id, pinned: true });
     this.focusBubble();
   }
-  pressMore() {
-    if (this.opened()?.kind === 'more') return this.close();
-    this.open({ kind: 'more', id: null, pinned: true });
+  pressList(kind: 'more' | 'all') {
+    if (this.opened()?.kind === kind) return this.close();
+    this.open({ kind, id: null, pinned: true });
     this.focusBubble();
   }
   pressRow(note: QuickNote) {
@@ -146,7 +155,9 @@ export class QuickNotes {
     else this.dialog()?.create();
   }
   written() {
-    if (this.edited) this.circle(this.edited)?.focus();
+    // Without a target the browser goes back to "Ghi chú +" by itself.
+    const target = (this.edited && this.circle(this.edited)) || this.button(this.edited ? '.notes-rail, .note-more' : '.notes-rail');
+    target?.focus();
     this.edited = null;
   }
 
@@ -157,7 +168,7 @@ export class QuickNotes {
   }
 
   pressOutside(event: Event) {
-    if (this.opened() && !(event.target as Element).closest?.('.note-bubble, .note-circle')) this.close();
+    if (this.opened() && !(event.target as Element).closest?.('.note-bubble, .note-flyout, .note-circle, .notes-rail')) this.close();
   }
 
   escape() {
@@ -174,18 +185,21 @@ export class QuickNotes {
   }
 
   private circle(id: string) {
-    return this.host.nativeElement.querySelector<HTMLElement>(`[data-note="${id}"]`);
+    return this.button(`[data-note="${id}"]`);
+  }
+  private button(selector: string) {
+    return this.host.nativeElement.querySelector<HTMLElement>(selector);
   }
   private anchor() {
-    const opened = this.opened();
-    return opened?.kind === 'note' ? this.circle(opened.id!) : this.host.nativeElement.querySelector<HTMLElement>('.note-more');
+    const opened = this.opened()!;
+    return opened.kind === 'note' ? this.circle(opened.id!) : this.button(opened.kind === 'more' ? '.note-more' : '.notes-rail');
   }
 
   private focusBubble() {
     afterNextRender({ read: () => this.bubble()?.nativeElement.focus({ preventScroll: true }) }, { injector: this.injector });
   }
 
-  /** Above the circle, or below when there is no room; always inside the window. */
+  /** Above the circle, or below when there is no room; beside the icon when collapsed. Always inside the window. */
   private position(bubble: HTMLElement) {
     const circle = this.anchor()?.getBoundingClientRect();
     if (!circle) return;
@@ -193,8 +207,10 @@ export class QuickNotes {
     const middle = circle.left + circle.width / 2;
     const left = Math.max(EDGE, Math.min(middle - width / 2, window.innerWidth - EDGE - width));
     const above = circle.top - GAP - height;
-    const below = above < EDGE;
-    const top = below ? Math.max(EDGE, Math.min(circle.bottom + GAP, window.innerHeight - EDGE - height)) : above;
+    const beside = this.opened()?.kind === 'all';
+    const below = !beside && above < EDGE;
+    const lowest = window.innerHeight - EDGE - height;
+    const top = beside || below ? Math.max(EDGE, Math.min(beside ? circle.top : circle.bottom + GAP, lowest)) : above;
     this.anchorTop = circle.top;
     const now = this.place();
     const next = { left, top, tail: middle - left, below };

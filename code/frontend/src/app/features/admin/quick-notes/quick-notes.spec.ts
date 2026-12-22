@@ -310,3 +310,76 @@ it('lets STAFF read but not write', () => {
   t.data([]);
   expect(t.one('.notes-title')).toBeNull();
 });
+
+describe('in the collapsed sidebar', () => {
+  it('is one icon with a dot when anything is unseen', () => {
+    const t = setup([leo, note(2)], 'OWNER', true);
+    expect(t.all('.note-circle')).toHaveLength(0);
+    expect(t.one('.notes-rail')!.getAttribute('aria-label')).toBe('Ghi chú, 2 chưa xem');
+    expect(t.one('.notes-rail .note-dot')).not.toBeNull();
+    t.store.markSeen('1');
+    t.store.markSeen('2');
+    t.flush();
+    expect(t.one('.notes-rail')!.getAttribute('aria-label')).toBe('Ghi chú');
+    expect(t.one('.notes-rail .note-dot')).toBeNull();
+  });
+
+  it('opens a list with "Ghi chú +" and every note', () => {
+    const t = setup(Array.from({ length: 12 }, (_, i) => note(i + 1)), 'OWNER', true);
+    expect(t.one('.notes-rail')!.getAttribute('data-tip')).toBe('Ghi chú');
+    t.click(t.one('.notes-rail'));
+    expect(t.one('.notes-rail')!.getAttribute('data-tip')).toBeNull();
+    expect(t.all('.note-flyout .note-row')).toHaveLength(12);
+    expect(t.marked).not.toHaveBeenCalled();
+    t.click(t.all('button.note-text')[4]);
+    expect(t.marked.mock.calls).toEqual([['5']]);
+    t.click(t.one('.note-flyout button.notes-title'));
+    expect(t.one('.note-flyout')).toBeNull();
+    expect(t.el.querySelector('dialog')!.open).toBe(true);
+    t.el.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    t.flush();
+    expect(document.activeElement).toBe(t.one('.notes-rail'));
+  });
+
+  it('opens without any note too, and stays open when the last one is ticked', () => {
+    const t = setup([leo], 'OWNER', true);
+    t.click(t.one('.notes-rail'));
+    t.click(t.one('.note-tick'));
+    expect(t.one('.note-flyout')!.textContent).toContain('Chưa có ghi chú nào.');
+  });
+
+  it('Escape, a press outside, a second press and expanding the sidebar close the list', () => {
+    const t = setup([leo], 'OWNER', true);
+    const icon = t.one('.notes-rail')!;
+    t.click(icon);
+    t.send(document.activeElement!, new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(t.one('.note-flyout')).toBeNull();
+    expect(document.activeElement).toBe(icon);
+    t.click(icon);
+    t.pointer(t.one('#outside')!, 'pointerdown');
+    expect(t.one('.note-flyout')).toBeNull();
+    t.pointer(icon, 'pointerdown');
+    t.click(icon);
+    t.pointer(icon, 'pointerdown');
+    t.click(icon);
+    expect(t.one('.note-flyout')).toBeNull();
+    t.click(icon);
+    t.fixture.componentInstance.rail.set(false);
+    t.flush();
+    expect(t.one('.note-flyout')).toBeNull();
+    expect(t.one('.note-bubble')).toBeNull();
+    expect(t.store.held()).toBe(false);
+  });
+
+  it('keeps the list inside the window', () => {
+    const t = setup([leo], 'OWNER', true);
+    vi.spyOn(t.one('.notes-rail')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(12, 700, 48, 40));
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    t.click(t.one('.notes-rail'));
+    expect(t.one('.note-flyout')!.style.top).toBe(`${window.innerHeight - 8 - 300}px`);
+  });
+
+  it('is hidden from STAFF without notes', () => {
+    expect(setup([], 'STAFF', true).one('.notes-rail')).toBeNull();
+  });
+});
