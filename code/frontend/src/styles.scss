@@ -88,18 +88,20 @@ button:disabled { opacity: .65; cursor: not-allowed; }
 a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #68552b; outline-offset: 4px; }
 .wrap { width: min(1200px, calc(100% - 40px)); margin-inline: auto; }
 .nav-wrap { width: 100%; max-width: 1440px; padding-inline: clamp(16px, 3vw, 40px); margin-inline: auto; }
-/* The message crosses the whole bar and is fully gone before it returns; the half-cycle delay starts it centred. */
+/* The message crosses this centred window and is fully gone before it returns; the half-cycle delay starts it centred. */
 .utility { position: relative; z-index: 30; background: var(--ticker-bg); color: var(--red); font-size: .8rem; font-weight: 600; padding: .34rem 0; }
-.utility-ticker { overflow: hidden; }
-.utility-ticker-track { display: block; width: max-content; white-space: nowrap; animation: utility-slide 22s linear -11s infinite; }
+.utility-ticker { width: calc(100% - 24px); max-width: 680px; margin-inline: auto; overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); }
+.utility-ticker-track { display: block; width: max-content; padding-left: 100%; white-space: nowrap; animation: utility-slide 14s linear -7s infinite; }
 .utility-ticker:hover .utility-ticker-track { animation-play-state: paused; }
-@keyframes utility-slide { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
+@keyframes utility-slide { to { transform: translateX(-100%); } }
 @media (max-width: 720px) {
   .utility { padding: .28rem 0; font-size: .74rem; }
+  .utility-ticker { max-width: none; }
   .utility-ticker-track { animation-duration: 12s; animation-delay: -6s; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .utility-ticker-track { max-width: 100%; margin-inline: auto; padding-inline: 12px; overflow: hidden; text-overflow: ellipsis; animation: none; }
+  .utility-ticker { mask-image: none; }
+  .utility-ticker-track { max-width: 100%; margin-inline: auto; padding-left: 0; overflow: hidden; text-overflow: ellipsis; animation: none; }
 }
 .site-header {
   position: sticky; top: 0; z-index: 35; width: 100%;

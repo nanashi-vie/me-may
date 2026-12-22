@@ -7065,3 +7065,9 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Dòng chạy**: một bản chữ, `translateX(100vw) → translateX(-100%)`; `animation-delay` âm nửa chu kỳ để lúc mở trang câu nằm giữa. Đo ở 1700px: vào từ `1700`, giữa `643–1057`, rồi ra hết bên trái.
 - **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app: 1700/1440/1090/820/375 px, tối ở 1700 và 375, menu thả xuống, badge quan tâm, bản tiếng Anh. Chưa thử Safari/iPhone thật; nav đủ 4 mục (giả lập mục Chủ đề vì máy local không có) vẫn vừa ở 1090px.
 - **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+
+### 2026-12-22 — HEADER-RED-01 (chỉnh lần 2) — Trả lại lề hai bên dòng chạy
+
+- **Yêu cầu (owner)**: khoảng cách hai mép dòng chạy như trước. Khung về giữa, tối đa `680px`, mờ dần hai mép (mobile hết bề ngang trừ lề 12px); vẫn chỉ một câu, trượt hết mới lặp. Sửa `code/frontend/src/styles.scss`, `docs/product/DESIGN.md`.
+- **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt; trình duyệt trong app 1700 và 375 px.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
