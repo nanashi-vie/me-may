@@ -7090,4 +7090,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Giữ nguyên**: Chuyển sang đóng gói ở đơn (owner chốt 20/12), Xuất Excel/Khóa ở Bảng công, Tải lại ở Flash Sale (nút duy nhất), nút cuối form, menu Xóa ở dòng đơn.
 - **Lỗi gặp khi xem thật**: ở 390px hộp Xuất Excel tràn mép trái 79px sau khi đổi chỗ nút → neo từ mép trái dưới 700px.
 - **Kiểm tra** (`code/frontend`): 131 file / 1402 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app 1440px: mọi trang trên, cả 3 tab của hộp; hộp thêm 1280×640 và 390px; danh sách đơn 390px. Dòng Combo và Chủ đề xem bằng dữ liệu tạm đặt trong bộ nhớ trang vì local không có, không lưu gì. Chưa thử Safari thật; chưa xem bản điện thoại của các trang còn lại.
-- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+- **Git**: push `origin/dev` theo yêu cầu owner (22/12) cùng `9732fe6a`, `04a51307`; chưa merge `main`, chưa deploy. **Tiếp theo**: owner xem trên Safari/điện thoại thật rồi tự merge `main`.
