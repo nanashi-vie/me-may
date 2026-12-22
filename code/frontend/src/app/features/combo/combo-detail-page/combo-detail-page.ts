@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
-import { PageMetadata } from '../../../core/page-metadata';
+import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { cleanMetaDescription, publicThumb } from '../../catalogue/catalogue-state';
 import { ContactDialog } from '../../catalogue/contact-dialog/contact-dialog';
@@ -164,7 +164,7 @@ export class ComboDetailPage {
     const c = this.i18n.t().catalogue.combo;
     const fallback = `${d.combo.name} · ${d.combo.itemCount} ${c.countSuffix}`;
     this.meta.set(
-      d.combo.name + ' | Mẹ Mây',
+      siteTitle(d.combo.name),
       cleanMetaDescription(d.description, fallback),
       comboPath(d.combo),
       d.images[0]?.src,

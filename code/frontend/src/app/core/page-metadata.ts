@@ -4,6 +4,11 @@ import { Meta, Title } from '@angular/platform-browser';
 import { PUBLIC_SITE_ORIGIN } from '../features/catalogue/public-api';
 import { PublicI18n } from './i18n/public-i18n';
 
+/** Browser title of a public page named after its content: `<name> | Mẹ Mây`. */
+export function siteTitle(name: string): string {
+  return name + ' | Mẹ Mây';
+}
+
 @Injectable({ providedIn: 'root' })
 export class PageMetadata {
   private readonly title = inject(Title);

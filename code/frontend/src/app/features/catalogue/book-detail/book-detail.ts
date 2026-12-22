@@ -31,7 +31,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, switchMap, combineLatest, Subject, startWith } from 'rxjs';
 import { PublicApi, PUBLIC_SITE_ORIGIN } from '../public-api';
 import { PublicBook, ContactConfig } from '../public.models';
-import { PageMetadata } from '../../../core/page-metadata';
+import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
 import { PublicError } from '../public-error';
 import { ContactDialog } from '../contact-dialog/contact-dialog';
@@ -650,7 +650,7 @@ export class BookDetail {
     const b = this.book();
     if (b) {
       this.meta.set(
-        bookTitle(b) + ' | Mẹ Mây',
+        siteTitle(bookTitle(b)),
         cleanMetaDescription(b.description, bookTitle(b)),
         bookPath(b),
         this.shareImage(b),

@@ -108,6 +108,7 @@ describe('Combo detail page', () => {
     const product = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'Product');
     const crumbs = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'BreadcrumbList');
     expect(product.name).toBe('Combo biển xanh');
+    expect(document.title).toBe('Combo biển xanh | Mẹ Mây');
     expect(product.offers).toEqual({ '@type': 'Offer', priceCurrency: 'VND', price: 350000, url: 'https://memay.test/combo-sach/combo-bien-xanh-cb-000001' });
     expect(product.image[0]).toMatch(/^https:\/\/memay\.test\/api\/v1\/combos\/CB-000001\/images\//);
     expect(crumbs.itemListElement.length).toBe(3);
