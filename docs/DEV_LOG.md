@@ -7057,3 +7057,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt.
 - **Git**: push `origin/dev` theo yêu cầu owner cùng `535d9537`, `911f8072`; chưa merge `main`, chưa deploy.
 - **Tiếp theo**: brainstorm header/nav đỏ kiểu Muji, giữ đỏ khi cuộn. Chưa code.
+
+### 2026-12-22 — HEADER-RED-01 — Header đỏ kiểu Muji, dòng chạy từng câu
+
+- **Yêu cầu (owner)**: chọn phương án A trong 3 phương án đã dựng thử (A kiểu Muji; B hai tông đỏ; C giữ nav trắng, dải đỏ dính), kèm các đề xuất đi cùng A. Thêm lại dòng nhỏ dưới `Mẹ Mây` là `Sách ngoại văn`; dòng chạy chỉ mất khi trượt hết câu, không nối vòng; bỏ in đậm slogan footer (giữ viết hoa).
+- **Thay đổi** (`code/frontend/src`): `public-layout.{html,scss}`, `search-bar.scss`, `theme-switch.ts`, `messages-layout.ts`, `styles.scss`, `_public-theme.scss`, `app.spec.ts`; `docs/product/DESIGN.md`, `docs/PROGRESS.md`. Token mới `--header-bg`, `--ticker-bg`.
+- **Dòng chạy**: một bản chữ, `translateX(100vw) → translateX(-100%)`; `animation-delay` âm nửa chu kỳ để lúc mở trang câu nằm giữa. Đo ở 1700px: vào từ `1700`, giữa `643–1057`, rồi ra hết bên trái.
+- **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app: 1700/1440/1090/820/375 px, tối ở 1700 và 375, menu thả xuống, badge quan tâm, bản tiếng Anh. Chưa thử Safari/iPhone thật; nav đủ 4 mục (giả lập mục Chủ đề vì máy local không có) vẫn vừa ở 1090px.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.

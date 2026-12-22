@@ -27,7 +27,9 @@ describe('public shell', () => {
     expect(root.querySelector('.utility-ticker-track')?.textContent).toContain(
       'Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%',
     );
-    expect(root.querySelector('.brand small')).toBeNull();
+    // One copy of the message, so it leaves completely before it comes back.
+    expect(root.querySelector('.utility-ticker')?.textContent?.match(/Đồng giá phí vận chuyển/g)?.length).toBe(1);
+    expect(root.querySelector('.brand small')?.textContent).toBe('Sách ngoại văn');
     expect(root.querySelector('.public-nav a[href="/"]')).toBeNull();
     expect(root.querySelector('.public-nav a[href="/flash-sale"]')).toBeNull();
 
@@ -66,7 +68,7 @@ describe('public shell', () => {
 
     const bottom = footer.querySelector('.footer-bottom')!;
     expect(bottom.textContent).toContain(`© ${new Date().getFullYear()} nanashi`);
-    expect(bottom.querySelector('strong')?.textContent).toBe('Mỗi cuốn sách, một lần khám phá mới.');
+    expect(bottom.querySelector('.footer-slogan')?.textContent).toBe('Mỗi cuốn sách, một lần khám phá mới.');
 
     expect(footer.textContent).toContain('KẾT NỐI VỚI CHÚNG TÔI');
     expect(footer.textContent).toContain('CÁC KÊNH KHÁC');
@@ -231,6 +233,7 @@ describe('public shell', () => {
     expect(root.querySelector('#mobile-sidebar a[routerLink="/"]')?.textContent?.trim()).toBe('Home');
     expect(root.querySelector('.footer-heading')?.textContent?.trim()).toBe('CUSTOMER SUPPORT');
     expect(root.querySelector('.footer-info')?.textContent).toContain('Dong Hoa Ward, Ho Chi Minh City');
+    expect(root.querySelector('.brand small')?.textContent).toBe('Foreign Books');
     expect(root.querySelector('.footer-cta')?.textContent?.trim()).toBe('Explore Books');
     expect(root.querySelector('.footer-bottom')?.textContent).toContain('Every book, a new discovery.');
 
