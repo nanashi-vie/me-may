@@ -5,6 +5,8 @@ import { TrashIcon } from '../../shared/trash-icon/trash-icon';
 import { ToastHost } from '../../shared/toast/toast';
 import { AdminNavIcon } from './admin-nav-icon';
 import { AuthService } from '../../core/auth/auth.service';
+import { QuickNotes } from '../../features/admin/quick-notes/quick-notes';
+import { QuickNotesStore } from '../../features/admin/quick-notes/quick-notes-store';
 
 type NavGroup = 'books' | 'employees';
 const RAIL_KEY = 'memay.admin-sidebar.v1';
@@ -14,7 +16,8 @@ const savedRail = () => {
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost, QuickNotes],
+  providers: [QuickNotesStore],
   templateUrl: './admin-layout.html',
   styleUrls: ['./admin-layout.scss', './admin-rail.scss'],
   host: { '(document:pointerdown)': 'pressOutside($event)', '(document:keydown.escape)': 'escape()' },
