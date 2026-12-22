@@ -57,6 +57,8 @@ describe('showing a tag', () => {
     expect(splitMention('@Leona', 'Leo')).toEqual({ before: '@Leona', tag: '', after: '' });
     expect(splitMention('@Lan Phạm, mai', 'Lan Phạm')).toEqual({ before: '', tag: '@Lan Phạm', after: ', mai' });
     expect(splitMention('hẹn @Leo', 'Leo')).toEqual({ before: 'hẹn ', tag: '@Leo', after: '' });
+    // A decomposed accent still belongs to the letter before it.
+    expect(splitMention('@Le\u0301', 'Le').tag).toBe('');
     expect(splitMention('chỉ chữ', null)).toEqual({ before: 'chỉ chữ', tag: '', after: '' });
   });
   it('names a circle by the tag, else by the first letter or digit', () => {

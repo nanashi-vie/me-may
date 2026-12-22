@@ -1,0 +1,85 @@
+<dialog #dialog aria-labelledby="quick-note-title" (cancel)="onCancel($event)" (click)="onBackdrop($event)">
+  <form (submit)="save($event)">
+    <header>
+      <h2 id="quick-note-title">{{ editing() ? 'Sửa ghi chú' : 'Ghi chú mới' }}</h2>
+      <button type="button" class="close" aria-label="Đóng" [disabled]="busy()" (click)="close()">×</button>
+    </header>
+
+    <div class="field-head">
+      <label for="quick-note-text">Nội dung</label>
+      <span class="count" [class.over]="length() > max">{{ length() }}/{{ max }}</span>
+    </div>
+    <div class="writer">
+      <textarea
+        #area
+        id="quick-note-text"
+        rows="3"
+        autocomplete="off"
+        placeholder="Ví dụ: @Leo hẹn chuyển khoản tối nay"
+        aria-describedby="quick-note-hint quick-note-error"
+        aria-autocomplete="list"
+        [attr.aria-controls]="rows().length ? 'quick-note-customers' : null"
+        [attr.aria-activedescendant]="rows().length ? 'quick-note-customer-' + active() : null"
+        [value]="text()"
+        [readOnly]="busy()"
+        (input)="input(area)"
+        (keydown)="key($event)"
+        (click)="closeSuggestions()"
+        (blur)="closeSuggestions()"
+      ></textarea>
+      @if (rows().length) {
+        <ul id="quick-note-customers" role="listbox" aria-label="Khách hàng">
+          @for (c of rows(); track c.id) {
+            <li
+              role="option"
+              [id]="'quick-note-customer-' + $index"
+              [attr.aria-selected]="$index === active()"
+              [class.active]="$index === active()"
+              (mousedown)="$event.preventDefault()"
+              (click)="pick(c)"
+            >
+              <span class="who">{{ c.fullName }}</span>
+              @if (channel(c); as chip) {
+                <span class="channel-chip">{{ chip }}</span>
+              }
+              <span class="code">{{ c.customerCode }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    <p id="quick-note-hint" class="hint" aria-live="polite">
+      @if (searching()) {
+        Đang tìm khách…
+      } @else if (picked(); as c) {
+        <span class="linked">Gắn với {{ c.fullName }} · {{ c.customerCode }}</span>
+      } @else if (mention(); as m) {
+        <span class="linked">{{ m.customerId ? 'Gắn với ' + m.label : 'Khách ' + m.label + ' không còn trong danh sách' }}</span>
+      } @else {
+        Gõ @ để gắn khách
+      }
+    </p>
+
+    <fieldset [disabled]="busy()">
+      <legend>Tự xóa sau</legend>
+      <div class="chips">
+        @for (hours of choices(); track hours) {
+          <label>
+            <input type="radio" name="quick-note-ttl" [checked]="ttl() === hours" (change)="ttl.set(hours)" />
+            <span>{{ hours ? ttlLabels[hours] : 'Giữ hạn hiện tại' }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <p id="quick-note-error" class="note-error">
+      @if (error()) {
+        <span role="alert">{{ error() }}</span>
+      }
+    </p>
+    <footer>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Hủy</button>
+      <button type="submit" [disabled]="busy() || length() > max">{{ busy() ? 'Đang lưu…' : 'Lưu' }}</button>
+    </footer>
+  </form>
+</dialog>

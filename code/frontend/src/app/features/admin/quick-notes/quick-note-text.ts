@@ -47,7 +47,7 @@ export function splitMention(text: string, label: string | null | undefined) {
   const tag = '@' + label;
   for (let at = label ? text.indexOf(tag) : -1; at >= 0; at = text.indexOf(tag, at + 1)) {
     const after = text.slice(at + tag.length);
-    if (!/^[\p{L}\p{N}_]/u.test(after)) return { before: text.slice(0, at), tag, after };
+    if (!/^[\p{L}\p{N}\p{M}_]/u.test(after)) return { before: text.slice(0, at), tag, after };
   }
   return { before: text, tag: '', after: '' };
 }
