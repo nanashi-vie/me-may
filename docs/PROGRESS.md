@@ -1,10 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 22/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 23/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
-- `QUICK-NOTES-01` (22/12, **spec owner đã duyệt, plan chờ duyệt; chưa code**): ghi chú nhanh dưới Thùng rác ở sidebar admin, mỗi ghi chú một ô tròn, tag khách bằng `@`, chấm đỏ chưa xem, tự xóa theo hạn. Dự kiến migration V57. [Spec](specs/QUICK_NOTES.md) · [plan](specs/QUICK_NOTES_PLAN.md). Bước tiếp: owner duyệt plan và chọn cách chạy.
+- `QUICK-NOTES-01` (23/12, **đã commit trên `claude/quick-notes`, chưa gộp `dev`, chưa push, chưa deploy**; migration V57 chỉ thêm bảng): ghi chú nhanh dưới Thùng rác ở sidebar admin, mỗi ghi chú một ô tròn, tag khách bằng `@`, chấm đỏ chưa xem, tự xóa theo hạn. Backend 995 test (3 live bỏ qua), frontend 1530 test, build và build:workers đạt, đã review độc lập và thử trình duyệt local. Chưa thử Telex trên macOS và Safari thật. **Deploy backend trước frontend**: [rollout](runbooks/ROLLOUT_CHECKS.md#ghi-chú-nhanh-v57-2212). [Spec](specs/QUICK_NOTES.md) · [plan](specs/QUICK_NOTES_PLAN.md). Bước tiếp: owner xem rồi gộp `dev`.
 - `ADMIN-UX-01` (22/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend, không migration): hộp Thêm sách vào đơn cố định kích thước, không nhảy khi gõ; bỏ ô ảnh trống của Sách ngoài; sidebar admin thu gọn thành dải icon; nút phụ ở các trang admin gom vào menu ⋮. Mở Nhận cọc/Hoàn tiền là con trỏ ở ô Số tiền. 1402 test, build và build:workers đạt, đã thử trình duyệt local. [Hộp và bảng sách](product/ORDER_ITEMS.md), [sidebar và menu ⋮](product/DESIGN.md). Chờ owner xem.
 - `HEADER-RED-01` (22/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend, không migration): header đỏ kiểu Muji giữ đỏ khi cuộn, dải thông báo trắng chạy từng câu, dòng `Sách ngoại văn` dưới logo, thanh dưới mobile nền trắng. 1392 test, build và build:workers đạt, đã thử trình duyệt local. [Contract mục 1–3](product/DESIGN.md). Chờ owner xem.
 - `FAQ-FOOTER-DIA-01` (22/12, **đã push `dev`, chưa merge `main`, chưa deploy**; chỉ frontend, không migration): khối FAQ trang chủ và footer vòng cung nền sáng theo mẫu Dia, thay footer nền tối của `FOOTER-REDESIGN-01`; đã chỉnh lần 2 theo owner (nút `Khám phá sách`, bỏ logo, thu gọn). 1392 test, build và build:workers đạt, đã thử trình duyệt local 375/820/1440, sáng và tối. [Contract mục 11–12](product/DESIGN.md). Chờ owner xem.

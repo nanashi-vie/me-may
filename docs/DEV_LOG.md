@@ -7120,3 +7120,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chỉnh spec khi viết plan**: bong bóng render trong sidebar thay vì ngoài `<aside>`, vì `position: fixed` không bị `overflow` cắt, chỉ cần `z-index: 40`; Enter không lưu khi gợi ý còn tải; làm rõ điều kiện giữ tag của khách đã xóa.
 - **Kiểm tra**: rà plan với spec và source; chưa có code, chưa chạy test.
 - **Git**: còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt plan và chọn cách chạy, rồi tạo `claude/quick-notes` từ `dev`.
+
+### 2026-12-23 — QUICK-NOTES-01 (code) — Ghi chú nhanh ở sidebar admin
+
+- **Yêu cầu (owner)**: duyệt plan, làm trong phiên. Branch `claude/quick-notes` tạo từ `dev`.
+- **Thay đổi**: V57 `quick_note`; module `vn.memay.quicknote`; `features/admin/quick-notes/`; nút hành động cho `shared/toast`; `admin-layout` gắn cụm ghi chú và `z-index: 40`; `AdminHttp.background` cho lần đọc nền. Cập nhật DESIGN, DATA, SECURITY, ROLLOUT_CHECKS, spec, chỉ mục.
+- **Quyết định thêm**: textarea không mang `role=combobox`; server báo khách đã xóa thì bỏ liên kết, giữ chữ; bấm nền chỉ đóng hộp khi chưa sửa chữ; danh sách ở sidebar thu gọn mở bằng bấm; bấm vào sidebar thì ẩn nhãn tên icon; phiên hết đúng lúc bấm Lưu thì chữ trong hộp mất như các form admin khác.
+- **Lỗi gặp khi thử trình duyệt**: cuộn trước khi bong bóng vẽ xong làm nó đóng; hộp nhận focus chậm nên mất ký tự `@` đầu; tên gõ dạng tách dấu không ra khách. **Review độc lập** tìm thêm: polling gặp 401 kết thúc phiên cả app, xóa trắng form đang gõ ở trang khác; ô tròn mất chỗ khi dữ liệu mới về lúc bong bóng mở; ghi chú 12 tiếng đọc là 13; bấm Lưu khi đang tìm khách thì mất tag; mất focus bàn phím sau khi lưu và tick; tên khách bắt đầu bằng `@` không tag được. Tất cả đã sửa, mỗi lỗi có test đỏ rồi xanh.
+- **Kiểm tra**: `code/backend` `verify` 995 test, 0 lỗi, 3 live bỏ qua (backend không đổi sau lần chạy này). `code/frontend` 136 file / 1530 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với backend local: hai phiên song song, 1440, thu gọn, 1280×620, 375 px cảm ứng, polling dừng sau 10 phút (đồng hồ giả), mất phiên khi đang điền form khách. Ghi chú thử đã xóa.
+- **Chưa kiểm**: Telex thật trên macOS, Safari và điện thoại thật. Quyền STAFF chỉ kiểm bằng test, chưa xem trên trình duyệt.
+- **Môi trường**: `me_may_dev` local đã ở V57. **Git**: commit trên `claude/quick-notes`, chưa gộp `dev`, chưa push. **Tiếp theo**: owner xem rồi quyết định gộp `dev`.

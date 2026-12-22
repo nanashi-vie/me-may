@@ -1,6 +1,6 @@
 # Ghi chú nhanh ở sidebar admin (`QUICK-NOTES-01`)
 
-Trạng thái: **owner duyệt 22/12/2026**, [plan](QUICK_NOTES_PLAN.md) chờ owner duyệt, chưa code.
+Trạng thái: **owner duyệt 22/12/2026**, đã code theo [plan](QUICK_NOTES_PLAN.md) và review 23/12, chờ owner nghiệm thu.
 
 ## 1. Mục đích
 
@@ -54,7 +54,8 @@ khi đang rê hoặc bấm.
   cuối thành `+N`, bấm mở danh sách phần còn lại, có chấm đỏ nếu trong đó có ghi chú chưa xem. Không đo chiều cao màn
   hình; sidebar vốn cuộn được khi thấp. Chưa có ghi chú thì chỉ hiện `Ghi chú +`.
 - **Thứ tự:** chưa xem trước, rồi `contentUpdatedAt` giảm dần. Chỉ sắp lại khi có dữ liệu mới và không có bong bóng
-  hay hộp viết nào đang mở, để ô không chạy khỏi con trỏ.
+  hay hộp viết nào đang mở, để ô không chạy khỏi con trỏ. Trong lúc đó ghi chú bị máy khác tick để lại chỗ trống,
+  ghi chú mới vào cuối hoặc vào `+N`; đóng ra mới dồn lại.
 - **Bong bóng khi rê:** nền `#1F2328`, chữ trắng, có hai chấm đuôi nối vào ô tròn. Gồm nội dung (giữ xuống dòng, tag đậm
   nghiêng), `còn 9 tiếng` và nút tick. Chờ 180ms trước khi đóng, như menu con hiện có, để di chuột vào bấm tick kịp.
 - **Khi bấm:** bong bóng giữ mở, chấm đỏ của ghi chú đó tắt, có thêm `Sửa` và `Gia hạn`. Có tag thì tag thành link mở hồ
@@ -161,8 +162,10 @@ kiện sẽ giữ phiên admin mãi. Với quy tắc này phiên hết sau tối
 
 - Không chồng request; hủy timer và listener khi layout bị hủy. Bỏ response đọc nếu có lệnh ghi bắt đầu sau nó.
 - Lỗi mạng: giữ dữ liệu cũ, thử lại ở nhịp sau, không báo riêng vì đã có banner máy chủ không phản hồi.
-- 401: dừng polling cho tới khi `AuthService.user()` có lại; không tự chuyển trang nên form đang mở không mất.
-- `còn X tiếng` tính theo chênh lệch với `serverTime`; ghi chú quá hạn tự ẩn ở client giữa hai nhịp.
+- 401: dừng polling cho tới khi `AuthService.user()` có lại hoặc tab hiện lại. Lần đọc nền đi qua `AdminHttp.background`,
+  không gọi `invalidateSession()`, vì hàm đó xóa trắng form đang gõ ở trang khác. Request do người dùng bấm vẫn kết
+  thúc phiên như cũ.
+- `còn X tiếng` tính theo chênh lệch với `serverTime`, trừ hao 1 phút để ghi chú 12 tiếng vừa tạo không đọc là 13; ghi chú quá hạn tự ẩn ở client giữa hai nhịp.
 
 **Chấm đỏ theo từng trình duyệt.** `localStorage['memay.admin-quick-notes.v1']` lưu `{[noteId]: contentUpdatedAt}`
 đã xem. Ghi chú là chưa xem khi giá trị lưu khác giá trị server. Máy vừa tạo hoặc sửa tự ghi là đã xem. Mỗi lần tải
