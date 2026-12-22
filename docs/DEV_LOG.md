@@ -7050,3 +7050,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chiều cao footer**: 1440px `941 → 743px`; 375px `1420 → 1315px`; 820px `692px`.
 - **Kiểm tra** (`code/frontend`): `npm test -- --watch=false` 131 file / 1392 test đạt; `npm run build`, `npm run build:workers` đạt, vẫn 4 cảnh báo budget cũ. Trình duyệt trong app tại `127.0.0.1:4200`: 375, 820, 1440 px, tối ở 1440; bấm nút sang `/sach` đúng. Chưa thử Safari/iPhone thật.
 - **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+
+### 2026-12-22 — FAQ-FOOTER-DIA-01 (chỉnh lần 3) — Slogan viết hoa, push dev
+
+- **Yêu cầu (owner)**: slogan footer VIẾT HOA toàn bộ (lần trước ghi nhầm "in đậm"), xong thì push `dev`. Giữ cả chữ đậm; đổi bằng `text-transform` ở `styles.scss`, nội dung chữ không đổi.
+- **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt.
+- **Git**: push `origin/dev` theo yêu cầu owner cùng `535d9537`, `911f8072`; chưa merge `main`, chưa deploy.
+- **Tiếp theo**: brainstorm header/nav đỏ kiểu Muji, giữ đỏ khi cuộn. Chưa code.
