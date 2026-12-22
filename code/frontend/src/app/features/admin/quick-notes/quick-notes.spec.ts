@@ -245,6 +245,15 @@ describe('the bubble', () => {
     expect(t.one('.note-bubble')).toBeNull();
   });
 
+  it('survives a scroll that arrives before the bubble is drawn', () => {
+    const t = setup([leo]);
+    vi.spyOn(t.circle(0), 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 300, 34, 34));
+    t.circle(0).click();
+    document.dispatchEvent(new Event('scroll'));
+    t.flush();
+    expect(t.one('.note-bubble')).not.toBeNull();
+  });
+
   it('sits above its circle, below when there is no room, and inside the window', () => {
     const t = setup([leo]);
     let circle = new DOMRect(20, 300, 34, 34);

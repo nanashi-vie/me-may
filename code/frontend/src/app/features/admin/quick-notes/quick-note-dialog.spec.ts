@@ -98,6 +98,12 @@ it('saves plain text with Enter for one day', () => {
   expect(t.area.value).toBe('');
 });
 
+it('takes the first key right after it opens', () => {
+  const t = setup();
+  t.fixture.componentInstance.create();
+  expect(document.activeElement).toBe(t.area); // before anything is drawn again
+});
+
 it('saves with the chosen time', () => {
   const t = setup();
   t.open();
@@ -192,6 +198,14 @@ it('saves @abc as plain words when nobody matches, or when the search fails', ()
   t.flush();
   t.key('Enter');
   expect(t.api.create).toHaveBeenLastCalledWith({ text: '@abd', mention: null, ttlHours: 24 });
+});
+
+it('searches the composed form, since customer names are stored that way', () => {
+  const t = setup();
+  t.open();
+  t.type('@' + 'Phạm'.normalize('NFD'));
+  vi.advanceTimersByTime(300);
+  expect(t.customers.list.mock.lastCall![0]).toMatchObject({ q: 'Phạm'.normalize('NFC') });
 });
 
 it('stops searching longer words after an empty answer', () => {

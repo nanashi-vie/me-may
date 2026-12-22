@@ -60,7 +60,7 @@ export class QuickNoteDialog {
         switchMap((ask) => {
           if (!ask) return of(null);
           return timer(300).pipe(
-            switchMap(() => this.customers.list({ q: ask.query, status: 'ACTIVE', page: 0, size: 6 })),
+            switchMap(() => this.customers.list({ q: ask.query.normalize('NFC'), status: 'ACTIVE', page: 0, size: 6 })),
             map((page) => ({ ask, rows: page.items, failed: false })),
             catchError(() => of({ ask, rows: [] as CustomerSummary[], failed: true })),
           );
@@ -77,19 +77,18 @@ export class QuickNoteDialog {
 
   create() {
     this.start('', null, null, 24);
-    this.show(() => this.area().nativeElement.focus());
+    this.show();
   }
 
   edit(note: QuickNote, focus: 'text' | 'ttl') {
     this.start(note.text, note.mention, { id: note.id, version: note.version }, null);
-    this.show(() => {
+    this.show();
+    // The words and the chosen time are drawn first.
+    afterNextRender({ read: () => {
       const area = this.area().nativeElement;
       if (focus === 'ttl') this.dialog().nativeElement.querySelector<HTMLInputElement>('input:checked')?.focus();
-      else {
-        area.focus();
-        area.setSelectionRange(note.text.length, note.text.length);
-      }
-    });
+      else area.setSelectionRange(note.text.length, note.text.length);
+    } }, { injector: this.injector });
   }
 
   private start(text: string, mention: NoteMention | null, editing: { id: string; version: number } | null, ttl: Ttl | null) {
@@ -104,11 +103,11 @@ export class QuickNoteDialog {
     this.closeSuggestions();
   }
 
-  private show(focus: () => void) {
+  private show() {
     this.store.hold('dialog', true);
     const dialog = this.dialog().nativeElement;
     if (!dialog.open) dialog.showModal();
-    afterNextRender({ read: focus }, { injector: this.injector });
+    this.area().nativeElement.focus();
   }
 
   /** While a save is on its way the dialog waits for the answer. */

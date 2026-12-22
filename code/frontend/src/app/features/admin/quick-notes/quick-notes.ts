@@ -181,6 +181,8 @@ export class QuickNotes {
   private open(next: Opened) {
     clearTimeout(this.leaving);
     this.opened.set(next);
+    // Measured now, since a scroll may come before the bubble is drawn.
+    this.anchorTop = this.anchor()?.getBoundingClientRect().top ?? 0;
     this.store.hold('bubble', true);
   }
 
