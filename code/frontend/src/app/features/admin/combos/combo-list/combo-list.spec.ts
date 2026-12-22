@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, ParamMap, Params, provideRouter, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ComboList } from './combo-list';
 import { ComboApi } from '../combo-api';
@@ -171,5 +171,28 @@ describe('ComboList', () => {
     fixture.detectChanges();
     expect(el.querySelector('tbody')!.textContent).toContain('Combo mới');
     expect(el.querySelector('tbody')!.textContent).not.toContain('Combo cũ');
+  });
+
+  it('keeps the reason on screen after a 409 reloads the list', () => {
+    const { fixture, list, setStatus, el } = setup([row()]);
+    setStatus.mockReturnValueOnce(throwError(() => ({ status: 409, error: {} })) as never);
+    fixture.componentInstance.toggle(row());
+    fixture.detectChanges();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(el.textContent).toContain('Combo đã đổi ở phiên khác');
+  });
+
+  it('stays on the page when the typed text is undone', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture } = setup([row()], 'OWNER', { q: 'biển', page: '3' });
+      const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentInstance.search('biển x');
+      fixture.componentInstance.search('biển');
+      vi.advanceTimersByTime(300);
+      expect(nav).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

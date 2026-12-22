@@ -20,7 +20,7 @@ export function comboEnquiryText(c: ComboCard, url: string, lang: UiLang = 'vi')
   return `Tôi muốn hỏi thêm và xem ảnh thật của combo:\n${c.code} | ${c.name}\nGiá combo: ${price}\n${url}\nNhờ tiệm xác nhận sách trong combo và giá cụ thể.`;
 }
 
-/** Widths up to 1600: the 3200px file is several MB and adds nothing on a phone or laptop screen. */
+/** Widths up to 1600: the 3200px file is several MB, too heavy for the little extra detail on very dense screens. */
 export function comboSrcset(image: { srcset: string }): string {
   return image.srcset.split(', ').filter((entry) => !entry.endsWith(' 3200w')).join(', ');
 }

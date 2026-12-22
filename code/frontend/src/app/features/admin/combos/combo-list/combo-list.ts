@@ -67,6 +67,7 @@ export class ComboList implements OnInit {
       });
     // While another page is opening, a late search must not pull the owner back here.
     this.searches.pipe(debounceTime(300), takeUntilDestroyed(this.destroy)).subscribe(() => {
+      if (this.typed === this.filter().q) this.typed = null;
       if (this.typed !== null && !this.router.currentNavigation()) this.navigate({ page: 0 });
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((p) => {
@@ -119,10 +120,11 @@ export class ComboList implements OnInit {
       error: (e) => {
         this.busy.set(false);
         const fields = e.error?.fieldErrors ? (Object.values(e.error.fieldErrors) as string[][]).flat() : [];
+        // load() clears the message, so it runs before the reason is shown.
+        if (e.status === 409) this.load();
         this.error.set(e.status === 409 && !fields.length
           ? 'Combo đã đổi ở phiên khác. Danh sách đã được tải lại.'
           : fields[0] || 'Chưa đổi được trạng thái combo.');
-        if (e.status === 409) this.load();
       },
     });
   }
