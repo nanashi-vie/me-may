@@ -22,4 +22,13 @@ describe('Combo card', () => {
     expect(f.nativeElement.querySelector('.combo-card.row')).not.toBeNull();
     expect(f.nativeElement.textContent).toContain('Tiết kiệm 50.000');
   });
+  it('gives the photo its real proportions', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const f = TestBed.createComponent(ComboCardView);
+    f.componentRef.setInput('combo', card({ cover: { ...card().cover!, width: 1600, height: 900 } }));
+    f.detectChanges();
+    const img = f.nativeElement.querySelector('img');
+    expect(img.getAttribute('src')).toContain('size=800');
+    expect([img.getAttribute('width'), img.getAttribute('height')]).toEqual(['1600', '900']);
+  });
 });

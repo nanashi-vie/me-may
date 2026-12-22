@@ -4,16 +4,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
-import { PageMetadata } from '../../../core/page-metadata';
+import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
-import { cleanMetaDescription, publicPicture } from '../../catalogue/catalogue-state';
+import { cleanMetaDescription, publicThumb } from '../../catalogue/catalogue-state';
 import { ContactDialog } from '../../catalogue/contact-dialog/contact-dialog';
 import { PUBLIC_SITE_ORIGIN, PublicApi } from '../../catalogue/public-api';
 import { PublicError } from '../../catalogue/public-error';
 import { PublicSkeleton } from '../../catalogue/public-skeleton/public-skeleton';
 import { ContactConfig, ComboDetail, ComboPageBook } from '../../catalogue/public.models';
 import { ComboCardView } from '../combo-card/combo-card';
-import { comboCodeFromParam, comboEnquiryText, comboPath, comboSmallSrc } from '../combo-url';
+import { comboCodeFromParam, comboEnquiryText, comboPath, comboSmallSrc, comboSrcset } from '../combo-url';
 
 /** `/combo-sach/:slug`: one published combo. Sold-out combos stay open and carry no availability wording. */
 @Component({
@@ -38,9 +38,8 @@ export class ComboDetailPage {
   readonly data = signal<ComboDetail | null>(null);
   readonly config = signal<ContactConfig | null>(null);
   readonly selected = signal(0);
-  readonly lightboxOpen = signal(false);
   readonly small = comboSmallSrc;
-  readonly picture = publicPicture;
+  readonly srcset = comboSrcset;
   readonly url = computed(() => {
     const d = this.data();
     return d ? this.origin + comboPath(d.combo) : '';
@@ -84,10 +83,7 @@ export class ComboDetailPage {
   private accept(data: ComboDetail | null, error: number) {
     this.loading.set(false);
     this.error.set(error);
-    if (data?.combo.code !== this.data()?.combo.code) {
-      this.selected.set(0);
-      this.lightboxOpen.set(false);
-    }
+    if (data?.combo.code !== this.data()?.combo.code) this.selected.set(0);
     this.data.set(data);
     if (error) {
       if (this.response) this.response.status = error;
@@ -118,7 +114,7 @@ export class ComboDetailPage {
   }
 
   bookCover(b: ComboPageBook) {
-    return b.cover ? this.picture(b.cover) : null;
+    return b.cover ? publicThumb(b.cover) : null;
   }
 
   select(i: number) {
@@ -126,20 +122,17 @@ export class ComboDetailPage {
   }
 
   openLightbox(dialog: HTMLDialogElement) {
-    this.lightboxOpen.set(true);
     if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
     else dialog.setAttribute('open', '');
   }
 
-  closeLightbox(dialog: HTMLDialogElement) {
+  /** The dialog's own `close` event gives focus back; Safari does not focus a clicked button, so the browser alone may not. */
+  closeLightbox(dialog: HTMLDialogElement, opener: HTMLElement) {
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
-    else dialog.removeAttribute('open');
-    this.lightboxOpen.set(false);
-  }
-
-  /** Esc closes the native dialog without our button. */
-  onNativeClose() {
-    this.lightboxOpen.set(false);
+    else {
+      dialog.removeAttribute('open');
+      opener.focus();
+    }
   }
 
   step(dir: -1 | 1) {
@@ -147,13 +140,16 @@ export class ComboDetailPage {
     if (n > 1) this.selected.update((i) => (i + dir + n) % n);
   }
 
-  onKeydown(event: KeyboardEvent) {
-    if (event.key === 'ArrowLeft') this.step(-1);
+  onKeydown(event: KeyboardEvent, dialog: HTMLDialogElement, opener: HTMLElement) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeLightbox(dialog, opener);
+    } else if (event.key === 'ArrowLeft') this.step(-1);
     else if (event.key === 'ArrowRight') this.step(1);
   }
 
-  onBackdrop(event: MouseEvent, dialog: HTMLDialogElement) {
-    if (event.target === dialog) this.closeLightbox(dialog);
+  onBackdrop(event: MouseEvent, dialog: HTMLDialogElement, opener: HTMLElement) {
+    if (event.target === dialog) this.closeLightbox(dialog, opener);
   }
 
   private syncMetadata() {
@@ -168,7 +164,7 @@ export class ComboDetailPage {
     const c = this.i18n.t().catalogue.combo;
     const fallback = `${d.combo.name} · ${d.combo.itemCount} ${c.countSuffix}`;
     this.meta.set(
-      d.combo.name + ' | Mẹ Mây',
+      siteTitle(d.combo.name),
       cleanMetaDescription(d.description, fallback),
       comboPath(d.combo),
       d.images[0]?.src,

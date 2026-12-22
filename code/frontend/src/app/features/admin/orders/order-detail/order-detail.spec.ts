@@ -685,6 +685,18 @@ describe('OrderDetail', () => {
       c.comboSaved(body);
       expect(form.fieldErrors()).toEqual(fieldErrors);
     });
+    it('has the form read the combo stock again after a stock refusal', async () => {
+      const { c, api } = await setup();
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      const reread = vi.spyOn(form, 'comboStockChanged');
+      for (const error of ['stock_conflict', 'stock_changed', 'combo_changed']) {
+        api.addCombo.mockReturnValueOnce(refusal(error));
+        c.comboSaved(body);
+      }
+      expect(reread).toHaveBeenCalledTimes(2);
+      expect(form.visible()).toBe(true);
+    });
   });
   it('marks the draft books that are out of stock', async () => {
     const { f, c } = await setup();

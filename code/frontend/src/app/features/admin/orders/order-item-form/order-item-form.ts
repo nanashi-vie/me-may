@@ -121,7 +121,9 @@ export class OrderItemForm {
   /** Enter was pressed on a full MM code whose result is still on its way. */
   private enteredCode: string | null = null;
   private readonly ngForm = viewChild(NgForm);
-  private readonly comboForm = viewChild(OrderComboForm);
+  readonly comboForm = viewChild(OrderComboForm);
+  /** The Combo side is made on its first use and then kept, hidden, until the dialog closes, so switching keeps it. */
+  readonly comboOpened = signal(false);
   /** Field errors of the refused combo save, shown on the books they name. */
   readonly fieldErrors = signal<Record<string, string[]>>({});
   /** Source shown before the last change, to put its draft away. */
@@ -215,6 +217,7 @@ export class OrderItemForm {
     this.added.set('');
     this.addNext = false;
     this.enteredCode = null;
+    this.comboOpened.set(false);
     this.today = shopDay();
     this.model = {
       sourceType: item?.sourceType ?? lastSource(order, staged),
@@ -281,6 +284,7 @@ export class OrderItemForm {
     this.enteredCode = null;
     this.fieldErrors.set({});
     if (to === 'COMBO') {
+      this.comboOpened.set(true);
       this.wantFocus.set(true);
       return;
     }
@@ -564,6 +568,15 @@ export class OrderItemForm {
   comboRefused() {
     this.comboForm()?.reselect();
   }
+  /** Stock moved before the combo was added: its books show the stock as it is now, so the same refusal is not sent again. */
+  comboStockChanged() {
+    this.comboForm()?.refreshStock();
+  }
+  /** A combo picked by hand: the refusal of the one before is gone. */
+  comboChosen() {
+    this.error.set('');
+    this.fieldErrors.set({});
+  }
   private writable() {
     return ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '') || this.staged();
   }
@@ -706,7 +719,8 @@ export class OrderItemForm {
     this.opener?.focus();
   }
   dirty() {
-    return this.visible() && JSON.stringify(this.model) !== this.initial;
+    const combo = this.model.sourceType === 'COMBO' && !!this.comboForm()?.dirty();
+    return this.visible() && (combo || JSON.stringify(this.model) !== this.initial);
   }
   requestClose() {
     if (this.locked() || this.refreshing()) return false;

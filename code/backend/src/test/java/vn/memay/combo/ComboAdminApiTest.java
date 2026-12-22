@@ -124,6 +124,42 @@ class ComboAdminApiTest extends ComboTestSupport {
   assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
   assertThat(tree(r).path("status").asString()).isEqualTo("HIDDEN");assertThat(tree(r).path("name").asString()).isEqualTo("Sửa rồi ẩn");assertThat(tree(r).path("priceVnd").asLong()).isEqualTo(16000);
  }
+ @Test void badIdsAreReportedTogether()throws Exception{
+  var b=body("Sai mã",null,"HIDDEN",List.of(),List.of());
+  b.put("topicIds",List.of("x"));b.put("bookCopyIds",List.of("1","y"));b.put("sourceComboId","z");
+  var r=create(b);
+  for(String f:List.of("topicIds","bookCopyIds","sourceComboId"))field(r,f);
+  assertThat(jdbc.queryForObject("select count(*) from combo",Long.class)).isZero();
+ }
+ @Test void editWithoutBooksIsRejected()throws Exception{
+  var books=books(2,1);var c=created(body("Giữ sách",null,"HIDDEN",books,List.of()));
+  var b=body("Giữ sách",null,null,books,List.of());b.remove("bookCopyIds");
+  field(put(c,b),"bookCopyIds");
+  assertThat(get(c).path("books").size()).isEqualTo(2);
+  var empty=put(c,body("Bỏ sách",null,null,List.of(),List.of()));
+  assertThat(empty.statusCode()).as(empty.body()).isEqualTo(200);assertThat(tree(empty).path("books").size()).isZero();
+ }
+ @Test void editChangesStatusAndFieldsTogether()throws Exception{
+  var books=books(2,1);var img=List.of(image());var c=created(body("Nháp",null,"HIDDEN",books,img));
+  var r=put(c,body("Lên kệ",18000L,"PUBLISHED",books,img));
+  assertThat(r.statusCode()).as(r.body()).isEqualTo(200);var p=tree(r);
+  assertThat(p.path("status").asString()).isEqualTo("PUBLISHED");assertThat(p.path("name").asString()).isEqualTo("Lên kệ");assertThat(p.path("priceVnd").asLong()).isEqualTo(18000);
+  assertThat(p.path("version").asLong()).isEqualTo(c.path("version").asLong()+1);
+  assertThat(jdbc.queryForObject("select published_at is not null from combo where id=?",Boolean.class,c.path("id").asLong())).isTrue();
+  assertThat(jdbc.queryForList("select action from audit_event where target_type='COMBO' order by id",String.class)).containsExactly("COMBO_CREATE","COMBO_STATUS","COMBO_UPDATE");
+  field(put(p,body("Lên kệ",null,"PUBLISHED",books,img)),"priceVnd");
+  assertThat(get(p).path("priceVnd").asLong()).isEqualTo(18000);
+ }
+ @Test void databaseRejectsBadImagePositionAndUploadPurpose()throws Exception{
+  var c=created(body("Kiểm tra",null,"HIDDEN",List.of(),List.of()));long id=c.path("id").asLong();
+  for(int bad:new int[]{-1,8}){UUID m=image();
+   assertThatThrownBy(()->jdbc.update("insert into combo_image(combo_id,position,media_id) values(?,?,?)",id,bad,m)).as("position "+bad)
+    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class).hasMessageContaining("combo_image_position_check");
+  }
+  UUID m=image();jdbc.update("insert into combo_image(combo_id,position,media_id) values(?,7,?)",id,m);
+  assertThatThrownBy(()->jdbc.update("update hero_banner_upload set purpose='OTHER' where media_id=?",m))
+   .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class).hasMessageContaining("hero_banner_upload_purpose_check");
+ }
  @Test void staleVersionIs409()throws Exception{
   var c=created(body("Cũ",null,"HIDDEN",List.of(),List.of()));
   var b=body("Mới",null,null,List.of(),List.of());b.put("version",7);

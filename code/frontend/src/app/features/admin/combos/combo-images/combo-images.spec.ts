@@ -105,4 +105,32 @@ describe('ComboImages', () => {
     expect(c.hasFailed()).toBe(true);
     expect(c.ids()).toEqual(['m1', 'm2', 'm3']);
   });
+  it('offers Giữ ảnh cũ after a failed replacement and goes back to the saved photo', () => {
+    const { c, fixture, upload } = setup(two);
+    upload.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    const row = c.rows()[1];
+    c.replaceFile(png('new.png'), row);
+    fixture.detectChanges();
+    expect(c.hasFailed()).toBe(true);
+    const el = fixture.nativeElement as HTMLElement;
+    const keep = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Giữ ảnh cũ');
+    expect(keep).toBeTruthy();
+    keep!.click();
+    fixture.detectChanges();
+    expect(c.hasFailed()).toBe(false);
+    expect(c.pending()).toBe(false);
+    expect(c.ids()).toEqual(['m1', 'm2', 'm3']);
+    expect(c.rows()[1].preview).toBe('/i/2');
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Giữ ảnh cũ')).toBe(false);
+  });
+
+  it('does not offer Giữ ảnh cũ on a failed new photo', () => {
+    const { c, fixture, upload } = setup();
+    upload.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    c.addFiles([png()]);
+    fixture.detectChanges();
+    expect(c.hasFailed()).toBe(true);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Giữ ảnh cũ')).toBe(false);
+  });
 });

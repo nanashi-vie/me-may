@@ -3,7 +3,8 @@
 .hint { color: #667085; font-size: .86rem; margin: .2rem 0 0; }
 .filters { display: grid; grid-template-columns: minmax(0, 1fr) 190px 190px; gap: .8rem; margin-bottom: 1.1rem; }
 .table-card { padding: 0; }
-.table-scroll { overflow-x: auto; }
+/* Relative, so the absolutely placed sr-only header text scrolls inside instead of widening the page at 375px. */
+.table-scroll { position: relative; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .91rem; }
 th { text-align: left; font-size: .8rem; color: #475467; padding: .7rem .6rem; border-bottom: 1px solid #eaecf0; white-space: nowrap; background: #f9fafb; }
 td { padding: .7rem .6rem; border-bottom: 1px solid #eaecf0; vertical-align: middle; }

@@ -19,10 +19,10 @@ public class PublicComboService {
  public record ComboDetail(ComboCard combo,Long referenceVnd,String description,List<ComboImage> images,List<ComboPageBook> books,List<ComboCard> related){}
  /** Shown on the list and related blocks: published and every book still sellable. */
  private static final String LIVE="c.status='PUBLISHED' and "+ComboQueryService.IN_STOCK;
- private static final String CARDS="select c.id,c.code,c.name,c.description,c.price_vnd,(select count(*) from combo_item ci where ci.combo_id=c.id) item_count from combo c where ";
+ private static final String CARDS="select c.id,c.code,c.name,c.price_vnd,(select count(*) from combo_item ci where ci.combo_id=c.id) item_count from combo c where ";
  private static final int PAGE=20,RELATED=6;
  private final JdbcTemplate jdbc;private final ComboQueryService query;private final PublicCatalogueService catalogue;
- public PublicComboService(JdbcTemplate jdbc,ComboQueryService query,@org.springframework.context.annotation.Lazy PublicCatalogueService catalogue){this.jdbc=jdbc;this.query=query;this.catalogue=catalogue;}
+ public PublicComboService(JdbcTemplate jdbc,ComboQueryService query,PublicCatalogueService catalogue){this.jdbc=jdbc;this.query=query;this.catalogue=catalogue;}
 
  public BookDtos.Page<ComboCard> list(int page){
   BookQueryService.page(page,PAGE);
@@ -33,11 +33,10 @@ public class PublicComboService {
 
  /** A published combo by code, any case; sold-out ones stay open. */
  public ComboDetail detail(String code){
-  var rows=jdbc.queryForList("select id from combo where upper(code)=upper(?) and status='PUBLISHED'",Long.class,code);
+  var rows=jdbc.queryForList("select id,description from combo where upper(code)=upper(?) and status='PUBLISHED'",code);
   if(rows.isEmpty())throw new AdminApiException(404,"not_found");
-  long id=rows.getFirst();
+  var row=rows.getFirst();long id=((Number)row.get("id")).longValue();
   var card=cards(CARDS+"c.id=?",id).getFirst();
-  var row=jdbc.queryForMap("select description from combo where id=?",id);
   var related=cards(CARDS+LIVE+" and c.id<>? and exists(select 1 from combo_topic t join combo_topic m on m.topic_id=t.topic_id where t.combo_id=c.id and m.combo_id=?) order by c.published_at desc,c.id desc limit ?",id,id,RELATED);
   return new ComboDetail(card,card.referenceVnd(),(String)row.get("description"),images(Map.of(id,card.code())).getOrDefault(id,List.of()),pageBooks(id),related);
  }
@@ -59,7 +58,7 @@ public class PublicComboService {
   var items=new HashMap<Long,List<Long>>();
   jdbc.query("select combo_id,book_copy_id from combo_item where combo_id in ("+marks(ids.size())+") order by combo_id,position",rs->{items.computeIfAbsent(rs.getLong(1),k->new ArrayList<>()).add(rs.getLong(2));},ids.toArray());
   /* A book that is not on sale to the public has no price here: otherwise the total would reveal it (spec §5.3). */
-  var refs=query.books(items.values().stream().flatMap(List::stream).distinct().toList(),null,null).stream().filter(b->"PUBLISHED".equals(b.publication())&&!b.trashed()).collect(Collectors.toMap(b->Long.parseLong(b.bookCopyId()),ComboDtos.ComboBook::referenceVnd,(a,b)->a));
+  var refs=query.publicBooks(items.values().stream().flatMap(List::stream).distinct().toList()).stream().filter(b->"PUBLISHED".equals(b.publication())&&!b.trashed()).collect(Collectors.toMap(b->Long.parseLong(b.bookCopyId()),ComboDtos.ComboBook::referenceVnd,(a,b)->a));
   var images=images(codes);
   var out=new ArrayList<ComboCard>();
   for(var r:rows){
@@ -84,7 +83,7 @@ public class PublicComboService {
  }
 
  private List<ComboPageBook> pageBooks(long combo){
-  var books=query.books(jdbc.queryForList("select book_copy_id from combo_item where combo_id=? order by position",Long.class,combo),combo,null);
+  var books=query.publicBooks(jdbc.queryForList("select book_copy_id from combo_item where combo_id=? order by position",Long.class,combo));
   var open=books.stream().filter(b->"PUBLISHED".equals(b.publication())&&!b.trashed()).map(b->Long.parseLong(b.bookCopyId())).toList();
   var slugs=new HashMap<Long,String>();
   if(!open.isEmpty())jdbc.query("select book_copy_id,slug from listing where publication_status='PUBLISHED' and book_copy_id in ("+marks(open.size())+")",rs->{slugs.put(rs.getLong(1),rs.getString(2));},open.toArray());

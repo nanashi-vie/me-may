@@ -11,7 +11,7 @@ export class ComboApi {
   private readonly http = inject(AdminHttp);
   list(f: ComboFilter) {
     let p = new HttpParams().set('page', f.page).set('size', f.size);
-    if (f.q) p = p.set('q', f.q);
+    if (f.q.trim()) p = p.set('q', f.q.trim());
     if (f.status) p = p.set('status', f.status);
     if (f.stock) p = p.set('stock', f.stock);
     return this.http.get<Page<ComboSummary>>('/combos', p);

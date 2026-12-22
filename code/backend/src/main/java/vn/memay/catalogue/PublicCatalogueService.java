@@ -21,11 +21,8 @@ public class PublicCatalogueService {
     private HeroBannerService heroBanners;
 
     private final MediaReadService mediaReader;
-    private final vn.memay.combo.PublicComboService combos;
 
-    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader,
-            vn.memay.combo.PublicComboService combos) {
-        this.combos = combos;
+    public PublicCatalogueService(JdbcTemplate jdbc, MediaReadService mediaReader) {
         this.jdbc = jdbc;
         this.mediaReader = mediaReader;
     }
@@ -159,7 +156,9 @@ public class PublicCatalogueService {
         return found.getFirst();
     }
 
-    public RelatedBooks related(String slug) {
+    /** combos: the combo block for this book's id, supplied by the caller so this service does not depend on combos. */
+    public RelatedBooks related(String slug,
+            java.util.function.LongFunction<List<vn.memay.combo.PublicComboService.ComboCard>> combos) {
         List<RelatedTarget> current = jdbc.query(
                 "select b.id, b.publisher, l.category_id from book_copy b join listing l on l.book_copy_id=b.id where l.slug=? and l.publication_status='PUBLISHED' and b.deleted_at is null",
                 (r, n) -> new RelatedTarget(r.getLong("id"), r.getString("publisher"),
@@ -184,7 +183,7 @@ public class PublicCatalogueService {
                             + " where l.publication_status='PUBLISHED' and b.deleted_at is null and b.id != ? and l.category_id = ? order by (b.availability='AVAILABLE') desc, l.published_at desc nulls last, b.book_code desc limit 10", currentId, categoryId);
         }
 
-        return new RelatedBooks(samePublisher, sameCategory, combos.containing(currentId));
+        return new RelatedBooks(samePublisher, sameCategory, combos.apply(currentId));
     }
 
     public List<Book> lookup(List<String> codes) {

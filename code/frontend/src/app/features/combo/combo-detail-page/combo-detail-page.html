@@ -7,20 +7,28 @@
   <div class="combo-layout">
     <div class="media-col">
       @if (d.images.length) {
-        <button type="button" class="stage" [attr.aria-label]="i18n.t().catalogue.combo.openPhoto" (click)="openLightbox(lightbox)">
-          <img [src]="d.images[selected()].src" [attr.srcset]="d.images[selected()].srcset" sizes="(max-width: 720px) 100vw, 50vw" [alt]="d.combo.name" width="1600" height="1600" />
+        <button #stage type="button" class="stage" [attr.aria-label]="i18n.t().catalogue.combo.openPhoto" (click)="openLightbox(lightbox)">
+          <img [src]="d.images[selected()].src" [attr.srcset]="srcset(d.images[selected()])" sizes="(max-width: 720px) 100vw, 50vw" [alt]="d.combo.name" [attr.width]="d.images[selected()].width" [attr.height]="d.images[selected()].height" />
         </button>
         @if (d.images.length > 1) {
           <ul class="thumbs" [attr.aria-label]="i18n.t().catalogue.combo.galleryAria">
             @for (img of d.images; track img.id; let i = $index) {
               <li>
                 <button type="button" [attr.aria-pressed]="i === selected()" [attr.aria-label]="i18n.t().catalogue.combo.photoPrefix + (i + 1)" (click)="select(i)">
-                  <img [src]="small(img)" alt="" loading="lazy" width="160" height="160" />
+                  <img [src]="small(img)" alt="" loading="lazy" [attr.width]="img.width" [attr.height]="img.height" />
                 </button>
               </li>
             }
           </ul>
         }
+        <dialog #lightbox class="lightbox" [attr.aria-label]="i18n.t().catalogue.combo.lightboxAria" (close)="stage.focus()" (keydown)="onKeydown($event, lightbox, stage)" (click)="onBackdrop($event, lightbox, stage)">
+          <button type="button" class="lightbox-close" [attr.aria-label]="i18n.t().catalogue.lightboxClose" (click)="closeLightbox(lightbox, stage)">✕</button>
+          <img [src]="d.images[selected()].src" [attr.srcset]="srcset(d.images[selected()])" sizes="100vw" [alt]="d.combo.name" />
+          @if (d.images.length > 1) {
+            <button type="button" class="lightbox-prev" [attr.aria-label]="i18n.t().catalogue.lightboxPrev" (click)="step(-1)">‹</button>
+            <button type="button" class="lightbox-next" [attr.aria-label]="i18n.t().catalogue.lightboxNext" (click)="step(1)">›</button>
+          }
+        </dialog>
       } @else {
         <div class="stage empty-stage">{{ i18n.t().catalogue.combo.noPhoto }}</div>
       }
@@ -79,14 +87,4 @@
       </div>
     </section>
   }
-  <dialog #lightbox class="lightbox" [attr.aria-label]="i18n.t().catalogue.combo.lightboxAria" (close)="onNativeClose()" (keydown)="onKeydown($event)" (click)="onBackdrop($event, lightbox)">
-    <button type="button" class="lightbox-close" [attr.aria-label]="i18n.t().catalogue.lightboxClose" (click)="closeLightbox(lightbox)">✕</button>
-    @if (d.images.length) {
-      <img [src]="d.images[selected()].src" [attr.srcset]="d.images[selected()].srcset" sizes="100vw" [alt]="d.combo.name" />
-    }
-    @if (d.images.length > 1) {
-      <button type="button" class="lightbox-prev" [attr.aria-label]="i18n.t().catalogue.lightboxPrev" (click)="step(-1)">‹</button>
-      <button type="button" class="lightbox-next" [attr.aria-label]="i18n.t().catalogue.lightboxNext" (click)="step(1)">›</button>
-    }
-  </dialog>
 }

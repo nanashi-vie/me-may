@@ -197,6 +197,17 @@ export class ComboImages {
       this.touch();
     } else this.send(row);
   }
+  /** A replacement that failed of a photo that has one: drops the new file and keeps the photo as it was. */
+  replaced(row: ImageRow) { return !!row.id && !!row.file; }
+  keepOld(row: ImageRow) {
+    if (row.pending || this.locked() || !this.replaced(row)) return;
+    this.cancel(row);
+    row.file = undefined;
+    row.requestKey = undefined;
+    row.uploadId = undefined;
+    row.error = '';
+    this.touch();
+  }
   remove(row: ImageRow) {
     if (this.locked()) return;
     this.cancel(row);

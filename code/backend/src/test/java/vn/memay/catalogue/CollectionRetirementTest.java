@@ -67,6 +67,15 @@ class CollectionRetirementTest extends CatalogueTestSupport {
         assertThat(tree(unchanged).path("version").asLong()).isEqualTo(current.version());
     }
 
+    @Test void badCollectionIdIsAFieldError() throws Exception {
+        var b = ready();
+        for (var bad : List.of(List.of("abc"), List.of("1", "x2"))) {
+            var r = api.send("PUT", "/api/v1/admin/books/" + b.id(), json(body(b, "NXB Một", bad)), true);
+            assertThat(r.statusCode()).as(r.body()).isEqualTo(400);
+            assertThat(tree(r).path("fieldErrors").has("collectionIds")).as(r.body()).isTrue();
+        }
+    }
+
     @Test void excelIgnoresTheCollectionColumn() throws Exception {
         var a = seed(owner, BookFixtures.write("Alpha", "PICTURE_BOOK", "HARDCOVER", 10000L, null, null, List.of(), List.of()));
         long la = listing(a);
@@ -124,7 +133,8 @@ class CollectionRetirementTest extends CatalogueTestSupport {
         assertThat(pin.statusCode()).isEqualTo(400);
 
         assertThat(anon.send("GET", "/api/v1/sitemap", null, false).body()).doesNotContain("/bo-suu-tap/");
-        assertThat(anon.send("GET", "/api/v1/collections", null, false).statusCode()).isNotEqualTo(200);
-        assertThat(api.send("GET", "/api/v1/admin/collections", null, false).statusCode()).isNotEqualTo(200);
+        // Retired: the public path is off the open list (sign-in required, 401) and admin has no route (404).
+        assertThat(anon.send("GET", "/api/v1/collections", null, false).statusCode()).isEqualTo(401);
+        assertThat(api.send("GET", "/api/v1/admin/collections", null, false).statusCode()).isEqualTo(404);
     }
 }

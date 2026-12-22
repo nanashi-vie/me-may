@@ -108,6 +108,7 @@ describe('Combo detail page', () => {
     const product = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'Product');
     const crumbs = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'BreadcrumbList');
     expect(product.name).toBe('Combo biển xanh');
+    expect(document.title).toBe('Combo biển xanh | Mẹ Mây');
     expect(product.offers).toEqual({ '@type': 'Offer', priceCurrency: 'VND', price: 350000, url: 'https://memay.test/combo-sach/combo-bien-xanh-cb-000001' });
     expect(product.image[0]).toMatch(/^https:\/\/memay\.test\/api\/v1\/combos\/CB-000001\/images\//);
     expect(crumbs.itemListElement.length).toBe(3);
@@ -161,5 +162,66 @@ describe('Combo detail page', () => {
     expect(text).toContain('Contact');
     expect(text).not.toMatch(BANNED);
     expect(card().name).toBe('Combo biển xanh');
+  });
+
+  it('serves book covers as WebP 320 with a JPG fallback, lazily', async () => {
+    const path = '/api/v1/books/ocean-friends/media/FRONT';
+    const variant = (size: number, format: string) => ({ url: `${path}?size=${size}&format=${format}&v=g`, size, format, width: size * 0.75, height: size });
+    const local = { role: 'FRONT', alt: null, contentPath: path, imageVariants: [320, 480, 1400].flatMap((s) => [variant(s, 'jpg'), variant(s, 'webp')]) };
+    const legacy = { role: 'FRONT', alt: null, contentPath: path };
+    const d = detail();
+    const books = [local, legacy].map((cover) => ({ ...d.books[0], cover }));
+    const el = (await open(() => of({ ...d, books }))).routeNativeElement!;
+    const covers = [...el.querySelectorAll('.included picture')];
+    expect(covers.length).toBe(2);
+    for (const c of covers) {
+      const webp = c.querySelector('source[type="image/webp"]')!.getAttribute('srcset')!;
+      expect(webp).toContain('size=320&format=webp');
+      expect(webp).not.toMatch(/size=(480|640|1400)/);
+      expect(c.querySelector('img')!.getAttribute('src')).toContain('size=320&format=jpg');
+      expect(c.querySelector('img')!.getAttribute('loading')).toBe('lazy');
+    }
+  });
+
+  it('never offers the 3200px photo and gives photos their real size', async () => {
+    const d = detail();
+    const images = d.images.map((i) => ({ ...i, width: 1600, height: 900 }));
+    const el = (await open(() => of({ ...d, images }))).routeNativeElement!;
+    for (const img of el.querySelectorAll('.stage img, .lightbox img')) {
+      expect(img.getAttribute('srcset')).toContain('1600w');
+      expect(img.getAttribute('srcset')).not.toContain('3200');
+    }
+    for (const img of el.querySelectorAll('.stage img, .thumbs img')) {
+      expect(img.getAttribute('width')).toBe('1600');
+      expect(img.getAttribute('height')).toBe('900');
+    }
+  });
+
+  it('closes the large photo with Esc and gives focus back to the photo that opened it', async () => {
+    const h = await open(() => of(detail()));
+    const el = h.routeNativeElement!;
+    document.body.appendChild(h.fixture.nativeElement);
+    const dialog = el.querySelector<HTMLDialogElement>('dialog.lightbox')!;
+    const stage = el.querySelector<HTMLButtonElement>('.stage')!;
+    stage.click();
+    const close = dialog.querySelector<HTMLButtonElement>('.lightbox-close')!;
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(stage);
+  });
+
+  it('gives focus back when the browser closes the dialog by itself', async () => {
+    const h = await open(() => of(detail()));
+    const el = h.routeNativeElement!;
+    document.body.appendChild(h.fixture.nativeElement);
+    const dialog = el.querySelector<HTMLDialogElement>('dialog.lightbox')!;
+    const stage = el.querySelector<HTMLButtonElement>('.stage')!;
+    stage.click();
+    dialog.querySelector<HTMLButtonElement>('.lightbox-close')!.focus();
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent(new Event('close'));
+    expect(document.activeElement).toBe(stage);
   });
 });

@@ -20,7 +20,7 @@ import {
 import { BookCard } from '../book-card/book-card';
 import { PublicError } from '../public-error';
 import { PublicClock } from '../public-clock';
-import { PageMetadata } from '../../../core/page-metadata';
+import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { TaxonomyOption } from '../../admin/books/book.models';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
@@ -238,8 +238,8 @@ export class CataloguePage {
           : `${basePath}?page=${f.page}`;
     const pageTitle =
       !noindex && f.page > 1
-        ? `${this.title()} – ${this.i18n.lang() === 'en-US' ? 'Page' : 'Trang'} ${f.page} | Mẹ Mây`
-        : `${this.title()} | Mẹ Mây`;
+        ? siteTitle(`${this.title()} – ${this.i18n.lang() === 'en-US' ? 'Page' : 'Trang'} ${f.page}`)
+        : siteTitle(this.title());
     const description =
       this.isTopic() && this.topicDescription()
         ? this.topicDescription()!

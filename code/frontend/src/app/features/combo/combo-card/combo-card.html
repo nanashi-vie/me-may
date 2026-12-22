@@ -1,7 +1,7 @@
 <article class="combo-card" [class.row]="layout() === 'row'">
   <a [routerLink]="path()" class="pic" tabindex="-1" aria-hidden="true">
-    @if (cover(); as src) {
-      <img [src]="src" (error)="imageFailed(src)" [alt]="combo().name" loading="lazy" width="400" height="400" />
+    @if (cover(); as pic) {
+      <img [src]="pic.src" (error)="imageFailed(pic.src)" [alt]="combo().name" loading="lazy" [attr.width]="pic.width" [attr.height]="pic.height" />
     } @else {
       <span class="placeholder">{{ i18n.t().catalogue.combo.noPhoto }}</span>
     }

@@ -21,7 +21,7 @@ export class ComboCardView {
   readonly cover = computed(() => {
     const cover = this.combo().cover;
     const src = cover ? comboSmallSrc(cover) : null;
-    return src && src !== this.failed() ? src : null;
+    return cover && src && src !== this.failed() ? { src, width: cover.width, height: cover.height } : null;
   });
   readonly showSaving = computed(() => {
     const c = this.combo();

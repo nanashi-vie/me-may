@@ -175,6 +175,15 @@ export function publicMediaUrl(media: PublicBook['media'][number], size: 320 | 6
   return media.contentPath + '?' + params.toString();
 }
 
+/** One 320 px file per format, for covers drawn at thumbnail size; media without a 320 file falls back to the card picture. */
+export function publicThumb(media: PublicBook['media'][number]) {
+  const url = (format: 'jpg' | 'webp') =>
+    media.imageVariants
+      ? media.imageVariants.find((v) => v.size === 320 && v.format === format)?.url
+      : publicMediaUrl(media, 320, format);
+  const src = url('jpg'), webp = url('webp');
+  return src && webp ? { src, jpeg: null, webp } : publicPicture(media);
+}
 
 export function publicPicture(media: PublicBook['media'][number], detail = false) {
   const localVariants = media.imageVariants;

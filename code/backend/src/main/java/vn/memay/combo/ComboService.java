@@ -28,11 +28,13 @@ public class ComboService {
   if(saved!=null)throw alreadySaved(saved);
   Long source;Status status;Input in;
   try{
-   source=w.sourceComboId()==null?null:id(w.sourceComboId(),"sourceComboId");
-   if(source!=null&&jdbc.queryForList("select id from combo where id=?",Long.class,source).isEmpty())throw AdminApiException.field("sourceComboId","Không tìm thấy combo nguồn");
+   // Every field error of the form goes back in one 400, parse errors included.
+   var errors=new LinkedHashMap<String,List<String>>();
+   source=w.sourceComboId()==null?null:id(w.sourceComboId(),"sourceComboId",errors);
+   if(source!=null&&jdbc.queryForList("select id from combo where id=?",Long.class,source).isEmpty())error(errors,"sourceComboId","Không tìm thấy combo nguồn");
    status=w.status()==null?Status.HIDDEN:w.status();
-   if(status==Status.RETIRED)throw AdminApiException.field("status","Combo mới chỉ lưu Ẩn hoặc Xuất bản");
-   in=validate(w,status,List.of(),Set.of(),false);
+   if(status==Status.RETIRED)error(errors,"status","Combo mới chỉ lưu Ẩn hoặc Xuất bản");
+   in=validate(w,status,List.of(),Set.of(),false,errors);
    requireImages(in.media(),actor,null);
   }catch(AdminApiException e){
    // A save with this requestId may have committed while we waited (e.g. on its photo rows): answer as a replay.
@@ -52,11 +54,14 @@ public class ComboService {
  public ComboDetail update(AdminUser actor,long id,ComboWrite w){
   access.requireOwner(actor);
   var current=lock(id,w.version());
+  // A missing list would otherwise empty the combo: an edit always sends its books, even none.
+  if(w.bookCopyIds()==null)throw AdminApiException.field("bookCopyIds","Thiếu danh sách sách");
   var oldBooks=books(id);
-  if(!ids(w.bookCopyIds(),"bookCopyIds").equals(oldBooks)&&sold(id))throw new AdminApiException(409,"combo_items_locked");
+  var parse=new LinkedHashMap<String,List<String>>();
+  if(!ids(w.bookCopyIds(),"bookCopyIds",parse).equals(oldBooks)&&parse.isEmpty()&&sold(id))throw new AdminApiException(409,"combo_items_locked");
   Status target=w.status()==null?current:w.status();
   requireTransition(current,target);
-  var in=validate(w,target,oldBooks,new HashSet<>(jdbc.queryForList("select topic_id from combo_topic where combo_id=?",Long.class,id)),current==Status.PUBLISHED);
+  var in=validate(w,target,oldBooks,new HashSet<>(jdbc.queryForList("select topic_id from combo_topic where combo_id=?",Long.class,id)),current==Status.PUBLISHED,new LinkedHashMap<>());
   requireImages(in.media(),actor,id);
   var before=state(id);
   jdbc.update("update combo set name=?,description=?,price_vnd=?,status=?,published_at=case when ?='PUBLISHED' then coalesce(published_at,now()) else published_at end,version=version+1,updated_at=now() where id=?",
@@ -77,7 +82,7 @@ public class ComboService {
    var d=query.detail(id,actor);
    var media=d.images().stream().map(i->UUID.fromString(i.id())).toList();
    validate(new ComboWrite(w.version(),null,d.name(),d.description(),d.priceVnd(),d.topicIds(),d.ageGroups(),d.books().stream().map(ComboBook::bookCopyId).toList(),media,Status.PUBLISHED,null),
-    Status.PUBLISHED,List.of(),d.topicIds().stream().map(Long::valueOf).collect(java.util.stream.Collectors.toSet()),false);
+    Status.PUBLISHED,List.of(),d.topicIds().stream().map(Long::valueOf).collect(java.util.stream.Collectors.toSet()),false,new LinkedHashMap<>());
    requireImages(media,actor,id);
   }
   jdbc.update("update combo set status=?,published_at=case when ?='PUBLISHED' then coalesce(published_at,now()) else published_at end,version=version+1,updated_at=now() where id=?",w.status().name(),w.status().name(),id);
@@ -105,21 +110,21 @@ public class ComboService {
  private static AdminApiException alreadySaved(long id){return new AdminApiException(409,"combo_already_saved",Map.of("id",List.of(Long.toString(id))),null);}
 
  /** Saving hidden needs only a name; publishing needs the whole combo. A combo already published re-checks stock only for books just added. */
- private Input validate(ComboWrite w,Status target,List<Long> oldBooks,Set<Long> oldTopics,boolean publishedBefore){
-  var errors=new LinkedHashMap<String,List<String>>();
+ private Input validate(ComboWrite w,Status target,List<Long> oldBooks,Set<Long> oldTopics,boolean publishedBefore,Map<String,List<String>> errors){
   String name=BookValidation.trim(w.name()),description=BookValidation.trim(w.description());
   if(name==null||name.length()>300)error(errors,"name","Nhập tên combo, tối đa 300 ký tự");
   Long price=w.priceVnd();
   if(price!=null&&(price<1||price>MAX_VND))error(errors,"priceVnd","Giá từ 1 đến 999.999.999.999đ");
-  var topics=ids(w.topicIds(),"topicIds");
+  var topics=ids(w.topicIds(),"topicIds",errors);
   if(new HashSet<>(topics).size()!=topics.size())error(errors,"topicIds","Mỗi chủ đề chỉ chọn một lần");
-  else for(long t:topics){
-   var active=jdbc.queryForList("select active from topic where id=?",Boolean.class,t);
-   if(active.isEmpty()||!oldTopics.contains(t)&&!active.getFirst()){error(errors,"topicIds","Chủ đề không tồn tại hoặc đang tắt");break;}
+  else if(!topics.isEmpty()){
+   var active=new HashMap<Long,Boolean>();
+   jdbc.query("select id,active from topic where id in ("+ComboQueryService.marks(topics.size())+")",rs->{active.put(rs.getLong(1),rs.getBoolean(2));},topics.toArray());
+   if(topics.stream().anyMatch(t->!active.containsKey(t)||!oldTopics.contains(t)&&!active.get(t)))error(errors,"topicIds","Chủ đề không tồn tại hoặc đang tắt");
   }
   var ages=w.ageGroups()==null?List.<String>of():w.ageGroups();
   if(new HashSet<>(ages).size()!=ages.size()||!BookValidation.AGES.containsAll(ages))error(errors,"ageGroups","Độ tuổi không hợp lệ");
-  var books=ids(w.bookCopyIds(),"bookCopyIds");
+  var books=ids(w.bookCopyIds(),"bookCopyIds",errors);
   if(new HashSet<>(books).size()!=books.size())error(errors,"bookCopyIds","Mỗi mã sách chỉ chọn một lần");
   if(books.size()>MAX_BOOKS)error(errors,"bookCopyIds","Combo có tối đa 50 sách");
   if(!books.isEmpty()&&jdbc.queryForObject("select count(*) from book_copy where id in ("+ComboQueryService.marks(books.size())+")",Long.class,books.toArray())!=new HashSet<>(books).size())
@@ -141,13 +146,15 @@ public class ComboService {
   return new Input(name,description,price,topics,ages,books,media);
  }
  private static void error(Map<String,List<String>> errors,String field,String message){errors.computeIfAbsent(field,k->new ArrayList<>()).add(message);}
- private static List<Long> ids(List<String> raw,String field){
+ /** The ids that parse; each bad one adds a field error (once per field) instead of stopping the check. */
+ private static List<Long> ids(List<String> raw,String field,Map<String,List<String>> errors){
   if(raw==null)return List.of();
-  var out=new ArrayList<Long>();for(String s:raw)out.add(id(s,field));return out;
+  var out=new ArrayList<Long>();for(String s:raw){var v=id(s,field,errors);if(v!=null)out.add(v);}return out;
  }
- private static long id(String raw,String field){
+ private static Long id(String raw,String field,Map<String,List<String>> errors){
   try{long v=Long.parseLong(raw.strip());if(v>0)return v;}catch(RuntimeException e){}
-  throw AdminApiException.field(field,"Mã không hợp lệ");
+  if(!errors.getOrDefault(field,List.of()).contains("Mã không hợp lệ"))error(errors,field,"Mã không hợp lệ");
+  return null;
  }
  /** A photo joins only as a finished combo upload of this owner, or one already on this combo. */
  private void requireImages(List<UUID> media,AdminUser actor,Long combo){

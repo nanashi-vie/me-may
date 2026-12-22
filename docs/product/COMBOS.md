@@ -114,10 +114,11 @@ lựa chọn**. Cảnh báo khi mô tả có số + "cuốn"/"quyển" hoặc ch
 - Menu desktop và mobile có link **Combo sách** → `/combo-sach` thay cho "Bộ sưu tập ▾".
 - `/combo-sach`: chỉ combo khả dụng, mới xuất bản trước, phân trang như `/sach`. Thẻ: ảnh đại diện không cắt
   (`object-fit: contain` trên nền), tên, "N cuốn", giá combo, dòng giá lẻ + tiết kiệm nếu có. Chưa có bộ lọc.
-- `/combo-sach/{tên-không-dấu}-cb-000001`: breadcrumb, tên, mã, số cuốn, thư viện ảnh (lightbox của trang sách),
-  giá, giá lẻ/tiết kiệm, nút **Liên hệ Mẹ Mây** (tin Zalo có mã CB, tên, link), mô tả, **Combo bao gồm** (ảnh
-  bìa nhỏ lazy, tên, mã, khoảng giá, link sang trang sách nếu sách Xuất bản; sách Ẩn chỉ hiện tên) và **Combo
-  liên quan** (tối đa 6 combo khả dụng chung ít nhất một chủ đề).
+- `/combo-sach/{tên-không-dấu}-cb-000001`: breadcrumb, tên, mã, số cuốn, thư viện ảnh (lightbox riêng: dùng
+  file tới 1600 px, Esc đóng và trả focus về ảnh đã bấm), giá, giá lẻ/tiết kiệm, nút **Liên hệ Mẹ Mây** (tin
+  Zalo có mã CB, tên, link), mô tả, **Combo bao gồm** (ảnh bìa nhỏ WebP 320, dự phòng JPG, lazy; tên, mã,
+  khoảng giá, link sang trang sách nếu sách Xuất bản; sách Ẩn chỉ hiện tên) và **Combo liên quan** (tối đa 6
+  combo khả dụng chung ít nhất một chủ đề).
 - Combo Xuất bản đã hết vẫn mở được bằng link, không có nhãn hết; Ẩn/Lưu trữ trả 404.
 - Trang sách lẻ: khối **Sách này có trong combo** dưới phần thông tin chính, chỉ combo khả dụng chứa đúng mã
   đang xem; lấy từ `combos[]` của `GET /books/{slug}/related`, không thêm request. Không có thì không render.
@@ -135,7 +136,7 @@ lựa chọn**. Cảnh báo khi mô tả có số + "cuốn"/"quyển" hoặc ch
 | GET | `/api/v1/admin/combos?q&status&stock&page&size` | Page `ComboSummary` (`inStock`, `blockers`, `sold`, `itemCount`) |
 | GET | `/api/v1/admin/combos/{id}` | `ComboDetail`: thông tin, `books` (còn bán, publication, `sharedWith`), ảnh, giá tham chiếu |
 | POST | `/api/v1/admin/combos` | `{name, description, priceVnd, topicIds, ageGroups, bookCopyIds, mediaIds, status, sourceComboId, requestId}` → 201 |
-| PUT | `/api/v1/admin/combos/{id}` | Như POST + `version`, không `sourceComboId`/`requestId`; `status` trống là giữ nguyên |
+| PUT | `/api/v1/admin/combos/{id}` | Như POST + `version`, không `sourceComboId`/`requestId`; `status` trống là giữ nguyên; thiếu `bookCopyIds` → 400 (gửi `[]` để bỏ hết sách) |
 | PATCH | `/api/v1/admin/combos/{id}/status` | `{version, status}` |
 | POST/GET | `/api/v1/admin/combos/uploads[/{id}[/content]]` | Upload ảnh (202 + job), trạng thái, xem trước |
 | GET | `/api/v1/admin/combos/books?ids&exclude`, `/picker?q`, `/images/{mediaId}/content` | Sách đang chọn; picker cho đơn; ảnh đã lưu (OWNER/STAFF) |

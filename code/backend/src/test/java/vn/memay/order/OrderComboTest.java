@@ -10,12 +10,14 @@ import vn.memay.support.*;
 import java.io.ByteArrayInputStream;
 import java.net.http.HttpResponse;
 import java.util.*;
+import java.util.concurrent.*;
+import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 import static vn.memay.order.OrderDtos.*;
 import static vn.memay.support.AdminHttpClient.*;
 /** Spec COMBO §5.5: a combo joins an order as one catalogue line per book, taking stock once. */
 class OrderComboTest extends OrderShippingTestSupport {
- @Autowired OrderSplitService split;@Autowired OrderKeepService keep;@Autowired OrderExcelExport export;@Autowired OrderImportService imports;
+ @Autowired OrderSplitService split;@Autowired org.springframework.transaction.PlatformTransactionManager transactions;@Autowired OrderKeepService keep;@Autowired OrderExcelExport export;@Autowired OrderImportService imports;
  @Value("${local.server.port}") int port;
  AdminHttpClient api;
  @BeforeEach void login()throws Exception{api=new AdminHttpClient(port);api.login(owner.getEmail());lots("Lô combo");}
@@ -64,6 +66,10 @@ class OrderComboTest extends OrderShippingTestSupport {
   assertThat(rows.stream().map(r->(Long)r.get("book_copy_id")).toList()).containsExactlyElementsOf(books);
   for(long b:books)assertThat(stockOf(b)).isEqualTo(1);
   assertThat(sold(c)).isTrue();
+  // Weight and COD are refreshed as for any added line, once all five are in.
+  var o=jdbc.queryForMap("select parcel_weight_grams,cod_needs_review from orders where id=?",order);
+  assertThat(((Number)o.get("parcel_weight_grams")).longValue()).isEqualTo(rows.stream().mapToLong(r->(Long)r.get("unit_weight_grams")).sum()).isPositive();
+  assertThat(o.get("cod_needs_review")).isEqualTo(true);
   var detail=api.send("GET","/api/v1/admin/orders/"+order,null,false);
   assertThat(tree(detail).path("items").get(0).path("comboCode").asString()).isEqualTo(comboCode(c));
   assertThat(tree(detail).path("items").get(0).path("comboId").asString()).isEqualTo(Long.toString(c));
@@ -71,6 +77,56 @@ class OrderComboTest extends OrderShippingTestSupport {
   var again=ok(order,body);
   assertThat(again.path("version").asLong()).isEqualTo(1);assertThat(rows(order)).hasSize(5);
   for(long b:books)assertThat(stockOf(b)).isEqualTo(1);
+ }
+
+ /** A combo edit holds the combo row: the add waits, then sees the new books and writes nothing. */
+ @Test void addWaitingOnAComboEditSeesItChanged()throws Exception{
+  var books=books(3,1);long c=combo("HIDDEN",30000,books);long order=draft();var body=body(order,c,lines(books,each(3,10000),null));
+  var held=new CountDownLatch(1);var release=new CountDownLatch(1);
+  try(var pool=Executors.newFixedThreadPool(2)){
+   var editor=pool.submit(()->new TransactionTemplate(transactions).execute(s->{
+    jdbc.queryForList("select id from combo where id=? for update",c);
+    jdbc.update("delete from combo_item where combo_id=? and book_copy_id=?",c,books.get(2));held.countDown();
+    try{release.await(20,TimeUnit.SECONDS);}catch(InterruptedException e){throw new IllegalStateException(e);}return null;}));
+   try{
+    assertThat(held.await(20,TimeUnit.SECONDS)).as("the other session took its lock").isTrue();var add=pool.submit(()->post(order,body));
+    awaitLockWait("from combo where id=");
+    release.countDown();editor.get(20,TimeUnit.SECONDS);
+    refused(add.get(20,TimeUnit.SECONDS),409,"combo_changed");
+   }finally{release.countDown();}
+  }
+  assertThat(rows(order)).isEmpty();assertThat(version(order)).isZero();for(long b:books)assertThat(stockOf(b)).isEqualTo(1);
+ }
+ /** An add holds the combo (share) while it waits on a book: the edit of its books waits, then finds the combo sold. */
+ @Test void editWaitingOnAnAddFindsTheComboSold()throws Exception{
+  var books=books(3,1);long c=combo("HIDDEN",30000,books);long order=draft();var body=body(order,c,lines(books,each(3,10000),null));
+  var editApi=new AdminHttpClient(port);editApi.login(owner.getEmail());
+  var edit=new HashMap<String,Object>();edit.put("version",0);edit.put("name","Combo thử");edit.put("priceVnd",30000);edit.put("topicIds",List.of());edit.put("ageGroups",List.of());
+  edit.put("bookCopyIds",books.subList(0,2).stream().map(String::valueOf).toList());edit.put("mediaIds",List.of());
+  var held=new CountDownLatch(1);var release=new CountDownLatch(1);
+  try(var pool=Executors.newFixedThreadPool(3)){
+   var holder=pool.submit(()->new TransactionTemplate(transactions).execute(s->{
+    jdbc.queryForList("select id from book_copy where id=? for update",books.get(1));held.countDown();
+    try{release.await(20,TimeUnit.SECONDS);}catch(InterruptedException e){throw new IllegalStateException(e);}return null;}));
+   try{
+    assertThat(held.await(20,TimeUnit.SECONDS)).as("the other session took its lock").isTrue();var add=pool.submit(()->post(order,body));
+    awaitLockWait("from book_copy where id=");
+    var change=pool.submit(()->editApi.send("PUT","/api/v1/admin/combos/"+c,json(edit),true));
+    awaitLockWait("from combo where id=");
+    release.countDown();holder.get(20,TimeUnit.SECONDS);
+    assertThat(add.get(20,TimeUnit.SECONDS).statusCode()).isEqualTo(200);
+    refused(change.get(20,TimeUnit.SECONDS),409,"combo_items_locked");
+   }finally{release.countDown();}
+  }
+  assertThat(rows(order)).hasSize(3);assertThat(jdbc.queryForList("select book_copy_id from combo_item where combo_id=? order by position",Long.class,c)).containsExactlyElementsOf(books);
+ }
+ /** Waits until another session blocks on a row lock in a statement containing the given text. */
+ void awaitLockWait(String statement)throws InterruptedException{
+  for(int i=0;i<400;i++){
+   if(jdbc.queryForObject("select count(*) from pg_stat_activity where wait_event_type='Lock' and pid<>pg_backend_pid() and query like ?",Long.class,"%"+statement+"%")>0)return;
+   Thread.sleep(25);
+  }
+  throw new AssertionError("no session waits on: "+statement);
  }
 
  @Test void oneMissingBookAddsNothing()throws Exception{

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap, combineLatest } from 'rxjs';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
-import { PageMetadata } from '../../../core/page-metadata';
+import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { Pagination } from '../../../shared/pagination/pagination';
 import { PublicApi } from '../../catalogue/public-api';
@@ -74,7 +74,7 @@ export class ComboListPage {
     }
     const c = this.i18n.t().catalogue.combo;
     const n = this.pageNumber();
-    this.meta.set(c.listTitle + ' | Mẹ Mây', c.listDescription, '/combo-sach' + (n > 1 ? '?page=' + n : ''));
+    this.meta.set(siteTitle(c.listTitle), c.listDescription, '/combo-sach' + (n > 1 ? '?page=' + n : ''));
   }
 
   changePage(zeroBased: number) {

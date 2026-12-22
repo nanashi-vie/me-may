@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { HttpResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ComboImages } from '../combo-images/combo-images';
 import { ComboEditor } from './combo-editor';
 import { ComboApi } from '../combo-api';
 import { ComboBook, ComboDetail } from '../combo-model';
 import { OrderApi } from '../../orders/order-api';
+import { CatalogCandidate } from '../../orders/order-models';
 import { TopicApi } from '../../topics/topic-api';
 import { AdminHttp } from '../../../../core/auth/admin-http';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -18,6 +19,12 @@ const book = (n: number, over: Partial<ComboBook> = {}): ComboBook => ({
   priceMaxVnd: 100000, salePriceVnd: null, referenceVnd: 100000, weightG: 300, stock: 2,
   publication: 'PUBLISHED', trashed: false, sharedWith: [], ...over,
 });
+const candidate = (id: string, bookCode: string): CatalogCandidate => ({
+  id, listingId: id, bookCode, title: 'Ocean ' + id, weightG: 1, priceMinVnd: 1, priceMaxVnd: 1, stock: 2,
+  publication: 'PUBLISHED', version: 1, coverUrl: null, salePriceVnd: null, flashSaleCampaignId: null,
+  reservedQuantity: 0, totalStock: 2, exact: false,
+});
+const page = (items: CatalogCandidate[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 });
 const detail = (over: Partial<ComboDetail> = {}): ComboDetail => ({
   id: '7', code: 'CB-000007', name: 'Combo gốc', coverUrl: null, itemCount: 3, priceVnd: 250000, status: 'PUBLISHED',
   inStock: true, blockers: [], sold: false, version: 4, createdAt: '', description: 'Bộ 3 cuốn về biển',
@@ -127,11 +134,36 @@ describe('ComboEditor', () => {
     expect(el.querySelector('.combo-footer')).toBeNull();
   });
 
-  it('shows one full-width Lưu for a published combo and two buttons for a new one', () => {
+  it('gives a published combo one Lưu in the left half of the same two-column footer', () => {
     const published = setup({ id: '7' });
     published.fixture.detectChanges();
-    const labels = Array.from(published.el.querySelectorAll('.combo-footer button')).map((b) => b.textContent?.trim());
+    const footer = published.el.querySelector('.combo-footer')!;
+    const labels = Array.from(footer.querySelectorAll('button')).map((b) => b.textContent?.trim());
     expect(labels).toEqual(['Lưu']);
+    expect(footer.classList.contains('single')).toBe(false);
+  });
+
+  it('explains a combo whose books are locked by an order', () => {
+    const update = vi.fn(() => throwError(() => ({ status: 409, error: { error: 'combo_items_locked' } })));
+    const { c, fixture, el } = setup({ id: '7', api: { update } });
+    c.touch();
+    c.save(null);
+    fixture.detectChanges();
+    expect(el.querySelector('p.error')?.textContent).toContain('Combo đã có trong đơn nên không đổi được sách. Muốn đổi sách thì Nhân bản.');
+    expect(c.dirty()).toBe(true);
+  });
+
+  it('keeps the typed changes on a version conflict and says to reload', () => {
+    const update = vi.fn(() => throwError(() => ({ status: 409, error: { error: 'version_conflict' } })));
+    const { c, fixture, el } = setup({ id: '7', api: { update } });
+    c.name.set('Tên mới');
+    c.touch('name');
+    c.save(null);
+    fixture.detectChanges();
+    expect(update).toHaveBeenCalledWith('7', expect.objectContaining({ version: 4 }));
+    expect(el.querySelector('p.error')?.textContent).toContain('Combo đã được sửa ở phiên khác. Tải lại trang để xem bản mới; phần đang nhập chưa bị mất.');
+    expect(c.name()).toBe('Tên mới');
+    expect(c.dirty()).toBe(true);
   });
 
   it('new combo footer has Lưu (Ẩn) and Lưu và xuất bản', () => {
@@ -226,5 +258,81 @@ describe('ComboEditor', () => {
     const { c } = setup();
     expect(c.percent(12.5)).toBe('12,5%');
     expect(c.percent(25)).toBe('25,0%');
+  });
+  it('queues Enter typed before the results arrive and reads the code from the box', () => {
+    const answer = new Subject<ReturnType<typeof page>>();
+    const { c, el, fixture } = setup();
+    (TestBed.inject(OrderApi).catalog as unknown) = vi.fn(() => answer);
+    const input = el.querySelector<HTMLInputElement>('input[name="finder"]')!;
+    // The box is ahead of the model while a word is still being composed.
+    input.value = 'mm101';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(c.books()).toEqual([]);
+    answer.next(page([candidate('8', 'MM-000101'), candidate('9', 'MM-001010')]));
+    fixture.detectChanges();
+    expect(c.books().map((b) => b.bookCopyId)).toEqual(['8']);
+    expect(c.query()).toBe('');
+  });
+
+  it('says not found when a queued code has no exact match', () => {
+    const { c } = setup();
+    (TestBed.inject(OrderApi).catalog as unknown) = vi.fn(() => of(page([candidate('9', 'MM-001010')])));
+    c.enter('MM-000101');
+    expect(c.books()).toEqual([]);
+    expect(c.notice()).toBe('Không tìm thấy sách phù hợp.');
+  });
+
+  it('drops a queued Enter once the text changes', () => {
+    const answer = new Subject<ReturnType<typeof page>>();
+    const { c } = setup();
+    (TestBed.inject(OrderApi).catalog as unknown) = vi.fn(() => answer);
+    c.enter('MM-000101');
+    c.onQuery('MM-0001012');
+    answer.next(page([candidate('8', 'MM-000101')]));
+    expect(c.books()).toEqual([]);
+  });
+
+  it('wires the book finder as a combobox that owns its listbox', () => {
+    const { c, el, fixture } = setup();
+    const input = el.querySelector<HTMLInputElement>('input[name="finder"]')!;
+    expect(input.getAttribute('role')).toBe('combobox');
+    expect(input.getAttribute('aria-controls')).toBe('combo-book-results');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    c.results.set([candidate('8', 'MM-000101'), candidate('9', 'MM-000102')]);
+    fixture.detectChanges();
+    const list = el.querySelector('#combo-book-results')!;
+    expect(list.getAttribute('role')).toBe('listbox');
+    const options = Array.from(list.children);
+    expect(options.map((o) => o.getAttribute('role'))).toEqual(['option', 'option']);
+    expect(list.querySelector('button')).toBeNull();
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-activedescendant')).toBe('combo-book-1');
+    expect(options[1].getAttribute('aria-selected')).toBe('true');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(c.books().map((b) => b.bookCopyId)).toEqual(['9']);
+  });
+
+  it('clears the error of a field once that field changes', () => {
+    const create = vi.fn(() => throwError(() => ({ status: 400, error: { error: 'validation_error', fieldErrors: {
+      name: ['Tên quá dài'], priceVnd: ['Nhập giá combo'], topicIds: ['Chủ đề không còn'] } } })));
+    const { c, fixture, el } = setup({ api: { create } });
+    c.name.set('Combo');
+    c.save('HIDDEN');
+    c.setPrice(120000);
+    expect(c.fe('priceVnd')).toEqual([]);
+    expect(c.fe('name')).toEqual(['Tên quá dài']);
+    fixture.detectChanges();
+    const name = el.querySelector<HTMLInputElement>('input[name="name"]')!;
+    name.value = 'Combo mới';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(c.fe('name')).toEqual([]);
+    expect(c.fe('topicIds')).toEqual(['Chủ đề không còn']);
+    c.toggle(c.topicIds, '2');
+    expect(c.fe('topicIds')).toEqual([]);
   });
 });

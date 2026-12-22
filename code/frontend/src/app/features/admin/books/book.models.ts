@@ -40,6 +40,7 @@ export interface BookWrite {
   ageGroups: AgeGroup[];
   readingLevel: ReadingLevel | null;
   readingVideoUrl: string | null;
+  /** Kept for API compatibility and ignored: collections are retired. */
   collectionIds: string[];
   topicIds?: string[];
 }

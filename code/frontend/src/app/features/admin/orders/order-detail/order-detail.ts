@@ -905,6 +905,8 @@ export class OrderDetailPage {
           this.itemForm()?.fieldErrors.set(e.error?.fieldErrors ?? {});
           // The combo picked is gone or different now: it has to be picked again, nothing else is lost.
           if (['combo_changed', 'combo_retired'].includes(e.error?.error)) this.itemForm()?.comboRefused();
+          // Stock moved meanwhile: the books show their stock again, so the same request is not sent twice.
+          if (['stock_changed', 'stock_conflict'].includes(e.error?.error)) this.itemForm()?.comboStockChanged();
         }
         this.itemForm()?.error.set(orderError(stockMoved ? { ...e, error: { ...e.error, error: 'stock_changed' } } : e));
         // Merged or renamed on another page meanwhile: what was typed stays, the list is read again.
