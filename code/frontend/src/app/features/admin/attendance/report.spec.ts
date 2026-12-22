@@ -12,8 +12,8 @@ const MONDAY = '2026-12-14';
 const URL_ALL = `/admin/cham-cong/bao-cao?week=${MONDAY}&tab=all`;
 
 beforeAll(() => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.open = false; };
 });
 
 function summary(week: string): WeekSummary {

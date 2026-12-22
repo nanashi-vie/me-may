@@ -7023,3 +7023,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`25.05s`)**; `build` & `build:workers` đạt (`0` lỗi; không phát sinh cảnh báo style budget mới ở `public-layout.scss`, giữ nguyên 4 cảnh báo cũ: `initial` `509.86 kB`, `search-bar.scss` `6.14 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`). Chưa kiểm trực quan bằng trình duyệt tự động (Chrome DevTools MCP trước đó trả `403`).
 - **Trạng thái Git**: commit trên `dev` (chưa push, chưa merge `main`).
 - **Tiếp theo**: owner kiểm trực quan cụm 3 nút góc phải header trên `dev` rồi quyết định push `origin/dev`.
+
+### 2026-12-22 — TEST-FLAKY-DIALOG-01 — 3 test sửa ca chấm công lúc đạt lúc trượt
+
+- **Phạm vi**: owner yêu cầu sửa 3 test chập chờn của `shift-edit-dialog.spec.ts`. Chỉ đổi file test. Trước đó `dev` đã push tới `cd88c142` theo yêu cầu owner.
+- **Nguyên nhân**: spec gán hộp thoại giả bằng `??=`, nên khi `book-status-actions.spec.ts` chạy trước trong cùng worker và để lại `vi.fn()` rỗng thì hộp thoại không bao giờ mở. Kết quả phụ thuộc thứ tự chạy.
+- **Sửa**: đổi `??=` thành `=` ở `shift-edit-dialog.spec.ts` và `report.spec.ts` (cùng mẫu, chưa từng thấy trượt). Không còn chỗ nào trong `src` dùng `prototype… ??=`.
+- **Kiểm tra** (`code/frontend`): cài sẵn stub rỗng thì bản cũ của `shift-edit-dialog` trượt đúng 3 test, bản mới 6/6; `report` 10/10. `npm test` ba lần liên tiếp 1389/1389. Backend và build không chạy lại vì không đổi code.
+- **Git**: commit trên `dev` local, chưa push.

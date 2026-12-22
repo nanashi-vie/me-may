@@ -5,9 +5,9 @@ import { AttendanceApi, ShiftView } from './attendance-api';
 import { ShiftEditDialog } from './shift-edit-dialog';
 
 beforeAll(() => {
-  // jsdom has no modal dialogs.
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+  // jsdom has no modal dialogs. Always assign: another spec in the same worker may have left an empty stub.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.open = false; };
 });
 
 const closed: ShiftView = {
