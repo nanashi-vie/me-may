@@ -7070,4 +7070,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - **Yêu cầu (owner)**: khoảng cách hai mép dòng chạy như trước. Khung về giữa, tối đa `680px`, mờ dần hai mép (mobile hết bề ngang trừ lề 12px); vẫn chỉ một câu, trượt hết mới lặp. Sửa `code/frontend/src/styles.scss`, `docs/product/DESIGN.md`.
 - **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt; trình duyệt trong app 1700 và 375 px.
-- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+- **Git**: push `origin/dev` theo yêu cầu owner (22/12) cùng `5ad31968`, `103f6aa4`; chưa merge `main`, chưa deploy. **Tiếp theo**: owner nghiệm thu trên điện thoại thật rồi tự merge `main`.
