@@ -60,7 +60,7 @@ export class QuickNoteDialog {
         switchMap((ask) => {
           if (!ask) return of(null);
           return timer(300).pipe(
-            switchMap(() => this.customers.list({ q: ask.query.normalize('NFC'), status: 'ACTIVE', page: 0, size: 6 })),
+            switchMap(() => this.customers.list({ q: ask.query, status: 'ACTIVE', page: 0, size: 6 })),
             map((page) => ({ ask, rows: page.items, failed: false })),
             catchError(() => of({ ask, rows: [] as CustomerSummary[], failed: true })),
           );
@@ -184,7 +184,8 @@ export class QuickNoteDialog {
 
   save(event?: Event) {
     event?.preventDefault();
-    if (this.busy() || this.length() > NOTE_MAX) return;
+    // A list still on its way may hold the customer meant by the "@".
+    if (this.busy() || this.searching() || this.length() > NOTE_MAX) return;
     const text = this.text().trim();
     if (!text) return this.error.set('Nhập nội dung ghi chú.');
     this.closeSuggestions();
@@ -195,9 +196,9 @@ export class QuickNoteDialog {
     const note = this.editing();
     (note ? this.api.update(note.id, note.version, body) : this.api.create(body)).subscribe({
       next: (saved) => {
+        this.store.saved(saved);
         this.busy.set(false);
         this.close();
-        this.store.saved(saved);
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);

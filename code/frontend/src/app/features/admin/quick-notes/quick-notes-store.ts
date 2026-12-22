@@ -38,6 +38,8 @@ export class QuickNotesStore {
 
   private read?: Subscription;
   private lastRead = -Infinity;
+  /** The server no longer knows this session. The next read that is asked for tries again. */
+  private signedOut = false;
   private lastActivity = Date.now();
   /** Changes whenever a write starts or ends; a read that saw it change is out of date. */
   private revision = 0;
@@ -71,7 +73,12 @@ export class QuickNotesStore {
       this.document.removeEventListener('visibilitychange', shown);
     });
     effect(() => {
-      if (this.signedIn()) untracked(() => this.load());
+      const signedIn = this.signedIn();
+      untracked(() => {
+        // The dialog goes away with the user, without a chance to let go.
+        if (signedIn) this.load();
+        else this.holders.set(new Set());
+      });
     });
   }
 
@@ -87,13 +94,14 @@ export class QuickNotesStore {
     if (!this.signedIn() || this.ticking().size) return;
     this.read?.unsubscribe();
     this.lastRead = Date.now();
+    this.signedOut = false;
     const revision = this.revision;
     this.read = this.api.list().subscribe({
       next: (list) => {
         if (revision === this.revision) this.apply(list);
       },
       // The outage banner already tells; the old notes stay until the next beat.
-      error: () => undefined,
+      error: (error: HttpErrorResponse) => (this.signedOut = error.status === 401),
     });
   }
 
@@ -106,6 +114,7 @@ export class QuickNotesStore {
   saved(note: QuickNote) {
     this.revision++;
     this.failure.set('');
+    this.clock.set(Date.now() + this.offset);
     this.items.update((items) => [...items.filter((n) => n.id !== note.id), note]);
     this.markSeen(note.id);
     this.arrange(this.holders().has('bubble'));
@@ -151,7 +160,7 @@ export class QuickNotesStore {
   private beat() {
     this.clock.set(Date.now() + this.offset);
     const reading = this.read && !this.read.closed;
-    if (!reading && this.document.visibilityState === 'visible' && Date.now() - this.lastActivity < IDLE_MS) this.load();
+    if (!reading && !this.signedOut && this.document.visibilityState === 'visible' && Date.now() - this.lastActivity < IDLE_MS) this.load();
   }
 
   private onActivity() {

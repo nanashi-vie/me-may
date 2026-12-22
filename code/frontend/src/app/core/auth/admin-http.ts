@@ -25,6 +25,10 @@ export class AdminHttp {
   get<T>(path: string, params?: HttpParams): Observable<T> {
     return this.guarded(this.http.get<T>('/api/v1/admin' + path, { ...this.options, params }));
   }
+  /** For reads nobody asked for: a 401 here does not end the session, which would empty forms being filled in. */
+  background<T>(path: string): Observable<T> {
+    return this.http.get<T>('/api/v1/admin' + path, this.options);
+  }
   download(path:string,params?:HttpParams):Observable<Blob> {
     return this.guarded(this.http.get('/api/v1/admin'+path,{...this.options,params,responseType:'blob'}));
   }

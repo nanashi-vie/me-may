@@ -170,9 +170,38 @@ describe('when it asks', () => {
     vi.advanceTimersByTime(MIN);
     expect(reads).toHaveLength(3);
     user.set(null);
-    reads.at(-1)!.error(failure(401));
     vi.advanceTimersByTime(3 * MIN);
     expect(reads).toHaveLength(3);
+  });
+
+  it('stops asking after 401 until someone signs in again or comes back to the tab', () => {
+    const store = create();
+    answer([note('1')]);
+    vi.advanceTimersByTime(MIN);
+    reads.at(-1)!.error(failure(401));
+    vi.advanceTimersByTime(3 * MIN);
+    expect(reads).toHaveLength(2);
+    expect(ids(store)).toEqual(['1']);
+    show('hidden');
+    show('visible'); // signed in again in another tab
+    expect(reads).toHaveLength(3);
+    reads.at(-1)!.error(failure(401));
+    user.set(null);
+    TestBed.tick();
+    user.set({ id: 1, role: 'OWNER' });
+    TestBed.tick();
+    expect(reads).toHaveLength(4);
+    answer([]);
+    vi.advanceTimersByTime(MIN);
+    expect(reads).toHaveLength(5);
+  });
+
+  it('lets go of the places when the session ends with the dialog open', () => {
+    const store = create();
+    store.hold('dialog', true);
+    user.set(null);
+    TestBed.tick();
+    expect(store.held()).toBe(false);
   });
 
   it('removes its timer and listeners on destroy', () => {
@@ -308,6 +337,14 @@ describe('order and dots', () => {
     vi.advanceTimersByTime(MIN);
     expect(ids(store)).toEqual([]);
   });
+});
+
+it('reads the time again when a note is saved, so its time left is right', () => {
+  const store = create();
+  answer([]);
+  vi.advanceTimersByTime(45_000);
+  store.saved(note('5'));
+  expect(store.now()).toBe(T0 + 45_000);
 });
 
 describe('ticking off', () => {

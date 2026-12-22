@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { expect, it } from 'vitest';
+import { AuthService } from '../../../core/auth/auth.service';
 import { QuickNoteApi } from './quick-note-api';
 
 function setup() {
@@ -22,6 +23,20 @@ it('reads the list', () => {
   expect(r.request.method).toBe('GET');
   r.flush({ serverTime: '2026-12-22T00:00:00Z', items: [] });
   expect(items).toEqual([]);
+});
+
+it('a read that gets 401 leaves the session alone, so forms on other pages keep their words', () => {
+  const { api, http } = setup();
+  const auth = TestBed.inject(AuthService);
+  auth.refresh().subscribe();
+  http.expectOne('/api/v1/auth/me').flush({ id: 1, email: 'a@b', role: 'OWNER' });
+  const epoch = auth.epoch();
+  let status = 0;
+  api.list().subscribe({ error: (e) => (status = e.status) });
+  http.expectOne('/api/v1/admin/quick-notes').flush({}, { status: 401, statusText: 'x' });
+  expect(status).toBe(401);
+  expect(auth.user()?.id).toBe(1);
+  expect(auth.epoch()).toBe(epoch);
 });
 
 it('creates, edits and finishes with the version', () => {

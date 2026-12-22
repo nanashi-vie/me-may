@@ -44,12 +44,13 @@ afterEach(() => {
 function setup(items: QuickNote[], role = 'OWNER', rail = false) {
   let current = items;
   const done = vi.fn((..._: unknown[]) => new Subject<QuickNote>());
+  const update = vi.fn((..._: unknown[]) => new Subject<QuickNote>());
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: '**', children: [] }]),
       { provide: AuthService, useValue: { user: signal({ id: 1, email: 'a@b', role }) } },
       { provide: CustomerApi, useValue: {} },
-      { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date(Date.now()).toISOString(), items: current }), setDone: done } },
+      { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date(Date.now()).toISOString(), items: current }), setDone: done, update } },
     ],
   });
   const fixture = TestBed.createComponent(Host);
@@ -62,7 +63,7 @@ function setup(items: QuickNote[], role = 'OWNER', rail = false) {
   const all = (selector: string) => [...el.querySelectorAll<HTMLElement>(selector)];
   const send = (target: EventTarget, event: Event) => { target.dispatchEvent(event); flush(); };
   return {
-    el, store, done, all, flush, send, fixture,
+    el, store, done, update, all, flush, send, fixture,
     marked: vi.spyOn(store, 'markSeen'),
     one: (selector: string) => el.querySelector<HTMLElement>(selector),
     circle: (i: number) => all('.note-circle')[i],
@@ -280,6 +281,50 @@ describe('the bubble', () => {
     t.data([leo]);
     expect(t.one('.note-bubble')).toBeNull();
     expect(t.store.held()).toBe(false);
+  });
+
+  it('keeps every circle where it is while the bubble is open', () => {
+    const many = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => note(from + i));
+    const t = setup(many(1, 10));
+    const shown = () => t.all('.note-circle').map((c) => c.getAttribute('data-note') ?? c.textContent!.trim());
+    t.pointer(t.circle(9), 'pointerenter');
+    t.data([note(11, { contentUpdatedAt: at(1) }), ...many(1, 10)]);
+    expect(shown()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '+1']);
+    // Ticked on another device: its place stays empty, so the next circles do not slide under the mouse.
+    t.data(many(3, 10));
+    expect(t.one('.note-circles')!.children).toHaveLength(10);
+    expect(t.all('.note-gap')).toHaveLength(2);
+    expect(t.one('.note-text')!.textContent).toBe('Việc 10');
+    t.pointer(t.circle(7), 'pointerleave');
+    t.wait(180);
+    expect(t.all('.note-gap')).toHaveLength(0);
+    expect(shown()).toEqual(['3', '4', '5', '6', '7', '8', '9', '10']);
+  });
+
+  it('returns the focus to the edited circle after it moved', () => {
+    const t = setup([leo, note(2)]);
+    t.store.markSeen('1');
+    t.click(t.circle(1));
+    t.click(t.button('Sửa')!);
+    const area = t.el.querySelector('textarea')!;
+    area.value = 'Việc 2 sửa';
+    area.dispatchEvent(new InputEvent('input'));
+    t.send(t.el.querySelector('form')!, new Event('submit', { cancelable: true }));
+    const reply = t.update.mock.results[0].value as Subject<QuickNote>;
+    reply.next(note(2, { text: 'Việc 2 sửa', contentUpdatedAt: at(5), version: 1 }));
+    t.flush();
+    expect(t.circle(0).getAttribute('data-note')).toBe('2');
+    expect(document.activeElement).toBe(t.circle(0));
+  });
+
+  it('ticking in a pinned bubble moves the focus on to what is left', () => {
+    const t = setup([leo, note(2)]);
+    for (const next of ['.note-circle', '.notes-title']) {
+      t.click(t.circle(0));
+      t.one('.note-tick')!.focus();
+      t.click(t.one('.note-tick'));
+      expect(document.activeElement).toBe(t.one(next));
+    }
   });
 
   it('a tap opens the bubble like a click', () => {

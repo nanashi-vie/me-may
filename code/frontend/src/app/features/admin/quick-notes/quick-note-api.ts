@@ -6,7 +6,7 @@ import { QuickNote, QuickNoteList, QuickNoteWrite } from './quick-note-models';
 export class QuickNoteApi {
   private readonly http = inject(AdminHttp);
   list() {
-    return this.http.get<QuickNoteList>('/quick-notes');
+    return this.http.background<QuickNoteList>('/quick-notes');
   }
   create(body: QuickNoteWrite) {
     return this.http.mutate<QuickNote>('POST', '/quick-notes', body);

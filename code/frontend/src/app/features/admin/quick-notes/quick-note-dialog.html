@@ -79,7 +79,8 @@
     </p>
     <footer>
       <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Hủy</button>
-      <button type="submit" [disabled]="busy() || length() > max">{{ busy() ? 'Đang lưu…' : 'Lưu' }}</button>
+      <!-- The text keeps the focus, so a customer search goes on. -->
+      <button type="submit" [disabled]="busy() || length() > max" (mousedown)="$event.preventDefault()">{{ busy() ? 'Đang lưu…' : 'Lưu' }}</button>
     </footer>
   </form>
 </dialog>

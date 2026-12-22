@@ -1,7 +1,7 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input,
-  signal, untracked, viewChild,
+  linkedSignal, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink } from '@angular/router';
@@ -22,6 +22,8 @@ const GAP = 12;
  * pressed row of a list. A pinned one stays until it is left on purpose.
  */
 type Opened = { kind: 'note' | 'more' | 'all'; id: string | null; pinned: boolean };
+/** `note` is missing once it is gone. */
+type Circle = { id: string; note?: QuickNote };
 
 @Component({
   selector: 'app-quick-notes',
@@ -40,11 +42,17 @@ export class QuickNotes {
   readonly rail = input(false);
   readonly owner = computed(() => this.user()?.role === 'OWNER');
 
-  readonly circles = computed(() => {
-    const notes = this.store.notes();
-    return notes.length > CIRCLES ? notes.slice(0, CIRCLES - 1) : notes;
-  });
-  readonly hidden = computed(() => this.store.notes().slice(this.circles().length));
+  /** While something is open no circle moves: one that is gone leaves its place empty, and new ones come last. */
+  readonly circles = linkedSignal<{ notes: QuickNote[]; held: boolean }, Circle[]>({
+    source: () => ({ notes: this.store.notes(), held: this.store.held() }),
+    computation: ({ notes, held }, before) => {
+      const kept = held && before ? before.value.map(({ id }) => ({ id, note: notes.find((n) => n.id === id) })) : [];
+      if (kept.length >= CIRCLES - 1) return kept;
+      const all = [...kept, ...notes.filter((n) => !kept.some((c) => c.id === n.id)).map((note) => ({ id: note.id, note }))];
+      return all.length > CIRCLES ? all.slice(0, CIRCLES - 1) : all;
+    },
+  }).asReadonly();
+  readonly hidden = computed(() => this.store.notes().filter((n) => !this.circles().some((c) => c.id === n.id)));
   readonly hiddenUnseen = computed(() => this.hidden().some((n) => this.store.unseen().has(n.id)));
 
   readonly opened = signal<Opened | null>(null);
@@ -156,9 +164,16 @@ export class QuickNotes {
   }
   written() {
     // Without a target the browser goes back to "Ghi chú +" by itself.
-    const target = (this.edited && this.circle(this.edited)) || this.button(this.edited ? '.notes-rail, .note-more' : '.notes-rail');
-    target?.focus();
+    const edited = this.edited;
     this.edited = null;
+    this.focusLater(() => (edited && this.circle(edited)) || this.button(edited ? '.notes-rail, .note-more' : '.notes-rail'));
+  }
+
+  tick(note: QuickNote) {
+    const pinned = this.opened()?.pinned;
+    this.store.tick(note);
+    // The pressed button goes away with its note.
+    if (pinned) this.focusLater(() => this.bubble()?.nativeElement ?? this.button('.note-circle') ?? this.button('.notes-title'));
   }
 
   close() {
@@ -198,7 +213,11 @@ export class QuickNotes {
   }
 
   private focusBubble() {
-    afterNextRender({ read: () => this.bubble()?.nativeElement.focus({ preventScroll: true }) }, { injector: this.injector });
+    this.focusLater(() => this.bubble()?.nativeElement);
+  }
+  /** Once the circles are drawn in their new order. */
+  private focusLater(target: () => HTMLElement | null | undefined) {
+    afterNextRender({ read: () => target()?.focus({ preventScroll: true }) }, { injector: this.injector });
   }
 
   /** Above the circle, or below when there is no room; beside the icon when collapsed. Always inside the window. */

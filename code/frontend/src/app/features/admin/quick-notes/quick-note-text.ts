@@ -16,14 +16,17 @@ export function channelOf(c: CustomerSummary): Channel | null {
     ['INSTAGRAM', c.instagramId],
   ] as const;
   for (const [type, raw] of channels) {
-    const value = (raw ?? '').trim().replace(/^@+/, '').trim();
+    const value = bare(raw ?? '');
     if (value) return { type, value };
   }
   return null;
 }
 
+/** The tag brings its own "@". */
+const bare = (name: string) => name.trim().replace(/^@+/, '').trim();
+
 export function mentionLabel(c: CustomerSummary): string {
-  return channelOf(c)?.value ?? c.fullName.trim();
+  return channelOf(c)?.value ?? bare(c.fullName);
 }
 
 /** What is being typed after "@", up to the caret; names may have spaces. */
@@ -33,7 +36,7 @@ export function mentionQuery(text: string, caret: number): { start: number; quer
   if (start < 0 || (start > 0 && !/\s/.test(head[start - 1]))) return null;
   const typed = head.slice(start + 1);
   if (!typed || typed.length > QUERY_MAX || /^\s|\n/.test(typed)) return null;
-  return { start, query: typed.trim() };
+  return { start, query: typed.trim().normalize('NFC') };
 }
 
 export function insertMention(text: string, start: number, caret: number, label: string) {
@@ -64,8 +67,9 @@ export function noteTone(note: QuickNote): number | null {
   return id ? Number(id) % 6 : null;
 }
 
+/** Hours leave a minute of slack, since the clock here may be that far behind. */
 export function remaining(ms: number): string {
   if (ms < HOUR) return `còn ${Math.max(1, Math.ceil(ms / 60_000))} phút`;
-  if (ms < 24 * HOUR) return `còn ${Math.ceil(ms / HOUR)} tiếng`;
+  if (ms < 24 * HOUR) return `còn ${Math.ceil((ms - 60_000) / HOUR)} tiếng`;
   return `còn ${Math.round(ms / (24 * HOUR))} ngày`;
 }

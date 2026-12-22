@@ -221,6 +221,33 @@ it('stops searching longer words after an empty answer', () => {
   expect(t.customers.list).toHaveBeenCalledTimes(2);
 });
 
+it('searches again when a separate accent key turns the word into another one', () => {
+  const t = setup();
+  t.open();
+  t.type('@Pha');
+  t.found([]);
+  t.type('@Pha\u0323');
+  vi.advanceTimersByTime(300);
+  expect(t.customers.list.mock.lastCall![0]).toMatchObject({ q: 'Phạ' });
+});
+
+it('pressing Lưu while customers are still being looked up waits for them', () => {
+  const t = setup();
+  t.open();
+  t.type('@leo');
+  const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  t.submit().dispatchEvent(press);
+  expect(press.defaultPrevented).toBe(true); // so the text keeps the focus and the search goes on
+  t.submit().click();
+  t.flush();
+  expect(t.api.create).not.toHaveBeenCalled();
+  t.found([customer()]);
+  expect(t.options()).toHaveLength(1);
+  t.key('Enter');
+  t.submit().click();
+  expect(t.api.create).toHaveBeenCalledWith({ text: '@Leo', mention: { customerId: '12', label: 'Leo' }, ttlHours: 24 });
+});
+
 it('drops the link when the tag is changed', () => {
   const t = setup();
   t.open();

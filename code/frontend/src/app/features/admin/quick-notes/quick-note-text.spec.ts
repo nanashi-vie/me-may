@@ -27,6 +27,7 @@ describe('names in a tag', () => {
   it('falls back to the customer name', () => {
     expect(mentionLabel(customer({ tiktokId: 'leo' }))).toBe('leo');
     expect(mentionLabel(customer({ fullName: ' Phạm Lan ' }))).toBe('Phạm Lan');
+    expect(mentionLabel(customer({ fullName: '@leo.shop' }))).toBe('leo.shop');
   });
 });
 
@@ -77,5 +78,8 @@ describe('showing a tag', () => {
 const MIN = 60_000, HOUR = 60 * MIN;
 it.each([
   [30_000, 'còn 1 phút'], [59 * MIN, 'còn 59 phút'], [HOUR, 'còn 1 tiếng'], [8 * HOUR + 10 * MIN, 'còn 9 tiếng'],
-  [24 * HOUR, 'còn 1 ngày'], [71.9 * HOUR, 'còn 3 ngày'], [-5, 'còn 1 phút'],
+  [24 * HOUR, 'còn 1 ngày'],
+  // The clock here may be up to a minute behind: a new 12-hour note is not 13 hours away.
+  [12 * HOUR + 50_000, 'còn 12 tiếng'], [HOUR + 50_000, 'còn 1 tiếng'], [24 * HOUR + 50_000, 'còn 1 ngày'],
+  [71.9 * HOUR, 'còn 3 ngày'], [-5, 'còn 1 phút'],
 ])('%d ms left reads %s', (ms, text) => expect(remaining(ms)).toBe(text));

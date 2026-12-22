@@ -28,26 +28,30 @@
   } @else {
     <ng-container *ngTemplateOutlet="head" />
     <div class="note-circles">
-      @for (n of circles(); track n.id) {
-        <button
-          type="button"
-          class="note-circle {{ toneClass(n) }}"
-          [attr.data-note]="n.id"
-          [attr.aria-label]="label(n)"
-          [attr.aria-expanded]="opened()?.kind === 'note' && opened()?.id === n.id"
-          (pointerenter)="hover(n, $event)"
-          (pointerleave)="leave($event)"
-          (click)="press(n)"
-        >
-          @if (initial(n); as letter) {
-            <span aria-hidden="true">{{ letter }}</span>
-          } @else {
-            <ng-container *ngTemplateOutlet="icon; context: { $implicit: 16 }" />
-          }
-          @if (unseen(n)) {
-            <span class="note-dot" aria-hidden="true"></span>
-          }
-        </button>
+      @for (c of circles(); track c.id) {
+        @if (c.note; as n) {
+          <button
+            type="button"
+            class="note-circle {{ toneClass(n) }}"
+            [attr.data-note]="n.id"
+            [attr.aria-label]="label(n)"
+            [attr.aria-expanded]="opened()?.kind === 'note' && opened()?.id === n.id"
+            (pointerenter)="hover(n, $event)"
+            (pointerleave)="leave($event)"
+            (click)="press(n)"
+          >
+            @if (initial(n); as letter) {
+              <span aria-hidden="true">{{ letter }}</span>
+            } @else {
+              <ng-container *ngTemplateOutlet="icon; context: { $implicit: 16 }" />
+            }
+            @if (unseen(n)) {
+              <span class="note-dot" aria-hidden="true"></span>
+            }
+          </button>
+        } @else {
+          <span class="note-gap"></span>
+        }
       }
       @if (hidden().length) {
         <button
@@ -100,7 +104,7 @@
         <p class="note-text"><ng-container *ngTemplateOutlet="words; context: { $implicit: n, on }" /></p>
       }
       @if (owner()) {
-        <button type="button" class="note-tick" title="Đã xong" [attr.aria-label]="'Đã xong: ' + n.text" (click)="store.tick(n)">
+        <button type="button" class="note-tick" title="Đã xong" [attr.aria-label]="'Đã xong: ' + n.text" (click)="tick(n)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 13l4 4L19 7"></path>
           </svg>
