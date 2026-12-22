@@ -427,6 +427,21 @@
 </dialog>
 <main id="main" class="wrap"><router-outlet /></main>
 <footer class="site-footer">
+  <div class="footer-top wrap">
+    <a class="footer-brand-link" routerLink="/">
+      <img
+        src="/favicon/web-app-manifest-192x192.png"
+        [alt]="i18n.t().layout.footerLogoAlt"
+        width="52"
+        height="52"
+        class="footer-logo"
+        loading="lazy"
+      />
+      <span class="footer-brand-text">Mẹ Mây</span>
+    </a>
+    <a class="footer-cta" [href]="zaloUrl()" target="_blank" rel="noopener noreferrer">{{ i18n.t().layout.footerZaloCta }}</a>
+    <p class="footer-hours">{{ i18n.t().layout.footerZaloHours }}</p>
+  </div>
   <div class="footer-inner wrap">
     <div class="footer-links-col">
       <div class="footer-group">
@@ -448,20 +463,7 @@
       </div>
     </div>
     <div class="footer-info">
-      <div class="footer-brand-head">
-        <a class="footer-brand-link" routerLink="/">
-          <img
-            src="/favicon/web-app-manifest-192x192.png"
-            [alt]="i18n.t().layout.footerLogoAlt"
-            width="52"
-            height="52"
-            class="footer-logo"
-            loading="lazy"
-          />
-          <span class="footer-brand-text">Mẹ Mây</span>
-        </a>
-        <p class="footer-tagline">{{ i18n.t().layout.footerTagline }}</p>
-      </div>
+      <h2 class="footer-heading">{{ i18n.t().layout.footerContactHeading }}</h2>
       <ul class="footer-contact-list">
         <li>
           <span class="footer-icon-ring" aria-hidden="true">
@@ -488,15 +490,6 @@
             </svg>
           </span>
           <span>{{ i18n.t().layout.footerSupportEmailLabel }} <a href="mailto:support@memaybooks.com">support&#64;memaybooks.com</a></span>
-        </li>
-        <li>
-          <span class="footer-icon-ring" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-          </span>
-          <span>{{ i18n.t().layout.footerHoursLabel }} {{ i18n.t().layout.footerHoursValue }}</span>
         </li>
       </ul>
       <small class="footer-note">{{ i18n.t().layout.footerNote }}</small>
@@ -543,15 +536,6 @@
       <h3 class="footer-subheading">{{ i18n.t().layout.footerOtherChannels }}</h3>
       <div class="footer-socials" [attr.aria-label]="i18n.t().layout.footerOtherChannelsAria">
         <a
-          href="https://www.facebook.com/sachngoaivanmemay/"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="social-box"
-          [attr.aria-label]="i18n.t().layout.facebookAria"
-        >
-          <svg width="20" height="20" aria-hidden="true"><use href="#icon-facebook" /></svg>
-        </a>
-        <a
           href="https://www.threads.com/@sachngoaivanmemay"
           target="_blank"
           rel="noopener noreferrer"
@@ -571,6 +555,10 @@
         </a>
       </div>
     </div>
+  </div>
+  <div class="footer-bottom wrap">
+    <span>© {{ year }} nanashi</span>
+    <span>{{ i18n.t().layout.footerTagline }}</span>
   </div>
 </footer>
 <button

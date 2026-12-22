@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, computed, inject } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { FAQ_ANCHOR_ID, HOME_FAQ, faqPlainText, homeFaqContent } from './faq-content';
 
@@ -16,8 +16,12 @@ export class HomeFaq {
   readonly intro = computed(() => this.content().intro);
   readonly items = computed(() => this.content().items);
 
+  /** At most one question is open; null means all are closed. */
+  readonly openIndex = signal<number | null>(0);
+  private readonly document = inject(DOCUMENT);
+
   constructor() {
-    const document = inject(DOCUMENT);
+    const document = this.document;
     document.head.querySelectorAll('script[data-faq]').forEach((s) => s.remove());
     const script = document.createElement('script');
     script.type = 'application/ld+json';
@@ -33,5 +37,25 @@ export class HomeFaq {
     }).replace(/</g, '\\u003c');
     document.head.appendChild(script);
     inject(DestroyRef).onDestroy(() => script.remove());
+  }
+
+  toggle(index: number, button: HTMLElement): void {
+    const open = this.openIndex() !== index;
+    this.openIndex.set(open ? index : null);
+    // Without motion there is no transitionend to wait for.
+    if (open && this.calm()) setTimeout(() => this.reveal(button, 'auto'));
+  }
+
+  onPanelSettled(index: number, event: TransitionEvent, button: HTMLElement): void {
+    if (event.propertyName === 'grid-template-rows' && this.openIndex() === index) this.reveal(button, 'smooth');
+  }
+
+  /** Closing a longer answer above can pull the clicked question off screen; no-op while it is visible. */
+  private reveal(button: HTMLElement, behavior: ScrollBehavior): void {
+    button.scrollIntoView?.({ behavior, block: 'nearest' });
+  }
+
+  private calm(): boolean {
+    return this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
   }
 }

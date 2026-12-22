@@ -23,6 +23,7 @@ import { ThemeSwitch } from './theme-switch';
 import { SearchBar } from './search-bar';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
+import { SHOP_ZALO_URL } from '../../core/outage/outage-page';
 import { PublicI18n, UI_LANG_KEY, UiLang } from '../../core/i18n/public-i18n';
 
 export { UI_LANG_KEY };
@@ -76,6 +77,8 @@ export class PublicLayout {
   readonly isBookDetail = computed(() => /^\/sach\/[^/]+$/.test(this.currentPath()));
   readonly shopAddress = computed(() => this.i18n.shopAddress());
   readonly faqAnchorId = FAQ_ANCHOR_ID;
+  readonly zaloUrl = signal(SHOP_ZALO_URL);
+  readonly year = new Date().getFullYear();
   readonly showBackToTop = signal(false);
   private pointerDown = false;
   private readonly router = inject(Router);
@@ -104,6 +107,8 @@ export class PublicLayout {
     const beacon = inject(MetricsBeacon);
     afterNextRender(() => {
       beacon.visit();
+      // Browser only: the fallback link already works, so SSR need not wait for this call.
+      api.contact().subscribe({ next: (c) => this.zaloUrl.set(c?.hotlineUrl || SHOP_ZALO_URL), error: () => {} });
       try { this.dark.set(this.doc.defaultView?.localStorage?.getItem('memay.theme.v1') === 'dark'); }
       catch { /* Storage may be denied; the switch still works. */ }
       const win = this.doc.defaultView;

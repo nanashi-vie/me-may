@@ -18,11 +18,11 @@ class DummyPage {}
 
 describe('Public theme switch', () => {
   const visit = vi.fn();
-  async function setup() {
+  async function setup(contact: () => unknown = () => of(null)) {
     TestBed.configureTestingModule({ providers: [
       { provide: MetricsBeacon, useValue: { visit } },
       provideRouter([]),
-      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const f = TestBed.createComponent(PublicLayout);
@@ -36,7 +36,7 @@ describe('Public theme switch', () => {
   it('links About us from desktop menu, mobile menu and footer, and marks it current', async () => {
     TestBed.configureTestingModule({ providers: [
       provideRouter([{ path: '', component: PublicLayout, children: [{ path: 've-chung-toi', component: DummyPage }, { path: '', component: DummyPage }] }]),
-      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const harness = await RouterTestingHarness.create();
@@ -56,7 +56,7 @@ describe('Public theme switch', () => {
   it('links Book Combos from the desktop menu and the mobile menu and marks it current', async () => {
     TestBed.configureTestingModule({ providers: [
       provideRouter([{ path: '', component: PublicLayout, children: [{ path: 'combo-sach', component: DummyPage }, { path: 'combo-sach/:slug', component: DummyPage }, { path: '', component: DummyPage }] }]),
-      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const harness = await RouterTestingHarness.create();
@@ -83,6 +83,16 @@ describe('Public theme switch', () => {
     ]);
     expect(footer.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
     expect(footer.textContent).not.toContain('Website không giữ sách.');
+  });
+
+  it('points the footer Zalo button at the configured hotline', async () => {
+    const { f } = await setup();
+    const cta = () => f.nativeElement.querySelector('.footer-cta') as HTMLAnchorElement;
+    expect(cta().getAttribute('href')).toBe('https://zalo.me/0703260005');
+    TestBed.resetTestingModule();
+    const hotlineUrl = 'https://zalo.me/0900000000';
+    const configured = await setup(() => of({ hotlineUrl }));
+    expect(configured.f.nativeElement.querySelector('.footer-cta').getAttribute('href')).toBe(hotlineUrl);
   });
 
   it('counts one visit after the first browser render', async () => {
@@ -139,7 +149,7 @@ describe('Public theme switch', () => {
   it('syncs theme-color meta tag to brand red and restores white on destroy', async () => {
     const meta = TestBed.configureTestingModule({ providers: [
       provideRouter([]),
-      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] }).inject(Meta);
     const f = TestBed.createComponent(PublicLayout);
@@ -165,7 +175,7 @@ describe('Public theme switch', () => {
           ],
         },
       ]),
-      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+      { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact: () => of(null) } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const wishlist = TestBed.inject(WishlistStore);
@@ -224,6 +234,7 @@ describe('Public theme switch', () => {
           { id: '1', slug: 'the-thao', name: 'Thể thao', description: null, bookCount: 3, cover: null },
         ]),
         taxonomy: () => of(null),
+        contact: () => of(null),
       } },
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
@@ -258,7 +269,7 @@ describe('Public theme switch', () => {
             ],
           },
         ]),
-        { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+        { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact: () => of(null) } },
         { provide: AuthService, useValue: { user: signal(null) } },
       ] });
       const harness = await RouterTestingHarness.create();
@@ -350,7 +361,7 @@ describe('Public theme switch', () => {
     try {
       TestBed.configureTestingModule({ providers: [
         provideRouter([{ path: '', component: PublicLayout, children: [{ path: '', component: DummyPage }] }]),
-        { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null) } },
+        { provide: PublicApi, useValue: { topics: () => of([]), taxonomy: () => of(null), contact: () => of(null) } },
         { provide: AuthService, useValue: { user: signal(null) } },
       ] });
       const harness = await RouterTestingHarness.create();

@@ -7031,3 +7031,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Sửa**: đổi `??=` thành `=` ở `shift-edit-dialog.spec.ts` và `report.spec.ts` (cùng mẫu, chưa từng thấy trượt). Không còn chỗ nào trong `src` dùng `prototype… ??=`.
 - **Kiểm tra** (`code/frontend`): cài sẵn stub rỗng thì bản cũ của `shift-edit-dialog` trượt đúng 3 test, bản mới 6/6; `report` 10/10. `npm test` ba lần liên tiếp 1389/1389. Backend và build không chạy lại vì không đổi code.
 - **Git**: commit trên `dev` local, chưa push.
+
+### 2026-12-22 — FAQ-FOOTER-DIA-01 — Khối FAQ kiểu Dia và footer vòng cung nền sáng
+
+- **Mục tiêu (owner qua `/grill-me`, 22/12)**: làm lại khối FAQ trang chủ và footer mọi trang khách theo mẫu Dia; chỉ frontend, không migration. Trạng thái: **xong**, trên `dev`.
+- **Đã chốt**: (1) "Câu hỏi thường gặp" là tiêu đề lớn căn giữa, phần giới thiệu tách thành khối riêng phía trên; (2) câu đầu mở sẵn, tối đa một câu mở, bấm lại thì đóng; dấu `+` xoay 45° thành `×`; (3) footer nền sáng, mép trên vòng cung có bóng mờ, chế độ tối có màu riêng (thay footer nền tối `#292724` chốt 17/12); (4) đỉnh vòng cung có logo, nút "Nhắn Zalo cho tiệm" và giờ trả lời; (5) giữ khung Facebook `340×330`, bỏ icon Facebook bên dưới vì trùng; (6) dòng cuối `© <năm hiện tại> nanashi` và slogan sẵn có.
+- **File**: `home-faq.{html,scss,ts,spec.ts}`, `public-layout.{html,ts,spec.ts}`, `messages-layout.ts`, `styles.scss`, `_public-theme.scss`, `app.spec.ts` (đều trong `code/frontend/src`); `docs/product/DESIGN.md`, `docs/PROGRESS.md`.
+- **Lý do kỹ thuật**: thay `<details>` bằng nút + `grid-template-rows 0fr → 1fr` vì hiệu ứng đóng mở của `<details>` chưa đồng đều trên các trình duyệt. Style trong câu trả lời dùng `::ng-deep` vì nội dung qua `innerHTML` không nhận scope của component.
+- **Đã thử không được**: cuộn bù bằng `setTimeout(460)` chạy trước khi hiệu ứng xong, câu vừa bấm vẫn bị đẩy khỏi màn hình (đo `-250px` khi tắt scroll anchoring). Đổi sang `transitionend`, đo lại `76px`, ngay dưới header.
+- **Kiểm tra** (`code/frontend`): `npm test -- --watch=false` 131 file / 1393 test đạt; `npm run build` và `npm run build:workers` đạt, vẫn 4 cảnh báo budget cũ (`initial` 510.74 kB). Trình duyệt trong app tại `127.0.0.1:4200`: 375, 820, 1440 px; chế độ tối ở 375 và 1440. Chưa thử Safari/iPhone thật; chưa xem trên trình duyệt bản tiếng Anh và chế độ giảm chuyển động. Backend không chạy vì không đổi.
+- **Ghi nhận ngoài phạm vi**: ảnh hero banner trên máy local trả 404; lỗi 404 đã có trước thay đổi này.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem trên `dev` rồi quyết định push.

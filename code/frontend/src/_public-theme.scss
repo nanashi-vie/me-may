@@ -23,6 +23,7 @@ app-public-layout {
     --skeleton: #35383e;
   }
 
+  &[data-theme='dark'] .site-footer { --footer-bg: #24272c; --footer-shade: rgba(0, 0, 0, .5); }
   .secondary, .skip-link { background: var(--surface); color: var(--red); }
   input:not([type='checkbox']):not([type='radio']), select, textarea {
     background-color: var(--surface);

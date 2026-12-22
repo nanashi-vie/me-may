@@ -1,11 +1,37 @@
+<section class="home-intro" aria-labelledby="home-intro-title">
+  <h2 id="home-intro-title">{{ title() }}</h2>
+  <p>{{ intro() }}</p>
+</section>
 <section class="home-faq" [id]="anchor" aria-labelledby="home-faq-title">
-  <h2 id="home-faq-title" tabindex="-1">{{ title() }}</h2>
-  <p class="intro">{{ intro() }}</p>
-  <h3 class="faq-heading">{{ i18n.t().home.faqHeading }}</h3>
-  @for (item of items(); track item.question) {
-    <details [open]="$first">
-      <summary>{{ item.question }}</summary>
-      <div class="answer" [innerHTML]="item.answerHtml"></div>
-    </details>
+  <h2 id="home-faq-title" tabindex="-1">{{ i18n.t().home.faqHeading }}</h2>
+  @for (item of items(); track $index) {
+    <div class="faq-item" [class.open]="openIndex() === $index">
+      <h3>
+        <button
+          type="button"
+          #question
+          [id]="'faq-q-' + $index"
+          [attr.aria-controls]="'faq-a-' + $index"
+          [attr.aria-expanded]="openIndex() === $index"
+          (click)="toggle($index, question)"
+        >
+          <svg class="faq-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 1v14M1 8h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span>{{ item.question }}</span>
+        </button>
+      </h3>
+      <div
+        class="faq-panel"
+        role="region"
+        [id]="'faq-a-' + $index"
+        [attr.aria-labelledby]="'faq-q-' + $index"
+        (transitionend)="onPanelSettled($index, $event, question)"
+      >
+        <div class="faq-clip">
+          <div class="answer" [innerHTML]="item.answerHtml"></div>
+        </div>
+      </div>
+    </div>
   }
 </section>
