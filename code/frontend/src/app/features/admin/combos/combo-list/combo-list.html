@@ -11,7 +11,7 @@
 <section class="admin-card filters" aria-label="Lọc combo">
   <label class="admin-field">
     <span class="field-label">Tìm theo tên hoặc mã CB</span>
-    <input type="search" [value]="filter().q" (input)="change({ q: $any($event.target).value }, 300)" />
+    <input type="search" [value]="filter().q" (input)="search($any($event.target).value)" />
   </label>
   <label class="admin-field">
     <span class="field-label">Trạng thái</span>

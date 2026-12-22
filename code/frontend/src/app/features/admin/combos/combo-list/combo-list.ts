@@ -2,6 +2,7 @@ import { SlicePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Pagination } from '../../../../shared/pagination/pagination';
 import { Toast } from '../../../../shared/toast/toast';
@@ -45,11 +46,29 @@ export class ComboList implements OnInit {
   readonly filter = signal<ComboFilter>({ q: '', status: '', stock: '', page: 0, size: 20 });
   readonly statusLabels = STATUS_LABELS;
   readonly vnd = vnd;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly requests = new Subject<void>();
+  private readonly searches = new Subject<void>();
+  /** Search text typed but not in the URL yet; the next navigation of any filter carries it. */
+  private typed: string | null = null;
 
   blockerCodes(c: ComboSummary) { return c.blockers.map((b) => b.bookCode).join(', '); }
 
   ngOnInit() {
+    // switchMap: the answer of an older filter never replaces a newer list.
+    this.requests
+      .pipe(
+        switchMap(() => this.api.list(this.filter()).pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((p) => {
+        this.loading.set(false);
+        if (p) this.page.set(p);
+        else this.error.set('Chưa tải được danh sách combo. Thử lại sau.');
+      });
+    // While another page is opening, a late search must not pull the owner back here.
+    this.searches.pipe(debounceTime(300), takeUntilDestroyed(this.destroy)).subscribe(() => {
+      if (this.typed !== null && !this.router.currentNavigation()) this.navigate({ page: 0 });
+    });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((p) => {
       this.filter.set(readFilter(p));
       this.load();
@@ -59,22 +78,22 @@ export class ComboList implements OnInit {
   load() {
     this.loading.set(true);
     this.error.set('');
-    this.api.list(this.filter()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: (p) => { this.page.set(p); this.loading.set(false); },
-      error: () => {
-        this.loading.set(false);
-        this.error.set('Chưa tải được danh sách combo. Thử lại sau.');
-      },
-    });
+    this.requests.next();
   }
-  change(patch: Partial<ComboFilter>, delay = 0) {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.navigate({ ...patch, page: 0 }), delay);
+  search(value: string) {
+    this.typed = value;
+    this.searches.next();
   }
+  change(patch: Partial<ComboFilter>) { this.navigate({ ...patch, page: 0 }); }
   goto(page: number) { this.navigate({ page }); }
   /** The list loads from the URL; empty filters and page 0 stay out of it. */
   private navigate(patch: Partial<ComboFilter>) {
     const f = { ...this.filter(), ...patch };
+    if (this.typed !== null && this.typed !== f.q) {
+      f.q = this.typed;
+      f.page = 0;
+    }
+    this.typed = null;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { q: f.q.trim() ? f.q : null, status: f.status || null, stock: f.stock || null, page: f.page || null },

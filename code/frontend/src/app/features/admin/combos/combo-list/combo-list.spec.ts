@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, ParamMap, Params, provideRouter, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { ComboList } from './combo-list';
 import { ComboApi } from '../combo-api';
@@ -92,12 +92,11 @@ describe('ComboList', () => {
       const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const c = fixture.componentInstance;
       c.change({ status: 'PUBLISHED' });
-      vi.runAllTimers();
       expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
         queryParams: { q: null, status: 'PUBLISHED', stock: 'IN', page: null },
       }));
-      c.change({ q: 'bi' }, 300);
-      c.change({ q: 'biển' }, 300);
+      c.search('bi');
+      c.search('biển');
       vi.advanceTimersByTime(300);
       expect(nav).toHaveBeenCalledTimes(2);
       expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
@@ -110,5 +109,67 @@ describe('ComboList', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the text just typed when a select changes before the search fires', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, el } = setup([row()], 'OWNER', { page: '3' });
+      const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const input = el.querySelector<HTMLInputElement>('input[type=search]')!;
+      input.value = 'biển';
+      input.dispatchEvent(new Event('input'));
+      const status = el.querySelectorAll('select')[0];
+      status.value = 'HIDDEN';
+      status.dispatchEvent(new Event('change'));
+      expect(nav).toHaveBeenCalledTimes(1);
+      expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { q: 'biển', status: 'HIDDEN', stock: null, page: null },
+      }));
+      vi.advanceTimersByTime(1000);
+      expect(nav).toHaveBeenCalledTimes(1);
+      fixture.componentInstance.search('mây');
+      fixture.componentInstance.goto(2);
+      expect(nav).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { q: 'mây', status: null, stock: null, page: null },
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not navigate after the list is left, nor while another page is opening', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture } = setup([row()]);
+      const router = TestBed.inject(Router);
+      const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const opening = vi.spyOn(router, 'currentNavigation' as never) as unknown as { mockReturnValue(v: unknown): void; mockRestore(): void };
+      opening.mockReturnValue({ id: 1 });
+      fixture.componentInstance.search('biển');
+      vi.advanceTimersByTime(1000);
+      expect(nav).not.toHaveBeenCalled();
+      opening.mockReturnValue(null);
+      fixture.componentInstance.search('biển xanh');
+      fixture.destroy();
+      vi.advanceTimersByTime(1000);
+      expect(nav).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops the answer of an older filter that arrives late', () => {
+    const { fixture, list, query, el } = setup([row()]);
+    const older = new Subject<never>(), newer = new Subject<never>();
+    const answer = (name: string) => ({ items: [row({ name })], page: 0, size: 20, totalElements: 1, totalPages: 1 }) as never;
+    list.mockReturnValueOnce(older).mockReturnValueOnce(newer);
+    query.next(convertToParamMap({ q: 'cũ' }));
+    query.next(convertToParamMap({ q: 'mới' }));
+    newer.next(answer('Combo mới'));
+    older.next(answer('Combo cũ'));
+    fixture.detectChanges();
+    expect(el.querySelector('tbody')!.textContent).toContain('Combo mới');
+    expect(el.querySelector('tbody')!.textContent).not.toContain('Combo cũ');
   });
 });
