@@ -180,7 +180,7 @@ Refresh khi vào trang/retry/foreground/codes thay đổi; hủy response cũ. S
 
 Sidebar trắng + vùng nội dung xám lạnh `#F4F5F7` (chốt 28/11/2026; sidebar rộng 240px, nền `#FFFFFF`, viền phải `#E5E7EB`, sticky 100vh):
 - Đầu sidebar: logo tròn Mẹ Mây (`favicon/web-app-manifest-192x192.png`) + chữ **Mẹ Mây** đỏ chuẩn (`#9B1C28`, font Baloo 2) và nhãn `Trang quản trị`.
-- Menu điều hướng kèm icon SVG (`AdminNavIcon` `currentColor` cho `Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`; các mục khác tùy chỉnh/Lucide): `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER), phân cách, `Xem website` (↗).
+- Menu điều hướng kèm icon SVG (`AdminNavIcon` `currentColor` cho `Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`; các mục khác tùy chỉnh/Lucide): `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER). `Xem website` (↗) nằm ngay trên hàng tài khoản (22/12).
 - Trạng thái Active & nhánh submenu: mục cấp 1 và mục con active dùng nền đỏ pastel `#FEF2F2` + chữ/icon đỏ `#9B1C28` in đậm (nhóm cha chữ `#9B1C28` nền `#FAFAFB`); submenu dùng đường nhánh cong mảnh `#E2E8F0`. Hover nền `#F3F4F6` chữ `#1F2328`.
 - Đáy sidebar: 1 hàng gọn gồm avatar tròn (`#FEF2F2` / `#9B1C28`), email + badge `OWNER`/`STAFF` và nút icon Đăng xuất ở mép phải (tooltip `Đăng xuất`, hover đỏ `#D92D20`). Bỏ thanh admin-header phía trên.
 - Lối vào admin (owner 05/12): trang public không có link "Quản trị" (footer, menu mobile, header); chủ và nhân viên vào bằng `memaybooks.com/admin` (bookmark). Ở trang chi tiết sách, trình duyệt có phiên admin còn hạn (OWNER/STAFF) thấy Mã sách thành link ↗ mở `/admin/sach/{id}` ở tab mới; chỉ hiện sau khi trang tải trên trình duyệt, chỉ gọi `/api/v1/auth/me` khi `localStorage` có cờ `memay.admin.v1` (đặt khi có phiên, xóa khi 401/đăng xuất), khách thường không phát sinh request.
@@ -248,7 +248,8 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 ## Thanh điều hướng Admin Sidebar — 06/11 (cập nhật 28/11/2026)
 
 - **Accordion & Submenu**: `Quản lý sách` mặc định mở; `Nhân viên` (`Hồ sơ nhân viên`, `Lịch làm việc`, `Bảng công`) mặc định đóng (tự mở khi đang ở route nhân viên/chấm công). Submenu nối đường nhánh cong mảnh `#E2E8F0`; mục con active nền `#FEF2F2` chữ `#9B1C28`.
-- **Responsive mobile**: Tự động chuyển layout linh hoạt khi màn hình hẹp (`≤ 768px`).
+- **Thu gọn (owner 22/12)**: nút icon khung có vạch bên phải logo (`Thu gọn sidebar`/`Mở sidebar`) đổi sidebar 240px thành dải icon 72px, trượt 0,2s; khi thu gọn nút nằm ngay dưới logo. Trình duyệt nhớ ở `memay.admin-sidebar.v1` (`rail`/`full`), mặc định mở. Menu con hiện bảng bên phải có tên nhóm: rê chuột để xem, bấm hoặc bàn phím thì giữ mở; chọn mục, bấm ngoài hoặc Esc thì đóng. Mục khác hiện tên khi rê; chân còn avatar (rê thấy email · vai trò) và Đăng xuất. Style ở `admin-rail.scss`.
+- **Responsive mobile**: Tự động chuyển layout linh hoạt khi màn hình hẹp (`≤ 768px`); không có nút thu gọn.
 
 ## Trạng thái UX dùng chung
 

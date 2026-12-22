@@ -7071,3 +7071,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Yêu cầu (owner)**: khoảng cách hai mép dòng chạy như trước. Khung về giữa, tối đa `680px`, mờ dần hai mép (mobile hết bề ngang trừ lề 12px); vẫn chỉ một câu, trượt hết mới lặp. Sửa `code/frontend/src/styles.scss`, `docs/product/DESIGN.md`.
 - **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt; trình duyệt trong app 1700 và 375 px.
 - **Git**: push `origin/dev` theo yêu cầu owner (22/12) cùng `5ad31968`, `103f6aa4`; chưa merge `main`, chưa deploy. **Tiếp theo**: owner nghiệm thu trên điện thoại thật rồi tự merge `main`.
+
+### 2026-12-22 — ADMIN-UX-01 — Hộp Thêm sách không nhảy, bỏ ô ảnh trống, sidebar thu gọn
+
+- **Yêu cầu (owner, chốt qua 8 câu hỏi)**: hộp Thêm sách cố định ~860×600 cho ba tab; "đang kiểm tra" thành vòng xoay trong ô Tên sách; kết quả trùng/gần giống xuống dưới các ô. Bỏ ô xám của Sách ngoài, ẩn cột ảnh khi đơn chỉ có Sách ngoài. Nút thu gọn sidebar cạnh logo (icon theo ảnh mẫu), dải icon 72px, menu con mở bên phải, nhớ theo trình duyệt; `Xem website` dời xuống ngay trên hàng tài khoản.
+- **Nguyên nhân nhảy**: hộp căn giữa và cao theo nội dung, dòng chữ kiểm tra chen giữa ô Tên sách và hàng giá mỗi lần gõ. Tab Sách website và Combo cũng có dòng "Đang tìm…" tương tự nên sửa cùng cách; danh sách kết quả giữ nguyên chiều cao dù ít hay nhiều.
+- **Thay đổi** (`code/frontend/src/app`): `features/admin/orders/order-item-form/` (`order-item-form.*`, `order-combo-form.{html,scss}`, `title-suggest.*`), `order-detail/order-detail.{html,ts,spec.ts}`, `layouts/admin-layout/` (thêm `admin-rail.scss`). Quy tắc kiểm trùng tên, API và database không đổi.
+- **Lỗi gặp khi xem thật**: menu con bị nội dung trang che (sidebar `sticky` tạo stacking context) → `z-index: 40`; ô Tên sách co lại do `:host` có margin auto trong flex → `margin: 0`.
+- **Kiểm tra** (`code/frontend`): 131 file / 1398 test đạt; `build`, `build:workers` đạt. Trình duyệt trong app, đơn DH-000012/16/19 ở 1440, 1280×620, 375 px: ô nhập đứng yên trước, trong và sau khi kiểm tra; rê, bấm, Esc với menu con. Không lưu gì vào đơn. Chưa thử Safari thật; máy local không có combo bán được nên chưa xem danh sách combo có dữ liệu.
+- **Giới hạn**: tab Sách website, giá/số lượng nằm dưới phần kết quả, chọn sách xong mới thấy hết không cần cuộn.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.

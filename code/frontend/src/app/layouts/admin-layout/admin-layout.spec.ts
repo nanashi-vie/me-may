@@ -2,11 +2,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminLayout } from './admin-layout';
 import { AuthService, CurrentAdmin } from '../../core/auth/auth.service';
 
 describe('AdminLayout', () => {
+  afterEach(() => localStorage.clear());
   function setup(user: CurrentAdmin | null = { id: 1, email: 'owner@memay.vn', role: 'OWNER' }) {
     const userSignal = signal<CurrentAdmin | null>(user);
     const logoutMock = vi.fn(() => of(undefined));
@@ -71,7 +72,8 @@ describe('AdminLayout', () => {
       expect(icon?.getAttribute('viewBox'), label).toBe(viewBox);
       expect(icon?.getAttribute('fill'), label).toBe('currentColor');
     }
-    expect(fixture.nativeElement.querySelectorAll('.sidebar-divider').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.sidebar-divider').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.nav-external').nextElementSibling.className).toBe('sidebar-footer');
 
     const chevron = fixture.nativeElement.querySelector('.nav-chevron svg');
     expect(chevron).toBeTruthy();
@@ -124,6 +126,78 @@ describe('AdminLayout', () => {
     expect(component.bookMenuOpen()).toBe(true);
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
     expect(submenu.classList.contains('collapsed')).toBe(false);
+  });
+
+  describe('collapsed to icons', () => {
+    const rail = () => {
+      localStorage.setItem('memay.admin-sidebar.v1', 'rail');
+      const t = setup();
+      const el = t.fixture.nativeElement as HTMLElement;
+      const books = el.querySelector('.nav-group-btn') as HTMLButtonElement;
+      const menu = el.querySelector('#book-management-submenu')!;
+      const open = () => { t.fixture.detectChanges(); return !menu.classList.contains('collapsed'); };
+      return { ...t, el, books, menu, open };
+    };
+    const mouse = (type: string) => Object.assign(new Event(type), { pointerType: 'mouse' });
+
+    it('collapses from the button and remembers it', () => {
+      const { fixture } = setup();
+      const el = fixture.nativeElement as HTMLElement;
+      const button = el.querySelector('.sidebar-toggle') as HTMLButtonElement;
+      expect(button.getAttribute('aria-label')).toBe('Thu gọn sidebar');
+      button.click();
+      fixture.detectChanges();
+      expect(el.querySelector('.admin-shell')!.classList.contains('rail')).toBe(true);
+      expect(button.getAttribute('aria-label')).toBe('Mở sidebar');
+      expect(localStorage.getItem('memay.admin-sidebar.v1')).toBe('rail');
+      // The names stay for screen readers.
+      expect(el.querySelector('a[href="/admin/orders"]')!.textContent).toContain('Đơn hàng');
+    });
+
+    it('opens a submenu by click, closes it by Escape, a press outside or choosing', () => {
+      const { el, books, menu, open } = rail();
+      expect(open()).toBe(false);
+      books.click();
+      expect(open()).toBe(true);
+      expect(menu.querySelector('.flyout-title')!.textContent).toBe('Quản lý sách');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(open()).toBe(false);
+      books.click();
+      expect(open()).toBe(true);
+      el.querySelector('.admin-main-wrap')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(open()).toBe(false);
+      books.click();
+      expect(open()).toBe(true);
+      menu.dispatchEvent(new Event('click'));
+      expect(open()).toBe(false);
+    });
+
+    it('follows the mouse, but a click keeps the submenu open', () => {
+      vi.useFakeTimers();
+      try {
+        const { books, open } = rail();
+        const group = books.parentElement!;
+        group.dispatchEvent(mouse('pointerenter'));
+        expect(open()).toBe(true);
+        group.dispatchEvent(mouse('pointerleave'));
+        vi.advanceTimersByTime(200);
+        expect(open()).toBe(false);
+        group.dispatchEvent(mouse('pointerenter'));
+        books.click();
+        group.dispatchEvent(mouse('pointerleave'));
+        vi.advanceTimersByTime(200);
+        expect(open()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('names an icon on hover', () => {
+      const { fixture, el } = rail();
+      el.querySelector('a[href="/admin/orders"] .nav-icon')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+      fixture.detectChanges();
+      expect(el.querySelector('.sidebar-tip')!.textContent).toBe('Đơn hàng');
+    });
   });
 
   it('hides OWNER-only links (Flash sale) when signed in as STAFF', () => {

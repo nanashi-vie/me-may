@@ -790,7 +790,9 @@
                   }
                   <th>Lô hàng</th>
                   <th>Ngày bán</th>
-                  <th><span class="sr-only">Ảnh bìa</span></th>
+                  @if (hasCovers()) {
+                    <th><span class="sr-only">Ảnh bìa</span></th>
+                  }
                   <th>Sách / nguồn</th>
                   <th class="number">Đơn giá chốt</th>
                   <th class="number">SL</th>
@@ -807,13 +809,15 @@
                     <tr [attr.data-item]="row.key" [class.removed]="state === 'removed'" [class.added]="state === 'added'" [class.updated]="state === 'updated'">
                       <td class="lot">{{ item.lotLabel || '—' }}</td>
                       <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
-                      <td>
-                        @if (item.coverUrl) {
-                          <img class="cover" [src]="item.coverUrl | coverThumb" alt="" loading="lazy" />
-                        } @else {
-                          <span class="cover empty" aria-hidden="true"></span>
-                        }
-                      </td>
+                      @if (hasCovers()) {
+                        <td>
+                          @if (item.coverUrl) {
+                            <img class="cover" [src]="item.coverUrl | coverThumb" alt="" loading="lazy" />
+                          } @else if (item.sourceType === 'CATALOG') {
+                            <span class="cover empty" aria-hidden="true"></span>
+                          }
+                        </td>
+                      }
                       <td>
                         <ng-container [ngTemplateOutlet]="bookTitle" [ngTemplateOutletContext]="{ $implicit: item }" />
                         @if (state === 'added') {
@@ -851,7 +855,7 @@
                     </tr>
                   } @empty {
                   <tr>
-                    <td colspan="9" class="empty">
+                    <td [attr.colspan]="hasCovers() ? 9 : 8" class="empty">
                       @if (itemQuery()) {
                         Không có sách khớp <button type="button" class="text-button" (click)="itemQuery.set('')">Xóa tìm</button>
                       } @else {
@@ -887,13 +891,15 @@
                     }
                     <td class="lot">{{ item.lotLabel || '—' }}</td>
                     <td class="nowrap">{{ item.soldOn | date: 'dd/MM/yyyy' }}</td>
-                    <td>
-                      @if (item.coverUrl) {
-                        <img class="cover" [src]="item.coverUrl | coverThumb" alt="" loading="lazy" />
-                      } @else {
-                        <span class="cover empty" aria-hidden="true"></span>
-                      }
-                    </td>
+                    @if (hasCovers()) {
+                      <td>
+                        @if (item.coverUrl) {
+                          <img class="cover" [src]="item.coverUrl | coverThumb" alt="" loading="lazy" />
+                        } @else if (item.sourceType === 'CATALOG') {
+                          <span class="cover empty" aria-hidden="true"></span>
+                        }
+                      </td>
+                    }
                     <td>
                       <ng-container [ngTemplateOutlet]="bookTitle" [ngTemplateOutletContext]="{ $implicit: item }" />@if (item.flashSaleCampaignName) {
                         <span class="flash-tag" [attr.title]="item.flashSaleCampaignName">Flash Sale</span>
@@ -942,7 +948,7 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td [attr.colspan]="selectable() ? 10 : 9" class="empty">
+                    <td [attr.colspan]="8 + (selectable() ? 1 : 0) + (hasCovers() ? 1 : 0)" class="empty">
                       @if (itemQuery()) {
                         Không có sách khớp <button type="button" class="text-button" (click)="itemQuery.set('')">Xóa tìm</button>
                       } @else {

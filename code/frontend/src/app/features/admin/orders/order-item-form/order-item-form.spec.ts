@@ -307,6 +307,24 @@ describe('OrderItemForm', () => {
       expect(text()).toContain('MM-000006');
       expect(text()).not.toContain('Đang kiểm tra sách tương tự');
     });
+    it('shows the check inside the title box and its result below the fields', async () => {
+      const reply = new Subject<MatchResult>();
+      const { f, type } = await manual(() => reply);
+      const el = f.nativeElement as HTMLElement;
+      const spinner = el.querySelector('app-title-suggest .field-spinner')!;
+      expect(spinner.classList.contains('on')).toBe(false);
+      await type('sách cuối');
+      expect(spinner.classList.contains('on')).toBe(true);
+      expect([...el.querySelectorAll('.matches p')].every((p) => p.classList.contains('sr-only'))).toBe(true);
+      reply.next(result({ ...book, exact: true }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(spinner.classList.contains('on')).toBe(false);
+      const after = (a: string, b: string) =>
+        el.querySelector(a)!.compareDocumentPosition(el.querySelector(b)!) & Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(after('.fields', '.matches .suggestion')).toBeTruthy();
+      expect(after('.matches .suggestion', '.form-footer')).toBeTruthy();
+      expect(el.querySelector('.form-footer .see-matches')!.textContent).toContain('Trùng tên sách website');
+    });
     it('near suggestions do not require a tick', async () => {
       const { c, f, type, text } = await manual(() => of(result(book)));
       await type('sách cuố');

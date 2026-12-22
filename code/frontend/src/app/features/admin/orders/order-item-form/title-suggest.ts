@@ -19,6 +19,7 @@ export class TitleSuggest {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly value = input.required<string>();
   readonly suggest = input(true);
+  readonly busy = input(false);
   readonly valueChange = output<string>();
   readonly picked = output<ManualTitle>();
   readonly rows = signal<ManualTitle[]>([]);

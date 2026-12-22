@@ -8,16 +8,14 @@
       [(ngModel)]="q"
       (ngModelChange)="search()"
       (keydown.enter)="$event.preventDefault()"
-  /></label>
-  @if (searching()) {
-    <p role="status">Đang tìm combo…</p>
-  }
-  @if (failed()) {
-    <p class="error" role="alert">Chưa tải được combo. Thử tìm lại.</p>
-  } @else if (!searching() && !combos().length) {
-    <p role="status">Không có combo nào bán được. Combo cần có giá và còn đủ sách.</p>
-  }
+  /><span class="field-spinner beside-clear" [class.on]="searching()" aria-hidden="true"></span></label>
+  <p class="sr-only" role="status">{{ searching() ? 'Đang tìm combo…' : '' }}</p>
   <div class="catalog-results">
+    @if (failed()) {
+      <p class="error" role="alert">Chưa tải được combo. Thử tìm lại.</p>
+    } @else if (!searching() && !combos().length) {
+      <p role="status">Không có combo nào bán được. Combo cần có giá và còn đủ sách.</p>
+    }
     @for (c of combos(); track c.id) {
       <button type="button" class="catalog-result secondary combo-result" (click)="choose(c)">
         <span>

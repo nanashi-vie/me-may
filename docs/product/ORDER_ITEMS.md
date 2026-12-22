@@ -53,6 +53,8 @@ thêm gần nhất (đơn trống: Sách website); đổi qua lại giữ nội 
 tìm, chọn sách xong vào ô giá; gõ đủ mã MM rồi Enter thì chọn luôn, gõ tên thì không. **Thêm và nhập tiếp** lưu rồi giữ
 hộp mở cùng nguồn, lô, ngày bán, thể loại (có cả khi sửa đơn Hoàn tất); Enter vẫn là Thêm vào đơn. Ô nhập dùng kiểu
 `.admin-field` như Chi tiết sách, nhãn in đậm; tiêu đề và thanh nút (kèm Thành tiền) ghim, chỉ phần giữa cuộn.
+**Không nhảy layout (owner 22/12):** hộp cố định 860×600px (tối đa 90vh; điện thoại 90vh) cho cả ba nguồn. Đang kiểm tra/tìm chỉ là vòng xoay
+trong ô nhập; kết quả trùng/gần giống nằm dưới các ô và cuộn bên trong, trùng hẳn mà chưa tích thì cạnh Thành tiền có nút cuộn tới.
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
 Draft được thiếu weight CATALOG trong lúc bổ sung; chỉ giữ/chốt khi
 mọi item có giá và weight hợp lệ; constraint weight cho phép NULL ở draft.
@@ -255,7 +257,7 @@ vẫn bắt xác nhận cả gợi ý gần giống.
   sách lấy từ `GET /api/v1/admin/taxonomy`.
 - Dòng Sách ngoài mới điền sẵn thể loại của Sách ngoài thêm gần nhất trong đơn (như Lô).
   Chọn gợi ý chuyển sang Sách website thì bỏ thể loại; quay lại Sách ngoài khôi phục như tên/giá.
-- **Hiển thị**: bảng Sách trong đơn ghi thể loại ở dòng phụ dưới tên Sách ngoài.
+- **Hiển thị**: bảng Sách trong đơn ghi thể loại ở dòng phụ dưới tên Sách ngoài. Sách ngoài không có ô ảnh; đơn chỉ có Sách ngoài thì ẩn cột ảnh (owner 22/12).
 - Audit dòng có thể loại; request không có `categoryCode` giữ fingerprint cũ.
 - Ngoài phạm vi: xuất Excel, gán thể loại hàng loạt cho dòng cũ, quản lý danh mục thể loại.
 

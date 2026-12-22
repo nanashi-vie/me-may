@@ -1292,6 +1292,10 @@ export class OrderDetailPage {
   readonly reviewing = signal(false);
   readonly shownItems = computed(() => (this.order()?.items ?? []).filter((i) => matchesItem(i, this.itemQuery())));
   readonly shownRows = computed(() => this.correctionRows()?.filter((r) => matchesItem(r.view, this.itemQuery())) ?? null);
+  /** Outside books never have a photo, so an order of only those has no cover column. Search does not change this. */
+  readonly hasCovers = computed(() =>
+    (this.correctionRows()?.map((r) => r.view) ?? this.order()?.items ?? []).some((i) => i.sourceType === 'CATALOG' || !!i.coverUrl),
+  );
   readonly lineCount = computed(() => this.correctionRows()?.length ?? this.order()?.items.length ?? 0);
   readonly rowState = rowState;
   /** Field errors of a refused correction, by row: the server names a change by its place in the request. */

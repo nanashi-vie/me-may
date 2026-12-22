@@ -1,6 +1,8 @@
 .admin-shell {
+  --sidebar-w: 240px;
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  transition: grid-template-columns 0.2s ease;
   min-height: 100vh;
   font-family: var(--font-sans, 'Nunito', sans-serif);
   background: #f4f5f7;
@@ -17,11 +19,15 @@
   position: sticky;
   top: 0;
   height: 100vh;
-  overflow-y: auto;
+  overflow: hidden auto;
   box-sizing: border-box;
 }
 
 .sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 1.25rem;
   padding-inline: 0.45rem;
 
@@ -45,6 +51,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    white-space: nowrap;
   }
 
   .brand-title {
@@ -69,7 +76,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
 }
 
 .nav-item {
@@ -254,8 +261,12 @@
   margin: 0.65rem 0.25rem;
 }
 
+.nav-external {
+  flex-shrink: 0;
+  margin: 0.75rem 0 0.5rem;
+}
+
 .sidebar-footer {
-  margin-top: auto;
   padding-top: 0.9rem;
   border-top: 1px solid #eaecf0;
 }
@@ -369,7 +380,7 @@
 }
 
 app-toast-host {
-  --toast-left: 240px;
+  --toast-left: var(--sidebar-w);
 }
 
 @media (max-width: 768px) {
@@ -378,7 +389,7 @@ app-toast-host {
   }
 
   .admin-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-sidebar {

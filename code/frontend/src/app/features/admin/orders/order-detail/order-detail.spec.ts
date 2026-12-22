@@ -1249,10 +1249,26 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(text(f.nativeElement.querySelector('.delivery-card'))).toContain('Chưa chốt bill');
   });
+  it('drops the cover column when the order has only outside books', async () => {
+    const { f, c } = await setup();
+    c.order.set(billable({ items: [{ ...book, coverUrl: null }] }));
+    await settle(f);
+    const el = f.nativeElement as HTMLElement;
+    const heads = [...el.querySelectorAll('.item-table th')].map(text);
+    expect(heads).not.toContain('Ảnh bìa');
+    expect(el.querySelectorAll('.item-table tbody tr:first-child td').length).toBe(heads.length);
+    c.itemQuery.set('không có cuốn này');
+    await settle(f);
+    expect(el.querySelector('.item-table td.empty')!.getAttribute('colspan')).toBe(String(heads.length));
+  });
   it('lays the detail out in cards with cover, contact, delivery, payment and timeline', async () => {
     const { f, c } = await setup();
     c.order.set(billable({
-      items: [{ ...book, coverUrl: '/cover/1' }, { ...book, id: '2', coverUrl: null }],
+      items: [
+        { ...book, sourceType: 'CATALOG', coverUrl: '/cover/1' },
+        { ...book, id: '2', sourceType: 'CATALOG', coverUrl: null },
+        { ...book, id: '3', coverUrl: null },
+      ],
       customerChannel: { type: 'TIKTOK', value: 'tt.reader' },
       customerCodeSnapshot: 'KH-000007',
     }));
@@ -1260,6 +1276,7 @@ describe('OrderDetail', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.item-table img.cover')!.getAttribute('src')).toBe('/cover/1?size=320&format=webp');
     expect(el.querySelectorAll('.item-table .cover.empty').length).toBe(1);
+    expect(el.querySelector('[data-item="3"] .cover')).toBeNull();
     const customer = text(el.querySelector('.customer-card'));
     for (const part of ['Reader', 'KH-000007', '0909999999', 'TikTok · tt.reader']) expect(customer).toContain(part);
     expect(el.querySelector('.customer-card .channel-chip')!.closest('.customer-name')).not.toBeNull();

@@ -17,7 +17,8 @@
       (click)="show()"
       (blur)="close()"
       (keydown)="key($event)"
-  /></label>
+    /><span class="field-spinner" [class.on]="busy()" aria-hidden="true"></span
+  ></label>
   @if (shown()) {
     <ul id="item-title-list" role="listbox" aria-label="Sách ngoài đã nhập">
       @for (t of rows(); track $index) {
