@@ -428,19 +428,7 @@
 <main id="main" class="wrap"><router-outlet /></main>
 <footer class="site-footer">
   <div class="footer-top wrap">
-    <a class="footer-brand-link" routerLink="/">
-      <img
-        src="/favicon/web-app-manifest-192x192.png"
-        [alt]="i18n.t().layout.footerLogoAlt"
-        width="52"
-        height="52"
-        class="footer-logo"
-        loading="lazy"
-      />
-      <span class="footer-brand-text">Mẹ Mây</span>
-    </a>
-    <a class="footer-cta" [href]="zaloUrl()" target="_blank" rel="noopener noreferrer">{{ i18n.t().layout.footerZaloCta }}</a>
-    <p class="footer-hours">{{ i18n.t().layout.footerZaloHours }}</p>
+    <a class="footer-cta" routerLink="/sach">{{ i18n.t().layout.footerExploreBooks }}</a>
   </div>
   <div class="footer-inner wrap">
     <div class="footer-links-col">
@@ -490,6 +478,15 @@
             </svg>
           </span>
           <span>{{ i18n.t().layout.footerSupportEmailLabel }} <a href="mailto:support@memaybooks.com">support&#64;memaybooks.com</a></span>
+        </li>
+        <li>
+          <span class="footer-icon-ring" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span>{{ i18n.t().layout.footerHoursLabel }} {{ i18n.t().layout.footerHoursValue }}</span>
         </li>
       </ul>
       <small class="footer-note">{{ i18n.t().layout.footerNote }}</small>
@@ -558,7 +555,7 @@
   </div>
   <div class="footer-bottom wrap">
     <span>© {{ year }} nanashi</span>
-    <span>{{ i18n.t().layout.footerTagline }}</span>
+    <strong>{{ i18n.t().layout.footerTagline }}</strong>
   </div>
 </footer>
 <button

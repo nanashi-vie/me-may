@@ -7042,3 +7042,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): `npm test -- --watch=false` 131 file / 1393 test đạt; `npm run build` và `npm run build:workers` đạt, vẫn 4 cảnh báo budget cũ (`initial` 510.74 kB). Trình duyệt trong app tại `127.0.0.1:4200`: 375, 820, 1440 px; chế độ tối ở 375 và 1440. Chưa thử Safari/iPhone thật; chưa xem trên trình duyệt bản tiếng Anh và chế độ giảm chuyển động. Backend không chạy vì không đổi.
 - **Ghi nhận ngoài phạm vi**: ảnh hero banner trên máy local trả 404; lỗi 404 đã có trước thay đổi này.
 - **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem trên `dev` rồi quyết định push.
+
+### 2026-12-22 — FAQ-FOOTER-DIA-01 (chỉnh lần 2) — Đỉnh footer, cột Liên hệ, slogan và chiều cao
+
+- **Yêu cầu (owner)**: slogan in đậm toàn bộ; bỏ logo và dòng giờ trả lời ở đỉnh footer; nút đổi thành `Khám phá sách` → `/sach`; cột Liên hệ về đủ 4 mục như trước (thêm lại giờ trả lời); thu nhỏ footer.
+- **Thay đổi** (`code/frontend/src`): `public-layout.{html,ts,spec.ts}`, `messages-layout.ts`, `styles.scss`, `app.spec.ts`. Layout không còn gọi `/contact`. Test link Zalo ở footer bỏ cùng nút Zalo.
+- **Chiều cao footer**: 1440px `941 → 743px`; 375px `1420 → 1315px`; 820px `692px`.
+- **Kiểm tra** (`code/frontend`): `npm test -- --watch=false` 131 file / 1392 test đạt; `npm run build`, `npm run build:workers` đạt, vẫn 4 cảnh báo budget cũ. Trình duyệt trong app tại `127.0.0.1:4200`: 375, 820, 1440 px, tối ở 1440; bấm nút sang `/sach` đúng. Chưa thử Safari/iPhone thật.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.

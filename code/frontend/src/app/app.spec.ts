@@ -49,15 +49,10 @@ describe('public shell', () => {
       '/van-chuyen-doi-tra',
     ]);
 
-    const top = footer.querySelector('.footer-top')!;
-    expect(top.querySelector('img.footer-logo')?.getAttribute('src')).toBe(
-      '/favicon/web-app-manifest-192x192.png',
-    );
-    expect(top.textContent).toContain('Mẹ Mây');
-    const zalo = top.querySelector<HTMLAnchorElement>('a.footer-cta')!;
-    expect(zalo.textContent?.trim()).toBe('Nhắn Zalo cho tiệm');
-    expect(zalo.href).toBe('https://zalo.me/0703260005');
-    expect(top.textContent).toContain('Trả lời 8:30 – 20:30 mỗi ngày');
+    expect(footer.querySelector('.footer-logo')).toBeNull();
+    const cta = footer.querySelector('.footer-top a.footer-cta')!;
+    expect(cta.textContent?.trim()).toBe('Khám phá sách');
+    expect(cta.getAttribute('href')).toBe('/sach');
 
     const info = footer.querySelector('.footer-info')!;
     expect(info.textContent).toContain('LIÊN HỆ');
@@ -65,11 +60,13 @@ describe('public shell', () => {
     expect(info.querySelector('a[href="tel:0966075005"]')).not.toBeNull();
     expect(info.querySelector('a[href="tel:0703260005"]')).not.toBeNull();
     expect(info.querySelector('a[href="mailto:support@memaybooks.com"]')).not.toBeNull();
+    expect(info.querySelectorAll('.footer-contact-list li').length).toBe(4);
+    expect(info.textContent).toContain('Giờ trả lời: 8:30 – 20:30 mỗi ngày');
     expect(info.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
 
     const bottom = footer.querySelector('.footer-bottom')!;
     expect(bottom.textContent).toContain(`© ${new Date().getFullYear()} nanashi`);
-    expect(bottom.textContent).toContain('Mỗi cuốn sách, một lần khám phá mới.');
+    expect(bottom.querySelector('strong')?.textContent).toBe('Mỗi cuốn sách, một lần khám phá mới.');
 
     expect(footer.textContent).toContain('KẾT NỐI VỚI CHÚNG TÔI');
     expect(footer.textContent).toContain('CÁC KÊNH KHÁC');
@@ -234,7 +231,7 @@ describe('public shell', () => {
     expect(root.querySelector('#mobile-sidebar a[routerLink="/"]')?.textContent?.trim()).toBe('Home');
     expect(root.querySelector('.footer-heading')?.textContent?.trim()).toBe('CUSTOMER SUPPORT');
     expect(root.querySelector('.footer-info')?.textContent).toContain('Dong Hoa Ward, Ho Chi Minh City');
-    expect(root.querySelector('.footer-cta')?.textContent?.trim()).toBe('Message us on Zalo');
+    expect(root.querySelector('.footer-cta')?.textContent?.trim()).toBe('Explore Books');
     expect(root.querySelector('.footer-bottom')?.textContent).toContain('Every book, a new discovery.');
 
     // Escape closes opened menu
