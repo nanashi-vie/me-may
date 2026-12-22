@@ -2,16 +2,25 @@ import { Component, Injectable, inject, signal } from '@angular/core';
 
 const HIDE_AFTER_MS = 5000;
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 /** Admin-wide success message; a new message replaces the old one and restarts the timer. */
 @Injectable({ providedIn: 'root' })
 export class Toast {
   private readonly text = signal<string | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly offered = signal<ToastAction | null>(null);
   readonly message = this.text.asReadonly();
+  readonly action = this.offered.asReadonly();
 
-  show(text: string) {
+  /** The action, such as "Hoàn tác", goes away with its message. */
+  show(text: string, action?: ToastAction) {
     clearTimeout(this.timer);
     this.text.set(text);
+    this.offered.set(action ?? null);
     this.timer = setTimeout(() => this.dismiss(), HIDE_AFTER_MS);
   }
 
@@ -19,6 +28,7 @@ export class Toast {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.text.set(null);
+    this.offered.set(null);
   }
 }
 
@@ -30,6 +40,9 @@ export class Toast {
       <div class="toast">
         <span class="toast-icon" aria-hidden="true">✓</span>
         <span class="toast-text">{{ text }}</span>
+        @if (toast.action(); as action) {
+          <button type="button" class="toast-action" (click)="act(action)">{{ action.label }}</button>
+        }
         <button type="button" class="toast-close" aria-label="Đóng thông báo" (click)="toast.dismiss()">×</button>
       </div>
     }
@@ -59,6 +72,20 @@ export class Toast {
       animation: toast-in 160ms ease-out;
     }
     .toast-icon { font-weight: 700; }
+    .toast-action {
+      min-height: 32px;
+      padding: 0 0.4rem;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .toast-action:hover { background: rgb(255 255 255 / 0.15); }
     .toast-close {
       border: 0;
       background: transparent;
@@ -79,4 +106,10 @@ export class Toast {
 })
 export class ToastHost {
   readonly toast = inject(Toast);
+
+  /** Closes first, so a message shown by the action itself stays. */
+  act(action: ToastAction) {
+    this.toast.dismiss();
+    action.run();
+  }
 }

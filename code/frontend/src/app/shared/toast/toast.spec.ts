@@ -51,3 +51,34 @@ it('hides immediately from the close button', () => {
   fixture.nativeElement.querySelector('button[aria-label="Đóng thông báo"]').click();
   expect(text()).toBeNull();
 });
+
+it('runs the action once and hides', () => {
+  const toast = TestBed.inject(Toast);
+  const { fixture, text } = host();
+  const run = vi.fn();
+  toast.show('Đã xong', { label: 'Hoàn tác', run });
+  text();
+  const button = fixture.nativeElement.querySelector('.toast-action') as HTMLButtonElement;
+  expect(button.textContent!.trim()).toBe('Hoàn tác');
+  button.click();
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(text()).toBeNull();
+});
+
+it('drops the action of the previous message', () => {
+  const toast = TestBed.inject(Toast);
+  const { fixture, text } = host();
+  toast.show('Một', { label: 'Hoàn tác', run: vi.fn() });
+  toast.show('Hai');
+  expect(text()).toContain('Hai');
+  expect(fixture.nativeElement.querySelector('.toast-action')).toBeNull();
+});
+
+it('keeps a message shown by the action itself', () => {
+  const toast = TestBed.inject(Toast);
+  const { fixture, text } = host();
+  toast.show('Một', { label: 'Hoàn tác', run: () => toast.show('Hai') });
+  text();
+  fixture.nativeElement.querySelector('.toast-action').click();
+  expect(text()).toContain('Hai');
+});
