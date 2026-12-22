@@ -89,7 +89,7 @@ class OrderComboTest extends OrderShippingTestSupport {
     jdbc.update("delete from combo_item where combo_id=? and book_copy_id=?",c,books.get(2));held.countDown();
     try{release.await(20,TimeUnit.SECONDS);}catch(InterruptedException e){throw new IllegalStateException(e);}return null;}));
    try{
-    held.await(20,TimeUnit.SECONDS);var add=pool.submit(()->post(order,body));
+    assertThat(held.await(20,TimeUnit.SECONDS)).as("the other session took its lock").isTrue();var add=pool.submit(()->post(order,body));
     awaitLockWait("from combo where id=");
     release.countDown();editor.get(20,TimeUnit.SECONDS);
     refused(add.get(20,TimeUnit.SECONDS),409,"combo_changed");
@@ -109,7 +109,7 @@ class OrderComboTest extends OrderShippingTestSupport {
     jdbc.queryForList("select id from book_copy where id=? for update",books.get(1));held.countDown();
     try{release.await(20,TimeUnit.SECONDS);}catch(InterruptedException e){throw new IllegalStateException(e);}return null;}));
    try{
-    held.await(20,TimeUnit.SECONDS);var add=pool.submit(()->post(order,body));
+    assertThat(held.await(20,TimeUnit.SECONDS)).as("the other session took its lock").isTrue();var add=pool.submit(()->post(order,body));
     awaitLockWait("from book_copy where id=");
     var change=pool.submit(()->editApi.send("PUT","/api/v1/admin/combos/"+c,json(edit),true));
     awaitLockWait("from combo where id=");

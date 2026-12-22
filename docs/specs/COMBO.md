@@ -190,7 +190,7 @@ Không hiện Còn/Hết hàng; nút luôn **Liên hệ** (tin nhắn Zalo có m
 | GET | `?q&status&stock&page&size` | Page `ComboSummary` (có `inStock` = đủ sách, chưa xét trạng thái; `blockers`, `sold`, `itemCount`) |
 | GET | `/{id}` | `ComboDetail`: thông tin, items (sách + còn bán + publication), ảnh, giá tham chiếu, combo dùng chung mã |
 | POST | `` | `{name, description, priceVnd, topicIds, ageGroups, bookCopyIds[], mediaIds[], status, sourceComboId, requestId}` → 201; `requestId` đã dùng → 409 `combo_already_saved` |
-| PUT | `/{id}` | Như POST + `version`, không có `sourceComboId`, `requestId`; `status` bỏ trống là giữ nguyên → 200; 409 khi lệch version hoặc `combo_items_locked` |
+| PUT | `/{id}` | Như POST + `version`, không có `sourceComboId`, `requestId`; `status` bỏ trống là giữ nguyên → 200; thiếu `bookCopyIds` → 400 (gửi `[]` để bỏ hết sách); 409 khi lệch version hoặc `combo_items_locked` |
 | PATCH | `/{id}/status` | `{version, status}` → 200 |
 | POST | `/uploads` | multipart, theo luồng upload banner → 202 + trạng thái job |
 | GET | `/books?ids&exclude` | Thông tin hiện tại của sách đang chọn trong form: giá, còn bán, combo khác đang dùng |
