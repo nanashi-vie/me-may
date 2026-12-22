@@ -92,6 +92,7 @@ describe('SearchBar', () => {
     const rows = s2.el.querySelectorAll('.history-row');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('usborne');
+    expect(rows[0].querySelector('.row-arrow')).toBeNull();
 
     const removeBtn = rows[0].querySelector('.history-remove') as HTMLButtonElement;
     removeBtn.click();
@@ -160,6 +161,7 @@ describe('SearchBar', () => {
     const keywordRows = el.querySelectorAll('.keyword-row');
     expect(keywordRows.length).toBe(2);
     expect(keywordRows[0].querySelector('.match-bold')?.textContent).toBe('Peppa');
+    expect(keywordRows[0].querySelector('.row-arrow')).toBeNull();
 
     const bookRows = el.querySelectorAll('.book-row');
     expect(bookRows[0].textContent).not.toMatch(/còn hàng|hết hàng/i);

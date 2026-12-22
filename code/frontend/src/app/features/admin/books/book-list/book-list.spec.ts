@@ -449,6 +449,10 @@ describe('BookList', () => {
     const f=TestBed.createComponent(BookList);f.detectChanges();
     const root=f.nativeElement as HTMLElement;
     const row=root.querySelector<HTMLTableRowElement>('tr.book-row')!;
+    const rowLink=row.querySelector<HTMLAnchorElement>('a.row-link')!;
+    expect(rowLink).not.toBeNull();
+    expect(rowLink.getAttribute('draggable')).toBe('false');
+    expect(rowLink.getAttribute('href')).toBe('/admin/sach/7');
     expect(row.querySelector('.book-title')?.textContent?.trim()).toBe('Book Seven');
     root.querySelector<HTMLInputElement>('.row-check')!.click();
     root.querySelector<HTMLButtonElement>('.sold-out-btn')!.click();

@@ -6993,3 +6993,21 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Xung đột**: chỉ 2 file tài liệu (`docs/PROGRESS.md`, `docs/DEV_LOG.md`), toàn bộ code tự merge sạch (gồm cả `catalogue-page.ts`). Đã giữ đủ lịch sử `COMBO-01` + 3 đợt sửa lỗi nhỏ + `NAVBAR-REDESIGN-01` + `CATALOGUE-SIDEBAR-01`, gỡ lưu ý cũ về dropdown Bộ sưu tập trên `dev-ui`.
 - **Kiểm tra sau gộp** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`18.30s`)**; `build` & `build:workers` đạt (`0` lỗi; không có cảnh báo style budget mới ở `public-layout.scss` hay `catalogue-page.scss`; 4 cảnh báo sẵn có: initial `510.72 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`, `search-bar.scss` `6.25 kB`). Chưa chạy backend `verify` vì merge chỉ chạm frontend/tài liệu. Chưa kiểm trình duyệt trực tiếp.
 - **Tiếp theo**: owner kiểm trực quan navbar mới (có `Combo sách`) và cột lọc `/sach` trên `dev`, rồi cho phép push `origin/dev` / merge `main`.
+
+### 2026-12-22 — NAVBAR-REDESIGN-02 + ADMIN-ROW-LINK-01 — Dời search cạnh logo, switch xuống phải ♡, sửa dropdown search & link phủ dòng admin
+
+- **Yêu cầu (owner qua `/grill-me`, 22/12)**:
+  1. Dải đỏ `.utility` chỉ giữ dòng thông điệp chạy căn giữa ở cả desktop & mobile (bỏ 3 MXH và email trên dải đỏ).
+  2. Desktop (`>1080px`): ô tìm kiếm dời cạnh Logo (`left: 0`, nở mượt sang phải `320px`/`400px`); đưa `app-theme-switch` gọn (`46×28px`) và `.lang-switcher` xuống bên phải icon `♡` trên thanh nav trắng. Mobile/Tablet (`≤1080px`): giữ hàng 1 dáng `☰ · Logo · ♡` và đưa Sáng/Tối + 2 nút ngôn ngữ trực tiếp vào chân ngăn kéo `☰`; đồng bộ breakpoint `1080px` ở `search-bar.scss` và `catalogue-page.scss`.
+  3. Dropdown thanh search: sửa lỗi rule chung `form button { width: 100%; margin-top: 1.5rem; }` tràn vào nút `Xóa tất cả` & `×`; bỏ dấu mũi tên `↗` ở cả dòng lịch sử lẫn gợi ý từ khóa; hiện mờ nút `×` (`opacity: 0.55`).
+  4. Bảng quản trị Đơn hàng (`/admin/orders`), Sách (`/admin/sach`), Khách hàng (`/admin/customers`): phủ thẻ `<a class="row-link" draggable="false">` toàn dòng (trừ checkbox và cột Thao tác) để chuột phải/chuột giữa mở tab mới trực tiếp, giữ màu chữ đen đậm không gạch chân.
+- **File thay đổi** (`/Users/daoquanghung/Projects/me-may`, branch `dev`, giữ nguyên `docs/specs/VISUAL_SEARCH.md`):
+  - `code/frontend/src/app/layouts/public-layout/{public-layout.html,public-layout.scss,theme-switch.ts,search-bar.html,search-bar.scss,public-layout.spec.ts,search-bar.spec.ts}`
+  - `code/frontend/src/styles.scss`, `code/frontend/src/_public-theme.scss`, `code/frontend/src/app/app.spec.ts`, `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.scss`
+  - `code/frontend/src/app/features/admin/orders/order-list/{order-list.html,order-list.scss,order-list.spec.ts}`
+  - `code/frontend/src/app/features/admin/books/book-list/{book-list.html,book-list.ts,book-list.scss,book-list.spec.ts}`
+  - `code/frontend/src/app/features/admin/customers/customer-list/{customer-list.ts,customer-list.html,customer-list.spec.ts}`, `code/frontend/src/app/features/admin/customers/customer-pages.scss`
+  - `docs/product/DESIGN.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`16.61s`)**; `build` & `build:workers` đạt (`0` lỗi; `initial` giảm còn `509.83 kB`, `search-bar.scss` giảm còn `6.14 kB`, không phát sinh cảnh báo budget mới). Chưa kiểm trình duyệt trực tiếp.
+- **Trạng thái Git**: chuẩn bị commit trên `dev` (chưa push, chưa merge `main`).
+- **Tiếp theo**: owner kiểm trực quan thanh nav, dropdown search, ngăn kéo mobile và thao tác chuột phải mở tab mới ở 3 bảng admin rồi quyết định push `dev`.

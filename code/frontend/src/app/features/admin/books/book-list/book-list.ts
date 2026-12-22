@@ -188,6 +188,15 @@ export class BookList {
       state:{returnScroll: this.document.defaultView?.scrollY ?? 0}});
   }
 
+  openRowLink(event: MouseEvent, id: string) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void this.router.navigate(['/admin/sach', id], {
+      queryParamsHandling: 'preserve',
+      state: { returnScroll: this.document.defaultView?.scrollY ?? 0 },
+    });
+  }
+
   openRow(event: MouseEvent, id: string) {
     if (
       (event.target as Element).closest('a, button, input, label') ||

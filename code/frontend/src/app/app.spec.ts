@@ -22,12 +22,7 @@ describe('public shell', () => {
     expect(actions.some((t) => t.includes('Thanh toán'))).toBe(false);
 
     const root = harness.routeNativeElement!;
-    const utilitySocials = Array.from(root.querySelectorAll<HTMLAnchorElement>('.utility-socials a')).map((a) => a.href);
-    expect(utilitySocials).toEqual([
-      'https://www.facebook.com/sachngoaivanmemay/',
-      'https://www.threads.com/@sachngoaivanmemay',
-      'https://www.tiktok.com/@andamdaily',
-    ]);
+    expect(root.querySelector('.utility .utility-socials')).toBeNull();
     expect(root.querySelector('.utility .utility-email')).toBeNull();
     expect(root.querySelector('.utility-ticker-track')?.textContent).toContain(
       'Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%',
@@ -188,11 +183,17 @@ describe('public shell', () => {
     harness.detectChanges();
     const root = harness.routeNativeElement!;
 
-    const utilityControls = Array.from(root.querySelector('.utility-controls')!.children);
-    expect(utilityControls.length).toBe(2);
-    expect(utilityControls[0].tagName.toLowerCase()).toBe('app-theme-switch');
-    expect(utilityControls[0].classList.contains('compact')).toBe(true);
-    expect(utilityControls[1].classList.contains('lang-switcher')).toBe(true);
+    const headerRight = Array.from(root.querySelector('.header-right')!.children);
+    expect(headerRight.length).toBe(2);
+    expect(headerRight[0].classList.contains('wishlist-link')).toBe(true);
+    expect(headerRight[1].classList.contains('desktop-prefs')).toBe(true);
+    const desktopPrefs = Array.from(headerRight[1].children);
+    expect(desktopPrefs[0].tagName.toLowerCase()).toBe('app-theme-switch');
+    expect(desktopPrefs[0].classList.contains('compact')).toBe(true);
+    expect(desktopPrefs[1].classList.contains('lang-switcher')).toBe(true);
+    expect(root.querySelector('#mobile-sidebar .sidebar-prefs app-theme-switch.compact')).not.toBeNull();
+    const drawerLangBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('#mobile-sidebar .sidebar-lang-btn'));
+    expect(drawerLangBtns.length).toBe(2);
 
     const trigger = root.querySelector<HTMLButtonElement>('.lang-trigger')!;
     expect(trigger).not.toBeNull();
@@ -233,10 +234,8 @@ describe('public shell', () => {
     harness.detectChanges();
     expect(root.querySelector('#lang-menu')).toBeNull();
 
-    // Switching back to Tiếng Việt updates DOM and <html lang="vi"> immediately
-    trigger.click();
-    harness.detectChanges();
-    root.querySelectorAll<HTMLButtonElement>('#lang-menu .lang-option')[0].click();
+    // Switching back to Tiếng Việt via drawer button updates DOM and <html lang="vi"> immediately
+    drawerLangBtns[0].click();
     harness.detectChanges();
     expect(document.documentElement.lang).toBe('vi');
     expect(root.querySelector('#mobile-sidebar a[routerLink="/"]')?.textContent?.trim()).toBe('Trang chủ');

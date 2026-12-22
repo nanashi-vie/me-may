@@ -170,7 +170,22 @@
   white-space: nowrap;
 }
 .order-row {
+  position: relative;
   cursor: pointer;
+}
+.order-row .row-link {
+  color: inherit;
+  text-decoration: none;
+}
+.order-row .row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.order-row .actions-cell {
+  position: relative;
+  z-index: 2;
 }
 .order-row:hover {
   background: #f9fafb;

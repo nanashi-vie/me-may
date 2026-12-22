@@ -31,8 +31,8 @@ app-public-layout {
   }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
   .lang-switcher {
-    .lang-menu { background: var(--surface); color: var(--ink); }
-    .lang-option:hover, .lang-option:focus-visible {
+    .lang-trigger, .lang-menu { background: var(--surface); color: var(--ink); }
+    .lang-trigger:hover, .lang-option:hover, .lang-option:focus-visible {
       background: var(--surface-hover);
     }
     .lang-option.active { background: var(--cream); }

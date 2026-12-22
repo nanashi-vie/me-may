@@ -186,7 +186,10 @@ describe('OrderList', () => {
     f.detectChanges();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const row = f.nativeElement.querySelector('tbody tr') as HTMLElement;
-    expect(row.querySelector('a')).toBeNull();
+    const rowLink = row.querySelector<HTMLAnchorElement>('a.row-link')!;
+    expect(rowLink).not.toBeNull();
+    expect(rowLink.getAttribute('draggable')).toBe('false');
+    expect(rowLink.getAttribute('href')).toContain('/admin/orders/');
     const dialog = f.nativeElement.querySelector('app-trash-dialog dialog') as HTMLDialogElement;
     dialog.showModal = vi.fn();
     const toggle = row.querySelector<HTMLButtonElement>('.row-menu-toggle')!;

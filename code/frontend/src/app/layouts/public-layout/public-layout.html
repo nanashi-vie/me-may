@@ -61,89 +61,12 @@
 <a class="skip-link" href="#main">{{ i18n.t().layout.skipToContent }}</a>
 <div class="utility">
   <div class="utility-inner nav-wrap">
-    <div class="utility-socials" [attr.aria-label]="i18n.t().layout.socialsAria">
-      <a
-        href="https://www.facebook.com/sachngoaivanmemay/"
-        target="_blank"
-        rel="noopener noreferrer"
-        [attr.aria-label]="i18n.t().layout.facebookAria"
-      >
-        <svg width="16" height="16" aria-hidden="true"><use href="#icon-facebook" /></svg>
-      </a>
-      <a
-        href="https://www.threads.com/@sachngoaivanmemay"
-        target="_blank"
-        rel="noopener noreferrer"
-        [attr.aria-label]="i18n.t().layout.threadsAria"
-      >
-        <svg width="15" height="15" aria-hidden="true"><use href="#icon-threads" /></svg>
-      </a>
-      <a
-        href="https://www.tiktok.com/@andamdaily"
-        target="_blank"
-        rel="noopener noreferrer"
-        [attr.aria-label]="i18n.t().layout.tiktokAria"
-      >
-        <svg width="15" height="15" aria-hidden="true"><use href="#icon-tiktok" /></svg>
-      </a>
-    </div>
     <div class="utility-ticker" [attr.aria-label]="i18n.t().layout.tickerAria">
       <div class="utility-ticker-viewport">
         <div class="utility-ticker-track">
           <span>{{ i18n.t().layout.tickerText }}</span>
           <span aria-hidden="true">{{ i18n.t().layout.tickerText }}</span>
         </div>
-      </div>
-    </div>
-    <div class="utility-controls">
-      <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" [compact]="true" />
-      <div class="lang-switcher" #langSwitcher>
-        <button
-          #langTrigger
-          type="button"
-          class="lang-trigger"
-          aria-haspopup="menu"
-          [attr.aria-expanded]="langMenuOpen()"
-          aria-controls="lang-menu"
-          [attr.aria-label]="i18n.t().layout.langSwitcherAriaPrefix + ' ' + currentLangOption().label"
-          (click)="toggleLangMenu()"
-        >
-          <svg class="lang-flag" width="20" height="13" aria-hidden="true">
-            <use [attr.href]="'#' + currentLangOption().flagId" />
-          </svg>
-          <svg class="lang-chevron" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
-            <path
-              d="M2.5 4.25 6 7.75l3.5-3.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-        @if (langMenuOpen()) {
-          <div id="lang-menu" class="lang-menu" role="menu" [attr.aria-label]="i18n.t().layout.langMenuAria">
-            @for (lang of langs; track lang.code) {
-              <button
-                type="button"
-                class="lang-option"
-                role="menuitemradio"
-                [class.active]="lang.code === currentLang()"
-                [attr.aria-checked]="lang.code === currentLang()"
-                (click)="selectLang(lang.code)"
-              >
-                <svg class="lang-flag" width="20" height="14" aria-hidden="true">
-                  <use [attr.href]="'#' + lang.flagId" />
-                </svg>
-                <span class="lang-option-label">{{ lang.label }}</span>
-                @if (lang.code === currentLang()) {
-                  <span class="lang-check" aria-hidden="true">✓</span>
-                }
-              </button>
-            }
-          </div>
-        }
       </div>
     </div>
   </div>
@@ -271,23 +194,76 @@
         >{{ i18n.t().layout.navAbout }}</a
       >
     </nav>
-    <a
-      class="wishlist-link"
-      routerLink="/quan-tam"
-      [class.active]="isActive('wishlist')"
-      [attr.aria-current]="isActive('wishlist') ? 'page' : null"
-      [title]="i18n.t().layout.wishlistLink"
-      [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? i18n.t().layout.wishlistLink + ' (' + wishlist.codes().length + ' ' + i18n.t().layout.wishlistCountSuffix + ')' : i18n.t().layout.wishlistLink"
-    >
-      <span class="wishlist-icon-wrap">
-        <svg class="wishlist-heart-svg" width="22" height="22" aria-hidden="true">
-          <use href="#icon-wishlist-heart" />
-        </svg>
-        @if (wishlist.ready() && wishlist.codes().length > 0) {
-          <span class="wishlist-count" aria-hidden="true">{{ wishlist.codes().length }}</span>
-        }
-      </span>
-    </a>
+    <div class="header-right">
+      <a
+        class="wishlist-link"
+        routerLink="/quan-tam"
+        [class.active]="isActive('wishlist')"
+        [attr.aria-current]="isActive('wishlist') ? 'page' : null"
+        [title]="i18n.t().layout.wishlistLink"
+        [attr.aria-label]="wishlist.ready() && wishlist.codes().length > 0 ? i18n.t().layout.wishlistLink + ' (' + wishlist.codes().length + ' ' + i18n.t().layout.wishlistCountSuffix + ')' : i18n.t().layout.wishlistLink"
+      >
+        <span class="wishlist-icon-wrap">
+          <svg class="wishlist-heart-svg" width="22" height="22" aria-hidden="true">
+            <use href="#icon-wishlist-heart" />
+          </svg>
+          @if (wishlist.ready() && wishlist.codes().length > 0) {
+            <span class="wishlist-count" aria-hidden="true">{{ wishlist.codes().length }}</span>
+          }
+        </span>
+      </a>
+      <div class="desktop-prefs">
+        <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" [compact]="true" />
+        <div class="lang-switcher" #langSwitcher>
+          <button
+            #langTrigger
+            type="button"
+            class="lang-trigger"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="langMenuOpen()"
+            aria-controls="lang-menu"
+            [attr.aria-label]="i18n.t().layout.langSwitcherAriaPrefix + ' ' + currentLangOption().label"
+            (click)="toggleLangMenu()"
+          >
+            <svg class="lang-flag" width="20" height="14" aria-hidden="true">
+              <use [attr.href]="'#' + currentLangOption().flagId" />
+            </svg>
+            <svg class="lang-chevron" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M2.5 4.25 6 7.75l3.5-3.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          @if (langMenuOpen()) {
+            <div id="lang-menu" class="lang-menu" role="menu" [attr.aria-label]="i18n.t().layout.langMenuAria">
+              @for (lang of langs; track lang.code) {
+                <button
+                  type="button"
+                  class="lang-option"
+                  role="menuitemradio"
+                  [class.active]="lang.code === currentLang()"
+                  [attr.aria-checked]="lang.code === currentLang()"
+                  (click)="selectLang(lang.code)"
+                >
+                  <svg class="lang-flag" width="20" height="14" aria-hidden="true">
+                    <use [attr.href]="'#' + lang.flagId" />
+                  </svg>
+                  <span class="lang-option-label">{{ lang.label }}</span>
+                  @if (lang.code === currentLang()) {
+                    <span class="lang-check" aria-hidden="true">✓</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
   </div>
   <div class="header-search-row">
     <app-search-bar #searchBar [initialQuery]="q()" />
@@ -425,6 +401,28 @@
         >{{ i18n.t().layout.navAbout }}</a
       >
     </nav>
+    <div class="sidebar-prefs">
+      <div class="sidebar-pref-row">
+        <span class="sidebar-pref-label">{{ i18n.t().layout.themeAria }}</span>
+        <app-theme-switch [dark]="dark()" (darkChange)="setDark($event)" [compact]="true" />
+      </div>
+      <div class="sidebar-lang-group" role="group" [attr.aria-label]="i18n.t().layout.langMenuAria">
+        @for (lang of langs; track lang.code) {
+          <button
+            type="button"
+            class="sidebar-lang-btn"
+            [class.active]="lang.code === currentLang()"
+            [attr.aria-pressed]="lang.code === currentLang()"
+            (click)="selectLang(lang.code)"
+          >
+            <svg class="sidebar-lang-flag" width="20" height="14" aria-hidden="true">
+              <use [attr.href]="'#' + lang.flagId" />
+            </svg>
+            <span>{{ lang.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
   </div>
 </dialog>
 <main id="main" class="wrap"><router-outlet /></main>
