@@ -1,34 +1,36 @@
 .menu-toggle, .dropdown-panel[hidden] { display: none; }
 .header-top-row { display: contents; }
 .brand { grid-column: 1; grid-row: 1; }
-.header-search-row { grid-column: 2; grid-row: 1; width: 100%; min-width: 0; }
+.header-search-row { --surface-soft: var(--surface); grid-column: 2; grid-row: 1; width: 100%; min-width: 0; }
 .header-right { grid-column: 4; grid-row: 1; display: inline-flex; align-items: center; gap: .6rem; flex-shrink: 0; }
 .desktop-prefs { display: inline-flex; align-items: center; gap: .75rem; }
 .wishlist-link {
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; border-radius: 999px;
-  color: var(--ink); text-decoration: none;
-  transition: color .15s ease, background-color .15s ease;
+  --heart-fill: none;
+  color: #fff; text-decoration: none;
+  transition: background-color .15s ease;
 }
-.wishlist-link:hover, .wishlist-link:focus-visible, .wishlist-link.active { color: var(--red); background: var(--surface-hover); }
+.wishlist-link:hover, .wishlist-link:focus-visible, .wishlist-link.active { background: #fff3; }
 .wishlist-icon-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
 .wishlist-heart-svg { display: block; }
 .wishlist-count {
   position: absolute; top: -6px; right: -8px;
   min-width: 1.15rem; height: 1.15rem; padding: 0 .25rem;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--action); color: #fff; border-radius: 999px;
+  background: #fff; color: #b32635; border-radius: 999px;
   font-size: .65rem; font-weight: 700; line-height: 1;
 }
-.storage-warning { font-size: .85rem; color: var(--sold); }
 .public-nav {
   grid-column: 3; grid-row: 1; justify-self: center; align-self: stretch;
   display: flex; align-items: stretch; gap: clamp(.9rem, 2vw, 2.2rem);
   font: 600 clamp(.86rem, 1vw, .95rem) var(--font-sans); text-transform: none;
 }
 .public-nav > a { display: inline-flex; align-items: center; }
-.public-nav a, .nav-button, .dropdown-caret { color: var(--ink); text-decoration: none; white-space: nowrap; }
-.public-nav a:hover, .public-nav .active, .nav-button:hover, .dropdown-caret:hover { color: var(--red); }
+.public-nav a, .nav-button, .dropdown-caret { color: #fff; text-decoration: none; white-space: nowrap; }
+.public-nav :is(a, .nav-button):is(:hover, .active) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .5em; }
+.public-nav .dropdown-panel a { color: var(--ink); text-decoration: none; }
+.public-nav .dropdown-panel a:is(:hover, .active) { color: var(--red); }
 .nav-dropdown { position: relative; display: inline-flex; align-items: center; align-self: stretch; }
 .nav-dropdown-trigger { position: relative; display: inline-flex; align-items: center; gap: .15rem; }
 .dropdown-caret, .nav-button { background: none; border: 0; padding: .2rem; font: inherit; text-transform: inherit; cursor: pointer; }
@@ -64,14 +66,14 @@
   .header-top-row {
     display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
     width: 100%; min-height: 52px; padding: .35rem 12px;
-    background: var(--page); position: relative; z-index: 36;
+    background: var(--header-bg); position: relative; z-index: 36;
   }
   .menu-toggle {
     display: inline-flex; align-items: center; justify-content: center;
     width: 40px; height: 40px; padding: 0; justify-self: start;
-    border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer;
+    border: 0; border-radius: 8px; background: transparent; color: #fff; cursor: pointer;
   }
-  .menu-toggle:hover, .menu-toggle:focus-visible { background: var(--surface-hover); }
+  .menu-toggle:hover, .menu-toggle:focus-visible { background: #fff3; }
   .brand { grid-column: auto; grid-row: auto; justify-self: center; gap: .42rem; white-space: nowrap; }
   .brand img { width: 34px; height: 34px; }
   .brand-name { font-size: 1.28rem; line-height: 1.1; }
@@ -80,8 +82,8 @@
   .header-search-row {
     position: sticky; top: 0; z-index: 35;
     width: 100%; padding: .42rem 12px .5rem;
-    background: var(--page); border-bottom: 1px solid var(--line);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+    background: var(--header-bg);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
   }
 }
 @media (min-width: 721px) and (max-width: 1080px) {

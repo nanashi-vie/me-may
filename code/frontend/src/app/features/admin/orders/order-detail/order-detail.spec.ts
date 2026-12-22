@@ -224,7 +224,7 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).toHaveLength(2);
       expect(text()).toContain('Đang sửa sách trong đơn — thay đổi chưa được lưu');
       expect(buttonNamed(f, 'Hoàn đơn & nhập lại tồn') ?? buttonNamed(f, 'Hoàn đơn')).toBeUndefined();
-      expect(f.nativeElement.querySelector('app-order-actions-menu button')).toBeNull();
+      expect(f.nativeElement.querySelector('app-action-menu button')).toBeNull();
       expect(buttonNamed(f, 'Nhận cọc')).toBeUndefined();
       expect(buttonNamed(f, '＋ Thêm sách')).toBeDefined();
       expect(buttonNamed(f, 'Xong, nhập lý do')!.disabled).toBe(true);
@@ -351,6 +351,15 @@ describe('OrderDetail', () => {
       expect(c.correctionRows()).toBeNull();
       confirm.mockRestore();
     });
+  });
+  it.each(['DEPOSIT', 'REFUND'] as const)('puts the cursor in the amount when the %s popup opens', async (type) => {
+    const { f, c } = await setup();
+    document.body.appendChild(f.nativeElement);
+    c.openPayment(type);
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement?.getAttribute('name')).toBe('amount');
+    f.nativeElement.remove();
   });
   it('asks only amount, receipt image and note, and needs the image before sending', async () => {
     const { f, c, api } = await setup();
@@ -554,7 +563,7 @@ describe('OrderDetail', () => {
       f.detectChanges();
       const text = f.nativeElement.textContent;
       expect(!!buttonNamed(f, 'Hoàn đơn'), status).toBe(status === 'COMPLETED');
-      expect(c.menu().includes('cancel'), status).toBe(['DRAFT', 'KEEPING', 'READY_TO_SHIP'].includes(status));
+      expect(c.menu().some((a) => a.key === 'cancel'), status).toBe(['DRAFT', 'KEEPING', 'READY_TO_SHIP'].includes(status));
       for (const gone of ['không thành công', 'Không thành công', 'gửi lại', 'Gửi lại'])
         expect(text.includes(gone), status + gone).toBe(false);
     }
@@ -1249,10 +1258,26 @@ describe('OrderDetail', () => {
     await settle(f);
     expect(text(f.nativeElement.querySelector('.delivery-card'))).toContain('Chưa chốt bill');
   });
+  it('drops the cover column when the order has only outside books', async () => {
+    const { f, c } = await setup();
+    c.order.set(billable({ items: [{ ...book, coverUrl: null }] }));
+    await settle(f);
+    const el = f.nativeElement as HTMLElement;
+    const heads = [...el.querySelectorAll('.item-table th')].map(text);
+    expect(heads).not.toContain('Ảnh bìa');
+    expect(el.querySelectorAll('.item-table tbody tr:first-child td').length).toBe(heads.length);
+    c.itemQuery.set('không có cuốn này');
+    await settle(f);
+    expect(el.querySelector('.item-table td.empty')!.getAttribute('colspan')).toBe(String(heads.length));
+  });
   it('lays the detail out in cards with cover, contact, delivery, payment and timeline', async () => {
     const { f, c } = await setup();
     c.order.set(billable({
-      items: [{ ...book, coverUrl: '/cover/1' }, { ...book, id: '2', coverUrl: null }],
+      items: [
+        { ...book, sourceType: 'CATALOG', coverUrl: '/cover/1' },
+        { ...book, id: '2', sourceType: 'CATALOG', coverUrl: null },
+        { ...book, id: '3', coverUrl: null },
+      ],
       customerChannel: { type: 'TIKTOK', value: 'tt.reader' },
       customerCodeSnapshot: 'KH-000007',
     }));
@@ -1260,6 +1285,7 @@ describe('OrderDetail', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.item-table img.cover')!.getAttribute('src')).toBe('/cover/1?size=320&format=webp');
     expect(el.querySelectorAll('.item-table .cover.empty').length).toBe(1);
+    expect(el.querySelector('[data-item="3"] .cover')).toBeNull();
     const customer = text(el.querySelector('.customer-card'));
     for (const part of ['Reader', 'KH-000007', '0909999999', 'TikTok · tt.reader']) expect(customer).toContain(part);
     expect(el.querySelector('.customer-card .channel-chip')!.closest('.customer-name')).not.toBeNull();

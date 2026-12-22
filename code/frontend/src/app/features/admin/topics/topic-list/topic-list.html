@@ -8,12 +8,12 @@
     </p>
   </div>
   <div class="heading-actions">
-    <button type="button" class="secondary" (click)="load(true)">Tải lại</button>
     @if (auth.user()?.role === 'OWNER') {
       <button type="button" class="btn-create" (click)="openCreateModal()" [disabled]="busy()">
         + Tạo chủ đề mới
       </button>
     }
+    <app-action-menu label="Thao tác khác" [items]="[{ key: 'reload', label: 'Tải lại' }]" (pick)="load(true)" />
   </div>
 </div>
 
@@ -156,17 +156,15 @@
             <button type="button" class="secondary" (click)="openEditModal(t)" [disabled]="busy()">
               Chỉnh sửa
             </button>
-            <button type="button" class="secondary" (click)="openBooks(t)" [disabled]="busy()">
-              Thêm / xóa sách
-            </button>
-            <button
-              type="button"
-              class="danger"
-              (click)="askDelete(t, deleteDialog)"
+            <app-action-menu
+              [label]="'Thao tác ' + t.name"
+              [items]="[
+                { key: 'books', label: 'Thêm / xóa sách' },
+                { key: 'delete', label: 'Xóa', danger: true },
+              ]"
               [disabled]="busy()"
-            >
-              Xóa
-            </button>
+              (pick)="$event === 'books' ? openBooks(t) : askDelete(t, deleteDialog)"
+            />
           </div>
         }
       </li>

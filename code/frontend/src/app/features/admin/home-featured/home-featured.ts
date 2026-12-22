@@ -7,6 +7,7 @@ import { AdminHttp } from '../../../core/auth/admin-http';
 import { AuthService } from '../../../core/auth/auth.service';
 import { formatAdminPriceRange } from '../books/book-copy';
 import { Toast } from '../../../shared/toast/toast';
+import { ActionMenu } from '../../../shared/action-menu/action-menu';
 
 export interface PinnedBookItem {
   id: string;
@@ -36,7 +37,7 @@ export interface HomeFeaturedConfig {
 
 @Component({
   selector: 'app-home-featured-editor',
-  imports: [CoverThumb, FormsModule, HeroBannerEditor],
+  imports: [ActionMenu, CoverThumb, FormsModule, HeroBannerEditor],
   templateUrl: './home-featured.html',
   styleUrl: './home-featured.scss',
 })

@@ -9,6 +9,7 @@ import { Toast } from '../../../../shared/toast/toast';
 import { Page } from '../../orders/order-models';
 import { ComboApi, ComboFilter } from '../combo-api';
 import { ComboStatus, ComboSummary, STATUS_LABELS, vnd } from '../combo-model';
+import { ActionMenu, ActionMenuItem } from '../../../../shared/action-menu/action-menu';
 
 const STATUSES = ['PUBLISHED', 'HIDDEN', 'RETIRED'];
 const STOCKS = ['IN', 'OUT'];
@@ -27,7 +28,7 @@ function readFilter(p: ParamMap): ComboFilter {
 
 @Component({
   selector: 'app-combo-list',
-  imports: [Pagination, RouterLink, SlicePipe],
+  imports: [ActionMenu, Pagination, RouterLink, SlicePipe],
   templateUrl: './combo-list.html',
   styleUrl: './combo-list.scss',
 })
@@ -99,6 +100,22 @@ export class ComboList implements OnInit {
       relativeTo: this.route,
       queryParams: { q: f.q.trim() ? f.q : null, status: f.status || null, stock: f.stock || null, page: f.page || null },
     });
+  }
+  rowMenu(c: ComboSummary): ActionMenuItem[] {
+    const disabled = this.busy();
+    const copy = { key: 'duplicate', label: 'Nhân bản' };
+    if (c.status === 'RETIRED') return [copy, { key: 'unretire', label: 'Chuyển về Ẩn', disabled }];
+    return [
+      copy,
+      { key: 'toggle', label: c.status === 'PUBLISHED' ? 'Ẩn' : 'Xuất bản', disabled },
+      { key: 'retire', label: 'Lưu trữ', disabled },
+    ];
+  }
+  runRow(key: string, c: ComboSummary) {
+    if (key === 'duplicate') this.duplicate(c);
+    if (key === 'unretire') this.unretire(c);
+    if (key === 'toggle') this.toggle(c);
+    if (key === 'retire') this.retire(c);
   }
   duplicate(c: ComboSummary) {
     void this.router.navigate(['/admin/combo/moi'], { queryParams: { nguon: c.id } });

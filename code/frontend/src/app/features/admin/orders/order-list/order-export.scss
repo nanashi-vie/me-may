@@ -95,6 +95,17 @@
 }
 @media (max-width: 700px) {
   .heading-actions {
+    position: relative;
     justify-content: flex-start;
+  }
+  /* The buttons sit on the left here, so the box starts there too instead of leaving the screen. */
+  .sales-export-wrap {
+    position: static;
+  }
+  .sales-export {
+    right: auto;
+    left: 0;
+    width: min(320px, calc(100vw - 48px));
+    box-sizing: border-box;
   }
 }

@@ -1,15 +1,16 @@
-import { Component, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AttendanceApi, Employee } from './attendance-api';
 import { clockTime, closingTime, errorMessage } from './attendance-display';
 import { OwnerPin } from './owner-pin';
 import { Toast } from '../../../shared/toast/toast';
+import { ActionMenu } from '../../../shared/action-menu/action-menu';
 
 const empty = { fullName: '', phone: '', startedOn: '', pin: '', active: true, ownerPin: '' };
 
 @Component({
-  imports: [FormsModule, OwnerPin],
+  imports: [ActionMenu, FormsModule, OwnerPin],
   templateUrl: './employees.html',
   styleUrls: ['./attendance.scss', './employees.scss'],
 })
@@ -21,7 +22,6 @@ export class Employees implements OnInit {
   private readonly toast = inject(Toast);
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deletion');
   readonly busy = signal(false);
-  readonly menuEmployee = signal<number | null>(null);
   readonly deleting = signal<Employee | null>(null);
   readonly deleteError = signal('');
   creating = false;
@@ -63,18 +63,8 @@ export class Employees implements OnInit {
     else this.select(employee);
   }
 
-  toggleMenu(id: number) {
-    if (!this.busy()) this.menuEmployee.update((current) => current === id ? null : id);
-  }
-
-  @HostListener('document:click', ['$event.target'])
-  closeOutsideMenu(target: EventTarget | null) {
-    if (target instanceof Element && !target.closest('.employee-actions')) this.menuEmployee.set(null);
-  }
-
   select(employee: Employee | null) {
     this.creating = false;
-    this.menuEmployee.set(null);
     this.editing = employee;
     this.resetting = null;
     this.newPin = '';
@@ -98,7 +88,6 @@ export class Employees implements OnInit {
   }
 
   confirmRemove(employee: Employee) {
-    this.menuEmployee.set(null);
     if (this.busy()) return;
     this.deleteOwnerPin = '';
     this.deleteError.set('');

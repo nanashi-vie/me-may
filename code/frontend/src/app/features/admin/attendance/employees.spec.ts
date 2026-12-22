@@ -61,23 +61,23 @@ it('opens the create form on request; the name opens punch for active and the pr
   expect(root.querySelector<HTMLInputElement>('input[name="fullName"]')?.value).toBe('Trần Bình');
 });
 
-it('opens a two-item menu only from the ⋯ button', async () => {
+it('opens a two-item menu only from the ⋮ button', async () => {
   const { root, settle } = await render({ employees: async () => [an] });
   const row = root.querySelector<HTMLElement>('.employee-row')!;
   row.dispatchEvent(new MouseEvent('mouseenter'));
   await settle();
-  expect(root.querySelector('.employee-menu')).toBeNull();
+  expect(root.querySelector('[role="menu"]')).toBeNull();
 
   const more = root.querySelector<HTMLButtonElement>('[aria-label="Thao tác cho Nguyễn An"]')!;
   more.click();
   await settle();
   expect(more.getAttribute('aria-expanded')).toBe('true');
-  expect([...root.querySelectorAll('.employee-menu li')].map((item) => item.textContent?.trim()))
+  expect([...root.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim()))
     .toEqual(['Thông tin hồ sơ', 'Xóa hồ sơ']);
   expect(root.querySelector('a[href$="/lich"]')).toBeNull();
   more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await settle();
-  expect(root.querySelector('.employee-menu')).toBeNull();
+  expect(root.querySelector('[role="menu"]')).toBeNull();
 });
 
 it('shows the open shift and flags it for review from 20:30 of its start day', async () => {
@@ -134,7 +134,7 @@ it('deletes from a confirmation dialog that asks for the owner PIN and keeps err
 
   root.querySelector<HTMLButtonElement>('[aria-label="Thao tác cho Nguyễn An"]')?.click();
   await settle();
-  button('Xóa hồ sơ', root.querySelector('.employee-menu')!)?.click();
+  button('Xóa hồ sơ', root.querySelector('[role="menu"]')!)?.click();
   await settle();
   type('dialog input[name="deleteOwnerPin"]', '135790');
   await settle();

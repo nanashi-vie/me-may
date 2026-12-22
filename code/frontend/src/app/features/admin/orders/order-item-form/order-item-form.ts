@@ -510,6 +510,10 @@ export class OrderItemForm {
   private sameTitle() {
     return this.item?.sourceType === 'MANUAL' && this.model.title.trim() === this.item.titleSnapshot;
   }
+  showMatches() {
+    const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.host.nativeElement.querySelector('.matches')?.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  }
   retryMatch() {
     this.check(this.model.title.trim());
   }

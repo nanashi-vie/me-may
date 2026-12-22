@@ -63,7 +63,7 @@ import {
   primaryAction,
 } from './order-detail-view';
 import { OrderTimeline } from './order-timeline';
-import { OrderActionsMenu } from './order-actions-menu';
+import { ActionMenu } from '../../../../shared/action-menu/action-menu';
 import { matchesItem } from '../order-item-search';
 import { orderIdOfCode, splitLines, splitNoteOrder } from '../order-split';
 import { OrderSplitDialog, SplitDraft } from './order-split-dialog';
@@ -120,7 +120,7 @@ type Panel =
     OrderItemForm,
     OrderShippingForm,
     OrderTimeline,
-    OrderActionsMenu,
+    ActionMenu,
     OrderCorrectionDialog,
     OrderSplitDialog,
     FileUpload,
@@ -340,7 +340,9 @@ export class OrderDetailPage {
   readonly menu = computed(() => {
     const d = this.order();
     if (!d) return [];
-    return menuActions(d).filter((a) => a !== 'extend-keep' || this.minKeepDate() <= this.maxKeepDate());
+    return menuActions(d)
+      .filter((a) => a !== 'extend-keep' || this.minKeepDate() <= this.maxKeepDate())
+      .map((key) => ({ key, label: ACTION_LABELS[key], danger: key === 'cancel' }));
   });
   readonly grams = grams;
   /** The bill waiting for a yes before the order is packed. */
@@ -1026,11 +1028,11 @@ export class OrderDetailPage {
     setTimeout(() => {
       if (this.panel() === 'payment')
         document.querySelector<HTMLDialogElement>('#payment-dialog')?.showModal?.();
-      document
-        .querySelector<HTMLElement>(
-          '.inline-form input, .inline-form textarea, .inline-form select',
-        )
-        ?.focus();
+      // The payment popup starts with a checkbox; the amount is what gets typed first.
+      const field =
+        document.querySelector<HTMLElement>('.inline-form [name="amount"]') ??
+        document.querySelector<HTMLElement>('.inline-form input, .inline-form textarea, .inline-form select');
+      field?.focus();
     }, 0);
   }
   openPayment(type: PaymentWrite['transactionType']) {
@@ -1292,6 +1294,10 @@ export class OrderDetailPage {
   readonly reviewing = signal(false);
   readonly shownItems = computed(() => (this.order()?.items ?? []).filter((i) => matchesItem(i, this.itemQuery())));
   readonly shownRows = computed(() => this.correctionRows()?.filter((r) => matchesItem(r.view, this.itemQuery())) ?? null);
+  /** Outside books never have a photo, so an order of only those has no cover column. Search does not change this. */
+  readonly hasCovers = computed(() =>
+    (this.correctionRows()?.map((r) => r.view) ?? this.order()?.items ?? []).some((i) => i.sourceType === 'CATALOG' || !!i.coverUrl),
+  );
   readonly lineCount = computed(() => this.correctionRows()?.length ?? this.order()?.items.length ?? 0);
   readonly rowState = rowState;
   /** Field errors of a refused correction, by row: the server names a change by its place in the request. */

@@ -7023,3 +7023,78 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`25.05s`)**; `build` & `build:workers` đạt (`0` lỗi; không phát sinh cảnh báo style budget mới ở `public-layout.scss`, giữ nguyên 4 cảnh báo cũ: `initial` `509.86 kB`, `search-bar.scss` `6.14 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`). Chưa kiểm trực quan bằng trình duyệt tự động (Chrome DevTools MCP trước đó trả `403`).
 - **Trạng thái Git**: commit trên `dev` (chưa push, chưa merge `main`).
 - **Tiếp theo**: owner kiểm trực quan cụm 3 nút góc phải header trên `dev` rồi quyết định push `origin/dev`.
+
+### 2026-12-22 — TEST-FLAKY-DIALOG-01 — 3 test sửa ca chấm công lúc đạt lúc trượt
+
+- **Phạm vi**: owner yêu cầu sửa 3 test chập chờn của `shift-edit-dialog.spec.ts`. Chỉ đổi file test. Trước đó `dev` đã push tới `cd88c142` theo yêu cầu owner.
+- **Nguyên nhân**: spec gán hộp thoại giả bằng `??=`, nên khi `book-status-actions.spec.ts` chạy trước trong cùng worker và để lại `vi.fn()` rỗng thì hộp thoại không bao giờ mở. Kết quả phụ thuộc thứ tự chạy.
+- **Sửa**: đổi `??=` thành `=` ở `shift-edit-dialog.spec.ts` và `report.spec.ts` (cùng mẫu, chưa từng thấy trượt). Không còn chỗ nào trong `src` dùng `prototype… ??=`.
+- **Kiểm tra** (`code/frontend`): cài sẵn stub rỗng thì bản cũ của `shift-edit-dialog` trượt đúng 3 test, bản mới 6/6; `report` 10/10. `npm test` ba lần liên tiếp 1389/1389. Backend và build không chạy lại vì không đổi code.
+- **Git**: commit trên `dev` local, chưa push.
+
+### 2026-12-22 — FAQ-FOOTER-DIA-01 — Khối FAQ kiểu Dia và footer vòng cung nền sáng
+
+- **Mục tiêu (owner qua `/grill-me`, 22/12)**: làm lại khối FAQ trang chủ và footer mọi trang khách theo mẫu Dia; chỉ frontend, không migration. Trạng thái: **xong**, trên `dev`.
+- **Đã chốt**: (1) "Câu hỏi thường gặp" là tiêu đề lớn căn giữa, phần giới thiệu tách thành khối riêng phía trên; (2) câu đầu mở sẵn, tối đa một câu mở, bấm lại thì đóng; dấu `+` xoay 45° thành `×`; (3) footer nền sáng, mép trên vòng cung có bóng mờ, chế độ tối có màu riêng (thay footer nền tối `#292724` chốt 17/12); (4) đỉnh vòng cung có logo, nút "Nhắn Zalo cho tiệm" và giờ trả lời; (5) giữ khung Facebook `340×330`, bỏ icon Facebook bên dưới vì trùng; (6) dòng cuối `© <năm hiện tại> nanashi` và slogan sẵn có.
+- **File**: `home-faq.{html,scss,ts,spec.ts}`, `public-layout.{html,ts,spec.ts}`, `messages-layout.ts`, `styles.scss`, `_public-theme.scss`, `app.spec.ts` (đều trong `code/frontend/src`); `docs/product/DESIGN.md`, `docs/PROGRESS.md`.
+- **Lý do kỹ thuật**: thay `<details>` bằng nút + `grid-template-rows 0fr → 1fr` vì hiệu ứng đóng mở của `<details>` chưa đồng đều trên các trình duyệt. Style trong câu trả lời dùng `::ng-deep` vì nội dung qua `innerHTML` không nhận scope của component.
+- **Đã thử không được**: cuộn bù bằng `setTimeout(460)` chạy trước khi hiệu ứng xong, câu vừa bấm vẫn bị đẩy khỏi màn hình (đo `-250px` khi tắt scroll anchoring). Đổi sang `transitionend`, đo lại `76px`, ngay dưới header.
+- **Kiểm tra** (`code/frontend`): `npm test -- --watch=false` 131 file / 1393 test đạt; `npm run build` và `npm run build:workers` đạt, vẫn 4 cảnh báo budget cũ (`initial` 510.74 kB). Trình duyệt trong app tại `127.0.0.1:4200`: 375, 820, 1440 px; chế độ tối ở 375 và 1440. Chưa thử Safari/iPhone thật; chưa xem trên trình duyệt bản tiếng Anh và chế độ giảm chuyển động. Backend không chạy vì không đổi.
+- **Ghi nhận ngoài phạm vi**: ảnh hero banner trên máy local trả 404; lỗi 404 đã có trước thay đổi này.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem trên `dev` rồi quyết định push.
+
+### 2026-12-22 — FAQ-FOOTER-DIA-01 (chỉnh lần 2) — Đỉnh footer, cột Liên hệ, slogan và chiều cao
+
+- **Yêu cầu (owner)**: slogan in đậm toàn bộ; bỏ logo và dòng giờ trả lời ở đỉnh footer; nút đổi thành `Khám phá sách` → `/sach`; cột Liên hệ về đủ 4 mục như trước (thêm lại giờ trả lời); thu nhỏ footer.
+- **Thay đổi** (`code/frontend/src`): `public-layout.{html,ts,spec.ts}`, `messages-layout.ts`, `styles.scss`, `app.spec.ts`. Layout không còn gọi `/contact`. Test link Zalo ở footer bỏ cùng nút Zalo.
+- **Chiều cao footer**: 1440px `941 → 743px`; 375px `1420 → 1315px`; 820px `692px`.
+- **Kiểm tra** (`code/frontend`): `npm test -- --watch=false` 131 file / 1392 test đạt; `npm run build`, `npm run build:workers` đạt, vẫn 4 cảnh báo budget cũ. Trình duyệt trong app tại `127.0.0.1:4200`: 375, 820, 1440 px, tối ở 1440; bấm nút sang `/sach` đúng. Chưa thử Safari/iPhone thật.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+
+### 2026-12-22 — FAQ-FOOTER-DIA-01 (chỉnh lần 3) — Slogan viết hoa, push dev
+
+- **Yêu cầu (owner)**: slogan footer VIẾT HOA toàn bộ (lần trước ghi nhầm "in đậm"), xong thì push `dev`. Giữ cả chữ đậm; đổi bằng `text-transform` ở `styles.scss`, nội dung chữ không đổi.
+- **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt.
+- **Git**: push `origin/dev` theo yêu cầu owner cùng `535d9537`, `911f8072`; chưa merge `main`, chưa deploy.
+- **Tiếp theo**: brainstorm header/nav đỏ kiểu Muji, giữ đỏ khi cuộn. Chưa code.
+
+### 2026-12-22 — HEADER-RED-01 — Header đỏ kiểu Muji, dòng chạy từng câu
+
+- **Yêu cầu (owner)**: chọn phương án A trong 3 phương án đã dựng thử (A kiểu Muji; B hai tông đỏ; C giữ nav trắng, dải đỏ dính), kèm các đề xuất đi cùng A. Thêm lại dòng nhỏ dưới `Mẹ Mây` là `Sách ngoại văn`; dòng chạy chỉ mất khi trượt hết câu, không nối vòng; bỏ in đậm slogan footer (giữ viết hoa).
+- **Thay đổi** (`code/frontend/src`): `public-layout.{html,scss}`, `search-bar.scss`, `theme-switch.ts`, `messages-layout.ts`, `styles.scss`, `_public-theme.scss`, `app.spec.ts`; `docs/product/DESIGN.md`, `docs/PROGRESS.md`. Token mới `--header-bg`, `--ticker-bg`.
+- **Dòng chạy**: một bản chữ, `translateX(100vw) → translateX(-100%)`; `animation-delay` âm nửa chu kỳ để lúc mở trang câu nằm giữa. Đo ở 1700px: vào từ `1700`, giữa `643–1057`, rồi ra hết bên trái.
+- **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app: 1700/1440/1090/820/375 px, tối ở 1700 và 375, menu thả xuống, badge quan tâm, bản tiếng Anh. Chưa thử Safari/iPhone thật; nav đủ 4 mục (giả lập mục Chủ đề vì máy local không có) vẫn vừa ở 1090px.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+
+### 2026-12-22 — HEADER-RED-01 (chỉnh lần 2) — Trả lại lề hai bên dòng chạy
+
+- **Yêu cầu (owner)**: khoảng cách hai mép dòng chạy như trước. Khung về giữa, tối đa `680px`, mờ dần hai mép (mobile hết bề ngang trừ lề 12px); vẫn chỉ một câu, trượt hết mới lặp. Sửa `code/frontend/src/styles.scss`, `docs/product/DESIGN.md`.
+- **Kiểm tra** (`code/frontend`): 131 file / 1392 test đạt; `build`, `build:workers` đạt; trình duyệt trong app 1700 và 375 px.
+- **Git**: push `origin/dev` theo yêu cầu owner (22/12) cùng `5ad31968`, `103f6aa4`; chưa merge `main`, chưa deploy. **Tiếp theo**: owner nghiệm thu trên điện thoại thật rồi tự merge `main`.
+
+### 2026-12-22 — ADMIN-UX-01 — Hộp Thêm sách không nhảy, bỏ ô ảnh trống, sidebar thu gọn
+
+- **Yêu cầu (owner, chốt qua 8 câu hỏi)**: hộp Thêm sách cố định ~860×600 cho ba tab; "đang kiểm tra" thành vòng xoay trong ô Tên sách; kết quả trùng/gần giống xuống dưới các ô. Bỏ ô xám của Sách ngoài, ẩn cột ảnh khi đơn chỉ có Sách ngoài. Nút thu gọn sidebar cạnh logo (icon theo ảnh mẫu), dải icon 72px, menu con mở bên phải, nhớ theo trình duyệt; `Xem website` dời xuống ngay trên hàng tài khoản.
+- **Nguyên nhân nhảy**: hộp căn giữa và cao theo nội dung, dòng chữ kiểm tra chen giữa ô Tên sách và hàng giá mỗi lần gõ. Tab Sách website và Combo cũng có dòng "Đang tìm…" tương tự nên sửa cùng cách; danh sách kết quả giữ nguyên chiều cao dù ít hay nhiều.
+- **Thay đổi** (`code/frontend/src/app`): `features/admin/orders/order-item-form/` (`order-item-form.*`, `order-combo-form.{html,scss}`, `title-suggest.*`), `order-detail/order-detail.{html,ts,spec.ts}`, `layouts/admin-layout/` (thêm `admin-rail.scss`). Quy tắc kiểm trùng tên, API và database không đổi.
+- **Lỗi gặp khi xem thật**: menu con bị nội dung trang che (sidebar `sticky` tạo stacking context) → `z-index: 40`; ô Tên sách co lại do `:host` có margin auto trong flex → `margin: 0`.
+- **Kiểm tra** (`code/frontend`): 131 file / 1398 test đạt; `build`, `build:workers` đạt. Trình duyệt trong app, đơn DH-000012/16/19 ở 1440, 1280×620, 375 px: ô nhập đứng yên trước, trong và sau khi kiểm tra; rê, bấm, Esc với menu con. Không lưu gì vào đơn. Chưa thử Safari thật; máy local không có combo bán được nên chưa xem danh sách combo có dữ liệu.
+- **Giới hạn**: tab Sách website, giá/số lượng nằm dưới phần kết quả, chọn sách xong mới thấy hết không cần cuộn.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem rồi quyết định push.
+
+### 2026-12-22 — ADMIN-UX-01 (chỉnh lần 2) — Sửa vỡ tab Sách website, gom nút phụ vào ⋮
+
+- **Yêu cầu (owner)**: sửa layout vỡ ở tab Sách website; gom nút phụ vào menu 3 chấm dọc, kiểm cả các trang khác.
+- **Nguyên nhân vỡ**: bản trước đổi danh sách kết quả từ `max-height` sang `height` cố định nên grid ép mỗi dòng về 44px; lúc đó chỉ đo vị trí, không chụp lại tab này. Sửa bằng `grid-auto-rows: max-content`. Hộp còn thanh cuộn thứ hai vì danh sách + các ô cao hơn hộp: danh sách giờ lấp phần trống (`flex: 1 1 0`), ẩn phân trang khi chỉ có một trang. Hết giới hạn đã ghi ở checkpoint trước.
+- **Menu ⋮**: `order-actions-menu` chuyển thành `shared/action-menu` (nhận mục có link, khóa, đỏ), đặt `position: fixed` để không bị bảng cắt, mở lên trên khi sát đáy, đóng khi cuộn. Áp cho: danh sách đơn (Quản lý lô, Xuất Excel, Nhập lại), Quản lý sách (Xuất Excel, Import), Chủ đề (Tải lại; từng dòng: Thêm / xóa sách, Xóa), Combo (từng dòng), Sách nổi bật (Tải lại dữ liệu), hồ sơ khách (Lưu trữ/Khôi phục), nhân viên (Tải lại; từng dòng thay nút ⋯), lịch làm việc (Sao chép tuần trước).
+- **Giữ nguyên**: Chuyển sang đóng gói ở đơn (owner chốt 20/12), Xuất Excel/Khóa ở Bảng công, Tải lại ở Flash Sale (nút duy nhất), nút cuối form, menu Xóa ở dòng đơn.
+- **Lỗi gặp khi xem thật**: ở 390px hộp Xuất Excel tràn mép trái 79px sau khi đổi chỗ nút → neo từ mép trái dưới 700px.
+- **Kiểm tra** (`code/frontend`): 131 file / 1402 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app 1440px: mọi trang trên, cả 3 tab của hộp; hộp thêm 1280×640 và 390px; danh sách đơn 390px. Dòng Combo và Chủ đề xem bằng dữ liệu tạm đặt trong bộ nhớ trang vì local không có, không lưu gì. Chưa thử Safari thật; chưa xem bản điện thoại của các trang còn lại.
+- **Git**: push `origin/dev` theo yêu cầu owner (22/12) cùng `9732fe6a`, `04a51307`; chưa merge `main`, chưa deploy. **Tiếp theo**: owner xem trên Safari/điện thoại thật rồi tự merge `main`.
+
+### 2026-12-22 — PAYMENT-FOCUS-01 — Mở Nhận cọc là con trỏ ở ô Số tiền
+
+- **Yêu cầu (owner)**: bấm Nhận cọc thì focus vào Số tiền, xong push `dev`. Trước đó focus rơi vào ô tick "không có ảnh bill" vì là ô đầu tiên. Hoàn tiền dùng chung popup nên theo cùng.
+- **Thay đổi**: `order-detail.{ts,spec.ts}`, `docs/product/ORDER_PAYMENTS.md`.
+- **Kiểm tra** (`code/frontend`): 131 file / 1404 test đạt (thêm 2); `build`, `build:workers` đạt; trình duyệt trong app mở Nhận cọc ở DH-000019, con trỏ đúng ô, không lưu gì.
+- **Git**: push `origin/dev` theo yêu cầu owner; chưa merge `main`, chưa deploy. **Tiếp theo**: owner tự merge `main`.

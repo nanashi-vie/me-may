@@ -20,6 +20,7 @@
 }
 .fields.website {
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-bottom: 16px;
 }
 .fields.website > * {
   grid-column: span 2;
@@ -37,10 +38,69 @@
   text-align: left;
 }
 
-/* Title and buttons stay in view; only the fields between them scroll. */
+/* One size for every source, so nothing moves while typing or switching.
+   Title and buttons stay in view; only the part between them scrolls. */
 dialog {
+  width: min(860px, calc(100vw - 32px));
+  height: min(600px, 90vh);
   padding: 0;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   scroll-padding: 120px 0 90px;
+}
+dialog[open],
+dialog > form,
+dialog > form > fieldset {
+  display: flex;
+  flex-direction: column;
+}
+dialog > form,
+dialog > form > fieldset {
+  flex: 1 0 auto;
+}
+.matches {
+  margin-top: 8px;
+}
+.form-footer .see-matches {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  font-size: 0.85rem;
+  text-align: left;
+}
+/* Close names already show above the buttons unless the screen is small. */
+.form-footer .see-matches.near {
+  display: none;
+}
+/* A check in progress turns inside the box, so it never takes a line of its own. */
+.field-spinner {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #d0d5dd;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.field-spinner.beside-clear {
+  right: 40px;
+}
+.field-spinner.on {
+  opacity: 1;
+  animation: field-spin 0.8s linear infinite;
+}
+@keyframes field-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-spinner.on {
+    animation: none;
+  }
 }
 dialog > .notice {
   margin: 16px 24px 0;
@@ -91,7 +151,7 @@ fieldset {
   bottom: 0;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: auto;
   padding-block: 12px;
   border-top: 1px solid var(--line);
 }
@@ -136,9 +196,18 @@ fieldset {
   opacity: 0;
   cursor: inherit;
 }
+/* As tall with one result as with ten, so the fields below stay put. */
 .catalog-results {
-  max-height: min(300px, 36vh);
+  align-content: start;
+  grid-auto-rows: max-content; /* a fixed height would squeeze the rows */
+  height: min(300px, 36vh);
   margin: 12px 0;
+}
+/* Website books take the room the fields leave, so the popup itself has nothing to scroll. */
+fieldset > .catalog-results {
+  flex: 1 1 0;
+  height: auto;
+  min-height: min(170px, 30vh);
 }
 /* The last row sits just above the buttons, so its list opens upwards. */
 .fields .category-box ul {
@@ -147,7 +216,15 @@ fieldset {
   z-index: 7;
   max-height: 190px;
 }
+@media (max-width: 600px), (max-height: 640px) {
+  .form-footer .see-matches.near {
+    display: block;
+  }
+}
 @media (max-width: 600px) {
+  dialog {
+    height: 90vh;
+  }
   .fields,
   .fields.website {
     grid-template-columns: repeat(2, minmax(0, 1fr));

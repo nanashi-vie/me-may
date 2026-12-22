@@ -1,3 +1,10 @@
+/* Fills the fixed-height popup so its buttons stay at the bottom. */
+:host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  margin: 0;
+}
 .combo-price {
   display: block;
   padding: 10px 12px;

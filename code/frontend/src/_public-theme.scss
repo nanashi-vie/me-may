@@ -21,8 +21,11 @@ app-public-layout {
     --promo-muted: #c5bdb4;
     --link: #8abfff;
     --skeleton: #35383e;
+    --header-bg: #7f1d29;
+    --ticker-bg: #202328;
   }
 
+  &[data-theme='dark'] .site-footer { --footer-bg: #24272c; --footer-shade: rgba(0, 0, 0, .5); }
   .secondary, .skip-link { background: var(--surface); color: var(--red); }
   input:not([type='checkbox']):not([type='radio']), select, textarea {
     background-color: var(--surface);
@@ -37,7 +40,6 @@ app-public-layout {
     }
     .lang-option.active { background: var(--cream); }
   }
-  .wishlist-count { background: var(--action); }
   .error { color: var(--red); }
   :is(a, button, input, select, textarea):focus-visible {
     outline-color: var(--red);

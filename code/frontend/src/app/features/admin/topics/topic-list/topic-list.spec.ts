@@ -164,7 +164,9 @@ describe('TopicList', () => {
     });
 
     // Delete dialog warns book preservation and calls delete
-    el.querySelector<HTMLButtonElement>('.topic-item button.danger')!.click();
+    el.querySelector<HTMLButtonElement>('.topic-item .actions-menu-toggle')!.click();
+    f.detectChanges();
+    el.querySelector<HTMLButtonElement>('.topic-item .danger-item')!.click();
     f.detectChanges();
     const deleteDialog = el.querySelector<HTMLDialogElement>('dialog.confirm-dialog')!;
     expect(deleteDialog.textContent).toContain('không xóa sách');
@@ -223,6 +225,8 @@ describe('TopicList', () => {
     stubDialogs(el);
 
     // Click "Thêm / xóa sách"
+    el.querySelector<HTMLButtonElement>('.item-actions .actions-menu-toggle')!.click();
+    f.detectChanges();
     const booksBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('.item-actions button')).find(
       (b) => b.textContent?.trim() === 'Thêm / xóa sách',
     )!;

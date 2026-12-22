@@ -37,7 +37,7 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 
 - Hai nút **Nhận cọc** (ẩn khi đơn hủy/hoàn) và **Hoàn tiền** (chỉ khi `paidAmount > 0`) ở card Thanh toán.
   Tab Xuất bill chỉ có Nhận cọc khi Thanh toán cuối tháng hoặc Khách tự lấy còn thiếu, mở cùng popup.
-- Popup: ô tick không có ảnh; hàng 1 gồm Số tiền (VND) * và Ghi chú (thành Lý do không có ảnh * khi tick); hàng 2 full ngang là card upload **Ảnh bill chuyển khoản** * (`app-file-upload`: JPEG/PNG, ≤ 10 MB, có xem trước ngay trong khung nét đứt, hỗ trợ kéo-thả, dán ảnh `Ctrl+V`/`Cmd+V` và nút thùng rác xóa ảnh; ẩn khi tick); Hoàn tiền thêm ô xác nhận hoàn thực tế. Sai định dạng/quá cỡ báo tại ô.
+- Popup: mở ra con trỏ nằm sẵn ở ô Số tiền; ô tick không có ảnh; hàng 1 gồm Số tiền (VND) * và Ghi chú (thành Lý do không có ảnh * khi tick); hàng 2 full ngang là card upload **Ảnh bill chuyển khoản** * (`app-file-upload`: JPEG/PNG, ≤ 10 MB, có xem trước ngay trong khung nét đứt, hỗ trợ kéo-thả, dán ảnh `Ctrl+V`/`Cmd+V` và nút thùng rác xóa ảnh; ẩn khi tick); Hoàn tiền thêm ô xác nhận hoàn thực tế. Sai định dạng/quá cỡ báo tại ô.
 - Trình duyệt nén ảnh bill trước khi gửi (owner 17/12): JPEG 85%, cạnh dài tối đa 2000px (ảnh chụp cuộn rất dài giữ
   bề ngang ≥ 900px để đọc được chữ); bản nén không nhẹ hơn hoặc nén lỗi thì gửi ảnh gốc. Xem trước hiện đúng ảnh sẽ
   lưu; tiệm không còn giữ ảnh gốc. Ảnh bill cũ giữ nguyên.

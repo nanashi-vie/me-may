@@ -66,7 +66,7 @@ const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 1
     :host.compact .theme-switch { position:relative; display:block; width:50px; height:28px; }
     :host.compact .theme-switch:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
     :host.compact .slider { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.8235); transform-origin:center; }
-    :host-context(.mobile-sidebar).compact .theme-switch:focus-visible { outline-color:#fff; }
+    :host-context(.site-header, .mobile-sidebar).compact .theme-switch:focus-visible { outline-color:#fff; }
     @media (max-width: 720px) {
       :host { flex:0 0 48px; width:48px; height:38px; }
       .theme-switch { width:48px; height:38px; }

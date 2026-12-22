@@ -1,0 +1,133 @@
+.sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #667085;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #1f2328;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar-toggle {
+    display: none;
+  }
+}
+
+/* Names of the icons. Fixed, because the scrolling sidebar would cut them off. */
+.sidebar-tip {
+  position: fixed;
+  z-index: 60;
+  left: calc(var(--sidebar-w) + 6px);
+  transform: translateY(-50%);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #1f2328;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Collapsed: a strip of icons, with submenus opening beside it. */
+.rail {
+  --sidebar-w: 72px;
+
+  .admin-sidebar {
+    z-index: 40; /* submenus lie over the page */
+    padding-inline: 0.75rem;
+  }
+
+  .sidebar-header {
+    flex-direction: column;
+    padding-inline: 0;
+  }
+
+  .brand-copy,
+  .nav-text,
+  .account-info {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .nav-chevron,
+  .nav-arrow {
+    display: none;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .nav-group.group-active > .nav-group-btn {
+    background: #fef2f2;
+  }
+
+  .nav-sub-group:not(.collapsed) {
+    position: fixed;
+    z-index: 60;
+    left: calc(var(--sidebar-w) + 4px);
+    min-width: 200px;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 10px 28px rgb(16 24 40 / 16%);
+  }
+
+  /* Bridges the gap, so the mouse stays on the group on its way over. */
+  .nav-sub-group::before {
+    left: -18px;
+    bottom: 0;
+    width: 18px;
+    background: none;
+    pointer-events: auto;
+  }
+
+  .nav-sub-item::before {
+    display: none;
+  }
+
+  .footer-row {
+    flex-direction: column;
+  }
+
+  .logout-button {
+    margin-left: 0;
+  }
+}
+
+.flyout-title {
+  padding: 0.3rem 0.65rem 0.45rem;
+  color: #667085;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell {
+    transition: none;
+  }
+}

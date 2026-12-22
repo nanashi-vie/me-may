@@ -55,7 +55,7 @@ Quyền theo Catalogue: OWNER ghi; STAFF xem được, mọi lệnh ghi trả 40
 ### 4.1 Danh sách `/admin/combo`
 
 Cột: ảnh đại diện, mã + tên, số cuốn, giá combo, trạng thái, sách trong combo (Còn đủ / Hết + mã gây hết),
-Đã bán, ngày tạo, thao tác (Sửa, Nhân bản, Ẩn/Xuất bản, Lưu trữ). Tìm theo tên hoặc mã CB (bỏ dấu), lọc trạng
+Đã bán, ngày tạo, thao tác (Sửa; Nhân bản, Ẩn/Xuất bản, Lưu trữ trong ⋮). Tìm theo tên hoặc mã CB (bỏ dấu), lọc trạng
 thái và lọc còn/hết; mới nhất trước; phân trang theo [quy ước](PAGINATION.md).
 
 ### 4.2 Tạo/sửa `/admin/combo/moi`, `/admin/combo/:id`

@@ -18,7 +18,7 @@ describe('public shell', () => {
     expect(harness.routeNativeElement?.querySelector('a[href="/sach"]')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('button[role="switch"]')).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('a[href^="/admin"]')).toBeNull();
-    const actions = [...harness.routeNativeElement!.querySelectorAll('a, button')].map((e) => e.textContent ?? '');
+    const actions = [...harness.routeNativeElement!.querySelectorAll('a, button:not(.faq-item button)')].map((e) => e.textContent ?? '');
     expect(actions.some((t) => t.includes('Thanh toán'))).toBe(false);
 
     const root = harness.routeNativeElement!;
@@ -27,7 +27,9 @@ describe('public shell', () => {
     expect(root.querySelector('.utility-ticker-track')?.textContent).toContain(
       'Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%',
     );
-    expect(root.querySelector('.brand small')).toBeNull();
+    // One copy of the message, so it leaves completely before it comes back.
+    expect(root.querySelector('.utility-ticker')?.textContent?.match(/Đồng giá phí vận chuyển/g)?.length).toBe(1);
+    expect(root.querySelector('.brand small')?.textContent).toBe('Sách ngoại văn');
     expect(root.querySelector('.public-nav a[href="/"]')).toBeNull();
     expect(root.querySelector('.public-nav a[href="/flash-sale"]')).toBeNull();
 
@@ -49,17 +51,24 @@ describe('public shell', () => {
       '/van-chuyen-doi-tra',
     ]);
 
-    const centerInfo = footer.querySelector('.footer-info')!;
-    expect(centerInfo.querySelector('img.footer-logo')?.getAttribute('src')).toBe(
-      '/favicon/web-app-manifest-192x192.png',
-    );
-    expect(centerInfo.textContent).toContain('Mẹ Mây');
-    expect(centerInfo.textContent).toContain(SHOP_ADDRESS);
-    expect(centerInfo.querySelector('a[href="tel:0966075005"]')).not.toBeNull();
-    expect(centerInfo.querySelector('a[href="tel:0703260005"]')).not.toBeNull();
-    expect(centerInfo.querySelector('a[href="mailto:support@memaybooks.com"]')).not.toBeNull();
-    expect(centerInfo.textContent).toContain('8:30 – 20:30 mỗi ngày');
-    expect(centerInfo.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
+    expect(footer.querySelector('.footer-logo')).toBeNull();
+    const cta = footer.querySelector('.footer-top a.footer-cta')!;
+    expect(cta.textContent?.trim()).toBe('Khám phá sách');
+    expect(cta.getAttribute('href')).toBe('/sach');
+
+    const info = footer.querySelector('.footer-info')!;
+    expect(info.textContent).toContain('LIÊN HỆ');
+    expect(info.textContent).toContain(SHOP_ADDRESS);
+    expect(info.querySelector('a[href="tel:0966075005"]')).not.toBeNull();
+    expect(info.querySelector('a[href="tel:0703260005"]')).not.toBeNull();
+    expect(info.querySelector('a[href="mailto:support@memaybooks.com"]')).not.toBeNull();
+    expect(info.querySelectorAll('.footer-contact-list li').length).toBe(4);
+    expect(info.textContent).toContain('Giờ trả lời: 8:30 – 20:30 mỗi ngày');
+    expect(info.textContent).toContain('Tiệm giữ sách sau khi xác nhận và nhận cọc qua Zalo.');
+
+    const bottom = footer.querySelector('.footer-bottom')!;
+    expect(bottom.textContent).toContain(`© ${new Date().getFullYear()} nanashi`);
+    expect(bottom.querySelector('.footer-slogan')?.textContent).toBe('Mỗi cuốn sách, một lần khám phá mới.');
 
     expect(footer.textContent).toContain('KẾT NỐI VỚI CHÚNG TÔI');
     expect(footer.textContent).toContain('CÁC KÊNH KHÁC');
@@ -80,7 +89,6 @@ describe('public shell', () => {
       (a) => a.href,
     );
     expect(footerSocials).toEqual([
-      'https://www.facebook.com/sachngoaivanmemay/',
       'https://www.threads.com/@sachngoaivanmemay',
       'https://www.tiktok.com/@andamdaily',
     ]);
@@ -225,6 +233,9 @@ describe('public shell', () => {
     expect(root.querySelector('#mobile-sidebar a[routerLink="/"]')?.textContent?.trim()).toBe('Home');
     expect(root.querySelector('.footer-heading')?.textContent?.trim()).toBe('CUSTOMER SUPPORT');
     expect(root.querySelector('.footer-info')?.textContent).toContain('Dong Hoa Ward, Ho Chi Minh City');
+    expect(root.querySelector('.brand small')?.textContent).toBe('Foreign Books');
+    expect(root.querySelector('.footer-cta')?.textContent?.trim()).toBe('Explore Books');
+    expect(root.querySelector('.footer-bottom')?.textContent).toContain('Every book, a new discovery.');
 
     // Escape closes opened menu
     trigger.click();

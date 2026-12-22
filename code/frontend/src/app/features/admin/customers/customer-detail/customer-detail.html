@@ -45,15 +45,13 @@
       </div>
       @if (owner()) {
         <div class="heading-actions">
-          <button type="button" class="secondary" [disabled]="busy()" (click)="edit()">Sửa</button
-          ><button
-            type="button"
-            class="secondary"
+          <button type="button" class="secondary" [disabled]="busy()" (click)="edit()">Sửa</button>
+          <app-action-menu
+            [label]="'Thao tác ' + c.customerCode"
+            [items]="[{ key: 'status', label: c.status === 'ACTIVE' ? 'Lưu trữ' : 'Khôi phục' }]"
             [disabled]="busy()"
-            (click)="changeCustomerStatus()"
-          >
-            {{ c.status === 'ACTIVE' ? 'Lưu trữ' : 'Khôi phục' }}
-          </button>
+            (pick)="changeCustomerStatus()"
+          />
         </div>
       }
     </header>

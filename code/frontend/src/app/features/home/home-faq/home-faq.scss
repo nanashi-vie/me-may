@@ -1,22 +1,54 @@
 :host { display: block; }
-.home-faq {
-  max-width: 52rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 2rem;
-  border-top: 1px solid var(--line);
+.home-intro, .home-faq { max-width: 52rem; margin: 0 auto; padding-inline: 1rem; }
+.home-intro { padding-block: 2rem 0; border-top: 1px solid var(--line); text-align: center; }
+.home-intro h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
+.home-intro p { max-width: 62ch; margin: 0 auto; line-height: 1.65; color: var(--muted); }
+
+.home-faq { padding-block: clamp(2.5rem, 6vw, 4.5rem) 1rem; scroll-margin-top: 48px; }
+.home-faq h2 {
+  margin: 0 0 clamp(1.25rem, 3.5vw, 2.5rem);
+  font-size: clamp(1.9rem, 4.5vw, 2.9rem);
+  line-height: 1.2;
+  text-align: center;
+  outline: none;
 }
-h2 { margin: 0 0 0.5rem; font-size: 1.3rem; outline: none; }
-.intro { margin: 0 0 1.25rem; line-height: 1.6; }
-.faq-heading { margin: 0 0 0.5rem; font-size: 1.05rem; }
-details { border-bottom: 1px solid var(--line); }
-summary {
-  cursor: pointer;
-  padding: 0.85rem 0;
-  font-weight: 700;
-  list-style-position: outside;
+
+.faq-item { --faq-time: .45s; --faq-ease: cubic-bezier(.4, 0, .2, 1); border-bottom: 1px solid var(--line); }
+.faq-item h3 { margin: 0; font: inherit; }
+.faq-item button {
+  display: flex; align-items: flex-start; gap: 1.1rem;
+  width: 100%; padding: 1.2rem 0;
+  border: 0; border-radius: 0; background: none; color: var(--ink);
+  font-size: 1.05rem; font-weight: 700; line-height: 1.5; text-align: left;
+  scroll-margin-block: 76px;
 }
-summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-.answer { padding: 0 0 1rem; line-height: 1.6; }
-.answer :is(p, ul) { margin: 0 0 0.5rem; }
-.answer table { border-collapse: collapse; margin: 0 0 0.5rem; width: 100%; max-width: 30rem; }
-.answer :is(th, td) { text-align: left; padding: 0.35rem 0.5rem; border: 1px solid var(--line); }
+.faq-item button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.faq-icon {
+  flex: 0 0 16px; margin-top: calc((1.5em - 16px) / 2);
+  color: var(--muted);
+  transition: transform var(--faq-time) var(--faq-ease), color .2s;
+}
+.faq-item button:hover .faq-icon, .open .faq-icon { color: var(--red); }
+.open .faq-icon { transform: rotate(45deg); }
+
+/* 0fr → 1fr animates to the real answer height; hidden keeps closed answers out of reach. */
+.faq-panel {
+  display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0;
+  transition: grid-template-rows var(--faq-time) var(--faq-ease), opacity var(--faq-time) var(--faq-ease), visibility var(--faq-time);
+}
+.open .faq-panel { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
+.faq-clip { min-height: 0; overflow: hidden; }
+.answer { padding: 0 0 1.4rem calc(16px + 1.1rem); line-height: 1.7; color: var(--muted); }
+
+/* Answers come through innerHTML, so they never get this component's scope attribute. */
+.answer ::ng-deep {
+  p, ul { margin: 0 0 .5rem; }
+  ul { padding-left: 1.1rem; }
+  strong { color: var(--ink); }
+  table { width: 100%; max-width: 30rem; margin: 0 0 .5rem; border-collapse: collapse; }
+  th, td { padding: .4rem .6rem; border: 1px solid var(--line); text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-icon, .faq-panel { transition: none; }
+}

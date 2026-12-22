@@ -76,6 +76,7 @@ export class PublicLayout {
   readonly isBookDetail = computed(() => /^\/sach\/[^/]+$/.test(this.currentPath()));
   readonly shopAddress = computed(() => this.i18n.shopAddress());
   readonly faqAnchorId = FAQ_ANCHOR_ID;
+  readonly year = new Date().getFullYear();
   readonly showBackToTop = signal(false);
   private pointerDown = false;
   private readonly router = inject(Router);

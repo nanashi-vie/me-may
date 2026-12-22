@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { PageMetadata } from '../../core/page-metadata';
 import { TrashIcon } from '../../shared/trash-icon/trash-icon';
@@ -6,15 +6,31 @@ import { ToastHost } from '../../shared/toast/toast';
 import { AdminNavIcon } from './admin-nav-icon';
 import { AuthService } from '../../core/auth/auth.service';
 
+type NavGroup = 'books' | 'employees';
+const RAIL_KEY = 'memay.admin-sidebar.v1';
+const savedRail = () => {
+  try { return globalThis.localStorage?.getItem(RAIL_KEY) === 'rail'; } catch { return false; }
+};
+
 @Component({
   selector: 'app-admin-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost],
   templateUrl: './admin-layout.html',
-  styleUrl: './admin-layout.scss',
+  styleUrls: ['./admin-layout.scss', './admin-rail.scss'],
+  host: { '(document:pointerdown)': 'pressOutside($event)', '(document:keydown.escape)': 'escape()' },
 })
 export class AdminLayout {
   constructor() {
     inject(PageMetadata).admin('Quản trị | Mẹ Mây');
+    // Phones and small tablets keep the menu stacked on top of the page.
+    const small = globalThis.matchMedia?.('(max-width: 768px)');
+    if (small) {
+      const read = () => { this.stacked.set(small.matches); this.closeRailExtras(); };
+      this.stacked.set(small.matches);
+      small.addEventListener?.('change', read);
+      inject(DestroyRef).onDestroy(() => small.removeEventListener?.('change', read));
+    }
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.leaving));
   }
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -29,8 +45,85 @@ export class AdminLayout {
     return email.charAt(0).toUpperCase() || 'A';
   });
 
-  toggleBookMenu() {
-    this.bookMenuOpen.update((open) => !open);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly stacked = signal(false);
+  private readonly collapsed = signal(savedRail());
+  /** Icons only; each browser remembers its own choice. */
+  readonly rail = computed(() => this.collapsed() && !this.stacked());
+  /** The submenu beside the rail. A pressed one stays until it is left on purpose, a hovered one follows the mouse. */
+  readonly flyout = signal<{ group: NavGroup; pinned: boolean } | null>(null);
+  readonly flyoutTop = signal(0);
+  readonly tip = signal<{ text: string; top: number } | null>(null);
+  private leaving?: ReturnType<typeof setTimeout>;
+
+  toggleSidebar() {
+    this.closeRailExtras();
+    this.collapsed.update((on) => !on);
+    try { globalThis.localStorage?.setItem(RAIL_KEY, this.collapsed() ? 'rail' : 'full'); } catch { /* blocked storage */ }
+  }
+
+  groupOpen(group: NavGroup) {
+    if (this.rail()) return this.flyout()?.group === group;
+    return group === 'books' ? this.bookMenuOpen() : this.employeeMenuOpen();
+  }
+
+  toggleGroup(group: NavGroup) {
+    if (!this.rail()) return (group === 'books' ? this.bookMenuOpen : this.employeeMenuOpen).update((open) => !open);
+    const now = this.flyout();
+    if (now?.group === group && now.pinned) this.closeRailExtras();
+    else this.openFlyout(group, true);
+  }
+
+  hoverGroup(group: NavGroup, event: PointerEvent) {
+    if (!this.rail() || event.pointerType !== 'mouse') return;
+    clearTimeout(this.leaving);
+    if (this.flyout()?.group !== group) this.openFlyout(group, false);
+  }
+
+  /** A short wait lets the mouse cut the corner on its way to the submenu. */
+  leaveGroup(event: PointerEvent) {
+    if (event.pointerType !== 'mouse' || this.flyout()?.pinned !== false) return;
+    clearTimeout(this.leaving);
+    this.leaving = setTimeout(() => this.flyout.set(null), 180);
+  }
+
+  blurGroup(event: FocusEvent) {
+    const next = event.relatedTarget as Node | null;
+    if (next && !(event.currentTarget as HTMLElement).contains(next)) this.flyout.set(null);
+  }
+
+  pressOutside(event: Event) {
+    if (this.flyout() && !(event.target as Element).closest?.('.nav-group')) this.closeRailExtras();
+  }
+
+  escape() {
+    const open = this.flyout();
+    if (!open) return;
+    this.closeRailExtras();
+    this.groupButton(open.group)?.focus();
+  }
+
+  closeRailExtras() {
+    clearTimeout(this.leaving);
+    this.flyout.set(null);
+    this.tip.set(null);
+  }
+
+  showTip(event: Event) {
+    const el = (event.target as Element).closest<HTMLElement>('[data-tip]');
+    const box = el?.getBoundingClientRect();
+    this.tip.set(el && box ? { text: el.dataset['tip']!, top: box.top + box.height / 2 } : null);
+  }
+
+  private openFlyout(group: NavGroup, pinned: boolean) {
+    clearTimeout(this.leaving);
+    this.flyoutTop.set(this.groupButton(group)?.getBoundingClientRect().top ?? 0);
+    this.flyout.set({ group, pinned });
+  }
+
+  private groupButton(group: NavGroup) {
+    const id = group === 'books' ? 'book-management-submenu' : 'employee-submenu';
+    return this.host.nativeElement.querySelector<HTMLElement>(`[aria-controls="${id}"]`);
   }
 
   logout() {

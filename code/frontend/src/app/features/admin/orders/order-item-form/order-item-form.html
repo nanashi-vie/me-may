@@ -74,10 +74,8 @@
                 [(ngModel)]="q"
                 (ngModelChange)="searchTyped()"
                 (keydown.enter)="enterCode($event)"
-            /></label>
-            @if (searching()) {
-              <p role="status">Đang tìm sách…</p>
-            }
+            /><span class="field-spinner beside-clear" [class.on]="searching()" aria-hidden="true"></span></label>
+            <p class="sr-only" role="status">{{ searching() ? 'Đang tìm sách…' : '' }}</p>
             <div class="catalog-results">
               @for (book of catalog?.items; track book.id) {
                 <button
@@ -107,8 +105,8 @@
                 </button>
               }
             </div>
-            @if (catalog; as result) {
-              <app-pagination [page]="page" [totalPages]="result.totalPages" [disabled]="searching() || locked() || refreshing()" (pageChange)="search($event)" />
+            @if (catalog && catalog.totalPages > 1) {
+              <app-pagination [page]="page" [totalPages]="catalog.totalPages" [disabled]="searching() || locked() || refreshing()" (pageChange)="search($event)" />
             }
           }
           @if (chosen(); as book) {
@@ -147,42 +145,10 @@
           <app-title-suggest
             [value]="model.title"
             [suggest]="!item"
+            [busy]="matchState() === 'checking'"
             (valueChange)="titleChanged($event)"
             (picked)="titlePicked($event)"
           />
-          <div aria-live="polite">
-            @if (matchState() === 'checking') {
-              <p class="muted">Đang kiểm tra sách tương tự…</p>
-            }
-            @if (matchState() === 'failed') {
-              <p class="notice">
-                Chưa kiểm tra được sách tương tự. Vẫn có thể thêm, hệ thống kiểm lại khi lưu.
-                <button type="button" class="text-button" (click)="retryMatch()">Thử lại</button>
-              </p>
-            }
-            @if (exactMatches().length) {
-              <div class="notice">
-                <p>Tên trùng với sách trên website. Chọn sách có sẵn hoặc xác nhận đây là sách khác.</p>
-                @for (book of exactMatches(); track book.id) {
-                  <ng-container [ngTemplateOutlet]="suggestion" [ngTemplateOutletContext]="{ $implicit: book }" />
-                }
-                <label class="check"
-                  ><input name="confirmed" type="checkbox" [(ngModel)]="model.confirmed" />Đã kiểm
-                  tra và xác nhận đây là sách ngoài</label
-                >
-              </div>
-            }
-            @if (nearMatches().length) {
-              <div class="near-matches">
-                <p class="muted">
-                  Có sách tên gần giống. Chọn nếu đúng cuốn, hoặc bỏ qua để nhập thủ công.
-                </p>
-                @for (book of nearMatches(); track book.id) {
-                  <ng-container [ngTemplateOutlet]="suggestion" [ngTemplateOutletContext]="{ $implicit: book }" />
-                }
-              </div>
-            }
-          </div>
         }
         <div class="fields" [class.website]="model.sourceType === 'CATALOG'">
           <div>
@@ -306,11 +272,51 @@
             ></label
           >
         }
+        @if (model.sourceType === 'MANUAL') {
+          <div class="matches" aria-live="polite">
+            @if (matchState() === 'checking') {
+              <p class="sr-only">Đang kiểm tra sách tương tự…</p>
+            }
+            @if (matchState() === 'failed') {
+              <p class="notice">
+                Chưa kiểm tra được sách tương tự. Vẫn có thể thêm, hệ thống kiểm lại khi lưu.
+                <button type="button" class="text-button" (click)="retryMatch()">Thử lại</button>
+              </p>
+            }
+            @if (exactMatches().length) {
+              <div class="notice">
+                <p>Tên trùng với sách trên website. Chọn sách có sẵn hoặc xác nhận đây là sách khác.</p>
+                @for (book of exactMatches(); track book.id) {
+                  <ng-container [ngTemplateOutlet]="suggestion" [ngTemplateOutletContext]="{ $implicit: book }" />
+                }
+                <label class="check"
+                  ><input name="confirmed" type="checkbox" [(ngModel)]="model.confirmed" />Đã kiểm
+                  tra và xác nhận đây là sách ngoài</label
+                >
+              </div>
+            }
+            @if (nearMatches().length) {
+              <div class="near-matches">
+                <p class="muted">
+                  Có sách tên gần giống. Chọn nếu đúng cuốn, hoặc bỏ qua để nhập thủ công.
+                </p>
+                @for (book of nearMatches(); track book.id) {
+                  <ng-container [ngTemplateOutlet]="suggestion" [ngTemplateOutletContext]="{ $implicit: book }" />
+                }
+              </div>
+            }
+          </div>
+        }
         <footer class="form-footer">
           <p class="totals">
             Thành tiền <strong>{{ money(totalPrice()) }}</strong>
             @if (totalWeight(); as grams) {
               · {{ grams }} g
+            }
+            @if (model.sourceType === 'MANUAL' && (exactMatches().length ? !model.confirmed : nearMatches().length)) {
+              <button type="button" class="text-button see-matches" [class.near]="!exactMatches().length" (click)="showMatches()">
+                {{ exactMatches().length ? 'Trùng tên sách website, xem để xác nhận' : 'Xem sách tên gần giống' }}
+              </button>
             }
           </p>
           <button type="button" class="secondary" (click)="requestClose()">Hủy</button>

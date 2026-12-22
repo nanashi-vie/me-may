@@ -32,6 +32,12 @@ describe('ComboList', () => {
     return { fixture, list, setStatus, query, el: fixture.nativeElement as HTMLElement };
   }
 
+  const rowMenu = (t: ReturnType<typeof setup>) => {
+    t.el.querySelector<HTMLButtonElement>('tbody .actions-menu-toggle')!.click();
+    t.fixture.detectChanges();
+    return Array.from(t.el.querySelectorAll('[role="menuitem"]'), (i) => i.textContent!.trim());
+  };
+
   it('shows blocking codes for a combo that ran out', () => {
     const { el } = setup([row({ inStock: false, blockers: [{ bookCode: 'MM-000101', title: 'A', reason: 'OUT_OF_STOCK' }] })]);
     expect(el.textContent).toContain('Hết: MM-000101');
@@ -65,13 +71,19 @@ describe('ComboList', () => {
   });
   it('offers Chuyển về Ẩn on a retired row to the OWNER only', () => {
     const owner = setup([row({ status: 'RETIRED' })]);
-    const btn = Array.from(owner.el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Chuyển về Ẩn');
-    expect(btn).toBeTruthy();
-    btn!.click();
+    expect(rowMenu(owner)).toEqual(['Nhân bản', 'Chuyển về Ẩn']);
+    owner.el.querySelectorAll<HTMLElement>('[role="menuitem"]')[1].click();
     expect(owner.setStatus).toHaveBeenCalledWith('5', 2, 'HIDDEN');
     TestBed.resetTestingModule();
     const staff = setup([row({ status: 'RETIRED' })], 'STAFF');
-    expect(staff.el.textContent).not.toContain('Chuyển về Ẩn');
+    expect(staff.el.querySelector('app-action-menu')).toBeNull();
+  });
+  it('keeps Sửa on the row and moves the other actions behind ⋮', () => {
+    const t = setup([row()]);
+    expect(t.el.querySelector('tbody .actions a')?.textContent?.trim()).toBe('Sửa');
+    expect(rowMenu(t)).toEqual(['Nhân bản', 'Ẩn', 'Lưu trữ']);
+    t.el.querySelectorAll<HTMLElement>('[role="menuitem"]')[1].click();
+    expect(t.setStatus).toHaveBeenCalledWith('5', 2, 'HIDDEN');
   });
   it('restores the filters from the URL on load and on back', () => {
     const { fixture, list, query, el } = setup([row()], 'OWNER', { q: 'biển', status: 'HIDDEN', stock: 'OUT', page: '2' });

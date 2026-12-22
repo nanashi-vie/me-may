@@ -84,15 +84,7 @@
                   <div class="actions">
                     <a class="button secondary small" [routerLink]="['/admin/combo', c.id]">{{ owner() ? 'Sửa' : 'Xem' }}</a>
                     @if (owner()) {
-                      <button type="button" class="secondary small" (click)="duplicate(c)">Nhân bản</button>
-                      @if (c.status === 'RETIRED') {
-                        <button type="button" class="secondary small" [disabled]="busy()" (click)="unretire(c)">Chuyển về Ẩn</button>
-                      } @else {
-                        <button type="button" class="secondary small" [disabled]="busy()" (click)="toggle(c)">
-                          {{ c.status === 'PUBLISHED' ? 'Ẩn' : 'Xuất bản' }}
-                        </button>
-                        <button type="button" class="secondary small" [disabled]="busy()" (click)="retire(c)">Lưu trữ</button>
-                      }
+                      <app-action-menu [label]="'Thao tác ' + c.code" [items]="rowMenu(c)" (pick)="runRow($event, c)" />
                     }
                   </div>
                 </td>
