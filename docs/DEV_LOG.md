@@ -7091,3 +7091,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Lỗi gặp khi xem thật**: ở 390px hộp Xuất Excel tràn mép trái 79px sau khi đổi chỗ nút → neo từ mép trái dưới 700px.
 - **Kiểm tra** (`code/frontend`): 131 file / 1402 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Trình duyệt trong app 1440px: mọi trang trên, cả 3 tab của hộp; hộp thêm 1280×640 và 390px; danh sách đơn 390px. Dòng Combo và Chủ đề xem bằng dữ liệu tạm đặt trong bộ nhớ trang vì local không có, không lưu gì. Chưa thử Safari thật; chưa xem bản điện thoại của các trang còn lại.
 - **Git**: push `origin/dev` theo yêu cầu owner (22/12) cùng `9732fe6a`, `04a51307`; chưa merge `main`, chưa deploy. **Tiếp theo**: owner xem trên Safari/điện thoại thật rồi tự merge `main`.
+
+### 2026-12-22 — PAYMENT-FOCUS-01 — Mở Nhận cọc là con trỏ ở ô Số tiền
+
+- **Yêu cầu (owner)**: bấm Nhận cọc thì focus vào Số tiền, xong push `dev`. Trước đó focus rơi vào ô tick "không có ảnh bill" vì là ô đầu tiên. Hoàn tiền dùng chung popup nên theo cùng.
+- **Thay đổi**: `order-detail.{ts,spec.ts}`, `docs/product/ORDER_PAYMENTS.md`.
+- **Kiểm tra** (`code/frontend`): 131 file / 1404 test đạt (thêm 2); `build`, `build:workers` đạt; trình duyệt trong app mở Nhận cọc ở DH-000019, con trỏ đúng ô, không lưu gì.
+- **Git**: push `origin/dev` theo yêu cầu owner; chưa merge `main`, chưa deploy. **Tiếp theo**: owner tự merge `main`.

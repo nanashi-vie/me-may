@@ -1028,11 +1028,11 @@ export class OrderDetailPage {
     setTimeout(() => {
       if (this.panel() === 'payment')
         document.querySelector<HTMLDialogElement>('#payment-dialog')?.showModal?.();
-      document
-        .querySelector<HTMLElement>(
-          '.inline-form input, .inline-form textarea, .inline-form select',
-        )
-        ?.focus();
+      // The payment popup starts with a checkbox; the amount is what gets typed first.
+      const field =
+        document.querySelector<HTMLElement>('.inline-form [name="amount"]') ??
+        document.querySelector<HTMLElement>('.inline-form input, .inline-form textarea, .inline-form select');
+      field?.focus();
     }, 0);
   }
   openPayment(type: PaymentWrite['transactionType']) {

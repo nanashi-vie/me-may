@@ -352,6 +352,15 @@ describe('OrderDetail', () => {
       confirm.mockRestore();
     });
   });
+  it.each(['DEPOSIT', 'REFUND'] as const)('puts the cursor in the amount when the %s popup opens', async (type) => {
+    const { f, c } = await setup();
+    document.body.appendChild(f.nativeElement);
+    c.openPayment(type);
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement?.getAttribute('name')).toBe('amount');
+    f.nativeElement.remove();
+  });
   it('asks only amount, receipt image and note, and needs the image before sending', async () => {
     const { f, c, api } = await setup();
     c.openPayment('DEPOSIT');
