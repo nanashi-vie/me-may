@@ -92,7 +92,7 @@ export async function handleWorkerRequest(
   const home = request.method === 'GET' && url.pathname === '/' && !url.search;
   const banner =
     request.method === 'GET' &&
-    /^\/api\/v1\/hero-banners\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/content$/.test(
+    /^\/api\/v1\/(?:hero-banners\/|combos\/[cC][bB]-\d+\/images\/)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/content$/.test(
       url.pathname,
     ) &&
     ['800', '1600', '3200'].includes(url.searchParams.get('size') ?? '') &&
@@ -227,6 +227,9 @@ export async function handleWorkerRequest(
   }
   if (url.pathname === '/lien-he' || url.pathname === '/lien-he/') {
     return noStore(new Response(null, { status: 301, headers: { Location: `${url.origin}/ve-chung-toi${url.search}` } }));
+  }
+  if (url.pathname === '/bo-suu-tap' || url.pathname.startsWith('/bo-suu-tap/')) {
+    return noStore(new Response(null, { status: 301, headers: { Location: `${url.origin}/combo-sach` } }));
   }
   if (url.pathname === '/robots.txt') {
     const robots = ['User-agent: *', 'Disallow: /admin', 'Disallow: /quan-tam', '', `Sitemap: ${url.origin}/sitemap.xml`, ''];

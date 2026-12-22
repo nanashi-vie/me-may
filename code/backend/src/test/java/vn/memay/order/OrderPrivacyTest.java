@@ -16,7 +16,7 @@ class OrderPrivacyTest extends OrderTestSupport {
   long c=customer();jdbc.update("update customer set full_name='PRIVATE-ORDER-NAME',default_address='PRIVATE-ORDER-ADDRESS' where id=?",c);
   var a=new AdminHttpClient(port);a.login("owner@catalogue.test");var made=a.send("POST","/api/v1/admin/orders",json(Map.of("customerId",Long.toString(c),"requestId",UUID.randomUUID())),true);assertThat(made.statusCode()).isEqualTo(201);String id=tree(made).path("id").asString();
   var anonymous=new AdminHttpClient(port);for(String path:List.of("/api/v1/admin/orders","/api/v1/admin/orders/"+id,"/api/v1/admin/orders/stats"))assertThat(anonymous.send("GET",path,null,false).statusCode()).isEqualTo(401);
-  for(String path:List.of("/api/v1/books","/api/v1/home","/api/v1/collections","/api/v1/flash-sale"))assertThat(anonymous.send("GET",path,null,false).body()).doesNotContain("PRIVATE-ORDER-NAME","PRIVATE-ORDER-ADDRESS");
+  for(String path:List.of("/api/v1/books","/api/v1/home","/api/v1/combos","/api/v1/flash-sale"))assertThat(anonymous.send("GET",path,null,false).body()).doesNotContain("PRIVATE-ORDER-NAME","PRIVATE-ORDER-ADDRESS");
   a.login("staff@catalogue.test");assertThat(a.send("GET","/api/v1/admin/orders?customerId="+c,null,false).statusCode()).isEqualTo(403);
  }
 }

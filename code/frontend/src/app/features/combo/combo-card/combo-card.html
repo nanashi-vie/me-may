@@ -1,0 +1,18 @@
+<article class="combo-card" [class.row]="layout() === 'row'">
+  <a [routerLink]="path()" class="pic" tabindex="-1" aria-hidden="true">
+    @if (cover(); as pic) {
+      <img [src]="pic.src" (error)="imageFailed(pic.src)" [alt]="combo().name" loading="lazy" [attr.width]="pic.width" [attr.height]="pic.height" />
+    } @else {
+      <span class="placeholder">{{ i18n.t().catalogue.combo.noPhoto }}</span>
+    }
+  </a>
+  <div class="info">
+    <h3><a [routerLink]="path()">{{ combo().name }}</a></h3>
+    <p class="count">{{ combo().itemCount }} {{ i18n.t().catalogue.combo.countSuffix }}</p>
+    <p class="price">{{ i18n.formatPrice(combo().priceVnd) }}</p>
+    @if (showSaving()) {
+      <p class="retail">{{ i18n.t().catalogue.combo.retailFrom }} {{ i18n.formatPrice(combo().referenceVnd) }}</p>
+      <p class="saving">{{ i18n.t().catalogue.combo.saving }} {{ i18n.formatPrice(combo().savingVnd) }}</p>
+    }
+  </div>
+</article>

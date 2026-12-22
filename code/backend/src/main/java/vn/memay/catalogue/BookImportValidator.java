@@ -79,9 +79,7 @@ public class BookImportValidator {
                 required.forEach((field,messages)->messages.forEach(message->issue(errors,row,BookImportSchema.FIELDS.getOrDefault(field,field),"required",message)));
                 validation.writeErrors(write).forEach((field,messages)->messages.forEach(message->issue(errors,row,BookImportSchema.FIELDS.getOrDefault(field,field),"invalid",message)));
                 if(c.get("bien_the")!=null && c.get("bien_the").length()>100) issue(errors,row,"bien_the","length","Tối đa 100 ký tự.");
-                var collections=split(c.get("bo_suu_tap"));slugs.add(collections);
-                if(collections.size()>100 || new HashSet<>(collections).size()!=collections.size() || collections.stream().anyMatch(s->s.isBlank() || s.length()>200))
-                    issue(errors,row,"bo_suu_tap","invalid","Bộ sưu tập không hợp lệ hoặc trùng.");
+                slugs.add(List.of()); // bo_suu_tap is no longer used; its values are ignored
                 writes.add(write);
             }
             var first=writes.getFirst();var firstCommon=common(first,slugs.getFirst());

@@ -333,7 +333,13 @@
                   (keydown.enter)="openRowKey($event, o.id)"
                 >
                   <td>
-                    <strong>{{ o.customerNameSnapshot }}</strong><small>{{ channelLine(o) }}</small>
+                    <a
+                      class="row-link"
+                      draggable="false"
+                      [routerLink]="['/admin/orders', o.id]"
+                      [queryParams]="query()"
+                      [attr.aria-label]="'Mở đơn ' + o.orderCode"
+                    ><strong>{{ o.customerNameSnapshot }}</strong></a><small>{{ channelLine(o) }}</small>
                     @if (matchedBooksLine(o); as matched) {
                       <small class="matched-books"><span class="sr-only">Sách khớp:</span> <span class="matched-list">{{ matched }}</span></small>
                     }

@@ -1,0 +1,21 @@
+:host { display: block; }
+.head { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: space-between; align-items: center; margin-bottom: 1.1rem; h1 { margin: 0; } }
+.hint { color: #667085; font-size: .86rem; margin: .2rem 0 0; }
+.filters { display: grid; grid-template-columns: minmax(0, 1fr) 190px 190px; gap: .8rem; margin-bottom: 1.1rem; }
+.table-card { padding: 0; }
+/* Relative, so the absolutely placed sr-only header text scrolls inside instead of widening the page at 375px. */
+.table-scroll { position: relative; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .91rem; }
+th { text-align: left; font-size: .8rem; color: #475467; padding: .7rem .6rem; border-bottom: 1px solid #eaecf0; white-space: nowrap; background: #f9fafb; }
+td { padding: .7rem .6rem; border-bottom: 1px solid #eaecf0; vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.code { display: block; color: #667085; font-size: .8rem; }
+.thumb { display: block; width: 64px; height: 64px; background: #faf8f4; border-radius: 6px; overflow: hidden; img { width: 100%; height: 100%; object-fit: contain; display: block; } }
+.badge { display: inline-block; font-size: .76rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f2f4f7; color: #475467; white-space: nowrap;
+  &.ok { background: #ecfdf3; color: #027a48; } &.warn { background: #fffaeb; color: #b54708; } &.bad { background: #fef3f2; color: #b42318; } }
+.actions { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: flex-end; min-width: 190px; }
+.small { padding: .3rem .75rem; font-size: .84rem; min-height: 0; }
+.button { display: inline-block; text-decoration: none; text-align: center; border-radius: 999px; }
+app-pagination { display: block; padding: .8rem; }
+@media (max-width: 900px) { .filters { grid-template-columns: minmax(0, 1fr); } }

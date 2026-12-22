@@ -62,6 +62,15 @@ public class BookValidation {
         return List.copyOf(result);
     }
 
+    private static boolean integer(String value) {
+        try {
+            new java.math.BigInteger(value);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private static List<String> ordered(List<String> input, Comparator<String> comparator) {
         if (input == null)
             return List.of();
@@ -107,7 +116,9 @@ public class BookValidation {
         if (w.ageGroups().size() > 4 || w.ageGroups().stream().anyMatch(Objects::isNull)
                 || new HashSet<>(w.ageGroups()).size() != w.ageGroups().size() || !AGES.containsAll(w.ageGroups()))
             errors.put("ageGroups", List.of("Nhóm tuổi không hợp lệ hoặc trùng"));
-        if (w.collectionIds().size() > 100 || w.collectionIds().stream().anyMatch(Objects::isNull)
+        // Collections are retired (COMBO-01): collectionIds is ignored, but kept and checked so the request hash stays stable.
+        // A non-numeric id would leave the list unsorted in normalize, so it is refused like any other bad id.
+        if (w.collectionIds().size() > 100 || w.collectionIds().stream().anyMatch(id -> !integer(id))
                 || new HashSet<>(w.collectionIds()).size() != w.collectionIds().size())
             errors.put("collectionIds", List.of("Bộ sưu tập không hợp lệ hoặc trùng"));
         if (w.readingLevel() != null) {

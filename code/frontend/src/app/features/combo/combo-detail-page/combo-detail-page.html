@@ -1,0 +1,90 @@
+@if (loading()) {
+  <app-public-skeleton layout="detail" [label]="i18n.t().catalogue.combo.loading" />
+} @else if (error()) {
+  <app-public-error [status]="error()" (retry)="retry()" />
+} @else if (data(); as d) {
+  <app-breadcrumb [items]="breadcrumbs(d)" />
+  <div class="combo-layout">
+    <div class="media-col">
+      @if (d.images.length) {
+        <button #stage type="button" class="stage" [attr.aria-label]="i18n.t().catalogue.combo.openPhoto" (click)="openLightbox(lightbox)">
+          <img [src]="d.images[selected()].src" [attr.srcset]="srcset(d.images[selected()])" sizes="(max-width: 720px) 100vw, 50vw" [alt]="d.combo.name" [attr.width]="d.images[selected()].width" [attr.height]="d.images[selected()].height" />
+        </button>
+        @if (d.images.length > 1) {
+          <ul class="thumbs" [attr.aria-label]="i18n.t().catalogue.combo.galleryAria">
+            @for (img of d.images; track img.id; let i = $index) {
+              <li>
+                <button type="button" [attr.aria-pressed]="i === selected()" [attr.aria-label]="i18n.t().catalogue.combo.photoPrefix + (i + 1)" (click)="select(i)">
+                  <img [src]="small(img)" alt="" loading="lazy" [attr.width]="img.width" [attr.height]="img.height" />
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <dialog #lightbox class="lightbox" [attr.aria-label]="i18n.t().catalogue.combo.lightboxAria" (close)="stage.focus()" (keydown)="onKeydown($event, lightbox, stage)" (click)="onBackdrop($event, lightbox, stage)">
+          <button type="button" class="lightbox-close" [attr.aria-label]="i18n.t().catalogue.lightboxClose" (click)="closeLightbox(lightbox, stage)">✕</button>
+          <img [src]="d.images[selected()].src" [attr.srcset]="srcset(d.images[selected()])" sizes="100vw" [alt]="d.combo.name" />
+          @if (d.images.length > 1) {
+            <button type="button" class="lightbox-prev" [attr.aria-label]="i18n.t().catalogue.lightboxPrev" (click)="step(-1)">‹</button>
+            <button type="button" class="lightbox-next" [attr.aria-label]="i18n.t().catalogue.lightboxNext" (click)="step(1)">›</button>
+          }
+        </dialog>
+      } @else {
+        <div class="stage empty-stage">{{ i18n.t().catalogue.combo.noPhoto }}</div>
+      }
+    </div>
+    <article>
+      <h1>{{ d.combo.name }}</h1>
+      <p class="combo-code">{{ i18n.t().catalogue.combo.codeLabel }}: <strong>{{ d.combo.code }}</strong> · {{ d.combo.itemCount }} {{ i18n.t().catalogue.combo.countSuffix }}</p>
+      <p class="price">{{ i18n.formatPrice(d.combo.priceVnd) }}</p>
+      @if (showSaving()) {
+        <p class="saving">{{ i18n.t().catalogue.combo.retailFrom }} {{ i18n.formatPrice(d.referenceVnd) }} · <strong>{{ i18n.t().catalogue.combo.saving }} {{ i18n.formatPrice(d.combo.savingVnd) }}</strong></p>
+      }
+      <div class="contact-bar">
+        <button type="button" (click)="contact.open()">{{ i18n.t().catalogue.combo.contact }}</button>
+      </div>
+      <app-contact-dialog #contact [preparedText]="enquiry()" [config]="config()" [url]="url()" />
+      @if (d.description) {
+        <p class="description">{{ d.description }}</p>
+      }
+      <section class="included" [attr.aria-label]="i18n.t().catalogue.combo.included">
+        <h2>{{ i18n.t().catalogue.combo.included }}</h2>
+        <ul>
+          @for (b of d.books; track $index) {
+            <li [class.plain]="!bookLink(b)">
+              @if (bookLink(b); as link) {
+                @if (bookCover(b); as pic) {
+                  <a class="thumb" [routerLink]="link" tabindex="-1" aria-hidden="true">
+                    <picture>
+                      @if (pic.webp) { <source type="image/webp" [attr.srcset]="pic.webp" sizes="54px" /> }
+                      <img [src]="pic.src" [attr.srcset]="pic.jpeg" sizes="54px" [alt]="b.title" loading="lazy" width="54" height="72" />
+                    </picture>
+                  </a>
+                } @else {
+                  <span class="thumb"></span>
+                }
+                <div class="book-text">
+                  <a class="book-title" [routerLink]="link">{{ b.title }}</a>
+                  <small>{{ b.bookCode }}</small>
+                </div>
+                <span class="book-price">{{ bookPrice(b) }}</span>
+              } @else {
+                <b class="book-title">{{ b.title }}</b>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    </article>
+  </div>
+  @if (d.related.length) {
+    <section class="related" [attr.aria-label]="i18n.t().catalogue.combo.relatedHeading">
+      <h2>{{ i18n.t().catalogue.combo.relatedHeading }}</h2>
+      <div class="related-grid">
+        @for (c of d.related; track c.code) {
+          <app-combo-card [combo]="c" />
+        }
+      </div>
+    </section>
+  }
+}

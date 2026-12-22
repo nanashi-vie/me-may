@@ -38,7 +38,8 @@ describe('AdminLayout', () => {
     expect(fixture.nativeElement.querySelector('a[href="/admin/thung-rac"]')).not.toBeNull();
     expect(text).toContain('Quản lý sách');
     expect(text).toContain('Sách');
-    expect(text).toContain('Bộ sưu tập');
+    expect(text).not.toContain('Bộ sưu tập');
+    expect(fixture.nativeElement.querySelector('a[href="/admin/combo"]')).not.toBeNull();
     expect(text).toContain('Flash sale');
     for (const path of ['nhan-vien', 'cham-cong/lich', 'cham-cong/bao-cao']) {
       expect(fixture.nativeElement.querySelector(`a[href="/admin/${path}"]`)).not.toBeNull();
@@ -125,13 +126,12 @@ describe('AdminLayout', () => {
     expect(submenu.classList.contains('collapsed')).toBe(false);
   });
 
-  it('hides OWNER-only links (Bộ sưu tập, Flash sale) when signed in as STAFF', () => {
+  it('hides OWNER-only links (Flash sale) when signed in as STAFF', () => {
     const { fixture } = setup({ id: 2, email: 'staff@memay.vn', role: 'STAFF' });
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Tổng quan');
     expect(text).toContain('Quản lý sách');
     expect(text).toContain('Sách');
-    expect(text).not.toContain('Bộ sưu tập');
     expect(text).not.toContain('Flash sale');
     expect(fixture.nativeElement.querySelector('a[href="/admin/orders"]')).toBeNull();
     expect(text).toContain('staff@memay.vn');

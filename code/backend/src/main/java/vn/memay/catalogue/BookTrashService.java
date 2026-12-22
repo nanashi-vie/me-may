@@ -77,10 +77,12 @@ public class BookTrashService {
                 select id from book_copy b where deleted_at<=?
                 and not exists(select 1 from order_items i where i.book_copy_id=b.id)
                 and not exists(select 1 from order_reservation r where r.book_copy_id=b.id)
+                and not exists(select 1 from combo_item c where c.book_copy_id=b.id)
                 order by deleted_at,id
                 limit 100 for update skip locked
                 """, Long.class, Timestamp.from(now.minus(RETENTION)));
-        purge(ids);
+        // A book can join an order or combo after the check above was read: skip it rather than roll back the batch.
+        purge(ids, true);
     }
 
     public List<VersionedItem> selection(AdminUser actor) {
@@ -104,13 +106,22 @@ public class BookTrashService {
             if (!rows.getFirst().equals(item.getValue())) throw AdminApiException.conflict(rows.getFirst());
         }
         ordered.forEach((id,version) -> audit.record(actor,"BOOK",id,"PURGED",Map.of(),Map.of(),version));
-        purge(List.copyOf(ordered.keySet()));
+        purge(List.copyOf(ordered.keySet()), false);
     }
 
-    private void purge(List<Long> ids) {
+    /** skipReferenced: the scheduled purge leaves a referenced book for a later run; an owner's purge refuses it. */
+    private void purge(List<Long> ids, boolean skipReferenced) {
         for (long id : ids) {
+            String reference = null;
             if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from order_items where book_copy_id=?) or exists(select 1 from order_reservation where book_copy_id=?)",Boolean.class,id,id)))
-                throw new AdminApiException(409,"book_order_reference");
+                reference = "book_order_reference";
+            // A combo keeps its books: the owner takes the book out of an unsold combo first, or keeps it.
+            else if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from combo_item where book_copy_id=?)",Boolean.class,id)))
+                reference = "book_in_combo";
+            if (reference != null) {
+                if (skipReferenced) continue;
+                throw new AdminApiException(409, reference);
+            }
             jdbc.update("""
                     update book_media set book_copy_id=null,
                         state=case when state='ACTIVE' then 'DELETE_PENDING' else state end

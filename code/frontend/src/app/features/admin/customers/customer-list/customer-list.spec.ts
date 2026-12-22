@@ -189,6 +189,10 @@ describe('CustomerList', () => {
     expect(root.querySelector('tbody button')).toBeNull();
     expect(root.querySelector('a.customer-name')).toBeNull();
     const row=root.querySelector('tbody tr.customer-row') as HTMLElement;
+    const rowLink=row.querySelector<HTMLAnchorElement>('a.row-link')!;
+    expect(rowLink).not.toBeNull();
+    expect(rowLink.getAttribute('draggable')).toBe('false');
+    expect(rowLink.getAttribute('href')).toBe('/admin/customers/1?q=lan&status=ALL&page=2&size=20');
     expect(row.getAttribute('aria-label')).toMatch(/^Mở khách /);
     expect(row.textContent).toContain('Lan');
     const navigate=vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);

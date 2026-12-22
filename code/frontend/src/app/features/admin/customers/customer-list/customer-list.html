@@ -56,7 +56,13 @@
                 (keydown.enter)="openRowKey($event, customer.id)"
               >
                 <td>
-                  <strong class="customer-name">{{ customer.fullName }}</strong>
+                  <a
+                    class="row-link"
+                    draggable="false"
+                    [routerLink]="['/admin/customers', customer.id]"
+                    [queryParams]="filter()"
+                    [attr.aria-label]="'Mở khách ' + customer.customerCode"
+                  ><strong class="customer-name">{{ customer.fullName }}</strong></a>
                   @if (customer.status === 'ARCHIVED') {
                     <span class="status-badge">Đã lưu trữ</span>
                   }

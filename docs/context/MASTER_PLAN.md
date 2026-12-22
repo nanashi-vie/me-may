@@ -82,7 +82,7 @@ Các quy tắc trên là baseline MVP đã duyệt; không suy thêm cam kết v
 
 **Giữ lại cho Mẹ Mây:** cấu trúc IA, danh mục/độ tuổi, card sách, tìm kiếm, sort/filter, trang chi tiết và metadata chia sẻ.
 **Thay đổi cho Mẹ Mây:** ưu tiên bộ ảnh chung của **đúng sách**, xác nhận bản cụ thể khi khách hỏi, ghi chú nội bộ optional, loại sách Picture/Board/Chapter, bằng chứng trang ruột, mã cuốn duy nhất; thay nút giỏ/mua bằng hỏi mua/danh sách quan tâm.
-**Không bê sang:** khuyến mãi giả định, kho theo số lượng của một SKU, combo tự động, đánh giá sao không có dữ liệu, checkout, tin tức phức tạp.
+**Không bê sang:** khuyến mãi giả định, kho theo số lượng của một SKU, combo tự động (combo do chủ tự tạo có từ 21/12, [Combo sách](../product/COMBOS.md)), đánh giá sao không có dữ liệu, checkout, tin tức phức tạp.
 
 Nguồn tham khảo: [Trang chủ](https://nxbkimdong.com.vn/), [Ví dụ trang bộ sưu tập](https://nxbkimdong.com.vn/collections/em-biet-gi), [Ví dụ trang chi tiết](https://nxbkimdong.com.vn/products/lo-au-oi-tam-biet-tro-chuyen-ve-suc-khoe-tam-than-chung-roi-loan-lo-au).
 
@@ -94,7 +94,7 @@ Home lấy bố cục từ ảnh `docs/assets/nxbkimdong.com.vn.png` do người
 |---|---|---|
 | Home | `/` | Header/search, menu danh mục, banner ngang lớn, các hàng sách/bộ sưu tập và banner xen kẽ theo ảnh tham khảo người dùng; xem DESIGN.md |
 | Catalogue | `/sach` | Grid, search, filter, sort, pagination; URL giữ filter |
-| Collection | `/bo-suu-tap/:slug` | Tập sách chủ/nhân viên biên tập |
+| Combo | `/combo-sach`, `/combo-sach/:slug` | Combo sách chủ tạo, thay Bộ sưu tập từ 21/12; `/bo-suu-tap/*` 301 về `/combo-sach` ([Combo sách](../product/COMBOS.md)) |
 | Detail | `/sach/:slug` | 2–8 ảnh thật, tiêu đề tên sách, giá tham khảo/mã/khả dụng, mô tả, mức đọc, link video đọc sách, trái tim và CTA Zalo |
 | Wishlist | `/quan-tam` | Danh sách lưu trên thiết bị; xóa sách; refresh trạng thái; copy danh sách |
 | About/Chính sách | `/ve-chung-toi` (thay `/lien-he`, 14/12), `/chinh-sach-bao-mat`, `/dieu-khoan-su-dung`, `/van-chuyen-doi-tra`; cách hỏi mua ở FAQ trang chủ | Nội dung và link thật do tiệm cung cấp/duyệt |

@@ -15,9 +15,9 @@ trong [DESIGN](../product/DESIGN.md#catalogue--collection--desktop-và-mobile-ch
 | Danh mục | `category` | một thể loại | có |
 | Giá | `price` (lặp) | `UNDER_30K`, `FROM_30K_TO_50K`, `FROM_50K_TO_100K`, `FROM_100K` | có |
 | Độ tuổi | `age` (lặp) | như cũ | có |
-| Trình độ đọc | `level` (lặp) | `PRE_A1`…`C2` | không |
-| Tương tác | `feature` (lặp) | mã `book_feature` | không |
-| Chủ đề | `topic` (lặp) | slug | không |
+| Trình độ đọc | `level` (lặp) | `PRE_A1`…`C2` | có (cập nhật 21/12) |
+| Tương tác | `feature` (lặp) | mã `book_feature` | có (cập nhật 21/12) |
+| Chủ đề | `topic` (lặp) | slug | có (cập nhật 21/12) |
 | Kiểu bìa (chip trên lưới) | `binding` | `PAPERBACK`, `HARDCOVER` | — |
 
 - Trong một mục là **hoặc**, giữa các mục là **và**. Đổi bộ lọc về trang 1; đổi Danh mục giữ bộ lọc khác.

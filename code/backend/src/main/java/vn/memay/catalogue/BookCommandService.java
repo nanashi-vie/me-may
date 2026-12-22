@@ -315,7 +315,7 @@ public class BookCommandService {
         boolean mediaChanged = reordered != null && (reordered.size() != before.media().size() ||
                 reordered.stream().anyMatch(a -> before.media().stream().noneMatch(m ->
                         a.mediaId().toString().equals(m.id()) && a.role().canonical()==m.role())));
-        if (mapper.write(before).equals(w) && !mediaChanged && !featureChanged && !topicsChanged && !metadataChanged && !publishing && Objects.equals(unitPrice,b.unitPricePerKgVnd)
+        if (mapper.write(before).equals(BookImportValidator.withCollections(w, List.of())) && !mediaChanged && !featureChanged && !topicsChanged && !metadataChanged && !publishing && Objects.equals(unitPrice,b.unitPricePerKgVnd)
                 && Objects.equals(storageBox,b.storageBoxNumber))
             return before;
         apply(b, l, w);
@@ -416,25 +416,9 @@ public class BookCommandService {
     }
 
     private void mappings(Listing l, BookWrite w) {
-        Set<String> previous = new HashSet<>(jdbc.queryForList(
-                "select collection_id::text from listing_collection where listing_id=?", String.class, l.id));
-        for (String value : w.collectionIds()) {
-            long id;
-            try {
-                id = Long.parseLong(value);
-            } catch (RuntimeException e) {
-                throw AdminApiException.field("collectionIds", "ID không hợp lệ");
-            }
-            var active = jdbc.queryForList("select active from collection where id=?", Boolean.class, id);
-            if (active.isEmpty() || (!active.getFirst() && !previous.contains(value)))
-                throw AdminApiException.field("collectionIds", "Bộ sưu tập không hoạt động");
-        }
         jdbc.update("delete from listing_age_group where listing_id=?", l.id);
         for (String age : w.ageGroups())
             jdbc.update("insert into listing_age_group values (?,?)", l.id, age);
-        jdbc.update("delete from listing_collection where listing_id=?", l.id);
-        for (String value : w.collectionIds())
-            jdbc.update("insert into listing_collection values (?,?)", l.id, Long.parseLong(value));
     }
 
     private List<Long> validateTopics(List<String> rawTopicIds, Set<String> previous) {

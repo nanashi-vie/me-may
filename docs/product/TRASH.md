@@ -70,6 +70,9 @@ mục trong Thùng rác hiện lại ở danh sách; không drop cột khi còn 
 - Hạn là bảy ngày kể từ lúc xóa. Job mặc định chạy mỗi mười phút, khóa dòng
   và dọn theo lô. Ảnh giữ trạng thái dọn để có thể thử lại khi Cloudinary lỗi.
   Audit và receipt giữ dấu vết lịch sử. Tên sách được dùng lại sau khi dọn.
+- Sách nằm trong combo (`COMBO-01`): vào Thùng rác không bị chặn, combo chứa nó thành hết. **Dọn** bị chặn
+  409 `book_in_combo`; job tự dọn bỏ qua sách này. Owner gỡ sách khỏi combo chưa bán hoặc giữ sách.
+  Dọn sách vẫn xóa dòng `listing_collection` cũ của sách đó. [Combo sách](COMBOS.md)
 
 - OWNER có thể chọn từng sách hoặc toàn bộ trang hiện tại để chuyển vào
   Thùng rác. Trong Thùng rác, **Dọn** áp dụng cho sách đã chọn. **Dọn tất

@@ -25,6 +25,7 @@ const REFUSALS: Record<string, string> = {
   customer_has_orders: 'Có khách đã có đơn hàng nên chưa dọn được. Chưa mục nào bị xóa.',
   order_has_payments: 'Có đơn đã có giao dịch tiền nên chưa dọn được. Chưa mục nào bị xóa.',
   order_holds_money: 'Có đơn còn giữ tiền của khách nên chưa dọn được. Chưa mục nào bị xóa.',
+  book_in_combo: 'Sách đang thuộc combo. Gỡ sách khỏi combo trước khi xoá hẳn.',
   trash_expired: 'Mục này đã hết hạn khôi phục.',
 };
 

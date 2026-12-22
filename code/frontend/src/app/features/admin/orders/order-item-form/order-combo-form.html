@@ -1,0 +1,104 @@
+@if (!picked()) {
+  <label class="admin-field"
+    ><span class="field-label">Tìm combo theo tên hoặc mã CB</span
+    ><input
+      name="comboQ"
+      type="search"
+      autocomplete="off"
+      [(ngModel)]="q"
+      (ngModelChange)="search()"
+      (keydown.enter)="$event.preventDefault()"
+  /></label>
+  @if (searching()) {
+    <p role="status">Đang tìm combo…</p>
+  }
+  @if (failed()) {
+    <p class="error" role="alert">Chưa tải được combo. Thử tìm lại.</p>
+  } @else if (!searching() && !combos().length) {
+    <p role="status">Không có combo nào bán được. Combo cần có giá và còn đủ sách.</p>
+  }
+  <div class="catalog-results">
+    @for (c of combos(); track c.id) {
+      <button type="button" class="catalog-result secondary combo-result" (click)="choose(c)">
+        <span>
+          {{ c.code }} · {{ c.name }}
+          @if (c.status === 'HIDDEN') {
+            <span class="badge">Ẩn</span>
+          }
+          <small>{{ c.books.length }} cuốn · Giá combo {{ money(c.priceVnd) }}</small>
+        </span>
+      </button>
+    }
+  </div>
+} @else {
+  <div class="notice picked">
+    <span class="book-summary"
+      >{{ picked()!.code }} · {{ picked()!.name }}
+      @if (picked()!.status === 'HIDDEN') {
+        <span class="badge">Ẩn</span>
+      }
+    </span>
+    <button type="button" class="secondary" (click)="change()">Đổi combo</button>
+  </div>
+}
+<div class="fields">
+  <div>
+    <app-lot-picker [value]="lot()" [lots]="lots()" (valueChange)="setLot($event)" (created)="lotCreated.emit($event)" />
+  </div>
+  <label class="admin-field"
+    ><span class="field-label">Ngày bán *</span
+    ><input name="comboSoldOn" type="date" required [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)"
+  /></label>
+  <div class="admin-field">
+    <span class="field-label">Giá combo</span>
+    <output class="combo-price">{{ picked() ? money(picked()!.priceVnd) : '—' }}</output>
+  </div>
+</div>
+@if (picked()) {
+  <ul class="combo-lines">
+    @for (l of lines; track l.book.bookCopyId; let i = $index) {
+      <li class="combo-line">
+        @if (l.book.coverUrl) {
+          <img [src]="l.book.coverUrl | coverThumb" alt="" width="42" height="56" loading="lazy" />
+        } @else {
+          <span class="no-cover" aria-hidden="true"></span>
+        }
+        <span class="book-summary"
+          >{{ l.book.title }}
+          <small
+            >{{ l.book.bookCode }} · Giá lẻ {{ money(l.book.referenceVnd) }} · Còn bán {{ l.book.stock }}
+            @if (l.book.stock < 1) {
+              <span class="badge sold-out">Hết hàng</span>
+            }
+          </small>
+          @if (rowError(i); as message) {
+            <small class="error" role="alert">{{ message }}</small>
+          }
+        </span>
+        <label class="admin-field"
+          ><span class="field-label">Đơn giá</span
+          ><input appVndInput [name]="'price' + i" [attr.name]="'price' + i" inputmode="numeric" required [(ngModel)]="l.price"
+        /></label>
+        <label class="admin-field"
+          ><span class="field-label">Gram{{ keeping() ? ' *' : '' }}</span
+          ><input [name]="'weight' + i" [attr.name]="'weight' + i" type="number" min="1" step="1" [required]="keeping()" [(ngModel)]="l.weight"
+        /></label>
+      </li>
+    }
+  </ul>
+  @if (soldOut().length) {
+    <p class="error" role="alert">Hết hàng: {{ soldOut().join(', ') }}. Chưa thêm combo này được.</p>
+  }
+}
+<footer class="form-footer">
+  <p class="totals">
+    @if (picked()) {
+      {{ lines.length }} cuốn · Tổng <strong>{{ money(total()) }}</strong>
+      @if (differs()) {
+        <br /><span class="differs">Khác giá combo {{ money(picked()!.priceVnd) }}, vẫn thêm được.</span>
+      }
+    }
+  </p>
+  <button type="button" class="secondary" (click)="cancel.emit()">Hủy</button>
+  <button type="button" class="primary" [disabled]="!valid()" (click)="submit()">Thêm vào đơn</button>
+</footer>

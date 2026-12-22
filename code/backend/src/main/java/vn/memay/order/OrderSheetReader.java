@@ -23,7 +23,7 @@ public class OrderSheetReader {
  public record Parsed(String sheet,List<FileRow> rows,List<ImportIssue> issues){}
  private static final List<String> IDENTITY=List.of("Mã dòng","Mã đơn","Mã sách","Tên sách");
  /** Shown in the export for the owner, never imported, so a broken formula there costs nothing. */
- private static final Set<String> NOT_READ=Set.of("Nguồn khách","Trạng thái");
+ private static final Set<String> NOT_READ=Set.of("Nguồn khách","Trạng thái",OrderExcelFormat.COMBO);
  private record Table(XSSFSheet sheet,int header,Map<String,Integer> columns){}
  public Parsed read(byte[] bytes){
   Path file=null;

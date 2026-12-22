@@ -13,6 +13,11 @@ Cho chọn sách Ẩn còn tồn; không chọn sách trong Thùng rác. CATALOG
 không đồng nghĩa đang public; không publish hay tạo listing mới khi thêm đơn.
 Thiếu giá/trọng lượng catalogue không tự điền0: admin bổ sung snapshot.
 
+**Nguồn Combo (`COMBO-01`, 21/12/2026):** nút nguồn thứ ba trong hộp Thêm sách. Chọn combo Ẩn/Xuất bản còn
+đủ sách → N dòng CATALOG, mỗi mã 1 cuốn, đơn giá chia sẵn theo giá lẻ tham chiếu (sửa được), `combo_id` gắn
+vào từng dòng, chip `CB-…` trong bảng. Thiếu một mã → 409 `stock_conflict`, không thêm dòng nào; combo đổi sách
+sau khi mở hộp → `combo_changed`. Quy tắc đầy đủ ở [Combo sách](COMBOS.md#5-bán-combo-trong-đơn-nội-bộ).
+
 **Giá user chốt16/11:** admin nhập/chỉnh đơn giá bán cụ thể từng cuốn lúc thêm;
 hiển thị khoảng giá/sale để tham khảo, không tự chốt priceMin/priceMax/sale.
 Giá cụ thể bắt buộc trước khi lưu dòng, kể cả DRAFT; chưa nhập không thêm dòng.
@@ -271,7 +276,7 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
 - **Sheet `Don hang`**, mỗi dòng sách trong đơn một dòng: Mã dòng · Mã khách · Tên khách · Nguồn
   khách (`Kênh · giá trị` từ hồ sơ hiện tại, ưu tiên như chip đơn) · Mã đơn · Trạng thái · Mã sách
   · Lô hàng · Ngày bán (`dd/MM/yy`) · Thể loại · Tên sách · Số lượng · Giá bán (0 hiện "-") · Trọng
-  lượng. Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
+  lượng · Mã combo (cột cuối từ 21/12, chỉ đọc, Nhập lại bỏ qua). Sắp theo tên khách, mã khách, mã đơn, ngày bán, thứ tự thêm. Text không thành công thức. File
   chỉ có một sheet này. **Ô trắng = Nhập lại nhận sửa**, ô xám = không: đơn Nháp/Đang keep để trắng
   Lô hàng, Ngày bán, Số lượng, Giá bán, Trọng lượng (sách ngoài thêm Thể loại, Tên sách); **đơn Hoàn
   tất để trắng Lô hàng và Ngày bán** (từ 15/12/2026); đơn Đang đóng gói xám hết. File cũ có cột
@@ -353,7 +358,7 @@ cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và 
   cọc ở lại đơn cũ. Không hỏi lý do, PIN hay cọc lại.
 - Đơn mới chép khách, người nhận, hãng, trạng thái, ngày bắt đầu/hạn/số lần gia hạn keep; phí ship, COD, hình thức thu để trống. Khách đã
   lưu trữ và đơn quá hạn vẫn tách được.
-- Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
+- Dòng giữ giá, gram, ngày bán, lô, thể loại, Flash Sale, `combo_id`, xác nhận trùng tên, dấu đối chiếu. Tách cả dòng thì giữ ID; tách một phần thì
   đơn mới có dòng mới. Phần giữ tồn chuyển thẳng (cả đơn Nháp), số còn bán không đổi lúc nào; mã Thiếu tồn vẫn thiếu ở cả hai đơn.
 - Cân nặng hai đơn tính lại (cân nhập tay của đơn cũ: giữ, cần xem lại), COD đơn cũ cần xem lại, phí ship đơn cũ giữ. Chính sách ship
   tính theo từng đơn nên có thể tăng tổng ship.

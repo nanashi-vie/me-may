@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
+import { Router } from '@angular/router';
 import { Meta } from '@angular/platform-browser';
 import { WISHLIST_KEY, WishlistStore } from './features/wishlist/wishlist-store';
 import { SHOP_ADDRESS } from './features/information/shop-info';
@@ -21,18 +22,14 @@ describe('public shell', () => {
     expect(actions.some((t) => t.includes('Thanh toán'))).toBe(false);
 
     const root = harness.routeNativeElement!;
-    const utilitySocials = Array.from(root.querySelectorAll<HTMLAnchorElement>('.utility-socials a')).map((a) => a.href);
-    expect(utilitySocials).toEqual([
-      'https://www.facebook.com/sachngoaivanmemay/',
-      'https://www.threads.com/@sachngoaivanmemay',
-      'https://www.tiktok.com/@andamdaily',
-    ]);
-    expect(root.querySelector<HTMLAnchorElement>('.utility-email')?.getAttribute('href')).toBe(
-      'mailto:support@memaybooks.com',
-    );
+    expect(root.querySelector('.utility .utility-socials')).toBeNull();
+    expect(root.querySelector('.utility .utility-email')).toBeNull();
     expect(root.querySelector('.utility-ticker-track')?.textContent).toContain(
       'Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%',
     );
+    expect(root.querySelector('.brand small')).toBeNull();
+    expect(root.querySelector('.public-nav a[href="/"]')).toBeNull();
+    expect(root.querySelector('.public-nav a[href="/flash-sale"]')).toBeNull();
 
     const footer = root.querySelector('.site-footer')!;
     expect(footer.textContent).toContain('HỖ TRỢ KHÁCH HÀNG');
@@ -107,11 +104,11 @@ describe('public shell', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/');
     const root = harness.routeNativeElement!;
-    const homeLink = root.querySelector('.public-nav > a[href="/"]') as HTMLAnchorElement;
     const booksLink = root.querySelector('.nav-dropdown-trigger > a[href="/sach"]') as HTMLAnchorElement;
     const booksDropdown = booksLink.closest('.nav-dropdown') as HTMLElement;
     const booksMenu = root.querySelector('#nav-books-menu') as HTMLElement;
-    expect(homeLink.classList.contains('active')).toBe(true);
+    expect(root.querySelector('.public-nav > a[href="/"]')).toBeNull();
+    expect(root.querySelector('.public-nav a[href="/flash-sale"]')).toBeNull();
     expect(booksLink.classList.contains('active')).toBe(false);
     expect(booksMenu.hidden).toBe(true);
 
@@ -136,7 +133,6 @@ describe('public shell', () => {
     await harness.navigateByUrl('/sach?category=PICTURE_BOOK&q=gruffalo');
     harness.detectChanges();
     expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(homeLink.classList.contains('active')).toBe(false);
     expect(booksLink.classList.contains('active')).toBe(true);
     const searchInput = root.querySelector('#site-search') as HTMLInputElement;
     expect(searchInput.placeholder).toBe('Bạn đang tìm…');
@@ -154,17 +150,16 @@ describe('public shell', () => {
     harness.detectChanges();
     const root = harness.routeNativeElement!;
 
-    expect(root.querySelector('.header-links a[href="/ve-chung-toi"]')).toBeNull();
-    expect(root.querySelector('.header-links')?.textContent).not.toContain('Nhắn tiệm');
     expect(root.querySelector('.public-nav a[href="/ve-chung-toi"]')).not.toBeNull();
 
-    const wishlistLink = root.querySelector<HTMLAnchorElement>('.header-links a.wishlist-link')!;
+    const wishlistLink = root.querySelector<HTMLAnchorElement>('.site-header a.wishlist-link')!;
     expect(wishlistLink).not.toBeNull();
     expect(wishlistLink.getAttribute('href')).toBe('/quan-tam');
+    expect(wishlistLink.getAttribute('aria-label')).toContain('Danh sách quan tâm');
     expect(wishlistLink.querySelector('.wishlist-icon-wrap svg use')?.getAttribute('href')).toBe(
       '#icon-wishlist-heart',
     );
-    expect(wishlistLink.querySelector('.wl-label')?.textContent).toBe('Danh sách quan tâm');
+    expect(wishlistLink.querySelector('.wl-label')).toBeNull();
     expect(wishlistLink.querySelector('.wishlist-count')).toBeNull();
     expect(wishlistLink.classList.contains('active')).toBe(false);
 
@@ -180,7 +175,7 @@ describe('public shell', () => {
     localStorage.removeItem(WISHLIST_KEY);
   });
 
-  it('renders language after the theme switch and toggles dropdown options', async () => {
+  it('renders language after the theme switch in the utility bar and toggles dropdown options', async () => {
     localStorage.removeItem(UI_LANG_KEY);
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient()] });
     const harness = await RouterTestingHarness.create();
@@ -188,10 +183,17 @@ describe('public shell', () => {
     harness.detectChanges();
     const root = harness.routeNativeElement!;
 
-    const headerLinks = Array.from(root.querySelector('.header-links')!.children);
-    expect(headerLinks[0].classList.contains('wishlist-link')).toBe(true);
-    expect(headerLinks[1].tagName.toLowerCase()).toBe('app-theme-switch');
-    expect(headerLinks[2].classList.contains('lang-switcher')).toBe(true);
+    const headerRight = Array.from(root.querySelector('.header-right')!.children);
+    expect(headerRight.length).toBe(2);
+    expect(headerRight[0].classList.contains('wishlist-link')).toBe(true);
+    expect(headerRight[1].classList.contains('desktop-prefs')).toBe(true);
+    const desktopPrefs = Array.from(headerRight[1].children);
+    expect(desktopPrefs[0].tagName.toLowerCase()).toBe('app-theme-switch');
+    expect(desktopPrefs[0].classList.contains('compact')).toBe(true);
+    expect(desktopPrefs[1].classList.contains('lang-switcher')).toBe(true);
+    expect(root.querySelector('#mobile-sidebar .sidebar-prefs app-theme-switch.compact')).not.toBeNull();
+    const drawerLangBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('#mobile-sidebar .sidebar-lang-btn'));
+    expect(drawerLangBtns.length).toBe(2);
 
     const trigger = root.querySelector<HTMLButtonElement>('.lang-trigger')!;
     expect(trigger).not.toBeNull();
@@ -218,8 +220,9 @@ describe('public shell', () => {
     expect(trigger.querySelector('use')?.getAttribute('href')).toBe('#flag-en-us');
     expect(localStorage.getItem(UI_LANG_KEY)).toBe('en-US');
     expect(document.documentElement.lang).toBe('en');
-    expect(root.querySelector('.public-nav a[routerLink="/"]')?.textContent?.trim()).toBe('Home');
+    expect(root.querySelector('.public-nav a[routerLink="/sach"]')?.textContent?.trim()).toBe('All Books');
     expect(root.querySelector('.public-nav a[routerLink="/ve-chung-toi"]')?.textContent?.trim()).toBe('About Us');
+    expect(root.querySelector('#mobile-sidebar a[routerLink="/"]')?.textContent?.trim()).toBe('Home');
     expect(root.querySelector('.footer-heading')?.textContent?.trim()).toBe('CUSTOMER SUPPORT');
     expect(root.querySelector('.footer-info')?.textContent).toContain('Dong Hoa Ward, Ho Chi Minh City');
 
@@ -231,14 +234,30 @@ describe('public shell', () => {
     harness.detectChanges();
     expect(root.querySelector('#lang-menu')).toBeNull();
 
-    // Switching back to Tiếng Việt updates DOM and <html lang="vi"> immediately
-    trigger.click();
-    harness.detectChanges();
-    root.querySelectorAll<HTMLButtonElement>('#lang-menu .lang-option')[0].click();
+    // Switching back to Tiếng Việt via drawer button updates DOM and <html lang="vi"> immediately
+    drawerLangBtns[0].click();
     harness.detectChanges();
     expect(document.documentElement.lang).toBe('vi');
-    expect(root.querySelector('.public-nav a[routerLink="/"]')?.textContent?.trim()).toBe('Trang chủ');
+    expect(root.querySelector('#mobile-sidebar a[routerLink="/"]')?.textContent?.trim()).toBe('Trang chủ');
+    expect(root.querySelector('.public-nav a[routerLink="/sach"]')?.textContent?.trim()).toBe('Tất cả sách');
 
     localStorage.removeItem(UI_LANG_KEY);
+  });
+});
+
+describe('retired collection routes (COMBO §8)', () => {
+  it('sends old public collection links to /combo-sach', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient()] });
+    const harness = await RouterTestingHarness.create();
+    for (const url of ['/bo-suu-tap', '/bo-suu-tap/mua-he?x=1']) {
+      await harness.navigateByUrl(url);
+      expect(TestBed.inject(Router).url).toBe('/combo-sach');
+    }
+  });
+  it('sends /admin/bo-suu-tap to /admin/combo', () => {
+    const admin = routes.find((r) => r.path === 'admin')!;
+    const old = admin.children!.filter((r) => r.path === 'bo-suu-tap');
+    expect(old).toEqual([{ path: 'bo-suu-tap', pathMatch: 'full', redirectTo: 'combo' }]);
+    expect(admin.children!.some((r) => r.path === 'combo')).toBe(true);
   });
 });

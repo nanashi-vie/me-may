@@ -16,12 +16,8 @@ public class HomeFeaturedService {
             String publicationStatus, String availability, String coverUrl, boolean activeOnHome) {
     }
 
-    public record ShelfConfig(String shelfKey, String title, String href, String categoryCode, String collectionSlug,
-            String topicSlug, List<PinnedBook> items) {
-        public ShelfConfig(String shelfKey, String title, String href, String categoryCode, String collectionSlug,
-                List<PinnedBook> items) {
-            this(shelfKey, title, href, categoryCode, collectionSlug, null, items);
-        }
+    public record ShelfConfig(String shelfKey, String title, String href, String categoryCode, String topicSlug,
+            List<PinnedBook> items) {
     }
 
     public record Config(Long version, List<ShelfConfig> shelves) {
@@ -33,12 +29,11 @@ public class HomeFeaturedService {
     public record UpdateRequest(Long version, List<ShelfUpdate> shelves) {
     }
 
-    private record ShelfDef(String shelfKey, String title, String href, String categoryCode, String collectionSlug,
-            String topicSlug) {
+    private record ShelfDef(String shelfKey, String title, String href, String categoryCode, String topicSlug) {
     }
 
     private record ListingCandidate(long listingId, String publicationStatus, String categoryCode,
-            boolean inCollection, boolean inTopic) {
+            boolean inTopic) {
     }
 
     private final JdbcTemplate jdbc;
@@ -69,11 +64,6 @@ public class HomeFeaturedService {
         if (def.categoryCode() != null) {
             where.append(" and c.code=?");
             args.add(def.categoryCode());
-        }
-        if (def.collectionSlug() != null) {
-            where.append(
-                    " and exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.slug=?)");
-            args.add(def.collectionSlug());
         }
         if (def.topicSlug() != null) {
             where.append(
@@ -141,10 +131,6 @@ public class HomeFeaturedService {
                     throw AdminApiException.field("shelves", "Mã sách bị trùng trong cùng một kệ: " + code);
 
                 String candSql = "select l.id, l.publication_status, c.code category_code, "
-                        + (def.collectionSlug() != null
-                                ? "exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.slug=?)"
-                                : "true")
-                        + " as in_collection, "
                         + (def.topicSlug() != null
                                 ? "exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.slug=?)"
                                 : "true")
@@ -152,7 +138,6 @@ public class HomeFeaturedService {
                         + "from listing l join book_copy b on b.id=l.book_copy_id left join category c on c.id=l.category_id "
                         + "where lower(b.book_code)=lower(?)";
                 List<Object> candArgs = new ArrayList<>();
-                if (def.collectionSlug() != null) candArgs.add(def.collectionSlug());
                 if (def.topicSlug() != null) candArgs.add(def.topicSlug());
                 candArgs.add(code);
                 List<ListingCandidate> found = jdbc.query(
@@ -161,7 +146,6 @@ public class HomeFeaturedService {
                                 r.getLong("id"),
                                 r.getString("publication_status"),
                                 r.getString("category_code"),
-                                r.getBoolean("in_collection"),
                                 r.getBoolean("in_topic")),
                         candArgs.toArray());
 
@@ -174,9 +158,6 @@ public class HomeFeaturedService {
                 if (def.categoryCode() != null && !def.categoryCode().equals(target.categoryCode()))
                     throw AdminApiException.field("shelves",
                             "Sách " + code + " không thuộc thể loại của kệ " + def.title());
-                if (def.collectionSlug() != null && !target.inCollection())
-                    throw AdminApiException.field("shelves",
-                            "Sách " + code + " không thuộc bộ sưu tập " + def.title());
                 if (def.topicSlug() != null && !target.inTopic())
                     throw AdminApiException.field("shelves",
                             "Sách " + code + " không thuộc chủ đề " + def.title());
@@ -234,7 +215,7 @@ public class HomeFeaturedService {
             Object[] args = scopeMatchArgs(def);
             List<PinnedBook> items = jdbc.query(sql, this::mapPinnedBook, args);
             shelves.add(new ShelfConfig(def.shelfKey(), def.title(), def.href(), def.categoryCode(),
-                    def.collectionSlug(), def.topicSlug(), items));
+                    def.topicSlug(), items));
         }
         return new Config(version, shelves);
     }
@@ -242,8 +223,6 @@ public class HomeFeaturedService {
     private String scopeMatchExpr(ShelfDef def) {
         if (def.categoryCode() != null)
             return "(c.code = ?)";
-        if (def.collectionSlug() != null)
-            return "exists(select 1 from listing_collection lc join collection co on co.id=lc.collection_id where lc.listing_id=l.id and co.active and co.slug=?)";
         if (def.topicSlug() != null)
             return "exists(select 1 from listing_topic lt join topic tp on tp.id=lt.topic_id where lt.listing_id=l.id and tp.active and tp.slug=?)";
         return "true";
@@ -252,8 +231,6 @@ public class HomeFeaturedService {
     private Object[] scopeMatchArgs(ShelfDef def) {
         if (def.categoryCode() != null)
             return new Object[] { def.categoryCode(), def.shelfKey() };
-        if (def.collectionSlug() != null)
-            return new Object[] { def.collectionSlug(), def.shelfKey() };
         if (def.topicSlug() != null)
             return new Object[] { def.topicSlug(), def.shelfKey() };
         return new Object[] { def.shelfKey() };
@@ -280,21 +257,15 @@ public class HomeFeaturedService {
 
     private List<ShelfDef> activeShelfDefs() {
         List<ShelfDef> defs = new ArrayList<>();
-        defs.add(new ShelfDef("NEWEST", "Sách mới đăng", "/sach", null, null, null));
-        defs.add(new ShelfDef("CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK",
-                "BOARD_BOOK", null, null));
+        defs.add(new ShelfDef("NEWEST", "Sách mới đăng", "/sach", null, null));
+        defs.add(new ShelfDef("CATEGORY:BOARD_BOOK", "Board books", "/sach?category=BOARD_BOOK", "BOARD_BOOK", null));
         defs.add(new ShelfDef("CATEGORY:PICTURE_BOOK", "Picture books", "/sach?category=PICTURE_BOOK", "PICTURE_BOOK",
-                null, null));
+                null));
         List<ShelfDef> topicDefs = jdbc.query(
                 "select slug, name from topic where active and featured_on_home order by sort_order, id",
                 (r, n) -> new ShelfDef("TOPIC:" + r.getString("slug"), r.getString("name"),
-                        "/chu-de/" + r.getString("slug"), null, null, r.getString("slug")));
+                        "/chu-de/" + r.getString("slug"), null, r.getString("slug")));
         defs.addAll(topicDefs);
-        List<ShelfDef> cols = jdbc.query(
-                "select slug, name from collection where active order by sort_order, id limit 2",
-                (r, n) -> new ShelfDef("COLLECTION:" + r.getString("slug"), r.getString("name"),
-                        "/bo-suu-tap/" + r.getString("slug"), null, r.getString("slug"), null));
-        defs.addAll(cols);
         return defs;
     }
 
@@ -306,22 +277,12 @@ public class HomeFeaturedService {
             if (def.shelfKey().equals(key))
                 return def;
         }
-        if (key.startsWith("COLLECTION:")) {
-            String slug = key.substring("COLLECTION:".length());
-            List<ShelfDef> cols = jdbc.query(
-                    "select slug, name from collection where slug=?",
-                    (r, n) -> new ShelfDef("COLLECTION:" + r.getString("slug"), r.getString("name"),
-                            "/bo-suu-tap/" + r.getString("slug"), null, r.getString("slug"), null),
-                    slug);
-            if (!cols.isEmpty())
-                return cols.getFirst();
-        }
         if (key.startsWith("TOPIC:")) {
             String slug = key.substring("TOPIC:".length());
             List<ShelfDef> topicDefs = jdbc.query(
                     "select slug, name from topic where slug=?",
                     (r, n) -> new ShelfDef("TOPIC:" + r.getString("slug"), r.getString("name"),
-                            "/chu-de/" + r.getString("slug"), null, null, r.getString("slug")),
+                            "/chu-de/" + r.getString("slug"), null, r.getString("slug")),
                     slug);
             if (!topicDefs.isEmpty())
                 return topicDefs.getFirst();

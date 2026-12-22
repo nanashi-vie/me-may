@@ -24,11 +24,14 @@ public class PublicCatalogueController {
     private final MediaReadService media;
     private final Contact contact;
     private final vn.memay.cache.PublicCacheInvalidation publicCache;
+    private final vn.memay.combo.PublicComboService combos;
 
     public PublicCatalogueController(PublicCatalogueService catalogue, TaxonomyService taxonomy, JdbcTemplate jdbc,
             MediaReadService media, @Value("${CONTACT_ZALO_HOTLINE_URL:}") String hotline,
-            @Value("${CONTACT_ZALO_GROUP_URL:}") String group, vn.memay.cache.PublicCacheInvalidation publicCache) {
+            @Value("${CONTACT_ZALO_GROUP_URL:}") String group, vn.memay.cache.PublicCacheInvalidation publicCache,
+            vn.memay.combo.PublicComboService combos) {
         this.catalogue = catalogue;
+        this.combos = combos;
         this.publicCache = publicCache;
         this.taxonomy = taxonomy;
         this.jdbc = jdbc;
@@ -59,7 +62,7 @@ public class PublicCatalogueController {
             @RequestParam(name = "feature", required = false) List<String> features,
             @RequestParam(name = "topic", required = false) List<String> topics,
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
-        return catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, topics, sort, page), null);
+        return catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, topics, sort, page));
     }
 
     @GetMapping("/books/{slug}")
@@ -69,7 +72,7 @@ public class PublicCatalogueController {
 
     @GetMapping("/books/{slug}/related")
     public RelatedBooks related(@PathVariable String slug) {
-        return catalogue.related(slug);
+        return catalogue.related(slug, combos::containing);
     }
 
     @GetMapping("/books/lookup")
@@ -80,24 +83,6 @@ public class PublicCatalogueController {
     @GetMapping("/books/suggest")
     public SearchSuggestions suggest(@RequestParam(required = false) String q) {
         return catalogue.suggest(q);
-    }
-
-    @GetMapping("/collections")
-    public List<Collection> collections() {
-        return catalogue.collections();
-    }
-
-    @GetMapping("/collections/{slug}")
-    public CollectionPage collection(@PathVariable String slug, @RequestParam(required = false) String q,
-            @RequestParam(required = false) String category, @RequestParam(required = false) String binding,
-            @RequestParam(name = "age", required = false) List<String> ages,
-            @RequestParam(name = "price", required = false) List<String> prices,
-            @RequestParam(name = "level", required = false) List<String> levels,
-            @RequestParam(name = "feature", required = false) List<String> features,
-            @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
-        return new CollectionPage(catalogue.collection(slug),
-                catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, null, sort, page),
-                        slug));
     }
 
     @GetMapping("/topics")
@@ -114,8 +99,7 @@ public class PublicCatalogueController {
             @RequestParam(name = "feature", required = false) List<String> features,
             @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
         return new TopicPage(catalogue.topic(slug),
-                catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, List.of(slug), sort, page),
-                        null));
+                catalogue.list(new PublicCatalogueService.Filter(q, category, binding, ages, prices, levels, features, List.of(slug), sort, page)));
     }
 
     public record SitemapEntry(String path, java.time.Instant lastModified) {
@@ -129,7 +113,10 @@ public class PublicCatalogueController {
         entries.add(new SitemapEntry("/sach", null));
         for (String page : List.of("/ve-chung-toi", "/chinh-sach-bao-mat", "/dieu-khoan-su-dung", "/van-chuyen-doi-tra"))
             entries.add(new SitemapEntry(page, null));
-        catalogue.collections().forEach(c -> entries.add(new SitemapEntry("/bo-suu-tap/" + c.slug(), null)));
+        entries.add(new SitemapEntry("/combo-sach", null));
+        entries.addAll(jdbc.query("SELECT name,code,updated_at FROM combo WHERE status='PUBLISHED' ORDER BY id",
+                (r, i) -> new SitemapEntry("/combo-sach/" + BookUrls.slug(r.getString(1), r.getString(2)),
+                        r.getTimestamp(3).toInstant())));
         catalogue.topics().stream().filter(t -> t.bookCount() > 0)
                 .forEach(t -> entries.add(new SitemapEntry("/chu-de/" + t.slug(), null)));
         entries.addAll(jdbc.query("""

@@ -71,15 +71,15 @@
             Chủ đề
           </a>
 
-          @if (auth.user()?.role === 'OWNER') {
-            <a
-              routerLink="/admin/bo-suu-tap"
-              routerLinkActive="active"
-              class="nav-sub-item"
-            >
-              Bộ sưu tập
-            </a>
+          <a
+            routerLink="/admin/combo"
+            routerLinkActive="active"
+            class="nav-sub-item"
+          >
+            Combo sách
+          </a>
 
+          @if (auth.user()?.role === 'OWNER') {
             <a
               routerLink="/admin/flash-sale"
               routerLinkActive="active"

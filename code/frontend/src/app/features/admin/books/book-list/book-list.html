@@ -265,7 +265,14 @@
                   <span class="cover-placeholder" role="img" aria-label="Chưa có ảnh">Chưa có ảnh</span>
                 }
                 <div class="book-cell-info">
-                  <strong class="book-title">{{ book.title || 'Chưa có tên' }}</strong>
+                  <a
+                    class="row-link"
+                    draggable="false"
+                    [routerLink]="['/admin/sach', book.id]"
+                    queryParamsHandling="preserve"
+                    [attr.aria-label]="'Mở sách ' + book.bookCode"
+                    (click)="openRowLink($event, book.id)"
+                  ><strong class="book-title">{{ book.title || 'Chưa có tên' }}</strong></a>
                   <small>{{ book.bookCode }}</small>
                   @if (sourceWarning(book); as warning) {
                     <small class="source-warning-reason">{{ warning }}</small>

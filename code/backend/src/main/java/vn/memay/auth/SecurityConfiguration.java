@@ -99,12 +99,12 @@ public class SecurityConfiguration {
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/metrics/**").permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/books", "/api/v1/books/**",
-                                                                "/api/v1/collections", "/api/v1/collections/**",
+                                                                "/api/v1/combos", "/api/v1/combos/**",
                                                                 "/api/v1/topics", "/api/v1/topics/**",
                                                                 "/api/v1/taxonomy", "/api/v1/home", "/api/v1/contact",
                                                                 "/api/v1/flash-sale", "/api/v1/cache-policy", "/api/v1/hero-banners/**", "/api/v1/sitemap")
                                                 .permitAll()
-                                                .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**")
+                                                .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**", "/api/v1/admin/combos/uploads/**")
                                                 .hasRole("OWNER")
                                                 .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**", "/api/v1/admin/dashboard").hasRole("OWNER")
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
@@ -113,7 +113,8 @@ public class SecurityConfiguration {
                                                 .anyRequest().authenticated())
                                 .headers(headers -> headers.addHeaderWriter((req, res) -> {
                                         boolean publicBanner = req.getMethod().equals("GET")
-                                                        && req.getRequestURI().startsWith("/api/v1/hero-banners/")
+                                                        && (req.getRequestURI().startsWith("/api/v1/hero-banners/")
+                                                                        || req.getRequestURI().matches("/api/v1/combos/[^/]+/images/[0-9a-fA-F-]{36}/content"))
                                                         && (res.getStatus() == 200 || res.getStatus() == 304)
                                                         && res.getHeader("Cache-Control") != null;
                                         if (req.getRequestURI().startsWith("/api/") && !publicBanner)

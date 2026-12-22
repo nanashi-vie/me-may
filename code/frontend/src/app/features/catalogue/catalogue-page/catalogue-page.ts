@@ -20,7 +20,7 @@ import {
 import { BookCard } from '../book-card/book-card';
 import { PublicError } from '../public-error';
 import { PublicClock } from '../public-clock';
-import { PageMetadata } from '../../../core/page-metadata';
+import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { TaxonomyOption } from '../../admin/books/book.models';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
@@ -49,9 +49,7 @@ export class CataloguePage {
   readonly loading = signal(true);
   readonly error = signal(0);
   readonly page = signal<Page<PublicBook> | null>(null);
-  readonly collectionName = signal<string | null>(null);
   readonly topicName = signal<string | null>(null);
-  readonly isCollection = signal(false);
   readonly isTopic = signal(false);
   readonly topicDescription = signal<string | null>(null);
   readonly taxonomy = signal<Taxonomy | null>(null);
@@ -67,7 +65,6 @@ export class CataloguePage {
   readonly applied = signal<CatalogueFilter>(readFilters(this.route.snapshot.queryParamMap));
   readonly title = computed(() => {
     if (this.isTopic() && this.topicName()) return this.topicName()!;
-    if (this.isCollection() && this.collectionName()) return this.collectionName()!;
     const cat = this.applied().category;
     if (!cat) return this.i18n.t().catalogue.allBooksTitle;
     const match = this.categories().find((c) => c.code === cat);
@@ -80,13 +77,6 @@ export class CataloguePage {
       return [
         { label: l.navHome, link: '/' },
         { label: c.allBooksTitle, link: '/sach' },
-        { label: this.title() },
-      ];
-    }
-    if (this.isCollection()) {
-      return [
-        { label: l.navHome, link: '/' },
-        { label: l.navCollections },
         { label: this.title() },
       ];
     }
@@ -114,7 +104,7 @@ export class CataloguePage {
         f.feature.length ||
         f.topic.length ||
         f.sort !== 'newest' ||
-        ((this.isTopic() || this.isCollection()) && f.category),
+        (this.isTopic() && f.category),
     );
   });
   readonly pageQuery = (zeroBasedPage: number): Params =>
@@ -123,7 +113,9 @@ export class CataloguePage {
   /** What the checkboxes show: the applied filter plus ticks whose navigation is pending or, in the dialog, unconfirmed. */
   readonly draft = signal<CatalogueFilter>(this.applied());
   private readonly filterDialog = viewChild<ElementRef<HTMLDialogElement>>('filterDialog');
-  private readonly openGroups = signal<ReadonlySet<string>>(new Set(['category', 'price', 'age']));
+  private readonly openGroups = signal<ReadonlySet<string>>(
+    new Set(['category', 'price', 'age', 'level', 'feature', 'topic']),
+  );
   readonly groups = computed<FilterGroup[]>(() => {
     const t = this.i18n.t().catalogue;
     const groups: FilterGroup[] = [
@@ -136,12 +128,12 @@ export class CataloguePage {
         options: (this.taxonomy()?.features ?? []).map((f) => ({ code: f.code, label: this.i18n.featureLabel(f.code, f.label) })),
       },
     ];
-    if (!this.isCollection() && !this.isTopic()) groups.push({ key: 'topic', label: t.topicsHeading, options: this.topics() });
+    if (!this.isTopic()) groups.push({ key: 'topic', label: t.topicsHeading, options: this.topics() });
     return groups.filter((g) => g.options.length);
   });
   readonly filterCount = computed(() => {
     const f = this.applied();
-    const topics = this.isCollection() || this.isTopic() ? 0 : f.topic.length;
+    const topics = this.isTopic() ? 0 : f.topic.length;
     return f.price.length + f.age.length + f.level.length + f.feature.length + topics;
   });
 
@@ -177,14 +169,12 @@ export class CataloguePage {
           const slug = params.get('slug') || undefined;
           const topicMode = this.route.snapshot.data['mode'] === 'topic';
           this.isTopic.set(Boolean(topicMode && slug));
-          this.isCollection.set(Boolean(!topicMode && slug));
           this.applied.set(f);
           this.draft.set(f);
           this.openSelected(f);
           if (!slug) {
             this.topicDescription.set(null);
             this.topicName.set(null);
-            this.collectionName.set(null);
           }
           this.loading.set(true);
           this.error.set(0);
@@ -193,11 +183,7 @@ export class CataloguePage {
           const slug = p.get('slug') || undefined;
           const topicMode = this.route.snapshot.data['mode'] === 'topic';
           return this.api
-            .books(
-              readFilters(this.route.snapshot.queryParamMap),
-              !topicMode ? slug : undefined,
-              topicMode ? slug : undefined,
-            )
+            .books(readFilters(this.route.snapshot.queryParamMap), topicMode ? slug : undefined)
             .pipe(
               map((data) => ({ data, error: 0 })),
               catchError((e: HttpErrorResponse) =>
@@ -218,18 +204,11 @@ export class CataloguePage {
         const result = data!;
         if ('topic' in result) {
           this.topicName.set(result.topic.name);
-          this.collectionName.set(null);
           this.topicDescription.set(result.topic.description);
-          this.page.set(result.books);
-        } else if ('collection' in result) {
-          this.topicDescription.set(null);
-          this.topicName.set(null);
-          this.collectionName.set(result.collection.name);
           this.page.set(result.books);
         } else {
           this.topicDescription.set(null);
           this.topicName.set(null);
-          this.collectionName.set(null);
           this.page.set(result);
         }
         this.syncMetadata();
@@ -248,11 +227,9 @@ export class CataloguePage {
     const basePath =
       this.isTopic() && slug
         ? '/chu-de/' + encodeURIComponent(slug)
-        : this.isCollection() && slug
-          ? '/bo-suu-tap/' + encodeURIComponent(slug)
-          : f.category
-            ? '/sach?category=' + encodeURIComponent(f.category)
-            : '/sach';
+        : f.category
+          ? '/sach?category=' + encodeURIComponent(f.category)
+          : '/sach';
     const isEmpty = (this.page()?.totalElements ?? 0) === 0;
     const noindex = this.isFacetOrSearch() || isEmpty;
     const canonicalPath =
@@ -263,12 +240,12 @@ export class CataloguePage {
           : `${basePath}?page=${f.page}`;
     const pageTitle =
       !noindex && f.page > 1
-        ? `${this.title()} – ${this.i18n.lang() === 'en-US' ? 'Page' : 'Trang'} ${f.page} | Mẹ Mây`
-        : `${this.title()} | Mẹ Mây`;
+        ? siteTitle(`${this.title()} – ${this.i18n.lang() === 'en-US' ? 'Page' : 'Trang'} ${f.page}`)
+        : siteTitle(this.title());
     const description =
       this.isTopic() && this.topicDescription()
         ? this.topicDescription()!
-        : this.isTopic() || this.isCollection() || f.category
+        : this.isTopic() || f.category
           ? `${this.title()} — ${this.i18n.t().catalogue.metaDefaultDesc}`
           : this.i18n.t().catalogue.metaDefaultDesc;
     this.meta.set(
@@ -281,7 +258,6 @@ export class CataloguePage {
   }
 
   categoryParams(category: string): Params {
-    if (this.isCollection()) return category ? { category } : {};
     return filterParams({ ...this.applied(), category, page: 1 });
   }
 

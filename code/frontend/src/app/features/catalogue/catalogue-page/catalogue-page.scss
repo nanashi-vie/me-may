@@ -5,6 +5,21 @@
   margin-bottom: 3rem;
   align-items: start;
 }
+.catalogue-sidebar {
+  position: sticky;
+  top: 80px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+@media (min-width: 721px) and (max-width: 1080px) {
+  .catalogue-sidebar {
+    top: 68px;
+    max-height: calc(100dvh - 84px);
+  }
+}
 .filter-group {
   margin-bottom: 0.75rem;
 }

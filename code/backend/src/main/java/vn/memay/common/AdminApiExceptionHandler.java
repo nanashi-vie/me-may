@@ -39,12 +39,11 @@ public class AdminApiExceptionHandler {
     @ExceptionHandler({ OptimisticLockException.class, ObjectOptimisticLockingFailureException.class })
     ResponseEntity<?> stale(Exception e, jakarta.servlet.http.HttpServletRequest request) {
         Long version = null;
-        var match = java.util.regex.Pattern.compile("^/api/v1/admin/(books|collections)/([1-9][0-9]*)(?:/.*)?$")
+        var match = java.util.regex.Pattern.compile("^/api/v1/admin/books/([1-9][0-9]*)(?:/.*)?$")
                 .matcher(request.getRequestURI());
         if (match.matches()) {
-            String table = match.group(1).equals("books") ? "book_copy" : "collection";
-            var values = jdbc.queryForList("select version from " + table + " where id=?", Long.class,
-                    Long.parseLong(match.group(2)));
+            var values = jdbc.queryForList("select version from book_copy where id=?", Long.class,
+                    Long.parseLong(match.group(1)));
             if (!values.isEmpty())
                 version = values.getFirst();
         }

@@ -83,7 +83,10 @@ Xem/nhận biên nhận vẫn chỉ OWNER. Biên nhận giữ mã và tên lịc
 đã dọn sau thời hạn Thùng rác.
 Preview nếu nhận ra lô đã nhập thì hiển thị biên nhận, không mời tạo lần nữa.
 Retry lô đã commit được nhận diện trước khi yêu cầu dữ liệu tham chiếu còn active;
-không lỗi giả chỉ vì sách/collection đã thay đổi sau lần nhập thành công.
+không lỗi giả chỉ vì sách đã thay đổi sau lần nhập thành công.
+**Sau COMBO-01 (21/12/2026):** cột `bo_suu_tap` bị bỏ qua, nên file V1–V4 đã nhập trước deploy
+mà có `bo_suu_tap` khác rỗng không còn khớp biên nhận cũ; tải lại sẽ gặp lỗi tên trùng (an toàn,
+không tạo trùng). Preview tạo trước deploy mà xác nhận sau deploy nhận 409 "kiểm tra lại": chọn lại file.
 Sách đã sửa/xuất bản sau import không bị thay đổi khi nhận lại biên nhận.
 
 Với lô mới CSV/XLSX V1–V4, xem trước và xác nhận đều chặn tên trùng giữa
@@ -143,14 +146,14 @@ QA; nếu không phù hợp thì giảm giới hạn trước rollout, không â
 - CSV/XLSX mẫu cùng dữ liệu cho cùng preview/fingerprint; text tiếng Việt,
   quote/comma/multiline/BOM/ISBN0 đầu, đổi thứ tự header và dòng đều đúng.
 - Thiếu/trùng/cột lạ, ô mandatory trống, enum/số sai, nhóm thông tin lệch,
-  biến thể trùng tên hoặc collection không active: lỗi đúng dòng/cột, DB không đổi.
+  biến thể trùng tên: lỗi đúng dòng/cột, DB không đổi.
 - Optional trống được nhận; nhóm1biến thể không tên và tồn0 hợp lệ. 2nhóm
   cùng tên/ISBN không tự gộp; nhóm nhiều dòng tạo đúng1sách/tổng tồn.
 - CSV delimiter sai/XLSX giả/zip quá lớn/formula/date/error/link, file/dòng/
   nhóm/biến thể quá giới hạn bị từ chối an toàn; không evaluate/fetch URL.
 - Preview không ghi DB; commit giữa lô lỗi rollback cả lô; cùng file concurrent,
   doubleclick, mất response, refresh rồi chọn lại file đều trả cùng ID/mã.
-- File đổi sau preview/muộn response/collection đổi/401/403/429 có hành vi ở mục3/6;
+- File đổi sau preview/muộn response/401/403/429 có hành vi ở mục3/6;
   retry biên nhận không ghi đè sách đã sửa hoặc xuất bản.
 - Sách mới ARCHIVED/media0/publishedAtnull, có audit; public mọi đường không lộ.
   OWNER thêm ảnh/sửa/lưu/publish thành công khi đủ điều kiện; thiếu FRONT/BACK
@@ -168,7 +171,7 @@ private `Cache-Control: no-store`; không có public import endpoint.
 
 | Method/path | Dữ liệu/kết quả |
 |---|---|
-| GET /options | Taxonomy và slug/name của collections active |
+| GET /options | Taxonomy; `collections` luôn là mảng rỗng từ COMBO-01 |
 | GET /templates?format=csv hoặc xlsx | Attachment `me-may-sach.csv`/`.xlsx`, đúng MIME |
 | POST /preview | Multipart `file`;200 `{document,receipt}`; invalid document có issues/fingerprintnull |
 | POST /confirm | Multipart `file,fingerprint`;201 receipt mới hoặc200 receipt committed |
@@ -214,7 +217,7 @@ liệu giả để kiểm parser; PostgreSQLintegration và fakeprovider kiểm 
   kieu_bia; không tựđoán headerlạ hoặc cho haiheader cùngtrường.
 - Bắt buộc5field: ten_sach/the_loai/gia_tu/gia_den/trong_luong_g.
   Từ06/11 grade/note để trống được, header vẫn giữ; note là nội bộ. Optional
-  ISBN/NXB/tácgiả/tuổi/môtả/level/video/collection giữ validationdomain cũ.
+  ISBN/NXB/tácgiả/tuổi/môtả/level/video giữ validationdomain cũ; `bo_suu_tap` bị bỏ qua (COMBO-01).
 - Nhận cả codechuẩn và nhãn dropdown, trim đầu/cuối và so không phân biệt hoa
   thường; nhãn không biết báo lỗi dòng/cột, không fuzzyguess hoặc tự gán default.
   Ánh xạ thực hiện backend chung CSV/XLSX, database vẫn lưu codecanonical.
@@ -231,8 +234,8 @@ liệu giả để kiểm parser; PostgreSQLintegration và fakeprovider kiểm 
 | Preliminary · B1; First · B2; Advanced · C1; Proficiency · C2 | B1; B2; C1; C2 |
 
 - Nhiều nhóm tuổi vẫn nhận text ngăn bằng dấu`;`, vídụ `0-3;4-6`; dropdownExcel
-  chọn một giá trị mỗiô, không thêm macro/multiselect. Collection dùng slugactive,
-  ngăn`;` như trước; fileuser chưa có dropdowncollection nên được đểtrống.
+  chọn một giá trị mỗiô, không thêm macro/multiselect. Cột `bo_suu_tap` giữ
+  trong header nhưng mọi giá trị bị bỏ qua từ COMBO-01 (21/12/2026).
 - Dropdown fileuser bắt đầu hàng2, không phủheader; filegốc không bị sửa trong
   triển khai. Danh sách thểloại của file gốc vẫn6mục; website nhận9theoV12–V13.
   Các cộtidentifier/tuổi đãtext; giữISBN0đầu, giá/weight nguyên nhưV1.
@@ -280,10 +283,10 @@ fingerprint, biên nhận, gate (10 lần/10 phút), CSRF và no-store giữ nh�
 no-store`, tên `me-may-sach-yyyyMMdd-HHmm.xlsx` giờ Asia/Ho_Chi_Minh. Xuất mọi sách chưa vào
 Thùng rác, Ẩn lẫn Công khai, một sheet `Sach`. Mọi ô là text; ba cột đầu (`ma_sach`,
 `phien_ban`, `trang_thai`) nền xám; dropdown cho the_loai, kieu_bia, trinh_do_doc, tinh_trang.
-Giá trị enum ghi nhãn đang active (thể loại, kiểu bìa là nhãn tiếng Anh như "Picture book", "Paperback"; trình độ, tình trạng theo nhãn hiện hành); không còn nhãn thì ghi mã thô để nhập lại khớp.
+Giá trị enum ghi nhãn đang active (thể loại, kiểu bìa là nhãn tiếng Anh như "Picture book", "Paperback"; trình độ, tình trạng theo nhãn hiện hành); không còn nhãn thì ghi mã thô để nhập lại khớp. Cột `bo_suu_tap` vẫn có trong file (25 cột từ khi có cột chủ đề) nhưng xuất để trống; khi nhập, giá trị trong cột bị bỏ qua, không tính là thay đổi, và trang nhập ghi "Cột bo_suu_tap không còn dùng; giá trị trong cột được bỏ qua." (COMBO-01).
 
-**Phân loại dòng.** So sánh trên giá trị đã chuẩn hóa (trim, CRLF→LF, nhãn/mã→mã, tuổi và bộ
-sưu tập theo thứ tự cố định, đặc điểm giữ thứ tự, trống = null, bỏ đuôi `.0` ở ô số):
+**Phân loại dòng.** So sánh trên giá trị đã chuẩn hóa (trim, CRLF→LF, nhãn/mã→mã, tuổi theo
+thứ tự cố định, đặc điểm giữ thứ tự, trống = null, bỏ đuôi `.0` ở ô số):
 - **Mới**: không mã. Tạo sách Ẩn với một audit CREATE, áp thêm tồn, đặc điểm, thùng, ngôn
   ngữ (trống thì Tiếng Anh), ghi chú. Kiểm trùng tên như V4.
 - **Sửa**: có mã, ít nhất một ô khác giá trị hiện tại.
@@ -302,7 +305,7 @@ chặn cả file cho đến khi xóa dòng hoặc xuất lại (spec §5 thắng
 (1→2→1) là Không đổi, không xung đột.
 
 **Quy tắc giá trị.** Chỉ ô đã đổi mới bị validate theo luật nhập; ô bằng giá trị đang lưu luôn
-được nhận (bộ sưu tập/đặc điểm inactive, mã legacy). Sách Công khai vẫn qua validation lưu của
+được nhận (đặc điểm inactive, mã legacy). Sách Công khai vẫn qua validation lưu của
 editor. Tên trùng ở dòng Sửa (chỉ khi `ten_sach` đổi) là cảnh báo, không chặn. Giá: đổi
 `don_gia_kg` hoặc `trong_luong_g` mà giữ nguyên hai giá thì tính lại hai giá như V4; chủ đổi
 giá thì giữ giá chủ nhập. Không đổi mã, trạng thái xuất bản, publishedAt, ảnh.

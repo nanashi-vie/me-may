@@ -8,7 +8,7 @@ Cập nhật 22/10/2026. Phạm vi M0 và baseline MVP trước M2 đã duyệt;
 |---|---|---|
 | `/` | Home nhiều hàng sách | Tìm kiếm, mở nhóm, xem cuốn |
 | `/sach` | Catalogue đầy đủ | Tìm/lọc/sắp xếp/phân trang; filter lưu URL |
-| `/bo-suu-tap/:slug` | Nhóm biên tập | Duyệt các cuốn thuộc nhóm |
+| `/combo-sach`, `/combo-sach/:slug` (`<tên>-cb-…`) | Combo sách ([quy tắc](COMBOS.md#6-website-khách)) | Duyệt combo còn đủ sách, xem ảnh/giá/sách trong combo, Liên hệ; `/bo-suu-tap/*` 301 về `/combo-sach` |
 | `/sach/:slug` (`<tên>-mm-…`, [link sách](CATALOGUE.md#link-public-của-sách)) | Chi tiết một cuốn vật lý | Xem 2–8 ảnh và mô tả; trái tim wishlist; liên hệ qua Zalo; tham gia nhóm |
 | `/quan-tam` | Danh sách cục bộ trên thiết bị | Xem trạng thái mới; xóa; sao chép nhiều cuốn; mở kênh chat |
 | `/ve-chung-toi` (thay `/lien-he`, link cũ 301) | Về Mẹ Mây | Giới thiệu, cam kết, Zalo/hotline/email/giờ trả lời, địa chỉ, mạng xã hội, link chính sách |
@@ -17,7 +17,7 @@ Cập nhật 22/10/2026. Phạm vi M0 và baseline MVP trước M2 đã duyệt;
 | `/admin/customers`, `/admin/customers/:id` | Khách hàng | OWNER ghi, STAFF xem/tìm; form modal chung |
 | `/admin/sach` | Bảng quản trị | Tìm mã, mở editor, xem trạng thái |
 | `/admin/sach/moi`, `/admin/sach/:id` | Editor | Nhập cuốn/listing, ảnh, preview, xuất bản/ẩn theo quyền |
-| `/admin/danh-muc`, `/admin/bo-suu-tap` | Biên tập taxonomy | Quản lý nhóm và thứ tự hiển thị |
+| `/admin/danh-muc`, `/admin/combo` (`/moi`, `/:id`) | Taxonomy, combo sách | Quản lý nhóm; tạo/sửa/nhân bản/xuất bản combo ([quy tắc](COMBOS.md#4-quản-trị)); `/admin/bo-suu-tap` chuyển về `/admin/combo` |
 
 Route/API theo contract từng module; [phân trang public/admin](PAGINATION.md) dùng chung từ17/11.
 
@@ -40,7 +40,7 @@ Publication: `PUBLISHED` / `ARCHIVED`; availability: `AVAILABLE` (Còn hàng) / 
 | Preview được bảo vệ | Có | Có |
 | Xuất bản/ẩn/khôi phục listing | Không | Có |
 | Đổi giá/nội dung/ảnh/khả dụng của cuốn đang công khai | Không | Có |
-| Sửa taxonomy/bộ sưu tập/thông tin liên hệ | Không | Có |
+| Sửa taxonomy/combo/thông tin liên hệ | Không | Có |
 | Quản lý tài khoản | Không | Có |
 
 M5 thay quyền Staff nhập nháp bằng STAFF chỉ đọc; mọi ghi do OWNER thực hiện. Không mở rộng quyền qua UI đơn thuần.
@@ -62,20 +62,20 @@ Mẫu có nền trắng, màu đỏ làm điểm nhấn, header thấp, ô tìm 
 
 ## Desktop — thứ tự từ trên xuống
 
-1. **Utility bar (cập nhật 29/11):** dải đỏ trên cùng (`.utility`, `--action: #b32635`): desktop (`>720px`) chia 3 vùng trong `.wrap` gồm 3 icon trắng MXH (`Facebook`: `sachngoaivanmemay`, `Threads`: `@sachngoaivanmemay`, `TikTok`: `@andamdaily`), thông điệp “Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%” (19/12; mức tối đa 50k ở popup và FAQ) chạy ngang (`marquee`, dừng khi hover/reduced-motion), và email CSKH `support@memaybooks.com`; mobile (`≤720px`) giữ hiển thị 1 hàng gọn gồm 3 icon MXH trái + email phải, ẩn chữ chạy, đồng bộ `<meta name="theme-color" content="#b32635">` (trả về `#ffffff` khi rời sang `/admin*`). Không tự nhận freeship/giảm giá.
-2. **Header (cập nhật 18/12):** desktop giữ logo Mẹ Mây (`code/frontend/public/favicon/web-app-manifest-192x192.png`), search (`placeholder="Bạn đang tìm…"`, đồng bộ `q` từ URL), nút `Danh sách quan tâm` (icon `#icon-wishlist-heart`, badge số đỏ khi `> 0`), switch sáng/tối CSS 60×44px và `.lang-switcher` bên phải (`Tiếng Việt` mặc định lần đầu / `English (US)`, lưu `memay.uiLang.v1`, đổi client-side toàn bộ UI public + nhãn taxonomy + giá VND kiểu US `120,000 VND` + `14-Day Book Hold` + mẫu copy Zalo + `<html lang>` + meta, giữ nguyên URL/SSR Tiếng Việt và `/admin/*`; xóa dữ liệu thiết bị reset ngay về Tiếng Việt; giữ nguyên văn dữ liệu DB như mô tả sách/Chủ đề/Bộ sưu tập). Mobile (`≤720px`) chia 2 tầng gọn: hàng 1 cuộn theo trang gồm logo tròn + chữ `Mẹ Mây` (giữ hiện cả ở `≤420px`, ẩn dòng phụ) bên trái và switch sáng/tối thu gọn + switcher cờ gọn bên phải (ẩn `♡` khỏi header); hàng 2 dính cứng (`.header-search-row`, `position: sticky; top: 0`) nền đỏ `--action` gồm `☰` trắng trái + ô search bo tròn trắng full-width để bấm `Tìm kiếm` từ bottom nav focus thẳng không nhảy vị trí cuộn.
-3. **Navigation, Sidebar & Bottom Nav (cập nhật 29/11):**
-   - Desktop (>720px): hàng nav căn giữa, gap ngang `clamp(3rem, 5vw, 4.5rem)` (15/11), CHỮ IN HOA đậm, thứ tự `Trang chủ · Tất cả sách ▾ · Flash Sale · Bộ sưu tập ▾ · Về chúng tôi` (tablet 721–960px thu gọn khoảng cách/cỡ chữ; gỡ mục `Cách mua` vì đã tích hợp popup trực tiếp từ box tiện ích Home). Mục đang active tô `--red` (`Tất cả sách` active trên mọi `/sach`; `Bộ sưu tập` active trên `/bo-suu-tap/*`; `Trang chủ` chỉ ở `/`).
-   - Dropdown `Tất cả sách` (gồm `Tất cả thể loại` + 9 thể loại từ `/taxonomy`) và `Bộ sưu tập` mở khi hover, focus bàn phím hoặc bấm nút `▾` trên thiết bị chạm; nền xám nhạt, vạch chấm phân cách, gạch `--red` dưới đáy; `aria-expanded`/`aria-controls`, Escape đóng và trả focus về nút/link cha; bấm chữ `Tất cả sách` đi `/sach`, bấm `Bộ sưu tập` chỉ mở/đóng.
-   - Mobile (`≤720px`): `<dialog>` native trượt từ trái (~80vw, tối đa 320px), nền `--red`, chữ trắng IN HOA, giữ luồng accordion/Escape cũ; thêm thanh **Bottom Nav** cố định đáy nền `--action` chữ/icon trắng (`safe-area-inset-bottom`, `.site-footer` đệm đáy tương ứng) gồm 4 mục `Trang chủ · Sách mới · Tìm kiếm (focus #site-search) · Quan tâm` (kèm badge số trắng/đỏ khi `> 0`), **tự động ẩn trên `/sach/:slug`** để nhường chỗ cho thanh 2 nút `Quan tâm | Liên hệ`.
+1. **Utility bar (cập nhật 22/12):** dải đỏ trên cùng (`.utility`, `--action: #b32635`, `z-index: 30`): ở cả desktop lẫn mobile **chỉ giữ duy nhất thông điệp chạy căn giữa** (“Đồng giá phí vận chuyển · Đơn hàng trên 500.000đ sẽ được hỗ trợ 50%”, dừng khi hover/reduced-motion; bỏ 3 icon MXH và email CSKH khỏi dải đỏ, giữ đầy đủ ở footer & `/ve-chung-toi`). Đồng bộ `<meta name="theme-color" content="#b32635">` (trả về `#ffffff` khi rời sang `/admin*`). Không tự nhận freeship/giảm giá.
+2. **Header (cập nhật 22/12):** desktop (`>1080px`) là **1 hàng dính duy nhất** (`position: sticky; top: 0; z-index: 35`, cao `64px`, nền `--page`, viền đáy `--line`, nội dung tối đa `1440px` kiểu Lofree): trái là logo tròn `40×40px` + `Mẹ Mây` (bỏ dòng phụ) đặt cạnh ngay ô tìm kiếm pill gọn (`clamp(200px, 17vw, 232px)`, cao `38px`, neo trái và khi focus nở mượt sang phải `min(320px, calc(100vw - 240px))`, mở gợi ý `min(400px, calc(100vw - 200px))`, tắt transition khi `prefers-reduced-motion`; dropdown Tìm kiếm gần đây bỏ dấu mũi tên `↗` và hiện mờ nút `×`); giữa là 4 mục nav chữ thường viết hoa đầu câu; phải là icon `♡` + badge đỏ (bỏ dòng chữ *"Danh sách quan tâm"*, giữ `aria-label` và `title`) · `app-theme-switch` gọn (`50×28px`) · `.lang-switcher` cờ nền `--surface` viền `--line`. i18n (`Tiếng Việt` mặc định / `English (US)`, lưu `memay.uiLang.v1`) đổi client-side toàn bộ UI public, giữ URL/SSR Tiếng Việt, `/admin/*` và nguyên văn dữ liệu DB. Tablet & Mobile (`≤1080px`) chia 2 hàng trắng gọn: hàng 1 cuộn theo trang gồm `☰` SVG trái · logo `34×34px` + `Mẹ Mây` giữa · `♡` (+ badge đỏ) phải; hàng 2 dính cứng (`.header-search-row`, `position: sticky; top: 0`, nền `--page`, viền đáy `--line`) gồm ô search full-width (`max-width: 680px` căn giữa trên tablet `721–1080px`).
+3. **Navigation, Sidebar & Bottom Nav (cập nhật 22/12):**
+   - Desktop (`>1080px`): 4 mục Title Case căn giữa (`Tất cả sách ▾ · Combo sách · Chủ đề ▾ · Về chúng tôi`, ẩn `Chủ đề` khi rỗng; link `Combo sách` thay dropdown `Bộ sưu tập ▾`, bỏ `Trang chủ` vì bấm Logo về `/` và bỏ `Flash Sale` khỏi nav — trang `/flash-sale` và dải Flash Sale trên Home giữ nguyên). Mục active tô `--red`; `.nav-dropdown` kéo cao hết hàng nav để `.dropdown-panel` sát viền đáy, không có khoảng hở khi hover.
+   - Dropdown `Tất cả sách` (gồm `Tất cả thể loại` + 9 thể loại từ `/taxonomy`) và `Chủ đề` mở khi hover, focus bàn phím hoặc bấm `▾`; nền xám nhạt, vạch chấm phân cách, gạch `--red` dưới đáy; `aria-expanded`/`aria-controls`, Escape đóng và trả focus về nút/link cha; bấm chữ `Tất cả sách` đi `/sach`, bấm `Chủ đề` chỉ mở/đóng.
+   - Tablet & Mobile (`≤1080px`): `<dialog>` native trượt từ trái (~80vw, tối đa 320px), nền `--red`, chữ trắng IN HOA, giữ `Trang chủ · Tất cả sách · Combo sách · Chủ đề · Về chúng tôi` (bỏ `Flash Sale`) cùng luồng accordion/Escape cũ; **chân ngăn kéo chứa công tắc Sáng/Tối gọn và 2 nút chọn ngôn ngữ trực tiếp (`Tiếng Việt` / `English (US)`)**. Thanh **Bottom Nav** cố định đáy (chỉ `≤720px`) nền `--action` chữ/icon trắng (`safe-area-inset-bottom`, `.site-footer` đệm đáy tương ứng) gồm 4 mục `Trang chủ · Sách mới · Tìm kiếm (focus #site-search) · Quan tâm` (kèm badge số trắng/đỏ khi `> 0`), **tự động ẩn trên `/sach/:slug`** để nhường chỗ cho thanh 2 nút `Quan tâm | Liên hệ`.
 4. **Hero ngang & Các box tiện ích (cập nhật 06/11):** banner hero, bên dưới là 4 box tiện ích viền xanh IPM (`Ưu đãi vận chuyển`, `Keep sách 14 ngày`, `Cộng đồng Mẹ Mây`, `Hotline: 0966075005 · 0703260005`). Bấm `Keep sách 14 ngày` mở popup keep đơn (14/12, thay `Cách hỏi mua sách`); cuối trang Home có khối FAQ 9 câu (`HOME_FAQ`, kèm JSON-LD FAQPage), các bước hỏi mua nằm ở câu 3.
    Ô Cộng đồng mở dialog trên desktop với nền xanh theo mẫu Zalo, thẻ trắng chứa logo Mẹ Mây và nhãn `Cộng đồng Zalo · zalo.me`. QR tạo từ link nhóm Zalo, có nút mở tab mới và sao chép liên kết. Android/iOS đi thẳng đến link nhóm. Dialog đóng bằng X, Escape hoặc nhấn ngoài, rồi trả focus về ô Cộng đồng.
 5. **Flash Sale (cập nhật 03/11):** ngay dưới hero, nền đỏ cam `#ff625c` tràn toàn chiều ngang (`100vw`) kèm họa tiết tia sét mờ hai bên; bên trong `.wrap` là thanh tiêu đề trắng bo góc gồm `FLASH ⚡ SALE`, đếm ngược 3 ô đen bo góc (`HH : MM : SS`) và `Xem tất cả ›` màu xanh đậm (`#1976d2`). Thẻ sách và trang chi tiết hiển thị giá sale kèm badge `-XX%` màu đỏ (tính theo `priceMaxVnd`, làm tròn `Math.round((1 - salePriceVnd / priceMaxVnd) * 100)`) và khoảng giá gốc gạch ngang; đồng bộ 3 ô đếm ngược trên Home, `/flash-sale` và thanh banner `FLASH ⚡ SALE` ở `/sach/:slug`. Chỉ hiển thị khi có đợt thật đang hiệu lực; không có thanh số đã bán. Mobile hai cột. Nhiều đợt (06/12): xem [Flash Sale](FLASH_SALE.md).
 6. **Sách mới đăng:** tối đa 5 cuốn ở một hàng desktop, sắp theo published_at; “Xem tất cả” mở catalogue có sort phù hợp.
 6. **Board books cho bé nhỏ:** hàng 5 cuốn hoặc ít hơn nếu thiếu; tên nhóm chỉ xuất hiện khi có nội dung công khai.
-7. **Banner nhóm 1:** giới thiệu “Cùng bé đọc mỗi ngày” bằng nội dung/asset Mẹ Mây; link tới bộ sưu tập thật.
+7. **Banner nhóm 1:** giới thiệu “Cùng bé đọc mỗi ngày” bằng nội dung/asset Mẹ Mây; link tới trang sách hoặc combo thật.
 8. **Picture books:** hàng sách kèm giá, mã và tình trạng đúng cuốn.
-9. **Sách theo chủ đề:** một hàng của bộ sưu tập được chủ chọn, ví dụ động vật; không tự gắn nhãn bằng AI.
+9. **Sách theo chủ đề:** một hàng theo chủ đề (`TOPICS-01`) được chủ chọn, ví dụ động vật; không tự gắn nhãn bằng AI.
 10. **Banner nhóm 2 + sách cho bé bắt đầu tự đọc:** chỉ hiển thị nếu có cuốn phù hợp; không gán CEFR/Lexile khi thiếu bằng chứng.
 11. **Cách hỏi mua:** FAQ câu 3 cuối trang chủ: lưu Danh sách quan tâm → chọn cuốn → Chuẩn bị nội dung hỏi mua → sao chép, mở Zalo, dán gửi.
 12. **Footer & Nút lên đầu trang (cập nhật 17/12):** nền tối `#292724` tràn toàn chiều ngang theo mẫu IPM, giữ ổn định ở cả chế độ sáng/tối.
@@ -88,7 +88,7 @@ Số hàng sách ban đầu đề xuất 4–5, có thể tăng khi có dữ li�
 ## Book card và phân bố responsive
 
 - Bìa dùng `object-fit: cover` trong khung `.cover-link` tỉ lệ `3:4` cố định không padding thừa (`grid-template-rows: minmax(0, 1fr); overflow: hidden; flex-shrink: 0`) để ảnh chụp lấp kín khung đồng bộ và giữ mọi card thẳng hàng trên cùng hàng (cập nhật 22/11). Thẻ `.book-card` có viền mảnh `1px solid var(--line, #ddd7ce)`. Không chỉnh ảnh thật theo tone làm che tình trạng cuốn.
-- Tên tối đa 2 dòng; mã dễ đọc (ẩn trên Home kể cả Flash Sale, carousel detail và lưới `/sach`/bộ sưu tập, 24/11); thẻ `flat-cards` (kệ Home, carousel detail, lưới `/sach`/bộ sưu tập) không viền, không vạch ngăn, hover/focus nổi viền `--line` và bóng; giá tham khảo VND nổi bật; nhãn tình trạng vật lý tách khỏi khả dụng; không hiện Còn hàng/Hết hàng ở bất kỳ trang khách nào (10/12, owner: khách luôn nhắn tiệm); nút trái tim quan tâm có tên truy cập rõ và thể hiện trạng thái đã thêm/xóa.
+- Tên tối đa 2 dòng; mã dễ đọc (ẩn trên Home kể cả Flash Sale, carousel detail và lưới `/sach`/chủ đề, 24/11); thẻ `flat-cards` (kệ Home, carousel detail, lưới `/sach`/chủ đề) không viền, không vạch ngăn, hover/focus nổi viền `--line` và bóng; giá tham khảo VND nổi bật; nhãn tình trạng vật lý tách khỏi khả dụng; không hiện Còn hàng/Hết hàng ở bất kỳ trang khách nào (10/12, owner: khách luôn nhắn tiệm); nút trái tim quan tâm có tên truy cập rõ và thể hiện trạng thái đã thêm/xóa.
 - Chỉ hiện sale badge/giá gạch ngang khi API xác nhận Flash Sale còn hiệu lực; không có số đã bán, “bán chạy”, rating hoặc preorder giả.
 - Desktop khoảng 1200–1280 px nội dung, 5 cột; tablet 3 cột; mobile 360–390 px: lưới catalogue 2 cột, carousel kệ ngang ~`2.2` cuốn (ló cuốn thứ 3 bên phải), thanh search sticky một hàng riêng và menu mở bằng nút `☰` trắng.
 - Mobile cho mỗi nhóm tối đa 4 cuốn + Xem tất cả; tránh hàng ngang chỉ có thể kéo mà không có chỉ dẫn. Hero có asset/tỉ lệ riêng cho mobile, không thu nhỏ chữ trên banner desktop.
@@ -116,12 +116,12 @@ Xem [wireframe desktop](../assets/wireframes/home-desktop.svg) và [mobile](../a
 
 Đọc cùng phần Home trong tài liệu này và [screen board](../assets/wireframes/screens.svg). Nội dung này mô tả UX, chưa khóa cấu trúc component hoặc OpenAPI.
 
-## Catalogue / collection — desktop và mobile (chốt 02/11)
+## Catalogue / chủ đề — desktop và mobile (chốt 02/11)
 
 Header tìm kiếm và Quan tâm dùng chung với Home. URL: `q`, `category`, `binding`, `price`/`age`/`level`/`feature`/`topic` (lặp), `sort`, `page`. Quy tắc lọc: [cột lọc 19/12](../specs/CATALOGUE_FILTER.md).
 
-- **Desktop (>720px):** Breadcrumb (`Trang chủ / Tất cả sách [/ Thể loại]` hoặc `Trang chủ / Bộ sưu tập / Tên`) → bố cục 2 cột:
-  - Cột trái (19/12): các mục đóng/mở có tiêu đề nền đỏ chữ trắng, dòng cao 32px: `Danh mục` (chỉ `/sach`, giữ bộ lọc khác, về trang 1), `Giá`, `Độ tuổi`, `Trình độ đọc`, `Tương tác`, `Chủ đề` (chỉ `/sach`). Ba mục đầu mở sẵn, mục có lựa chọn tự mở. Tick là lọc ngay; `Xóa bộ lọc` hiện ở đầu cột khi đang lọc.
+- **Desktop (>720px):** Breadcrumb (`Trang chủ / Tất cả sách [/ Thể loại]` hoặc `Trang chủ / Chủ đề / Tên`) → bố cục 2 cột:
+  - Cột trái (19/12, cập nhật 21/12): **sticky khi cuộn** trên desktop/tablet (`top: 80px` desktop `>960px`, `top: 68px` tablet `721–960px`, tự cuộn nội bộ trong `calc(100dvh - 96px)`/`84px`), các mục đóng/mở có tiêu đề nền đỏ chữ trắng, dòng cao 32px: `Danh mục` (chỉ `/sach`, giữ bộ lọc khác, về trang 1), `Giá`, `Độ tuổi`, `Trình độ đọc`, `Tương tác`, `Chủ đề` (chỉ `/sach`). **Tất cả mục mở sẵn mặc định** (vẫn đóng/mở tay được, mục có lựa chọn trên URL tự mở lại). Tick là lọc ngay; `Xóa bộ lọc` hiện ở đầu cột khi đang lọc.
   - Vùng phải: tiêu đề IN HOA theo thể loại đang chọn (mặc định `TẤT CẢ SÁCH`, `<title>` `{Tên thể loại} | Mẹ Mây`), select `Sắp xếp theo:` ở góc phải (đổi là áp ngay, về trang 1). Mọi kết quả trừ Board book có 3 chip ngay dưới tiêu đề (Hardcover tính cả Board book): `Tất cả · Paperback · Hardcover` (`aria-current` cho chip đang chọn). Khi URL có `q` hiện dòng `Kết quả cho “q”` + nút `✕ Xóa` (bỏ `q`, giữ filter khác). Bỏ ô tìm tên/mã và select Thể loại/Kiểu bìa cũ trong panel lọc.
 - **Mobile (≤720px, 19/12):** hàng chip Danh mục cuộn ngang → tiêu đề → nút `Bộ lọc (n)` + Sắp xếp → chip kiểu bìa → dòng kết quả `q` → grid 2 cột → pagination. `Bộ lọc` mở bảng toàn màn hình; chỉ lọc khi bấm `Xem kết quả`, đóng bảng thì bỏ lựa chọn chưa áp dụng. Vùng chạm ≥44px.
 
@@ -242,7 +242,7 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 - Nhãn điều kiện bên ngoài có nút ×; bỏ từng nhãn/Xóa tất cả áp dụng ngay, giữ tìm kiếm. Board book bỏ kiểu bìa; thùng0 là chưa phân thùng. Escape/đóng/áp dụng trả focus về nút Bộ lọc.
 - Báo lỗi (Error State): viền và nhãn đỏ (`#D92D20`), icon cảnh báo tam giác (⚠️) góc phải ô, helper text đỏ.
 - Native select giữ một chevron16px bên phải/không lặp và đủ padding; module chỉ đổi background-color, không reset ảnh bằng shorthand background (sửa18/11).
-- Áp dụng đồng bộ cho toàn bộ trang quản trị (`/admin/*` và `/admin/dang-nhap`). Vùng nội dung `.admin-main-wrap` dùng nền xám `#F4F5F7` với các card trắng `#FFFFFF` (`border-radius: 14px`, viền `#EAECF0`, bỏ tấm xám lồng nhau): Đơn hàng giữ bảng dưới màu trắng, riêng thẻ tab đang mở ở danh sách đơn tô nền pastel theo màu nhãn (cam `Đang đóng gói` `#FED7AA` / `#B45309`) kèm chip số trắng, còn 2 tab chi tiết đơn nằm trong khay segmented `#E2E8F0` (tab chọn nền trắng chữ `#2563EB`); Khách hàng và `/admin/sach` gộp tìm kiếm/bộ lọc vào đầu card bảng trắng (phân trang nằm dưới card trên `#F4F5F7`); Sửa/Import/Xem trước sách, Bộ sưu tập, Flash Sale, Thùng rác và Tổng quan bọc phần nội dung chính trong card trắng.
+- Áp dụng đồng bộ cho toàn bộ trang quản trị (`/admin/*` và `/admin/dang-nhap`). Vùng nội dung `.admin-main-wrap` dùng nền xám `#F4F5F7` với các card trắng `#FFFFFF` (`border-radius: 14px`, viền `#EAECF0`, bỏ tấm xám lồng nhau): Đơn hàng giữ bảng dưới màu trắng, riêng thẻ tab đang mở ở danh sách đơn tô nền pastel theo màu nhãn (cam `Đang đóng gói` `#FED7AA` / `#B45309`) kèm chip số trắng, còn 2 tab chi tiết đơn nằm trong khay segmented `#E2E8F0` (tab chọn nền trắng chữ `#2563EB`); Khách hàng và `/admin/sach` gộp tìm kiếm/bộ lọc vào đầu card bảng trắng (phân trang nằm dưới card trên `#F4F5F7`); Sửa/Import/Xem trước sách, Combo sách, Flash Sale, Thùng rác và Tổng quan bọc phần nội dung chính trong card trắng.
 - Vùng upload file dùng chung (`app-file-upload`, chốt 30/11): card nền xanh nhạt bo `12px`, khung nét đứt `#2563EB` kéo-thả có hiệu ứng Lift + Cloud Bounce (giảm chuyển động theo `prefers-reduced-motion`), thanh footer tên file/tóm tắt + nút thùng rác; áp dụng tại Nhận cọc/Hoàn tiền, Import sách và Bộ ảnh sách (nút `Thay ảnh` dùng pill gọn đồng bộ Banner).
 
 ## Thanh điều hướng Admin Sidebar — 06/11 (cập nhật 28/11/2026)
@@ -256,7 +256,7 @@ Loading, empty, error, forbidden, not-found, unsaved changes và concurrent edit
 
 ## Trạng thái triển khai M3 local
 
-Home/catalogue/collection/detail đã nối API, gallery 2–8 ảnh thật (M5), metadata/OG/404 và no-store trên local. Gallery desktop ảnh trước lớn + hai ảnh dưới, mobile một cột nội dung. Bộ lọc dùng details có thể đóng/mở, checkbox tuổi, select thể loại/kiểu bìa; URL giữ query/sort/page. M4 đã thêm wishlist theo mục trên.
+Home/catalogue/combo/detail đã nối API, gallery 2–8 ảnh thật (M5), metadata/OG/404 và no-store trên local. Gallery desktop ảnh trước lớn + hai ảnh dưới, mobile một cột nội dung. Bộ lọc dùng details có thể đóng/mở, checkbox tuổi, select thể loại/kiểu bìa; URL giữ query/sort/page. M4 đã thêm wishlist theo mục trên.
 
 Nội dung liên hệ nằm trong dialog native: textarea chọn được, nút copy, mở Zalo khi có link, Escape đóng và trả focus. Link hotline/nhóm lấy cấu hình môi trường; chưa có thì hiển thị đang cập nhật. Chưa kiểm chứng mở Zalo thật hoặc preview crawler Cloudflare.
 
@@ -266,7 +266,7 @@ Grid quản trị dùng thumbnail320, khung220px/contain ổnđịnh và chỉt�
 viewport. Nút “Xem ảnh lớn” giữ preview1280 choOWNER/STAFF đượcphép đọc;
 dialog hỗtrợ Escape/đóng/trảfocus. Trạngthái đangtảipreview/lỗipreview/tảilại
 riêng với đangupload/đãupload; lỗixemảnh khôngbiến thành lỗitạo sách.
-Taxonomy/collections có làm mới thủcông; lịch sử chỉtải khi mở. Đăngthànhcông
+Taxonomy có làm mới thủcông; lịch sử chỉtải khi mở. Đăngthànhcông
 đi thẳng sang bảnresponse chínhthức, không GET lại ngay khi handoff còn hợp lệ.
 Mất phản hồi vẫn thửlại cùng lầnđăng, không tựtạo cuốn thứhai.
 
@@ -315,7 +315,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
   thử lại và chỉnh metadata. Khi xuất bản, tất cả ảnh ACTIVE hiển thị cùng sách.
 - Fieldset “Đặc điểm sách” checkbox, đếm n/3; chọn tối đa3, nút “Đặt nổi bật”
   đưa tag chọn lên đầu, không cần drag. Không tự gắn theo tên hoặc thể loại.
-- Book card Home/catalogue/collection/related: tối đa1tag đầu ở góc dưới trái ảnh,
+- Book card Home/catalogue/chủ đề/related: tối đa1tag đầu ở góc dưới trái ảnh,
   nềncream/chữđỏ có tương phản; không chồng giá/discount/stock/wishlist, pointer-events
   none, text dài ellipsis, label đầy đủ vẫn screenreader đọc và titletooltip.
 - Detail dưới tiêu đề hiện tất cảtags theo thứ tự, wrap/mobile, khônglink/filter.
@@ -348,13 +348,13 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 ## Carousel 10 cuốn trên Trang chủ & Quản trị "Hiển thị sách nổi bật" — 07/11/2026
 
 - **Trang chủ (`/`) & Kệ carousel (`app-book-carousel`)**:
-  - Tất cả các kệ sách (`Sách mới đăng`, `Board books cho bé nhỏ`, `Picture books`, tối đa 2 `Bộ sưu tập` đang bật, và khối `Flash Sale`) hiển thị tối đa **10 cuốn** trên một thanh trượt ngang (`scroll-snap-type: x mandatory`).
+  - Tất cả các kệ sách (`Sách mới đăng`, `Board books cho bé nhỏ`, `Picture books`, và khối `Flash Sale`; kệ `Bộ sưu tập` đã gỡ 21/12) hiển thị tối đa **10 cuốn** trên một thanh trượt ngang (`scroll-snap-type: x mandatory`).
   - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn 100% mép-tới-mép (`width: 100%`, không bo góc, ngăn cách bằng đường kẻ `--line`) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ). Từ 29/11 (owner chọn phương án 3) nền Home dưới banner là trắng `--surface` (tối giữ `--page`); kệ desktop bỏ thẻ trắng, bo góc và bóng, các kệ ngăn bằng đường kẻ `--line`, kệ cuối không kẻ.
   - Nút mũi tên tròn hai bên (`‹` / `›`): mỗi lần bấm trượt đúng **1 cuốn sách** (`1 card width + gap`); tự động làm mờ và khóa (`disabled`) nút trái khi ở đầu dãy hoặc nút phải khi ở cuối dãy; ẩn nút nếu kệ có từ 5 cuốn trở xuống.
   - Ảnh bìa trong kệ chỉ tải khi kệ còn cách màn hình 300px (17/12); trước đó, kể cả HTML SSR, là khung trống đúng cỡ.
 - **Quản trị `/admin/sach-noi-bat` ("Hiển thị sách nổi bật")**:
   - Nằm trong nhóm menu **Quản lý sách**, chỉ dành cho quyền `OWNER`.
-  - Cho phép tìm kiếm trực quan theo tên sách, mã sách hoặc NXB (lọc theo đúng thể loại/bộ sưu tập của kệ), bấm `+ Ghim` tối đa 10 cuốn/kệ, sắp xếp thứ tự ưu tiên bằng nút `↑` / `↓` hoặc `Bỏ`.
+  - Cho phép tìm kiếm trực quan theo tên sách, mã sách hoặc NXB (lọc theo đúng thể loại của kệ), bấm `+ Ghim` tối đa 10 cuốn/kệ, sắp xếp thứ tự ưu tiên bằng nút `↑` / `↓` hoặc `Bỏ`.
   - Hiển thị nhãn trạng thái từng cuốn ghim: `Đang hiển thị trên Home` (khi `PUBLISHED` & `AVAILABLE`) hoặc cảnh báo `Đã bán / Đang ẩn — tự động nhường chỗ trên Home`.
 
 ## Hàng chờ và Thùng rác

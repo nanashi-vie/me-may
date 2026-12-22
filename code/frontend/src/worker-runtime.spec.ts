@@ -510,6 +510,26 @@ describe('public banner proxy', () => {
     }
   });
 });
+describe('public combo image proxy', () => {
+  const base = '/api/v1/combos/CB-000001/images/00000000-0000-0000-0000-000000000001/content';
+  const run = async (query: string) => {
+    vi.stubGlobal('fetch', async () =>
+      new Response('image', {
+        status: 200,
+        headers: { 'Cache-Control': 'public, max-age=86400, immutable', ETag: '"combo"' },
+      }),
+    );
+    return handleWorkerRequest(new Request(env.MEMAY_SITE_ORIGIN + base + query), env, async () => null);
+  };
+  it('keeps the one-day cache header like banner images', async () => {
+    const result = await run('?size=800&format=webp');
+    expect(result.headers.get('Cache-Control')).toBe('public, max-age=86400, immutable');
+  });
+  it('answers no-store for an unexpected query', async () => {
+    for (const query of ['?size=800&format=webp&x=1', '?size=999&format=webp', '?size=800&format=gif'])
+      expect((await run(query)).headers.get('Cache-Control')).toBe('no-store');
+  });
+});
 describe('old contact page (HOME-FAQ-01)', () => {
   for (const path of ['/lien-he?utm_source=zalo', '/lien-he/?utm_source=zalo'])
     it(`redirects ${path} to /ve-chung-toi keeping query`, async () => {
@@ -519,6 +539,20 @@ describe('old contact page (HOME-FAQ-01)', () => {
       expect(r.status).toBe(301);
       expect(r.headers.get('location')).toBe('http://127.0.0.1:8787/ve-chung-toi?utm_source=zalo');
     });
+});
+describe('retired collections (COMBO §8)', () => {
+  for (const path of ['/bo-suu-tap', '/bo-suu-tap/', '/bo-suu-tap/mua-he?x=1'])
+    it(`redirects ${path} to /combo-sach`, async () => {
+      const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787' + path), env, async () => {
+        throw Error('unexpected SSR');
+      });
+      expect(r.status).toBe(301);
+      expect(r.headers.get('location')).toBe('http://127.0.0.1:8787/combo-sach');
+    });
+  it('leaves look-alike paths to SSR', async () => {
+    const r = await handleWorkerRequest(new Request('http://127.0.0.1:8787/bo-suu-tap-moi'), env, async () => null);
+    expect(r.status).not.toBe(301);
+  });
 });
 describe('robots.txt and sitemap.xml (BOOK-URL-01)', () => {
   it('serves robots.txt that hides admin and points to the sitemap on this origin', async () => {

@@ -1,0 +1,24 @@
+<div class="combo-list">
+  <app-breadcrumb [items]="breadcrumbs()" />
+  <h1>{{ i18n.t().catalogue.combo.listTitle }}</h1>
+  <section [attr.aria-label]="i18n.t().catalogue.combo.listAria" aria-live="polite">
+    @if (loading()) {
+      <app-public-skeleton layout="catalogue" [label]="i18n.t().catalogue.combo.loading" />
+    } @else if (error()) {
+      <app-public-error [status]="error()" (retry)="retry()" />
+    } @else if (page()?.items?.length) {
+      <div class="combo-grid">
+        @for (c of page()!.items; track c.code) {
+          <app-combo-card [combo]="c" />
+        }
+      </div>
+      <app-pagination class="pagination" [localized]="true" [page]="page()!.page" [totalPages]="page()!.totalPages" [pageQuery]="pageQuery" (pageChange)="changePage($event)" />
+    } @else {
+      <div class="empty">
+        <h2>{{ i18n.t().catalogue.combo.emptyTitle }}</h2>
+        <p>{{ i18n.t().catalogue.combo.emptyBody }}</p>
+        <a routerLink="/sach">{{ i18n.t().layout.viewAllBooks }}</a>
+      </div>
+    }
+  </section>
+</div>

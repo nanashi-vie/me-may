@@ -34,6 +34,8 @@ export function orderError(e: HttpErrorResponse): string {
     transition_conflict: 'Thao tác không còn phù hợp với trạng thái đơn.',
     idempotency_conflict: 'Nội dung lần thử lại không khớp. Kiểm tra kết quả thao tác trước đó.',
     customer_archived: 'Khách đã được lưu trữ. Chọn khách đang hoạt động.',
+    combo_changed: 'Combo vừa được sửa. Chọn lại combo.',
+    combo_retired: 'Combo đã được lưu trữ. Chọn combo khác.',
     forbidden: 'Bạn không có quyền quản lý đơn hàng.',
     not_found: 'Không tìm thấy đơn hoặc dòng sách này.',
   };

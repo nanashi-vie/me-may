@@ -1,0 +1,57 @@
+<section class="admin-card images-card" aria-labelledby="combo-images-title">
+  <h2 id="combo-images-title">Ảnh combo <small>{{ rows().length }}/{{ max }}</small></h2>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <ol class="images">
+    @for (row of rows(); track row.key; let i = $index) {
+      <li
+        [attr.draggable]="locked() ? null : 'true'"
+        [class.dragging]="dragging() === row"
+        (dragstart)="dragStart(row, $event)"
+        (dragover)="dragOver($event)"
+        (drop)="drop(row, $event)"
+        (dragend)="dragging.set(null)"
+      >
+        <div class="frame">
+          @if (row.preview) {
+            <img [src]="row.preview" alt="" />
+          } @else if (row.pending) {
+            <span>Đang tải {{ row.progress }}%</span>
+          }
+          @if (i === 0) {
+            <span class="badge cover">Đại diện</span>
+          }
+        </div>
+        @if (row.pending) {
+          <p role="status" class="hint">Đang tải và xử lý ảnh…</p>
+        }
+        @if (row.error) {
+          <p class="error" role="alert">{{ row.error }}</p>
+          <button type="button" class="secondary small" (click)="retry(row)">Thử lại</button>
+          @if (replaced(row) && !locked()) {
+            <button type="button" class="secondary small" (click)="keepOld(row)">Giữ ảnh cũ</button>
+          }
+        }
+        @if (!locked()) {
+          <div class="row-actions">
+            @if (i > 0) {
+              <button type="button" class="link" (click)="makeCover(row)">Đặt làm ảnh đại diện</button>
+            }
+            <button type="button" class="nudge" (click)="move(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' lên'">↑</button>
+            <button type="button" class="nudge" (click)="move(i, 1)" [disabled]="i === rows().length - 1" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' xuống'">↓</button>
+            <label class="link">Thay ảnh<input type="file" accept="image/jpeg,image/png,image/webp" (change)="onFiles($event, row)" /></label>
+            <button type="button" class="link danger" (click)="remove(row)">Xóa</button>
+          </div>
+        }
+      </li>
+    }
+  </ol>
+  @if (!locked()) {
+    <label class="add" [class.disabled]="rows().length >= max">
+      + Chọn ảnh
+      <input type="file" multiple accept="image/jpeg,image/png,image/webp" [disabled]="rows().length >= max" (change)="onFiles($event)" />
+    </label>
+  }
+  <p class="hint">JPG, PNG hoặc WebP, tối đa 10 MiB mỗi ảnh. Kéo để đổi thứ tự, ảnh đầu là ảnh đại diện. Cần 1–8 ảnh để xuất bản.</p>
+</section>

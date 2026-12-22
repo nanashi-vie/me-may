@@ -1,6 +1,6 @@
 import { Pagination } from '../../../../shared/pagination/pagination';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
@@ -22,7 +22,7 @@ import { Toast } from '../../../../shared/toast/toast';
 
 @Component({
   selector: 'app-customer-list',
-  imports: [Pagination, CustomerForm, TrashDialog, TrashIcon],
+  imports: [Pagination, RouterLink, CustomerForm, TrashDialog, TrashIcon],
   templateUrl: './customer-list.html',
   styleUrls: ['../customer-pages.scss'],
 })

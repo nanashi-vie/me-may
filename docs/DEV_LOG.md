@@ -6741,6 +6741,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Branch & giới hạn**: hoàn tất trên `dev-ui`, push `origin/dev-ui`, gộp và push `origin/dev` (không merge `main`). Backend và checkout chính không bị sửa ngoài phạm vi merge.
 - **Tiếp theo**: owner kiểm tra trực quan giao diện Tiếng Anh trên trình duyệt local (desktop & mobile) rồi duyệt merge `main` / deploy frontend.
 
+### 2026-12-18 — COMBO-01 — Rà spec Combo sách theo code hiện tại
+
+- **Yêu cầu**: owner gửi spec "Combo sách" v1.0 (thay Bộ sưu tập), yêu cầu brainstorm rồi "rà soát và chỉnh sửa theo code hiện tại". Chưa code.
+- **Kết quả**: viết `docs/specs/COMBO.md` (265 dòng), đăng ký ở `docs/README.md`, cập nhật `docs/PROGRESS.md`. Mục 2 của spec liệt kê 14 điểm lệch giữa spec gốc và code; quan trọng nhất: `book_copy` là mã MM tồn gộp (không phải cuốn vật lý); đơn nội bộ đã trừ tồn từ đơn Nháp (V54) nên bán combo đi qua đơn, không có nút Đánh dấu đã bán; `HOME-STOCK-LABEL-01` cấm nhãn Còn/Hết trên trang khách; giá sách là khoảng giá + Flash Sale; slug tính khi đọc như `BOOK-URL-01`; không còn ảnh nội bộ từ V24; Bộ sưu tập dùng ở 9 chỗ gồm cột `bo_suu_tap` Excel V5.
+- **Lựa chọn của agent cần owner xác nhận** (đánh dấu **[agent]** trong spec): đơn Nháp tính là đã bán; giá lẻ tham chiếu = sale hoặc giá từ; chia giá combo theo tỉ lệ khi thêm vào đơn; trần 50 sách/combo; chặn Dọn sách đang thuộc combo; chưa có bộ lọc ở `/combo-sach`.
+- **Kiểm tra**: chỉ đọc code/tài liệu (routes, migration V2/V33/V34, `HomeFeaturedService`, `BookImportSchema`, `PublicCatalogueDtos`, ORDERS/ORDER_ITEMS/IMAGES/TRASH/BOOK_URLS/TOPICS). Chưa chạy test; chưa đếm dữ liệu collection trên production.
+- **Git**: thay đổi còn local trên `dev`, chưa commit (`docs/specs/VISUAL_SEARCH.md` untracked có sẵn từ trước, không đụng).
+- **Tiếp theo**: owner duyệt/sửa spec → viết plan `docs/specs/COMBO_PLAN.md` → code trên `claude/combo` từ `dev`.
+
 ### 2026-12-19 — PUBLIC-SCROLL-TOP-01 — Mở sách khác không về đầu trang
 
 - **Yêu cầu**: owner báo cuộn xuống gần footer rồi bấm một cuốn sách thì trang vẫn đứng ở vị trí cũ.
@@ -6792,6 +6801,17 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trạng thái Git**: đã commit và push trên `dev-ui` (`296507a`), đã merge và push lên `origin/dev` (không merge `main`).
 - **Tiếp theo**: owner merge `main` & deploy (lưu ý `CATALOGUE-FILTER-01` cần deploy backend trước frontend); sau deploy: kiểm `curl -I http://memaybooks.com/`, HTML SSR trang sách (JSON-LD, meta description) và phân trang `<a href>`, rồi bấm *"Xác thực kết quả khắc phục"* trên Search Console. Lưu ý nếu còn 2 cuốn `MM-000278`/`MM-000279` trùng mô tả hoặc `HISTORY`/`BIBLE` chưa có sách, owner cân nhắc cập nhật nội dung DB sau.
 
+### 2026-12-19 — COMBO-01 — Owner duyệt spec, viết kế hoạch
+
+- **Yêu cầu**: owner duyệt `docs/specs/COMBO.md` và yêu cầu viết kế hoạch. Chưa code.
+- **Kết quả**: `docs/specs/COMBO_PLAN.md`, 10 task; spec thêm mục 11 ghi các chỉnh kỹ thuật khi viết plan.
+- **Quyết định và lý do**: ảnh combo dùng lại `hero_banner_upload` và recipe `hero-v1` (code worker dùng `fit: inside`, không cắt) nên không cần build worker hay đăng ký recipe; khối combo trên trang sách lấy từ API `related` đã gọi sẵn; `OrderSplitService` phải chép `combo_id`; `requestId` chống tạo trùng combo; sách Ẩn trong combo chỉ hiện tên cho khách vì AGENTS.md giữ dữ liệu sách Ẩn trong quản trị.
+- **Phát hiện**: `BookCommandService.mappings` xóa rồi chèn lại `listing_collection` mỗi lần lưu sách; khi gỡ Bộ sưu tập phải bỏ cả câu xóa, nếu không dữ liệu cũ mất dần.
+- **Kiểm tra**: chỉ đọc code và tự rà plan với spec. Chưa chạy test; chưa đếm collection trên production.
+- **Git**: thay đổi còn local trên `dev`, chưa commit (`docs/specs/VISUAL_SEARCH.md` có sẵn từ trước, không đụng).
+- **Tiếp theo**: owner xem plan, chọn cách thực thi; tạo branch `claude/combo` từ `dev`, bắt đầu Task 1.
+- **Xem trước giao diện** (19/12, owner yêu cầu trước khi code): dựng HTML tĩnh 8 màn ở `.local/combo-preview/combo-sach-xem-truoc.html` (Git bỏ qua; nguồn `src.html`, ghép bằng `build.py`), dữ liệu và ảnh mẫu. Đã kiểm trong trình duyệt cỡ máy tính và 375 px: không tràn ngang, không lỗi console. Chờ owner góp ý rồi mới bắt đầu Task 1.
+
 ### 2026-12-20 — ORDER-TAB-SALES-01 — Số bán theo tab, một nút Chuyển sang đóng gói
 
 - **Yêu cầu**: owner muốn xem doanh thu theo loại đơn, và thay nút Xuất bill góc phải bằng Chuyển sang đóng gói. Đã hỏi và chốt 16 quyết định; nội dung ở [ORDER_ITEMS §4.3](product/ORDER_ITEMS.md#43-số-bán-theo-tab-owner-duyệt-20122026) và [ORDER_BILL Header](product/ORDER_BILL.md#header).
@@ -6815,6 +6835,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Yêu cầu**: lô gõ nhầm còn lưu vết trong gợi ý, chủ muốn xóa; owner muốn siết thay vì lấy theo lịch sử.
 - **Owner chốt**: xóa lô đã có sách = gộp vào lô đúng; có bảng danh sách lô, dòng đơn vẫn giữ tên lô (cách 2). Cũng trong phiên này owner đã duyệt spec ORDER-ITEM-SAVE-BOOK-01.
 - **File**: [spec](specs/ORDER_LOTS.md), `docs/README.md`, `docs/PROGRESS.md`. Chỉ đọc code, chưa sửa code, chưa chạy test.
+- **Lưu ý**: COMBO và VISUAL_SEARCH cùng dự kiến V55; việc merge sau phải đổi số migration.
 - **Git**: còn local trên `dev`, chưa commit.
 - **Tiếp theo**: owner duyệt spec, rồi viết plan cho cả hai việc, lô hàng trước.
 
@@ -6822,7 +6843,9 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - **Kết quả**: [plan Lô hàng](specs/ORDER_LOTS_PLAN.md) 7 task, [plan lưu Sách ngoài](specs/ORDER_ITEM_SAVE_BOOK_PLAN.md) 3 task; làm Lô hàng trước.
 - **Quyết định kỹ thuật**: gộp/đổi tên lô dùng khóa advisory chung, thao tác ghi dòng sách giữ khóa chia sẻ từ đầu (kể cả tách đơn, sửa đơn Hoàn tất, nhập Excel) để dòng đang lưu dở không mang lô sai trở lại và tránh deadlock.
+- **Lưu ý**: V55 cũng được COMBO và VISUAL_SEARCH dự kiến; kiểm số trống trước khi code.
 - **Kiểm tra**: chỉ đọc code và tự rà plan với spec. Chưa sửa code, chưa chạy test.
+- **Git**: tài liệu còn local trên `dev`, chưa commit (có sẵn thay đổi COMBO/VISUAL_SEARCH của việc khác trong cùng cây).
 - **Tiếp theo**: owner xem plan, chọn cách thực thi; tạo branch `claude/order-lots` từ `dev`, bắt đầu Task 1.
 
 ### 2026-12-20 — ORDER-LOT-LIST-01 — Đã code danh sách Lô hàng
@@ -6849,3 +6872,154 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Yêu cầu**: owner cho phép gộp và push `dev`. Gộp fast-forward `claude/order-save-book` (gồm `claude/order-lots`) vào `dev`; `origin/dev` không có commit mới nên không xung đột. Không đụng `main`, chưa deploy.
 - **Kiểm tra**: code trùng commit `66fe4bf` đã chạy đủ backend 922 test, frontend 1272 test và build; không chạy lại vì sau đó chỉ đổi tài liệu.
 - **Tiếp theo**: owner nghiệm thu, merge `dev` qua `main`, deploy backend trước frontend theo ROLLOUT_CHECKS (V55).
+
+### 2026-12-21 — COMBO-01 — Bắt đầu triển khai
+
+- **Yêu cầu**: owner duyệt giao diện xem trước, yêu cầu bắt đầu triển khai và kiểm tra branch trước vì đã code thêm phần khác.
+- **Kiểm branch**: `dev` = `origin/dev` ở `e1aa9f3` (thêm danh sách Lô hàng V55 và lưu Sách ngoài thành sách). `dev-ui` ở worktree `../me-may-ui` hơn `origin/dev-ui` 1 commit (header public mới), chưa vào `dev`, đụng `public-layout`.
+- **Chỉnh plan**: migration combo thành V56; `OrderComboService` gọi `lots.hold()` trước mọi khóa; hộp Combo dùng `LotPicker`; Task 8–9 hỏi owner về `dev-ui` trước khi sửa menu public.
+- **Git**: tạo `claude/combo` từ `dev`; commit spec, plan và log trước khi code. Thực thi subagent từng task.
+
+### 2026-12-21 — COMBO-01 — Task 10: kiểm chứng và bàn giao
+
+- **Phạm vi**: Task 10 của [plan](specs/COMBO_PLAN.md) trên `claude/combo` (Task 1–9 đã review, đến `995814c`). Không gộp `dev`, không push: gộp chờ owner. Không đụng `main`, `dev-ui`, `../me-may-ui`.
+- **Thay đổi**: tài liệu mới [Combo sách](product/COMBOS.md); cập nhật `CATALOGUE.md`, `DATA.md`, `BOOK_IMPORT.md`, `DESIGN.md`, `ORDER_ITEMS.md`, `HERO_BANNERS.md`, `TRASH.md`, `BUSINESS.md`, `DECISIONS.md`, `MASTER_PLAN.md`, `README.md`, `PROGRESS.md`, mục V56 trong `runbooks/ROLLOUT_CHECKS.md`. Code: chỉ thêm một dòng chú thích ở `BookValidation.java` (giữ kiểm `collectionIds` để hash ổn định, giá trị bị bỏ qua), không đổi hành vi.
+- **Build** (`code/frontend`, HEAD `995814c`): `npm run build` và `npm run build:workers` đạt. Initial total **510,03 kB** (vượt budget 500 kB 10,03 kB). Build `dev` `e1aa9f3` trong worktree tạm (đã gỡ): **508,13 kB**. Nhánh thêm **+1,90 kB** raw (+0,40 kB transfer, 135,38 → 135,78 kB); cảnh báo budget đã có trên `dev`. Cảnh báo style: `book-detail.scss` 6,50 → 6,74 kB, `search-bar.scss` 6,10 kB (như `dev`), mới `order-detail.scss` 6,18 kB (vượt 177 B).
+- **Test**: root `bash code/backend/run-local.sh -B -ntp clean verify` → 969 test, 0 lỗi, 3 live bỏ qua, BUILD SUCCESS (sau dòng chú thích). `code/frontend`: `npm test` → 131 file, 1354 test đạt.
+- **Trình duyệt local** (`me_may_dev`, backend 18080 bật ảnh LOCAL qua `.local/hero-banners/run.py`, worker local, frontend 4218, Workers 8787 với `MEMAY_API_ORIGIN` → 18080; OWNER local), 1440 px rồi 375 px:
+  1. Tạo: 5 mã MM-000001..005, 3 ảnh, Lưu và xuất bản → CB-000001; `/combo-sach/test-combo-bo-nam-cuon-cb-000001` đúng 5 sách theo thứ tự, ảnh đúng thứ tự, ảnh đầu là đại diện. **Đạt.**
+  2. Nhân bản: form có tên/mô tả/độ tuổi, không sách/ảnh/giá; chọn 4 mã, lưu → CB-000002, `source_combo_id`=1; CB-000001 không đổi `version`/`updated_at`, không thêm audit. Rời form chưa lưu không tạo bản ghi. **Đạt** (chủ đề chưa thử vì `me_may_dev` không có chủ đề).
+  3. Hai chiều: trang CB-000001 có MM-000001 (link sang trang sách); trang MM-000001 có khối combo; MM-000007 (không thuộc combo) không có. Ca "mã khác cùng tên sách" **chưa chạy**: dữ liệu local không có hai mã cùng tên.
+  4. Hết: bán CB-000001 vào đơn Nháp làm MM-000001 về 0 (thay vì bán lẻ) → CB-000002 biến khỏi `/combo-sach` và khối gợi ý, admin "Hết: MM-000001", thành phần không đổi; trang CB-000001 (hết) SSR 200, không chữ Còn/Hết. Hủy đơn → cả hai hiện lại. **Đạt** (ca bán lẻ một cuốn chưa chạy riêng).
+  5. Bán combo: DH-000027 Nháp → 5 dòng CATALOG chip CB-000001, giá chia 17.499/34.999/253.654/174.999/87.500 = 568.651, mỗi mã trừ 1. CB-000002 khi thiếu MM-000001 → 409 `stock_conflict`, 0 dòng, tồn MM-000007..009 không đổi. Sửa sách CB-000001 → 409 `combo_items_locked` (UI khóa khối sách); sửa tên/giá lưu được dù combo đang hết. Hủy đơn → tồn trả đủ, combo hết "Đã bán". **Đạt.**
+  6. Giá: tổng lẻ 649.887, combo 568.651 → khách "Tiết kiệm 81.236 đ", admin "81.236đ (12,5%)"; CB-000002 giá 300.000 > tổng 268.567 → không hiện tiết kiệm. **Đạt** (ca thiếu giá một cuốn chưa chạy; có unit test).
+  7. Ảnh: GIF bị chặn trước upload ("không phải ảnh JPG, PNG hoặc WebP"); file `.png` giả được nhận 202 rồi worker trả `FAILED invalid_image`; nhân bản không chép ảnh. **Đạt.**
+  8. Dùng chung: MM-000001 còn 1 trong CB-000001 và CB-000002 → cảnh báo "Chỉ còn 1 cuốn, đang có trong CB-…" ở cả hai; bán CB-000001 → CB-000002 hết. **Đạt.**
+  9. Không hồi quy: `/`, `/sach`, `/flash-sale` 200 trên Workers; sitemap có `/combo-sach` + 2 combo, không có bộ sưu tập; `/bo-suu-tap` và `/bo-suu-tap/x` 301 về `/combo-sach` (Workers; `ng serve` trả 302); combo Ẩn → trang, API, ảnh 404 và rời sitemap; POST admin không đăng nhập 403. STAFF 403 **chưa chạy trên trình duyệt** (không có tài khoản STAFF local; có `ComboAdminApiTest.staffReadsButCannotWrite`). CRUD sách, import Excel, Flash Sale, Thùng rác **chưa thử tay**, dựa vào bộ test đầy đủ.
+  - 375 px: `/combo-sach`, trang combo, khối trên trang sách không tràn ngang. Admin `/admin/combo` ở 375 px tràn ngang (trang rộng 687 px do bảng); `/admin/sach` không tràn. Admin desktop-first nên chỉ ghi nhận.
+- **SSR HTML** (Workers 8787): title `<tên> | Mẹ Mây`, description = mô tả, `og:image` ảnh đại diện 1600 WebP (tải 200 `image/webp`), canonical theo slug, JSON-LD `Product` + `Offer` VND không `availability`, không có Còn/Hết hay %. Slug cũ sau đổi tên 301 về slug mới; mã không tồn tại 404.
+- **Số Bộ sưu tập**: production **chưa chạy** (không có quyền truy cập; owner chạy theo [rollout V56](runbooks/ROLLOUT_CHECKS.md#combo-sách-v56-2112)). Local `me_may_dev`: `collection` 1, `listing_collection` 0, kệ `COLLECTION:` 0; `image_recipe` có `hero-v1`.
+- **Ghi nhận nhỏ**: gõ mã + Enter trước khi kết quả tìm về thì không thêm sách và chữ còn lại trong ô; rời form combo đang sửa bằng tải trang không hỏi (chưa có `beforeunload`, đã biết từ Task 6); combo đang xuất bản chỉ có một nút Lưu toàn chiều ngang.
+- **Dữ liệu thử đã dọn** trên `me_may_dev`: xóa DH-000027 (đã hủy, tồn đã trả) cùng dòng/receipt/ghi chú, CB-000001/CB-000002 và bảng con; tồn MM-000001..011 như trước. Còn lại: 5 bản ghi `hero_banner_upload` mục đích COMBO và file ảnh dẫn xuất trong `.local/hero-banners/images`, audit `COMBO_CREATE/UPDATE/STATUS`, `combo_code_seq` đã qua 2 (mã không dùng lại).
+- **Lưu ý import** (từ Task 9): file V1–V4 đã nhập trước deploy có `bo_suu_tap` khác rỗng không còn khớp biên nhận cũ, tải lại gặp lỗi tên trùng; preview trước deploy, xác nhận sau deploy nhận 409. Đã ghi vào BOOK_IMPORT và rollout.
+- **Git**: commit trên `claude/combo`, chưa gộp `dev`, chưa push. `docs/specs/VISUAL_SEARCH.md` chưa theo dõi, không thuộc việc này, để nguyên. Spec/plan COMBO giữ tới review cuối.
+- **Tiếp theo**: controller review cuối; owner cho phép gộp `claude/combo` vào `dev` và push; trước deploy owner chạy truy vấn đếm Bộ sưu tập trên production và ghi vào log; xử lý dropdown Bộ sưu tập trên `dev-ui` trước khi gộp nhánh đó. Sau nghiệm thu: gộp nốt spec/plan rồi xóa.
+
+### 2026-12-21 — COMBO-01 — Sửa theo review cuối
+
+- **Phạm vi**: 8 mục review cuối của `claude/combo` (base `4e1ce48`). Không gộp `dev`, không push.
+- **Sửa**: (1) Combo Lưu trữ về Ẩn được: nút "Chuyển về Ẩn" ở danh sách, "Lưu và chuyển về Ẩn" trong form. (2) `PublicComboService.cards()` bỏ giá cuốn không công khai → combo có cuốn Ẩn/thùng rác không có tổng lẻ/tiết kiệm với khách (admin giữ nguyên). (3) input ảnh combo ẩn bằng kiểu visually-hidden, có viền khi focus. (4) cảnh báo `beforeunload` ở form combo. (5) rollback V56 trong ROLLOUT_CHECKS nói đúng rủi ro dọn thùng rác/tách đơn. (6) thùng rác có thông báo `book_in_combo`. (7) tên combo `maxlength` 300. (8) bỏ chữ "Bộ sưu tập" ở danh sách chủ đề. Cập nhật COMBOS.md.
+- **Test**: backend `PublicComboApiTest` (RED trước fix: `hiddenBookShowsOnlyItsTitle` fail, rồi pass), `ComboAdminApiTest` thêm RETIRED→HIDDEN kèm sửa; frontend thêm spec cho danh sách, form, ảnh, thùng rác. Full suite: backend `verify` 970 test, 0 lỗi, 3 bỏ qua; frontend `npm test` 131 file, 1360 test; `ng build` và `build:workers` đạt.
+- **Còn lệch spec (đã biết)**: ảnh bìa nhỏ là JPG thay vì WebP 320; combo đã Xuất bản chỉ có một nút Lưu rộng; `/admin/combo` tràn ngang ở 375 px.
+
+### 2026-12-21 — COMBO-01 — Gộp `dev` local
+
+- **Phạm vi**: owner yêu cầu gộp `claude/combo` vào `dev` ở máy local và chạy lại test. Không push, không đụng `main`, `dev-ui`.
+- **Git**: `git fetch origin dev` → `dev` = `origin/dev` = `e1aa9f3`; `git merge --no-ff claude/combo` → merge `48fcd90`, không xung đột. Branch `claude/combo` giữ lại (chưa có yêu cầu dọn).
+- **Test trên `dev` đã gộp**: root `bash code/backend/run-local.sh -B -ntp verify` → 970 test, 0 lỗi, 3 live bỏ qua, BUILD SUCCESS. `code/frontend`: `npm test` → 131 file, 1360 test đạt; `npx ng build` và `npm run build:workers` đạt; initial 510,03 kB (budget 500 kB, cảnh báo như trước), style vượt budget: `book-detail.scss`, `search-bar.scss`, `order-detail.scss`.
+- **Tiếp theo**: owner push `dev` khi muốn; trước deploy chạy đếm Bộ sưu tập trên production theo [rollout V56](runbooks/ROLLOUT_CHECKS.md#combo-sách-v56-2112), deploy backend rồi frontend ngay sau; xử lý dropdown Bộ sưu tập khi gộp `dev-ui`. Sau nghiệm thu: gộp nốt spec/plan COMBO vào tài liệu chuẩn rồi xóa.
+
+### 2026-12-21 — COMBO-01 — Lỗi nhỏ để lại, đợt 1 (backend)
+
+- **Phạm vi**: 11 mục backend của brief `COMBO_MINORS/batch-1`, branch `claude/combo-minors` từ `dev` `cdaf83f`. Không push, không gộp `dev`.
+- **Sửa**: bỏ vòng `PublicCatalogueService`↔`PublicComboService` và `@Lazy` (controller trang sách đưa khối combo vào `related`, JSON giữ nguyên); đọc combo công khai bỏ subquery `shared` và query `description` thừa; kiểm chủ đề một query; thêm combo vào đơn nạp đơn một lần, tính lại cân/COD một lần; tạo combo trả một 400 với mọi mã sai (`sourceComboId`, `topicIds`, `bookCopyIds`); PUT combo thiếu `bookCopyIds` → 400 (frontend luôn gửi); `collectionIds` không phải số → 400 (trước đó lưu lặng lẽ với 200, không phải 500 như brief ghi); dọn thùng rác tự động bỏ qua sách vừa vào combo/đơn thay vì rollback cả lô; gộp handler status/preview upload banner và combo. `COMBOS.md`: PUT thiếu `bookCopyIds` → 400.
+- **Test thêm**: ảnh combo Ẩn 404; CHECK `combo_image.position` và `hero_banner_upload.purpose`; hai test tranh chấp thêm combo vào đơn ↔ sửa sách combo (latch + chờ `pg_stat_activity`, chạy 3 lần đều đạt); PUT đổi trạng thái kèm trường; mã sai gộp; `collectionIds` sai; dọn thùng rác bỏ qua sách (Mockito); trạng thái chính xác 401/404 của endpoint Bộ sưu tập đã gỡ.
+- **Kiểm tra**: root `bash code/backend/run-local.sh -B -ntp verify` → 978 test, 0 lỗi, 3 bỏ qua, BUILD SUCCESS. Frontend không đổi, chưa chạy.
+- **Giữ lại**: `ComboDetail.referenceVnd` cấp trên vì `combo-detail-page` đọc `d.referenceVnd`. Chi tiết: `.superpowers/sdd/COMBO_MINORS/batch-1-report.md` (local).
+
+### 2026-12-21 — COMBO-01 — Lỗi nhỏ để lại, đợt 2 (admin frontend)
+
+- **Phạm vi**: 14 mục frontend của brief `COMBO_MINORS/batch-2`, branch `claude/combo-minors` từ `efbe8a5`. Không push, không gộp `dev`, không đổi backend.
+- **Sửa combo admin**: ô tìm sách đọc chữ từ ô nhập, Enter chờ kết quả của đúng chữ đó, đúng một mã khớp thì thêm, không có thì "Không tìm thấy sách phù hợp."; ô tìm là combobox (`aria-controls/expanded/activedescendant`), kết quả là `li role=option`, mũi tên chọn, Esc đóng. Sửa ô nào thì lỗi 400 của ô đó mất. Thay ảnh lỗi có nút "Giữ ảnh cũ". Combo Xuất bản: nút Lưu nằm nửa trái của chân form hai cột (spec §5.2), không còn rộng hết. Danh sách giữ tìm/lọc/trang trên URL theo mẫu danh sách khách. `/admin/combo` ở 375 px: nguyên nhân là chữ `sr-only` "Thao tác" (absolute) thoát khỏi `.table-scroll` làm trang rộng 670 px; `.table-scroll` thêm `position: relative`.
+- **Sửa nguồn Combo trong đơn**: phần Combo tạo khi dùng lần đầu và giữ (ẩn) tới khi đóng hộp, đổi nguồn qua lại không mất combo; lô/ngày bên Combo ghi về model của hộp; đóng hộp hỏi khi đã chọn combo; `stock_conflict`/`stock_changed` khi thêm combo đọc lại picker, cập nhật tồn từng cuốn (giữ giá/gram đã gõ) hoặc bỏ chọn nếu combo không còn bán được; chọn combo khác xóa lỗi cũ. Mục 14: backend `writeLine` tự điền cân khi `null` (đã có `OrderComboTest`), chỉ thêm spec frontend gửi `null`.
+- **Kiểm tra**: RED trước sửa cho mục 1–2, 4 (biên dịch), 5, 3, 7, 9–13 (biên dịch/assert), rồi GREEN. `code/frontend`: `npm test` → 131 file, 1378 test đạt; `npx ng build`, `npm run build:workers` đạt (cảnh báo budget như trước). Trình duyệt (127.0.0.1:4219 → backend 18080): 375 px trang `/admin/combo` rộng 375 px, lọc `?status=HIDDEN` khôi phục; 1440 px chân form hai nút 554/554 px, một nút Lưu giữ 554 px; gõ `MM-000003` + Enter thêm sách; mũi tên đặt `aria-activedescendant`. Không tạo được combo Xuất bản (cần ảnh qua worker) nên nút Lưu đơn chỉ kiểm bằng spec và DOM.
+- **Dữ liệu thử**: CB-000003..005 (tên "ZZ batch2 …") đã xóa cùng `combo_item`. Còn 3 dòng `audit_event` COMBO_CREATE của chúng (auto mode chặn xóa audit). Gõ `mm3` không ra kết quả vì API tìm sách cần mã đủ dạng `MM-000003` (như hộp Thêm sách), không đổi.
+
+### 2026-12-22 — COMBO-01 — Lỗi nhỏ để lại, đợt 3 (trang combo công khai, đợt cuối)
+
+- **Phạm vi**: 11 mục của brief `COMBO_MINORS/batch-3`, branch `claude/combo-minors` từ `7b2f2ad`. Không push, không gộp `dev`.
+- **Sửa trang công khai**: bìa sách trong "Combo bao gồm" dùng WebP 320, dự phòng JPG 320 (`publicThumb`; trước đó ảnh LOCAL lấy bản 480); ảnh lớn và lightbox không còn mời file 3200 px (`comboSrcset`, tối đa 1600); bỏ `lightboxOpen` thừa; Esc/đóng lightbox trả focus về ảnh đã bấm; `width`/`height` ảnh combo lấy kích thước thật từ API; hậu tố tiêu đề gom vào `siteTitle()` trong `page-metadata.ts`, dùng chung cho combo, trang sách, danh mục (chữ không đổi).
+- **Sửa danh sách combo admin** (hồi quy đợt 2): đổi select trong 300 ms sau khi gõ vẫn giữ chữ tìm; rời trang hoặc đang mở trang khác thì ô tìm không điều hướng về; câu trả lời của bộ lọc cũ tới muộn bị bỏ (`switchMap`).
+- **Khác**: chú thích `collectionIds`/`collectionSlugs` giữ để tương thích API; `OrderComboTest` kiểm kết quả `held.await`; spec COMBO ghi PUT thiếu `bookCopyIds` → 400. `.dropdown-empty`/`.sidebar-empty` đã bị xóa từ `995814c`, không cần sửa.
+- **Kiểm tra**: RED rồi GREEN cho danh sách admin (RED do biên dịch) và 5 spec công khai. `code/frontend`: `npm test` → 131 file, 1386 test đạt; `npx ng build`, `npm run build:workers` đạt (cảnh báo budget như trước, initial 510,08 kB). Root `bash code/backend/run-local.sh -B -ntp verify` → 978 test, 0 lỗi, 3 bỏ qua. Trình duyệt trang combo với API giả ở 18080 (không ghi DB), 1440 và 375 px, DPR 2: bìa tải WebP 320, lightbox 1600/800, ảnh 16:9 không méo, không tràn ngang; Esc thật ở 1440 px đóng và trả focus. Chưa chạy: Safari, dữ liệu thật, `/combo-sach` (ảnh chụp còn màn chờ), danh sách admin trên trình duyệt.
+- **Còn lại**: `ComboList.setStatus` gặp 409 đặt thông báo "Combo đã đổi ở phiên khác" rồi `load()` xóa ngay (có từ trước, ngoài phạm vi). Chi tiết: `.superpowers/sdd/COMBO_MINORS/batch-3-report.md` (local).
+
+### 2026-12-22 — COMBO-01 — Gộp đợt sửa lỗi nhỏ vào `dev` local
+
+- **Phạm vi**: owner yêu cầu push `dev` rồi xử lý các lỗi nhỏ đã để lại. Đã push `dev` `e1aa9f3..cdaf83f` ngày 21/12. Ba đợt trên `claude/combo-minors`, mỗi đợt đã review, không có lỗi Critical/Important.
+- **Sửa thêm sau review đợt 3** (`7ac26dd6`): thông báo 409 "Combo đã đổi ở phiên khác" không còn bị `load()` xóa ngay; gõ rồi xóa chữ trong ô tìm không nhảy về trang đầu. Hai spec fail trước khi sửa.
+- **Git**: `git merge --no-ff claude/combo-minors` → `8799daa6`, không xung đột. Sau đó `aebab26a` sửa spec trên `dev`. **Chưa push.** Branch `claude/combo`, `claude/combo-minors` còn giữ.
+- **Test trên `dev` đã gộp**: backend `verify` 978 test, 0 lỗi, 3 live bỏ qua. `npm test` lần đầu **fail 1/1388**: spec Esc của lightbox nhận stub `HTMLDialogElement.prototype.close` (không phát `close`) do spec khác trong cùng worker để lại, nên kết quả phụ thuộc thứ tự chạy; code trang combo không sai. Spec giờ tự dựng dialog phát `close`; tái hiện được fail với stub rò rỉ, sau sửa đạt; chạy đủ bộ ba lần liên tiếp 1388/1388. `ng build` và `build:workers` đạt trước khi sửa spec (sau đó chỉ đổi file spec, không build lại); initial 510,08 kB, cảnh báo budget như cũ.
+- **Chưa chạy**: Safari; danh sách combo admin sau khi sửa bộ lọc trên trình duyệt; các ca chưa chạy của Task 10; đếm Bộ sưu tập trên production.
+- **Để lại, không sửa**: biên nhận Excel V1–V4 có `bo_suu_tap` không khớp lại (hệ quả gỡ Bộ sưu tập); bundle vượt 500 kB (đã có trên `dev` từ trước); lỗi 400 thiếu `bookCopyIds` không gộp với lỗi ô khác; combo bị bỏ chọn sau khi hết hàng vẫn hiện thông báo cũ; `aria-controls` trỏ danh sách chưa có khi không có kết quả; test race dọn thùng rác gắn với câu SQL.
+- **Tiếp theo**: owner cho phép push `dev`; trước deploy làm theo [rollout V56](runbooks/ROLLOUT_CHECKS.md#combo-sách-v56-2112).
+
+### 2026-12-21 — NAVBAR-REDESIGN-01 — Làm mới header & navbar công khai 1 hàng kiểu Lofree trên `dev-ui`
+
+- **Mục tiêu & quyết định (owner duyệt 21/12)**: gộp header/nav 2 tầng về 1 hàng dính gọn theo PA 2 (`max-width: 1440px`, kiểu Lofree) kết hợp giữ `app-theme-switch` hoạt hình dạng thu gọn trên dải đỏ; giữ khung input tìm kiếm (kèm tìm bằng ảnh & gợi ý); bỏ `Flash Sale` khỏi nav desktop & drawer mobile; bỏ `Trang chủ` khỏi nav desktop (click Logo về `/`); bỏ dòng phụ dưới Logo và bỏ chữ *"Danh sách quan tâm"* dưới `♡`; bỏ email khỏi dải đỏ; mobile bỏ 3 MXH trên dải đỏ và dùng 2 hàng trắng gọn (`☰ · Logo · ♡` + search sticky trắng).
+- **Phạm vi & file thay đổi** (`/Users/daoquanghung/Projects/me-may-ui`, branch `dev-ui`, không sửa checkout chính `dev`):
+  - `code/frontend/src/app/layouts/public-layout/theme-switch.ts`: thêm input `compact` (`[class.compact]`, desktop `42×26px` scale `0.7`, mobile `38×24px` scale `0.62`, focus outline trắng).
+  - `code/frontend/src/app/layouts/public-layout/public-layout.html`: chuyển `app-theme-switch` (`[compact]="true"`) và `.lang-switcher` vào `.utility-controls`, bỏ `.utility-contact`; gộp `<header class="site-header">` chứa `.header-top-row` (`☰` SVG, `.brand` 40px, `.public-nav` 4 mục Title Case, `.wishlist-link` icon-only có `title`/`aria-label`) và `.header-search-row`; bỏ `Flash Sale` khỏi `#mobile-sidebar`.
+  - `code/frontend/src/styles.scss`: thêm `.nav-wrap`, `.utility` (`z-index: 45`), `.utility-controls`, mobile ẩn `.utility-socials` & hiện `.utility-ticker` (chống tràn khi reduced-motion), style `.utility .lang-switcher .lang-trigger` nền mờ trắng trên đỏ và `#lang-menu` (`z-index: 50`), grid `.site-header` dính `64px`, gỡ rule `.site-header` legacy ở `@media (max-width: 640px)`.
+  - `code/frontend/src/_public-theme.scss`: thu hẹp override dark-mode từ `.lang-trigger, .lang-menu` về `.lang-menu` để nút ngôn ngữ giữ màu trắng mờ trên dải đỏ.
+  - `code/frontend/src/app/layouts/public-layout/public-layout.scss`: bố cục desktop `>960px` 1 hàng (dropdown kéo cao hết hàng nav sát viền đáy, `z-index: 42`), tablet & mobile `≤960px` 2 hàng trắng gọn (`44px 1fr 44px` + search sticky nền `--page`, `max-width: 680px` ở `721–960px`).
+  - `code/frontend/src/app/layouts/public-layout/search-bar.scss`: pill gọn `38px` (`100%` slot), `.search-card` neo phải (`right: 0; left: auto`) nở mượt sang trái `min(320px, calc(100vw - 120px))` khi focus và `min(400px, calc(100vw - 96px))` khi mở gợi ý; `≤960px` giữ full-width.
+  - `code/frontend/src/app/app.spec.ts`, `code/frontend/src/app/layouts/public-layout/public-layout.spec.ts`: cập nhật kiểm tra cấu trúc mới và thêm test assert `app-theme-switch.compact` trong `.utility-controls`, bỏ email ở `.utility`, bỏ `Trang chủ`/`Flash Sale` ở nav và bỏ `Flash Sale` ở drawer.
+  - `docs/product/DESIGN.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may-ui/code/frontend`):
+  - `npm test -- --watch=false && npm run build && npm run build:workers`: **`121` file / `1192` test đạt (`19.19s`)**; `build` và `build:workers` đạt (`0` lỗi; `public-layout.scss` không còn cảnh báo budget; 3 cảnh báo sẵn có: initial `507.66 kB` / `500 kB`, `search-bar.scss` `6.25 kB` / `6.00 kB`, `book-detail.scss` `6.50 kB` / `6.00 kB`).
+  - **Chưa chạy**: kiểm trực quan tự động trên Chrome do `chrome_devtools` MCP trả lỗi `403` (chưa bật remote debugging trong Chrome); đã khởi chạy thử dev server `127.0.0.1:4298` thành công và đã tắt sạch.
+- **Trạng thái Git**: chuẩn bị commit trên branch `dev-ui` (không push, không merge `dev`/`main`).
+- **Tiếp theo**: owner mở `npm --prefix code/frontend run start -- --port 4298` để xem trực quan ở `1440px`, `1280px`, `1024px`, `820px`, `390px` (cả sáng/tối, search mở rộng, `#lang-menu`, dropdown `Tất cả sách`), rồi quyết định chỉnh tinh hoặc merge vào `dev`.
+
+### 2026-12-21 — CATALOGUE-SIDEBAR-01 — Đồng bộ `dev` vào `dev-ui`, cột lọc sticky & mở sẵn tất cả nhóm lọc
+
+- **Yêu cầu (owner 21/12)**: trên trang sách, cột `Danh mục` sticky dính khi cuộn và tự động mở sẵn toàn bộ nhóm lọc thay vì chỉ `Danh mục`, `Giá`, `Độ tuổi`.
+- **Đồng bộ branch**: gộp `dev` (`cdaf83f`, gồm `CATALOGUE-FILTER-01`, `COMBO-01`, `ORDER-LOT-LIST-01`, `ORDER-ITEM-SAVE-BOOK-01`) vào `dev-ui` (merge `0a24834`). Đã giải quyết 4 xung đột (`public-layout.html` giữ navbar 1 hàng của `NAVBAR-REDESIGN-01` và đổi `Bộ sưu tập ▾` sang link `Combo sách`; `DESIGN.md`, `PROGRESS.md`, `DEV_LOG.md` giữ đủ nội dung hai nhánh).
+- **File thay đổi** (`/Users/daoquanghung/Projects/me-may-ui`, branch `dev-ui`, không đụng checkout chính):
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.ts`: khởi tạo `openGroups` gồm cả 6 key `['category', 'price', 'age', 'level', 'feature', 'topic']` (giữ `onToggle()` và `openSelected()`).
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.scss`: `.catalogue-sidebar` `position: sticky; top: 80px; max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px;` (tablet `721–960px`: `top: 68px; max-height: calc(100dvh - 84px);`).
+  - `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.spec.ts`: cập nhật test assert cả 6 nhóm mở mặc định, đóng tay giữ nguyên đóng, và điều hướng URL có filter tự mở lại nhóm đó.
+  - `docs/product/DESIGN.md`, `docs/specs/CATALOGUE_FILTER.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may-ui/code/frontend`):
+  - `npm test -- --watch=false && npm run build && npm run build:workers`: **`131` file / `1361` test đạt (`29.45s`)**; `build` và `build:workers` đạt (`0` lỗi; không có cảnh báo budget mới ở `public-layout.scss` hay `catalogue-page.scss`; 4 cảnh báo sẵn có: initial `510.67 kB`, `search-bar.scss` `6.25 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`).
+  - **Chưa chạy**: kiểm trình duyệt tự động (Chrome DevTools MCP lỗi `403` từ phiên trước).
+- **Trạng thái Git**: chuẩn bị commit trên `dev-ui` (chưa push, chưa merge `dev`/`main`).
+- **Tiếp theo**: owner kiểm trực quan trang `/sach` ở desktop (`1440px`, `1280px`), tablet (`820px`) và mobile (`390px`), cùng navbar mới có `Combo sách`, trước khi push/merge qua `dev`.
+
+### 2026-12-22 — Merge `dev-ui` (`NAVBAR-REDESIGN-01`, `CATALOGUE-SIDEBAR-01`) vào `dev`
+
+- **Phạm vi**: owner yêu cầu gộp `dev-ui` (`8838dcf8`) về `dev` (`443d61ea`) tại `/Users/daoquanghung/Projects/me-may`. Không push, không đụng `main`, giữ nguyên file chưa theo dõi `docs/specs/VISUAL_SEARCH.md`.
+- **Xung đột**: chỉ 2 file tài liệu (`docs/PROGRESS.md`, `docs/DEV_LOG.md`), toàn bộ code tự merge sạch (gồm cả `catalogue-page.ts`). Đã giữ đủ lịch sử `COMBO-01` + 3 đợt sửa lỗi nhỏ + `NAVBAR-REDESIGN-01` + `CATALOGUE-SIDEBAR-01`, gỡ lưu ý cũ về dropdown Bộ sưu tập trên `dev-ui`.
+- **Kiểm tra sau gộp** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`18.30s`)**; `build` & `build:workers` đạt (`0` lỗi; không có cảnh báo style budget mới ở `public-layout.scss` hay `catalogue-page.scss`; 4 cảnh báo sẵn có: initial `510.72 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`, `search-bar.scss` `6.25 kB`). Chưa chạy backend `verify` vì merge chỉ chạm frontend/tài liệu. Chưa kiểm trình duyệt trực tiếp.
+- **Tiếp theo**: owner kiểm trực quan navbar mới (có `Combo sách`) và cột lọc `/sach` trên `dev`, rồi cho phép push `origin/dev` / merge `main`.
+
+### 2026-12-22 — NAVBAR-REDESIGN-02 + ADMIN-ROW-LINK-01 — Dời search cạnh logo, switch xuống phải ♡, sửa dropdown search & link phủ dòng admin
+
+- **Yêu cầu (owner qua `/grill-me`, 22/12)**:
+  1. Dải đỏ `.utility` chỉ giữ dòng thông điệp chạy căn giữa ở cả desktop & mobile (bỏ 3 MXH và email trên dải đỏ).
+  2. Desktop (`>1080px`): ô tìm kiếm dời cạnh Logo (`left: 0`, nở mượt sang phải `320px`/`400px`); đưa `app-theme-switch` gọn (`46×28px`) và `.lang-switcher` xuống bên phải icon `♡` trên thanh nav trắng. Mobile/Tablet (`≤1080px`): giữ hàng 1 dáng `☰ · Logo · ♡` và đưa Sáng/Tối + 2 nút ngôn ngữ trực tiếp vào chân ngăn kéo `☰`; đồng bộ breakpoint `1080px` ở `search-bar.scss` và `catalogue-page.scss`.
+  3. Dropdown thanh search: sửa lỗi rule chung `form button { width: 100%; margin-top: 1.5rem; }` tràn vào nút `Xóa tất cả` & `×`; bỏ dấu mũi tên `↗` ở cả dòng lịch sử lẫn gợi ý từ khóa; hiện mờ nút `×` (`opacity: 0.55`).
+  4. Bảng quản trị Đơn hàng (`/admin/orders`), Sách (`/admin/sach`), Khách hàng (`/admin/customers`): phủ thẻ `<a class="row-link" draggable="false">` toàn dòng (trừ checkbox và cột Thao tác) để chuột phải/chuột giữa mở tab mới trực tiếp, giữ màu chữ đen đậm không gạch chân.
+- **File thay đổi** (`/Users/daoquanghung/Projects/me-may`, branch `dev`, giữ nguyên `docs/specs/VISUAL_SEARCH.md`):
+  - `code/frontend/src/app/layouts/public-layout/{public-layout.html,public-layout.scss,theme-switch.ts,search-bar.html,search-bar.scss,public-layout.spec.ts,search-bar.spec.ts}`
+  - `code/frontend/src/styles.scss`, `code/frontend/src/_public-theme.scss`, `code/frontend/src/app/app.spec.ts`, `code/frontend/src/app/features/catalogue/catalogue-page/catalogue-page.scss`
+  - `code/frontend/src/app/features/admin/orders/order-list/{order-list.html,order-list.scss,order-list.spec.ts}`
+  - `code/frontend/src/app/features/admin/books/book-list/{book-list.html,book-list.ts,book-list.scss,book-list.spec.ts}`
+  - `code/frontend/src/app/features/admin/customers/customer-list/{customer-list.ts,customer-list.html,customer-list.spec.ts}`, `code/frontend/src/app/features/admin/customers/customer-pages.scss`
+  - `docs/product/DESIGN.md`, `docs/PROGRESS.md`, `docs/DEV_LOG.md`.
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`16.61s`)**; `build` & `build:workers` đạt (`0` lỗi; `initial` giảm còn `509.83 kB`, `search-bar.scss` giảm còn `6.14 kB`, không phát sinh cảnh báo budget mới). Chưa kiểm trình duyệt trực tiếp.
+- **Trạng thái Git**: chuẩn bị commit trên `dev` (chưa push, chưa merge `main`).
+- **Tiếp theo**: owner kiểm trực quan thanh nav, dropdown search, ngăn kéo mobile và thao tác chuột phải mở tab mới ở 3 bảng admin rồi quyết định push `dev`.
+
+### 2026-12-22 — NAVBAR-ALIGN-01 — Cân chiều cao & khoảng cách cụm 3 nút phải header (`♡`, `ThemeSwitch`, `VN ▾`)
+
+- **Nguyên nhân**: `.slider` (`60×34px`) trong `theme-switch.ts` đặt trong ô grid `46×28px` rồi dùng `transform: scale(.74)` — CSS grid không co layout box theo `transform`, khiến `.slider` tràn phải, lệch trái và lệch dọc so với `.lang-trigger` (`min-height: 32px`), tạo khoảng cách không đều giữa 3 nút.
+- **Thay đổi** (`/Users/daoquanghung/Projects/me-may`, branch `dev`, giữ nguyên file chưa theo dõi `docs/specs/VISUAL_SEARCH.md`):
+  - `code/frontend/src/app/layouts/public-layout/theme-switch.ts`: `:host.compact` → `50×28px`, `.theme-switch` `position: relative; display: block; width: 50px; height: 28px;`, `.slider` căn tuyệt đối giữa `translate(-50%,-50%) scale(.8235)` (cả desktop lẫn `@media (max-width: 720px)`).
+  - `code/frontend/src/styles.scss`: `.lang-switcher .lang-trigger` cố định `height: 28px; min-height: 28px; padding: 0 .48rem; box-sizing: border-box;` đồng đều `28px` với `ThemeSwitch`.
+  - `code/frontend/src/app/layouts/public-layout/public-layout.scss`: `.header-right` `gap: .6rem`, `.desktop-prefs` `gap: .75rem`, `.wishlist-link` desktop `34×34px` (giữ `40×40px` trong `@media (max-width: 1080px)`).
+  - `docs/product/DESIGN.md`: cập nhật `46×28px` → `50×28px` (tổng vẫn `395` dòng).
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`25.05s`)**; `build` & `build:workers` đạt (`0` lỗi; không phát sinh cảnh báo style budget mới ở `public-layout.scss`, giữ nguyên 4 cảnh báo cũ: `initial` `509.86 kB`, `search-bar.scss` `6.14 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`). Chưa kiểm trực quan bằng trình duyệt tự động (Chrome DevTools MCP trước đó trả `403`).
+- **Trạng thái Git**: commit trên `dev` (chưa push, chưa merge `main`).
+- **Tiếp theo**: owner kiểm trực quan cụm 3 nút góc phải header trên `dev` rồi quyết định push `origin/dev`.

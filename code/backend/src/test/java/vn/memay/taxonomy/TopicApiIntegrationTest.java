@@ -186,7 +186,7 @@ class TopicApiIntegrationTest extends CatalogueTestSupport {
         var bNoCover = publishedBook("Không ảnh", "PICTURE_BOOK", false);
         jdbc.update("update book_copy set availability='SOLD' where id=?", Long.parseLong(bSoldOnly.id()));
 
-        // Tier test topics + empty + inactive + collection for home shelf ordering
+        // Tier test topics + empty + inactive; an old collection no longer makes a home shelf
         var t1 = createTopic("Thể thao", "the-thao", "Sách vận động", bExplicit.bookCode(), 1, true, true);
         var t2 = createTopic("Công chúa", "cong-chua", null, null, 2, true, false);
         var tNoCover = createTopic("Chưa có ảnh", "chua-co-anh", null, null, 3, true, false);
@@ -215,7 +215,7 @@ class TopicApiIntegrationTest extends CatalogueTestSupport {
                 "shelves", List.of(Map.of("shelfKey", "TOPIC:cong-chua", "bookCodes", List.of(bExplicit.bookCode()))))),
                 true).statusCode()).isEqualTo(400);
 
-        // Home check: topicStrip hides tNoCover, chưa có sách, đang ẩn; shelf order puts TOPIC:the-thao before COLLECTION:combo-thu
+        // Home check: topicStrip hides tNoCover, chưa có sách, đang ẩn; topic shelf shows, collection shelf does not
         var home = tree(anon.send("GET", "/api/v1/home", null, false));
         var strip = home.path("topicStrip");
         assertThat(strip.size()).isEqualTo(2);
@@ -226,8 +226,7 @@ class TopicApiIntegrationTest extends CatalogueTestSupport {
 
         List<String> shelfHrefs = new ArrayList<>();
         home.path("shelves").forEach(s -> shelfHrefs.add(s.path("href").asString()));
-        assertThat(shelfHrefs).contains("/chu-de/the-thao", "/bo-suu-tap/combo-thu");
-        assertThat(shelfHrefs.indexOf("/chu-de/the-thao")).isLessThan(shelfHrefs.indexOf("/bo-suu-tap/combo-thu"));
+        assertThat(shelfHrefs).contains("/chu-de/the-thao").doesNotContain("/bo-suu-tap/combo-thu");
 
         // Clear explicit cover on t1 -> Tier 3 AVAILABLE newest wins
         ownerApi.send("PUT", "/api/v1/admin/topics/" + t1.path("id").asString(), json(Map.of(

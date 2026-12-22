@@ -51,6 +51,8 @@ async function setup(id = '1', queryParams: Record<string, string> = {}, page: a
     catalog: vi.fn(() => of({ items: [], totalPages: 0 })),
     matches: vi.fn(() => of({ items: [] })),
     addItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
+    addCombo: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
+    comboPicker: vi.fn((_q: string) => of([])),
     updateItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 }) as any),
     lots: vi.fn((_all?: boolean) => of(['Lô 1', 'Lô Mỹ 11'])),
     shippingQuote: vi.fn((..._args: any[]) =>
@@ -620,6 +622,82 @@ describe('OrderDetail', () => {
     f.detectChanges();
   }
   const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  it('shows a chip with the combo code that opens the combo in a new tab', async () => {
+    const { f, c } = await setup();
+    const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };
+    c.order.set(billable({ status: 'DRAFT', items: [{ ...line, id: '1', titleSnapshot: 'Alone' }, { ...line, id: '2', titleSnapshot: 'Boxed', comboId: '9', comboCode: 'CB-000001' }] }));
+    await settle(f);
+    const chips = [...f.nativeElement.querySelectorAll('tr[data-item] a.combo-chip')] as HTMLAnchorElement[];
+    expect(chips.map((a) => text(a))).toEqual(['CB-000001']);
+    expect(chips[0].getAttribute('href')).toBe('/admin/combo/9');
+    expect(chips[0].target).toBe('_blank');
+    expect(chips[0].closest('tr')!.dataset['item']).toBe('2');
+  });
+  describe('adding a combo', () => {
+    const body = { comboId: '3', items: [{ bookCopyId: '1', unitPriceVnd: 50000, unitWeightGrams: 100 }], soldOn: '2026-12-19', lotLabel: 'Lô 1' };
+    const refusal = (error: string, fieldErrors: object = {}) => throwError(() => ({ status: 409, error: { error, fieldErrors } }));
+    it('sends the combo with the order version and one request id', async () => {
+      const { c, api } = await setup();
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      c.comboSaved(body);
+      expect(api.addCombo).toHaveBeenCalledExactlyOnceWith('1', { ...body, version: 3, requestId: expect.any(String) });
+    });
+    it('retries a lost answer with exactly the same body', async () => {
+      const { c, api } = await setup();
+      api.addCombo.mockReturnValueOnce(throwError(() => ({ status: 0 })));
+      c.itemForm()!.open(c.order()!);
+      c.comboSaved(body);
+      expect(c.pending()?.kind).toBe('comboAdd');
+      c.retry();
+      expect(api.addCombo).toHaveBeenCalledTimes(2);
+      expect(api.addCombo.mock.calls[1]).toEqual(api.addCombo.mock.calls[0]);
+      expect(api.addCombo.mock.calls[1][1].requestId).toBeTruthy();
+      expect(api.addItem).not.toHaveBeenCalled();
+    });
+    it('closes the box and says it was saved', async () => {
+      const { c } = await setup();
+      const toast = vi.spyOn(TestBed.inject(Toast), 'show');
+      c.itemForm()!.open(c.order()!);
+      c.comboSaved(body);
+      expect(toast).toHaveBeenCalledWith('Đã lưu thao tác.');
+      expect(c.itemForm()!.visible()).toBe(false);
+    });
+    it('asks to pick the combo again when it changed, keeping the box, lot and date', async () => {
+      const { c, api } = await setup();
+      api.addCombo.mockReturnValue(refusal('combo_changed'));
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      const again = vi.spyOn(form, 'comboRefused');
+      c.comboSaved(body);
+      expect(form.error()).toBe('Combo vừa được sửa. Chọn lại combo.');
+      expect(again).toHaveBeenCalledOnce();
+      expect(form.visible()).toBe(true);
+      expect(form.locked()).toBe(false);
+      expect(c.pending()).toBeNull();
+    });
+    it('hands the books the server refused to the form', async () => {
+      const { c, api } = await setup();
+      const fieldErrors = { 'items[1].bookCopyId': ['MM-000002 đã hết.'] };
+      api.addCombo.mockReturnValue(refusal('stock_conflict', fieldErrors));
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      c.comboSaved(body);
+      expect(form.fieldErrors()).toEqual(fieldErrors);
+    });
+    it('has the form read the combo stock again after a stock refusal', async () => {
+      const { c, api } = await setup();
+      const form = c.itemForm()!;
+      form.open(c.order()!);
+      const reread = vi.spyOn(form, 'comboStockChanged');
+      for (const error of ['stock_conflict', 'stock_changed', 'combo_changed']) {
+        api.addCombo.mockReturnValueOnce(refusal(error));
+        c.comboSaved(body);
+      }
+      expect(reread).toHaveBeenCalledTimes(2);
+      expect(form.visible()).toBe(true);
+    });
+  });
   it('marks the draft books that are out of stock', async () => {
     const { f, c } = await setup();
     const line = { sourceType: 'CATALOG', bookCodeSnapshot: 'MM-000001', unitPriceVnd: 1000, quantity: 1, unitWeightGrams: 100, soldOn: '2026-12-17' };

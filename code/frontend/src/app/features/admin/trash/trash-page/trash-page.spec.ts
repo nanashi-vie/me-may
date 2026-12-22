@@ -113,6 +113,7 @@ describe('TrashPage', () => {
   it.each([
     ['version_conflict', 'đã thay đổi'],
     ['book_order_reference', 'còn trong đơn hàng'],
+    ['book_in_combo', 'thuộc combo'],
   ])('reports %s after a refused purge and reloads', (error, text) => {
     const t = setup(null, { purge: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409, error: { error } }))) });
     t.click(t.root.querySelector<HTMLInputElement>('[aria-label="Chọn MM-000007"]'));

@@ -65,10 +65,7 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   var first=tree(anon.send("GET","/api/v1/books?sort=price_asc",null,false));var next=tree(anon.send("GET","/api/v1/books?sort=price_asc&page=1",null,false));assertThat(first.path("items").size()).isEqualTo(20);assertThat(next.path("items").size()).isEqualTo(2);assertThat(first.path("items").get(19).path("bookCode").asString()).isNotEqualTo(next.path("items").get(0).path("bookCode").asString());
   for(String q:List.of("page=-1","sort=arbitrary","age=INVALID","category=INVALID","q="+"x".repeat(201)))assertThat(anon.send("GET","/api/v1/books?"+q,null,false).statusCode()).as(q).isEqualTo(400);
  }
- @Test void activeCollectionsAndContactNoFakeLinks()throws Exception{
-  jdbc.update("insert into collection(name,slug,active) values ('Visible','visible',true),('Hidden','hidden',false)");
-  assertThat(anon.send("GET","/api/v1/collections",null,false).body()).contains("Visible").doesNotContain("Hidden");
-  assertThat(anon.send("GET","/api/v1/collections/hidden",null,false).statusCode()).isEqualTo(404);
+ @Test void taxonomyAndContactNoFakeLinks()throws Exception{
   assertThat(anon.send("GET","/api/v1/taxonomy",null,false).statusCode()).isEqualTo(200);
   var contact=anon.send("GET","/api/v1/contact",null,false);assertThat(contact.statusCode()).isEqualTo(200);assertThat(tree(contact).path("hotlineUrl").isNull()).isTrue();
   assertThat(anon.send("GET","/api/v1/admin/books",null,false).statusCode()).isEqualTo(401);
@@ -174,10 +171,9 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   jdbc.update("insert into listing_feature(listing_id,feature_code,position) values(?,'SOUND',1)",listing(b));
   assertThat(count("books?level=A1&level=B1")).isEqualTo(2);assertThat(count("books?feature=FLAP")).isEqualTo(2);assertThat(count("books?feature=FLAP&feature=SOUND")).isEqualTo(3);
   assertThat(count("books?feature=FLAP&level=A1")).isEqualTo(1);assertThat(count("books?feature=UNKNOWN")).isZero();
-  jdbc.update("insert into collection(name,slug,active) values('Visible','visible',true)");
   jdbc.update("insert into topic(name,slug,active) values('Chủ đề','chu-de',true)");
-  for(var book:List.of(a,b)){jdbc.update("insert into listing_collection(listing_id,collection_id) select ?,id from collection where slug='visible'",listing(book));jdbc.update("insert into listing_topic(listing_id,topic_id) select ?,id from topic where slug='chu-de'",listing(book));}
-  for(String path:List.of("collections/visible","topics/chu-de")){assertThat(count(path)).isEqualTo(2);assertThat(count(path+"?feature=FLAP&level=A1")).isEqualTo(1);assertThat(count(path+"?price=FROM_100K&price=UNDER_30K&level=A2")).isZero();}
+  for(var book:List.of(a,b)){jdbc.update("insert into listing_topic(listing_id,topic_id) select ?,id from topic where slug='chu-de'",listing(book));}
+  for(String path:List.of("topics/chu-de")){assertThat(count(path)).isEqualTo(2);assertThat(count(path+"?feature=FLAP&level=A1")).isEqualTo(1);assertThat(count(path+"?price=FROM_100K&price=UNDER_30K&level=A2")).isZero();}
   for(String q:List.of("price=CHEAP","level=Z9"))assertThat(anon.send("GET","/api/v1/books?"+q,null,false).statusCode()).as(q).isEqualTo(400);
  }
  @Test void bindingWorksWithoutCategoryAndHardcoverIncludesBoardBooks()throws Exception{
