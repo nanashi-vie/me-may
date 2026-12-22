@@ -115,7 +115,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   padding-inline: max(clamp(16px, 3vw, 40px), calc((100% - 1440px) / 2));
 }
 .lang-switcher { position: relative; display: inline-flex; align-items: center; }
-.lang-switcher .lang-trigger { display: inline-flex; align-items: center; gap: .32rem; padding: .3rem .48rem; min-height: 32px; border: 1px solid var(--line, #ddd7ce); border-radius: 8px; background: var(--surface, #fff); color: var(--muted, #6b7280); cursor: pointer; line-height: 1; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+.lang-switcher .lang-trigger { display: inline-flex; align-items: center; gap: .32rem; height: 28px; min-height: 28px; padding: 0 .48rem; box-sizing: border-box; border: 1px solid var(--line, #ddd7ce); border-radius: 8px; background: var(--surface, #fff); color: var(--muted, #6b7280); cursor: pointer; line-height: 1; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
 .lang-switcher .lang-trigger:hover, .lang-switcher .lang-trigger:focus-visible, .lang-switcher .lang-trigger[aria-expanded='true'] { border-color: #c7bfb4; background: var(--surface-soft, #faf9f7); color: var(--ink); }
 .lang-switcher .lang-flag { display: block; flex: 0 0 auto; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px #0000001a; }
 .lang-switcher .lang-chevron { display: block; transition: transform .15s ease; }

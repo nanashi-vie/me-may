@@ -2,11 +2,11 @@
 .header-top-row { display: contents; }
 .brand { grid-column: 1; grid-row: 1; }
 .header-search-row { grid-column: 2; grid-row: 1; width: 100%; min-width: 0; }
-.header-right { grid-column: 4; grid-row: 1; display: inline-flex; align-items: center; gap: .55rem; flex-shrink: 0; }
-.desktop-prefs { display: inline-flex; align-items: center; gap: .55rem; }
+.header-right { grid-column: 4; grid-row: 1; display: inline-flex; align-items: center; gap: .6rem; flex-shrink: 0; }
+.desktop-prefs { display: inline-flex; align-items: center; gap: .75rem; }
 .wishlist-link {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border-radius: 999px;
+  width: 34px; height: 34px; border-radius: 999px;
   color: var(--ink); text-decoration: none;
   transition: color .15s ease, background-color .15s ease;
 }
@@ -76,6 +76,7 @@
   .brand img { width: 34px; height: 34px; }
   .brand-name { font-size: 1.28rem; line-height: 1.1; }
   .header-right { grid-column: auto; grid-row: auto; justify-self: end; }
+  .wishlist-link { width: 40px; height: 40px; }
   .header-search-row {
     position: sticky; top: 0; z-index: 35;
     width: 100%; padding: .42rem 12px .5rem;

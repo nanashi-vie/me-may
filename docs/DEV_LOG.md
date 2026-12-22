@@ -7011,3 +7011,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`16.61s`)**; `build` & `build:workers` đạt (`0` lỗi; `initial` giảm còn `509.83 kB`, `search-bar.scss` giảm còn `6.14 kB`, không phát sinh cảnh báo budget mới). Chưa kiểm trình duyệt trực tiếp.
 - **Trạng thái Git**: chuẩn bị commit trên `dev` (chưa push, chưa merge `main`).
 - **Tiếp theo**: owner kiểm trực quan thanh nav, dropdown search, ngăn kéo mobile và thao tác chuột phải mở tab mới ở 3 bảng admin rồi quyết định push `dev`.
+
+### 2026-12-22 — NAVBAR-ALIGN-01 — Cân chiều cao & khoảng cách cụm 3 nút phải header (`♡`, `ThemeSwitch`, `VN ▾`)
+
+- **Nguyên nhân**: `.slider` (`60×34px`) trong `theme-switch.ts` đặt trong ô grid `46×28px` rồi dùng `transform: scale(.74)` — CSS grid không co layout box theo `transform`, khiến `.slider` tràn phải, lệch trái và lệch dọc so với `.lang-trigger` (`min-height: 32px`), tạo khoảng cách không đều giữa 3 nút.
+- **Thay đổi** (`/Users/daoquanghung/Projects/me-may`, branch `dev`, giữ nguyên file chưa theo dõi `docs/specs/VISUAL_SEARCH.md`):
+  - `code/frontend/src/app/layouts/public-layout/theme-switch.ts`: `:host.compact` → `50×28px`, `.theme-switch` `position: relative; display: block; width: 50px; height: 28px;`, `.slider` căn tuyệt đối giữa `translate(-50%,-50%) scale(.8235)` (cả desktop lẫn `@media (max-width: 720px)`).
+  - `code/frontend/src/styles.scss`: `.lang-switcher .lang-trigger` cố định `height: 28px; min-height: 28px; padding: 0 .48rem; box-sizing: border-box;` đồng đều `28px` với `ThemeSwitch`.
+  - `code/frontend/src/app/layouts/public-layout/public-layout.scss`: `.header-right` `gap: .6rem`, `.desktop-prefs` `gap: .75rem`, `.wishlist-link` desktop `34×34px` (giữ `40×40px` trong `@media (max-width: 1080px)`).
+  - `docs/product/DESIGN.md`: cập nhật `46×28px` → `50×28px` (tổng vẫn `395` dòng).
+- **Kiểm tra đã chạy** (`/Users/daoquanghung/Projects/me-may/code/frontend`): `npm test -- --watch=false && npm run build && npm run build:workers` → **`131` file / `1389` test đạt (`25.05s`)**; `build` & `build:workers` đạt (`0` lỗi; không phát sinh cảnh báo style budget mới ở `public-layout.scss`, giữ nguyên 4 cảnh báo cũ: `initial` `509.86 kB`, `search-bar.scss` `6.14 kB`, `order-detail.scss` `6.18 kB`, `book-detail.scss` `6.74 kB`). Chưa kiểm trực quan bằng trình duyệt tự động (Chrome DevTools MCP trước đó trả `403`).
+- **Trạng thái Git**: commit trên `dev` (chưa push, chưa merge `main`).
+- **Tiếp theo**: owner kiểm trực quan cụm 3 nút góc phải header trên `dev` rồi quyết định push `origin/dev`.

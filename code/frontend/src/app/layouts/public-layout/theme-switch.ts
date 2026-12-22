@@ -62,18 +62,18 @@ const STAR = 'M0 10C10 10 10 10 0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 1
     .s4 { width:18px; top:0; left:18px; animation-delay:1.3s; }
     @keyframes cloud { 40% { transform:translateX(4px); } 80% { transform:translateX(-4px); } }
     @keyframes twinkle { 40% { transform:scale(1.2); } 80% { transform:scale(.8); } }
-    :host.compact { flex:0 0 46px; width:46px; height:28px; }
-    :host.compact .theme-switch { width:46px; height:28px; }
+    :host.compact { flex:0 0 50px; width:50px; height:28px; }
+    :host.compact .theme-switch { position:relative; display:block; width:50px; height:28px; }
     :host.compact .theme-switch:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
-    :host.compact .slider { transform:scale(.74); transform-origin:center; }
+    :host.compact .slider { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.8235); transform-origin:center; }
     :host-context(.mobile-sidebar).compact .theme-switch:focus-visible { outline-color:#fff; }
     @media (max-width: 720px) {
       :host { flex:0 0 48px; width:48px; height:38px; }
       .theme-switch { width:48px; height:38px; }
       .slider { transform:scale(.78); transform-origin:center; }
-      :host.compact { flex:0 0 46px; width:46px; height:28px; }
-      :host.compact .theme-switch { width:46px; height:28px; }
-      :host.compact .slider { transform:scale(.74); }
+      :host.compact { flex:0 0 50px; width:50px; height:28px; }
+      :host.compact .theme-switch { width:50px; height:28px; }
+      :host.compact .slider { transform:translate(-50%,-50%) scale(.8235); }
     }
     @media (prefers-reduced-motion: reduce) {
       * { animation:none !important; transition:none !important; }
