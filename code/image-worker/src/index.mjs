@@ -17,6 +17,8 @@ function encode(args, signal) {
     let output = '';
     let stderr = '';
     let problem;
+    // First of all: without this listener a failed spawn ends the worker. 'close' still follows and settles the job.
+    child.on('error', error => { problem ??= error.code; });
     const kill = reason => {
       problem ??= reason;
       try {
@@ -28,15 +30,15 @@ function encode(args, signal) {
     const abort = () => kill('ABORT_ERR');
     signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(() => kill('ETIMEDOUT'), 180_000);
-    child.stdout.setEncoding('utf8').on('data', chunk => {
+    // Out of file handles, the child has no streams at all.
+    child.stdout?.setEncoding('utf8').on('data', chunk => {
       output += chunk;
       if (output.length > 64 * 1024) kill('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
     });
-    child.stderr.setEncoding('utf8').on('data', chunk => {
+    child.stderr?.setEncoding('utf8').on('data', chunk => {
       stderr += chunk;
       if (stderr.length > 64 * 1024) kill('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
     });
-    child.on('error', error => { problem ??= error.code; });
     child.on('close', code => {
       clearTimeout(timer);
       signal.removeEventListener('abort', abort);
@@ -56,8 +58,8 @@ function encode(args, signal) {
         reject(new Error('encode_failed'));
       }
     });
-    child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify(args));
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(JSON.stringify(args));
   });
 }
 

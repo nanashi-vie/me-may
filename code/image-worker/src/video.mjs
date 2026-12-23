@@ -9,6 +9,9 @@ import { recipes } from './recipes.mjs';
 const exec = promisify(execFile);
 // Shorter than the parent's 180 seconds, so a hung ffmpeg fails here first; index.mjs kills the group on abort.
 const timeoutMs = 150_000;
+// A video cut off on its way here still claims its full length and encodes without an error, only shorter.
+// Not in the recipe, whose registered hash must not change.
+const minOutputSeconds = 4;
 
 const failure = code => Object.assign(new Error(code), { code });
 
@@ -40,12 +43,15 @@ export async function processVideo({ inputPath, outputDir, mediaId, generationId
   // The upload is untrusted: force the MP4/MOV demuxer and let it read local files only.
   const source = ['-protocol_whitelist', 'file', '-f', 'mov'];
 
-  const { stdout } = await tool('ffprobe', ['-v', 'error', ...source, '-select_streams', 'v:0',
-    '-show_entries', 'stream=codec_type,duration:format=duration', '-of', 'json', inputPath]);
-  const { streams, format } = JSON.parse(stdout);
-  const duration = Number(streams?.[0]?.duration ?? format?.duration);
-  if (!streams?.length || !Number.isFinite(duration)) throw failure('invalid_video');
-  if (duration < recipe.minSeconds) throw failure('video_too_short');
+  async function seconds(path) {
+    const { stdout } = await tool('ffprobe', ['-v', 'error', ...source, '-select_streams', 'v:0',
+      '-show_entries', 'stream=codec_type,duration:format=duration', '-of', 'json', path]);
+    const { streams, format } = JSON.parse(stdout);
+    const duration = Number(streams?.[0]?.duration ?? format?.duration);
+    if (!streams?.length || !Number.isFinite(duration)) throw failure('invalid_video');
+    return duration;
+  }
+  if (await seconds(inputPath) < recipe.minSeconds) throw failure('video_too_short');
 
   const { width, height } = recipe;
   const video = join(outputDir, height + '.mp4');
@@ -57,6 +63,7 @@ export async function processVideo({ inputPath, outputDir, mediaId, generationId
     '-c:v', 'libx264', '-preset', 'medium', '-profile:v', 'high',
     '-b:v', recipe.bitrate, '-maxrate', '900k', '-bufsize', '1400k',
     '-threads', '1', '-movflags', '+faststart', video]);
+  if (await seconds(video) < minOutputSeconds) throw failure('invalid_video');
   await tool('ffmpeg', ['-nostdin', '-v', 'error', '-i', video,
     '-frames:v', '1', '-q:v', '3', '-map_metadata', '-1', poster]);
 

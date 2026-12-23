@@ -107,6 +107,8 @@ Mục `Livestream` trong sidebar, dưới `Đơn hàng`. Có link `Mở phòng l
   `faststart`, bỏ tiếng và metadata. Video có cờ xoay ra đúng chiều. `640.jpg` là hình đầu.
 - Một job một lúc, giới hạn container 1 CPU, 768 MB. Hủy job thì ffmpeg cũng bị giết theo.
 - Đăng ký recipe và rollout: [mục V58](../runbooks/ROLLOUT_CHECKS.md#khung-livestream-ở-trang-chủ-v58-2312).
+- Nén xong mà `640.mp4` ngắn hơn **4 giây** thì báo `invalid_video`: file bị cắt cụt lúc xuất hoặc tải lên vẫn khai đủ
+  độ dài và vẫn nén được. Số này nằm trong `video.mjs`, không nằm trong recipe, nên hash `live-v1` không đổi.
 
 ## Giới hạn đã biết
 

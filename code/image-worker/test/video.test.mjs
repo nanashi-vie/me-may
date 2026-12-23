@@ -131,6 +131,16 @@ test('rejects a renamed image, a playlist, sound only and an oversized file', as
   await reject(path => writeFile(path, ''));
 });
 
+test('rejects a video whose end never arrived, though its header promises 10 seconds', async t => {
+  const { root, args } = await fixture(t);
+  const whole = join(root, 'whole.mp4');
+  await ffmpeg([...colour('360x640', 10), ...h264, '-movflags', '+faststart', whole]);
+  const data = await readFile(whole);
+  await writeFile(args.inputPath, data.subarray(0, Math.floor(data.length / 5)));
+  assert.equal(Number((await probe(args.inputPath)).format.duration), 10, 'the input still claims 10 seconds');
+  await assert.rejects(processVideo(args), { code: 'invalid_video' });
+});
+
 async function bannerJob(t, seconds, size = '360x640') {
   const root = await mkdtemp(join(tmpdir(), 'memay-video-job-'));
   t.after(() => rm(root, { recursive: true, force: true }));
