@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, output, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,6 +7,8 @@ import { OrderApi } from '../order-api';
 import { LotChange, LotRow } from '../order-models';
 import { fold } from '../order-item-form/category-match';
 
+/** The first thing to use in the open task: the name, the lot to move to, or Hủy. */
+const TASK = '.task :is(input, select, button)';
 type Task = { kind: 'create' } | { kind: 'rename' | 'delete'; id: string };
 /** The official list of lots: create, rename, and remove one by moving its books to the right lot. */
 @Component({
@@ -18,6 +20,7 @@ type Task = { kind: 'create' } | { kind: 'rename' | 'delete'; id: string };
 export class LotManager {
   private readonly api = inject(OrderApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   /** The list changed; null when a lot was only created. */
   readonly changed = output<LotChange | null>();
@@ -40,6 +43,8 @@ export class LotManager {
   /** The change being sent, kept after a lost answer so a retry can still tell the page what happened. */
   private sent: LotChange | null = null;
   private unsure: LotChange | null = null;
+  /** The button that opened the task. */
+  private opener: Element | null = null;
   open() {
     this.query.set('');
     this.notice.set('');
@@ -69,7 +74,23 @@ export class LotManager {
   }
   begin(task: Task, name = '') {
     this.notice.set('');
+    this.opener = document.activeElement;
     this.start(task, name);
+    this.focus(() => TASK);
+  }
+  cancel() {
+    this.start(null);
+    this.focus(() => this.opener);
+  }
+  /** The buttons of a task disappear or lock when used, which would drop the keyboard out of the box. */
+  private focus(target: () => string | Element | null) {
+    afterNextRender(
+      () => {
+        const to = target();
+        (typeof to === 'string' ? this.dialog().nativeElement.querySelector<HTMLElement>(to) : (to as HTMLElement | null))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
   doing(lot: LotRow, kind: Task['kind']) {
     const t = this.task();
@@ -113,6 +134,9 @@ export class LotManager {
       next: (r) => {
         this.busy.set(false);
         const [change, notice] = done(r);
+        // A deleted lot takes its row along.
+        const gone = this.task()?.kind === 'delete';
+        this.focus(() => (gone ? 'input[name=lot-search]' : this.opener));
         this.start(null);
         this.notice.set(notice);
         this.load();
@@ -120,6 +144,7 @@ export class LotManager {
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
+        this.focus(() => (this.task() ? TASK : 'input[name=lot-search]'));
         this.refused(e);
       },
     });

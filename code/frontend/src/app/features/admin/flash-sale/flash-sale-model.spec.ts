@@ -33,6 +33,7 @@ describe('flash sale model', () => {
 
   it('parses codes', () => {
     expect(parseBookCodes('mm-1, MM-2\n\nmm-1  MM-3')).toEqual(['MM-1', 'MM-2', 'MM-3']);
+    for (const empty of ['', '  \n\t', ' , ,']) expect(parseBookCodes(empty), JSON.stringify(empty)).toEqual([]);
   });
 
   it('sorts and picks default campaign', () => {

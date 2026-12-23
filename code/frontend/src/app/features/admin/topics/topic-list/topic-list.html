@@ -174,7 +174,7 @@
   </ul>
 </section>
 
-<dialog #formDialog class="topic-form-dialog" aria-labelledby="topic-form-title" (cancel)="onFormCancel($event)">
+<dialog #formDialog class="topic-form-dialog" aria-labelledby="topic-form-title" (cancel)="onFormCancel($event)" (close)="onFormClosed()">
   <div class="dialog-head">
     <h2 id="topic-form-title">{{ editing() ? 'Chỉnh sửa chủ đề' : 'Tạo chủ đề mới' }}</h2>
     <button type="button" class="secondary" aria-label="Đóng" (click)="closeFormModal()">✕</button>

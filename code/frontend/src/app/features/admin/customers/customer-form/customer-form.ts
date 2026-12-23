@@ -182,6 +182,14 @@ export class CustomerForm {
     event.preventDefault();
     this.requestClose();
   }
+  /** Chrome closes a dialog on a second Escape without asking the page: unsaved changes, or a save on its way, bring it back. */
+  onClosed() {
+    const el = this.dialog()?.nativeElement;
+    if (!this.visible() || !el || el.open) return;
+    if (!this.busy() && !this.form.dirty) this.requestClose();
+    else if (typeof el.showModal === 'function') el.showModal();
+    else el.setAttribute('open', '');
+  }
   onBackdrop(event: MouseEvent) {
     if (event.target === this.dialog()?.nativeElement) this.requestClose();
   }

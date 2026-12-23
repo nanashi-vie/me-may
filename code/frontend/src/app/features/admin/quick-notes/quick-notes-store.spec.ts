@@ -196,12 +196,34 @@ describe('when it asks', () => {
     expect(reads).toHaveLength(5);
   });
 
-  it('lets go of the places when the session ends with the dialog open', () => {
+  it('coming back to the tab asks once, but only a press or a key starts the 10 minutes again', () => {
+    create();
+    answer([]);
+    show('hidden');
+    vi.advanceTimersByTime(30 * MIN);
+    show('visible');
+    expect(reads).toHaveLength(2);
+    answer([]);
+    vi.advanceTimersByTime(5 * MIN);
+    expect(reads).toHaveLength(2);
+    press();
+    expect(reads).toHaveLength(3);
+    answer([]);
+    vi.advanceTimersByTime(MIN);
+    expect(reads).toHaveLength(4);
+  });
+
+  it('gives the dialog the newest copy of one note, and shows the others too', () => {
     const store = create();
-    store.hold('dialog', true);
-    user.set(null);
-    TestBed.tick();
-    expect(store.held()).toBe(false);
+    answer([note('1'), note('2')]);
+    const got: (QuickNote | null)[] = [];
+    store.latest('1').subscribe((n) => got.push(n));
+    answer([note('1', { text: 'Máy khác', version: 4 }), note('3')]);
+    expect(got[0]).toMatchObject({ text: 'Máy khác', version: 4 });
+    expect(ids(store).sort()).toEqual(['1', '3']);
+    store.latest('1').subscribe((n) => got.push(n));
+    answer([]);
+    expect(got[1]).toBeNull();
   });
 
   it('removes its timer and listeners on destroy', () => {

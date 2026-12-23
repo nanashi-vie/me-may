@@ -45,12 +45,12 @@ export function insertMention(text: string, start: number, caret: number, label:
   return { text: head + (rest.startsWith(' ') ? rest.slice(1) : rest), caret: head.length };
 }
 
-/** Splits around the first whole "@label"; "@Leona" is not "@Leo". The tag is empty when it is not there. */
+/** Splits around the first whole "@label"; "@Leona" and "@Leo.shop" are not "@Leo". The tag is empty when it is not there. */
 export function splitMention(text: string, label: string | null | undefined) {
   const tag = '@' + label;
   for (let at = label ? text.indexOf(tag) : -1; at >= 0; at = text.indexOf(tag, at + 1)) {
     const after = text.slice(at + tag.length);
-    if (!/^[\p{L}\p{N}\p{M}_]/u.test(after)) return { before: text.slice(0, at), tag, after };
+    if (!/^[.-]?[\p{L}\p{N}\p{M}_]/u.test(after)) return { before: text.slice(0, at), tag, after };
   }
   return { before: text, tag: '', after: '' };
 }
@@ -70,6 +70,6 @@ export function noteTone(note: QuickNote): number | null {
 /** Hours leave a minute of slack, since the clock here may be that far behind. */
 export function remaining(ms: number): string {
   if (ms < HOUR) return `còn ${Math.max(1, Math.ceil(ms / 60_000))} phút`;
-  if (ms < 24 * HOUR) return `còn ${Math.ceil((ms - 60_000) / HOUR)} tiếng`;
-  return `còn ${Math.round(ms / (24 * HOUR))} ngày`;
+  const hours = Math.ceil((ms - 60_000) / HOUR);
+  return hours < 24 ? `còn ${hours} tiếng` : `còn ${Math.max(1, Math.round(ms / (24 * HOUR)))} ngày`;
 }

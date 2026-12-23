@@ -57,6 +57,12 @@ export class ShiftEditDialog {
     this.close();
   }
 
+  /** Chrome closes a dialog on a second Escape without asking the page; the answer to the save still needs it. */
+  closed() {
+    const dialog = this.dialog().nativeElement;
+    if (this.busy() && !dialog.open) dialog.showModal();
+  }
+
   async save() {
     const shift = this.shift();
     if (!shift || this.busy()) return;

@@ -198,6 +198,26 @@ li {
   color: var(--admin-danger-hover);
   font-size: 0.9rem;
   font-weight: 600;
+
+  a {
+    color: inherit;
+  }
+
+  button {
+    display: block;
+    margin-top: 8px;
+  }
+}
+.theirs {
+  display: block;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--line);
+  color: var(--ink);
+  background: #f9fafb;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 footer {
   justify-content: flex-end;

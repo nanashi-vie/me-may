@@ -9,7 +9,7 @@
       <div class="heading-actions">
         <a class="primary button" routerLink="/admin/orders/new">＋ Tạo đơn hàng</a>
         <div class="sales-export-wrap" (keydown.escape)="exportOpen() && closeExport()">
-          <app-action-menu label="Thao tác khác" [items]="headerMenu" (pick)="runHeaderAction($event)" />
+          <app-action-menu label="Thao tác khác" [items]="headerMenu()" (pick)="runHeaderAction($event)" />
           @if (exportOpen()) {
             <form
               id="sales-export"

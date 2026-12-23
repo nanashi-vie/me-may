@@ -146,7 +146,9 @@ public class QuickNoteService {
         return now.plus(Duration.ofHours(ttlHours));
     }
 
+    /** One at a time, since two devices saving together would both count the notes before either is there. */
     private void requireRoom(Instant now) {
+        jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.quick-notes.limit'))");
         if (jdbc.queryForObject("select count(*) from quick_note where done_at is null and expires_at>?", Integer.class, Timestamp.from(now)) >= LIMIT)
             throw new AdminApiException(409, "quick_note_limit");
     }

@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AuthService } from '../../../core/auth/auth.service';
 import { CustomerApi } from '../customers/customer-api';
 import { CustomerSummary, Page } from '../customers/customer-models';
 import { QuickNoteApi } from './quick-note-api';
@@ -35,9 +37,17 @@ function setup() {
   const customers = {
     list: vi.fn((_: unknown) => { const s = new Subject<Page<CustomerSummary>>(); searches.push(s); return s; }),
   };
-  const store = { saved: vi.fn(), load: vi.fn(), hold: vi.fn() };
+  const latest: Subject<QuickNote | null>[] = [];
+  const store = {
+    saved: vi.fn(), hold: vi.fn(), markSeen: vi.fn(),
+    latest: vi.fn((_: string) => { const s = new Subject<QuickNote | null>(); latest.push(s); return s; }),
+  };
+  const user = signal<{ id: number } | null>({ id: 1 });
+  const refreshed: Subject<unknown>[] = [];
+  const auth = { user, refresh: vi.fn(() => { const s = new Subject<unknown>(); refreshed.push(s); return s; }) };
   TestBed.configureTestingModule({
     providers: [
+      { provide: AuthService, useValue: auth },
       { provide: QuickNoteApi, useValue: api },
       { provide: CustomerApi, useValue: customers },
       { provide: QuickNotesStore, useValue: store },
@@ -50,7 +60,7 @@ function setup() {
   const area = el.querySelector('textarea')!;
   const flush = () => { fixture.detectChanges(); TestBed.tick(); fixture.detectChanges(); };
   return {
-    api, customers, store, fixture, el, area, replies, searches, flush,
+    api, customers, store, auth, user, refreshed, latest, fixture, el, area, replies, searches, flush,
     dialog: el.querySelector('dialog')!,
     open: (existing?: QuickNote, focus: 'text' | 'ttl' = 'text') => {
       if (existing) fixture.componentInstance.edit(existing, focus);
@@ -78,6 +88,10 @@ function setup() {
     options: () => [...el.querySelectorAll<HTMLElement>('[role=option]')],
     text: (selector: string) => el.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
     submit: () => el.querySelector<HTMLButtonElement>('button[type=submit]')!,
+    /** The answer to a save. */
+    fails: (status: number, error: object) => { replies.at(-1)!.error(failure(status, error)); flush(); },
+    /** What the browser does on Escape. */
+    cancel: () => { el.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })); flush(); },
   };
 }
 
@@ -287,7 +301,8 @@ it('Escape closes the suggestions first, then the dialog', () => {
   expect(t.options()).toHaveLength(0);
   expect(t.dialog.open).toBe(true);
   expect(t.key('Escape').defaultPrevented).toBe(false);
-  t.dialog.dispatchEvent(new Event('cancel', { cancelable: true })); // what the browser does next
+  t.type('');
+  t.cancel();
   expect(t.dialog.open).toBe(false);
   expect(closed).toHaveBeenCalledTimes(1);
 });
@@ -355,17 +370,169 @@ it('never sends twice, and keeps the words after a lost connection', () => {
   expect(t.api.create).toHaveBeenCalledTimes(2);
 });
 
-it('saves over another device only after saying so', () => {
+const conflict = { error: 'version_conflict', currentVersion: 5 };
+const theirs = { ...note, text: '@Leo đã CK rồi', version: 5 };
+/** Changed here and, before the save, on another device too. */
+function clash(answer: QuickNote | null = theirs) {
   const t = setup();
   t.open(note);
   t.type('@Leo mai');
   t.key('Enter');
-  t.replies[0].error(failure(409, { error: 'version_conflict', currentVersion: 5 }));
+  t.fails(409, conflict);
+  expect(t.submit().disabled).toBe(true); // still looking for the other words
+  t.latest[0].next(answer);
   t.flush();
-  expect(t.text('[role=alert]')).toBe('Ghi chú vừa được sửa ở máy khác. Kiểm tra rồi lưu lại.');
-  expect(t.store.load).toHaveBeenCalled();
+  return t;
+}
+
+it('shows the words of the other device before anything is saved over them', () => {
+  const t = clash();
+  expect(t.store.latest).toHaveBeenCalledWith('7');
+  expect(t.store.markSeen).toHaveBeenCalledWith('7');
+  expect(t.text('[role=alert]')).toBe('Máy khác vừa sửa ghi chú này thành: @Leo đã CK rồi');
+  expect(t.area.value).toBe('@Leo mai');
+  expect(t.submit().textContent).toBe('Lưu đè');
+  expect(t.api.update).toHaveBeenCalledTimes(1);
   t.key('Enter');
+  expect(t.api.update).toHaveBeenLastCalledWith('7', 5, { text: '@Leo mai', mention: note.mention });
+});
+
+it('takes the words of the other device instead', () => {
+  const t = clash();
+  [...t.el.querySelectorAll('button')].find((b) => b.textContent === 'Dùng bản đó')!.click();
+  t.flush();
+  expect(t.area.value).toBe('@Leo đã CK rồi');
+  expect(document.activeElement).toBe(t.area);
+  expect(t.text('[role=alert]')).toBeNull();
+  expect(t.submit().textContent).toBe('Lưu');
+  t.dialog.click(); // nothing of one's own is left to lose
+  expect(t.dialog.open).toBe(false);
+});
+
+it('asks again when the note changes a second time', () => {
+  const t = clash();
+  t.key('Enter');
+  t.fails(409, conflict);
+  t.latest[1].next({ ...theirs, text: 'Bản thứ ba', version: 6 });
+  t.flush();
+  expect(t.text('[role=alert]')).toContain('Bản thứ ba');
+  expect(t.api.update).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ['only the time changed there', note.text],
+  ['both wrote the same', '@Leo mai'],
+])('saves without asking when %s', (_, text) => {
+  const t = clash({ ...note, text, version: 5 });
+  expect(t.api.update).toHaveBeenCalledTimes(2);
   expect(t.api.update.mock.lastCall![1]).toBe(5);
+  expect(t.text('[role=alert]')).toBeNull();
+});
+
+it('turns the edit into a new note when the other device finished it meanwhile', () => {
+  const t = clash(null);
+  expect(t.text('[role=alert]')).toBe('Ghi chú đã hết hạn hoặc đã xong. Lưu lại để tạo mới.');
+  t.key('Enter');
+  expect(t.api.create).toHaveBeenCalledWith({ text: '@Leo mai', mention: note.mention, ttlHours: 24 });
+});
+
+it.each(['fails', 'has nothing newer'])('never saves over words it could not show, when the read %s', (how) => {
+  const t = setup();
+  t.open(note);
+  t.type('@Leo mai');
+  t.key('Enter');
+  t.fails(409, conflict);
+  if (how === 'fails') t.latest[0].error(failure(0, {}));
+  else t.latest[0].next(note);
+  t.flush();
+  expect(t.text('[role=alert]')).toBe('Máy khác vừa sửa ghi chú này nhưng chưa tải được bản đó. Bấm Lưu để thử lại.');
+  expect(t.api.update).toHaveBeenCalledTimes(1);
+  t.key('Enter');
+  expect(t.api.update.mock.lastCall![1]).toBe(3);
+});
+
+it('keeps the words when the session ended, and goes on after signing in elsewhere', () => {
+  const t = setup();
+  t.open();
+  t.type('Một');
+  t.key('Enter');
+  t.user.set(null);
+  t.fails(401, {});
+  expect(t.dialog.open).toBe(true);
+  expect(t.area.value).toBe('Một');
+  expect(t.text('[role=alert]')).toBe('Phiên đã hết nên ghi chú chưa được lưu. Đăng nhập lại ở tab mới rồi quay lại đây bấm Lưu.');
+  const link = t.el.querySelector<HTMLAnchorElement>('[role=alert] a')!;
+  expect([link.getAttribute('href'), link.target]).toEqual(['/admin/dang-nhap', '_blank']);
+  window.dispatchEvent(new Event('focus'));
+  t.refreshed[0].next(null); // not yet
+  t.flush();
+  expect(t.text('[role=alert]')).not.toBeNull();
+  window.dispatchEvent(new Event('focus'));
+  t.user.set({ id: 1 });
+  t.refreshed[1].next({ id: 1 });
+  t.flush();
+  expect(t.text('[role=alert]')).toBeNull();
+  window.dispatchEvent(new Event('focus'));
+  expect(t.auth.refresh).toHaveBeenCalledTimes(2);
+  t.key('Enter');
+  expect(t.api.create).toHaveBeenCalledTimes(2);
+});
+
+it('asks for the user again when the save worked without coming back to the window', () => {
+  const t = setup();
+  t.open();
+  t.type('Một');
+  t.user.set(null);
+  t.key('Enter');
+  t.replies[0].next(note);
+  expect(t.auth.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('leaves the session alone while the dialog is closed', () => {
+  const t = setup();
+  t.user.set(null);
+  window.dispatchEvent(new Event('focus'));
+  expect(t.auth.refresh).not.toHaveBeenCalled();
+});
+
+it('Escape asks before changed words are lost', () => {
+  const t = setup();
+  const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  t.open(note);
+  t.type('@Leo mai');
+  t.cancel();
+  expect(ask).toHaveBeenCalledWith('Bỏ chữ vừa viết trong ghi chú?');
+  expect(t.dialog.open).toBe(true);
+  expect(t.area.value).toBe('@Leo mai');
+  ask.mockReturnValue(true);
+  t.cancel();
+  expect(t.dialog.open).toBe(false);
+  t.open(note);
+  t.cancel();
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(t.dialog.open).toBe(false);
+});
+
+it('comes back when the browser closes it by force, so a failed save is still told', () => {
+  const t = setup();
+  const closed = vi.fn();
+  t.fixture.componentInstance.closed.subscribe(closed);
+  const force = () => { t.dialog.close(); t.dialog.dispatchEvent(new Event('close')); t.flush(); };
+  t.open();
+  t.type('Một');
+  t.key('Enter');
+  force();
+  expect(t.dialog.open).toBe(true);
+  t.fails(0, {});
+  expect(t.text('[role=alert]')).toBe('Chưa lưu được ghi chú. Thử lại.');
+  force(); // the words are still not saved
+  expect(t.dialog.open).toBe(true);
+  expect(closed).not.toHaveBeenCalled();
+  t.type('');
+  force();
+  expect(t.dialog.open).toBe(false);
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(t.store.hold).toHaveBeenLastCalledWith('dialog', false);
 });
 
 it('explains the limit and field errors', () => {
