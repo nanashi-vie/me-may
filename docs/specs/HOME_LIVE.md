@@ -233,10 +233,10 @@ Migration `V58__home_live.sql`, chỉ thêm và nới ràng buộc:
 
 ## 9. Thứ tự triển khai
 
-1. Build và ghim image worker mới (có ffmpeg và `live-v1`), cập nhật compose trên Dell. Worker mới vẫn xử lý ảnh như cũ.
-2. Deploy backend (V58), rồi đăng ký recipe `live-v1` theo [runbook ảnh](../runbooks/IMAGE_OPERATIONS.md). Chưa đăng ký thì
-   tải clip trả 503, các phần khác chạy bình thường.
-3. Deploy frontend. Backend phải lên trước frontend.
+1. Build và ghim image worker mới (có ffmpeg và `live-v1`), cập nhật compose trên Dell, đăng ký recipe `live-v1` theo
+   [runbook ảnh](../runbooks/IMAGE_OPERATIONS.md). Làm xong **trước khi merge `main`**. Worker mới vẫn xử lý ảnh như cũ.
+   Chưa đăng ký thì tải clip trả 503, các phần khác chạy bình thường.
+2. Merge `main`: backend (V58) và frontend cùng lên, không chọn được thứ tự. Frontend lên trước cũng không sao: chưa có khung.
 
 Quay lui frontend thì khung biến mất, không cần đụng dữ liệu. Khi hoàn tất, chuyển contract vào `docs/product/`, cập nhật
 [thiết kế](../product/DESIGN.md) và [nghiệp vụ](../context/BUSINESS.md), rồi xóa spec này.

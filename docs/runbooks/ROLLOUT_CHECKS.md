@@ -360,8 +360,8 @@ Các bước:
    - Qua website (không gọi thẳng backend), với đường dẫn video của clip thử:
      `curl -sD - -o /dev/null -H 'Range: bytes=0-1' "https://<website>/api/v1/live/clips/<id>/video"`
      phải ra `206` kèm `Content-Range`.
-   - Bấm `Bắt đầu live` là **khách thật** thấy khung. Làm lúc tiệm đang live thật trên TikTok; nếu không thì chọn
-     giờ vắng và bấm `Kết thúc` ngay khi xem xong. Bấm `Bắt đầu live`, mở trang chủ ở cửa sổ ẩn danh: thấy khung và clip, bấm sang đúng phòng live.
+   - Bấm `Bắt đầu live` là **khách thật** thấy khung, nên chỉ thử lúc tiệm đang live thật trên TikTok; chưa live thì
+     để lại bước này. Bấm xong mở trang chủ ở cửa sổ ẩn danh: thấy khung và clip, bấm sang đúng phòng live.
      `Kết thúc`, khung mất trong 60 giây. Xóa clip thử.
    - STAFF không thấy nút và mục `Livestream`.
 6. Rollback: **chỉ lùi code, không đảo V58**. Trước đó tắt live và chờ không còn clip `Đang xử lý` (backend hoặc
