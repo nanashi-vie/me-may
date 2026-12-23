@@ -92,8 +92,8 @@ public class BookCommandService {
         books.saveAndFlush(b);
         l.bookCopyId = b.id;
         listings.saveAndFlush(l);
-        mappings(l, w);
-        variants.save(b.id, w.variants());
+        insertAges(l.id, w.ageGroups());
+        variants.save(b.id, List.of(), w.variants());
         em.flush();
         return new CreatedAggregate(b, l);
     }
@@ -125,7 +125,7 @@ public class BookCommandService {
         var topicIds = options != null && options.topicsSupplied() ? validateTopics(options.topicIds(), Set.of()) : List.<Long>of();
         var aggregate = createAggregate(actor, input, unitPrice, false, box);
         if (!featureCodes.isEmpty()) features.save(aggregate.listing().id, featureCodes);
-        if (!topicIds.isEmpty()) saveTopics(aggregate.listing().id, topicIds);
+        insertTopics(aggregate.listing().id, topicIds);
         var result = mapper.detail(aggregate.book(), aggregate.listing());
         var snapshot = audit.snapshot(result);
         snapshot.put("source", "IMPORT");
@@ -165,7 +165,7 @@ public class BookCommandService {
         access.requireOwner(actor);
         if (input == null || input.uploadSessionId() == null)
             throw AdminApiException.field("uploadSessionId", "Thiếu phiên ảnh");
-        var w = timings.measure("validation", () -> validation.normalize(BookEntryInput.resolve(input.write(),null,options,variants)));
+        var w = timings.measure("validation", () -> validation.normalize(BookEntryInput.resolve(input.write(),null,options)));
         var assignments = assignments(input.media());
         var canonical = new BookCreate(w, input.uploadSessionId(), assignments, input.confirmedActualCopy());
         Object fingerprintInput=options.unitSupplied()?java.util.Arrays.asList(canonical,options.unitPrice()):canonical;
@@ -214,7 +214,7 @@ public class BookCommandService {
         var topicIds = options.topicsSupplied() ? validateTopics(options.topicIds(), Set.of()) : List.<Long>of();
         var aggregate = createAggregate(actor, w, options.unitPrice(),target==Publication.ARCHIVED,options.storageBoxNumber());
         features.save(aggregate.listing().id,codes);
-        if (!topicIds.isEmpty()) saveTopics(aggregate.listing().id, topicIds);
+        insertTopics(aggregate.listing().id, topicIds);
         var b = aggregate.book();
         var l = aggregate.listing();
         long id = b.id;
@@ -286,7 +286,7 @@ public class BookCommandService {
         if (b.version != version)
             throw AdminApiException.conflict(b.version);
         var before = mapper.detail(b, l);
-        var w = validation.normalize(BookEntryInput.resolve(input,before,options,variants));
+        var w = validation.normalize(BookEntryInput.resolve(input,before,options));
         Integer storageBox = options.storageBoxSupplied() ? options.storageBoxNumber() : b.storageBoxNumber;
         storageBoxes.requireExisting(storageBox);
         Long unitPrice=options.unitSupplied()?options.unitPrice():b.unitPricePerKgVnd;
@@ -294,9 +294,9 @@ public class BookCommandService {
             if (l.publicationStatus == Publication.ARCHIVED) {
                 validation.validateArchived(w);
             } else {
-                validation.validateWrite(w);
-                if (before.binding() != null || !Objects.equals(before.categoryCode(), w.categoryCode()))
-                    validation.requireBinding(w.categoryCode(), w.binding());
+                var errors = validation.publishedErrors(w, before.categoryCode(), before.binding() != null, before.weightG() != null);
+                if (!errors.isEmpty())
+                    throw new AdminApiException(400, "validation_error", errors, null);
             }
             return null;
         });
@@ -322,10 +322,16 @@ public class BookCommandService {
         b.unitPricePerKgVnd=unitPrice;
         b.availability = availability(w);
         b.storageBoxNumber = storageBox;
-        mappings(l, w);
-        variants.save(id, w.variants());
+        if (!w.ageGroups().equals(before.ageGroups())) {
+            jdbc.update("delete from listing_age_group where listing_id=?", l.id);
+            insertAges(l.id, w.ageGroups());
+        }
+        variants.save(id, before.variants(), w.variants());
         if(featureChanged) features.save(l.id,codes);
-        if(topicsChanged) saveTopics(l.id, topicIds);
+        if(topicsChanged) {
+            jdbc.update("delete from listing_topic where listing_id=?", l.id);
+            insertTopics(l.id, topicIds);
+        }
         if(metadataChanged) {
             var active=images.findByBookCopyIdAndState(id,MediaDtos.MediaState.ACTIVE);
             for(var metadata:mediaMetadata) {
@@ -339,11 +345,11 @@ public class BookCommandService {
         if (mediaChanged)
             reorder(id, reordered);
         var after = mapper.detail(b, l);
-        if (l.publicationStatus == Publication.PUBLISHED || publishing) {
+        if (l.publicationStatus == Publication.PUBLISHED)
+            validation.validatePhotos(after);
+        if(publishing) {
             validation.validateWrite(w);
             validation.validatePublished(after);
-        }
-        if(publishing) {
             l.publicationStatus=Publication.PUBLISHED;
             if(l.publishedAt==null) l.publishedAt=clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
             em.flush();
@@ -415,10 +421,9 @@ public class BookCommandService {
         l.readingVideoUrl = w.readingVideoUrl();
     }
 
-    private void mappings(Listing l, BookWrite w) {
-        jdbc.update("delete from listing_age_group where listing_id=?", l.id);
-        for (String age : w.ageGroups())
-            jdbc.update("insert into listing_age_group values (?,?)", l.id, age);
+    private void insertAges(long listingId, List<String> ages) {
+        if (!ages.isEmpty())
+            jdbc.update("insert into listing_age_group(listing_id,age_group) select ?,unnest(?)", listingId, ages.toArray(String[]::new));
     }
 
     private List<Long> validateTopics(List<String> rawTopicIds, Set<String> previous) {
@@ -432,17 +437,19 @@ public class BookCommandService {
             } catch (RuntimeException e) {
                 throw AdminApiException.field("topicIds", "ID chủ đề không hợp lệ");
             }
-            var active = jdbc.queryForList("select active from topic where id=?", Boolean.class, id);
-            if (active.isEmpty() || (!Boolean.TRUE.equals(active.getFirst()) && !previous.contains(Long.toString(id))))
-                throw AdminApiException.field("topicIds", "Chủ đề không hoạt động");
             ids.add(id);
         }
+        var active = new HashMap<Long, Boolean>();
+        jdbc.query("select id,active from topic where id=any(?)",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> active.put(r.getLong(1), r.getBoolean(2)), (Object) ids.toArray(Long[]::new));
+        for (long id : ids)
+            if (!active.containsKey(id) || !active.get(id) && !previous.contains(Long.toString(id)))
+                throw AdminApiException.field("topicIds", "Chủ đề không hoạt động");
         return ids.stream().sorted().toList();
     }
 
-    private void saveTopics(long listingId, List<Long> topicIds) {
-        jdbc.update("delete from listing_topic where listing_id=?", listingId);
-        for (Long topicId : topicIds)
-            jdbc.update("insert into listing_topic(listing_id, topic_id) values (?, ?)", listingId, topicId);
+    private void insertTopics(long listingId, List<Long> topicIds) {
+        if (!topicIds.isEmpty())
+            jdbc.update("insert into listing_topic(listing_id,topic_id) select ?,unnest(?)", listingId, topicIds.toArray(Long[]::new));
     }
 }

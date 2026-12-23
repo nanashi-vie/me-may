@@ -2,7 +2,6 @@ import { Pagination } from '../../../shared/pagination/pagination';
 import { PublicSkeleton } from '../public-skeleton/public-skeleton';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, RESPONSE_INIT, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
@@ -34,7 +33,7 @@ interface FilterGroup {
 
 @Component({
   selector: 'app-catalogue-page',
-  imports: [NgTemplateOutlet, Pagination, PublicSkeleton, FormsModule, RouterLink, BookCard, PublicError, Breadcrumb],
+  imports: [NgTemplateOutlet, Pagination, PublicSkeleton, RouterLink, BookCard, PublicError, Breadcrumb],
   templateUrl: './catalogue-page.html',
   styleUrl: './catalogue-page.scss',
 })

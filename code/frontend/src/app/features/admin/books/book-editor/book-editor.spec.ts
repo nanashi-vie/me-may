@@ -430,6 +430,14 @@ describe('BookEditor safe final saves', () => {
     expect(e.form.valid).toBe(true);await e.save(true);expect(update).not.toHaveBeenCalled();
     await e.save();expect(update).toHaveBeenCalledTimes(1);
   });
+  it('saves an old published book that never had a weight or binding, but never clears them',async()=>{
+    const old={...saved,publication:'PUBLISHED' as const,categoryCode:'PICTURE_BOOK' as const,binding:null,weightG:null};
+    const e=editor();e.accept(old);e.form.controls.stock.setValue(2);
+    await e.save();expect(update).toHaveBeenCalledTimes(1);
+    const full=editor();full.accept({...old,binding:'PAPERBACK',weightG:250});full.form.controls.weightG.setValue(null);
+    await full.save();expect(update).toHaveBeenCalledTimes(1);
+    expect(full.error()).toContain('trọng lượng');
+  });
   it('limits features to three and lets the owner promote the first tag',()=>{
     const e=editor();e.toggleFeature('SOUND',true);e.toggleFeature('FLAP',true);e.toggleFeature('SLIDE',true);e.toggleFeature('SPIN',true);
     expect(e.form.controls.featureCodes.value).toEqual(['SOUND','FLAP','SLIDE']);

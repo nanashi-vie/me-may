@@ -572,6 +572,11 @@ export class OrderItemForm {
     this.error.set('');
     this.fieldErrors.set({});
   }
+  /** The refusal spoke of books that are no longer on screen: say what to do now instead. */
+  comboGone() {
+    this.error.set('Combo vừa chọn không còn bán được. Chọn combo khác.');
+    this.fieldErrors.set({});
+  }
   private writable() {
     return ['DRAFT', 'KEEPING'].includes(this.order?.status ?? '') || this.staged();
   }

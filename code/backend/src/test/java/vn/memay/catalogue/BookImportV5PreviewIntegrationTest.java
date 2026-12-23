@@ -174,6 +174,17 @@ class BookImportV5PreviewIntegrationTest extends CatalogueTestSupport {
         assertThat(count("audit_event")).isEqualTo(2);
     }
 
+    @Test void anOldPublishedBookWithoutWeightOrBindingKeepsThemEmptyWhileOtherCellsChange() throws Exception {
+        var old=ready();var full=ready();
+        jdbc.update("update listing set publication_status='PUBLISHED',published_at=now()");
+        jdbc.update("update book_copy set title='Cũ',weight_g=null,binding=null where id=?",Long.parseLong(old.id()));
+        jdbc.update("update book_copy set title='Đủ' where id=?",Long.parseLong(full.id()));
+        var file=edit(export(),old.bookCode(),Map.of("ton_kho","3"));
+        assertThat(issueCodes(preview(file))).isEmpty();
+        file=edit(file,full.bookCode(),Map.of("trong_luong_g","","kieu_bia",""));
+        assertThat(issueCodes(preview(file))).contains("trong_luong_g/required@3","kieu_bia/invalid@3").noneMatch(c->c.endsWith("@2"));
+    }
+
     @Test void plansStoredValuesForUnchangedFieldsAndNewRowExtras() throws Exception {
         var a=book("Alpha");
         jdbc.update("insert into book_storage_box(number) values(5) on conflict do nothing");

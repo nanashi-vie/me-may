@@ -35,6 +35,29 @@ describe('Catalogue numbered pagination', () => {
     expect(TestBed.inject(Router).url).toContain('page=5');
   });
 });
+describe('Catalogue sort box', () => {
+  it('shows the order in the address and changes it', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'sach', component: CataloguePage }]),
+      { provide: PublicApi, useValue: {
+        books: () => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+        taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }),
+      } },
+    ] });
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl('/sach?q=cat&sort=price_desc', CataloguePage);
+    await h.fixture.whenStable();
+    const box = h.routeNativeElement!.querySelector<HTMLSelectElement>('select[name="sort"]')!;
+    expect(box.value).toBe('price_desc');
+    box.value = 'price_asc';
+    box.dispatchEvent(new Event('change'));
+    await h.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/sach?q=cat&sort=price_asc');
+    await h.navigateByUrl('/sach?q=cat', CataloguePage);
+    await h.fixture.whenStable();
+    expect(box.value).toBe('newest');
+  });
+});
 describe('Catalogue route responses', () => {
   it('back/forward query changes cancel obsolete results', async () => {
     const first = new Subject<Page<PublicBook>>(),

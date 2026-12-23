@@ -196,6 +196,12 @@ export const routes: Routes = [
           ),
       },
       {
+        // The Worker answers this with a 301 before Angular; a function, because `ng serve` drops the query of a plain one.
+        path: 'lien-he',
+        pathMatch: 'full',
+        redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/ve-chung-toi'], { queryParams }),
+      },
+      {
         path: 've-chung-toi',
         loadComponent: () =>
           import('./features/information/about-page/about-page').then((m) => m.AboutPage),

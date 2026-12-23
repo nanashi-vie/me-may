@@ -1,10 +1,9 @@
 import { shopDay } from '../../../../shared/date-presets/date-presets';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { COMPOSITION_BUFFER_MODE } from '@angular/forms';
 import { NEVER, Observable, Subject, delay, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { appConfig } from '../../../../app.config';
+import { TYPE_WHILE_COMPOSING } from '../../../../shared/typing/typing';
 import { OrderItemForm } from './order-item-form';
 import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
@@ -31,8 +30,7 @@ function setup() {
   };
   TestBed.configureTestingModule({
     providers: [
-      // The app's own typing mode, so these tests fail when it is lost from the app config.
-      appConfig.providers.filter((p) => 'provide' in p && p.provide === COMPOSITION_BUFFER_MODE),
+      TYPE_WHILE_COMPOSING, // as the admin layout provides it
       { provide: OrderApi, useValue: api },
       { provide: BookApi, useValue: books },
     ],
@@ -736,6 +734,19 @@ describe('OrderItemForm', () => {
         t.c.comboStockChanged();
         await t.settle();
         expect(t.el.querySelector('.combo-line')).toBeNull();
+      });
+      it('says the picked combo cannot be sold any more instead of keeping the old refusal', async () => {
+        const t = await start();
+        await pickCombo(t);
+        t.api.comboPicker.mockReturnValue(of([]).pipe(delay(0)));
+        t.c.fieldErrors.set({ 'items[0].bookCopyId': ['MM-000001 đã hết.'] });
+        t.c.comboStockChanged();
+        t.c.error.set('Sách không còn đủ số lượng. Kiểm tra tồn trước khi thử lại.');
+        await new Promise((done) => setTimeout(done));
+        await t.settle();
+        expect(t.c.error()).toBe('Combo vừa chọn không còn bán được. Chọn combo khác.');
+        expect(t.c.fieldErrors()).toEqual({});
+        expect(t.el.textContent).not.toContain('Sách không còn đủ số lượng');
       });
       it('clears the refusal once another combo is picked', async () => {
         const t = await start();

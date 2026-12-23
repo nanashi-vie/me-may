@@ -296,10 +296,11 @@ describe('ComboEditor', () => {
     const { c, el, fixture } = setup();
     const input = el.querySelector<HTMLInputElement>('input[name="finder"]')!;
     expect(input.getAttribute('role')).toBe('combobox');
-    expect(input.getAttribute('aria-controls')).toBe('combo-book-results');
+    expect(input.getAttribute('aria-controls')).toBeNull();
     expect(input.getAttribute('aria-expanded')).toBe('false');
     c.results.set([candidate('8', 'MM-000101'), candidate('9', 'MM-000102')]);
     fixture.detectChanges();
+    expect(input.getAttribute('aria-controls')).toBe('combo-book-results');
     const list = el.querySelector('#combo-book-results')!;
     expect(list.getAttribute('role')).toBe('listbox');
     const options = Array.from(list.children);

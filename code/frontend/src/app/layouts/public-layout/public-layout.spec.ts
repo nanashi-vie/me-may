@@ -9,6 +9,7 @@ import { PublicLayout } from './public-layout';
 import { PublicApi } from '../../features/catalogue/public-api';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 import { AuthService } from '../../core/auth/auth.service';
+import { DeviceData } from '../../core/device-data';
 import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-store';
 import { PublicI18n } from '../../core/i18n/public-i18n';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
@@ -115,6 +116,17 @@ describe('Public theme switch', () => {
     f.destroy();
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     expect(document.body.hasAttribute('data-theme')).toBe(false);
+  });
+
+  it('goes back to the light theme as soon as the device data is cleared', async () => {
+    localStorage.setItem('memay.theme.v1', 'dark');
+    const { f, button } = await setup();
+    expect(f.nativeElement.getAttribute('data-theme')).toBe('dark');
+    TestBed.inject(DeviceData).clear();
+    f.detectChanges();
+    expect(f.nativeElement.getAttribute('data-theme')).toBe('light');
+    expect(button.getAttribute('aria-checked')).toBe('false');
+    expect(localStorage.getItem('memay.theme.v1')).toBeNull();
   });
 
   it('keeps the switch functional if browser storage is denied', async () => {

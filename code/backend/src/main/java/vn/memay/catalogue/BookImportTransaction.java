@@ -29,26 +29,30 @@ public class BookImportTransaction {
         jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
         var plan=v5Plan.build(document,true);
         if(!plan.issues().isEmpty())throw invalid(plan.issues(),plan.issues().size());
-        int current=0;
+        int current=0;var items=new ArrayList<Object[]>();
         try {
             for(var e:new TreeMap<>(plan.creates()).entrySet()) {
                 current=e.getKey();var c=e.getValue().group();
                 var book=commands.createImported(actor,c.write(),id,5,c.unitPricePerKgVnd(),e.getValue().options());
-                item(id,"R"+current,book,"CREATE");
+                items.add(item(id,"R"+current,book,"CREATE"));
             }
             var updates=new ArrayList<>(plan.writes().entrySet());
             updates.sort(Comparator.comparingLong(e->e.getValue().id()));
             for(var e:updates) {
                 current=e.getKey();
-                item(id,"U"+current,commands.updateImported(actor,e.getValue(),id),"UPDATE");
+                items.add(item(id,"U"+current,commands.updateImported(actor,e.getValue(),id),"UPDATE"));
             }
         } catch(vn.memay.common.AdminApiException e) {
             throw invalid(List.of(toIssue(current,e)),1);
         }
+        saveItems(items);
         return new CommitResult(store.find(document.fingerprint()).orElseThrow(),true);
     }
-    private void item(UUID batch,String key,BookDtos.BookDetail book,String action) {
-        jdbc.update("insert into book_import_item(batch_id,group_key,book_id,book_code,title,action) values(?,?,?,?,?,?)",batch,key,Long.parseLong(book.id()),book.bookCode(),book.title(),action);
+    private static Object[] item(UUID batch,String key,BookDtos.BookDetail book,String action) {
+        return new Object[]{batch,key,Long.parseLong(book.id()),book.bookCode(),book.title(),action};
+    }
+    private void saveItems(List<Object[]> items) {
+        if(!items.isEmpty())jdbc.batchUpdate("insert into book_import_item(batch_id,group_key,book_id,book_code,title,action) values(?,?,?,?,?,?)",items);
     }
     private static ImportIssue toIssue(int row,vn.memay.common.AdminApiException e) {
         if(e.status==409)return new ImportIssue(null,row,"phien_ban","conflict","Cuốn này đã thay đổi sau lúc xuất (sửa trên web hoặc có đơn). Xóa dòng này hoặc xuất lại.");
@@ -69,11 +73,12 @@ public class BookImportTransaction {
         if(inserted.isEmpty())return new CommitResult(store.find(document.fingerprint()).orElseThrow(),false);
         // Keep title validation and insertion serialized across concurrent imports.
         jdbc.execute("select pg_advisory_xact_lock(hashtext('memay.book-import.titles'))");
-        var resolved=resolve(document,true);
+        var resolved=resolve(document,true);var items=new ArrayList<Object[]>();
         for(var group:resolved.groups()) {
             var book=commands.createImported(actor,group.write(),id,document.schemaVersion(),group.unitPricePerKgVnd());
-            jdbc.update("insert into book_import_item(batch_id,group_key,book_id,book_code,title) values(?,?,?,?,?)",id,group.key(),Long.parseLong(book.id()),book.bookCode(),book.title());
+            items.add(item(id,group.key(),book,"CREATE"));
         }
+        saveItems(items);
         return new CommitResult(store.find(document.fingerprint()).orElseThrow(),true);
     }
     public ResolvedImport resolve(ImportDocument document,boolean lock) {
