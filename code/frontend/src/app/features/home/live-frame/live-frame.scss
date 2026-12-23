@@ -48,6 +48,9 @@
 @keyframes live-in { from { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 720px) {
   .live-frame, .live-round { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Also on short screens: the page header lies above the frame and is up to 138px high, and the X must stay below it (138 + 320 + 28 < 490). */
+@media (max-width: 720px), (max-height: 490px) {
   .live-frame { width: 120px; height: 213px; }
   .live-badge { left: 6px; padding: .15rem .35rem; font-size: .66rem; }
   .live-call { inset: 42px 6px 8px; gap: .55rem; font-size: .95rem; }
