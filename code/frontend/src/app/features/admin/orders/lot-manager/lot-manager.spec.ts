@@ -106,6 +106,21 @@ describe('LotManager', () => {
     expect(t.names()).toEqual(['T7 - 2026']);
     expect(t.button('Gộp và xóa')).toBeUndefined();
   });
+  it('asks for another lot when only the lot to merge into is gone', async () => {
+    const t = await setup();
+    t.press('Xóa', t.row('T7- 2026'));
+    t.type('select[name=merge-into]', '1', 'change');
+    t.api.deleteLot.mockReturnValueOnce(refused('validation_error', 400, { fieldErrors: { mergeIntoId: ['Lô nhận sách không còn. Chọn lô khác.'] } }));
+    t.api.lotRows.mockReturnValueOnce(of([lot('2', 'T7- 2026', 3), lot('3', 'Lô Mỹ', 0)]));
+    t.press('Gộp và xóa');
+    expect(t.text()).toContain('Lô nhận sách không còn. Chọn lô khác.');
+    expect(t.names()).toEqual(['T7- 2026', 'Lô Mỹ']);
+    expect(t.changed).not.toHaveBeenCalled();
+    expect(t.button('Gộp và xóa').disabled).toBe(true);
+    t.type('select[name=merge-into]', '3', 'change');
+    t.press('Gộp và xóa');
+    expect(t.api.deleteLot).toHaveBeenLastCalledWith('2', 3, '3');
+  });
   it('renames a lot', async () => {
     const t = await setup();
     t.press('Đổi tên', t.row('T7- 2026'));

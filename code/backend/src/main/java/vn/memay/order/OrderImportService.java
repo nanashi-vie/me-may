@@ -18,8 +18,9 @@ public class OrderImportService {
  static final String NOTE="RECONCILE_IMPORT";
  private static final Map<String,String> COLUMNS=Map.of("quantity","Số lượng","unitPriceVnd","Giá bán","unitWeightGrams","Trọng lượng","title","Tên sách","soldOn","Ngày bán","categoryCode","Thể loại","lotLabel",OrderExcelFormat.LOT,"bookCopyId","Mã sách","reason","Mã đơn");
  private final OrderSheetReader reader;private final OrderImportPlanner planner;private final OrderDraftService drafts;private final OrderRepository db;
- private final OrderMutations access;private final CatalogMatchService match;private final BookImportGate gate;private final OrderLotService lots;private final TransactionTemplate tx;
- public OrderImportService(OrderSheetReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,OrderLotService lots,PlatformTransactionManager transactions){
+ private final OrderMutations access;private final CatalogMatchService match;private final BookImportGate gate;private final OrderLotService lots;private final OrderInventory inventory;private final TransactionTemplate tx;
+ public OrderImportService(OrderSheetReader reader,OrderImportPlanner planner,OrderDraftService drafts,OrderRepository db,OrderMutations access,CatalogMatchService match,BookImportGate gate,OrderLotService lots,OrderInventory inventory,PlatformTransactionManager transactions){
+  this.inventory=inventory;
   this.reader=reader;this.planner=planner;this.drafts=drafts;this.db=db;this.access=access;this.match=match;this.gate=gate;this.lots=lots;this.tx=new TransactionTemplate(transactions);
  }
  public Preview preview(AdminUser actor,byte[] file){
@@ -65,23 +66,30 @@ public class OrderImportService {
  }
  private Result apply(AdminUser actor,Preview preview,List<Step> steps){
   String reason="Nhập Excel theo mã đơn · "+db.clock.instant().atZone(OrderValidation.ZONE).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
-  int added=0,updated=0,removed=0;var touched=new LinkedHashMap<Long,OrderLink>();
+  var touched=new LinkedHashMap<Long,OrderLink>();var open=new LinkedHashSet<Long>();var books=new HashSet<Long>();
   for(var step:steps){
+   if(step.order().status()==Status.COMPLETED)continue; // Only lot and sale date change there: no stock.
+   open.add(step.order().orderId());if(step.change()!=null&&step.change().bookCopyId()!=null)books.add(Long.parseLong(step.change().bookCopyId()));
+  }
+  inventory.together(open,books,actor,()->steps.forEach(step->write(actor,preview,step,reason,touched)));
+  for(long order:touched.keySet())db.note(order,NOTE,reason,new MutationMeta(null,request(preview,"NOTE")),actor);
+  return new Result(touched.size(),count(steps,Kind.ADD),count(steps,Kind.UPDATE),count(steps,null),List.copyOf(touched.values()));
+ }
+ /** Steps of one kind; null counts the web lines removed. */
+ private static int count(List<Step> steps,Kind kind){return (int)steps.stream().filter(s->(s.change()==null?null:s.change().kind())==kind).count();}
+ private void write(AdminUser actor,Preview preview,Step step,String reason,Map<Long,OrderLink> touched){
    long order=step.order().orderId();var c=step.change();
    try{
     if(step.order().status()==Status.COMPLETED){
      if(c==null||c.kind()!=Kind.UPDATE||!c.diffs().stream().allMatch(d->OrderImportPlanner.COMPLETED_FIELDS.contains(d.field())))
       throw BookImportException.file(400,"invalid_selection","Đơn Hoàn tất chỉ sửa Lô hàng và Ngày bán.");
-     drafts.updateCompletedMeta(order,c.itemId(),c.soldOn(),c.lot(),new MutationMeta(version(order),request(preview,"UPDATE:"+c.itemId())),actor);updated++;
+     drafts.updateCompletedMeta(order,c.itemId(),c.soldOn(),c.lot(),new MutationMeta(version(order),request(preview,"UPDATE:"+c.itemId())),actor);
     }
-    else if(c==null){long item=step.removed().itemId();drafts.removeItem(order,item,new ReasonRequest(version(order),request(preview,"REMOVE:"+item),reason),actor);removed++;}
-    else if(c.kind()==Kind.UPDATE){update(actor,order,c,request(preview,"UPDATE:"+c.itemId()),reason);updated++;}
-    else{add(actor,order,c,request(preview,"ADD:"+c.row()));added++;}
+    else if(c==null){long item=step.removed().itemId();drafts.removeItem(order,item,new ReasonRequest(version(order),request(preview,"REMOVE:"+item),reason),actor);}
+    else if(c.kind()==Kind.UPDATE)update(actor,order,c,request(preview,"UPDATE:"+c.itemId()),reason);
+    else add(actor,order,c,request(preview,"ADD:"+c.row()));
    }catch(AdminApiException e){throw new BookImportException(422,"import_validation_error",List.of(issue(c==null?null:c.row(),step.order().orderCode(),e)),1);}
    touched.put(order,new OrderLink(Long.toString(order),step.order().orderCode()));
-  }
-  for(long order:touched.keySet())db.note(order,NOTE,reason,new MutationMeta(null,request(preview,"NOTE")),actor);
-  return new Result(touched.size(),added,updated,removed,List.copyOf(touched.values()));
  }
  private void update(AdminUser actor,long orderId,Change c,UUID request,String reason){
   boolean manual="MANUAL".equals(c.sourceType()),renamed=c.diffs().stream().anyMatch(d->d.field().equals("title")),fewer=c.diffs().stream().anyMatch(d->d.field().equals("quantity")&&c.quantity()<Long.parseLong(d.before()));

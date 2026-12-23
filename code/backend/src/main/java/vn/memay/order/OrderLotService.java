@@ -59,13 +59,14 @@ public class OrderLotService {
    db.jdbc.update("delete from order_lot where id=?",id);return changed(actor,id,"LOT_DELETE",old,null,0,0);
   }
   long target=id(mergeIntoId,"mergeIntoId");if(target==id)throw AdminApiException.field("mergeIntoId","Chọn một lô khác để gộp vào");
-  String into=name(target);int lines=move(old,into);
+  String into=lot(target).orElseThrow(()->AdminApiException.field("mergeIntoId","Lô nhận sách không còn. Chọn lô khác."));int lines=move(old,into);
   db.jdbc.update("delete from order_lot where id=?",id);
   return changed(actor,id,"LOT_MERGE",old,into,books,lines);
  }
  /** Waits for every transaction that holds the list, so no line still being saved keeps the old name. */
  private void lock(){db.jdbc.query("select pg_advisory_xact_lock("+LOCK+")",r->{});}
- private String name(long id){return db.jdbc.queryForList("select name from order_lot where id=?",String.class,id).stream().findFirst().orElseThrow(()->new AdminApiException(404,"lot_not_found"));}
+ private Optional<String> lot(long id){return db.jdbc.queryForList("select name from order_lot where id=?",String.class,id).stream().findFirst();}
+ private String name(long id){return lot(id).orElseThrow(()->new AdminApiException(404,"lot_not_found"));}
  private long books(String lot){return db.jdbc.queryForObject("select coalesce(sum(quantity),0) from order_items where "+OrderLots.sql("lot_label")+"=?",Long.class,OrderLots.key(lot));}
  private int move(String from,String to){return db.jdbc.update("update order_items set lot_label=? where "+OrderLots.sql("lot_label")+"=?",to,OrderLots.key(from));}
  private LotChange changed(AdminUser actor,long id,String action,String from,String to,long books,int lines){

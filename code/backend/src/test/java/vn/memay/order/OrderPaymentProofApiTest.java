@@ -5,7 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import vn.memay.media.UploadLimiter;
 import vn.memay.support.AdminHttpClient;
 import vn.memay.support.AdminHttpClient.Part;
 import vn.memay.support.OrderTestSupport;
@@ -87,8 +89,31 @@ class OrderPaymentProofApiTest extends OrderTestSupport {
     @Test void paymentTypeIs400() throws Exception {
         var fields = new HashMap<>(deposit(0, UUID.randomUUID(), 100000));
         fields.put("transactionType", "PAYMENT");
-        assertThat(post(invoice(), payment(fields), proof(PNG)).statusCode()).isEqualTo(400);
+        var r = post(invoice(), payment(fields), proof(PNG));
+        assertThat(r.statusCode()).isEqualTo(400);
+        assertThat(tree(r).path("fieldErrors").has("transactionType")).as(r.body()).isTrue();
         assertThat(proofFiles()).isZero();
+    }
+
+    @Autowired UploadLimiter limiter;
+
+    @Test void proofWaitsForAFreeUploadSlot() throws Exception {
+        long id = invoice();
+        var held = new ArrayList<UploadLimiter.Lease>();
+        try {
+            for (int i = 0; i < 8; i++) held.add(limiter.acquire(-1));
+            var r = post(id, payment(deposit(0, UUID.randomUUID(), 100000)), proof(PNG));
+            assertThat(r.statusCode()).as(r.body()).isEqualTo(429);
+            assertThat(tree(r).path("error").asString()).isEqualTo("upload_limit");
+            assertThat(proofFiles()).isZero();
+            var cash = new HashMap<>(deposit(0, UUID.randomUUID(), 100000));
+            cash.put("note", "Khách trả tiền mặt tại tiệm");
+            assertThat(post(id, payment(cash)).statusCode()).as("no photo, no slot").isEqualTo(200);
+        } finally {
+            held.forEach(UploadLimiter.Lease::close);
+        }
+        // A finished upload gives its slot back.
+        for (int i = 0; i < 9; i++) assertThat(post(id, payment(deposit(i + 1, UUID.randomUUID(), 1000)), proof(PNG)).statusCode()).isEqualTo(200);
     }
 
     @Test void rejectsFakeImageAndLeavesNoFile() throws Exception {

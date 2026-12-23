@@ -20,9 +20,22 @@ public class OrderInventory {
   */
  public void syncDraft(long id,Long required,AdminUser actor){var amounts=desired(id);var held=held(id);var all=new TreeSet<>(amounts.keySet());all.addAll(held.keySet());stock.lockAll(new ArrayList<>(all));
   for(long book:all){long have=held.getOrDefault(book,0L),need=amounts.getOrDefault(book,0L);
-   if(need==have||need>have&&(required==null||required!=book)&&!available(book,need-have))continue;
+   if(need==have||need>have&&(required==null||required!=book)&&(SEVERAL.get()!=null||!available(book,need-have)))continue;
    stock.adjust(book,have-need,actor);hold(id,book,need);
   }
+ }
+ /** Set while the edits of several orders run as one: see together. */
+ private static final ThreadLocal<Boolean> SEVERAL=new ThreadLocal<>();
+ /**
+  * Edits of several orders in one transaction. Every book they touch is locked first, in id order like any single edit, so
+  * the two never wait for each other. A short draft is tried again only after the last edit: a copy one of these orders
+  * gives back goes to the order that asks for it.
+  */
+ public void together(Collection<Long> orders,Collection<Long> books,AdminUser actor,Runnable edits){
+  var all=new TreeSet<>(books);for(long id:orders){all.addAll(desired(id).keySet());all.addAll(held(id).keySet());}
+  stock.lockAll(new ArrayList<>(all));
+  SEVERAL.set(true);try{edits.run();}finally{SEVERAL.remove();}
+  for(long id:orders)if("DRAFT".equals(db.jdbc.queryForObject("select status from orders where id=?",String.class,id)))syncDraft(id,null,actor);
  }
  private boolean available(long book,long quantity){return Boolean.TRUE.equals(db.jdbc.queryForObject("select b.deleted_at is null and (select coalesce(sum(v.stock),0) from book_variant v where v.book_copy_id=b.id)>=? from book_copy b where b.id=?",Boolean.class,quantity,book));}
  public void sync(long id,AdminUser actor){

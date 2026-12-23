@@ -390,6 +390,24 @@ describe('OrderDetail', () => {
     expect(body).not.toHaveProperty('paymentMethod');
     expect(body).not.toHaveProperty('occurredAt');
   });
+  it('reads the first bytes of a receipt photo whose type the device does not give', async () => {
+    const { c } = await setup();
+    c.openPayment('DEPOSIT');
+    for (const [name, bytes, type] of [
+      ['bill.jpg', [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], 'image/jpeg'],
+      ['bill', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'image/png'],
+    ] as [string, number[], string][]) {
+      await c.chooseProof(new File([new Uint8Array(bytes)], name));
+      expect([c.proofError(), c.paymentProof()?.type, c.paymentProof()?.name]).toEqual(['', type, name]);
+    }
+    await c.chooseProof(new File(['GIF89a..'], 'a.jpg'));
+    expect(c.proofError()).toBe('Chỉ nhận ảnh JPG hoặc PNG.');
+    expect(c.paymentProof()).toBeNull();
+    const late = c.chooseProof(new File(['GIF89a..'], 'a.jpg'));
+    c.chooseProof(null);
+    await late;
+    expect(c.proofError()).toBe('');
+  });
   it('confirms a transfer without a receipt image only with a note saying why', async () => {
     const { f, c, api } = await setup();
     c.openPayment('DEPOSIT');
@@ -1222,6 +1240,17 @@ describe('OrderDetail', () => {
     c.order.set(billable({ version: 5 }));
     await settle(f);
     expect(c.shippingForm()!.model.recipientName).toBe('Typed name');
+  });
+  it('says when a reopened order gets a new keep deadline', async () => {
+    const { f, c } = await setup();
+    const text = () => (f.nativeElement.querySelector('.inline-form') as HTMLElement).textContent!.replace(/\s+/g, ' ');
+    const at = (days: number) => new Date(Date.now() + days * 864e5).toISOString();
+    for (const [until, fresh] of [[at(3), false], [at(-3), true]] as [string, boolean][]) {
+      c.order.set({ ...detail, status: 'READY_TO_SHIP', keepStartedAt: at(-20), keepUntil: until } as any);
+      c.openPanel('reopen');
+      f.detectChanges();
+      expect(text().includes('Hạn keep 14 ngày tính từ hôm nay.')).toBe(fresh);
+    }
   });
   it('warns that only a parcel still at the shop may be reopened after completion', async () => {
     const { f, c } = await setup();

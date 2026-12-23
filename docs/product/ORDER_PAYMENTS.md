@@ -41,6 +41,7 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 - Trình duyệt nén ảnh bill trước khi gửi (owner 17/12): JPEG 85%, cạnh dài tối đa 2000px (ảnh chụp cuộn rất dài giữ
   bề ngang ≥ 900px để đọc được chữ); bản nén không nhẹ hơn hoặc nén lỗi thì gửi ảnh gốc. Xem trước hiện đúng ảnh sẽ
   lưu; tiệm không còn giữ ảnh gốc. Ảnh bill cũ giữ nguyên.
+- Máy không báo loại file (`file.type` rỗng) thì đọc byte đầu để nhận JPEG/PNG.
 - Lỗi mạng giữ số tiền, ghi chú, ảnh và gửi lại cùng `requestId`.
 - Lịch sử thu/hoàn: loại, ảnh nhỏ (bấm mở ảnh lớn, Esc đóng, focus trở về ảnh nhỏ),
   số tiền, ghi chú/VOID. Dòng cũ không ảnh hiện "Không có ảnh". Bill gửi khách không có ảnh.
@@ -50,8 +51,8 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 - `POST /api/v1/admin/orders/{id}/payments` là `multipart/form-data`: part `payment`
   (JSON `{transactionType, amount, note?, actualConfirmed?, version, requestId}`) và
   tối đa 1 file `proof`. Thiếu file mà ghi chú trống, hoặc thừa file → 400
-  `fieldErrors.proof`; loại khác → 400;
-  file không phải ảnh → 415; quá 10 MiB → 413.
+  `fieldErrors.proof`; loại khác → 400 `fieldErrors.transactionType`;
+  file không phải ảnh → 415; quá 10 MiB → 413; có ảnh thì tính vào `UploadLimiter` chung, vượt → 429 `upload_limit`.
 - Fingerprint idempotency gồm SHA-256 ảnh: replay cùng ảnh trả cùng kết quả, không lưu
   file lần hai; cùng `requestId` khác ảnh → 409 `idempotency_conflict`.
 - `GET /api/v1/admin/orders/{id}/payments/{paymentId}/proof`: chỉ OWNER, payment phải

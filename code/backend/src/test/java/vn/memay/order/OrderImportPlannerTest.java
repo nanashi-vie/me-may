@@ -208,6 +208,10 @@ class OrderImportPlannerTest extends OrderTestSupport {
   var p=plan(exported(),s->{s.getRow(1).getCell(11).setCellValue("abc");s.getRow(1).getCell(12).setCellValue("xyz");});
   assertThat(p.totalIssues()).isEqualTo(2);assertThat(p.skippedRows()).isEqualTo(1);
  }
+ @Test void anIssueOfTheWholeFileIsNotASkippedRow(){
+  var p=planner.plan(new OrderSheetReader.Parsed("S",List.of(),List.of(new vn.memay.catalogue.BookImportDtos.ImportIssue("S",null,"Mã đơn","invalid","x"),new vn.memay.catalogue.BookImportDtos.ImportIssue("S",4,"Mã đơn","invalid","x"))));
+  assertThat(p.totalIssues()).isEqualTo(2);assertThat(p.skippedRows()).isEqualTo(1);
+ }
  @Test void punctuationOnlyTitleFindsItsLine(){
   long o=draft();line(o,"???",1000,1);
   var p=plan(exported(),s->s.getRow(1).removeCell(s.getRow(1).getCell(0)));

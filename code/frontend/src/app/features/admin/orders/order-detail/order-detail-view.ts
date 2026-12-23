@@ -10,6 +10,9 @@ export const liveHandover = (s: Shipment) => !!s.handedOverAt && s.state !== 'AB
 const everShipped = (d: OrderDetail) => d.shipments.some(liveHandover);
 const editable = (d: OrderDetail) => d.status === 'DRAFT' || d.status === 'KEEPING';
 
+/** Reopening gives 14 new days when no keep is still running; a running one keeps its deadline. */
+export const keepRestarts = (d: OrderDetail) => !d.keepStartedAt || !d.keepUntil || Date.parse(d.keepUntil) <= Date.now();
+
 /** The bill in force: the newest one not aborted, and only once the order left draft/keep. */
 export function currentShipment(d: OrderDetail): Shipment | null {
   if (editable(d)) return null;
@@ -126,6 +129,8 @@ export function menuActions(d: OrderDetail): HeaderAction[] {
   if (d.status === 'COMPLETED') actions.push('tracking');
   // Owner 14/12/2026: books found missing, extra or swapped after hand-over.
   if (d.status === 'COMPLETED') actions.push('correct');
+  // Packed again after a failed delivery (before 26/11/2026): it can no longer be cancelled, only returned.
+  if (d.status === 'READY_TO_SHIP' && !open) actions.push('return');
   if ((editable(d) || d.status === 'READY_TO_SHIP') && open) actions.push('cancel');
   return actions;
 }

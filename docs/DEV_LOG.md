@@ -7163,3 +7163,46 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: màu tick trong danh sách nền trắng (sidebar thu gọn) trên trình duyệt; Safari.
 - **Ghi nhận, chưa sửa**: `LocalUploadService` và `HeroBannerMedia` cũng xóa file tạm khi `STATUS_UNKNOWN`; hộp khách hàng, ghi chú và Chấm công cũng chặn `cancel`, chưa thử Esc nhiều lần.
 - **Git**: owner duyệt, gộp `claude/minor-fixes-1` vào `dev` và push. **Tiếp theo**: owner tự merge `main`; các mục còn lại của danh sách chờ owner chọn.
+
+### 2026-12-23 — MINOR-FIXES-02 — Lỗi nhỏ phần Đơn hàng, mục 6–15
+
+- **Yêu cầu (owner)**: "sửa tiếp mục Đơn hàng 6-15"; ghi chú đã tick xóa hẳn là được, không đổi. Branch `claude/minor-fixes-2` từ `dev` `a5033cf7`; không migration.
+- **Thay đổi**:
+  - 6: `OrderController.decode` trả `fieldErrors.<trường>` khi giá trị sai kiểu chọn hoặc mã sai dạng (`InvalidFormatException`), ví dụ `transactionType`.
+  - 7: `POST /payments` có ảnh thì lấy lượt ở `UploadLimiter` chung; vượt → 429 `upload_limit`, giao diện có câu tiếng Việt. Không ảnh thì không tính.
+  - 8: `withPhotoType` đọc 4 byte đầu khi `file.type` rỗng.
+  - 9: gợi ý tên so cả dòng (giá, gram, lô, thể loại), không chỉ tên; dòng đó biến mất thì bỏ chọn.
+  - 10: Thể loại điền sẵn lấy tên có sẵn trong đơn, nên luôn hiện dù danh sách tải lỗi; bỏ `syncCategoryText`.
+  - 11: lô đích không còn → 400 `fieldErrors.mergeIntoId`; hộp giữ thao tác gộp để chọn lô khác. Lô nguồn không còn vẫn 404 `lot_not_found`.
+  - 12: `OrderInventory.together` khóa mọi sách liên quan theo id trước khi ghi, và chỉ thử giữ lại mã Thiếu tồn sau dòng cuối. Lỗi không có số dòng không còn tính vào số dòng bỏ qua.
+  - 13: không sửa code. Mục log cũ (11/12) đã được `ORDER-CORRECT-01` giải quyết: "Sửa sách trong đơn" có ở mọi đơn Hoàn tất, gồm đơn gửi hãng.
+  - 14: `reopen` khi `keep_until` đã qua thì bắt đầu keep mới 14 ngày; keep còn hạn giữ nguyên. Đổi một phần quy tắc "không reset trần khi reopen", ghi ở DECISIONS.
+  - 15: `returnOrder` nhận cả READY_TO_SHIP đã từng bàn giao; lần giao PLANNED → ABORTED. Menu ⋮ có Hoàn đơn cho đơn này.
+- **Kiểm tra**: test mới đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 1006 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: 136 file / 1544 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless, chặn mọi lệnh ghi: mục 8, 10, 11, 14, 15 đạt; 11, 14, 15 dùng câu trả lời giả lập vì DB local không có dữ liệu như vậy.
+- **Chưa kiểm**: ảnh từ máy thật báo loại rỗng; Safari. Chỉ tự review, chưa có review độc lập.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-2` vào `dev` và push (`4a0bbf19`). **Tiếp theo**: mục 5 và 16–33 chờ owner chọn. Deploy backend trước frontend.
+
+### 2026-12-23 — QUICK-NOTES-RING-01 — Vòng viền màu cho ghi chú
+
+- **Yêu cầu (owner)**: gộp và push `dev`, rồi sửa ngay trên `dev`: vòng tròn viền như Messenger, gradient ngẫu nhiên cho ghi chú có tag khách, thay chấm đỏ; máy tạo ghi chú cũng hiện, không chỉ máy khác.
+- **Thay đổi** (chỉ frontend `quick-notes/`): `noteRing` chọn 1 trong 6 gradient theo `id % 6`; `ringClass` gắn `unseen ring-N`, không tag thì `ring-plain` xanh dương; `+N` và icon sidebar thu gọn dùng xanh dương; chấm trong danh sách cùng màu với vòng. `QuickNotesStore.saved` không còn đánh dấu đã xem cho ghi chú mới; sửa và Hoàn tác vẫn đánh dấu.
+- **Đã thử không dùng**: mặt nạ `content-box` cho vòng bị làm tròn pixel nên vát phẳng một cạnh; thay bằng `radial-gradient`.
+- **Kiểm tra**: test đỏ trước rồi xanh. `code/frontend`: `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless, ghi chú giả lập, không ghi vào DB: 8 vòng, rê vẫn còn, bấm thì tắt, ghi chú vừa tạo có vòng, sidebar thu gọn, phóng to 8 lần thấy vòng tròn đều.
+- **Chưa kiểm**: Safari, màn hình ≤768px; vòng quanh `+N` trên trình duyệt. Backend không chạy lại vì không đổi.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem màu và duyệt push.
+
+### 2026-12-23 — QUICK-NOTES-RING-01 — Cố định một gradient
+
+- **Yêu cầu (owner)**: bỏ gradient ngẫu nhiên, dùng một màu như vòng bên trái của ảnh mẫu.
+- **Thay đổi**: đọc pixel ảnh mẫu được `#ff85dc` → `#b592ff`, góc 150°; `.ring-tagged` thay `.ring-0`…`.ring-5`, xóa `noteRing`. Vòng không tag, `+N` và icon sidebar thu gọn giữ xanh dương.
+- **Kiểm tra** (`code/frontend`): `npm test` 136 file / 1544 test đạt (bớt 1 test của `noteRing`); `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: màu, rê, bấm, ghi chú vừa tạo đều đúng.
+- **Chưa kiểm**: Safari, màn hình ≤768px.
+- **Git**: PR 108 đưa `dev` tới `a5033cf7` vào `main` (gồm QUICK-NOTES-01, MINOR-FIXES-01); `4a0bbf19` (MINOR-FIXES-02) chưa có trong `main`. Hai commit vòng màu còn trên `dev` local, chưa push. **Tiếp theo**: owner duyệt push.
+
+### 2026-12-23 — QUICK-NOTES-RING-01 — Xếp ghi chú theo hai loại
+
+- **Yêu cầu (owner)**: xếp ghi chú theo 2 loại vừa làm thay vì theo mới nhất.
+- **Thay đổi**: `QuickNotesStore.arrange` so `mention` trước, rồi mới tới chưa xem, `contentUpdatedAt`, ID. Có tag trước là lựa chọn của agent. Khách đã xóa mà còn chữ tag vẫn thuộc nhóm có tag. Dùng chung cho ô tròn, `+N` và danh sách ở sidebar thu gọn.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; test trả con trỏ về ô vừa sửa dựa vào thứ tự cũ nên đổi dữ liệu mẫu sang hai ghi chú cùng nhóm. `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: thứ tự đúng lúc mở trang và sau khi tạo ghi chú mới.
+- **Chưa kiểm**: Safari, màn hình ≤768px.
+- **Git**: owner duyệt, đã push `dev` (`b557ad98`). **Tiếp theo**: owner merge `dev` qua `main`; deploy backend trước frontend vì có MINOR-FIXES-02.

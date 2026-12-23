@@ -146,6 +146,15 @@ export class LotManager {
         return;
       }
     }
+    const noTarget = e.error?.fieldErrors?.mergeIntoId?.[0];
+    if (noTarget) {
+      // Nothing was merged; the task stays open to pick another lot.
+      this.unsure = null;
+      this.mergeInto.set('');
+      this.error.set(noTarget);
+      this.load();
+      return;
+    }
     if (e.status === 0 || e.status >= 500) this.unsure ??= this.sent;
     this.error.set(
       e.status === 0 || e.status >= 500

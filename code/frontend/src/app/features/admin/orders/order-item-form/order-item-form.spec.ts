@@ -85,7 +85,7 @@ describe('OrderItemForm', () => {
     const { c, books } = setup();
     const late = new Subject<any>();
     books.taxonomy.mockReturnValue(late);
-    const old = { ...item, categoryCode: 'HISTORY' } as OrderItem;
+    const old = { ...item, categoryCode: 'HISTORY', categoryName: 'Lịch sử' } as OrderItem;
     c.open(order, old);
     c.model.title = 'Outside, second edition';
     expect(c.dirty()).toBe(true);
@@ -1324,8 +1324,8 @@ describe('OrderItemForm', () => {
       status: 'DRAFT',
       version: 1,
       items: [
-        { id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', addedAt: '2026-11-20T03:00:00Z' },
-        { id: '2', sourceType: 'MANUAL', categoryCode: 'BOARD_BOOK', lotLabel: 'Lô 1', addedAt: '2026-11-27T03:00:00Z' },
+        { id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', categoryName: 'Lịch sử', addedAt: '2026-11-20T03:00:00Z' },
+        { id: '2', sourceType: 'MANUAL', categoryCode: 'BOARD_BOOK', categoryName: 'Board book', lotLabel: 'Lô 1', addedAt: '2026-11-27T03:00:00Z' },
         { id: '3', sourceType: 'MANUAL', categoryCode: null, addedAt: '2026-11-10T03:00:00Z' },
       ],
     } as OrderDetail;
@@ -1391,7 +1391,7 @@ describe('OrderItemForm', () => {
       expect(count()).toBe(3);
     });
     it('keeps a prefilled category on Enter and steps from it with the arrow keys', async () => {
-      const history = { ...lines, items: [{ id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', addedAt: '2026-11-20T03:00:00Z' }] } as OrderDetail;
+      const history = { ...lines, items: [{ id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', categoryName: 'Lịch sử', addedAt: '2026-11-20T03:00:00Z' }] } as OrderDetail;
       const { c, f } = await manual(history);
       box(f).dispatchEvent(new Event('focus'));
       await settle(f);
@@ -1488,6 +1488,19 @@ describe('OrderItemForm', () => {
       await settle(f);
       expect(c.model.categoryCode).toBe('PICTURE_BOOK');
       expect(box(f).value).toBe('Picture book');
+    });
+    it('shows the category it fills in even when the categories fail to load', async () => {
+      const { c, f, books } = setup();
+      books.taxonomy.mockReturnValue(throwError(() => new Error('down')));
+      const last = { ...item, sourceType: 'MANUAL', categoryCode: 'HISTORY', categoryName: 'Lịch sử' } as OrderItem;
+      c.open({ ...lines, items: [last] } as OrderDetail);
+      fill(c);
+      await settle(f);
+      expect(box(f).value).toBe('Lịch sử');
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: 'HISTORY' }));
+      await type(f, '');
+      await blur(f);
+      expect(submitted(c)).toHaveBeenLastCalledWith(expect.objectContaining({ categoryCode: null }));
     });
     it('still saves with an empty box when the categories fail to load', async () => {
       const { c, f, books } = setup();

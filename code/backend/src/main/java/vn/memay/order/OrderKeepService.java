@@ -32,8 +32,8 @@ public class OrderKeepService {
    db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='HANDED_OVER'",id);
    db.jdbc.update("update orders set tracking_code=null,completed_at=null,completed_by=null where id=?",id);
   }
-  // Always back to keeping with the stock still held; an order packed straight from a draft starts its 14 days now.
-  inventory.verify(id,"ACTIVE");var started=db.clock.instant();boolean kept=d.keepStartedAt()!=null&&d.keepUntil()!=null;
+  // Always back to keeping with the stock still held. A running keep keeps its deadline; one that never started, or already ran out, gets 14 days from now.
+  inventory.verify(id,"ACTIVE");var started=db.clock.instant();boolean kept=d.keepStartedAt()!=null&&d.keepUntil()!=null&&d.keepUntil().isAfter(started);
   db.jdbc.update("update orders set status='KEEPING',keep_started_at=?,keep_until=?,declared_value=null,cod_needs_review=true where id=?",Timestamp.from(kept?d.keepStartedAt():started),Timestamp.from(kept?d.keepUntil():keepUntil(started,14)),id);
   db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='PLANNED'",id);db.note(id,"REOPEN",reason,r.meta(),actor);return id;
  });}

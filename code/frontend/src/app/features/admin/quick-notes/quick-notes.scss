@@ -87,14 +87,31 @@ button.notes-title:hover {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #d92d20;
+  background: var(--story);
 }
-.note-circle .note-dot {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  box-sizing: content-box;
-  border: 2px solid #fff;
+
+/* Unseen, like a Messenger story: pink to violet for tagged notes, plain blue for the others. */
+.ring-plain { --story: #2563eb; }
+.ring-tagged { --story: linear-gradient(150deg, #ff85dc 32%, #b592ff 68%); }
+
+/* The white gap is taken from the circle, so rings side by side do not touch. */
+.note-circle.unseen {
+  box-shadow: inset 0 0 0 2px #fff;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -2.5px;
+    border-radius: 50%;
+    background: var(--story);
+    /* Not a content-box mask: that one snaps to whole pixels and flattens a side. */
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2.75px), #000 calc(100% - 2.25px));
+    pointer-events: none;
+  }
+
+  &:focus-visible {
+    outline-offset: 4px;
+  }
 }
 
 /* Fixed, because the scrolling sidebar would cut it off. */

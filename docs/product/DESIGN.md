@@ -249,7 +249,7 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 
 - **Accordion & Submenu**: `Quản lý sách` mặc định mở; `Nhân viên` (`Hồ sơ nhân viên`, `Lịch làm việc`, `Bảng công`) mặc định đóng (tự mở khi đang ở route nhân viên/chấm công). Submenu nối đường nhánh cong mảnh `#E2E8F0`; mục con active nền `#FEF2F2` chữ `#9B1C28`.
 - **Thu gọn (owner 22/12)**: nút icon khung có vạch bên phải logo (`Thu gọn sidebar`/`Mở sidebar`) đổi sidebar 240px thành dải icon 72px, trượt 0,2s; khi thu gọn nút nằm ngay dưới logo. Trình duyệt nhớ ở `memay.admin-sidebar.v1` (`rail`/`full`), mặc định mở. Menu con hiện bảng bên phải có tên nhóm: rê chuột để xem, bấm hoặc bàn phím thì giữ mở; chọn mục, bấm ngoài hoặc Esc thì đóng. Mục khác hiện tên khi rê; chân còn avatar (rê thấy email · vai trò) và Đăng xuất. Style ở `admin-rail.scss`.
-- **Ghi chú nhanh (owner 22/12)**: `Ghi chú +` và các ô tròn dưới Thùng rác; bong bóng tối khi rê, bấm mới tắt chấm đỏ; thu gọn thì là một icon. [Contract](../specs/QUICK_NOTES.md).
+- **Ghi chú nhanh (owner 22/12)**: `Ghi chú +` và các ô tròn dưới Thùng rác; bong bóng tối khi rê, vòng viền màu là chưa xem, bấm mới tắt; thu gọn thì là một icon. [Contract](../specs/QUICK_NOTES.md).
 - **Responsive mobile**: Tự động chuyển layout linh hoạt khi màn hình hẹp (`≤ 768px`); không có nút thu gọn.
 - **Nút phụ trong ⋮ (owner 22/12)**: đầu trang và mỗi dòng chỉ để lộ nút chính, các nút còn lại vào nút tròn ⋮ bên phải nó (`shared/action-menu`, bàn phím và focus theo [menu ⋮ của đơn](ORDER_BILL.md#header)). Giữ ngoài: trang chỉ có một nút, nút cuối form, Xuất Excel/Khóa ở Bảng công, Chuyển sang đóng gói.
 

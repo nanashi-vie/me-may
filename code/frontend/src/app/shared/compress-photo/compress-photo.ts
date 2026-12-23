@@ -3,6 +3,15 @@ const LONG_SIDE = 2000;
 const SHORT_SIDE = 900;
 const QUALITY = 0.85;
 
+/** Some devices give a photo no type: its first bytes then tell JPEG from PNG, as the server does. */
+export async function withPhotoType(file: File): Promise<File> {
+  if (file.type) return file;
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer().catch(() => new ArrayBuffer(0)));
+  const starts = (...bytes: number[]) => bytes.every((b, i) => head[i] === b);
+  const type = starts(0xff, 0xd8, 0xff) ? 'image/jpeg' : starts(0x89, 0x50, 0x4e, 0x47) ? 'image/png' : '';
+  return type ? new File([file], file.name, { type }) : file;
+}
+
 /** A lighter JPEG copy of a photo, or the photo itself when the copy is not smaller or cannot be made. */
 export async function compressPhoto(file: File): Promise<File> {
   try {

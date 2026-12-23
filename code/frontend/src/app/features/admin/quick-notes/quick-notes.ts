@@ -119,6 +119,10 @@ export class QuickNotes {
     const tone = noteTone(note);
     return tone === null ? '' : 'tone-' + tone;
   }
+  /** Unseen: pink to violet for a tagged note, plain blue for the others. */
+  ringClass(note: QuickNote) {
+    return this.unseen(note) ? `unseen ring-${note.mention ? 'tagged' : 'plain'}` : '';
+  }
   label(note: QuickNote) {
     return `${note.text}, ${this.left(note)}${this.unseen(note) ? ', chưa xem' : ''}`;
   }
@@ -137,7 +141,7 @@ export class QuickNotes {
     clearTimeout(this.leaving);
   }
 
-  /** Only a press counts as seen; skimming over the circles keeps the dots. */
+  /** Only a press counts as seen; skimming over the circles keeps the rings. */
   press(note: QuickNote) {
     const now = this.opened();
     if (now?.pinned && now.kind === 'note' && now.id === note.id) return this.close();

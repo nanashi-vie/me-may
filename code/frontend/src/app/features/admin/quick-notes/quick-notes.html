@@ -10,7 +10,7 @@
     >
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: 20 }" />
       @if (store.unseen().size) {
-        <span class="note-dot" aria-hidden="true"></span>
+        <span class="note-dot ring-plain" aria-hidden="true"></span>
       }
     </button>
     @if (opened(); as o) {
@@ -32,7 +32,7 @@
         @if (c.note; as n) {
           <button
             type="button"
-            class="note-circle {{ toneClass(n) }}"
+            class="note-circle {{ toneClass(n) }} {{ ringClass(n) }}"
             [attr.data-note]="n.id"
             [attr.aria-label]="label(n)"
             [attr.aria-expanded]="opened()?.kind === 'note' && opened()?.id === n.id"
@@ -45,9 +45,6 @@
             } @else {
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: 16 }" />
             }
-            @if (unseen(n)) {
-              <span class="note-dot" aria-hidden="true"></span>
-            }
           </button>
         } @else {
           <span class="note-gap"></span>
@@ -56,15 +53,12 @@
       @if (hidden().length) {
         <button
           type="button"
-          class="note-circle note-more"
+          class="note-circle note-more {{ hiddenUnseen() ? 'unseen ring-plain' : '' }}"
           [attr.aria-label]="'Xem thêm ' + hidden().length + ' ghi chú' + (hiddenUnseen() ? ', có ghi chú chưa xem' : '')"
           [attr.aria-expanded]="opened()?.kind === 'more'"
           (click)="pressList('more')"
         >
           <span aria-hidden="true">+{{ hidden().length }}</span>
-          @if (hiddenUnseen()) {
-            <span class="note-dot" aria-hidden="true"></span>
-          }
         </button>
       }
     </div>
@@ -113,7 +107,7 @@
     </div>
     <div class="note-meta">
       @if (list && unseen(n)) {
-        <span class="note-dot" aria-hidden="true"></span><span class="sr-only">Chưa xem</span>
+        <span class="note-dot {{ ringClass(n) }}" aria-hidden="true"></span><span class="sr-only">Chưa xem</span>
       }
       <span>{{ left(n) }}</span>
       @if (on && owner()) {
