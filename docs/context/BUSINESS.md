@@ -18,6 +18,11 @@ của sách đã hết; trang khách không báo còn/hết, khách nhắn tiệ
 do chủ gom các bản; vị trí chỉ xuất hiện trong quản trị.
 [Dữ liệu](DATA.md) · [Nơi lưu trữ](../product/CATALOGUE.md#nơi-lưu-trữ-sách)
 
+Tiệm live bằng app TikTok trên điện thoại. Khi bắt đầu live, chủ bấm `Bắt đầu live` trong admin để trang chủ
+hiện khung mời khách sang phòng live; web không tự biết tiệm đang live. Nên vào live trên TikTok trước rồi mới
+bấm, để khách không vào phòng trống. Nút tự tắt sau 3 giờ. Chủ tự chọn và tải lên tối đa 5 clip ngắn từ các
+buổi trước. Chốt sách vẫn diễn ra trên TikTok, Page và Zalo. [Khung livestream](../product/HOME_LIVE.md)
+
 ## Chốt đơn nội bộ
 
 Chủ chọn khách, ghi từng dòng hàng và giá chốt. Dòng catalogue có thể giữ

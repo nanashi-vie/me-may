@@ -356,3 +356,13 @@ import giữ vị trí trống. Payload sửa thiếu field giữ nguyên, null 
 Thay đổi dùng cùng transaction, version và audit với sách. Giá trị khác null
 tham gia fingerprint để phân biệt retry đổi thùng và giữ receipt cũ hợp lệ.
 Xem [hành vi form và quyền](../product/CATALOGUE.md#nơi-lưu-trữ-sách).
+
+## Khung livestream — V58 (23/12/2026)
+
+- `live_state`: đúng một dòng `id=1`: `starts_at`, `ends_at` (cùng trống hoặc cùng có), `clip_id` (clip bốc cho
+  buổi, `ON DELETE SET NULL`), `updated_at`. Đang live hay không suy ra từ giờ database, không có cột trạng thái.
+- `live_clip`: `media_id` (khóa chính, FK `hero_banner_upload`), `created_at`. Tối đa 5 dòng, service kiểm khi đang
+  khóa `live_state`.
+- Clip dùng chung `hero_banner_upload` và hàng đợi ảnh: `purpose='LIVE'`, recipe `live-v1`, `published_at` đặt ngay,
+  `expires_at='infinity'` tới khi gỡ. `image_variant.mime` thêm `video/mp4`; mỗi clip có hai biến thể tên `640`
+  (MP4 và JPEG). [Contract](../product/HOME_LIVE.md).

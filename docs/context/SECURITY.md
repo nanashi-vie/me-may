@@ -8,6 +8,7 @@
 | Catalogue quản trị | OWNER và STAFF đọc, OWNER ghi | Kiểm quyền khi sửa, xuất bản, thay vị trí và tải ảnh riêng theo từng API. |
 | Hồ sơ khách | OWNER ghi, STAFF đọc và tìm | Giới hạn truy vấn vào vùng admin. Chống ghi đè bằng version, lưu lịch sử thay đổi. |
 | Ghi chú nhanh ở sidebar | OWNER ghi, STAFF chỉ đọc | `/api/v1/admin/quick-notes`; service kiểm lại OWNER. Client chỉ polling khi tab đang mở và có thao tác trong 10 phút, để không giữ phiên 60 phút sống mãi. [Spec](../specs/QUICK_NOTES.md) |
+| Khung livestream: trạng thái và clip | Khách đọc; chỉ OWNER đọc và ghi phần quản trị | `GET /api/v1/live` và `/live/clips/**` công khai, chỉ đọc; clip phải còn trong danh sách và đã xử lý xong. `/api/v1/admin/live/**` chặn STAFF/anonymous cả GET, ghi cần CSRF; service kiểm lại OWNER. [Contract](../product/HOME_LIVE.md) |
 | Đơn nội bộ, tiền và giao hàng | OWNER | Chặn STAFF cả khi đọc. Lịch sử đơn trong hồ sơ khách cũng phải kiểm theo quyền đơn. |
 | Xóa đơn, khách, sách | OWNER kèm PIN chủ mỗi lần | Kiểm PIN của đúng tài khoản OWNER trước khi vào Thùng rác và trước khi dọn; 5 lần sai khóa 5 phút. [Thùng rác](../product/TRASH.md) |
 | Dashboard Tổng quan | OWNER (STAFF chỉ thấy thẻ chào) | `GET /api/v1/admin/dashboard` chặn STAFF/anonymous ở backend, kể cả GET. Tiền và số đơn không lộ cho STAFF. |
@@ -19,6 +20,9 @@ và [chấm công](../product/ATTENDANCE.md).
 
 ## Phiên, media và vận hành
 
+- Clip livestream là file không tin cậy: worker chỉ đọc kiểu MP4/MOV và chỉ giao thức `file`. Bản công khai
+  đã bỏ tiếng và metadata (gồm vị trí quay). File gốc còn nguyên metadata trong `banners/staging` và backup,
+  không có đường dẫn nào phát ra. Clip đã gỡ trả 404, nhưng trình duyệt đã tải có thể giữ tới 24 giờ.
 - Số đếm truy cập: `POST /api/v1/metrics/visit` và `/book-views/{mã}` là endpoint public,
   miễn CSRF vì không có phiên và chỉ tăng bộ đếm theo ngày. Không lưu IP, cookie, mã thiết bị
   hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chuyển

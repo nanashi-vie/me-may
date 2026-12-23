@@ -304,3 +304,63 @@ Thay Bộ sưu tập bằng combo `CB-…`. Quy tắc: [Combo sách](../product/
    `Hoàn tác`, tick lại để dọn.
 4. Rollback: chỉ lùi code, **không đảo V57**. Bản cũ bỏ qua bảng; dọn khách khỏi Thùng rác vẫn chạy vì FK `ON DELETE SET NULL`.
    Ghi chú không tự dọn cho tới khi lên lại bản mới.
+
+## Khung livestream ở trang chủ (V58, 23/12)
+
+Contract: [Khung livestream](../product/HOME_LIVE.md). V58 thêm bảng `live_clip`, `live_state` và nới hai CHECK
+(`hero_banner_upload.purpose` thêm `LIVE`, `image_variant.mime` thêm `video/mp4`), không sửa dữ liệu cũ.
+
+Biết trước khi làm:
+
+- Image worker tăng từ khoảng 450 MB lên khoảng 1 GB vì có ffmpeg. Kiểm dung lượng đĩa trống trên máy chủ,
+  đủ giữ cả image cũ và mới.
+- Mới đo trên arm64: clip HEVC 4K 28 MB nén mất 19–29 giây với 1 CPU và 768 MB. Chưa đo trên máy chủ thật.
+- Chưa đăng ký `live-v1` thì tải clip trả 503 (sau khi đã gửi hết file). Mọi phần khác vẫn chạy.
+
+Các bước:
+
+1. Backup DB và thư mục `banners/` như [runbook triển khai](DEPLOYMENT.md). Ghi lại tham chiếu image worker cũ
+   và giữ image đó, để rollback và để REBUILD ảnh sách `v1`.
+2. Build worker mới từ đúng revision, ghim `repository@sha256:…` như
+   [cấu hình service ảnh](IMAGE_OPERATIONS.md#3-cấu-hình-backend-và-service-ảnh). So với worker cũ: hash `v1`,
+   `hero-v1` và phiên bản Sharp/libvips phải giống nhau. Chạy lệnh sau trên cả hai image:
+
+   ```sh
+   docker run --rm --entrypoint node "$IMAGE" --input-type=module -e 'import {createHash} from "node:crypto";
+   import sharp from "sharp"; import {recipes} from "./src/recipes.mjs";
+   for (const v of ["v1","hero-v1","live-v1"]) if (recipes[v]) console.log(v, createHash("sha256").update(JSON.stringify(recipes[v])).digest("hex"));
+   console.log(sharp.versions)'
+   ```
+
+   Đợi hàng đợi rỗng (`select count(*) from image_job where status in ('PENDING','PROCESSING','RETRYING');`
+   ra `0`), rồi đổi `MEMAY_IMAGE_WORKER_IMAGE` và `MEMAY_IMAGE_WORKER_DIGEST`, chạy `docker compose … up -d`.
+3. Đăng ký `live-v1`: đặt `MEMAY_LIVE_RECIPE_SHA` bằng hash `live-v1` in ra ở bước 2, `MEMAY_IMAGE_WORKER_DIGEST` là
+   digest worker mới. Không sửa dòng `v1`, `hero-v1`.
+   Kết quả phải là `t`.
+
+   ```sh
+   psql -X -v ON_ERROR_STOP=1 -v worker_digest="$MEMAY_IMAGE_WORKER_DIGEST" -v recipe_sha="$MEMAY_LIVE_RECIPE_SHA" <<'SQL'
+   INSERT INTO image_recipe(version, worker_digest, configuration)
+   VALUES ('live-v1', :'worker_digest', jsonb_build_object('sha256', :'recipe_sha'))
+   ON CONFLICT (version) DO NOTHING;
+   SELECT worker_digest = :'worker_digest' AND configuration->>'sha256' = :'recipe_sha'
+   FROM image_recipe WHERE version = 'live-v1';
+   SQL
+   ```
+
+4. Deploy **backend trước (V58), rồi frontend**. Kiểm Flyway đạt 58. Tải lại các tab quản trị.
+5. Smoke OWNER:
+   - Cloudflare dashboard: không có Cache Rule nào bao `/api/v1/live`.
+   - `/admin/livestream`: tải một clip thử, chờ xử lý xong, xem thử.
+   - Qua website (không gọi thẳng backend), với đường dẫn video của clip thử:
+     `curl -sD - -o /dev/null -H 'Range: bytes=0-1' "https://<website>/api/v1/live/clips/<id>/video"`
+     phải ra `206` kèm `Content-Range`.
+   - `Bắt đầu live`, mở trang chủ ở cửa sổ ẩn danh: thấy khung và clip, bấm sang đúng phòng live.
+     `Kết thúc`, khung mất trong 60 giây. Xóa clip thử.
+   - STAFF không thấy nút và mục `Livestream`.
+6. Rollback: **chỉ lùi code, không đảo V58**. Trước đó tắt live và chờ không còn clip `Đang xử lý` (backend hoặc
+   worker cũ không xử lý được job clip). Lùi frontend thì khung biến mất, không cần đụng dữ liệu.
+7. Owner thử trên máy thật, ghi kết quả vào DEV_LOG:
+   - iPhone và Android có app TikTok, mở web từ trình duyệt, từ trong Zalo và Facebook: link mở app hay mở web.
+   - Một clip HDR thật quay bằng iPhone: màu trên web có chấp nhận được không.
+   - Nếu dùng một điện thoại: rời app TikTok để bấm nút thì live có bị tạm dừng không.
