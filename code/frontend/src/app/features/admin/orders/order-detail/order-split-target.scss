@@ -18,6 +18,8 @@
   &:only-of-type { border-radius: 12px; }
   &:has(input:checked) { background: #eff6ff; }
   &:has(input:disabled) { color: var(--muted); cursor: not-allowed; }
+  // The boxes of the admin forms are 46px high; that is for typing, not for a radio.
+  input { min-height: 0; height: 18px; }
   strong { white-space: nowrap; }
   > span { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 }
