@@ -136,6 +136,7 @@
 
       @if (auth.user()?.role === 'OWNER') {
         <a routerLink="/admin/orders" routerLinkActive="active" class="nav-item" [attr.data-tip]="rail() ? 'Đơn hàng' : null"><span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="orders" /></span><span class="nav-text">Đơn hàng</span></a>
+        <a routerLink="/admin/livestream" routerLinkActive="active" class="nav-item" [attr.data-tip]="rail() ? 'Livestream' : null"><span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="live" /></span><span class="nav-text">Livestream</span></a>
         <div class="nav-group" routerLinkActive="group-active" (pointerenter)="hoverGroup('employees', $event)" (pointerleave)="leaveGroup($event)" (focusout)="blurGroup($event)">
           <button type="button" class="nav-item nav-group-btn"
             (click)="toggleGroup('employees')"
