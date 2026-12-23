@@ -166,6 +166,18 @@ class OrderDraftHoldTest extends OrderTestSupport {
         assertThat(List.of(left(none), held(poor, none), held(other, none))).containsExactly(0L, 0L, 0L);
         assertThat(isShort(poor, none) && isShort(other, none)).isTrue();
     }
+    @Test void splitNeverLeavesMoreHeldThanListed() {
+        long b = book(2), id = draft();
+        long item = jdbc.queryForObject("insert into order_items(order_id,source_type,book_copy_id,listing_id,book_code_snapshot,title_snapshot,unit_price_vnd,quantity,unit_weight_grams,created_by) select ?,'CATALOG',b.id,l.id,b.book_code,'Synthetic',1000,3,100,? from book_copy b join listing l on l.book_copy_id=b.id where b.id=? returning id", Long.class, id, owner.getId(), b);
+        jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,2,'ACTIVE')", id, b);
+        stock(b, 0);
+        outside(id, "Outside");
+        var result = splits.split(id, new SplitRequest(version(id), UUID.randomUUID(), List.of(new SplitItem(Long.toString(item), 2L)), 0L), owner);
+        long other = Long.parseLong(result.createdOrder().id());
+        assertThat(List.of(left(b), held(id, b), held(other, b))).containsExactly(0L, 1L, 1L);
+        assertThat(isShort(id, b)).isFalse();
+        assertThat(isShort(other, b)).isTrue();
+    }
     private long split(long order, long item) {
         var result = splits.split(order, new SplitRequest(version(order), UUID.randomUUID(), List.of(new SplitItem(Long.toString(item), 1L)), 0L), owner);
         return Long.parseLong(result.createdOrder().id());
