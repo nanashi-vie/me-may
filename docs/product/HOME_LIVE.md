@@ -107,12 +107,12 @@ Sau lỗi ở dòng cuối, trang đọc lại danh sách ngay, vì clip có th�
 - Cùng hàng đợi và worker với ảnh banner. File nằm trong `root/banners/`, `purpose='LIVE'`.
 - Đầu vào tối đa 30 MB. `ffprobe`/`ffmpeg` ép `-f mov -protocol_whitelist file`.
 - Nhận từ **4,8 giây** (đoạn cắt "5 giây" trên điện thoại hay hụt vài hình). Câu trên màn hình vẫn ghi 5 giây.
+- Nén xong mà `640.mp4` ngắn hơn **4 giây** thì báo `invalid_video`: file bị cắt cụt lúc xuất hoặc tải lên vẫn khai đủ
+  độ dài và vẫn nén được. Số này nằm trong `video.mjs`, không nằm trong recipe, nên hash `live-v1` không đổi.
 - Ra `640.mp4`: tối đa 10 giây đầu, `360×640` (cắt giữa), 30 hình/giây, H.264 `yuv420p`, khoảng 700 kbit/s,
   `faststart`, bỏ tiếng và metadata. Video có cờ xoay ra đúng chiều. `640.jpg` là hình đầu.
 - Một job một lúc, giới hạn container 1 CPU, 768 MB. Hủy job thì ffmpeg cũng bị giết theo.
 - Đăng ký recipe và rollout: [mục V58](../runbooks/ROLLOUT_CHECKS.md#khung-livestream-ở-trang-chủ-v58-2312).
-- Nén xong mà `640.mp4` ngắn hơn **4 giây** thì báo `invalid_video`: file bị cắt cụt lúc xuất hoặc tải lên vẫn khai đủ
-  độ dài và vẫn nén được. Số này nằm trong `video.mjs`, không nằm trong recipe, nên hash `live-v1` không đổi.
 
 ## Giới hạn đã biết
 

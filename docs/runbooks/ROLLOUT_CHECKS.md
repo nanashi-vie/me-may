@@ -316,12 +316,15 @@ Biết trước khi làm:
   đủ giữ cả image cũ và mới.
 - Mới đo trên arm64: clip HEVC 4K 28 MB nén mất 19–29 giây với 1 CPU và 768 MB. Chưa đo trên máy chủ thật.
 - Chưa đăng ký `live-v1` thì tải clip trả 503 (sau khi đã gửi hết file). Mọi phần khác vẫn chạy.
+- **Làm xong bước 1–3 rồi mới merge vào `main`.** Merge là triển khai luôn: Actions publish backend và gọi Dokploy,
+  Cloudflare build frontend từ cùng nhánh ([triển khai](DEPLOYMENT.md)). Hai bên chạy riêng, không chọn được bên nào
+  xong trước.
 
 Các bước:
 
 1. Backup DB và thư mục `banners/` như [runbook triển khai](DEPLOYMENT.md). Ghi lại tham chiếu image worker cũ
    và giữ image đó, để rollback và để REBUILD ảnh sách `v1`.
-2. Build worker mới từ đúng revision, ghim `repository@sha256:…` như
+2. Build worker mới từ đúng commit `dev` sắp merge, ghim `repository@sha256:…` như
    [cấu hình service ảnh](IMAGE_OPERATIONS.md#3-cấu-hình-backend-và-service-ảnh). So với worker cũ: hash `v1`,
    `hero-v1` và phiên bản Sharp/libvips phải giống nhau. Chạy lệnh sau trên cả hai image:
 
@@ -348,18 +351,23 @@ Các bước:
    SQL
    ```
 
-4. Deploy **backend trước (V58), rồi frontend**. Kiểm Flyway đạt 58. Tải lại các tab quản trị.
+4. Owner merge `dev` vào `main`. Kiểm backend: log Dokploy, image digest, health, Flyway đạt 58. Kiểm Cloudflare có build
+   đúng merge SHA. Frontend lên trước backend thì không hại: trang chủ không có khung, nút live bị khóa, trang clip
+   ghi `Đang tải danh sách clip…`. Khi cả hai đã lên thì tải lại các tab quản trị.
 5. Smoke OWNER:
    - Cloudflare dashboard: không có Cache Rule nào bao `/api/v1/live`.
    - `/admin/livestream`: tải một clip thử, chờ xử lý xong, xem thử.
    - Qua website (không gọi thẳng backend), với đường dẫn video của clip thử:
      `curl -sD - -o /dev/null -H 'Range: bytes=0-1' "https://<website>/api/v1/live/clips/<id>/video"`
      phải ra `206` kèm `Content-Range`.
-   - `Bắt đầu live`, mở trang chủ ở cửa sổ ẩn danh: thấy khung và clip, bấm sang đúng phòng live.
+   - Bấm `Bắt đầu live` là **khách thật** thấy khung. Làm lúc tiệm đang live thật trên TikTok; nếu không thì chọn
+     giờ vắng và bấm `Kết thúc` ngay khi xem xong. Bấm `Bắt đầu live`, mở trang chủ ở cửa sổ ẩn danh: thấy khung và clip, bấm sang đúng phòng live.
      `Kết thúc`, khung mất trong 60 giây. Xóa clip thử.
    - STAFF không thấy nút và mục `Livestream`.
 6. Rollback: **chỉ lùi code, không đảo V58**. Trước đó tắt live và chờ không còn clip `Đang xử lý` (backend hoặc
-   worker cũ không xử lý được job clip). Lùi frontend thì khung biến mất, không cần đụng dữ liệu.
+   worker cũ không xử lý được job clip). Bấm `Kết thúc` xong phải chờ **ít nhất 60 giây** rồi mới lùi backend:
+   trang chủ đang mở giữ câu trả lời cuối khi đọc lỗi, chưa kịp đọc lại thì khung còn tới giờ tự tắt.
+   Lùi frontend thì khung biến mất, không cần đụng dữ liệu.
 7. Owner thử trên máy thật, ghi kết quả vào DEV_LOG:
    - iPhone và Android có app TikTok, mở web từ trình duyệt, từ trong Zalo và Facebook: link mở app hay mở web.
    - Một clip HDR thật quay bằng iPhone: màu trên web có chấp nhận được không.
