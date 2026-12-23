@@ -196,10 +196,12 @@ export class QuickNotesStore {
     return this.seen()[n.id] !== n.contentUpdatedAt;
   }
 
+  /** Two groups like the two rings: tagged notes, then the others. */
   private arrange(keepPlaces: boolean) {
     const sorted = [...this.items()]
       .sort(
         (a, b) =>
+          Number(!!b.mention) - Number(!!a.mention) ||
           Number(this.isUnseen(b)) - Number(this.isUnseen(a)) ||
           Date.parse(b.contentUpdatedAt) - Date.parse(a.contentUpdatedAt) ||
           Number(b.id) - Number(a.id),

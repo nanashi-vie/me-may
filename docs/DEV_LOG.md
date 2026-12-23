@@ -7198,3 +7198,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): `npm test` 136 file / 1544 test đạt (bớt 1 test của `noteRing`); `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: màu, rê, bấm, ghi chú vừa tạo đều đúng.
 - **Chưa kiểm**: Safari, màn hình ≤768px.
 - **Git**: PR 108 đưa `dev` tới `a5033cf7` vào `main` (gồm QUICK-NOTES-01, MINOR-FIXES-01); `4a0bbf19` (MINOR-FIXES-02) chưa có trong `main`. Hai commit vòng màu còn trên `dev` local, chưa push. **Tiếp theo**: owner duyệt push.
+
+### 2026-12-23 — QUICK-NOTES-RING-01 — Xếp ghi chú theo hai loại
+
+- **Yêu cầu (owner)**: xếp ghi chú theo 2 loại vừa làm thay vì theo mới nhất.
+- **Thay đổi**: `QuickNotesStore.arrange` so `mention` trước, rồi mới tới chưa xem, `contentUpdatedAt`, ID. Có tag trước là lựa chọn của agent. Khách đã xóa mà còn chữ tag vẫn thuộc nhóm có tag. Dùng chung cho ô tròn, `+N` và danh sách ở sidebar thu gọn.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; test trả con trỏ về ô vừa sửa dựa vào thứ tự cũ nên đổi dữ liệu mẫu sang hai ghi chú cùng nhóm. `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: thứ tự đúng lúc mở trang và sau khi tạo ghi chú mới.
+- **Chưa kiểm**: Safari, màn hình ≤768px.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner duyệt push.

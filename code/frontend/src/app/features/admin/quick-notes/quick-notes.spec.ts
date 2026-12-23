@@ -307,7 +307,7 @@ describe('the bubble', () => {
   });
 
   it('returns the focus to the edited circle after it moved', () => {
-    const t = setup([leo, note(2)]);
+    const t = setup([note(1), note(2)]);
     t.store.markSeen('1');
     t.click(t.circle(1));
     t.click(t.button('Sửa')!);

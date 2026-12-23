@@ -58,7 +58,8 @@ khi đang rê hoặc bấm.
   hình; sidebar vốn cuộn được khi thấp. Chưa có ghi chú thì chỉ hiện `Ghi chú +`.
 - **Vòng chưa xem:** dày 2,5px ngoài mép ô, khe trắng 2px lấy vào trong ô nên hai vòng cạnh nhau không chạm. Trong danh
   sách, ghi chú chưa xem có chấm cùng màu với vòng của nó.
-- **Thứ tự:** chưa xem trước, rồi `contentUpdatedAt` giảm dần. Chỉ sắp lại khi có dữ liệu mới và không có bong bóng
+- **Thứ tự:** hai nhóm theo màu vòng (owner 23/12): có tag khách trước, không tag sau. Trong mỗi nhóm chưa xem trước,
+  rồi `contentUpdatedAt` giảm dần. Chỉ sắp lại khi có dữ liệu mới và không có bong bóng
   hay hộp viết nào đang mở, để ô không chạy khỏi con trỏ. Trong lúc đó ghi chú bị máy khác tick để lại chỗ trống,
   ghi chú mới vào cuối hoặc vào `+N`; đóng ra mới dồn lại.
 - **Bong bóng khi rê:** nền `#1F2328`, chữ trắng, có hai chấm đuôi nối vào ô tròn. Gồm nội dung (giữ xuống dòng, tag đậm

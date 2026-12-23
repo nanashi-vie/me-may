@@ -230,6 +230,18 @@ describe('order and dots', () => {
     expect([...store.unseen()].sort()).toEqual(['3', '4']);
   });
 
+  it('puts tagged notes before the others, each group with unseen first', () => {
+    localStorage.setItem('memay.admin-quick-notes.v1', JSON.stringify({ '2': at(-2 * MIN), '3': at(-3 * MIN) }));
+    const store = create();
+    const mention = { customerId: '14', label: 'Leo' };
+    const gone = { customerId: null, label: 'Lan' };
+    const all = [note('1'), note('2', { mention }), note('3'), note('4', { mention: gone }), note('5', { mention })];
+    answer(all.map((n) => ({ ...n, contentUpdatedAt: at(-Number(n.id) * MIN) })));
+    expect(ids(store)).toEqual(['4', '5', '2', '1', '3']);
+    store.saved(note('9', { contentUpdatedAt: at(5) }));
+    expect(ids(store)).toEqual(['4', '5', '2', '9', '1', '3']);
+  });
+
   it('puts the larger id first at the same time', () => {
     const store = create();
     answer([note('9', { contentUpdatedAt: at(0) }), note('10', { contentUpdatedAt: at(0) })]);
