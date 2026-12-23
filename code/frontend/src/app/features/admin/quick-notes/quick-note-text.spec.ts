@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CustomerSummary } from '../customers/customer-models';
 import { QuickNote } from './quick-note-models';
 import {
-  channelOf, insertMention, mentionLabel, mentionQuery, noteInitial, noteRing, noteTone, remaining, splitMention,
+  channelOf, insertMention, mentionLabel, mentionQuery, noteInitial, noteTone, remaining, splitMention,
 } from './quick-note-text';
 
 const customer = (over: Partial<CustomerSummary>): CustomerSummary => ({
@@ -72,13 +72,6 @@ describe('showing a tag', () => {
     expect(noteTone(note('@Leo', 'Leo', '14'))).toBe(2);
     expect(noteTone(note('@Leo', 'Leo', null))).toBeNull();
     expect(noteTone(note('chữ'))).toBeNull();
-  });
-
-  it('gives each tagged note one of six rings that stays its own, also once the customer is gone', () => {
-    const ring = (id: string, customerId: string | null) => noteRing({ ...note('@Leo', 'Leo', customerId), id });
-    expect(['6', '7', '8', '9', '10', '11'].map((id) => ring(id, '14'))).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(ring('8', null)).toBe(2);
-    expect(noteRing(note('chữ'))).toBeNull();
   });
 });
 

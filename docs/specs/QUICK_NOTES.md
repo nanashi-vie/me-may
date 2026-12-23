@@ -19,7 +19,7 @@ khi đang rê hoặc bấm.
 2. Gắn khách bằng cách gõ **`@` ngay trong nội dung**. Ghi chú giữ nguyên chữ `@`, tag hiện **đậm và nghiêng**.
 3. Tên trong tag lấy theo quy tắc của chip nguồn ở chi tiết đơn (`TikTok · Leo`).
 4. **Vòng viền màu** quanh ô tròn nghĩa là **chưa xem** (kiểu Messenger, owner 23/12, thay chấm đỏ). Chỉ tắt khi **bấm vào**; rê
-   lướt để đọc thì vẫn còn. Có tag khách: gradient ngẫu nhiên. Máy vừa tạo ghi chú cũng thấy vòng.
+   lướt để đọc thì vẫn còn. Có tag khách: gradient hồng sang tím. Máy vừa tạo ghi chú cũng thấy vòng.
 5. Rê chuột hiện bong bóng tối như Notes của Facebook, không có phông nền phía sau.
 6. Trong bong bóng chỉ có **tick** để xóa nhanh, dùng cho cả xong việc lẫn thêm nhầm. Không có X.
 7. Tiêu đề **`Ghi chú +`** là một nút liền, bấm chữ hay dấu + đều mở ô viết mới.
@@ -38,7 +38,7 @@ khi đang rê hoặc bấm.
 | Ô tròn không tag | Chữ hoặc số đầu tiên của nội dung, nền xám; không có thì icon ghi chú | Nhìn màu là biết có gắn khách hay không |
 | Hạn | 12 tiếng, 1 ngày (mặc định), 3 ngày, 7 ngày | Thông tin lâu dài của khách đã có `customer.note` |
 | Tick nhầm | Xóa mềm, `Hoàn tác` trong 5 giây | Cả tiệm chung dữ liệu |
-| Gradient | 6 màu theo `id % 6`: mỗi ghi chú một màu, giống nhau ở mọi máy và sau khi tải lại | Ngẫu nhiên thật thì màu đổi mỗi lần tải |
+| Gradient | Một màu cố định `#FF85DC` → `#B592FF`, góc 150° (owner 23/12, thay 6 màu) | Lấy mẫu từ hình bên trái của mẫu owner gửi |
 | Vòng của ghi chú không tag | Xanh dương trơn | Theo hình bên phải của mẫu owner gửi |
 | Gia hạn | Không làm vòng hiện lại | Nội dung không đổi |
 | Độ dài, số lượng | 200 ký tự; tối đa 50 ghi chú còn hạn | Danh sách trả một lần, không phân trang |

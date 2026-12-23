@@ -7190,3 +7190,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: test đỏ trước rồi xanh. `code/frontend`: `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless, ghi chú giả lập, không ghi vào DB: 8 vòng, rê vẫn còn, bấm thì tắt, ghi chú vừa tạo có vòng, sidebar thu gọn, phóng to 8 lần thấy vòng tròn đều.
 - **Chưa kiểm**: Safari, màn hình ≤768px; vòng quanh `+N` trên trình duyệt. Backend không chạy lại vì không đổi.
 - **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem màu và duyệt push.
+
+### 2026-12-23 — QUICK-NOTES-RING-01 — Cố định một gradient
+
+- **Yêu cầu (owner)**: bỏ gradient ngẫu nhiên, dùng một màu như vòng bên trái của ảnh mẫu.
+- **Thay đổi**: đọc pixel ảnh mẫu được `#ff85dc` → `#b592ff`, góc 150°; `.ring-tagged` thay `.ring-0`…`.ring-5`, xóa `noteRing`. Vòng không tag, `+N` và icon sidebar thu gọn giữ xanh dương.
+- **Kiểm tra** (`code/frontend`): `npm test` 136 file / 1544 test đạt (bớt 1 test của `noteRing`); `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: màu, rê, bấm, ghi chú vừa tạo đều đúng.
+- **Chưa kiểm**: Safari, màn hình ≤768px.
+- **Git**: PR 108 đưa `dev` tới `a5033cf7` vào `main` (gồm QUICK-NOTES-01, MINOR-FIXES-01); `4a0bbf19` (MINOR-FIXES-02) chưa có trong `main`. Hai commit vòng màu còn trên `dev` local, chưa push. **Tiếp theo**: owner duyệt push.

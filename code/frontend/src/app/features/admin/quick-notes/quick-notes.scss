@@ -90,14 +90,9 @@ button.notes-title:hover {
   background: var(--story);
 }
 
-/* Unseen, like a Messenger story: gradients for tagged notes, plain blue for the others. */
+/* Unseen, like a Messenger story: pink to violet for tagged notes, plain blue for the others. */
 .ring-plain { --story: #2563eb; }
-.ring-0 { --story: linear-gradient(135deg, #ec4899, #8b5cf6); }
-.ring-1 { --story: linear-gradient(135deg, #f97316, #ec4899); }
-.ring-2 { --story: linear-gradient(135deg, #10b981, #3b82f6); }
-.ring-3 { --story: linear-gradient(135deg, #f59e0b, #ef4444); }
-.ring-4 { --story: linear-gradient(135deg, #8b5cf6, #06b6d4); }
-.ring-5 { --story: linear-gradient(135deg, #84cc16, #0d9488); }
+.ring-tagged { --story: linear-gradient(150deg, #ff85dc 32%, #b592ff 68%); }
 
 /* The white gap is taken from the circle, so rings side by side do not touch. */
 .note-circle.unseen {

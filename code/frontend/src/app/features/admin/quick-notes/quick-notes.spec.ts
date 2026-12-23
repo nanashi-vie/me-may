@@ -83,7 +83,7 @@ describe('circles', () => {
     expect(t.circle(0).className).toContain('tone-2');
     expect(t.circle(1).className).not.toContain('tone-');
     expect(t.circle(2).querySelector('svg')).not.toBeNull();
-    expect(t.circle(0).matches('.unseen.ring-1')).toBe(true);
+    expect(t.circle(0).matches('.unseen.ring-tagged')).toBe(true);
     expect(t.circle(1).matches('.unseen.ring-plain')).toBe(true);
     expect(t.all('.note-dot')).toHaveLength(0);
     t.store.markSeen('1');

@@ -67,11 +67,6 @@ export function noteTone(note: QuickNote): number | null {
   return id ? Number(id) % 6 : null;
 }
 
-/** One of six gradients per tagged note, the same on every device; neighbours differ since ids count up. */
-export function noteRing(note: QuickNote): number | null {
-  return note.mention ? Number(note.id) % 6 : null;
-}
-
 /** Hours leave a minute of slack, since the clock here may be that far behind. */
 export function remaining(ms: number): string {
   if (ms < HOUR) return `còn ${Math.max(1, Math.ceil(ms / 60_000))} phút`;
