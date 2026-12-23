@@ -1,0 +1,34 @@
+@if (!alone()) {
+  <fieldset class="split-target" [attr.aria-busy]="loading()">
+    <legend>Chuyển sang</legend>
+    @if (targets() || failed()) {
+      <label class="target">
+        <input type="radio" name="splitTarget" value="NEW" [checked]="picked() === 'NEW'" [disabled]="busy()" (change)="choose('NEW')" />
+        <strong>Đơn mới</strong>&ngsp;
+        <span
+          >giữ trạng thái {{ statusLabel(order()) }}@if (order().status === 'KEEPING' && keepEnd(order().keepUntil); as end) {, hạn {{ end | date: 'dd/MM/yyyy' : '+0700' }}}</span
+        >
+      </label>
+    }
+    @for (o of targets(); track o.id) {
+      <label class="target">
+        <input type="radio" name="splitTarget" [value]="o.id" [checked]="picked() === o.id" [disabled]="busy() || !!block(o)" (change)="choose(o.id)" />
+        <strong>{{ o.orderCode }}</strong>&ngsp;
+        <span
+          >{{ statusLabel(o) }}@if (o.status === 'DRAFT') {, chưa có hạn keep}@if (o.status === 'KEEPING' && keepEnd(o.keepUntil); as end) {, hạn {{ end | date: 'dd/MM/yyyy' : '+0700' }}}@if (block(o); as why) {: {{ why }}} · {{ o.totalQuantity }} cuốn · {{ money(o.totals.goodsTotal) }}
+          @if (o.keepWarning === 'OVERDUE') {
+            <span class="badge danger">Quá hạn</span>
+          }
+        </span>
+      </label>
+    }
+    @if (loading()) {
+      <p class="muted" role="status">Đang tải đơn của khách…</p>
+    }
+    @if (failed()) {
+      <p class="target-failed" role="alert">
+        {{ failed() }} <button type="button" class="text-button" [disabled]="busy()" (click)="reload()">Thử lại</button>
+      </p>
+    }
+  </fieldset>
+}

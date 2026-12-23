@@ -134,7 +134,7 @@ export class OrderApi {
   correct(id: string, body: CorrectionWrite) {
     return this.send('POST', this.path(id) + '/corrections', body);
   }
-  /** Moves chosen books, and their part of the money, to a new order of the same customer. */
+  /** Moves chosen books, and their part of the money, to a new or an open order of the same customer. */
   split(id: string, body: SplitWrite) {
     return this.send('POST', this.path(id) + '/split', body);
   }

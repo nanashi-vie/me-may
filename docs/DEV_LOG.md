@@ -7249,3 +7249,24 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: test mới đỏ trước rồi xanh, trừ các test bổ sung cho hành vi có sẵn và ca Esc của Xuất bảng công (viết cùng lúc với sửa). Root `bash code/backend/run-local.sh -B -ntp verify` → 1020 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 138 file / 1605 test đạt; `build`, `build:workers` đạt, còn 3 cảnh báo style cũ. Chrome headless trên `ng serve`, dữ liệu ghi chú giả lập, chặn mọi lệnh ghi: 29, 30, 31, hộp Khách hàng, Chủ đề, Quản lý lô, Xuất Excel, Thêm sách đều đạt.
 - **Chưa kiểm**: 32 và mốc 50 qua giao diện (backend local 8080 đang chạy bản cũ, chỉ có test tích hợp); đăng nhập lại thật ở tab thứ hai; Safari; trình đọc màn hình thật; Esc ở Sửa ca và Xuất bảng công trên trình duyệt. Chỉ tự review, chưa có review độc lập.
 - **Git**: owner duyệt, gộp `claude/minor-fixes-5` vào `dev` và push (`8d4874ca`); cây file giống hệt nhánh đã test. **Tiếp theo**: owner merge `dev` qua `main`; mục 5 (CI cho `dev` và frontend) chờ owner chọn.
+
+### 2026-12-23 — ORDER-SPLIT-02 — Tách sách sang đơn đã có (chốt thiết kế và spec, chưa code)
+
+- **Yêu cầu (owner)**: đã tách đơn nhưng sót một cuốn, muốn tách tiếp cuốn đó sang đơn vừa tạo. Hiện `POST /{id}/split` luôn tạo đơn mới; spec `ORDER-SPLIT-01` ghi không làm "chuyển sang đơn đã có", quyết định này thay phần đó.
+- **Owner đồng ý vòng 1**: (1) chuyển được sang mọi đơn chưa chốt của cùng khách, không sang khách khác; (2) đơn đích là Nháp hoặc Đang keep, đơn Đang đóng gói hiện nhưng khóa, phải Mở lại trước; cuốn Thiếu tồn ở đơn Nháp không vào được đơn Đang keep; (3) đơn cũ vẫn phải còn ít nhất 1 cuốn; (4) một nút "Tách đơn", trong hộp có mục **Chuyển sang** (`Đơn mới` hoặc đơn có sẵn), API thêm `targetOrderId` tùy chọn; (5) cùng cuốn ở đơn đích thì để dòng riêng, không cộng số lượng.
+- **Giữ quy tắc cũ**: đơn đích giữ hạn keep và phí ship của nó; COD cần xem lại; cân nặng tính lại, cân nhập tay thì giữ và nhắc xem lại; tiền chuyển điền sẵn theo công thức cũ; gửi `version` của cả hai đơn, lệch thì 409.
+- **Owner đồng ý vòng 2**: khách có đơn khác thì hộp không chọn sẵn đơn đích; hai đơn khác người nhận/địa chỉ thì cảnh báo, vẫn cho chuyển; chuyển xong ở lại đơn cũ, có link mở đơn đích.
+- **Spec**: [ORDER_SPLIT_EXISTING](specs/ORDER_SPLIT_EXISTING.md). Khi đọc code thấy `OrderInventory.moveHeld` so phần giữ với tổng của đơn nhận nên chỉ đúng khi đơn nhận trống; với đơn đã có sách phải chuyển theo chênh lệch.
+- **Để sau — gộp đơn (chuyển hết sách sang đơn khác)**: owner chọn chưa làm trong đợt này. Khi làm phải chốt: tiền đơn cũ còn giữ đi đâu, phí ship và COD đã lưu, đơn rỗng tự hủy hay để lại, mã vận đơn và ghi chú của đơn cũ, và cách hoàn tác khi gộp nhầm.
+- **Kiểm tra**: chỉ đọc code và tài liệu, chưa chạy test, chưa sửa code.
+- **Tiếp theo**: owner duyệt spec, viết plan, rồi code trên branch phụ từ `dev`. Thay đổi tài liệu này còn local, chưa commit.
+
+### 2026-12-23 — ORDER-SPLIT-02 — Tách sách sang đơn đã có (đã code, chờ gộp `dev`)
+
+- **Mục tiêu**: owner duyệt spec và bảo làm. Branch `claude/order-split-existing` từ `dev`.
+- **Backend** (`2882088c`): `SplitRequest` thêm `targetOrderId`/`targetVersion`; `OrderSplitService` khóa hai đơn theo id trước khi khóa đơn đang tách, kiểm đơn nhận, chặn sách Thiếu tồn vào đơn keep; `OrderInventory.moveHeld` chuyển theo chênh lệch; fingerprint bỏ hai trường trống để yêu cầu cũ gửi lại vẫn khớp. Không migration.
+- **Frontend** (`f79d16ee` và commit CSS sau đó): `order-split-target` là mục Chuyển sang; `order-split-dialog` và `order-detail` nhận đơn đích; nút đổi thành **Tách đơn**.
+- **Lỗi cũ sửa kèm**: đơn Nháp giữ 2/3 cuốn mà tách 2 thì cách tính cũ bỏ qua cuốn đó, đơn cũ còn giữ nhiều hơn số trên đơn. Có test `splitNeverLeavesMoreHeldThanListed`.
+- **Kiểm tra**: test viết trước, đỏ rồi xanh. `bash code/backend/run-local.sh -B -ntp verify` → 1038 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 139 file / 1635 test, `npm run build`, `npm run build:workers` đạt, còn 3 cảnh báo style cũ. Sau khi sửa CSS chạy lại 628 test đơn hàng, `npm run build` và `npm run build:workers`, đạt. Trình duyệt local: [bằng chứng](verification/ORDER_ITEMS_VERIFICATION.md).
+- **Chưa kiểm**: production, Safari/Firefox, review độc lập; sách website và cuốn Thiếu tồn chỉ qua test tự động.
+- **Tiếp theo**: owner cho gộp và push `dev`; deploy backend trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md). Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục. Gộp đơn vẫn để sau, câu hỏi phải chốt ở checkpoint trước.

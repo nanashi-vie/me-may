@@ -48,12 +48,12 @@ public class OrderInventory {
    if(row!=null||desired>0)hold(id,book,desired);
   }
  }
- /** After lines moved between two orders: each order holds exactly its own lines. The sellable stock is not touched; a book the first order was short of stays short on both. */
+ /** After lines moved between two orders: the first keeps what its remaining lines need, the rest joins what the second already holds. The sellable stock is not touched, so a book the first order was short of stays short somewhere. */
  public void moveHeld(long from,long to){var held=held(from);
   if(Boolean.TRUE.equals(db.jdbc.queryForObject("select exists(select 1 from order_reservation where order_id in (?,?) and state='CONSUMED')",Boolean.class,from,to)))throw new AdminApiException(409,"transition_conflict");
-  var left=desired(from);var moved=desired(to);
-  for(var h:held.entrySet()){long book=h.getKey(),stays=left.getOrDefault(book,0L),goes=moved.getOrDefault(book,0L);
-   if(goes>0&&h.getValue()==stays+goes){hold(from,book,stays);hold(to,book,goes);}
+  var left=desired(from);var already=held(to);
+  for(var h:held.entrySet()){long book=h.getKey(),stays=Math.min(h.getValue(),left.getOrDefault(book,0L)),goes=h.getValue()-stays;
+   if(goes>0){hold(from,book,stays);hold(to,book,already.getOrDefault(book,0L)+goes);}
   }
  }
  private void hold(long id,long book,long quantity){db.jdbc.update("insert into order_reservation(order_id,book_copy_id,quantity,state) values(?,?,?,?) on conflict(order_id,book_copy_id) do update set quantity=excluded.quantity,state=excluded.state,updated_at=current_timestamp",id,book,quantity,quantity>0?"ACTIVE":"RELEASED");}

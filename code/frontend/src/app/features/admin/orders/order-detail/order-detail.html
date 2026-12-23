@@ -743,9 +743,9 @@
           }
           @if (splitDone(); as s) {
             <div class="split-done" role="status">
-              <p>Đã tách {{ s.books }} cuốn sang {{ s.orderCode }}</p>
+              <p>{{ s.moved ? 'Đã chuyển' : 'Đã tách' }} {{ s.books }} cuốn sang {{ s.orderCode }}</p>
               <div class="actions">
-                <a [routerLink]="['/admin/orders', s.id]">Mở đơn mới</a>
+                <a [routerLink]="['/admin/orders', s.id]">{{ s.moved ? 'Mở đơn' : 'Mở đơn mới' }}</a>
                 <button type="button" class="text-button neutral" aria-label="Đóng thông báo tách đơn" (click)="splitDone.set(null)">Đóng</button>
               </div>
             </div>
@@ -760,7 +760,7 @@
                 }
               </p>
               <div class="actions">
-                <button type="button" class="dark small split-open" [disabled]="busy() || !!pending()" (click)="openSplit()">Tách sang đơn mới</button>
+                <button type="button" class="dark small split-open" [disabled]="busy() || !!pending()" (click)="openSplit()">Tách đơn</button>
                 <button type="button" class="secondary small" [disabled]="busy() || !!pending()" (click)="clearPicked()">Bỏ chọn</button>
               </div>
             </div>

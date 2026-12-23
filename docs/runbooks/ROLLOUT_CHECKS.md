@@ -228,6 +228,13 @@ sách → popup keep hiện đúng mức cọc, keep không cần lý do ngoại
 4. Rollback: frontend cũ dùng được. Khi đã có giao dịch chuyển, **không quay lại backend cũ**: bản cũ không đọc được loại giao dịch
    mới nên trang đơn đó lỗi và danh sách tính sai tiền.
 
+### Tách sang đơn đã có (23/12, không migration)
+
+1. Deploy **backend trước, frontend ngay sau**: backend cũ trả 400 khi nhận `targetOrderId` (không tạo nhầm đơn). Tải lại các tab quản trị.
+2. Smoke OWNER bằng một khách thử: tách 1 cuốn sang đơn mới, tách tiếp 1 cuốn nữa và chọn đơn vừa tạo; không có đơn thứ ba, đã nhận của hai
+   đơn cộng lại bằng số cũ, tồn còn bán không đổi. Hủy các đơn thử và hoàn/vô hiệu tiền thử.
+3. Rollback: chỉ code, dữ liệu đã chuyển vẫn đọc được bằng bản cũ (từ V53).
+
 ## Đơn Nháp trừ tồn ngay (V54, 17/12)
 
 1. Backup DB. V54 **đổi dữ liệu**: trừ tồn cho mọi đơn Nháp chưa xóa, đơn tạo trước được trước, ghi audit `ORDER_STOCK`. Trước khi deploy

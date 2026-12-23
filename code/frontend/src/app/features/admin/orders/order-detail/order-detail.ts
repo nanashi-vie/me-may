@@ -92,6 +92,8 @@ type Pending = {
   action?: OrderAction;
   itemId?: string;
   orderId?: string;
+  /** The open order the books of a split go to. */
+  target?: SplitDraft['target'];
   body: any;
 };
 type Panel =
@@ -153,7 +155,7 @@ export class OrderDetailPage {
   /** Lines ticked to leave for a new order; a search or a reload keeps them. */
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly splitting = signal(false);
-  readonly splitDone = signal<{ books: number; id: string; orderCode: string } | null>(null);
+  readonly splitDone = signal<{ books: number; id: string; orderCode: string; moved: boolean } | null>(null);
   /** Line just added or edited: scrolled into view and lit for a moment. */
   readonly flashed = signal<string | null>(null);
   /** Set when an item is saved: the edited line, or the lines that existed before an add. */
@@ -865,10 +867,11 @@ export class OrderDetailPage {
         }
         if (p.kind === 'command' || p.kind === 'update') this.reloadBill = true;
         this.duplicatePhoneWarning.set(r.duplicatePhoneMatches ?? []);
-        if (p.kind === 'split' && r.createdOrder) {
+        const taker = p.kind === 'split' && (p.target ?? r.createdOrder);
+        if (taker) {
           this.splitting.set(false);
           this.selected.set(new Set());
-          this.splitDone.set({ ...r.createdOrder, books: p.body.items.reduce((n: number, i: { quantity: number }) => n + i.quantity, 0) });
+          this.splitDone.set({ id: taker.id, orderCode: taker.orderCode, moved: !!p.target, books: p.body.items.reduce((n: number, i: { quantity: number }) => n + i.quantity, 0) });
           this.focusAfterRender('.split-done a');
         } else
           this.toast.show('Đã lưu thao tác.' + (r.createdBook ? ` Đã lưu ${r.createdBook.bookCode} (Chưa xuất bản).` : ''));
@@ -1361,12 +1364,18 @@ export class OrderDetailPage {
     if (!d) return;
     // A retry after a lost answer must reuse the request id, or the books could leave twice.
     const p = this.pending();
-    if (p?.kind === 'split' && JSON.stringify([p.body.items, p.body.transferAmount]) === JSON.stringify([draft.items, draft.transferAmount])) {
+    if (p?.kind === 'split' && JSON.stringify([p.body.items, p.body.transferAmount, p.target?.id]) === JSON.stringify([draft.items, draft.transferAmount, draft.target?.id])) {
       this.retry();
       return;
     }
     this.pending.set(null);
-    this.sendNew({ kind: 'split', orderId: d.id, body: { ...draft, version: d.version, requestId: crypto.randomUUID() } });
+    const { target, ...books } = draft;
+    this.sendNew({
+      kind: 'split',
+      orderId: d.id,
+      target,
+      body: { ...books, ...(target && { targetOrderId: target.id, targetVersion: target.version }), version: d.version, requestId: crypto.randomUUID() },
+    });
   }
   cancelSplit() {
     if (this.busy()) return;

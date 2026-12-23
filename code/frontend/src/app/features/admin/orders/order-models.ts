@@ -376,10 +376,12 @@ export interface CorrectionWrite extends MutationMeta {
   reason: string;
   changes: CorrectionChange[];
 }
-/** Books leaving an order for a new one of the same customer, and the received money that goes along. */
+/** Books leaving an order, and the received money that goes along: for a new order of the same customer, or for the open one named here as it was on screen. */
 export interface SplitWrite extends MutationMeta {
   items: { itemId: string; quantity: number }[];
   transferAmount: number;
+  targetOrderId?: string;
+  targetVersion?: number;
 }
 export interface PaymentWrite {
   transactionType: 'DEPOSIT' | 'REFUND';

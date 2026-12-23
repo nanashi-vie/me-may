@@ -38,6 +38,10 @@ public class OrderMutations {
  public MutationResult runWithWarnings(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Supplier<WriteResult> write){
   return run(actor,operation,orderId,meta,payload,()->{},write);
  }
+ @Transactional
+ public MutationResult runWithWarnings(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Runnable lockFirst,Supplier<WriteResult> write){
+  return run(actor,operation,orderId,meta,payload,lockFirst,write);
+ }
  private MutationResult run(AdminUser actor,String operation,Long orderId,MutationMeta meta,Object payload,Runnable lockFirst,Supplier<WriteResult> write){
   requireOwner(actor);
   if(meta==null||meta.requestId()==null||orderId!=null&&(meta.version()==null||meta.version()<0))throw new AdminApiException(400,"invalid_request");
@@ -48,6 +52,9 @@ public class OrderMutations {
   }
   if (payload instanceof OrderDtos.UpdateRequest request && request.syncCustomerProfile()==null && fields instanceof Map<?,?> map)
    map.remove("syncCustomerProfile");
+  if (payload instanceof SplitRequest && fields instanceof Map<?,?> map){ // Retain fingerprints of splits sent before 23/12/2026.
+   if(map.get("targetOrderId")==null)map.remove("targetOrderId");if(map.get("targetVersion")==null)map.remove("targetVersion");
+  }
   if (payload instanceof OrderDtos.ItemRequest && fields instanceof Map<?,?> map){ // Retain fingerprints of pre-V41 requests.
    if(map.get("soldOn")==null)map.remove("soldOn");if(map.get("lotLabel")==null)map.remove("lotLabel");if(map.get("categoryCode")==null)map.remove("categoryCode");
    if(map.get("addStock")==null)map.remove("addStock");if(map.get("expectedStock")==null)map.remove("expectedStock");if(map.get("expectedReserved")==null)map.remove("expectedReserved");
