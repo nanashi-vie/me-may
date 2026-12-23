@@ -1,36 +1,60 @@
-import { Component, Injectable, inject, signal } from '@angular/core';
+import { Component, computed, Injectable, inject, signal } from '@angular/core';
 
 const HIDE_AFTER_MS = 5000;
 
-/** Admin-wide success message; a new message replaces the old one and restarts the timer. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+export interface ToastItem {
+  id: number;
+  text: string;
+  action?: ToastAction;
+}
+
+/** Admin-wide success messages. Each has its own time, so an action such as "Hoàn tác" outlives the next message. */
 @Injectable({ providedIn: 'root' })
 export class Toast {
-  private readonly text = signal<string | null>(null);
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  readonly message = this.text.asReadonly();
+  /** Newest first: one that runs out then never moves the buttons of the others. */
+  private readonly stack = signal<ToastItem[]>([]);
+  private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
+  private lastId = 0;
+  readonly items = this.stack.asReadonly();
+  /** The newest one. */
+  readonly message = computed(() => this.stack()[0]?.text ?? null);
 
-  show(text: string) {
-    clearTimeout(this.timer);
-    this.text.set(text);
-    this.timer = setTimeout(() => this.dismiss(), HIDE_AFTER_MS);
+  show(text: string, action?: ToastAction) {
+    // The same plain words twice say nothing new.
+    if (!action) this.stack().filter((t) => !t.action && t.text === text).forEach((t) => this.dismiss(t.id));
+    const id = ++this.lastId;
+    this.stack.update((items) => [{ id, text, action }, ...items]);
+    this.timers.set(id, setTimeout(() => this.dismiss(id), HIDE_AFTER_MS));
   }
 
-  dismiss() {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    this.text.set(null);
+  /** Without an id every message goes. */
+  dismiss(id?: number) {
+    for (const [key, timer] of this.timers) {
+      if (id !== undefined && key !== id) continue;
+      clearTimeout(timer);
+      this.timers.delete(key);
+    }
+    this.stack.update((items) => (id === undefined ? [] : items.filter((t) => t.id !== id)));
   }
 }
 
 @Component({
   selector: 'app-toast-host',
-  host: { role: 'status', 'aria-live': 'polite' },
+  host: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'false' },
   template: `
-    @if (toast.message(); as text) {
+    @for (t of toast.items(); track t.id) {
       <div class="toast">
         <span class="toast-icon" aria-hidden="true">✓</span>
-        <span class="toast-text">{{ text }}</span>
-        <button type="button" class="toast-close" aria-label="Đóng thông báo" (click)="toast.dismiss()">×</button>
+        <span class="toast-text">{{ t.text }}</span>
+        @if (t.action; as action) {
+          <button type="button" class="toast-action" [attr.aria-label]="action.label + ': ' + t.text" (click)="act(t.id, action)">{{ action.label }}</button>
+        }
+        <button type="button" class="toast-close" aria-label="Đóng thông báo" (click)="toast.dismiss(t.id)">×</button>
       </div>
     }
   `,
@@ -42,7 +66,9 @@ export class Toast {
       right: 0;
       z-index: 50;
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
       pointer-events: none;
     }
     .toast {
@@ -59,6 +85,20 @@ export class Toast {
       animation: toast-in 160ms ease-out;
     }
     .toast-icon { font-weight: 700; }
+    .toast-action {
+      min-height: 32px;
+      padding: 0 0.4rem;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .toast-action:hover { background: rgb(255 255 255 / 0.15); }
     .toast-close {
       border: 0;
       background: transparent;
@@ -79,4 +119,10 @@ export class Toast {
 })
 export class ToastHost {
   readonly toast = inject(Toast);
+
+  /** Closes first, so a message shown by the action itself stays. */
+  act(id: number, action: ToastAction) {
+    this.toast.dismiss(id);
+    action.run();
+  }
 }

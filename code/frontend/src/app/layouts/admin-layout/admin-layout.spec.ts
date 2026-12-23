@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminLayout } from './admin-layout';
 import { AuthService, CurrentAdmin } from '../../core/auth/auth.service';
+import { QuickNoteApi } from '../../features/admin/quick-notes/quick-note-api';
 
 describe('AdminLayout', () => {
   afterEach(() => localStorage.clear());
@@ -14,6 +15,7 @@ describe('AdminLayout', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
         {
           provide: AuthService,
           useValue: {
@@ -27,6 +29,39 @@ describe('AdminLayout', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance, logoutMock, userSignal };
   }
+
+  it('puts the quick notes under Thùng rác', () => {
+    const { fixture } = setup();
+    const nav = fixture.nativeElement.querySelector('.sidebar-nav') as HTMLElement;
+    expect(nav.lastElementChild!.tagName).toBe('APP-QUICK-NOTES');
+    expect(nav.lastElementChild!.previousElementSibling!.getAttribute('href')).toBe('/admin/thung-rac');
+    expect(nav.lastElementChild!.textContent).toContain('Ghi chú');
+  });
+
+  it('a press takes the name of an icon away, so it does not cover what opens', () => {
+    localStorage.setItem('memay.admin-sidebar.v1', 'rail');
+    const { fixture, component } = setup();
+    const icon = fixture.nativeElement.querySelector('.notes-rail') as HTMLElement;
+    icon.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(component.tip()?.text).toBe('Ghi chú');
+    icon.click();
+    expect(component.tip()).toBeNull();
+  });
+
+  it('stops reading notes when it is left', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture } = setup();
+      const read = vi.spyOn(TestBed.inject(QuickNoteApi), 'list');
+      vi.advanceTimersByTime(60_000);
+      expect(read).toHaveBeenCalledTimes(1);
+      fixture.destroy();
+      vi.advanceTimersByTime(300_000);
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('renders modern admin sidebar with brand, nav items and account footer for OWNER', () => {
     const { fixture } = setup({ id: 1, email: 'owner@memay.vn', role: 'OWNER' });
