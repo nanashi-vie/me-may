@@ -68,9 +68,10 @@
                 >Thay ảnh<input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
+                  [attr.aria-label]="'Thay ảnh banner ' + (i + 1)"
                   (change)="onFile($event, row)"
               /></label>
-              <button type="button" class="remove" (click)="remove(row)">Xóa</button>
+              <button type="button" class="remove" (click)="remove(row)" [attr.aria-label]="'Xóa banner ' + (i + 1)">Xóa</button>
             </div>
           </div>
         </li>

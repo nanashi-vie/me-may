@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { map, Observable, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { Toast } from '../../../shared/toast/toast';
 import { QuickNoteApi } from './quick-note-api';
@@ -53,6 +53,8 @@ export class QuickNotesStore {
   readonly now = this.clock.asReadonly();
   readonly error = this.failure.asReadonly();
   readonly held = computed(() => this.holders().size > 0);
+  /** The dialog is open, and stays so even when the session ends: its words are not saved yet. */
+  readonly writing = computed(() => this.holders().has('dialog'));
   readonly notes = computed(() => {
     const byId = new Map(this.items().map((n) => [n.id, n]));
     return this.order()
@@ -79,12 +81,7 @@ export class QuickNotesStore {
       this.document.removeEventListener('visibilitychange', shown);
     });
     effect(() => {
-      const signedIn = this.signedIn();
-      untracked(() => {
-        // The dialog goes away with the user, without a chance to let go.
-        if (signedIn) this.load();
-        else this.holders.set(new Set());
-      });
+      if (this.signedIn()) untracked(() => this.load());
     });
   }
 
@@ -109,6 +106,19 @@ export class QuickNotesStore {
       // The outage banner already tells; the old notes stay until the next beat.
       error: (error: HttpErrorResponse) => (this.signedOut = error.status === 401),
     });
+  }
+
+  /** One note as the server has it now; null once it is done or its time ran out. */
+  latest(id: string): Observable<QuickNote | null> {
+    this.read?.unsubscribe();
+    this.lastRead = Date.now();
+    const revision = this.revision;
+    return this.api.list().pipe(
+      map((list) => {
+        if (revision === this.revision) this.apply(list);
+        return list.items.find((n) => n.id === id) ?? null;
+      }),
+    );
   }
 
   markSeen(id: string) {
@@ -178,7 +188,6 @@ export class QuickNotesStore {
   }
 
   private onReturn() {
-    this.lastActivity = Date.now();
     this.clock.set(Date.now() + this.offset);
     if (Date.now() - this.lastRead > RECENT_MS) this.load();
   }

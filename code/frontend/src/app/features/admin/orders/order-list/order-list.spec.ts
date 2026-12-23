@@ -1281,6 +1281,51 @@ describe('OrderList sold-books Excel export', () => {
     expect(document.activeElement).toBe(t.more());
     t.el.remove();
   });
+  describe('closed during the download', () => {
+    async function closedEarly() {
+      const reply = new Subject<HttpResponse<Blob>>();
+      const t = await setup();
+      t.api.excelExport.mockReturnValue(reply);
+      document.body.appendChild(t.el);
+      await open(t);
+      t.button('Tải file').click();
+      await t.settle();
+      t.button('Hủy').click();
+      await t.settle();
+      return { ...t, reply };
+    }
+    it('says so in the menu', async () => {
+      const t = await closedEarly();
+      t.more().click();
+      await t.settle();
+      expect(t.button('Đang tải file Excel…').disabled).toBe(true);
+      t.reply.error(new HttpErrorResponse({ status: 0 }));
+      await t.settle();
+      expect(t.button('Xuất Excel').disabled).toBe(false);
+      t.el.remove();
+    });
+    it('comes back with the reason when it failed', async () => {
+      const t = await closedEarly();
+      t.reply.error(new HttpErrorResponse({ status: 0 }));
+      await t.settle();
+      expect(t.text(t.el.querySelector('.sales-export [role="alert"]'))).toBe('Không xuất được file. Vui lòng thử lại.');
+      t.el.remove();
+    });
+    it('leaves the focus where the owner went meanwhile', async () => {
+      const t = await closedEarly();
+      vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }));
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const search = t.el.querySelector<HTMLInputElement>('.search input')!;
+      search.focus();
+      t.reply.next(new HttpResponse({ body: new Blob(['x']) }));
+      await t.settle();
+      expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(search);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      t.el.remove();
+    });
+  });
   it('renders Facebook and Instagram customer channel labels', async () => {
     const t = await setup();
     const base = page('DH-000001').items[0];

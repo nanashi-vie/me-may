@@ -93,6 +93,30 @@ describe('CustomerForm', () => {
     expect(c.form.controls.fullName.value).toBe('Changed');
     expect(c.error()).toContain('kiểm tra danh sách');
   });
+  it('comes back when a second Escape closes it by force with unsaved changes', () => {
+    const { f, c, pending } = setup();
+    c.open();
+    f.detectChanges();
+    const dialog = f.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    const force = () => { dialog.removeAttribute('open'); dialog.dispatchEvent(new Event('close')); };
+    c.form.controls.fullName.setValue('Lan');
+    c.form.markAsDirty();
+    force();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(c.form.controls.fullName.value).toBe('Lan');
+    c.save();
+    force();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    pending.next(detail);
+    force();
+    expect(dialog.hasAttribute('open')).toBe(false);
+    const cancelled = vi.fn();
+    c.cancelled.subscribe(cancelled);
+    c.open();
+    force(); // nothing typed: closed is closed
+    expect(c.visible()).toBe(false);
+    expect(cancelled).toHaveBeenCalledTimes(1);
+  });
   it('binds duplicate confirmation to current phone and ignores old duplicate results', async () => {
     vi.useFakeTimers();
     const { c, api } = setup();

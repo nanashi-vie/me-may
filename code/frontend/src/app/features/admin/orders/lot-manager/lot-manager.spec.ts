@@ -187,6 +187,39 @@ describe('LotManager', () => {
     expect(t.changed).toHaveBeenCalledExactlyOnceWith({ from: 'T7- 2026', to: 'T9', books: 3 });
     expect(t.text()).toContain('Đã đổi "T7- 2026" thành "T9".');
   });
+  it('keeps the keyboard inside the task when its buttons come and go', async () => {
+    const t = await setup();
+    document.body.appendChild(t.el);
+    const press = (text: string, scope?: Element) => { t.button(text, scope).focus(); t.press(text, scope); };
+    const focused = () => document.activeElement as HTMLElement;
+    try {
+      press('+ Tạo lô mới');
+      expect(focused().getAttribute('name')).toBe('lot-name');
+      press('Hủy');
+      expect(focused()).toBe(t.button('+ Tạo lô mới'));
+      press('Đổi tên', t.row('T7- 2026'));
+      t.type('input[name=lot-name]', 'T7-2026');
+      t.api.renameLot.mockReturnValueOnce(refused('lot_similar', 409, { similar: 'T7 - 2026' }));
+      press('Lưu tên');
+      expect(focused().getAttribute('name')).toBe('lot-name');
+      press('Vẫn dùng tên này');
+      expect(focused()).toBe(t.button('Đổi tên', t.row('T7- 2026')));
+      press('Xóa', t.row('T7- 2026'));
+      expect(focused().getAttribute('name')).toBe('merge-into');
+      press('Hủy');
+      press('Xóa', t.row('Lô Mỹ'));
+      expect(focused()).toBe(t.button('Hủy'));
+      press('Xóa lô'); // its row goes away
+      expect(focused().getAttribute('name')).toBe('lot-search');
+    } finally {
+      t.el.remove();
+    }
+  });
+  it('names the lot in the buttons of its row', async () => {
+    const t = await setup();
+    const names = Array.from(t.row('Lô Mỹ').querySelectorAll('button'), (b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Đổi tên Lô Mỹ', 'Xóa Lô Mỹ']);
+  });
   it('says so when the list cannot be read', async () => {
     const t = await setup();
     t.api.lotRows.mockReturnValueOnce(refused('', 503));

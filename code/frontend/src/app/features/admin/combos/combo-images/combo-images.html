@@ -36,12 +36,12 @@
         @if (!locked()) {
           <div class="row-actions">
             @if (i > 0) {
-              <button type="button" class="link" (click)="makeCover(row)">Đặt làm ảnh đại diện</button>
+              <button type="button" class="link" (click)="makeCover(row)" [attr.aria-label]="'Đặt làm ảnh đại diện: ảnh ' + (i + 1)">Đặt làm ảnh đại diện</button>
             }
             <button type="button" class="nudge" (click)="move(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' lên'">↑</button>
             <button type="button" class="nudge" (click)="move(i, 1)" [disabled]="i === rows().length - 1" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' xuống'">↓</button>
-            <label class="link">Thay ảnh<input type="file" accept="image/jpeg,image/png,image/webp" (change)="onFiles($event, row)" /></label>
-            <button type="button" class="link danger" (click)="remove(row)">Xóa</button>
+            <label class="link">Thay ảnh<input type="file" accept="image/jpeg,image/png,image/webp" [attr.aria-label]="'Thay ảnh ' + (i + 1)" (change)="onFiles($event, row)" /></label>
+            <button type="button" class="link danger" (click)="remove(row)" [attr.aria-label]="'Xóa ảnh ' + (i + 1)">Xóa</button>
           </div>
         }
       </li>

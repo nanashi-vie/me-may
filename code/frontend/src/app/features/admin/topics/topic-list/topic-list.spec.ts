@@ -284,6 +284,32 @@ describe('TopicList', () => {
     });
   });
 
+  it('brings the form back when a second Escape closes it by force with unsaved changes', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { user: () => ({ id: 1, email: 'owner@test', role: 'OWNER' }) } },
+        { provide: TopicApi, useValue: { list: () => of([sampleTopic()]), refresh: () => of([]) } },
+        { provide: BookApi, useValue: { list: () => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }) } },
+      ],
+    });
+    const f = TestBed.createComponent(TopicList);
+    f.detectChanges();
+    stubDialogs(f.nativeElement);
+    const c = f.componentInstance;
+    const dialog = f.nativeElement.querySelector('.topic-form-dialog') as HTMLDialogElement;
+    const force = () => { dialog.removeAttribute('open'); dialog.dispatchEvent(new Event('close')); };
+    c.openEditModal(sampleTopic());
+    c.form.controls.name.setValue('Khoa học');
+    c.form.markAsDirty();
+    force();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(c.form.controls.name.value).toBe('Khoa học');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    c.closeFormModal();
+    force();
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
   it('keeps STAFF in read-only mode without create, edit, delete, reorder, or book management controls', () => {
     TestBed.configureTestingModule({
       providers: [

@@ -1,4 +1,4 @@
-<dialog #dialog aria-labelledby="quick-note-title" (cancel)="onCancel($event)" (click)="onBackdrop($event)">
+<dialog #dialog aria-labelledby="quick-note-title" (cancel)="onCancel($event)" (close)="onClosed()" (click)="onBackdrop($event)">
   <form (submit)="save($event)">
     <header>
       <h2 id="quick-note-title">{{ editing() ? 'Sửa ghi chú' : 'Ghi chú mới' }}</h2>
@@ -73,14 +73,19 @@
     </fieldset>
 
     <p id="quick-note-error" class="note-error">
-      @if (error()) {
+      @if (signedOut()) {
+        <span role="alert">Phiên đã hết nên ghi chú chưa được lưu. <a href="/admin/dang-nhap" target="_blank">Đăng nhập lại ở tab mới</a> rồi quay lại đây bấm Lưu.</span>
+      } @else if (theirs(); as other) {
+        <span role="alert">Máy khác vừa sửa ghi chú này thành: <span class="theirs">{{ other.text }}</span></span>
+        <button type="button" class="secondary" (click)="takeTheirs(other)">Dùng bản đó</button>
+      } @else if (error()) {
         <span role="alert">{{ error() }}</span>
       }
     </p>
     <footer>
       <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Hủy</button>
       <!-- The text keeps the focus, so a customer search goes on. -->
-      <button type="submit" [disabled]="busy() || length() > max" (mousedown)="$event.preventDefault()">{{ busy() ? 'Đang lưu…' : 'Lưu' }}</button>
+      <button type="submit" [disabled]="busy() || length() > max" (mousedown)="$event.preventDefault()">{{ busy() ? 'Đang lưu…' : theirs() ? 'Lưu đè' : 'Lưu' }}</button>
     </footer>
   </form>
 </dialog>

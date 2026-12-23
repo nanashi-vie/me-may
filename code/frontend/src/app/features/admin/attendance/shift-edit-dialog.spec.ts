@@ -95,6 +95,9 @@ it('ignores Escape while saving', async () => {
   dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
   await render();
   expect(dialog.open).toBe(true);
+  dialog.open = false; // Chrome closes on a second Escape without asking
+  dialog.dispatchEvent(new Event('close'));
+  expect(dialog.open).toBe(true);
   finish(closed);
   await saving;
   expect(dialog.open).toBe(false);

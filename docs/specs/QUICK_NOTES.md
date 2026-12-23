@@ -65,7 +65,8 @@ khi đang rê hoặc bấm.
 - **Bong bóng khi rê:** nền `#1F2328`, chữ trắng, có hai chấm đuôi nối vào ô tròn. Gồm nội dung (giữ xuống dòng, tag đậm
   nghiêng), `còn 9 tiếng` và nút tick xanh lá. Chờ 180ms trước khi đóng, như menu con hiện có, để di chuột vào bấm tick kịp.
 - **Khi bấm:** bong bóng giữ mở, vòng của ghi chú đó tắt, có thêm `Sửa` và `Gia hạn`. Có tag thì tag thành link mở hồ
-  sơ khách. Đóng bằng Esc (trả focus về ô), bấm ra ngoài hoặc chuyển trang.
+  sơ khách. Đóng bằng Esc (trả focus về ô), bấm ra ngoài hoặc chuyển trang. Máy khác sửa ghi chú đang mở kiểu này thì chữ
+  mới hiện ngay và vòng không sáng lại.
 - **Vị trí DOM:** bong bóng nằm ngay sau dãy ô tròn, `position: fixed` nên `overflow` của sidebar không cắt, thứ tự Tab tự
   nhiên. Sidebar `sticky` tạo stacking context, nên `.admin-sidebar` cần `z-index: 40` cả khi mở để nội dung trang không
   che. Tính tọa độ bằng `getBoundingClientRect()`, ghim trong viewport, đóng khi sidebar cuộn.
@@ -92,16 +93,24 @@ khi đang rê hoặc bấm.
 
 - `<dialog>` native theo mẫu admin, chỉ có nội dung và hạn. Khi sửa, hạn mặc định là `Giữ hạn hiện tại`; `Gia hạn` mở cùng
   hộp với focus ở phần hạn. Lỗi lưu giữ nguyên chữ đã gõ.
+- **Esc** khi đã đổi chữ thì hỏi trước khi bỏ; chưa đổi thì đóng luôn. × và `Hủy` đóng ngay. Chrome tự đóng hộp ở lần Esc
+  thứ hai mà không hỏi trang, nên khi chữ chưa lưu hoặc đang lưu thì hộp tự mở lại.
+- **Phiên hết đúng lúc Lưu** (401): hộp ở lại với chữ đang gõ, có link đăng nhập ở tab mới. Quay lại tab này thì đọc lại
+  người dùng, rồi bấm Lưu tiếp. Chữ không được ghi xuống trình duyệt, nên tải lại trang vẫn mất.
+- **Máy khác vừa sửa** (409): tải bản mới nhất và hiện chữ của máy kia trong hộp, chọn `Dùng bản đó` hoặc `Lưu đè`. Máy kia
+  chỉ đổi hạn, hoặc hai máy viết giống nhau, thì lưu luôn. Không tải được bản mới thì không cho ghi đè.
 - **Mở gợi ý** khi `@` ở đầu nội dung hoặc sau khoảng trắng và đã gõ ít nhất 1 ký tự. Từ khóa là đoạn từ `@` tới con trỏ,
   cho phép dấu cách, tối đa 30 ký tự, không qua xuống dòng.
 - **Tìm** bằng `GET /customers?q=…&status=ACTIVE&page=0&size=6` có sẵn, debounce 300ms, hủy response cũ. Gửi từ khóa đã bỏ
-  `@`, vì API chỉ tự bỏ `@` khi so tên kênh, không bỏ khi so tên khách. API này phân biệt dấu tiếng Việt, giữ nguyên.
+  `@`, vì API chỉ tự bỏ `@` khi so tên kênh, không bỏ khi so tên khách. API này phân biệt dấu tiếng Việt, giữ nguyên, nhưng
+  so ở dạng Unicode NFC nên tên cũ lưu dấu tách rời vẫn tìm ra. Khách lưu từ 23/12 luôn ở dạng NFC.
 - **Quy tắc tên** giống `OrderRepository.CHANNEL`: TikTok → Threads → Zalo → Facebook → Instagram, lấy kênh đầu tiên không
   rỗng, bỏ `@` ở đầu; không có kênh thì dùng `fullName`. `CustomerSummary` đã trả đủ năm kênh nên tính ở client. Chip gợi
   ý dùng lại kiểu `.channel-chip` và `CHANNEL_LABELS`.
 - **Chọn** bằng chuột, hoặc ↑/↓ rồi Enter/Tab: thay `@le` bằng `@Leo ` và nhớ `customerId`. Esc chỉ đóng gợi ý, không đóng hộp.
 - **Bỏ tag** bằng cách sửa hoặc xóa chữ `@Leo`: khi nội dung không còn đúng chuỗi đó thì liên kết tự bỏ. Đã có tag thì `@`
-  tiếp theo không mở gợi ý. Gõ `@abc` mà không chọn thì chỉ là chữ thường.
+  tiếp theo không mở gợi ý. Gõ `@abc` mà không chọn thì chỉ là chữ thường. `@Leona`, `@leo.shop`, `@Leo-2` là tên khác;
+  `@Leo.` ở cuối câu vẫn là Leo.
 - **Enter** lưu, **Shift+Enter** xuống dòng. Bỏ qua Enter khi đang ghép chữ (`event.isComposing`, hoặc `keyCode` 229 trên
   Safari), và khi gợi ý còn đang tải để không lưu mất tag.
 - **Ô nhập là `<textarea>` thường**, nên lúc gõ tag chưa đậm nghiêng; dưới ô có dòng `Gắn với Phạm Lan · KH-000012` để xác
@@ -151,9 +160,10 @@ kiểm lại OWNER trong transaction như `CustomerService`.
 - `ttlHours` chỉ nhận 12, 24, 72, 168; sai trả 400 `validation_error` theo field.
 - `text` phải chứa `"@" + label`, `customerId` phải tồn tại và không ở Thùng rác; sai trả 400 field `mention`. Khi PUT giữ
   nguyên tag cũ (cùng `label`, `customerId` như cũ hoặc null) thì không kiểm lại khách, để vẫn sửa được chữ sau khi khách bị xóa.
-- Lệch version: 409 `version_conflict`. Client tải lại; hộp viết giữ chữ đang gõ.
+- Lệch version: 409 `version_conflict`. Client tải lại và hỏi như mục 4.1.
 - Đã hết hạn hoặc đã dọn: 404. Riêng tick gặp 404 thì client coi như xong, vì máy khác đã tick trước.
-- PUT trên ghi chú đã tick: 404. Quá 50 ghi chú còn hạn: 409 `quick_note_limit`, tính cả khi hoàn tác.
+- PUT trên ghi chú đã tick: 404. Quá 50 ghi chú còn hạn: 409 `quick_note_limit`, tính cả khi hoàn tác. Tạo và hoàn tác lấy
+  `pg_advisory_xact_lock` trước khi đếm, nên hai máy lưu cùng lúc không vượt được mốc.
 
 ## 7. Đồng bộ và vòng chưa xem
 
@@ -162,7 +172,8 @@ kiểm lại OWNER trong transaction như `CustomerService`.
 - `document.visibilityState === 'visible'`;
 - có `pointerdown`, `keydown` hoặc `wheel` trong 10 phút gần nhất.
 
-Khi tab hiện lại, hoặc có thao tác đầu tiên sau lúc nghỉ, gọi ngay một lần nếu lần trước đã quá 10 giây. Điều kiện
+Khi tab hiện lại, hoặc có thao tác đầu tiên sau lúc nghỉ, gọi ngay một lần nếu lần trước đã quá 10 giây. Chỉ quay lại tab
+thì không tính là thao tác, nên không mở thêm 10 phút. Điều kiện
 thao tác là bắt buộc: `server.servlet.session.timeout` là 60 phút trượt, mỗi request đều gia hạn, nên polling vô điều
 kiện sẽ giữ phiên admin mãi. Với quy tắc này phiên hết sau tối đa khoảng 70 phút tính từ thao tác cuối.
 
@@ -171,7 +182,8 @@ kiện sẽ giữ phiên admin mãi. Với quy tắc này phiên hết sau tối
 - 401: dừng polling cho tới khi `AuthService.user()` có lại hoặc tab hiện lại. Lần đọc nền đi qua `AdminHttp.background`,
   không gọi `invalidateSession()`, vì hàm đó xóa trắng form đang gõ ở trang khác. Request do người dùng bấm vẫn kết
   thúc phiên như cũ.
-- `còn X tiếng` tính theo chênh lệch với `serverTime`, trừ hao 1 phút để ghi chú 12 tiếng vừa tạo không đọc là 13; ghi chú quá hạn tự ẩn ở client giữa hai nhịp.
+- `còn X tiếng` tính theo chênh lệch với `serverTime`, trừ hao 1 phút để ghi chú 12 tiếng vừa tạo không đọc là 13; làm tròn
+  lên thành 24 tiếng thì đọc `1 ngày`; ghi chú quá hạn tự ẩn ở client giữa hai nhịp.
 
 **Chưa xem theo từng trình duyệt.** `localStorage['memay.admin-quick-notes.v1']` lưu `{[noteId]: contentUpdatedAt}`
 đã xem. Ghi chú là chưa xem khi giá trị lưu khác giá trị server. Máy vừa sửa hoặc hoàn tác tự ghi là đã xem; máy vừa tạo thì không (owner 23/12). Mỗi lần tải

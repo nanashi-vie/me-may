@@ -84,9 +84,9 @@
       </div>
     }
   }
-  @if (owner()) {
-    <app-quick-note-dialog (closed)="written()" />
-  }
+}
+@if (owner() || store.writing()) {
+  <app-quick-note-dialog (closed)="written()" />
 }
 
 <ng-template #row let-n let-list="list" let-on="on">

@@ -276,6 +276,12 @@ export class AttendanceReport implements OnInit, OnDestroy {
     this.closeExport();
   }
 
+  /** Chrome closes a dialog on a second Escape without asking the page; a failed file still needs a place for its reason. */
+  exportClosed() {
+    const dialog = this.exportDialog()?.nativeElement;
+    if (this.exporting() && dialog && !dialog.open) dialog.showModal();
+  }
+
   pick(month: PayMonth) {
     this.from = month.from;
     this.to = month.to;

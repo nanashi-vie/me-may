@@ -2,6 +2,9 @@ package vn.memay.customer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import vn.memay.support.*;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.*;
 import static vn.memay.support.AdminHttpClient.*;
 import static org.assertj.core.api.Assertions.*;
@@ -42,6 +45,15 @@ class CustomerIntegrationTest extends CatalogueTestSupport {
   var page=tree(a.send("GET",BASE+"/duplicates?phone=%2B84987123456&size=1",null,false));assertThat(page.path("totalElements").asLong()).isEqualTo(2);assertThat(page.path("items").size()).isEqualTo(1);
   assertThat(tree(a.send("GET",BASE+"/duplicates?phone=0987123456&excludeId="+c.path("id").asString(),null,false)).path("totalElements").asLong()).isEqualTo(1);
   var update=body("Lan renamed","0987123456");update.put("version",1);assertThat(a.send("PUT",path,json(update),true).statusCode()).isEqualTo(200);
+ }
+ /** Names typed or pasted on a Mac may arrive with the accents as separate characters. */
+ @Test void decomposedNamesAreFoundAndStoredComposed()throws Exception{
+  var a=ownerApi();String nfd=Normalizer.normalize("Hương Giang",Normalizer.Form.NFD);
+  jdbc.update("insert into customer(full_name) values(?)",nfd);jdbc.update("insert into customer(full_name,tiktok_id) values('Lan',?)","@"+nfd);
+  for(String q:List.of("Hương",Normalizer.normalize("Hương",Normalizer.Form.NFD)))
+   assertThat(tree(a.send("GET",BASE+"?q="+URLEncoder.encode(q,StandardCharsets.UTF_8),null,false)).path("totalElements").asLong()).as(q).isEqualTo(2);
+  var b=body(nfd,null);b.put("zaloName",nfd);b.put("note",nfd);var c=tree(a.send("POST",BASE,json(b),true));
+  for(String field:List.of("fullName","zaloName","note"))assertThat(c.path(field).asString()).as(field).isEqualTo("Hương Giang");
  }
  @Test void searchFiltersAndPagination()throws Exception{
   var a=ownerApi();var b=body("Lan Nguyễn","0987123456");b.put("zaloName","Lan Zalo");b.put("tiktokId","@Special_Tik");b.put("threadsId","@Lan.Books");b.put("facebookName","Hương Thi FB");b.put("instagramId","@huong.insta");b.put("note","secret-note");b.put("defaultAddress","secret-address");

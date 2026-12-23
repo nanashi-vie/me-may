@@ -187,6 +187,11 @@ export class TopicList implements OnInit {
     this.formError.set('');
   }
 
+  /** Chrome closes a dialog on a second Escape without asking the page: unsaved changes bring it back. */
+  onFormClosed() {
+    if (this.form.dirty) this.showNativeDialog(this.formDialogRef()?.nativeElement);
+  }
+
   save() {
     if (this.busy() || this.auth.user()?.role !== 'OWNER' || this.createUncertain()) return;
     this.form.markAllAsTouched();
