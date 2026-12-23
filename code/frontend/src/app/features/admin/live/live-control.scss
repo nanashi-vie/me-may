@@ -4,7 +4,8 @@
   --live-dark: var(--admin-danger-hover, #b42318);
   display: block;
   position: sticky;
-  top: 0;
+  /* Sticking starts inside the padding of the sidebar. Its 1.25rem at the top (open and collapsed) must not stay a gap where the menu shows. */
+  top: -1.25rem;
   z-index: 1; /* over the menu that scrolls under it */
   flex-shrink: 0;
   margin: -0.5rem 0 0.5rem;
@@ -112,6 +113,7 @@ button {
   box-shadow: 0 10px 28px rgb(16 24 40 / 16%);
 }
 :host(.is-bar) {
+  top: 0; /* sticks to the page, which has no padding */
   z-index: 45; /* over the page and the sidebar, under menus, toasts and dialogs */
   margin: 0;
   padding: 0;

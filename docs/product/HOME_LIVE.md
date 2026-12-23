@@ -63,6 +63,9 @@ Mục `Livestream` trong sidebar, dưới `Đơn hàng`. Có link `Mở phòng l
 | Không đọc được | `Không đọc được video này. Chọn file MP4 hoặc MOV khác.` |
 | Ngắn quá | `Video ngắn quá. Chọn đoạn từ 5 giây trở lên.` |
 | Máy chủ chưa đăng ký recipe hoặc LOCAL tắt | `Máy chủ chưa sẵn sàng nhận video. Cần cập nhật máy xử lý ảnh trước.` |
+| Mất mạng, quá giờ, máy chủ lỗi | `Chưa tải được clip. Thử lại; nếu vẫn lỗi, cắt ngắn video hoặc dùng mạng khác.` |
+
+Sau lỗi ở dòng cuối, trang đọc lại danh sách ngay, vì clip có thể đã tới nơi.
 
 ## Quy tắc buổi live và clip
 
@@ -91,8 +94,9 @@ Mục `Livestream` trong sidebar, dưới `Đơn hàng`. Có link `Mở phòng l
 - Lỗi tải lên: 409 `live_clip_limit`, `request_key_reused`; 413 `live_clip_too_large`; 422 `invalid_image_input`;
   429 `upload_limit`; 503 `live_recipe_unavailable`, `local_media_unavailable`.
   Lỗi xử lý: `invalid_video`, `video_too_short` (không thử lại).
-- Gửi lại cùng `requestKey` và cùng file thì không tạo clip thứ hai. Body được nhận xong mới mở transaction,
-  nên đang tải clip vẫn bấm `Bắt đầu live` được.
+- Gửi lại cùng `requestKey` và cùng file thì không tạo clip thứ hai. Clip đó đã bị xóa thì trả `request_key_reused`,
+  trang clip tự gửi lại một lần với key mới.
+- Body được nhận xong mới mở transaction, nên đang tải clip vẫn bấm `Bắt đầu live` được.
 - Clip công khai `Cache-Control: public, max-age=86400, immutable`, có ETag và `Range` (206) cho Safari.
   Proxy Workers chỉ chuyển `range`, `if-range` cho đường dẫn clip.
 - Audit `LIVE`, `target_id=1`: `START`, `EXTEND`, `STOP`, `CLIP_ADD`, `CLIP_DELETE`.

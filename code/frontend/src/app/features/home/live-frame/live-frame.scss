@@ -28,6 +28,7 @@
   text-align: center; font-size: 1.15rem; line-height: 1.3;
 }
 .live-media ~ .live-call { animation: live-in .2s ease .5s backwards; }
+.live-call strong { text-wrap: balance; }
 .live-logo { border-radius: 50%; }
 .live-watch { padding: .4rem 1rem; border-radius: 999px; background: #fff; color: var(--action); font-size: .92rem; font-weight: 700; }
 .live-close {

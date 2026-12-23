@@ -16,6 +16,7 @@ const FULL = 'Xóa bớt để thêm clip mới';
 const TOO_BIG = 'Video nặng quá 30 MB. Cắt ngắn hoặc xuất ở 720p rồi thử lại.';
 const UNREADABLE = 'Không đọc được video này. Chọn file MP4 hoặc MOV khác.';
 const TOO_SHORT = 'Video ngắn quá. Chọn đoạn từ 5 giây trở lên.';
+const FAILED = 'Chưa tải được clip. Thử lại; nếu vẫn lỗi, cắt ngắn video hoặc dùng mạng khác.';
 const NOT_READY = 'Máy chủ chưa sẵn sàng nhận video. Cần cập nhật máy xử lý ảnh trước.';
 
 const ready = (id: string): AdminLiveClip => ({ id, status: 'READY', errorCode: null, video: `/v/${id}`, poster: `/p/${id}` });
@@ -221,7 +222,7 @@ it.each([['network', 0], ['timeout of the proxy', 504], ['server', 500]])(
     const { choose, send, press, tiles } = setup(answer());
     choose(video());
     send(failure(status));
-    expect(tiles()).toEqual(['Chưa tải được clip. Bấm Thử lại để tiếp tục. Thử lại Xóa']);
+    expect(tiles()).toEqual([FAILED + ' Thử lại Xóa']);
     press('Thử lại');
     expect(uploads).toHaveLength(2);
     expect(uploads[1].file).toBe(uploads[0].file);
@@ -234,12 +235,55 @@ it.each([['network', 0], ['timeout of the proxy', 504], ['server', 500]])(
   },
 );
 
+it.each([['network', 0], ['no backend', 503], ['timeout of the proxy', 504]])(
+  'shows a clip that did arrive although the upload seemed to fail: %s',
+  (_, status) => {
+    const { choose, send, read, tiles } = setup(answer());
+    choose(video());
+    expect(reads).toHaveLength(1);
+    send(failure(status));
+    expect(reads).toHaveLength(2);
+    read(answer(processing('a')));
+    expect(tiles()).toEqual(['Đang xử lý Xóa', FAILED + ' Thử lại Xóa']);
+  },
+);
+
+it('does not read the list again after a plain refusal', () => {
+  const { choose, send } = setup(answer());
+  choose(video());
+  send(failure(422, 'invalid_image_input'));
+  expect(reads).toHaveLength(1);
+});
+
+it('sends the file again by itself, once, when its key belongs to a clip deleted meanwhile', () => {
+  const { choose, send, press, tiles, button } = setup(answer());
+  choose(video());
+  send(failure(504));
+  press('Thử lại');
+  send(failure(409, 'request_key_reused'));
+  expect(uploads).toHaveLength(3);
+  expect(uploads[2].file).toBe(uploads[0].file);
+  expect(uploads[2].key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(uploads[2].key).not.toBe(uploads[0].key);
+  expect(tiles()).toEqual(['Đang tải 0%']);
+  send(failure(409, 'request_key_reused'));
+  expect(uploads).toHaveLength(3);
+  expect(tiles()).toEqual(['Chưa tải được clip. Chờ một lát rồi chọn lại video. Xóa']);
+  expect(button('Thử lại')).toBeNull();
+  choose(video());
+  send(failure(409, 'request_key_reused'));
+  expect(uploads).toHaveLength(5);
+});
+
 it('gives up on an upload that stands still', () => {
   const { choose, wait, button } = setup(answer());
   choose(video());
-  wait(180_000);
+  wait(179_999);
+  const before = reads.length;
+  wait(1);
   expect(button('Thử lại')).not.toBeNull();
   expect(uploads[0].reply.observed).toBe(false);
+  expect(reads.length).toBeGreaterThan(before);
 });
 
 it('cancels the upload when the page is left', () => {

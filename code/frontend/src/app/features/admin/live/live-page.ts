@@ -40,6 +40,8 @@ interface Upload {
   /** Empty while sending. */
   error: string;
   retry: boolean;
+  /** The first key was used up, so this is a second one. */
+  renewed?: boolean;
 }
 
 /** The clips of the floating live frame. The live button itself is in the layout, on every admin page. */
@@ -156,14 +158,22 @@ export class LivePage {
 
   private uploadFailed({ status = 0, error }: Partial<HttpErrorResponse>) {
     const code: string | undefined = error?.error;
-    if (code === 'live_clip_limit') {
+    const upload = this.upload();
+    if (code === 'request_key_reused' && upload && !upload.renewed) {
+      // The first try did arrive and its clip was deleted since. Only once, or a refusal could go round for ever.
+      this.upload.set({ ...upload, requestKey: crypto.randomUUID(), renewed: true });
+      this.send();
+    } else if (code === 'live_clip_limit') {
       this.upload.set(null);
       this.full.set(true);
       this.store.load();
     } else if (code && PROBLEMS[code]) this.refuse(PROBLEMS[code]);
     else if (status === 401) this.refuse('Phiên đã hết hạn. Đăng nhập lại rồi chọn lại video.');
     else if (status >= 400 && status < 500) this.refuse('Chưa tải được clip. Chờ một lát rồi chọn lại video.');
-    else this.refuse('Chưa tải được clip. Bấm Thử lại để tiếp tục.', true);
+    else {
+      this.refuse('Chưa tải được clip. Thử lại; nếu vẫn lỗi, cắt ngắn video hoặc dùng mạng khác.', true);
+      this.store.load(); // the clip may have arrived all the same
+    }
   }
 
   private refuse(error: string, retry = false) {
