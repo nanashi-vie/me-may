@@ -100,6 +100,20 @@ class FlashSaleCampaignApiTest extends CatalogueTestSupport {
  @Test void createWithPastStartRunsImmediately()throws Exception{
   var b=book();var r=post(body("Chạy ngay",in(-5),in(60),b.bookCode(),6000));assertThat(r.statusCode()).as(r.body()).isEqualTo(201);assertThat(tree(r).path("summary").path("state").asString()).isEqualTo("RUNNING");
  }
+ @Test void startingInTheMinuteACampaignWasEndedFollowsRightAfterIt()throws Exception{
+  var b=book();long first=insert("Đợt một","-3 hour","-2 hour",b.bookCode()),second=insert("Đợt hai","-1 hour","-30 minute",b.bookCode());
+  Instant minute=Instant.now().minus(10,ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES),firstEnd=minute.plusSeconds(12),secondEnd=minute.plusSeconds(37);
+  jdbc.update("update flash_sale_campaign set starts_at=?,ends_at=? where id=?",java.sql.Timestamp.from(firstEnd),java.sql.Timestamp.from(secondEnd),second);
+  jdbc.update("update flash_sale_campaign set ends_at=? where id=?",java.sql.Timestamp.from(firstEnd),first);
+  var r=post(body("Nối tiếp",minute,in(60),b.bookCode(),6000));assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
+  assertThat(Instant.parse(tree(r).path("summary").path("startsAt").asString())).isEqualTo(secondEnd);assertThat(tree(r).path("summary").path("state").asString()).isEqualTo("RUNNING");
+ }
+ @Test void startingAMinuteBeforeACampaignWasEndedIsStillAnOverlap()throws Exception{
+  var b=book();long id=insert("Vừa xong","-1 hour","-30 minute",b.bookCode());
+  Instant minute=Instant.now().minus(10,ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+  jdbc.update("update flash_sale_campaign set ends_at=? where id=?",java.sql.Timestamp.from(minute.plusSeconds(37)),id);
+  var r=post(body("Sớm quá",minute.minusSeconds(60),in(60),b.bookCode(),6000));assertField(r,"startsAt");assertThat(r.body()).contains("Vừa xong");
+ }
  @Test void looksUpPastedCodesKeepingOrder()throws Exception{
   var a=book();var b=book();String ca=a.bookCode(),cb=b.bookCode();
   jdbc.update("update listing set publication_status='ARCHIVED' where book_copy_id=?",Long.parseLong(b.id()));jdbc.update("update book_copy set availability='SOLD' where id=?",Long.parseLong(b.id()));

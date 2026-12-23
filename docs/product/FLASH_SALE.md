@@ -73,6 +73,9 @@ Trạng thái tính theo giờ database lúc đọc, không lưu cột trạng t
 | Xóa hẳn, có xác nhận | Có | Không | Không |
 | Sao chép thành đợt mới | Có | Có | Có |
 
+"Kết thúc ngay" lưu đúng giây để dừng bán lập tức, còn form chỉ chọn tới phút. Vì vậy đợt mới có giờ bắt đầu
+nằm trong chính phút đợt cũ vừa kết thúc được nối ngay sau giây kết thúc đó, không báo trùng giờ. [agent]
+
 Chỉ OWNER; STAFF nhận 403 như hiện nay. Mọi ghi có kiểm `version` (409 khi lệch) và ghi
 `audit_event` `FLASH_SALE`, `target_id` = id đợt, action `CREATE`/`UPDATE`/`END`/`DELETE`. [owner]
 
@@ -105,6 +108,8 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
   đợt mới**. Sao chép mở form tạo mới với tên "{tên} (bản sao)", cùng đơn giá/kg, cùng sách
   và giá, thời gian để trống. [owner]
 - Đợt đã kết thúc: form chỉ đọc, chỉ còn nút Sao chép.
+- **Tải lại** khi đang ở form mới hoặc bản sao: chỉ làm mới dãy thẻ, giữ nguyên phần đang nhập. Khi đợt vừa chọn
+  không mở được, Tải lại thử lại chính đợt đó. [agent]
 
 ### 5.3. Sách tham gia
 
@@ -115,6 +120,9 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
   khoảng trắng), nút "Thêm". Báo "Đã thêm N cuốn; không tìm thấy: MM-…; đã có trong đợt: MM-…".
   Backend: `POST /api/v1/admin/flash-sales/books` `{codes:[…]}` (tối đa 200) trả thông tin sách
   và danh sách mã không tìm thấy. [owner]
+  Danh sách dài được tra theo từng phần 200 mã. Chỉ sách tìm thấy mới chiếm chỗ trong giới hạn 200 cuốn; phần dư báo
+  "vượt quá 200 cuốn: MM-…". Một phần tra lỗi thì không thêm cuốn nào, mã đã dán vẫn còn. [agent]
+- Thêm hoặc bỏ sách chỉ xóa lỗi của danh sách sách; lỗi tên, giờ, đơn giá giữ nguyên, lỗi từng dòng đi theo đúng dòng. [agent]
 - **Bảng dòng sách**, theo thứ tự thêm: ảnh bìa nhỏ · tên (link sang trang quản lý sách, tab
   mới) · mã · trọng lượng · giá gốc (từ–đến) · giá sale (ô nhập) · % giảm so với giá từ (làm
   tròn xuống, chỉ admin thấy) · nút Bỏ. Có đếm "N/200 cuốn". [owner]
@@ -175,6 +183,8 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 ### 8.2. `/flash-sale`
 
 - **Đang chạy:** giữ nguyên trang hiện tại.
+- **Đang chạy nhưng không còn sách nào hiển thị:** "Sách của đợt này đã hết", cùng nút Zalo và link khám phá. Nếu có đợt
+  nối tiếp ngay (`upcoming`) thì hiện "Sắp mở" của đợt đó. [agent]
 - **Sắp mở** (có `upcoming`): khối nền kem như ảnh hiện tại. Tiêu đề "Sắp mở: {tên đợt}",
   dòng "Bắt đầu lúc 20:00, thứ Sáu 12/12", đồng hồ đếm ngược ngày:giờ:phút:giây (dùng
   `serverNow` để tránh lệch đồng hồ máy khách). Nút "Theo dõi nhóm Zalo để nhận thông báo"
@@ -194,6 +204,7 @@ Một trang, desktop-first; mục menu giữ nguyên "Flash sale".
 
 `/flash-sale` và trang chủ tự gọi lại API khi đếm ngược tới 0 (bắt đầu hoặc kết thúc), có
 lùi 1–3 giây ngẫu nhiên tránh dồn request, rồi chuyển trạng thái, không cần tải lại trang.
+Nếu câu trả lời vẫn nêu đúng mốc vừa qua, trang hỏi lại tối đa 5 lần cho mỗi mốc, mỗi lần chờ lâu gấp đôi. [agent]
 `prefers-reduced-motion`: đồng hồ vẫn chạy, không hiệu ứng nhảy số. [owner]
 
 ## 9. API admin
@@ -238,5 +249,4 @@ Spec không quy định các chuỗi sau; agent viết khi code:
 
 1. Tên đợt hiện ở trạng thái Sắp mở của trang công khai; tên nội bộ kiểu "Test giá" sẽ lộ. Chưa có ô "tên hiển thị" riêng. [agent: chỉ nhắc]
 2. % giảm chỉ hiện trong admin; trang công khai vẫn không hiện % trên đợt Sắp mở (giữ quy tắc DATA).
-3. Việc nhỏ hoãn sau review (xem DEV_LOG checkpoint 06/12): đợt đang chạy 0 sách hiển thị hợp lệ vẫn hiện "sẽ sớm quay lại";
-   không retry khi refetch trả cùng mốc; `reload()` từ form mới/sao chép nhảy về đợt mặc định; thẻ chọn chưa tự cuộn vào khung nhìn.
+3. Thẻ đợt đang chọn chưa tự cuộn vào khung nhìn. Các việc nhỏ khác hoãn từ 06/12 đã xong ở `MINOR-FIXES-03`.

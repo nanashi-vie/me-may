@@ -8,14 +8,16 @@ import { catchError, debounceTime, of, Subject, switchMap } from 'rxjs';
 import { VndInput } from '../books/vnd-input';
 import { OrderApi } from '../orders/order-api';
 import { CatalogCandidate } from '../orders/order-models';
-import { CampaignDetail, CampaignSummary, CampaignWrite, FlashSaleApi } from './flash-sale-api';
+import { BookInfo, CampaignDetail, CampaignSummary, CampaignWrite, FlashSaleApi } from './flash-sale-api';
 import {
-  CampaignState, defaultCampaignId, discountPercent, parseBookCodes, repriceRows, Row, rowError, sortCampaigns,
-  suggestedPrice,
+  CampaignState, defaultCampaignId, discountPercent, errorsWithoutRow, parseBookCodes, repriceRows, Row, rowError,
+  sortCampaigns, suggestedPrice,
 } from './flash-sale-model';
 import { Toast } from '../../../shared/toast/toast';
 
 const MAX_BOOKS = 200;
+/** Most codes the server looks up at once. */
+const MAX_LOOKUP = 200;
 const LEAVE_QUESTION = 'Bỏ thay đổi chưa lưu?';
 const HOUR = 3600000;
 const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -76,6 +78,8 @@ export class FlashSaleEditor {
   readonly suggestions = signal<CatalogCandidate[]>([]);
   readonly now = signal(Date.now());
   private autoName = '';
+  /** The campaign last asked for, shown or not; null is the new form. */
+  private target: number | null = null;
 
   readonly state = computed<CampaignState>(() => this.detail()?.summary.state ?? 'UPCOMING');
   readonly readOnly = computed(() => this.state() === 'ENDED');
@@ -140,24 +144,37 @@ export class FlashSaleEditor {
   }
 
   private async load(wanted: number | null) {
+    this.target = wanted;
+    const list = await this.loadCards();
+    if (list) await this.open(list.some(c => c.id === wanted) ? wanted : defaultCampaignId(list));
+  }
+
+  private async loadCards() {
     this.error.set('');
     this.busy.set(true);
     try {
       const list = await this.api.list();
       this.campaigns.set(list);
       this.loaded.set(true);
-      this.busy.set(false);
-      await this.open(list.some(c => c.id === wanted) ? wanted : defaultCampaignId(list));
+      return list;
     } catch {
-      this.busy.set(false);
       this.error.set('Chưa tải được danh sách đợt. Kiểm tra phiên đăng nhập rồi thử lại.');
+      return null;
+    } finally {
+      this.busy.set(false);
     }
   }
 
   reload() {
-    if (this.busy() || !this.canLeave()) return;
+    if (this.busy()) return;
+    // The server knows nothing of a new form: only the cards are read again, what was typed stays.
+    if (this.loaded() && this.target === null) {
+      this.loadCards();
+      return;
+    }
+    if (!this.canLeave()) return;
     this.dirty.set(false);
-    this.load(this.selectedId());
+    this.load(this.target);
   }
 
   select(id: number | null) {
@@ -169,6 +186,7 @@ export class FlashSaleEditor {
   }
 
   private async open(id: number | null) {
+    this.target = id;
     this.notice.set('');
     this.error.set('');
     this.setUrl(id);
@@ -196,6 +214,7 @@ export class FlashSaleEditor {
     name: string; startsAt: string; endsAt: string; pricePerKg: number | null; rows: Row[];
   }) {
     this.detail.set(detail);
+    this.target = detail?.summary.id ?? null;
     this.selectedId.set(detail?.summary.id ?? null);
     this.name.set(v.name);
     this.startsAt.set(v.startsAt);
@@ -277,7 +296,7 @@ export class FlashSaleEditor {
 
   removeRow(index: number) {
     this.rows.update(rows => rows.filter((_, i) => i !== index));
-    this.fieldErrors.set({});
+    this.fieldErrors.update(({ items: _, ...errors }) => errorsWithoutRow(errors, index));
     this.touch();
   }
 
@@ -304,22 +323,26 @@ export class FlashSaleEditor {
     const existing = codes.filter(code => have.has(code.toUpperCase()));
     const wanted = codes.filter(code => !have.has(code.toUpperCase()));
     const room = Math.max(MAX_BOOKS - this.rows().length, 0);
-    const lookup = wanted.slice(0, room);
-    const full = wanted.slice(room);
-    let added = 0, notFound: string[] = [];
-    if (lookup.length) {
+    const books: BookInfo[] = [], notFound: string[] = [];
+    let full = wanted, added = 0;
+    if (wanted.length && room) {
       this.busy.set(true);
       try {
-        const found = await this.api.books(lookup);
-        notFound = found.notFound;
-        const books = found.books.filter(b => !have.has(b.bookCode.toUpperCase())).slice(0, room);
+        // Only books that exist take a place, so a long list goes on until the campaign is full.
+        while (full.length && books.length < room) {
+          const found = await this.api.books(full.slice(0, MAX_LOOKUP));
+          full = full.slice(MAX_LOOKUP);
+          books.push(...found.books.filter(b => !have.has(b.bookCode.toUpperCase())));
+          notFound.push(...found.notFound);
+        }
+        full = [...books.splice(room).map(b => b.bookCode), ...full];
         const fresh = books.map(book => ({
           book, salePriceVnd: suggestedPrice(this.pricePerKg(), book.weightG), priceOverridden: false,
         }));
         added = fresh.length;
         if (added) {
           this.rows.update(rows => [...rows, ...fresh]);
-          this.fieldErrors.set({});
+          this.fieldErrors.update(({ items: _, ...errors }) => errors);
           this.touch();
         }
       } catch {

@@ -7206,3 +7206,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; test trả con trỏ về ô vừa sửa dựa vào thứ tự cũ nên đổi dữ liệu mẫu sang hai ghi chú cùng nhóm. `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: thứ tự đúng lúc mở trang và sau khi tạo ghi chú mới.
 - **Chưa kiểm**: Safari, màn hình ≤768px.
 - **Git**: owner duyệt, đã push `dev` (`b557ad98`). **Tiếp theo**: owner merge `dev` qua `main`; deploy backend trước frontend vì có MINOR-FIXES-02.
+
+### 2026-12-23 — MINOR-FIXES-03 — Lỗi nhỏ phần Flash Sale, mục 16–21
+
+- **Yêu cầu (owner)**: sửa mục 16–21 của danh sách lỗi nhỏ và giải thích mục 21.
+- **16** `/flash-sale`: có `endsAt` mà không còn sách thì hiện `flashNoBooksLeft` (có bản tiếng Anh) thay cho "sẽ sớm quay lại"; có `upcoming` thì vẫn ưu tiên "Sắp mở".
+- **17** `sale-refresh.ts` (`refreshAtSaleBoundary`) dùng chung cho `/flash-sale` và trang chủ: câu trả lời còn nêu đúng mốc đã qua thì hỏi lại, tối đa 5 lần mỗi mốc, chờ gấp đôi mỗi lần. Tải lỗi thì không tự hỏi lại, khách bấm Thử lại như trước.
+- **18** `FlashSaleCampaignService.followEnded`: khi tạo đợt, giờ bắt đầu nằm trong phút đợt trước vừa kết thúc thì dời tới đúng giây kết thúc. Không làm tròn `ends_at` lúc kết thúc vì đợt vừa mở trong cùng phút sẽ vi phạm `starts_at < ends_at`.
+- **19** `reload()` ở form mới chỉ gọi lại danh sách thẻ, giữ phần đang nhập, không hỏi bỏ thay đổi. `target` nhớ đợt vừa chọn nên Tải lại sau khi mở lỗi thử lại đúng đợt đó.
+- **20** `addCodes` tra từng phần 200 mã tới khi đủ chỗ, chỉ sách tìm thấy mới tính chỗ. Thêm/bỏ sách chỉ xóa lỗi `items`; `errorsWithoutRow` dời lỗi theo dòng.
+- **21** `AdminHttp.lookup`: POST chỉ đọc, vẫn có CSRF nhưng không gọi `invalidateMetadata()`; `FlashSaleApi.books` dùng nó. Các lệnh đọc khác còn đi qua `mutate` (preview nhập Excel, preview đối soát, bảng công ở máy chấm) chưa đổi, chỉ tốn thêm lượt tải.
+- **Kiểm tra**: test mới đỏ trước rồi xanh. Hai test cũ dựa vào hành vi chỉ hỏi một lần: sửa dữ liệu test trang chủ, sửa chú thích test `/flash-sale`. Root `bash code/backend/run-local.sh -B -ntp verify` → 1008 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 137 file / 1556 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Sau build chỉ xuống dòng lại một import và sửa một file test. Chrome headless, câu trả lời giả lập, chặn mọi lệnh ghi: mục 16, 17, 19, 20 đạt; 18 và 21 kiểm bằng test tự động.
+- **Chưa kiểm**: Safari; bấm "Kết thúc ngay" rồi tạo đợt mới trên giao diện với backend thật. Chỉ tự review, chưa có review độc lập.
+- **Git**: branch `claude/minor-fixes-3`, chưa gộp. **Tiếp theo**: owner duyệt gộp và push `dev`; mục 5 và 22–33 chờ owner chọn. Deploy backend trước frontend.

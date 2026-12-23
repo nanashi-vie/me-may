@@ -79,6 +79,6 @@ export class FlashSaleApi {
   }
 
   books(codes: string[]) {
-    return firstValueFrom(this.http.mutate<BookLookup>('POST', '/flash-sales/books', { codes }));
+    return firstValueFrom(this.http.lookup<BookLookup>('/flash-sales/books', { codes }));
   }
 }
