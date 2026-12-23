@@ -4,6 +4,7 @@ import { PublicApi } from '../../catalogue/public-api';
 import { PageMetadata } from '../../../core/page-metadata';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
+import { SHOP_TIKTOK_URL } from '../shop-info';
 import { SHOP_ZALO_URL } from '../../../core/outage/outage-page';
 import { COMMUNITY_URL } from '../../home/community-dialog/community-dialog';
 
@@ -22,6 +23,7 @@ export class AboutPage {
   readonly address = computed(() => this.i18n.shopAddress());
   readonly zaloUrl = signal(SHOP_ZALO_URL);
   readonly groupUrl = signal(COMMUNITY_URL);
+  readonly tiktokUrl = SHOP_TIKTOK_URL;
 
   constructor() {
     const meta = inject(PageMetadata);

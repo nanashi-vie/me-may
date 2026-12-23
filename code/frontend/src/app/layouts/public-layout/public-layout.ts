@@ -24,6 +24,8 @@ import { SearchBar } from './search-bar';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
 import { PublicTheme } from '../../core/public-theme';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
+import { LiveSession } from '../../features/home/live-frame/live-session';
+import { SHOP_TIKTOK_URL } from '../../features/information/shop-info';
 import { PublicI18n, UI_LANG_KEY, UiLang } from '../../core/i18n/public-i18n';
 
 export { UI_LANG_KEY };
@@ -54,6 +56,8 @@ const UI_LANGS: ReadonlyArray<UiLangOption> = [
 export class PublicLayout {
   readonly wishlist = inject(WishlistStore);
   readonly i18n = inject(PublicI18n);
+  readonly live = inject(LiveSession);
+  readonly tiktokUrl = SHOP_TIKTOK_URL;
   private readonly theme = inject(PublicTheme);
   readonly dark = this.theme.dark;
   readonly q = signal('');

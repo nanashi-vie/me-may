@@ -1,13 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { NEVER, Subject, of } from 'rxjs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { HomePage } from './home-page';
 import { PublicApi } from '../catalogue/public-api';
 import { HomeData } from '../catalogue/public.models';
 import { PublicClock } from '../catalogue/public-clock';
-import { signal } from '@angular/core';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { PublicI18n, UI_LANG_KEY } from '../../core/i18n/public-i18n';
+
+// The page holds a deferred block, so its metadata resolves asynchronously.
+beforeAll(async () => {
+  await TestBed.configureTestingModule({ imports: [HomePage] }).compileComponents();
+  TestBed.resetTestingModule();
+});
 
 describe('HomePage banner info boxes', () => {
   function setup() {
@@ -17,6 +23,7 @@ describe('HomePage banner info boxes', () => {
         {
           provide: PublicApi,
           useValue: {
+            live: () => NEVER,
             home: () => of({ shelves: [] }),
             sale: () => of({ serverNow: new Date().toISOString(), endsAt: null, items: [] }),
           },
@@ -205,6 +212,7 @@ describe('HomePage banner info boxes', () => {
         {
           provide: PublicApi,
           useValue: {
+            live: () => NEVER,
             home: () =>
               of({
                 shelves: [{ title: 'Sách mới đăng', href: '/sach', books }],
@@ -266,6 +274,7 @@ describe('HomePage banner info boxes', () => {
         {
           provide: PublicApi,
           useValue: {
+            live: () => NEVER,
             home: () => home$.asObservable(),
             sale: () => of({ serverNow: new Date().toISOString(), endsAt: null, items: [] }),
           },
@@ -291,6 +300,7 @@ describe('HomePage banner info boxes', () => {
         {
           provide: PublicApi,
           useValue: {
+            live: () => NEVER,
             home: () => error$.asObservable(),
             sale: () => of({ serverNow: new Date().toISOString(), endsAt: null, items: [] }),
           },
@@ -318,7 +328,7 @@ describe('HomePage Flash Sale strip', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: PublicApi, useValue: { home: () => of({ shelves: [] }), sale: () => of(sale) } },
+        { provide: PublicApi, useValue: { live: () => NEVER, home: () => of({ shelves: [] }), sale: () => of(sale) } },
         { provide: PublicClock, useValue: { now: signal(Date.parse(NOW)), align: vi.fn() } },
       ],
     });
@@ -355,7 +365,7 @@ describe('HomePage Flash Sale strip', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([]),
-          { provide: PublicApi, useValue: { home: () => of({ shelves: [] }), sale } },
+          { provide: PublicApi, useValue: { live: () => NEVER, home: () => of({ shelves: [] }), sale } },
           { provide: PublicClock, useValue: { now, align: vi.fn() } },
         ],
       });
@@ -387,7 +397,7 @@ describe('HomePage Flash Sale strip', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([]),
-          { provide: PublicApi, useValue: { home: () => of({ shelves: [] }), sale } },
+          { provide: PublicApi, useValue: { live: () => NEVER, home: () => of({ shelves: [] }), sale } },
           { provide: PublicClock, useValue: { now, align: vi.fn() } },
         ],
       });
@@ -448,6 +458,7 @@ describe('HomePage Flash Sale strip', () => {
         {
           provide: PublicApi,
           useValue: {
+            live: () => NEVER,
             home: () =>
               of({
                 topicStrip: [
@@ -503,6 +514,7 @@ describe('HomePage Flash Sale strip', () => {
         {
           provide: PublicApi,
           useValue: {
+            live: () => NEVER,
             home: () =>
               of({
                 topicStrip: [
@@ -536,5 +548,47 @@ describe('HomePage Flash Sale strip', () => {
     );
     i18n.reset();
     localStorage.removeItem(UI_LANG_KEY);
+  });
+});
+
+describe('HomePage live frame', () => {
+  function setup(platform: 'browser' | 'server') {
+    const live = vi.fn(() =>
+      of({ live: true, serverNow: new Date().toISOString(), endsAt: new Date(Date.now() + 60_000).toISOString(), clip: null }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: platform },
+        {
+          provide: PublicApi,
+          useValue: {
+            home: () => of({ shelves: [] }),
+            sale: () => of({ serverNow: new Date().toISOString(), endsAt: null, items: [], upcoming: null }),
+            live,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    return { fixture, live, frame: () => (fixture.nativeElement as HTMLElement).querySelector('app-live-frame') };
+  }
+
+  it('shows the frame in the browser once the page is idle', async () => {
+    const { fixture, frame } = setup('browser');
+    expect(frame()).toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(frame()?.querySelector('.live-frame')).toBeTruthy();
+    });
+  });
+
+  it('leaves the server HTML without the frame and asks nothing there', async () => {
+    const { fixture, live, frame } = setup('server');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(frame()?.children.length ?? 0).toBe(0);
+    expect(live).not.toHaveBeenCalled();
   });
 });

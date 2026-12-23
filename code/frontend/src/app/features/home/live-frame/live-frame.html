@@ -1,0 +1,44 @@
+@if (session.showing()) {
+  @let t = i18n.t().home;
+  @if (session.collapsed()) {
+    <button #round type="button" class="live-round" [attr.aria-label]="t.liveExpand" (click)="expand()">Live</button>
+  } @else {
+    @let clip = session.current()?.clip;
+    <div class="live-frame" [class.resting]="resting()">
+      <a #link class="live-link" [href]="liveUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="t.liveLink">
+        @if (clip) {
+          <span class="live-media" aria-hidden="true">
+            <img [src]="clip.poster" alt="" />
+            @if (playing(); as src) {
+              <video
+                #video
+                [src]="src"
+                [muted]="true"
+                muted
+                playsinline
+                preload="auto"
+                (ended)="resting.set(true)"
+                (error)="giveUp()"
+              ></video>
+            }
+          </span>
+        }
+        <span class="live-badge">{{ t.liveBadge }}</span>
+        @if (resting()) {
+          <span class="live-call">
+            @if (!clip) {
+              <img class="live-logo" src="/favicon/web-app-manifest-192x192.png" alt="" width="56" height="56" />
+            }
+            <strong>{{ t.liveTitle }}</strong>
+            <span class="live-watch">{{ t.liveWatch }}</span>
+          </span>
+        }
+      </a>
+      <button type="button" class="live-close" [attr.aria-label]="t.liveCollapse" (click)="collapse()">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  }
+}

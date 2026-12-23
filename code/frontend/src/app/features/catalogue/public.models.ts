@@ -156,6 +156,13 @@ export interface FlashSale {
   items: PublicBook[];
   upcoming: { name: string; startsAt: string } | null;
 }
+/** `endsAt` and `clip` are null when the shop is not live; `clip` also when none is ready. */
+export interface PublicLive {
+  live: boolean;
+  serverNow: string;
+  endsAt: string | null;
+  clip: { src: string; poster: string } | null;
+}
 export interface CatalogueFilter {
   q: string;
   category: string;
