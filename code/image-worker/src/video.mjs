@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { recipes } from './recipes.mjs';
 
 const exec = promisify(execFile);
-// Shorter than the parent's 180 seconds so that ffmpeg never outlives the encoder process.
+// Shorter than the parent's 180 seconds, so a hung ffmpeg fails here first; index.mjs kills the group on abort.
 const timeoutMs = 150_000;
 
 const failure = code => Object.assign(new Error(code), { code });

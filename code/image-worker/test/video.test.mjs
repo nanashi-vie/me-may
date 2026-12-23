@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readdir, readFile, rename, rm, stat, truncate, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { runJob } from '../src/index.mjs';
@@ -130,14 +131,14 @@ test('rejects a renamed image, a playlist, sound only and an oversized file', as
   await reject(path => writeFile(path, ''));
 });
 
-async function bannerJob(t, seconds) {
+async function bannerJob(t, seconds, size = '360x640') {
   const root = await mkdtemp(join(tmpdir(), 'memay-video-job-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const input = randomUUID();
   const folder = join(root, 'banners', 'staging', input);
   await mkdir(folder, { recursive: true });
   if (seconds) {
-    await clip(join(folder, 'clip.mp4'), '360x640', seconds);
+    await clip(join(folder, 'clip.mp4'), size, seconds);
     await rename(join(folder, 'clip.mp4'), join(folder, 'input'));
   } else {
     await writeFile(join(folder, 'input'), 'not a video');
@@ -154,6 +155,28 @@ test('runJob completes a live clip from the banner namespace', async t => {
   assert.deepEqual(manifests[0].variants.map(v => v.mime), ['video/mp4', 'image/jpeg']);
   assert.deepEqual((await readdir(join(root, 'banners', 'staging', job.token, 'output'))).sort(),
     ['640.jpg', '640.mp4']);
+});
+
+test('aborting a job mid-encode leaves no ffmpeg behind', async t => {
+  const { root, job } = await bannerJob(t, 10, '1080x1920');
+  const encoding = async () => {
+    const { stdout } = await run('ps', ['-A', '-ww', '-o', 'command=']);
+    return stdout.split('\n').some(line => line.includes('ffmpeg ') && line.includes(root));
+  };
+  let seen = false;
+  const client = {
+    heartbeat: async () => {
+      if (!await encoding()) return;
+      seen = true;
+      throw new Error('lease lost');
+    },
+    complete: async () => assert.fail('the encode finished before the abort'),
+    fail: async () => assert.fail('must not mutate lost lease'),
+  };
+  assert.equal(await runJob(client, root, job, { heartbeatMs: 20 }), 'lease_lost');
+  assert.ok(seen, 'aborted while ffmpeg was running');
+  await sleep(100);
+  assert.equal(await encoding(), false);
 });
 
 test('runJob reports video errors once, without a retry', async t => {
