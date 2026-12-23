@@ -1,6 +1,16 @@
 const dimensions = [320, 480, 640, 1400];
 
 export const recipes = Object.freeze({
+  'live-v1': Object.freeze({
+    kind: 'video',
+    maxInputBytes: 30 * 1024 * 1024,
+    minSeconds: 4.8,
+    seconds: 10,
+    width: 360,
+    height: 640,
+    fps: 30,
+    bitrate: '700k',
+  }),
   'hero-v1': Object.freeze({
     maxInputBytes: 10 * 1024 * 1024,
     maxPixels: 25_000_000,

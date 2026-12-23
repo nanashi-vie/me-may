@@ -88,7 +88,7 @@ export async function runJob(client, root, job, { signal, heartbeatMs = 30_000, 
       await client.fail(job, error.code, false, work);
       return 'failed';
     }
-    const terminal = ['invalid_job', 'invalid_image', 'unknown_recipe'].includes(error.message);
+    const terminal = ['invalid_job', 'invalid_image', 'invalid_video', 'video_too_short', 'unknown_recipe'].includes(error.message);
     const code = job.kind === 'REBUILD' && error.message === 'unknown_recipe' ? 'recipe_mismatch'
       : terminal ? error.message : error.status === 422 ? 'invalid_output' : 'encode_failed';
     await client.fail(job, code, !terminal && error.status !== 422, work);
