@@ -7149,3 +7149,17 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   10. Ghi chú vừa tạo với hạn 1 ngày thường đọc là "còn 24 tiếng" thay vì "còn 1 ngày".
 - **Chưa kiểm**: Telex thật trên macOS, Safari, điện thoại thật; quyền STAFF chỉ kiểm bằng test.
 - **Git**: gộp `claude/quick-notes` vào `dev` local, chưa push. **Tiếp theo**: owner quyết định push, rồi tự merge `main`; deploy backend trước frontend.
+
+### 2026-12-23 — MINOR-FIXES-01 — Tick xanh lá và 4 lỗi nhỏ ưu tiên
+
+- **Yêu cầu (owner)**: rà toàn bộ lỗi nhỏ còn ghi trong log; đổi dấu tick ghi chú sang xanh lá; sửa mục 1–4 của danh sách trên branch mới. Trước đó đã push `dev` tới `2cbd4c3c`.
+- **Thay đổi** (branch `claude/minor-fixes-1` từ `dev`; không migration):
+  - Tick: biến `--tick` trong `quick-notes.scss`, `#4ade80` trên bong bóng tối, `#16a34a` trên danh sách nền trắng.
+  - Vite: override `7.3.7` → `7.3.8` (GHSA-p4f5-76q4-ffq7, dev server mở ra mạng cho chạy mã từ xa). `npm audit` còn 20, không còn critical, đều ở dependency dev.
+  - Esc: Chrome tự đóng `<dialog>` ở lần Esc thứ hai dù `cancel` bị chặn, còn state vẫn là đang mở nên trang kẹt. `order-correction-dialog` và `order-item-form` (tiêu đề "Sửa sách trong đơn") nghe `close` và mở lại, như hộp Tách đơn.
+  - Ảnh bill: `PaymentProofStore.storeInTransaction` chỉ xóa file khi `STATUS_ROLLED_BACK`. `STATUS_UNKNOWN` thì giữ; `PaymentProofSweep` dọn sau 1 giờ nếu không giao dịch nào trỏ tới.
+  - Form thêm/sửa sách: Thể loại về muộn chỉ điền nhãn vào bản gốc để so sánh, không chụp lại cả form, nên chữ vừa gõ vẫn được tính là chưa lưu.
+- **Kiểm tra**: 4 test đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 998 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 136 file / 1537 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless trên dev server Vite 7.3.8, chặn mọi lệnh ghi: bấm Esc 3 lần, Chrome đóng cưỡng bức 2 lần ở mỗi hộp và hộp đều mở lại, chữ còn nguyên.
+- **Chưa kiểm**: màu tick trong danh sách nền trắng (sidebar thu gọn) trên trình duyệt; Safari.
+- **Ghi nhận, chưa sửa**: `LocalUploadService` và `HeroBannerMedia` cũng xóa file tạm khi `STATUS_UNKNOWN`; hộp khách hàng, ghi chú và Chấm công cũng chặn `cancel`, chưa thử Esc nhiều lần.
+- **Git**: commit trên `claude/minor-fixes-1`, chưa gộp `dev`, chưa push. **Tiếp theo**: owner xem rồi quyết định gộp; các mục còn lại của danh sách chờ owner chọn.
