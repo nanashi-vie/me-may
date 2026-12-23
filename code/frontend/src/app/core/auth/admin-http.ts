@@ -42,13 +42,20 @@ export class AdminHttp {
     path: string,
     body?: unknown,
   ): Observable<T> {
+    return this.send<T>(method, path, body).pipe(tap(() => this.publicApi.invalidateMetadata()));
+  }
+  /** A POST that only reads, for questions too long for a URL: what the public pages have cached stays valid. */
+  lookup<T>(path: string, body: unknown): Observable<T> {
+    return this.send<T>('POST', path, body);
+  }
+  private send<T>(method: string, path: string, body?: unknown): Observable<T> {
     return this.guarded(this.withCsrf((csrf) =>
         this.http.request<T>(method, '/api/v1/admin' + path, {
           ...this.options,
           body,
           headers: { [csrf.headerName]: csrf.token },
         }),
-    ).pipe(tap(() => this.publicApi.invalidateMetadata())));
+    ));
   }
   upload<T>(path: string, body: FormData): Observable<HttpEvent<T>> {
     return this.guarded(this.withCsrf((csrf) =>

@@ -343,10 +343,43 @@ describe('HomePage Flash Sale strip', () => {
     expect(el.querySelector('.flash-section')).toBeNull();
   });
 
+  it('asks again while the server still names the same moment', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const sale = vi.fn(() =>
+        of({ serverNow: NOW, endsAt: null, items: [], upcoming: { name: 'S', startsAt: inHours(1) } }),
+      );
+      const now = signal(Date.parse(NOW));
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: PublicApi, useValue: { home: () => of({ shelves: [] }), sale } },
+          { provide: PublicClock, useValue: { now, align: vi.fn() } },
+        ],
+      });
+      const fixture = TestBed.createComponent(HomePage);
+      now.set(Date.parse(inHours(1)));
+      fixture.detectChanges();
+      vi.advanceTimersByTime(1000);
+      expect(sale).toHaveBeenCalledTimes(2);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(2000);
+      expect(sale).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('re-fetches the sale once, 1–3 s after the strip countdown reaches zero', () => {
     vi.useFakeTimers();
     try {
-      const sale = vi.fn(() =>
+      const sale = vi.fn((): ReturnType<PublicApi['sale']> =>
+        of({ serverNow: inHours(1), endsAt: inHours(2), items: [], upcoming: null }),
+      );
+      sale.mockReturnValueOnce(
         of({ serverNow: NOW, endsAt: null, items: [], upcoming: { name: 'S', startsAt: inHours(1) } }),
       );
       const now = signal(Date.parse(NOW));

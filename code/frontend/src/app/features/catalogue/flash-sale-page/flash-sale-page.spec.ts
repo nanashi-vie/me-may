@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlashSalePage } from './flash-sale-page';
 import { PublicApi } from '../public-api';
@@ -14,7 +14,7 @@ const SERVER_NOW = '2025-12-12T12:00:00Z';
 const STARTS_AT = '2025-12-12T13:00:00Z';
 
 function setup(response: FlashSale) {
-  const sale = vi.fn(() => of(response));
+  const sale = vi.fn((): Observable<FlashSale> => of(response));
   const now = signal(Date.parse(SERVER_NOW));
   TestBed.configureTestingModule({
     providers: [
@@ -31,7 +31,10 @@ function setup(response: FlashSale) {
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
 
 describe('FlashSalePage coming-soon states', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('shows the upcoming campaign without books or prices', () => {
     const { el } = setup({
@@ -65,6 +68,62 @@ describe('FlashSalePage coming-soon states', () => {
     expect(el.querySelector('app-book-card')).toBeNull();
   });
 
+  it('says the books are gone while a campaign runs without any left', () => {
+    const { el } = setup({ serverNow: SERVER_NOW, endsAt: STARTS_AT, items: [], upcoming: null });
+    expect(text(el.querySelector('.sale-state h2'))).toBe('Sách của đợt này đã hết');
+    expect(el.textContent).not.toContain('sẽ sớm quay lại');
+    expect(el.querySelector<HTMLAnchorElement>('a.zalo-follow')!.href).toBe(COMMUNITY_URL);
+  });
+
+  it('shows the next campaign when it follows one without any book left', () => {
+    const { el } = setup({
+      serverNow: SERVER_NOW, endsAt: STARTS_AT, items: [], upcoming: { name: 'Đợt sau', startsAt: STARTS_AT },
+    });
+    expect(text(el.querySelector('.sale-state h2'))).toBe('Sắp mở: Đợt sau');
+  });
+
+  it('asks again, each time later, while the server still names the same moment, then gives up', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const before = (): FlashSale => ({
+      serverNow: SERVER_NOW, endsAt: null, items: [], upcoming: { name: 'Sale cuối tuần', startsAt: STARTS_AT },
+    });
+    const { fixture, sale, now } = setup(before());
+    sale.mockImplementation(() => of(before()));
+    now.set(Date.parse(STARTS_AT));
+    const calls = [1000, 2000, 4000, 8000, 16_000].map((wait) => {
+      fixture.detectChanges();
+      vi.advanceTimersByTime(wait - 1);
+      const early = sale.mock.calls.length;
+      vi.advanceTimersByTime(1);
+      return [early, sale.mock.calls.length];
+    });
+    expect(calls).toEqual([[1, 2], [2, 3], [3, 4], [4, 5], [5, 6]]);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(600_000);
+    expect(sale).toHaveBeenCalledTimes(6);
+  });
+
+  it('stops asking once the campaign has started, and starts over at its end', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const end = '2025-12-12T14:00:00Z';
+    const { fixture, sale, now } = setup({
+      serverNow: SERVER_NOW, endsAt: null, items: [], upcoming: { name: 'S', startsAt: STARTS_AT },
+    });
+    sale.mockImplementation(() => of({ serverNow: STARTS_AT, endsAt: end, items: [], upcoming: null }));
+    now.set(Date.parse(STARTS_AT));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(600_000);
+    expect(sale).toHaveBeenCalledTimes(2);
+    now.set(Date.parse(end));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(1000);
+    expect(sale).toHaveBeenCalledTimes(3);
+  });
+
   it('re-fetches once, 1–3 s after the countdown reaches the start time', () => {
     vi.useFakeTimers();
     const { fixture, sale, now } = setup({
@@ -80,7 +139,7 @@ describe('FlashSalePage coming-soon states', () => {
     expect(sale).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(2001);
     expect(sale).toHaveBeenCalledTimes(2);
-    // Unchanged response: the same boundary must not trigger another request.
+    // Nothing new was answered: the clock alone must not trigger another request.
     now.set(Date.parse(STARTS_AT) + 5000);
     fixture.detectChanges();
     vi.advanceTimersByTime(10_000);

@@ -22,7 +22,7 @@
           </time>
         </div>
       } @else {
-        <h2>{{ i18n.t().catalogue.flashWillReturn }}</h2>
+        <h2>{{ sale()?.endsAt ? i18n.t().catalogue.flashNoBooksLeft : i18n.t().catalogue.flashWillReturn }}</h2>
       }
       <div class="sale-actions">
         <a class="zalo-follow" [href]="communityUrl" target="_blank" rel="noopener noreferrer"
