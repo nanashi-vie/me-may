@@ -1,4 +1,4 @@
-<dialog #dialog (cancel)="escape($event)" aria-labelledby="correction-title">
+<dialog #dialog (cancel)="escape($event)" (close)="show()" aria-labelledby="correction-title">
   <form (ngSubmit)="submit()">
     <header class="heading">
       <h2 id="correction-title">Lưu sửa sách trong đơn</h2>

@@ -237,6 +237,8 @@ export class OrderItemForm {
     this.categoryOpen.set(false);
     this.categoryTouched.set(false);
     this.categories.set([]);
+    this.from = this.model.sourceType;
+    this.initial = JSON.stringify(this.model);
     this.books
       .taxonomy()
       .pipe(catchError(() => of(null)))
@@ -244,9 +246,6 @@ export class OrderItemForm {
         this.categories.set(t?.categories ?? []);
         this.syncCategoryText();
       });
-    this.syncCategoryText();
-    this.from = this.model.sourceType;
-    this.initial = JSON.stringify(this.model);
     this.reloadLots();
     this.visible.set(true);
     this.opener = document.activeElement as HTMLElement;
@@ -418,11 +417,13 @@ export class OrderItemForm {
       injector: this.injector,
     });
   }
+  /** Names the category once the list is here, in the unchanged copy too: a late list is not an edit, nor does it hide one. */
   private syncCategoryText() {
-    const m = this.model;
-    if (m.categoryCode && !m.categoryText)
-      m.categoryText = this.categories().find((o) => o.code === m.categoryCode)?.label ?? '';
-    if (m.categoryCode) this.initial = JSON.stringify(this.model);
+    const unchanged = JSON.parse(this.initial) as typeof this.model;
+    for (const m of [this.model, unchanged])
+      if (m.categoryCode && !m.categoryText)
+        m.categoryText = this.categories().find((o) => o.code === m.categoryCode)?.label ?? '';
+    this.initial = JSON.stringify(unchanged);
   }
   categoryOptions() {
     // A picked category keeps its full label in the box, so show everything until the text changes.
@@ -731,6 +732,11 @@ export class OrderItemForm {
     if (this.dirty() && !window.confirm('Bỏ thay đổi dòng sách chưa lưu?')) return false;
     this.close();
     return true;
+  }
+  /** A second Escape, which Chrome does not let a page refuse, closes the dialog but not the form in it. */
+  reopen() {
+    const dialog = this.dialog()?.nativeElement;
+    if (this.visible() && dialog && !dialog.open) dialog.showModal?.();
   }
   escape(event: Event) {
     event.preventDefault();
