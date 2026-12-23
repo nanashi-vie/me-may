@@ -80,6 +80,7 @@ public class ImageJobService {
         }
         boolean migrate = lease.kind() == JobKind.MIGRATE;
         boolean banner = lease.inputKey().startsWith("banners/");
+        boolean live = lease.recipeVersion().equals(LocalImageStore.LIVE_RECIPE);
         var outputStore = banner ? banners.store() : store;
         if (!lease.mediaId().equals(manifest.mediaId()) || !lease.generationId().equals(manifest.generationId())
                 || !lease.recipeVersion().equals(manifest.recipeVersion())
@@ -88,10 +89,12 @@ public class ImageJobService {
             throw new AdminApiException(409, "image_generation_conflict");
         String originalHash;
         try {
-            originalHash = outputStore.originalHash(banner ? lease.inputKey().substring(8) : lease.inputKey());
+            originalHash = outputStore.originalHash(banner ? lease.inputKey().substring(8) : lease.inputKey(),
+                    live ? LocalImageStore.MAX_LIVE_BYTES : LocalImageStore.MAX_INPUT_BYTES);
             jobs.requireOriginalHash(lease.generationId(), originalHash);
             if (migrate) outputStore.validateMigrationVariants(manifest);
-            if (banner) outputStore.validateBannerVariants(manifest);
+            if (live) outputStore.validateLiveVariants(manifest);
+            else if (banner) outputStore.validateBannerVariants(manifest);
             outputStore.publishAttempt(manifest, token);
         } catch (IOException e) {
             throw new AdminApiException(422, "image_output_not_publishable");

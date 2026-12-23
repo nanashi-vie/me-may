@@ -20,6 +20,10 @@ import vn.memay.media.ImageTypes.Manifest;
 
 public final class LocalImageStore {
     public static final long MAX_INPUT_BYTES = 10L * 1024 * 1024;
+    static final long MAX_LIVE_BYTES = 30L * 1024 * 1024;
+    static final String LIVE_RECIPE = "live-v1";
+    private static final Set<String> SERVED_FILES = Set.of("800.jpg", "800.webp", "1600.jpg", "1600.webp",
+            "3200.jpg", "3200.webp", "640.mp4", "640.jpg");
     private final Path root;
 
     public LocalImageStore(Path root) {
@@ -28,15 +32,30 @@ public final class LocalImageStore {
 
     public record StagedInput(String key, long bytes, String sha256) {}
 
+    static final class InputTooLargeException extends IOException {
+        InputTooLargeException(long maxBytes) {
+            super("Input exceeds " + maxBytes + " bytes");
+        }
+    }
+
+    private static String extension(String mime) throws IOException {
+        return switch (mime) {
+            case "image/jpeg" -> "jpg";
+            case "image/webp" -> "webp";
+            case "video/mp4" -> "mp4";
+            default -> throw new IOException("Unsupported variant type");
+        };
+    }
+
     byte[] readVariant(UUID media, ImageTypes.Variant variant) throws IOException {
-        String extension = variant.mime().equals("image/jpeg") ? "jpg" : "webp";
+        String extension = extension(variant.mime());
         String prefix = "derived/" + media + "/";
         if (!variant.key().startsWith(prefix) || variant.bytes() < 1 || variant.bytes() > MAX_INPUT_BYTES)
             throw new IOException("Invalid variant");
         String[] parts = variant.key().split("/");
         if (parts.length != 4 || !UUID.fromString(parts[2]).toString().equals(parts[2])
                 || !parts[3].equals(variant.name() + "." + extension)
-                || !Set.of("800", "1600", "3200").contains(variant.name())) throw new IOException("Invalid variant");
+                || !SERVED_FILES.contains(parts[3])) throw new IOException("Invalid variant");
         Path file = directory(prefix + parts[2], false).resolve(parts[3]);
         if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw new IOException("Variant missing");
         try (var input = Files.newInputStream(file, READ, NOFOLLOW_LINKS)) {
@@ -48,6 +67,10 @@ public final class LocalImageStore {
     }
 
     public StagedInput stage(UUID operationId, InputStream input) throws IOException {
+        return stage(operationId, input, MAX_INPUT_BYTES);
+    }
+
+    StagedInput stage(UUID operationId, InputStream input, long maxBytes) throws IOException {
         String directory = "staging/" + operationId;
         Path staging = directory("staging", true);
         Path operation = Files.createDirectory(staging.resolve(operationId.toString()));
@@ -60,7 +83,7 @@ public final class LocalImageStore {
                 byte[] buffer = new byte[8192];
                 for (int count; (count = input.read(buffer)) != -1;) {
                     size += count;
-                    if (size > MAX_INPUT_BYTES) throw new IOException("Image input exceeds 10 MiB");
+                    if (size > maxBytes) throw new InputTooLargeException(maxBytes);
                     digest.update(buffer, 0, count);
                     output.write(buffer, 0, count);
                 }
@@ -81,6 +104,10 @@ public final class LocalImageStore {
     }
 
     String originalHash(String key) throws IOException {
+        return originalHash(key, MAX_INPUT_BYTES);
+    }
+
+    String originalHash(String key, long maxBytes) throws IOException {
         if (key == null || !key.matches("staging/[a-f0-9-]{36}/input"))
             throw new IOException("Invalid image input key");
         Path input = directory(key.substring(0, key.lastIndexOf('/')), false).resolve("input");
@@ -91,7 +118,7 @@ public final class LocalImageStore {
             long size = 0;
             for (int count; (count = bytes.read(buffer)) != -1;) {
                 size += count;
-                if (size > MAX_INPUT_BYTES) throw new IOException("Invalid image input size");
+                if (size > maxBytes) throw new InputTooLargeException(maxBytes);
                 digest.update(buffer, 0, count);
             }
             if (size == 0) throw new IOException("Invalid image input size");
@@ -267,6 +294,14 @@ public final class LocalImageStore {
             throw new IOException("Invalid banner variants");
     }
 
+    void validateLiveVariants(Manifest manifest) throws IOException {
+        var actual = manifest.variants().stream().map(v -> v.name() + ":" + v.mime() + ":" + v.width() + "x" + v.height())
+                .collect(java.util.stream.Collectors.toSet());
+        if (!manifest.recipeVersion().equals(LIVE_RECIPE) || manifest.variants().size() != 2
+                || !actual.equals(Set.of("640:video/mp4:360x640", "640:image/jpeg:360x640")))
+            throw new IOException("Invalid live variants");
+    }
+
     void validateMigrationPreview(Manifest manifest, UUID attempt) throws IOException {
         if (manifest.variants().size() != 1) throw new IOException("Invalid preview output");
         var variant = manifest.variants().getFirst();
@@ -291,11 +326,9 @@ public final class LocalImageStore {
         if (manifest.variants().isEmpty()) throw new IOException("Empty image manifest");
         var expected = new HashSet<String>();
         for (var variant : manifest.variants()) {
-            String extension = switch (variant.mime()) {
-                case "image/jpeg" -> "jpg";
-                case "image/webp" -> "webp";
-                default -> throw new IOException("Unsupported variant type");
-            };
+            String extension = extension(variant.mime());
+            if (extension.equals("mp4") && !LIVE_RECIPE.equals(manifest.recipeVersion()))
+                throw new IOException("Unsupported variant type");
             if (!variant.name().matches("[a-z0-9_-]{1,32}"))
                 throw new IOException("Invalid variant name");
             String fileName = variant.name() + "." + extension;
@@ -317,12 +350,15 @@ public final class LocalImageStore {
         var digest = sha256();
         try (var input = Files.newInputStream(path, READ, NOFOLLOW_LINKS)) {
             byte[] header = input.readNBytes(12);
-            boolean matches = extension.equals("jpg")
-                    ? header.length >= 3 && header[0] == (byte) 0xff && header[1] == (byte) 0xd8
-                        && header[2] == (byte) 0xff
-                    : header.length == 12 && header[0] == 'R' && header[1] == 'I' && header[2] == 'F'
+            boolean matches = switch (extension) {
+                case "jpg" -> header.length >= 3 && header[0] == (byte) 0xff && header[1] == (byte) 0xd8
+                        && header[2] == (byte) 0xff;
+                case "mp4" -> header.length >= 8 && header[4] == 'f' && header[5] == 't' && header[6] == 'y'
+                        && header[7] == 'p';
+                default -> header.length == 12 && header[0] == 'R' && header[1] == 'I' && header[2] == 'F'
                         && header[3] == 'F' && header[8] == 'W' && header[9] == 'E'
                         && header[10] == 'B' && header[11] == 'P';
+            };
             if (!matches) throw new IOException("Variant content type does not match manifest");
             digest.update(header);
             byte[] buffer = new byte[8192];
