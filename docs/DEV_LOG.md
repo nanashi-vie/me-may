@@ -7260,3 +7260,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để sau — gộp đơn (chuyển hết sách sang đơn khác)**: owner chọn chưa làm trong đợt này. Khi làm phải chốt: tiền đơn cũ còn giữ đi đâu, phí ship và COD đã lưu, đơn rỗng tự hủy hay để lại, mã vận đơn và ghi chú của đơn cũ, và cách hoàn tác khi gộp nhầm.
 - **Kiểm tra**: chỉ đọc code và tài liệu, chưa chạy test, chưa sửa code.
 - **Tiếp theo**: owner duyệt spec, viết plan, rồi code trên branch phụ từ `dev`. Thay đổi tài liệu này còn local, chưa commit.
+
+### 2026-12-23 — ORDER-SPLIT-02 — Tách sách sang đơn đã có (đã code, chờ gộp `dev`)
+
+- **Mục tiêu**: owner duyệt spec và bảo làm. Branch `claude/order-split-existing` từ `dev`.
+- **Backend** (`2882088c`): `SplitRequest` thêm `targetOrderId`/`targetVersion`; `OrderSplitService` khóa hai đơn theo id trước khi khóa đơn đang tách, kiểm đơn nhận, chặn sách Thiếu tồn vào đơn keep; `OrderInventory.moveHeld` chuyển theo chênh lệch; fingerprint bỏ hai trường trống để yêu cầu cũ gửi lại vẫn khớp. Không migration.
+- **Frontend** (`f79d16ee` và commit CSS sau đó): `order-split-target` là mục Chuyển sang; `order-split-dialog` và `order-detail` nhận đơn đích; nút đổi thành **Tách đơn**.
+- **Lỗi cũ sửa kèm**: đơn Nháp giữ 2/3 cuốn mà tách 2 thì cách tính cũ bỏ qua cuốn đó, đơn cũ còn giữ nhiều hơn số trên đơn. Có test `splitNeverLeavesMoreHeldThanListed`.
+- **Kiểm tra**: test viết trước, đỏ rồi xanh. `bash code/backend/run-local.sh -B -ntp verify` → 1038 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 139 file / 1635 test, `npm run build`, `npm run build:workers` đạt, còn 3 cảnh báo style cũ. Sau khi sửa CSS chạy lại 628 test đơn hàng, `npm run build` và `npm run build:workers`, đạt. Trình duyệt local: [bằng chứng](verification/ORDER_ITEMS_VERIFICATION.md).
+- **Chưa kiểm**: production, Safari/Firefox, review độc lập; sách website và cuốn Thiếu tồn chỉ qua test tự động.
+- **Tiếp theo**: owner cho gộp và push `dev`; deploy backend trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md). Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục. Gộp đơn vẫn để sau, câu hỏi phải chốt ở checkpoint trước.

@@ -4,7 +4,7 @@ Trạng thái: **owner duyệt 23/12/2026**, đang code; [plan](ORDER_SPLIT_EXIS
 của agent, đã nêu khi xin duyệt.
 
 Mở rộng [ORDER-SPLIT-01](ORDER_SPLIT.md): thay câu "không chuyển sách sang đơn đã có". Quy tắc nào không nhắc ở đây thì
-giữ theo [ORDER_ITEMS §9.2](../product/ORDER_ITEMS.md#92-tách-sang-đơn-mới) và
+giữ theo [ORDER_ITEMS §9.2](../product/ORDER_ITEMS.md#92-tách-sang-đơn-mới-hoặc-đơn-đã-có) và
 [ORDER_PAYMENTS](../product/ORDER_PAYMENTS.md#chuyển-tiền-khi-tách-đơn-owner-16122026).
 
 ## 1. Mục đích

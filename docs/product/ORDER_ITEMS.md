@@ -352,10 +352,10 @@ cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và 
   bỏ dấu, phải có đủ mọi từ, thứ tự nào cũng được. Hiện "3/18 dòng"; tổng và số đã đối chiếu luôn tính cả đơn.
 - Esc hoặc "Xóa tìm" bỏ lọc. Tải lại giữ từ khóa, sang đơn khác thì xóa; dòng vừa lưu mà bị lọc ẩn thì tự xóa từ khóa.
 
-### 9.2 Tách sang đơn mới
+### 9.2 Tách sang đơn mới hoặc đơn đã có
 
 - Chỉ DRAFT/KEEPING có cột ô tích (ẩn và bỏ chọn khi Đối chiếu). Ô tích tiêu đề chọn các dòng đang hiện; tìm từ khác vẫn giữ dòng
-  đã chọn. Thanh "Đã chọn N dòng · tiền · gram" có **Tách sang đơn mới**. Bill sửa dở chưa lưu thì nhắc lưu trước.
+  đã chọn. Thanh "Đã chọn N dòng · tiền · gram" có **Tách đơn**. Bill sửa dở chưa lưu thì nhắc lưu trước.
 - Hộp xác nhận: số cuốn từng dòng (mặc định tất cả), tiền chuyển, bảng hai đơn sau khi tách. Đơn cũ phải còn ≥ 1 cuốn. Tiền điền sẵn =
   `min(tiền sách tách, max(0, đã nhận − tiền sách còn lại − phí ship đã lưu))`, sửa được từ 0 tới số đang giữ; chỉ mới cọc thì
   cọc ở lại đơn cũ. Không hỏi lý do, PIN hay cọc lại.
@@ -369,4 +369,17 @@ cho đơn đã khóa. Một dòng có thể là cả thùng sách nên giá và 
   `createdOrder {id, orderCode}`; gửi lại cùng yêu cầu trả cùng đơn. Lỗi 400 `items`, `items[i].quantity`, `transferAmount`; 409 khi sai
   version/trạng thái. Hai đơn có ghi chú `ORDER_SPLIT` (≤ 1000 ký tự, có link đơn kia) và audit riêng.
 - Tiền chuyển và cách vô hiệu: [ORDER_PAYMENTS](ORDER_PAYMENTS.md#chuyển-tiền-khi-tách-đơn-owner-16122026).
-- Không có: gộp đơn, chuyển sang đơn đã có, tách đơn đã chốt.
+- Không có: gộp đơn (chuyển hết sách sang đơn khác, owner để sau), chuyển sang đơn của khách khác, tách đơn đã chốt.
+
+**Chuyển sang đơn đã có** (`ORDER-SPLIT-02`, owner duyệt 23/12/2026). Hộp có mục **Chuyển sang**: `Đơn mới` và các đơn chưa chốt khác của cùng
+khách, mới nhất trước. Khách không có đơn khác thì ẩn mục này và chạy như trên; có thì không chọn sẵn, phải chọn mới bấm được.
+
+- Nhận sách: đơn DRAFT/KEEPING, kể cả quá hạn (có nhãn), Nháp sang keep và ngược lại đều được. READY_TO_SHIP hiện nhưng khóa, phải Mở lại
+  trước. Cuốn Thiếu tồn không vào được đơn KEEPING. Cùng cuốn ở đơn nhận thì để dòng riêng.
+- Đơn nhận giữ hạn keep, phí ship, người nhận của nó; cân tính lại (cân nhập tay giữ, cần xem lại), COD cả hai cần xem lại. Khác người
+  nhận, SĐT hoặc địa chỉ thì hộp cảnh báo, vẫn cho chuyển; một bên để trống thì không cảnh báo.
+- Phần giữ: đơn cũ giữ lại `min(đang giữ, còn trên đơn)`, phần dư cộng vào số đơn nhận đang giữ; số còn bán không đổi.
+- API thêm cặp `targetOrderId`, `targetVersion` (gửi cả hai hoặc bỏ cả hai), không trả `createdOrder`. 400 khi thiếu một nửa hoặc chọn chính đơn
+  đang tách; 409 `target_changed` (`fieldErrors.targetOrderId`) khi đơn nhận khác khách, đã chốt, ở Thùng rác hoặc vừa bị sửa, hộp tự đọc lại
+  danh sách và giữ số đã gõ; 409 `stock_conflict` (`fieldErrors.items`) khi sách Thiếu tồn vào đơn keep. Khóa hai đơn theo thứ tự id.
+- Xong thì ở lại đơn cũ: "Đã chuyển N cuốn sang DH-…" và link **Mở đơn**.
