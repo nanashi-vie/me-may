@@ -1,4 +1,4 @@
-<dialog #dialog (cancel)="escape($event)" aria-labelledby="item-form-title">
+<dialog #dialog (cancel)="escape($event)" (close)="reopen()" aria-labelledby="item-form-title">
   @if (visible()) {
     @if (locked() && error()) {
       <div class="notice" role="alert">

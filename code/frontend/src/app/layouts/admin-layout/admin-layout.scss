@@ -18,6 +18,7 @@
   padding: 1.25rem 0.9rem 1rem;
   position: sticky;
   top: 0;
+  z-index: 40; /* note bubbles and collapsed submenus lie over the page */
   height: 100vh;
   overflow: hidden auto;
   box-sizing: border-box;

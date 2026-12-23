@@ -288,3 +288,12 @@ Thay Bộ sưu tập bằng combo `CB-…`. Quy tắc: [Combo sách](../product/
    của bản cũ không biết `combo_item`: sách còn trong combo gây lỗi FK và cả lô dọn theo lịch bị hoàn tác. Trước
    hạn dọn, gỡ sách thùng rác khỏi combo hoặc Lưu trữ/xóa các combo đó. (b) tách đơn của bản cũ làm mất `combo_id`
    nên dòng tách không còn nhãn "Đã bán".
+
+## Ghi chú nhanh (V57, 22/12)
+
+1. Backup DB như [runbook triển khai](DEPLOYMENT.md). V57 chỉ thêm bảng `quick_note`, không sửa bảng cũ. Kiểm Flyway đang ở 56.
+2. Deploy **backend trước frontend**. Frontend mới gặp backend cũ thì cụm ghi chú trống và lưu báo lỗi, phần còn lại vẫn chạy.
+3. Smoke OWNER: `GET /api/v1/admin/quick-notes` trả 200; tạo một ghi chú có tag `@`, xem ở máy thứ hai có chấm đỏ, tick rồi
+   `Hoàn tác`, tick lại để dọn.
+4. Rollback: chỉ lùi code, **không đảo V57**. Bản cũ bỏ qua bảng; dọn khách khỏi Thùng rác vẫn chạy vì FK `ON DELETE SET NULL`.
+   Ghi chú không tự dọn cho tới khi lên lại bản mới.

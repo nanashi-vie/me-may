@@ -7098,3 +7098,68 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: `order-detail.{ts,spec.ts}`, `docs/product/ORDER_PAYMENTS.md`.
 - **Kiểm tra** (`code/frontend`): 131 file / 1404 test đạt (thêm 2); `build`, `build:workers` đạt; trình duyệt trong app mở Nhận cọc ở DH-000019, con trỏ đúng ô, không lưu gì.
 - **Git**: push `origin/dev` theo yêu cầu owner; chưa merge `main`, chưa deploy. **Tiếp theo**: owner tự merge `main`.
+
+### 2026-12-22 — QUICK-NOTES-01 (spec) — Ghi chú nhanh ở sidebar admin
+
+- **Yêu cầu (owner)**: tận dụng khoảng trống dưới Thùng rác cho ghi chú vận hành kiểu Notes của Facebook, chung hoặc theo khách, có hạn tự xóa. Qua phác thảo đã chốt: gom ghi chú chung vào một nút cố định; chấm đỏ là chưa xem, chỉ tắt khi bấm; chỉ có tick để xóa; `Ghi chú +` là một nút; đồng bộ bằng polling.
+- **Phát hiện khi đọc code**: phiên admin 60 phút trượt nên polling phải dừng khi không thao tác; `AuditService.record` làm mới cache public nên ghi chú không ghi audit; sidebar `overflow` cắt bong bóng nên phải render ngoài `<aside>`; `Toast` chưa có nút hành động.
+- **Thay đổi**: thêm `docs/specs/QUICK_NOTES.md`, cập nhật chỉ mục và PROGRESS. Chưa có code.
+- **Kiểm tra**: chỉ đối chiếu spec với source; chưa chạy test vì chưa có code.
+- **Git**: thay đổi còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt spec, đặc biệt mục 3, rồi viết plan.
+
+### 2026-12-22 — QUICK-NOTES-01 (spec, sửa lần 2) — Tag khách bằng `@`
+
+- **Yêu cầu (owner)**: bỏ bước chọn khách; mỗi ghi chú một ô tròn; gõ `@` để tag khách, giữ chữ `@`, đậm và nghiêng; tên lấy như chip nguồn `TikTok · Leo`. Thay cho nút gom ghi chú chung ở checkpoint trước.
+- **Quyết định**: lưu chữ thuần kèm `customer_id` và `mention_label`; tên theo thứ tự kênh của `OrderRepository.CHANNEL`, không có kênh thì dùng tên khách; FK đổi sang `ON DELETE SET NULL`; ô nhập là textarea thường nên định dạng chỉ hiện ở bong bóng.
+- **Thay đổi**: `docs/specs/QUICK_NOTES.md`, chỉ mục, PROGRESS. **Kiểm tra**: chỉ đối chiếu source, chưa có code hay test.
+- **Git**: còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt spec rồi viết plan.
+
+### 2026-12-22 — QUICK-NOTES-01 (plan) — Kế hoạch triển khai ghi chú nhanh
+
+- **Yêu cầu (owner)**: duyệt spec, viết plan. **Thay đổi**: thêm `docs/specs/QUICK_NOTES_PLAN.md` (7 task), cập nhật spec, chỉ mục, PROGRESS.
+- **Chỉnh spec khi viết plan**: bong bóng render trong sidebar thay vì ngoài `<aside>`, vì `position: fixed` không bị `overflow` cắt, chỉ cần `z-index: 40`; Enter không lưu khi gợi ý còn tải; làm rõ điều kiện giữ tag của khách đã xóa.
+- **Kiểm tra**: rà plan với spec và source; chưa có code, chưa chạy test.
+- **Git**: còn local trên `dev`, chưa commit. **Tiếp theo**: owner duyệt plan và chọn cách chạy, rồi tạo `claude/quick-notes` từ `dev`.
+
+### 2026-12-23 — QUICK-NOTES-01 (code) — Ghi chú nhanh ở sidebar admin
+
+- **Yêu cầu (owner)**: duyệt plan, làm trong phiên. Branch `claude/quick-notes` tạo từ `dev`.
+- **Thay đổi**: V57 `quick_note`; module `vn.memay.quicknote`; `features/admin/quick-notes/`; nút hành động cho `shared/toast`; `admin-layout` gắn cụm ghi chú và `z-index: 40`; `AdminHttp.background` cho lần đọc nền. Cập nhật DESIGN, DATA, SECURITY, ROLLOUT_CHECKS, spec, chỉ mục.
+- **Quyết định thêm**: textarea không mang `role=combobox`; server báo khách đã xóa thì bỏ liên kết, giữ chữ; bấm nền chỉ đóng hộp khi chưa sửa chữ; danh sách ở sidebar thu gọn mở bằng bấm; bấm vào sidebar thì ẩn nhãn tên icon; phiên hết đúng lúc bấm Lưu thì chữ trong hộp mất như các form admin khác.
+- **Lỗi gặp khi thử trình duyệt**: cuộn trước khi bong bóng vẽ xong làm nó đóng; hộp nhận focus chậm nên mất ký tự `@` đầu; tên gõ dạng tách dấu không ra khách. **Review độc lập** tìm thêm: polling gặp 401 kết thúc phiên cả app, xóa trắng form đang gõ ở trang khác; ô tròn mất chỗ khi dữ liệu mới về lúc bong bóng mở; ghi chú 12 tiếng đọc là 13; bấm Lưu khi đang tìm khách thì mất tag; mất focus bàn phím sau khi lưu và tick; tên khách bắt đầu bằng `@` không tag được. Tất cả đã sửa, mỗi lỗi có test đỏ rồi xanh.
+- **Kiểm tra**: `code/backend` `verify` 995 test, 0 lỗi, 3 live bỏ qua (backend không đổi sau lần chạy này). `code/frontend` 136 file / 1530 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với backend local: hai phiên song song, 1440, thu gọn, 1280×620, 375 px cảm ứng, polling dừng sau 10 phút (đồng hồ giả), mất phiên khi đang điền form khách. Ghi chú thử đã xóa.
+- **Chưa kiểm**: Telex thật trên macOS, Safari và điện thoại thật. Quyền STAFF chỉ kiểm bằng test, chưa xem trên trình duyệt.
+- **Môi trường**: `me_may_dev` local đã ở V57. **Git**: commit trên `claude/quick-notes`, chưa gộp `dev`, chưa push. **Tiếp theo**: owner xem rồi quyết định gộp `dev`.
+
+### 2026-12-23 — QUICK-NOTES-01 (chỉnh) — Thông báo xếp chồng, danh sách lỗi nhỏ còn lại
+
+- **Yêu cầu (owner)**: thông báo xếp chồng thay vì chỉ hiện một; gộp vào `dev`; ghi lại các lỗi nhỏ còn đọng.
+- **Thay đổi**: `shared/toast/toast.ts` giữ danh sách, mỗi thông báo có 5 giây và nút riêng, mới nhất ở trên để cái cũ hết giờ không làm xê dịch các nút còn lại; câu giống hệt không có nút chỉ hiện một lần; trình đọc màn hình chỉ đọc thông báo mới. Áp cho mọi trang admin vì dùng chung. Thông báo tick kèm nội dung ghi chú (`quick-notes-store.ts`).
+- **Kiểm tra** (`code/frontend`): 136 file / 1534 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless 1440 và 375 px: tick 3 ghi chú liên tiếp, hoàn tác cái cũ nhất đúng ghi chú, hai cái kia còn rồi tự ẩn. Ghi chú thử đã xóa. Backend không đổi.
+- **Lỗi nhỏ còn lại, chưa sửa** (đều hiếm; sửa khi owner thấy vướng):
+  1. Phiên hết đúng lúc bấm Lưu trong hộp ghi chú thì mất chữ đang gõ, như các form admin khác.
+  2. Hai máy cùng sửa một ghi chú: máy sau được báo nhưng không thấy chữ của máy trước, Lưu lần nữa là ghi đè.
+  3. Esc đóng hộp ngay cả khi đã sửa chữ (bấm nền thì không).
+  4. Bấm Esc hai lần khi đang lưu có thể đóng hộp sớm trên Chrome; nếu lưu lỗi thì không thấy báo. Chưa tái hiện.
+  5. Tag viết liền dấu câu, ví dụ `@leo.shop` khi tag là `leo`, vẫn tính là khách Leo và chỉ đậm phần `@leo`.
+  6. Tên khách lưu trong database dạng Unicode tách dấu thì gợi ý `@` không tìm ra; `CustomerValidation` chưa chuẩn hóa NFC.
+  7. Hai máy tạo cùng lúc có thể vượt mức 50 ghi chú một cái.
+  8. Ghi chú đang mở mà máy khác sửa thì đỏ lại dù đang nhìn thấy; bấm một lần là tắt.
+  9. Quay lại tab được tính là có thao tác, nên polling chạy thêm tối đa 10 phút.
+  10. Ghi chú vừa tạo với hạn 1 ngày thường đọc là "còn 24 tiếng" thay vì "còn 1 ngày".
+- **Chưa kiểm**: Telex thật trên macOS, Safari, điện thoại thật; quyền STAFF chỉ kiểm bằng test.
+- **Git**: gộp `claude/quick-notes` vào `dev` local, chưa push. **Tiếp theo**: owner quyết định push, rồi tự merge `main`; deploy backend trước frontend.
+
+### 2026-12-23 — MINOR-FIXES-01 — Tick xanh lá và 4 lỗi nhỏ ưu tiên
+
+- **Yêu cầu (owner)**: rà toàn bộ lỗi nhỏ còn ghi trong log; đổi dấu tick ghi chú sang xanh lá; sửa mục 1–4 của danh sách trên branch mới. Trước đó đã push `dev` tới `2cbd4c3c`.
+- **Thay đổi** (branch `claude/minor-fixes-1` từ `dev`; không migration):
+  - Tick: biến `--tick` trong `quick-notes.scss`, `#4ade80` trên bong bóng tối, `#16a34a` trên danh sách nền trắng.
+  - Vite: override `7.3.7` → `7.3.8` (GHSA-p4f5-76q4-ffq7, dev server mở ra mạng cho chạy mã từ xa). `npm audit` còn 20, không còn critical, đều ở dependency dev.
+  - Esc: Chrome tự đóng `<dialog>` ở lần Esc thứ hai dù `cancel` bị chặn, còn state vẫn là đang mở nên trang kẹt. `order-correction-dialog` và `order-item-form` (tiêu đề "Sửa sách trong đơn") nghe `close` và mở lại, như hộp Tách đơn.
+  - Ảnh bill: `PaymentProofStore.storeInTransaction` chỉ xóa file khi `STATUS_ROLLED_BACK`. `STATUS_UNKNOWN` thì giữ; `PaymentProofSweep` dọn sau 1 giờ nếu không giao dịch nào trỏ tới.
+  - Form thêm/sửa sách: Thể loại về muộn chỉ điền nhãn vào bản gốc để so sánh, không chụp lại cả form, nên chữ vừa gõ vẫn được tính là chưa lưu.
+- **Kiểm tra**: 4 test đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 998 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 136 file / 1537 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless trên dev server Vite 7.3.8, chặn mọi lệnh ghi: bấm Esc 3 lần, Chrome đóng cưỡng bức 2 lần ở mỗi hộp và hộp đều mở lại, chữ còn nguyên.
+- **Chưa kiểm**: màu tick trong danh sách nền trắng (sidebar thu gọn) trên trình duyệt; Safari.
+- **Ghi nhận, chưa sửa**: `LocalUploadService` và `HeroBannerMedia` cũng xóa file tạm khi `STATUS_UNKNOWN`; hộp khách hàng, ghi chú và Chấm công cũng chặn `cancel`, chưa thử Esc nhiều lần.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-1` vào `dev` và push. **Tiếp theo**: owner tự merge `main`; các mục còn lại của danh sách chờ owner chọn.

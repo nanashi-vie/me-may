@@ -1,0 +1,324 @@
+:host {
+  display: block;
+  margin-top: 0.75rem;
+}
+button {
+  margin: 0;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+.notes-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0 0.8rem;
+  border-radius: 8px;
+  background: transparent;
+  color: #667085;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+button.notes-title:hover {
+  background: #f3f4f6;
+  color: #1f2328;
+}
+.plus {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.notes-error {
+  margin: 0.25rem 0.8rem 0;
+  color: #b42318;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.note-circles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0.35rem 0.25rem 0;
+}
+.note-circle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: #e5e7eb;
+  color: #374151;
+  font-size: 0.95rem;
+  font-weight: 700;
+  transition: box-shadow 0.15s ease;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #d0d5dd;
+  }
+}
+.note-gap {
+  width: 34px;
+  height: 34px;
+}
+.note-more {
+  background: #f3f4f6;
+  color: #475467;
+  font-size: 0.8rem;
+}
+.tone-0 { background: #dbeafe; color: #1e40af; }
+.tone-1 { background: #dcfce7; color: #166534; }
+.tone-2 { background: #fef3c7; color: #92400e; }
+.tone-3 { background: #fce7f3; color: #9d174d; }
+.tone-4 { background: #ede9fe; color: #5b21b6; }
+.tone-5 { background: #ccfbf1; color: #115e59; }
+
+.note-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d92d20;
+}
+.note-circle .note-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-sizing: content-box;
+  border: 2px solid #fff;
+}
+
+/* Fixed, because the scrolling sidebar would cut it off. */
+.note-bubble {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  border-radius: 18px;
+  background: #1f2328;
+  color: #fff;
+  --soft: #d0d5dd;
+  --lit: rgb(255 255 255 / 14%);
+  --ring: #93c5fd;
+  --tick: #4ade80;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgb(16 24 40 / 24%);
+  animation: note-in 0.12s ease-out;
+
+  &:focus {
+    outline: none;
+  }
+
+  /* The two dots that lead to the circle. */
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: var(--tail);
+    border-radius: 50%;
+    background: inherit;
+  }
+
+  &::before {
+    bottom: -5px;
+    width: 11px;
+    height: 11px;
+    margin-left: -7px;
+  }
+
+  &::after {
+    bottom: -10px;
+    width: 5px;
+    height: 5px;
+    margin-left: 1px;
+  }
+
+  &.below::before {
+    top: -5px;
+    bottom: auto;
+  }
+
+  &.below::after {
+    top: -10px;
+    bottom: auto;
+  }
+}
+@keyframes note-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Collapsed sidebar: one icon like the others, with a list beside it like the submenus. */
+.notes-rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.62rem 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475467;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: #f3f4f6;
+    color: #1f2328;
+  }
+
+  .note-dot {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 5px);
+    box-sizing: content-box;
+    border: 2px solid #fff;
+  }
+}
+.note-flyout {
+  position: fixed;
+  z-index: 60;
+  left: calc(var(--sidebar-w) + 4px);
+  box-sizing: border-box;
+  width: 300px;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2328;
+  --soft: #667085;
+  --lit: #f3f4f6;
+  --ring: #2563eb;
+  --tick: #16a34a;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgb(16 24 40 / 16%);
+
+  &:focus {
+    outline: none;
+  }
+
+  .note-list {
+    padding: 4px 0 4px 0.8rem;
+  }
+
+  .note-row + .note-row {
+    border-top-color: #eaecf0;
+  }
+}
+.note-none {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--soft);
+}
+.note-list {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: 10px 8px 10px 14px;
+}
+.note-row + .note-row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 16%);
+}
+.note-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.note-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+button.note-text:hover {
+  background: var(--lit);
+}
+.note-tick,
+.note-action {
+  background: transparent;
+  color: inherit;
+
+  &:hover {
+    background: var(--lit);
+  }
+}
+.note-row :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.note-tick {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--tick);
+}
+.note-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 0.8rem;
+}
+.note-action {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .note-tick,
+  .note-action {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 768px) {
+  :host {
+    width: 100%;
+    margin-top: 0.35rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-bubble {
+    animation: none;
+  }
+
+  .note-circle {
+    transition: none;
+  }
+}

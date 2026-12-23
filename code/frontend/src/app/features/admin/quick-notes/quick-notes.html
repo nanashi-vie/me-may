@@ -1,0 +1,146 @@
+@if (owner() || store.notes().length) {
+  @if (rail()) {
+    <button
+      type="button"
+      class="notes-rail"
+      [attr.aria-label]="'Ghi chú' + (store.unseen().size ? ', ' + store.unseen().size + ' chưa xem' : '')"
+      [attr.aria-expanded]="!!opened()"
+      [attr.data-tip]="opened() ? null : 'Ghi chú'"
+      (click)="pressList('all')"
+    >
+      <ng-container *ngTemplateOutlet="icon; context: { $implicit: 20 }" />
+      @if (store.unseen().size) {
+        <span class="note-dot" aria-hidden="true"></span>
+      }
+    </button>
+    @if (opened(); as o) {
+      <div #bubble class="note-flyout" role="group" aria-label="Ghi chú" tabindex="-1" [style.top.px]="place().top">
+        <ng-container *ngTemplateOutlet="head" />
+        <div class="note-list">
+          @for (n of rows(); track n.id) {
+            <ng-container *ngTemplateOutlet="row; context: { $implicit: n, list: true, on: o.id === n.id }" />
+          } @empty {
+            <p class="note-none">Chưa có ghi chú nào.</p>
+          }
+        </div>
+      </div>
+    }
+  } @else {
+    <ng-container *ngTemplateOutlet="head" />
+    <div class="note-circles">
+      @for (c of circles(); track c.id) {
+        @if (c.note; as n) {
+          <button
+            type="button"
+            class="note-circle {{ toneClass(n) }}"
+            [attr.data-note]="n.id"
+            [attr.aria-label]="label(n)"
+            [attr.aria-expanded]="opened()?.kind === 'note' && opened()?.id === n.id"
+            (pointerenter)="hover(n, $event)"
+            (pointerleave)="leave($event)"
+            (click)="press(n)"
+          >
+            @if (initial(n); as letter) {
+              <span aria-hidden="true">{{ letter }}</span>
+            } @else {
+              <ng-container *ngTemplateOutlet="icon; context: { $implicit: 16 }" />
+            }
+            @if (unseen(n)) {
+              <span class="note-dot" aria-hidden="true"></span>
+            }
+          </button>
+        } @else {
+          <span class="note-gap"></span>
+        }
+      }
+      @if (hidden().length) {
+        <button
+          type="button"
+          class="note-circle note-more"
+          [attr.aria-label]="'Xem thêm ' + hidden().length + ' ghi chú' + (hiddenUnseen() ? ', có ghi chú chưa xem' : '')"
+          [attr.aria-expanded]="opened()?.kind === 'more'"
+          (click)="pressList('more')"
+        >
+          <span aria-hidden="true">+{{ hidden().length }}</span>
+          @if (hiddenUnseen()) {
+            <span class="note-dot" aria-hidden="true"></span>
+          }
+        </button>
+      }
+    </div>
+    @if (opened(); as o) {
+      <div
+        #bubble
+        class="note-bubble"
+        role="group"
+        aria-label="Nội dung ghi chú"
+        tabindex="-1"
+        [class.below]="place().below"
+        [style.left.px]="place().left"
+        [style.top.px]="place().top"
+        [style.--tail]="place().tail + 'px'"
+        (pointerenter)="stay()"
+        (pointerleave)="leave($event)"
+      >
+        <div class="note-list">
+          @for (n of rows(); track n.id) {
+            <ng-container *ngTemplateOutlet="row; context: { $implicit: n, list: o.kind === 'more', on: o.pinned && o.id === n.id }" />
+          }
+        </div>
+      </div>
+    }
+  }
+  @if (owner()) {
+    <app-quick-note-dialog (closed)="written()" />
+  }
+}
+
+<ng-template #row let-n let-list="list" let-on="on">
+  <div class="note-row">
+    <div class="note-line">
+      @if (list && !on) {
+        <button type="button" class="note-text" (click)="pressRow(n)"><ng-container *ngTemplateOutlet="words; context: { $implicit: n }" /></button>
+      } @else {
+        <p class="note-text"><ng-container *ngTemplateOutlet="words; context: { $implicit: n, on }" /></p>
+      }
+      @if (owner()) {
+        <button type="button" class="note-tick" title="Đã xong" [attr.aria-label]="'Đã xong: ' + n.text" (click)="tick(n)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 13l4 4L19 7"></path>
+          </svg>
+        </button>
+      }
+    </div>
+    <div class="note-meta">
+      @if (list && unseen(n)) {
+        <span class="note-dot" aria-hidden="true"></span><span class="sr-only">Chưa xem</span>
+      }
+      <span>{{ left(n) }}</span>
+      @if (on && owner()) {
+        <button type="button" class="note-action" (click)="write(n)">Sửa</button>
+        <button type="button" class="note-action" (click)="write(n, 'ttl')">Gia hạn</button>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- One line on purpose: the text keeps its line breaks, so spaces here would show. -->
+<ng-template #words let-n let-on="on">@let p = parts(n);{{ p.before }}@if (p.tag) {@if (on && n.mention?.customerId) {<a [routerLink]="['/admin/customers', n.mention.customerId]"><strong><em>{{ p.tag }}</em></strong></a>} @else {<strong><em>{{ p.tag }}</em></strong>}}{{ p.after }}</ng-template>
+
+<ng-template #head>
+  @if (owner()) {
+    <button type="button" class="notes-title" (click)="write()">Ghi chú <span class="plus" aria-hidden="true">+</span></button>
+  } @else {
+    <span class="notes-title">Ghi chú</span>
+  }
+  @if (store.error()) {
+    <p class="notes-error" role="alert">{{ store.error() }}</p>
+  }
+</ng-template>
+
+<ng-template #icon let-size>
+  <svg [attr.width]="size" [attr.height]="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M5 4h14v11l-5 5H5z"></path>
+    <path d="M14 20v-5h5M9 9h6M9 13h3"></path>
+  </svg>
+</ng-template>

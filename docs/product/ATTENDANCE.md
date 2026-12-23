@@ -316,7 +316,7 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 
 ## 9. Thông báo nổi và tiêu chí nghiệm thu
 
-**Thông báo thành công** (toàn admin): service và component dùng chung (`shared/toast`) ở layout admin. Dải nhỏ nền xanh lá đậm, chữ trắng, biểu tượng ✓, giữa phía trên vùng nội dung (không che sidebar), tự ẩn sau 5 giây, có nút ×, `role="status"`; thông báo mới thay thông báo cũ; tôn trọng `prefers-reduced-motion`. Áp cho mọi thông báo thành công của trang admin; lỗi, "Đang tải…" và "Có thay đổi chưa lưu" giữ nguyên vị trí.
+**Thông báo thành công** (toàn admin): service và component dùng chung (`shared/toast`) ở layout admin. Dải nhỏ nền xanh lá đậm, chữ trắng, biểu tượng ✓, giữa phía trên vùng nội dung (không che sidebar), tự ẩn sau 5 giây, có nút ×, `role="status"`; nhiều thông báo xếp chồng, mới nhất ở trên, mỗi cái tự ẩn theo giờ của nó và giữ nút riêng (`Hoàn tác`); câu giống hệt không có nút thì chỉ hiện một lần (owner 23/12/2026); tôn trọng `prefers-reduced-motion`. Áp cho mọi thông báo thành công của trang admin; lỗi, "Đang tải…" và "Có thay đổi chưa lưu" giữ nguyên vị trí.
 
 **Tiêu chí nghiệm thu:**
 

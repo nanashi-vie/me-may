@@ -7,6 +7,7 @@
 | Catalogue công khai | Khách chưa đăng nhập | Chỉ trả listing công khai và ảnh được phép xem. Bảo vệ cả detail theo slug, lookup và media trực tiếp. |
 | Catalogue quản trị | OWNER và STAFF đọc, OWNER ghi | Kiểm quyền khi sửa, xuất bản, thay vị trí và tải ảnh riêng theo từng API. |
 | Hồ sơ khách | OWNER ghi, STAFF đọc và tìm | Giới hạn truy vấn vào vùng admin. Chống ghi đè bằng version, lưu lịch sử thay đổi. |
+| Ghi chú nhanh ở sidebar | OWNER ghi, STAFF chỉ đọc | `/api/v1/admin/quick-notes`; service kiểm lại OWNER. Client chỉ polling khi tab đang mở và có thao tác trong 10 phút, để không giữ phiên 60 phút sống mãi. [Spec](../specs/QUICK_NOTES.md) |
 | Đơn nội bộ, tiền và giao hàng | OWNER | Chặn STAFF cả khi đọc. Lịch sử đơn trong hồ sơ khách cũng phải kiểm theo quyền đơn. |
 | Xóa đơn, khách, sách | OWNER kèm PIN chủ mỗi lần | Kiểm PIN của đúng tài khoản OWNER trước khi vào Thùng rác và trước khi dọn; 5 lần sai khóa 5 phút. [Thùng rác](../product/TRASH.md) |
 | Dashboard Tổng quan | OWNER (STAFF chỉ thấy thẻ chào) | `GET /api/v1/admin/dashboard` chặn STAFF/anonymous ở backend, kể cả GET. Tiền và số đơn không lộ cho STAFF. |
