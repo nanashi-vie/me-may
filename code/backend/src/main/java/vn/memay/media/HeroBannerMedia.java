@@ -74,8 +74,10 @@ public class HeroBannerMedia {
    return (UUID)first.get("media_id");
   }
   // A live clip is published at once, so it never counts as a draft.
-  int drafts=jdbc.queryForObject("select count(*) from hero_banner_upload where owner_id=? and purpose=? and published_at is null and expires_at>clock_timestamp() and expires_at<>'infinity'",Integer.class,a.getId(),purpose.name());
-  if(drafts>=30)throw new AdminApiException(429,"banner_draft_limit");
+  if(!live){
+   int drafts=jdbc.queryForObject("select count(*) from hero_banner_upload where owner_id=? and purpose=? and published_at is null and expires_at>clock_timestamp() and expires_at<>'infinity'",Integer.class,a.getId(),purpose.name());
+   if(drafts>=30)throw new AdminApiException(429,"banner_draft_limit");
+  }
   String recipe=live?LocalImageStore.LIVE_RECIPE:"hero-v1";
   if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from image_recipe where version=?)",Boolean.class,recipe)))throw new AdminApiException(503,live?"live_recipe_unavailable":"banner_recipe_unavailable");
   UUID media=UUID.randomUUID(),generation=UUID.randomUUID();

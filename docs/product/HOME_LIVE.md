@@ -69,8 +69,8 @@ Mục `Livestream` trong sidebar, dưới `Đơn hàng`. Có link `Mở phòng l
 - Đang live khi `starts_at ≤ now < ends_at`. Mọi giờ lấy từ database, đọc sau khi khóa dòng `live_state`.
 - `Bắt đầu live`: tự tắt sau 3 giờ. `+1 giờ` cộng một giờ, tối đa 12 giờ tính từ `starts_at`.
 - Đang live mà bấm bắt đầu lần nữa: nhận lại buổi đang chạy, không đổi giờ, không bốc lại clip.
-- Lúc bắt đầu, bốc ngẫu nhiên một clip đã xử lý xong, tránh clip đã lưu của buổi trước nếu còn clip khác.
-  Mọi khách thấy cùng một clip trong buổi.
+- Lúc bắt đầu, bốc ngẫu nhiên một clip đã xử lý xong, tránh clip khách thấy ở buổi trước (kể cả clip
+  thay thế ở dòng dưới) nếu còn clip khác. Mọi khách thấy cùng một clip trong buổi.
 - Buổi không có clip, hoặc clip của buổi bị xóa: dùng clip đã xử lý xong được thêm sớm nhất. Hết clip thì nền đỏ.
 
 ## API và dữ liệu
@@ -116,7 +116,6 @@ Mục `Livestream` trong sidebar, dưới `Đơn hàng`. Có link `Mở phòng l
 - Proxy Workers chờ backend tối đa 70 giây, nên tải 30 MB cần mạng lên khoảng 5 Mbit/s.
 - Rời trang clip thì lần tải đang dở bị hủy, không hỏi trước. Không có nút hủy riêng.
 - Chưa thử trên điện thoại thật việc link mở app TikTok hay mở web (trình duyệt, Zalo, Facebook).
-- Nếu buổi trước phát clip thay thế (chưa có clip lúc bắt đầu, hoặc clip bị xóa), buổi sau có thể bốc lại đúng clip đó.
 - Tắt rồi bật lại trong vòng một nhịp 60 giây: khách đã bấm X vẫn thấy nút tròn.
 - Về lại trang chủ có thể thấy trạng thái cũ trong lúc chờ lượt hỏi mới.
 - Màn hình rất thấp (dưới khoảng 420px): ở đầu trang header che nút X, cuộn khoảng 80px là bấm được.

@@ -38,14 +38,20 @@ public class LiveService {
 
     private static final String READY_CLIP = "select c.media_id from live_clip c join hero_banner_upload u on u.media_id=c.media_id"
             + " join image_job j on j.id=u.job_id where j.status='READY' ";
-    /** clip_id is the clip in use: the drawn one while it is there, else the oldest ready one. */
+    /** Of the ready clips the one visitors see: the drawn one while it is there, else the oldest. */
+    private static final String SHOWN = "order by (c.media_id is not distinct from s.clip_id) desc,c.created_at,c.media_id limit 1";
+    /** clip_id is the clip in use. */
     private static final String STATE = "select t.db_now,s.starts_at,s.ends_at,s.starts_at<=t.db_now and t.db_now<s.ends_at live,"
             + "case when s.starts_at<=t.db_now and t.db_now<s.ends_at then ("
-            + READY_CLIP + "order by (c.media_id is not distinct from s.clip_id) desc,c.created_at,c.media_id limit 1) end clip_id"
+            + READY_CLIP + SHOWN + ") end clip_id"
             + " from live_state s cross join (select clock_timestamp() db_now) t where s.id=1";
-    /** Draws any ready clip, the one of the last session only when there is no other. */
+    /**
+     * Draws any ready clip, the one the last session showed only when there is no other. That one is not always stored: a session
+     * without a drawn clip shows the oldest. Here s is still the last session, and the inner query has its own c, u and j.
+     */
     private static final String START = "update live_state s set starts_at=?,ends_at=?,updated_at=?,clip_id=("
-            + READY_CLIP + "order by (c.media_id is not distinct from s.clip_id),random() limit 1) where s.id=1";
+            + READY_CLIP + "order by (c.media_id is not distinct from (" + READY_CLIP + "and c.created_at<s.ends_at " + SHOWN
+            + ")),random() limit 1) where s.id=1";
 
     private record State(Instant now, Instant startsAt, Instant endsAt, boolean live, UUID clipId) {
         boolean canExtend() {

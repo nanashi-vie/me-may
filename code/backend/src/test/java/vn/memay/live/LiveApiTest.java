@@ -196,6 +196,20 @@ class LiveApiTest extends CatalogueTestSupport {
         }
     }
 
+    /** Such a session shows the oldest ready clip without storing it. A random draw would repeat it in half of the rounds. */
+    @Test void theSessionAfterOneWithoutADrawnClipTakesAnotherClip() throws Exception {
+        UUID oldest = clip("PENDING");
+        UUID other = clip("PENDING");
+        for (int i = 0; i < 12; i++) {
+            jdbc.update("update image_job set status='PENDING' where media_id in(select media_id from live_clip)");
+            assertThat(ok(post("start")).path("clipId").isNull()).isTrue();
+            jdbc.update("update image_job set status='READY' where media_id in(select media_id from live_clip)");
+            assertThat(shown().path("clip").path("src").asString()).contains(oldest.toString());
+            ok(post("stop"));
+            assertThat(nextSession()).as("round %d", i).isEqualTo(other.toString());
+        }
+    }
+
     @Test void theClipIsDrawnAtRandom() throws Exception {
         for (int i = 0; i < 5; i++) clip("READY");
         var drawn = new HashSet<String>();
