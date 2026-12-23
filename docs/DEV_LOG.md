@@ -7271,3 +7271,19 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: production, Safari/Firefox, review độc lập; sách website và cuốn Thiếu tồn chỉ qua test tự động.
 - **Tiếp theo**: owner cho gộp và push `dev`; deploy backend trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md). Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục. Gộp đơn vẫn để sau, câu hỏi phải chốt ở checkpoint trước.
 - **Gộp `dev`** (23/12, owner yêu cầu): merge `b48bec26`, nội dung giống hệt nhánh đã kiểm tra nên không chạy lại test. Còn lại: owner merge `main`, deploy backend trước frontend, nghiệm thu.
+
+### 2026-12-23 — HOME-LIVE-01 — Khung livestream nổi ở trang chủ (chốt thiết kế và spec, chưa code)
+
+- **Yêu cầu (owner)**: đưa livestream lên trang chủ giống muji.com.vn; tiệm đang live bằng app TikTok trên điện thoại.
+- **Khảo sát**: Muji phát qua Firework (AWS IVS, HLS), không lấy từ TikTok. TikTok Embed Player chỉ nhận ID bài đăng. Nhúng thử `tiktok.com/@tiktok/live` bằng iframe ra khung trắng, mở thẳng thì được (tài khoản đó vừa live xong, chưa thử với phòng đang live). Webhook chính thức của TikTok không có sự kiện live. `apple-app-site-association` và `assetlinks.json` của TikTok có khai báo link `/@…`.
+- **Owner chốt**: không chat, không giỏ hàng, đưa khách sang live thật trên TikTok; web biết đang live nhờ nút trong admin; khung nổi phát clip buổi live trước rồi mờ đi, một lần bấm là sang TikTok; tối đa 5 clip, phát ngẫu nhiên; chữ `Tiệm đang live` và nút `Vào xem`, không ghi "Trích buổi trước".
+- **Đã loại**: đặt lịch trước (live trễ thì khách vào phòng trống; bảng dữ liệu vẫn để sẵn chỗ), tự dò TikTok (gọi bằng lệnh không nhận được nội dung trang live; dịch vụ ngoài phải trả phí), khung xem lớn hai lần bấm, Cloudflare Stream, nhận MP4 không nén.
+- **Spec**: [HOME_LIVE](specs/HOME_LIVE.md). Dùng lại đường xử lý ảnh của banner, thêm ffmpeg vào `image-worker`.
+- **Kiểm tra**: chỉ đọc code, tài liệu và thử nén bằng ffmpeg local (10 giây 1080×1920 còn 462 KB, 2 giây). Chưa chạy test, chưa sửa code. Spec chỉ tự soát, chưa có review độc lập.
+- **Tiếp theo**: owner duyệt spec, viết plan, rồi code trên branch phụ từ `dev`. Thay đổi tài liệu này còn local, chưa commit. `docs/specs/VISUAL_SEARCH.md` có sẵn từ trước, không thuộc đầu việc này.
+- **Owner sửa spec (cùng ngày)**: chữ trong khung là `Chúng tôi đang live`; nút `Bắt đầu live` dính trên mọi trang `/admin` và hiện ngay, bỏ lựa chọn `Sau 5 phút`; clip bốc ngẫu nhiên theo buổi live, không theo lượt mở trang. Vì vậy server chọn clip lúc bắt đầu và lưu vào `live_state`, thay cho trình duyệt tự chọn. Agent bỏ luôn bước chọn 1–6 giờ: mặc định 3 giờ, thêm bằng `+1 giờ`. Còn chờ owner: clip có tiếng hay không (mục 4.1).
+- **Owner duyệt spec (cùng ngày)**: chọn clip không có tiếng và yêu cầu viết plan.
+- **Plan**: [HOME_LIVE_PLAN](specs/HOME_LIVE_PLAN.md), 8 phần: worker, lưu clip, API, proxy, khung trang chủ, nút dính, trang clip, kiểm và tài liệu. Hai điểm plan thêm so với spec: nhận clip từ 4,8 giây vì cắt "5 giây" trên điện thoại hay hụt vài hình; quá 15 giây mà clip chưa chạy xong thì khung vẫn mờ và hiện nút.
+- **Thử ffmpeg trên Mac cho plan**: đúng lệnh trong plan với HEVC 10-bit 1080×1920 có tiếng và GPS (ra H.264 360×640, 10 giây, 866 KB, 1,6 giây, không còn tiếng và chuỗi GPS), video ngang 6 giây (520 KB) và video có cờ xoay (ra hình đứng). ffprobe trả 3 giây cho clip ngắn, không có luồng hình với file chỉ có tiếng, và báo lỗi với ảnh đổi đuôi, playlist giả. Chưa thử trong container worker, trên Dell hay với clip quay thật.
+- **Trạng thái**: chưa code, chưa chạy test dự án, plan chỉ tự soát. Spec, plan và cập nhật tài liệu còn local, chưa commit.
+- **Owner duyệt plan (cùng ngày)**: chọn cách làm Subagent-driven. Bắt đầu code trên `claude/home-live` từ `dev` `87c41cc5`, trong worktree `.claude/worktrees/home-live` để không đụng backend và `ng serve` đang chạy ở checkout chính.
