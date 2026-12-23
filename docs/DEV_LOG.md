@@ -7180,4 +7180,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   - 15: `returnOrder` nhận cả READY_TO_SHIP đã từng bàn giao; lần giao PLANNED → ABORTED. Menu ⋮ có Hoàn đơn cho đơn này.
 - **Kiểm tra**: test mới đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 1006 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: 136 file / 1544 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless, chặn mọi lệnh ghi: mục 8, 10, 11, 14, 15 đạt; 11, 14, 15 dùng câu trả lời giả lập vì DB local không có dữ liệu như vậy.
 - **Chưa kiểm**: ảnh từ máy thật báo loại rỗng; Safari. Chỉ tự review, chưa có review độc lập.
-- **Git**: commit trên `claude/minor-fixes-2`, chưa gộp `dev`. **Tiếp theo**: owner duyệt gộp; mục 5 và 16–33 chờ owner chọn. Deploy backend trước frontend.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-2` vào `dev` và push (`4a0bbf19`). **Tiếp theo**: mục 5 và 16–33 chờ owner chọn. Deploy backend trước frontend.
+
+### 2026-12-23 — QUICK-NOTES-RING-01 — Vòng viền màu cho ghi chú
+
+- **Yêu cầu (owner)**: gộp và push `dev`, rồi sửa ngay trên `dev`: vòng tròn viền như Messenger, gradient ngẫu nhiên cho ghi chú có tag khách, thay chấm đỏ; máy tạo ghi chú cũng hiện, không chỉ máy khác.
+- **Thay đổi** (chỉ frontend `quick-notes/`): `noteRing` chọn 1 trong 6 gradient theo `id % 6`; `ringClass` gắn `unseen ring-N`, không tag thì `ring-plain` xanh dương; `+N` và icon sidebar thu gọn dùng xanh dương; chấm trong danh sách cùng màu với vòng. `QuickNotesStore.saved` không còn đánh dấu đã xem cho ghi chú mới; sửa và Hoàn tác vẫn đánh dấu.
+- **Đã thử không dùng**: mặt nạ `content-box` cho vòng bị làm tròn pixel nên vát phẳng một cạnh; thay bằng `radial-gradient`.
+- **Kiểm tra**: test đỏ trước rồi xanh. `code/frontend`: `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless, ghi chú giả lập, không ghi vào DB: 8 vòng, rê vẫn còn, bấm thì tắt, ghi chú vừa tạo có vòng, sidebar thu gọn, phóng to 8 lần thấy vòng tròn đều.
+- **Chưa kiểm**: Safari, màn hình ≤768px; vòng quanh `+N` trên trình duyệt. Backend không chạy lại vì không đổi.
+- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner xem màu và duyệt push.

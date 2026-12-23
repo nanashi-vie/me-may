@@ -77,13 +77,18 @@ function setup(items: QuickNote[], role = 'OWNER', rail = false) {
 }
 
 describe('circles', () => {
-  it('shows one circle per note with its letter, tone and dot', () => {
+  it('shows one circle per note with its letter, tone and ring', () => {
     const t = setup([leo, note(2, { text: '16h ship' }), note(3, { text: '⭐' })]);
     expect(t.all('.note-circle').map((c) => c.textContent!.trim())).toEqual(['L', '1', '']);
     expect(t.circle(0).className).toContain('tone-2');
     expect(t.circle(1).className).not.toContain('tone-');
     expect(t.circle(2).querySelector('svg')).not.toBeNull();
-    expect(t.all('.note-dot')).toHaveLength(3);
+    expect(t.circle(0).matches('.unseen.ring-1')).toBe(true);
+    expect(t.circle(1).matches('.unseen.ring-plain')).toBe(true);
+    expect(t.all('.note-dot')).toHaveLength(0);
+    t.store.markSeen('1');
+    t.flush();
+    expect(t.circle(0).className).not.toMatch(/unseen|ring-/);
   });
 
   it('"Ghi chú +" is a single button that opens a new note', () => {
@@ -95,7 +100,7 @@ describe('circles', () => {
     expect(t.one('#quick-note-title')!.textContent).toBe('Ghi chú mới');
   });
 
-  it('shows ten circles, or nine and +N with a dot for hidden unseen notes', () => {
+  it('shows ten circles, or nine and +N with a ring for hidden unseen notes', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => note(i + 1));
     const t = setup(many(10));
     expect(t.all('.note-circle')).toHaveLength(10);
@@ -103,10 +108,10 @@ describe('circles', () => {
     t.data(many(12));
     expect(t.all('.note-circle:not(.note-more)')).toHaveLength(9);
     expect(t.one('.note-more')!.textContent!.trim()).toBe('+3');
-    expect(t.one('.note-more .note-dot')).not.toBeNull();
+    expect(t.one('.note-more.unseen.ring-plain')).not.toBeNull();
     for (const id of ['10', '11', '12']) t.store.markSeen(id);
     t.flush();
-    expect(t.one('.note-more .note-dot')).toBeNull();
+    expect(t.one('.note-more')!.className).not.toMatch(/unseen|ring-/);
   });
 
   it('names a circle by words, not colour', () => {
@@ -128,12 +133,12 @@ describe('circles', () => {
 });
 
 describe('the bubble', () => {
-  it('hovering shows the bubble and keeps the dot', () => {
+  it('hovering shows the bubble and keeps the ring', () => {
     const t = setup([leo]);
     t.pointer(t.circle(0), 'pointerenter');
     expect(t.one('.note-bubble')!.textContent).toContain('còn 9 tiếng');
     expect(t.marked).not.toHaveBeenCalled();
-    expect(t.one('.note-dot')).not.toBeNull();
+    expect(t.one('.note-circle.unseen')).not.toBeNull();
     expect(t.button('Sửa')).toBeUndefined();
     expect(t.store.held()).toBe(true);
   });
@@ -165,7 +170,7 @@ describe('the bubble', () => {
     expect(t.store.held()).toBe(false);
   });
 
-  it('clicking pins the bubble, clears that dot and shows Sửa and Gia hạn', () => {
+  it('clicking pins the bubble, clears that ring and shows Sửa and Gia hạn', () => {
     const t = setup([leo, note(2)]);
     t.pointer(t.circle(0), 'pointerenter');
     t.click(t.circle(0));
@@ -384,6 +389,7 @@ describe('in the collapsed sidebar', () => {
     t.click(t.one('.notes-rail'));
     expect(t.one('.notes-rail')!.getAttribute('data-tip')).toBeNull();
     expect(t.all('.note-flyout .note-row')).toHaveLength(12);
+    expect(t.all('.note-flyout .note-dot.ring-plain')).toHaveLength(12);
     expect(t.marked).not.toHaveBeenCalled();
     t.click(t.all('button.note-text')[4]);
     expect(t.marked.mock.calls).toEqual([['5']]);

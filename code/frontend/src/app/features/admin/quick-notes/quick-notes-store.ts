@@ -116,13 +116,16 @@ export class QuickNotesStore {
     if (note) this.keepSeen({ ...this.storedSeen(), [id]: note.contentUpdatedAt });
   }
 
-  /** After the dialog created or changed a note here, or Hoàn tác brought one back. */
-  saved(note: QuickNote) {
+  /**
+   * After the dialog created or changed a note here, or Hoàn tác brought one back. A new one stays unseen, as on every
+   * other device; the others were just read here.
+   */
+  saved(note: QuickNote, seen = this.items().some((n) => n.id === note.id)) {
     this.revision++;
     this.failure.set('');
     this.clock.set(Date.now() + this.offset);
     this.items.update((items) => [...items.filter((n) => n.id !== note.id), note]);
-    this.markSeen(note.id);
+    if (seen) this.markSeen(note.id);
     this.arrange(this.holders().has('bubble'));
   }
 
@@ -157,7 +160,7 @@ export class QuickNotesStore {
     this.failure.set('');
     this.revision++;
     this.api.setDone(note.id, note.version, false).subscribe({
-      next: (back) => this.saved(back),
+      next: (back) => this.saved(back, true),
       error: (error: HttpErrorResponse) =>
         this.failure.set(error.error?.error === 'quick_note_limit' ? LIMIT_MESSAGE : 'Chưa hoàn tác được ghi chú.'),
     });

@@ -18,7 +18,8 @@ khi đang rê hoặc bấm.
 1. **Mỗi ghi chú là một ô tròn riêng**, không có bước chọn khách. Thay cho nút gom ghi chú chung đã chốt trước đó.
 2. Gắn khách bằng cách gõ **`@` ngay trong nội dung**. Ghi chú giữ nguyên chữ `@`, tag hiện **đậm và nghiêng**.
 3. Tên trong tag lấy theo quy tắc của chip nguồn ở chi tiết đơn (`TikTok · Leo`).
-4. Chấm đỏ góc phải trên nghĩa là **chưa xem**. Chỉ tắt khi **bấm vào**; rê lướt để đọc thì vẫn đỏ.
+4. **Vòng viền màu** quanh ô tròn nghĩa là **chưa xem** (kiểu Messenger, owner 23/12, thay chấm đỏ). Chỉ tắt khi **bấm vào**; rê
+   lướt để đọc thì vẫn còn. Có tag khách: gradient ngẫu nhiên. Máy vừa tạo ghi chú cũng thấy vòng.
 5. Rê chuột hiện bong bóng tối như Notes của Facebook, không có phông nền phía sau.
 6. Trong bong bóng chỉ có **tick** để xóa nhanh, dùng cho cả xong việc lẫn thêm nhầm. Không có X.
 7. Tiêu đề **`Ghi chú +`** là một nút liền, bấm chữ hay dấu + đều mở ô viết mới.
@@ -37,7 +38,9 @@ khi đang rê hoặc bấm.
 | Ô tròn không tag | Chữ hoặc số đầu tiên của nội dung, nền xám; không có thì icon ghi chú | Nhìn màu là biết có gắn khách hay không |
 | Hạn | 12 tiếng, 1 ngày (mặc định), 3 ngày, 7 ngày | Thông tin lâu dài của khách đã có `customer.note` |
 | Tick nhầm | Xóa mềm, `Hoàn tác` trong 5 giây | Cả tiệm chung dữ liệu |
-| Gia hạn | Không làm chấm đỏ sáng lại | Nội dung không đổi |
+| Gradient | 6 màu theo `id % 6`: mỗi ghi chú một màu, giống nhau ở mọi máy và sau khi tải lại | Ngẫu nhiên thật thì màu đổi mỗi lần tải |
+| Vòng của ghi chú không tag | Xanh dương trơn | Theo hình bên phải của mẫu owner gửi |
+| Gia hạn | Không làm vòng hiện lại | Nội dung không đổi |
 | Độ dài, số lượng | 200 ký tự; tối đa 50 ghi chú còn hạn | Danh sách trả một lần, không phân trang |
 
 ## 4. Giao diện
@@ -46,24 +49,26 @@ khi đang rê hoặc bấm.
   Thùng rác                      ╭────────────────────────────╮
                                  │ @Leo hẹn chuyển khoản    ✓ │
   Ghi chú +                      │ tối nay                    │
-  (L)•  (M)•  (H)  (S)  (T)      │ còn 9 tiếng                │
+  ((L)) ((M)) (H)  (S)  (T)      │ còn 9 tiếng                │
   (V)   +3                       ╰────────────────────────────╯
 ```
 
 - **Bố cục:** ô tròn 34px (bằng avatar tài khoản), cách nhau 8px, 5 ô một hàng ở sidebar 240px. Tối đa 2 hàng; dư thì ô
-  cuối thành `+N`, bấm mở danh sách phần còn lại, có chấm đỏ nếu trong đó có ghi chú chưa xem. Không đo chiều cao màn
+  cuối thành `+N`, bấm mở danh sách phần còn lại, có vòng xanh dương nếu trong đó có ghi chú chưa xem. Không đo chiều cao màn
   hình; sidebar vốn cuộn được khi thấp. Chưa có ghi chú thì chỉ hiện `Ghi chú +`.
+- **Vòng chưa xem:** dày 2,5px ngoài mép ô, khe trắng 2px lấy vào trong ô nên hai vòng cạnh nhau không chạm. Trong danh
+  sách, ghi chú chưa xem có chấm cùng màu với vòng của nó.
 - **Thứ tự:** chưa xem trước, rồi `contentUpdatedAt` giảm dần. Chỉ sắp lại khi có dữ liệu mới và không có bong bóng
   hay hộp viết nào đang mở, để ô không chạy khỏi con trỏ. Trong lúc đó ghi chú bị máy khác tick để lại chỗ trống,
   ghi chú mới vào cuối hoặc vào `+N`; đóng ra mới dồn lại.
 - **Bong bóng khi rê:** nền `#1F2328`, chữ trắng, có hai chấm đuôi nối vào ô tròn. Gồm nội dung (giữ xuống dòng, tag đậm
   nghiêng), `còn 9 tiếng` và nút tick xanh lá. Chờ 180ms trước khi đóng, như menu con hiện có, để di chuột vào bấm tick kịp.
-- **Khi bấm:** bong bóng giữ mở, chấm đỏ của ghi chú đó tắt, có thêm `Sửa` và `Gia hạn`. Có tag thì tag thành link mở hồ
+- **Khi bấm:** bong bóng giữ mở, vòng của ghi chú đó tắt, có thêm `Sửa` và `Gia hạn`. Có tag thì tag thành link mở hồ
   sơ khách. Đóng bằng Esc (trả focus về ô), bấm ra ngoài hoặc chuyển trang.
 - **Vị trí DOM:** bong bóng nằm ngay sau dãy ô tròn, `position: fixed` nên `overflow` của sidebar không cắt, thứ tự Tab tự
   nhiên. Sidebar `sticky` tạo stacking context, nên `.admin-sidebar` cần `z-index: 40` cả khi mở để nội dung trang không
   che. Tính tọa độ bằng `getBoundingClientRect()`, ghim trong viewport, đóng khi sidebar cuộn.
-- **Sidebar thu gọn (72px):** một icon Ghi chú có chấm đỏ tổng; bấm mở flyout bên phải gồm `Ghi chú +` và toàn bộ
+- **Sidebar thu gọn (72px):** một icon Ghi chú có chấm xanh dương nếu còn ghi chú chưa xem; bấm mở flyout bên phải gồm `Ghi chú +` và toàn bộ
   ghi chú. Dùng lại cơ chế flyout của `admin-rail.scss`.
 - **≤768px hoặc không có hover:** chạm tương đương bấm.
 - **Bàn phím:** mọi ô focus được, Enter mở và chuyển focus vào bong bóng; nhãn đọc nội dung, thời gian còn lại và
@@ -111,7 +116,7 @@ khi đang rê hoặc bấm.
 | `mention_label` | VARCHAR(150) NULL | `Leo`, không có `@`; để biết đoạn nào cần đậm nghiêng, vì tên có thể chứa dấu cách |
 | `expires_at` | TIMESTAMPTZ NOT NULL | Server tính bằng `Clock`, client không gửi mốc giờ |
 | `done_at` | TIMESTAMPTZ NULL | Đặt khi tick, xóa khi hoàn tác |
-| `content_updated_at` | TIMESTAMPTZ NOT NULL | Chỉ đổi khi sửa nội dung hoặc tag; nguồn của chấm đỏ |
+| `content_updated_at` | TIMESTAMPTZ NOT NULL | Chỉ đổi khi sửa nội dung hoặc tag; nguồn của vòng chưa xem |
 | `version` | BIGINT NOT NULL DEFAULT 0 | Optimistic lock |
 | `created_by`, `created_at`, `updated_at` | như `customer` | |
 
@@ -149,7 +154,7 @@ kiểm lại OWNER trong transaction như `CustomerService`.
 - Đã hết hạn hoặc đã dọn: 404. Riêng tick gặp 404 thì client coi như xong, vì máy khác đã tick trước.
 - PUT trên ghi chú đã tick: 404. Quá 50 ghi chú còn hạn: 409 `quick_note_limit`, tính cả khi hoàn tác.
 
-## 7. Đồng bộ và chấm đỏ
+## 7. Đồng bộ và vòng chưa xem
 
 **Polling.** Một service ở `admin-layout` gọi GET khi mở admin, sau đó mỗi 60 giây nếu đủ cả hai điều kiện:
 
@@ -167,8 +172,8 @@ kiện sẽ giữ phiên admin mãi. Với quy tắc này phiên hết sau tối
   thúc phiên như cũ.
 - `còn X tiếng` tính theo chênh lệch với `serverTime`, trừ hao 1 phút để ghi chú 12 tiếng vừa tạo không đọc là 13; ghi chú quá hạn tự ẩn ở client giữa hai nhịp.
 
-**Chấm đỏ theo từng trình duyệt.** `localStorage['memay.admin-quick-notes.v1']` lưu `{[noteId]: contentUpdatedAt}`
-đã xem. Ghi chú là chưa xem khi giá trị lưu khác giá trị server. Máy vừa tạo hoặc sửa tự ghi là đã xem. Mỗi lần tải
+**Chưa xem theo từng trình duyệt.** `localStorage['memay.admin-quick-notes.v1']` lưu `{[noteId]: contentUpdatedAt}`
+đã xem. Ghi chú là chưa xem khi giá trị lưu khác giá trị server. Máy vừa sửa hoặc hoàn tác tự ghi là đã xem; máy vừa tạo thì không (owner 23/12). Mỗi lần tải
 xong bỏ các ID không còn. Storage bị chặn thì giữ trong bộ nhớ tab, không lỗi.
 
 **Tick.** Ẩn ngay trên máy (optimistic) rồi gửi `done: true`; lỗi thì hiện lại và báo. `Toast` dùng chung hiện chỉ có
@@ -182,7 +187,7 @@ ghi chú nào.
 |---|---|---|
 | **1. Polling 60 giây** | Trễ tối đa khoảng 1 phút; HTTP thuần, không thêm hạ tầng | **Owner chọn** |
 | 2. SSE/WebSocket | Trễ 1–2 giây; phải lo giữ kết nối qua proxy, reconnect và phiên hết hạn | Loại: độ trễ thấp không đáng công |
-| 3. Chỉ GET khi mở hoặc chuyển trang | Ít code nhất; ngồi yên thì không thấy ghi chú mới | Loại: chấm đỏ đến muộn |
+| 3. Chỉ GET khi mở hoặc chuyển trang | Ít code nhất; ngồi yên thì không thấy ghi chú mới | Loại: báo chưa xem đến muộn |
 
 Gắn khách:
 

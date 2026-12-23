@@ -343,7 +343,7 @@ Ghi chú tháng tối đa 2000 ký tự cho dữ liệu mới; bản ghép từ 
 ## Ghi chú nhanh — V57 (22/12/2026)
 
 - `quick_note`: chữ thuần tối đa 200 ký tự, `customer_id` (`ON DELETE SET NULL`), `mention_label` là tên trong tag, `expires_at`,
-  `done_at`, `content_updated_at` (nguồn của chấm đỏ, chỉ đổi khi sửa chữ hoặc tag), `version`.
+  `done_at`, `content_updated_at` (nguồn của vòng chưa xem, chỉ đổi khi sửa chữ hoặc tag), `version`.
 - Dữ liệu ngắn hạn: hết hạn là ẩn ngay ở truy vấn, job 10 phút xóa hẳn dòng hết hạn hoặc đã tick quá 10 phút. Không vào Thùng rác.
 - Không ghi `audit_event`, vì `AuditService.record` làm mới cache trang khách. Trạng thái đã xem chỉ nằm ở trình duyệt
   (`memay.admin-quick-notes.v1`). [Contract](../specs/QUICK_NOTES.md).

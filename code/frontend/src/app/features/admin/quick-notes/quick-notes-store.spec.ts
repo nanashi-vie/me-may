@@ -281,13 +281,13 @@ describe('order and dots', () => {
     expect([...store.unseen()]).toEqual(['1']);
   });
 
-  it('counts a note this browser saved as seen, and shows it before older ones', () => {
+  it('leaves a note created here unseen until it is pressed, but not one changed here', () => {
     const store = create();
     answer([note('1')]);
     store.markSeen('1');
     store.saved(note('7', { contentUpdatedAt: at(5) }));
     expect(ids(store)).toEqual(['7', '1']);
-    expect(store.unseen().size).toBe(0);
+    expect([...store.unseen()]).toEqual(['7']);
     store.saved(note('7', { text: 'Sửa', contentUpdatedAt: at(9), version: 1 }));
     expect(ids(store)).toEqual(['7', '1']);
     expect(store.notes()[0].text).toBe('Sửa');
