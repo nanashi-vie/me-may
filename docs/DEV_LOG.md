@@ -7162,4 +7162,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: 4 test đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 998 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 136 file / 1537 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless trên dev server Vite 7.3.8, chặn mọi lệnh ghi: bấm Esc 3 lần, Chrome đóng cưỡng bức 2 lần ở mỗi hộp và hộp đều mở lại, chữ còn nguyên.
 - **Chưa kiểm**: màu tick trong danh sách nền trắng (sidebar thu gọn) trên trình duyệt; Safari.
 - **Ghi nhận, chưa sửa**: `LocalUploadService` và `HeroBannerMedia` cũng xóa file tạm khi `STATUS_UNKNOWN`; hộp khách hàng, ghi chú và Chấm công cũng chặn `cancel`, chưa thử Esc nhiều lần.
-- **Git**: commit trên `claude/minor-fixes-1`, chưa gộp `dev`, chưa push. **Tiếp theo**: owner xem rồi quyết định gộp; các mục còn lại của danh sách chờ owner chọn.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-1` vào `dev` và push. **Tiếp theo**: owner tự merge `main`; các mục còn lại của danh sách chờ owner chọn.
