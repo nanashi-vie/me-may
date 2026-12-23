@@ -7205,4 +7205,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Thay đổi**: `QuickNotesStore.arrange` so `mention` trước, rồi mới tới chưa xem, `contentUpdatedAt`, ID. Có tag trước là lựa chọn của agent. Khách đã xóa mà còn chữ tag vẫn thuộc nhóm có tag. Dùng chung cho ô tròn, `+N` và danh sách ở sidebar thu gọn.
 - **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; test trả con trỏ về ô vừa sửa dựa vào thứ tự cũ nên đổi dữ liệu mẫu sang hai ghi chú cùng nhóm. `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: thứ tự đúng lúc mở trang và sau khi tạo ghi chú mới.
 - **Chưa kiểm**: Safari, màn hình ≤768px.
-- **Git**: commit trên `dev` local, chưa push. **Tiếp theo**: owner duyệt push.
+- **Git**: owner duyệt, đã push `dev` (`b557ad98`). **Tiếp theo**: owner merge `dev` qua `main`; deploy backend trước frontend vì có MINOR-FIXES-02.
