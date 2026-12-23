@@ -79,7 +79,7 @@
       </button>
       <label class="sort-control">
         <span>{{ i18n.t().catalogue.sortLabel }}</span>
-        <select name="sort" [ngModel]="applied().sort" (ngModelChange)="changeSort($event)">
+        <select name="sort" [value]="applied().sort" (change)="changeSort($any($event.target).value)">
           <option value="newest">{{ i18n.t().catalogue.sortNewest }}</option>
           <option value="price_asc">{{ i18n.t().catalogue.sortPriceAsc }}</option>
           <option value="price_desc">{{ i18n.t().catalogue.sortPriceDesc }}</option>

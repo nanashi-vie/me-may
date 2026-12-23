@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { PageMetadata } from '../../core/page-metadata';
 import { TrashIcon } from '../../shared/trash-icon/trash-icon';
 import { ToastHost } from '../../shared/toast/toast';
+import { TYPE_WHILE_COMPOSING } from '../../shared/typing/typing';
 import { AdminNavIcon } from './admin-nav-icon';
 import { AuthService } from '../../core/auth/auth.service';
 import { QuickNotes } from '../../features/admin/quick-notes/quick-notes';
@@ -17,7 +18,7 @@ const savedRail = () => {
 @Component({
   selector: 'app-admin-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost, QuickNotes],
-  providers: [QuickNotesStore],
+  providers: [QuickNotesStore, TYPE_WHILE_COMPOSING],
   templateUrl: './admin-layout.html',
   styleUrls: ['./admin-layout.scss', './admin-rail.scss'],
   host: { '(document:pointerdown)': 'pressOutside($event)', '(document:keydown.escape)': 'escape()' },

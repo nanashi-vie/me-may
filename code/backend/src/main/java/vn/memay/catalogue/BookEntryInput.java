@@ -116,13 +116,13 @@ public class BookEntryInput {
         if(!node.isString()) throw AdminApiException.field(field,"Expected text");
         return BookValidation.trim(node.asString());
     }
-    public static BookWrite resolve(BookWrite w,BookDetail before,Options o,BookVariantStore store) {
+    public static BookWrite resolve(BookWrite w,BookDetail before,Options o) {
         var rows=w.variants();
         if(o.stockSupplied()) {
             if(before==null) {
                 if(o.stock()>999999) throw AdminApiException.field("stock","Maximum stock is 999999");
                 rows=java.util.List.of(new VariantWrite(null,null,o.stock()));
-            } else rows=store.pooledRows(Long.parseLong(before.id()),o.stock());
+            } else rows=BookVariantStore.pooledRows(before.variants(),o.stock());
         } else if(!o.variantsSupplied() && before!=null)
             rows=before.variants().stream().map(v -> new VariantWrite(v.id(),v.name(),v.stock())).toList();
         return new BookWrite(w.title(),w.isbn(),w.publisher(),w.author(),w.language(),w.binding(),

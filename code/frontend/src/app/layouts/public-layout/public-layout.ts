@@ -22,6 +22,7 @@ import { TaxonomyOption } from '../../features/admin/books/book.models';
 import { ThemeSwitch } from './theme-switch';
 import { SearchBar } from './search-bar';
 import { MetricsBeacon } from '../../core/metrics/metrics-beacon';
+import { PublicTheme } from '../../core/public-theme';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
 import { PublicI18n, UI_LANG_KEY, UiLang } from '../../core/i18n/public-i18n';
 
@@ -53,7 +54,8 @@ const UI_LANGS: ReadonlyArray<UiLangOption> = [
 export class PublicLayout {
   readonly wishlist = inject(WishlistStore);
   readonly i18n = inject(PublicI18n);
-  readonly dark = signal(false);
+  private readonly theme = inject(PublicTheme);
+  readonly dark = this.theme.dark;
   readonly q = signal('');
   readonly topics = signal<TopicSummary[]>([]);
   readonly taxonomy = signal<Taxonomy | null>(null);
@@ -105,8 +107,7 @@ export class PublicLayout {
     const beacon = inject(MetricsBeacon);
     afterNextRender(() => {
       beacon.visit();
-      try { this.dark.set(this.doc.defaultView?.localStorage?.getItem('memay.theme.v1') === 'dark'); }
-      catch { /* Storage may be denied; the switch still works. */ }
+      this.theme.restore();
       const win = this.doc.defaultView;
       if (win) {
         const updateBackToTop = () => {
@@ -138,9 +139,7 @@ export class PublicLayout {
   }
 
   setDark(dark: boolean) {
-    this.dark.set(dark);
-    try { this.doc.defaultView?.localStorage?.setItem('memay.theme.v1', dark ? 'dark' : 'light'); }
-    catch { /* Keep the in-memory preference when storage is unavailable. */ }
+    this.theme.setDark(dark);
   }
 
   toggleLangMenu() {

@@ -18,14 +18,23 @@ export function protectedCopyText(
     : `${junk}\nMô tả thuộc Mẹ Mây Books — xem tại ${sourceUrl}`;
 }
 
-type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
+type ShortcutKey = Pick<KeyboardEvent, 'key' | 'keyCode' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
 
-/** F12, Ctrl+Shift+I/J/C, Cmd+Option+I/J/C/U, Ctrl+U. Uses `code` because Option changes `key` on macOS. */
+/**
+ * The letter of a shortcut on the visitor's own layout. `code` names a place on a QWERTY keyboard, so it is wrong on
+ * Dvorak or AZERTY. `key` turns into a symbol with Option on macOS and into another alphabet on e.g. a Russian layout;
+ * `keyCode` is deprecated but is the only field that still gives the letter then.
+ */
+function letter(e: ShortcutKey): string {
+  return /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : String.fromCharCode(e.keyCode);
+}
+
+/** F12, Ctrl+Shift+I/J/C/K, Cmd+Option+I/J/C/K/U, Cmd+Shift+C, Ctrl+U. */
 export function isDevtoolsShortcut(e: ShortcutKey): boolean {
   if (e.key === 'F12') return true;
-  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey) return ['KeyI', 'KeyJ', 'KeyC'].includes(e.code);
-  if (e.metaKey && e.altKey && !e.ctrlKey) return ['KeyI', 'KeyJ', 'KeyC', 'KeyU'].includes(e.code);
-  return e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyU';
+  const held = [e.ctrlKey && 'ctrl', e.metaKey && 'cmd', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean).join('+');
+  const letters = { 'ctrl+shift': 'IJCK', 'cmd+alt': 'IJCKU', 'cmd+shift+alt': 'IJCKU', 'cmd+shift': 'C', ctrl: 'U' }[held];
+  return !!letters?.includes(letter(e));
 }
 
 /**

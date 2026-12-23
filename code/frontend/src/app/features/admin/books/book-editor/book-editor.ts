@@ -459,8 +459,10 @@ export class BookEditor {
     this.fields.set({});
     const existing = this.book();
     const needsPublished=publish || existing?.publication==='PUBLISHED';
+    // Books published before weight and binding were required may keep them empty; a value they have is never cleared.
+    const weightRequired=publish || existing?.weightG!=null;
     const hasPublishedMetadata=!!this.form.controls.title.value?.trim() && !!this.form.controls.categoryCode.value &&
-      this.form.controls.weightG.value!==null && this.form.controls.priceMinVnd.value!==null && this.form.controls.priceMaxVnd.value!==null;
+      (!weightRequired || this.form.controls.weightG.value!==null) && this.form.controls.priceMinVnd.value!==null && this.form.controls.priceMaxVnd.value!==null;
     const category = this.form.controls.categoryCode.value;
     const bindingRequired = category && category !== 'BOARD_BOOK' && needsPublished &&
       (publish || existing?.categoryCode !== category || !!existing?.binding);

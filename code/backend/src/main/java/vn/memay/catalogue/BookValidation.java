@@ -147,6 +147,22 @@ public class BookValidation {
         if(!errors.isEmpty()) throw new AdminApiException(400,"validation_error",errors,null);
     }
 
+    /**
+     * Saving a book that is already public. One published before weight or binding was required may keep that field
+     * empty, so its stock and other fields stay editable; a value it has can only be replaced, never cleared.
+     */
+    public Map<String,List<String>> publishedErrors(BookWrite w, String hadCategory, boolean hadBinding, boolean hadWeight) {
+        boolean noWeight = !hadWeight && w.weightG() == null;
+        var errors = writeErrors(w, noWeight);
+        var missing = metadataErrors(w);
+        if (noWeight)
+            missing.remove("weightG");
+        missing.forEach(errors::putIfAbsent);
+        if ((hadBinding || !Objects.equals(hadCategory, w.categoryCode())) && usesBinding(w.categoryCode()) && w.binding() == null)
+            errors.putIfAbsent("binding", List.of("Chọn Paperback hoặc Hardcover"));
+        return errors;
+    }
+
     public void validateWrite(BookWrite w) {
         var errors=writeErrors(w);
         if(!errors.isEmpty()) throw new AdminApiException(400,"validation_error",errors,null);
@@ -188,6 +204,10 @@ public class BookValidation {
         var errors=requiredMetadata(b.title(),b.categoryCode(),b.weightG(),b.priceMinVnd(),b.priceMaxVnd(),b.conditionNote());
         if(!errors.isEmpty()) throw new AdminApiException(400,"validation_error",errors,null);
         requireBinding(b.categoryCode(), b.binding());
+        validatePhotos(b);
+    }
+
+    void validatePhotos(BookDetail b) {
         var roles = b.media().stream().map(BookDtos.MediaView::role).toList();
         if (roles.size() < 2 || roles.size() > 8 || new HashSet<>(roles).size() != roles.size()
                 || !roles.containsAll(

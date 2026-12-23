@@ -41,8 +41,26 @@ public class AuditService {
         return result;
     }
 
+    private static final String INSERT = "insert into audit_event(actor_id,target_type,target_id,action,before_data,after_data,aggregate_version,created_at) values (?,?,?,?,cast(? as jsonb),cast(? as jsonb),?,?)";
+
     public void record(AdminUser actor, String targetType, long targetId, String action, Map before, Map after,
             long version) {
+        jdbc.update(INSERT, row(actor, targetType, action, new Change(targetId, before, after, version)));
+        publicCache.changed();
+    }
+
+    public record Change(long targetId, Map<String, ?> before, Map<String, ?> after, long version) {}
+
+    /** The same action on many rows: one event each, sent together. */
+    public void recordAll(AdminUser actor, String targetType, String action, List<Change> changes) {
+        if (changes.isEmpty())
+            return;
+        jdbc.batchUpdate(INSERT, changes.stream().map(change -> row(actor, targetType, action, change)).toList());
+        publicCache.changed();
+    }
+
+    private Object[] row(AdminUser actor, String targetType, String action, Change change) {
+        Map<String, ?> before = change.before(), after = change.after();
         Map<String, Object> a = new LinkedHashMap<>(), b = new LinkedHashMap<>();
         for (String key : FIELDS)
             if (!Objects.equals(before.get(key), after.get(key))) {
@@ -51,12 +69,10 @@ public class AuditService {
                 if (after.containsKey(key))
                     b.put(key, after.get(key));
             }
-        jdbc.update(
-                "insert into audit_event(actor_id,target_type,target_id,action,before_data,after_data,aggregate_version,created_at) values (?,?,?,?,cast(? as jsonb),cast(? as jsonb),?,?)",
-                actor.getId(), targetType, targetId, action, mapper.writeValueAsString(a), mapper.writeValueAsString(b),
-                version, java.sql.Timestamp.from(clock.instant()));
-        publicCache.changed();
+        return new Object[] { actor.getId(), targetType, change.targetId(), action, mapper.writeValueAsString(a),
+                mapper.writeValueAsString(b), change.version(), java.sql.Timestamp.from(clock.instant()) };
     }
+
     /** Lots are internal: their history never touches the public cache. */
     public void recordLot(AdminUser actor, long lotId, String action, Map<String, Object> before, Map<String, Object> after) {
         jdbc.update(

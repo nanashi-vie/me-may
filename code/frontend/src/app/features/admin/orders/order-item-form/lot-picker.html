@@ -9,7 +9,7 @@
       required
       placeholder="Chọn lô…"
       aria-autocomplete="list"
-      aria-controls="item-lot-list"
+      [attr.aria-controls]="shown() ? 'item-lot-list' : null"
       [attr.aria-expanded]="shown()"
       [attr.aria-activedescendant]="shown() && active() >= 0 ? 'item-lot-' + active() : null"
       [attr.aria-invalid]="invalid()"

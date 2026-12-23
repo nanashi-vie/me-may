@@ -60,7 +60,9 @@ Nội dung clipboard: đã cân nhắc (1) chuỗi ngẫu nhiên, (2) đảo câ
   không bị đổi.
 
 **Phím tắt DevTools** (chỉ khi đang ở trang chi tiết sách):
-- Chặn F12, Ctrl+Shift+I/J/C, Cmd+Option+I/J/C, Ctrl+U, Cmd+Option+U.
+- Chặn F12, Ctrl+Shift+I/J/C/K, Cmd+Option+I/J/C/K/U, Cmd+Shift+C, Ctrl+U.
+- So theo chữ của bố cục bàn phím khách đang dùng (`key`, rồi `keyCode` khi Option hoặc
+  bảng chữ khác đổi `key`), không theo vị trí phím QWERTY (`code`).
 - Không chặn phím nào khác; không hiện thông báo.
 
 ## Mã nguồn

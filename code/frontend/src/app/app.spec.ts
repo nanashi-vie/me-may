@@ -10,6 +10,13 @@ import { SHOP_ADDRESS } from './features/information/shop-info';
 import { UI_LANG_KEY } from './layouts/public-layout/public-layout';
 
 describe('public shell', () => {
+  it('sends the old contact address to the about page, keeping the query', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient()] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/lien-he?utm_source=zalo');
+    expect(TestBed.inject(Router).url).toBe('/ve-chung-toi?utm_source=zalo');
+  });
+
   it('offers catalogue navigation without pretending checkout exists', async () => {
     TestBed.configureTestingModule({providers: [provideRouter(routes), provideHttpClient()]});
     const harness = await RouterTestingHarness.create();

@@ -58,7 +58,7 @@ Các bảng/constraint hiện hành; FK không cascade-delete bằng chứng/aud
 - Thêm index listing(publication_status, published_at), book_copy(availability), updated_at/id và FK/mapping phục vụ bảng quản trị.
 - Seed category codes: BOARD_BOOK, PICTURE_BOOK, ENCYCLOPEDIA_SCIENCE, HISTORY, CHAPTER, STORY_COLLECTION, READING_PRACTICE, COOKING_CRAFT_ACTIVITY, BIBLE; nhãn theo DATA.
 - age_group codes: AGE_0_3, AGE_4_6, AGE_7_9, AGE_10_PLUS; một cuốn chọn nhiều, có thể để trống nếu chưa xác định.
-- binding: PAPERBACK/HARDCOVER khi xuất bản cho mọi thể loại ngoài Board book. Sách ẩn có thể thiếu. Sách cũ đang đăng và thiếu kiểu bìa được lưu khi giữ nguyên thể loại.
+- binding: PAPERBACK/HARDCOVER khi xuất bản cho mọi thể loại ngoài Board book. Sách ẩn có thể thiếu. Sách cũ đang đăng mà thiếu kiểu bìa hoặc trọng lượng từ trước vẫn lưu được (gồm trả tồn sau khi bấm nhầm Hết hàng) khi giữ nguyên thể loại; ô đã có giá trị thì chỉ được thay, không được xóa.
 - Đổi category phải gửi binding tương thích ngay trong cùng request. Không lưu ALL/Tất cả; đó chỉ là thao tác bộ lọc M3.
 - condition_grade chỉ là legacy; form mới không nhập. condition_note là ghi chú riêng optional; public/preview không nhận nội dung.
 - reading_level: PRE_A1/A1/A2/B1/B2/C1/C2 hoặc null; không yêu cầu căn cứ khi gán mức.
@@ -263,8 +263,8 @@ Thay quy tắc6ảnh/tạoPUBLISHED-only trước đây; không đổi kiến tr
   Content/mapping ảnh/metadata/tags/stock/publication/audit cùng transaction; lỗi rollback.
   mediaMetadata:[{mediaId,alt,sourceRef}] tối đa8, ID ACTIVE thuộc sách, không trùng;
   alt≤300/sourceRef≤500, null/blank xóa. Không flush metadata persisted bằng request riêng.
-- Mọi ARCHIVED, kể cả từng xuất bản, có thể lưu thiếu trọng lượng. Không nới PUBLISHED
-  hoặc importXLSX; publish luôn kiểm title/category/weight/cặpgiá/binding và FRONT/BACK.
+- Mọi ARCHIVED, kể cả từng xuất bản, có thể lưu thiếu trọng lượng. PUBLISHED chỉ được thiếu
+  ô vốn đã thiếu (dòng `binding` ở trên), importXLSX cũng vậy; publish luôn kiểm title/category/weight/cặpgiá/binding và FRONT/BACK.
 - Create/ARCHIVED→PUBLISHED cần confirmedActualCopy=true; PUBLISHED lưu thẳng bản public,
   không versioned draft/approval. PATCH /publication giữ để đổi trạng thái độc lập.
 - publishedAt null khi chưa từng đăng; set lần đầu, giữ khi ẩn và đăng lại.
