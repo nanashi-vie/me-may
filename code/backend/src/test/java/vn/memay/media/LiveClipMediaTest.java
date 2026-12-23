@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeAll;
@@ -35,14 +34,13 @@ import vn.memay.media.ImageTypes.Manifest;
 import vn.memay.media.ImageTypes.Variant;
 import vn.memay.support.AdminHttpClient;
 import vn.memay.support.CatalogueTestSupport;
+import vn.memay.support.LiveClipFixture;
 import static org.assertj.core.api.Assertions.*;
 import static vn.memay.support.AdminHttpClient.*;
 
 @TestPropertySource(properties = { "memay.media.local.enabled=true", "memay.media.local.nginx-origin=http://localhost:59999" })
 class LiveClipMediaTest extends CatalogueTestSupport {
     private static final int LIMIT = 30 * 1024 * 1024;
-    private static final String ENCODE = "import {runJob} from './src/index.mjs'; const j=JSON.parse(process.argv[2]);"
-            + " await runJob({complete:async(_,m)=>process.stdout.write(JSON.stringify(m)),fail:async(_,c)=>{throw Error(c)}},process.argv[1],j);";
 
     @TempDir static Path root;
     @TempDir static Path fixtures;
@@ -64,10 +62,7 @@ class LiveClipMediaTest extends CatalogueTestSupport {
     }
 
     @BeforeAll static void recordClip() throws Exception {
-        Path file = fixtures.resolve("clip.mp4");
-        run(fixtures, "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=180x320:rate=10:duration=5",
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", file.toString());
-        clip = Files.readAllBytes(file);
+        clip = LiveClipFixture.record(fixtures);
     }
 
     @BeforeEach void recipe() {
@@ -324,20 +319,6 @@ class LiveClipMediaTest extends CatalogueTestSupport {
     }
 
     private static Manifest encode(JobLease lease) throws Exception {
-        assertThat(lease.recipeVersion()).isEqualTo("live-v1");
-        String output = run(Path.of("../image-worker"), "node", "--input-type=module", "-e", ENCODE, root.toRealPath().toString(), json(lease));
-        return JSON.readValue(output, Manifest.class);
-    }
-
-    private static String run(Path directory, String... command) throws Exception {
-        Path out = Files.createTempFile(fixtures, "out-", ".log");
-        Path err = Files.createTempFile(fixtures, "err-", ".log");
-        var process = new ProcessBuilder(command).directory(directory.toFile())
-                .redirectOutput(out.toFile()).redirectError(err.toFile()).start();
-        boolean finished = process.waitFor(210, TimeUnit.SECONDS);
-        if (!finished) process.destroyForcibly().waitFor();
-        assertThat(finished).as("%s timed out: %s", command[0], Files.readString(err)).isTrue();
-        assertThat(process.exitValue()).as("%s failed: %s", command[0], Files.readString(err)).isZero();
-        return Files.readString(out);
+        return LiveClipFixture.encode(root, lease, fixtures);
     }
 }
