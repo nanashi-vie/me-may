@@ -362,13 +362,23 @@ describe('ticking off', () => {
     expect(toast.message()).toBeNull();
     expect(write).toMatchObject({ id: '1', version: 0, done: true });
     write.reply.next(note('1', { version: 1 }));
-    expect(toast.message()).toBe('Đã xong ghi chú');
-    expect(toast.action()!.label).toBe('Hoàn tác');
-    toast.action()!.run();
+    expect(toast.message()).toBe('Đã xong “Ghi chú 1”');
+    expect(toast.items()[0].action!.label).toBe('Hoàn tác');
+    toast.items()[0].action!.run();
     expect(writes[1]).toMatchObject({ id: '1', version: 1, done: false });
     writes[1].reply.next(note('1', { version: 2 }));
     expect(ids(store).sort()).toEqual(['1', '2']);
     expect([...store.unseen()]).toEqual(['2']);
+  });
+
+  it('offers Hoàn tác for each note ticked in a row', () => {
+    const { store, toast } = ready();
+    store.tick(note('2', { text: 'Gọi lại\n' + 'cho khách '.repeat(8) }));
+    writes[0].reply.next(note('1', { version: 1 }));
+    writes[1].reply.next(note('2', { version: 1 }));
+    expect(toast.items().map((t) => t.text)).toEqual(['Đã xong “Gọi lại cho khách cho khách cho khách ch…”', 'Đã xong “Ghi chú 1”']);
+    toast.items()[1].action!.run();
+    expect(writes[2]).toMatchObject({ id: '1', version: 1, done: false });
   });
 
   it('sends one request for a double tick', () => {
@@ -381,8 +391,8 @@ describe('ticking off', () => {
     const { store, toast, write } = ready();
     write.reply.error(failure(404, 'not_found'));
     expect(ids(store)).toEqual(['2']);
-    expect(toast.message()).toBe('Đã xong ghi chú');
-    expect(toast.action()).toBeNull();
+    expect(toast.message()).toBe('Đã xong “Ghi chú 1”');
+    expect(toast.items()[0].action).toBeUndefined();
     expect(store.error()).toBe('');
   });
 
@@ -410,7 +420,7 @@ describe('ticking off', () => {
   ])('says so when Hoàn tác fails', (error, message) => {
     const { store, toast, write } = ready();
     write.reply.next(note('1', { version: 1 }));
-    toast.action()!.run();
+    toast.items()[0].action!.run();
     writes[1].reply.error(error);
     expect(store.error()).toBe(message);
     expect(ids(store)).toEqual(['2']);

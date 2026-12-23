@@ -7130,3 +7130,22 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `code/backend` `verify` 995 test, 0 lỗi, 3 live bỏ qua (backend không đổi sau lần chạy này). `code/frontend` 136 file / 1530 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với backend local: hai phiên song song, 1440, thu gọn, 1280×620, 375 px cảm ứng, polling dừng sau 10 phút (đồng hồ giả), mất phiên khi đang điền form khách. Ghi chú thử đã xóa.
 - **Chưa kiểm**: Telex thật trên macOS, Safari và điện thoại thật. Quyền STAFF chỉ kiểm bằng test, chưa xem trên trình duyệt.
 - **Môi trường**: `me_may_dev` local đã ở V57. **Git**: commit trên `claude/quick-notes`, chưa gộp `dev`, chưa push. **Tiếp theo**: owner xem rồi quyết định gộp `dev`.
+
+### 2026-12-23 — QUICK-NOTES-01 (chỉnh) — Thông báo xếp chồng, danh sách lỗi nhỏ còn lại
+
+- **Yêu cầu (owner)**: thông báo xếp chồng thay vì chỉ hiện một; gộp vào `dev`; ghi lại các lỗi nhỏ còn đọng.
+- **Thay đổi**: `shared/toast/toast.ts` giữ danh sách, mỗi thông báo có 5 giây và nút riêng, mới nhất ở trên để cái cũ hết giờ không làm xê dịch các nút còn lại; câu giống hệt không có nút chỉ hiện một lần; trình đọc màn hình chỉ đọc thông báo mới. Áp cho mọi trang admin vì dùng chung. Thông báo tick kèm nội dung ghi chú (`quick-notes-store.ts`).
+- **Kiểm tra** (`code/frontend`): 136 file / 1534 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless 1440 và 375 px: tick 3 ghi chú liên tiếp, hoàn tác cái cũ nhất đúng ghi chú, hai cái kia còn rồi tự ẩn. Ghi chú thử đã xóa. Backend không đổi.
+- **Lỗi nhỏ còn lại, chưa sửa** (đều hiếm; sửa khi owner thấy vướng):
+  1. Phiên hết đúng lúc bấm Lưu trong hộp ghi chú thì mất chữ đang gõ, như các form admin khác.
+  2. Hai máy cùng sửa một ghi chú: máy sau được báo nhưng không thấy chữ của máy trước, Lưu lần nữa là ghi đè.
+  3. Esc đóng hộp ngay cả khi đã sửa chữ (bấm nền thì không).
+  4. Bấm Esc hai lần khi đang lưu có thể đóng hộp sớm trên Chrome; nếu lưu lỗi thì không thấy báo. Chưa tái hiện.
+  5. Tag viết liền dấu câu, ví dụ `@leo.shop` khi tag là `leo`, vẫn tính là khách Leo và chỉ đậm phần `@leo`.
+  6. Tên khách lưu trong database dạng Unicode tách dấu thì gợi ý `@` không tìm ra; `CustomerValidation` chưa chuẩn hóa NFC.
+  7. Hai máy tạo cùng lúc có thể vượt mức 50 ghi chú một cái.
+  8. Ghi chú đang mở mà máy khác sửa thì đỏ lại dù đang nhìn thấy; bấm một lần là tắt.
+  9. Quay lại tab được tính là có thao tác, nên polling chạy thêm tối đa 10 phút.
+  10. Ghi chú vừa tạo với hạn 1 ngày thường đọc là "còn 24 tiếng" thay vì "còn 1 ngày".
+- **Chưa kiểm**: Telex thật trên macOS, Safari, điện thoại thật; quyền STAFF chỉ kiểm bằng test.
+- **Git**: gộp `claude/quick-notes` vào `dev` local, chưa push. **Tiếp theo**: owner quyết định push, rồi tự merge `main`; deploy backend trước frontend.

@@ -173,6 +173,8 @@ xong bỏ các ID không còn. Storage bị chặn thì giữ trong bộ nhớ t
 
 **Tick.** Ẩn ngay trên máy (optimistic) rồi gửi `done: true`; lỗi thì hiện lại và báo. `Toast` dùng chung hiện chỉ có
 chữ, cần thêm một nút hành động tùy chọn (`Hoàn tác`) mà không đổi các chỗ đang dùng; toast vẫn đóng sau 5 giây.
+Tick nhiều ghi chú liên tiếp thì thông báo xếp chồng (owner 23/12), mỗi cái kèm 40 ký tự đầu để biết `Hoàn tác` nào của
+ghi chú nào.
 
 ## 8. Cách làm đã xét
 

@@ -17,6 +17,12 @@ const ACTIVITY = ['pointerdown', 'keydown', 'wheel'];
 export const LIMIT_MESSAGE = 'Đã đủ 50 ghi chú. Xóa bớt rồi thử lại.';
 export type NoteHolder = 'bubble' | 'dialog';
 
+/** Names the note, since several of these may stand together, each with its own "Hoàn tác". */
+function doneMessage(note: QuickNote) {
+  const words = [...note.text.replace(/\s+/g, ' ')];
+  return `Đã xong “${words.length > 40 ? words.slice(0, 40).join('').trimEnd() + '…' : words.join('')}”`;
+}
+
 /** Provided by AdminLayout, so reading starts and stops with the layout. */
 @Injectable()
 export class QuickNotesStore {
@@ -133,12 +139,12 @@ export class QuickNotesStore {
     this.api.setDone(note.id, note.version, true).subscribe({
       next: (done) => {
         settle(true);
-        this.toast.show('Đã xong ghi chú', { label: 'Hoàn tác', run: () => this.undo(done) });
+        this.toast.show(doneMessage(note), { label: 'Hoàn tác', run: () => this.undo(done) });
       },
       error: (error: HttpErrorResponse) => {
         // Not there any more: another device ticked it, or its time ran out.
         settle(error.status === 404);
-        if (error.status === 404) this.toast.show('Đã xong ghi chú');
+        if (error.status === 404) this.toast.show(doneMessage(note));
         else if (error.status === 409) {
           this.failure.set('Ghi chú vừa được sửa ở máy khác.');
           this.load();

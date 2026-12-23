@@ -12,7 +12,11 @@ function host() {
     fixture.detectChanges();
     return fixture.nativeElement.querySelector('.toast')?.textContent ?? null;
   };
-  return { fixture, text };
+  const all = () => {
+    fixture.detectChanges();
+    return [...fixture.nativeElement.querySelectorAll('.toast-text')].map((e: Element) => e.textContent);
+  };
+  return { fixture, text, all };
 }
 
 it('shows the message then hides it after 5000 ms', () => {
@@ -30,17 +34,47 @@ it('shows the message then hides it after 5000 ms', () => {
   expect(text()).toBeNull();
 });
 
-it('replaces the text and restarts the timer on a second show', () => {
+it('stacks messages, newest first, each with its own 5 s', () => {
   const toast = TestBed.inject(Toast);
-  const { text } = host();
+  const { all } = host();
   toast.show('Một');
   vi.advanceTimersByTime(3000);
   toast.show('Hai');
-  expect(text()).toContain('Hai');
-  vi.advanceTimersByTime(3000);
+  expect(all()).toEqual(['Hai', 'Một']);
   expect(toast.message()).toBe('Hai');
   vi.advanceTimersByTime(2000);
-  expect(toast.message()).toBeNull();
+  expect(all()).toEqual(['Hai']);
+  vi.advanceTimersByTime(3000);
+  expect(all()).toEqual([]);
+});
+
+it('shows the same plain message once and starts its time again', () => {
+  const toast = TestBed.inject(Toast);
+  const { all } = host();
+  toast.show('Đã lưu.');
+  vi.advanceTimersByTime(3000);
+  toast.show('Đã lưu.');
+  expect(all()).toEqual(['Đã lưu.']);
+  vi.advanceTimersByTime(4999);
+  expect(all()).toEqual(['Đã lưu.']);
+  vi.advanceTimersByTime(1);
+  expect(all()).toEqual([]);
+});
+
+it('announces only the message that was added', () => {
+  expect(host().fixture.nativeElement.getAttribute('aria-atomic')).toBe('false');
+});
+
+it('closes one message with its button, and all of them with dismiss()', () => {
+  const toast = TestBed.inject(Toast);
+  const { fixture, all } = host();
+  for (const text of ['Một', 'Hai', 'Ba']) toast.show(text);
+  all();
+  fixture.nativeElement.querySelectorAll('.toast-close')[1].click();
+  expect(all()).toEqual(['Ba', 'Một']);
+  toast.dismiss();
+  expect(all()).toEqual([]);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('hides immediately from the close button', () => {
@@ -65,13 +99,20 @@ it('runs the action once and hides', () => {
   expect(text()).toBeNull();
 });
 
-it('drops the action of the previous message', () => {
+it('keeps the action of every message, even with the same words', () => {
   const toast = TestBed.inject(Toast);
-  const { fixture, text } = host();
-  toast.show('Một', { label: 'Hoàn tác', run: vi.fn() });
-  toast.show('Hai');
-  expect(text()).toContain('Hai');
-  expect(fixture.nativeElement.querySelector('.toast-action')).toBeNull();
+  const { fixture, all } = host();
+  const first = vi.fn(), second = vi.fn();
+  toast.show('Xong', { label: 'Hoàn tác', run: first });
+  toast.show('Xong', { label: 'Hoàn tác', run: second });
+  all();
+  const buttons = fixture.nativeElement.querySelectorAll('.toast-action');
+  expect(buttons).toHaveLength(2);
+  expect(buttons[1].getAttribute('aria-label')).toBe('Hoàn tác: Xong');
+  buttons[1].click();
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second).not.toHaveBeenCalled();
+  expect(all()).toEqual(['Xong']);
 });
 
 it('keeps a message shown by the action itself', () => {
