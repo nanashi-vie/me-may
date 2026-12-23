@@ -7206,3 +7206,68 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): test mới đỏ trước rồi xanh; test trả con trỏ về ô vừa sửa dựa vào thứ tự cũ nên đổi dữ liệu mẫu sang hai ghi chú cùng nhóm. `npm test` 136 file / 1545 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless với ghi chú giả lập: thứ tự đúng lúc mở trang và sau khi tạo ghi chú mới.
 - **Chưa kiểm**: Safari, màn hình ≤768px.
 - **Git**: owner duyệt, đã push `dev` (`b557ad98`). **Tiếp theo**: owner merge `dev` qua `main`; deploy backend trước frontend vì có MINOR-FIXES-02.
+
+### 2026-12-23 — MINOR-FIXES-03 — Lỗi nhỏ phần Flash Sale, mục 16–21
+
+- **Yêu cầu (owner)**: sửa mục 16–21 của danh sách lỗi nhỏ và giải thích mục 21.
+- **16** `/flash-sale`: có `endsAt` mà không còn sách thì hiện `flashNoBooksLeft` (có bản tiếng Anh) thay cho "sẽ sớm quay lại"; có `upcoming` thì vẫn ưu tiên "Sắp mở".
+- **17** `sale-refresh.ts` (`refreshAtSaleBoundary`) dùng chung cho `/flash-sale` và trang chủ: câu trả lời còn nêu đúng mốc đã qua thì hỏi lại, tối đa 5 lần mỗi mốc, chờ gấp đôi mỗi lần. Tải lỗi thì không tự hỏi lại, khách bấm Thử lại như trước.
+- **18** `FlashSaleCampaignService.followEnded`: khi tạo đợt, giờ bắt đầu nằm trong phút đợt trước vừa kết thúc thì dời tới đúng giây kết thúc. Không làm tròn `ends_at` lúc kết thúc vì đợt vừa mở trong cùng phút sẽ vi phạm `starts_at < ends_at`.
+- **19** `reload()` ở form mới chỉ gọi lại danh sách thẻ, giữ phần đang nhập, không hỏi bỏ thay đổi. `target` nhớ đợt vừa chọn nên Tải lại sau khi mở lỗi thử lại đúng đợt đó.
+- **20** `addCodes` tra từng phần 200 mã tới khi đủ chỗ, chỉ sách tìm thấy mới tính chỗ. Thêm/bỏ sách chỉ xóa lỗi `items`; `errorsWithoutRow` dời lỗi theo dòng.
+- **21** `AdminHttp.lookup`: POST chỉ đọc, vẫn có CSRF nhưng không gọi `invalidateMetadata()`; `FlashSaleApi.books` dùng nó. Các lệnh đọc khác còn đi qua `mutate` (preview nhập Excel, preview đối soát, bảng công ở máy chấm) chưa đổi, chỉ tốn thêm lượt tải.
+- **Kiểm tra**: test mới đỏ trước rồi xanh. Hai test cũ dựa vào hành vi chỉ hỏi một lần: sửa dữ liệu test trang chủ, sửa chú thích test `/flash-sale`. Root `bash code/backend/run-local.sh -B -ntp verify` → 1008 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 137 file / 1556 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Sau build chỉ xuống dòng lại một import và sửa một file test. Chrome headless, câu trả lời giả lập, chặn mọi lệnh ghi: mục 16, 17, 19, 20 đạt; 18 và 21 kiểm bằng test tự động.
+- **Chưa kiểm**: Safari; bấm "Kết thúc ngay" rồi tạo đợt mới trên giao diện với backend thật. Chỉ tự review, chưa có review độc lập.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-3` vào `dev` và push (`e3a51076`); cây file giống hệt bản đã test. PR 109 đã đưa `dev` tới `d3140418` vào `main` (gồm MINOR-FIXES-02, QUICK-NOTES-RING-01). **Tiếp theo**: owner merge `dev` qua `main`; mục 5 và 22–33 chờ owner chọn. Deploy backend trước frontend.
+
+### 2026-12-23 — MINOR-FIXES-04 — Lỗi nhỏ phần Sách, combo, trang công khai, mục 22–28
+
+- **Yêu cầu (owner)**: "fix tiếp mục sách, combo, trang công khai". Branch `claude/minor-fixes-4` từ `dev` `12944d11`; không migration, không thêm thư viện.
+- **22** `BookValidation.publishedErrors`: sách **đang đăng** vốn thiếu trọng lượng hoặc kiểu bìa thì lưu được khi để trống như cũ; không được xóa giá trị đã có, đổi thể loại vẫn cần kiểu bìa. Dùng chung cho editor và nhập Excel V5. Đăng mới và đăng lại vẫn bắt đủ. Cho phép thiếu trọng lượng là lựa chọn của agent, ghi ở DECISIONS.
+- **23** `BookStockService.soldOut` làm theo tập: khóa, tính tồn, cập nhật và ghi audit (`AuditService.recordAll`) một lần cho cả danh sách. Trước: 18 câu SQL cho 2 cuốn, 98 câu cho 12 cuốn; nay 8 lượt gửi cho cả hai (đếm lại sau khi gộp). Audit vẫn là N dòng `insert`, gửi chung một batch. Nhập Excel vẫn lưu từng cuốn qua cùng đường với editor để giữ một bộ kiểm tra, nhưng gộp độ tuổi, chủ đề, biên nhận và bỏ lần ghi biến thể không đổi: tạo 23,25 → 15,25 câu/cuốn, sửa 23 → 17 câu/cuốn; xác nhận 100 dòng sửa trên 700 sách local 608 → 362 ms.
+- **24** `aria-controls` chỉ có khi danh sách đang hiện: ô tìm sách của combo, và ba chỗ cùng lỗi (Lô hàng, Thể loại trong đơn, ô tìm kiếm công khai). `OrderComboForm.gone`: combo bị bỏ chọn thì thay lỗi cũ bằng "Combo vừa chọn không còn bán được. Chọn combo khác."
+- **25** `content-protection.ts` so theo chữ (`key`, rồi `keyCode`) thay vì vị trí phím (`code`); thêm Cmd+Shift+C, Ctrl+Shift+K, Cmd+Option+K.
+- **26** Route `lien-he` chuyển sang `ve-chung-toi`, giữ query. Dùng hàm `redirectTo` vì bản chuỗi làm rơi query khi `ng serve` trả 302. Production vẫn do Worker trả 301.
+- **27** `core/public-theme.ts` giữ theme ở một chỗ cho layout, trang báo sự cố và `DeviceData`; xóa dữ liệu thì về sáng ngay. Ngôn ngữ đã về tiếng Việt ngay từ PUBLIC-I18N-EN-01, kiểm lại vẫn đúng.
+- **28** `COMPOSITION_BUFFER_MODE` ở `app.config.ts` kéo cả thư viện form vào gói đầu của mọi trang. Chuyển sang `shared/typing/typing.ts`, cấp ở `AdminLayout` và `Login`; ô sắp xếp `/sach` dùng `<select>` thuần. Gói đầu 509,50 → 458,57 kB (nén 134 → 124,72 kB), hết cảnh báo 500 kB. Trang quản trị mới thêm nằm ngoài `AdminLayout` mà có form thì phải tự cấp `TYPE_WHILE_COMPOSING`.
+- **Kiểm tra**: test mới đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 1016 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 138 file / 1574 test đạt; `build`, `build:workers` đạt, còn 3 cảnh báo style cũ (`order-detail`, `book-detail`, `search-bar`). Chrome headless trên `ng serve`, dữ liệu giả lập, chặn mọi lệnh ghi: các mục 22, 24–28 đạt, gồm Dvorak mô phỏng bằng sự kiện phím và chữ đang gõ dở ở đăng nhập và form sách.
+- **Chưa kiểm**: bàn phím Dvorak/AZERTY thật, Safari, Firefox, bộ gõ tiếng Việt thật; mục 22 và 23 qua giao diện với backend mới (backend local 8080 đang chạy bản cũ). Chỉ tự review, chưa có review độc lập.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-4` vào `dev` và push (`0ffa7589`); cây file giống hệt nhánh đã test. **Tiếp theo**: owner merge `dev` qua `main`; mục 5 và 29–33 chờ owner chọn. Deploy backend trước frontend: frontend mới cho gửi sách thiếu trọng lượng, backend cũ vẫn từ chối.
+
+### 2026-12-23 — MINOR-FIXES-05 — Ghi chú nhanh 29–33 và các góp ý vụn
+
+- **Yêu cầu (owner)**: "fix các lỗi nhỏ còn lại 29 - 33", "sau đó kiểm tra các góp ý" (góp ý vụn về focus, nhãn trợ năng, test thiếu). Branch `claude/minor-fixes-5` từ `dev` `2c041989`; không migration, không thêm thư viện.
+- **29** 401 khi Lưu làm `AuthService.user()` thành null, sidebar bỏ luôn hộp viết. Nay hộp ở lại khi đang mở (`QuickNotesStore.writing`), có link đăng nhập ở tab mới; `window:focus` gọi `auth.refresh()`. Không ghi chữ xuống trình duyệt.
+- **30** 409: `QuickNotesStore.latest` tải bản mới nhất, hộp hiện chữ của máy kia, chọn `Dùng bản đó` hoặc `Lưu đè`. Chỉ đổi hạn hoặc cùng chữ thì lưu luôn; không tải được thì giữ version cũ, không ghi đè.
+- **31** Esc hỏi khi đã đổi chữ; sự kiện `close` mở lại hộp nếu Chrome tự đóng ở lần Esc thứ hai lúc chữ chưa lưu hoặc đang lưu.
+- **32** `CustomerValidation` đưa chữ của khách về Unicode NFC khi lưu và khi tìm; tìm khách dùng `normalize()` của PostgreSQL nên tên cũ dấu tách rời vẫn ra, không cần sửa dữ liệu.
+- **33** `@leo.shop` không còn là Leo; `pg_advisory_xact_lock` trước khi đếm mốc 50; ghi chú đang mở bằng bấm không sáng vòng lại; quay lại tab chỉ đọc một lần, không mở thêm 10 phút; "24 tiếng" thành "1 ngày".
+- **Góp ý vụn, đã sửa**: hộp Quản lý lô giữ con trỏ khi nút ẩn đi; hộp Thêm sách đưa con trỏ về đúng chỗ sau "Thử lại", 409 và "Tải lại dữ liệu đơn", đọc kết quả sách trùng bằng một câu thay vì cả danh sách; nút trùng tên (Sửa, Xóa, Đổi tên, Chọn sách này, Thay ảnh) có tên sách, lô, ca hoặc số ảnh; đóng hộp Xuất Excel khi đang tải thì menu báo đang tải, lỗi thì hộp hiện lại, xong thì không kéo con trỏ đi; Esc hai lần không còn bỏ mất thay đổi ở hộp Khách hàng, Chủ đề, Sửa ca và Xuất bảng công.
+- **Test bổ sung**: hai đợt Flash Sale lưu cùng lúc (ràng buộc `23P01`, đã đổi thử mã lỗi để thấy test đỏ); gửi lại Sách ngoài không có thể loại; `parseBookCodes` rỗng.
+- **Góp ý đã được sửa từ các đợt trước**: `autofocus` hộp Thùng rác, viền focus FAQ, `aria-controls` và Tab của menu ⋮, focus khi xóa bộ lọc đơn, lỗi ngày ngược, danh sách Thể loại cuộn theo mũi tên, test xuất Excel, test keep mở lại, `check-ssr`.
+- **Để lại**: các hộp xác nhận chỉ chặn Esc khi đang gửi (Thùng rác, xóa/hết hàng ở Sách, Quản lý lô) vẫn bị Chrome đóng ở lần Esc thứ hai, lệnh vẫn chạy nhưng lỗi nếu có thì không thấy; tooltip nhãn Flash Sale trong đơn không hiện trên cảm ứng; ô tìm đơn chưa so NFC với tên khách cũ dấu tách rời.
+- **Kiểm tra**: test mới đỏ trước rồi xanh, trừ các test bổ sung cho hành vi có sẵn và ca Esc của Xuất bảng công (viết cùng lúc với sửa). Root `bash code/backend/run-local.sh -B -ntp verify` → 1020 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 138 file / 1605 test đạt; `build`, `build:workers` đạt, còn 3 cảnh báo style cũ. Chrome headless trên `ng serve`, dữ liệu ghi chú giả lập, chặn mọi lệnh ghi: 29, 30, 31, hộp Khách hàng, Chủ đề, Quản lý lô, Xuất Excel, Thêm sách đều đạt.
+- **Chưa kiểm**: 32 và mốc 50 qua giao diện (backend local 8080 đang chạy bản cũ, chỉ có test tích hợp); đăng nhập lại thật ở tab thứ hai; Safari; trình đọc màn hình thật; Esc ở Sửa ca và Xuất bảng công trên trình duyệt. Chỉ tự review, chưa có review độc lập.
+- **Git**: owner duyệt, gộp `claude/minor-fixes-5` vào `dev` và push (`8d4874ca`); cây file giống hệt nhánh đã test. **Tiếp theo**: owner merge `dev` qua `main`; mục 5 (CI cho `dev` và frontend) chờ owner chọn.
+
+### 2026-12-23 — ORDER-SPLIT-02 — Tách sách sang đơn đã có (chốt thiết kế và spec, chưa code)
+
+- **Yêu cầu (owner)**: đã tách đơn nhưng sót một cuốn, muốn tách tiếp cuốn đó sang đơn vừa tạo. Hiện `POST /{id}/split` luôn tạo đơn mới; spec `ORDER-SPLIT-01` ghi không làm "chuyển sang đơn đã có", quyết định này thay phần đó.
+- **Owner đồng ý vòng 1**: (1) chuyển được sang mọi đơn chưa chốt của cùng khách, không sang khách khác; (2) đơn đích là Nháp hoặc Đang keep, đơn Đang đóng gói hiện nhưng khóa, phải Mở lại trước; cuốn Thiếu tồn ở đơn Nháp không vào được đơn Đang keep; (3) đơn cũ vẫn phải còn ít nhất 1 cuốn; (4) một nút "Tách đơn", trong hộp có mục **Chuyển sang** (`Đơn mới` hoặc đơn có sẵn), API thêm `targetOrderId` tùy chọn; (5) cùng cuốn ở đơn đích thì để dòng riêng, không cộng số lượng.
+- **Giữ quy tắc cũ**: đơn đích giữ hạn keep và phí ship của nó; COD cần xem lại; cân nặng tính lại, cân nhập tay thì giữ và nhắc xem lại; tiền chuyển điền sẵn theo công thức cũ; gửi `version` của cả hai đơn, lệch thì 409.
+- **Owner đồng ý vòng 2**: khách có đơn khác thì hộp không chọn sẵn đơn đích; hai đơn khác người nhận/địa chỉ thì cảnh báo, vẫn cho chuyển; chuyển xong ở lại đơn cũ, có link mở đơn đích.
+- **Spec**: [ORDER_SPLIT_EXISTING](specs/ORDER_SPLIT_EXISTING.md). Khi đọc code thấy `OrderInventory.moveHeld` so phần giữ với tổng của đơn nhận nên chỉ đúng khi đơn nhận trống; với đơn đã có sách phải chuyển theo chênh lệch.
+- **Để sau — gộp đơn (chuyển hết sách sang đơn khác)**: owner chọn chưa làm trong đợt này. Khi làm phải chốt: tiền đơn cũ còn giữ đi đâu, phí ship và COD đã lưu, đơn rỗng tự hủy hay để lại, mã vận đơn và ghi chú của đơn cũ, và cách hoàn tác khi gộp nhầm.
+- **Kiểm tra**: chỉ đọc code và tài liệu, chưa chạy test, chưa sửa code.
+- **Tiếp theo**: owner duyệt spec, viết plan, rồi code trên branch phụ từ `dev`. Thay đổi tài liệu này còn local, chưa commit.
+
+### 2026-12-23 — ORDER-SPLIT-02 — Tách sách sang đơn đã có (đã code, chờ gộp `dev`)
+
+- **Mục tiêu**: owner duyệt spec và bảo làm. Branch `claude/order-split-existing` từ `dev`.
+- **Backend** (`2882088c`): `SplitRequest` thêm `targetOrderId`/`targetVersion`; `OrderSplitService` khóa hai đơn theo id trước khi khóa đơn đang tách, kiểm đơn nhận, chặn sách Thiếu tồn vào đơn keep; `OrderInventory.moveHeld` chuyển theo chênh lệch; fingerprint bỏ hai trường trống để yêu cầu cũ gửi lại vẫn khớp. Không migration.
+- **Frontend** (`f79d16ee` và commit CSS sau đó): `order-split-target` là mục Chuyển sang; `order-split-dialog` và `order-detail` nhận đơn đích; nút đổi thành **Tách đơn**.
+- **Lỗi cũ sửa kèm**: đơn Nháp giữ 2/3 cuốn mà tách 2 thì cách tính cũ bỏ qua cuốn đó, đơn cũ còn giữ nhiều hơn số trên đơn. Có test `splitNeverLeavesMoreHeldThanListed`.
+- **Kiểm tra**: test viết trước, đỏ rồi xanh. `bash code/backend/run-local.sh -B -ntp verify` → 1038 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: `npm test` 139 file / 1635 test, `npm run build`, `npm run build:workers` đạt, còn 3 cảnh báo style cũ. Sau khi sửa CSS chạy lại 628 test đơn hàng, `npm run build` và `npm run build:workers`, đạt. Trình duyệt local: [bằng chứng](verification/ORDER_ITEMS_VERIFICATION.md).
+- **Chưa kiểm**: production, Safari/Firefox, review độc lập; sách website và cuốn Thiếu tồn chỉ qua test tự động.
+- **Tiếp theo**: owner cho gộp và push `dev`; deploy backend trước frontend theo [rollout](runbooks/ROLLOUT_CHECKS.md). Sau nghiệm thu xóa spec/plan và gỡ khỏi chỉ mục. Gộp đơn vẫn để sau, câu hỏi phải chốt ở checkpoint trước.
+- **Gộp `dev`** (23/12, owner yêu cầu): merge `b48bec26`, nội dung giống hệt nhánh đã kiểm tra nên không chạy lại test. Còn lại: owner merge `main`, deploy backend trước frontend, nghiệm thu.

@@ -1,17 +1,21 @@
 package vn.memay.promotion;
 
 import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.memay.catalogue.BookDtos;
 import vn.memay.support.*;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static vn.memay.support.AdminHttpClient.*;
 
 class FlashSaleCampaignApiTest extends CatalogueTestSupport {
- @Value("${local.server.port}") int port;AdminHttpClient api;
+ @Value("${local.server.port}") int port;AdminHttpClient api;@Autowired PlatformTransactionManager transactions;
  @BeforeEach void client()throws Exception{api=new AdminHttpClient(port);api.login("owner@catalogue.test");}
  static final String BASE="/api/v1/admin/flash-sales";
  BookDtos.BookDetail book(){var b=ready();jdbc.update("update listing set publication_status='PUBLISHED',published_at=current_timestamp where book_copy_id=?",Long.parseLong(b.id()));jdbc.update("update book_copy set weight_g=450 where id=?",Long.parseLong(b.id()));return b;}
@@ -51,6 +55,19 @@ class FlashSaleCampaignApiTest extends CatalogueTestSupport {
   assertThat(post(body("Đợt A",t,t.plus(2,ChronoUnit.HOURS),b.bookCode(),6000)).statusCode()).isEqualTo(201);
   var r=post(body("Đợt B",t.plus(1,ChronoUnit.HOURS),t.plus(3,ChronoUnit.HOURS),b.bookCode(),6000));assertField(r,"startsAt");assertThat(r.body()).contains("Đợt A");
   assertThat(post(body("Đợt C",t.plus(2,ChronoUnit.HOURS),t.plus(4,ChronoUnit.HOURS),b.bookCode(),6000)).statusCode()).isEqualTo(201);
+ }
+ /** Two owners saving at the same moment: the check cannot see the other campaign yet, only the exclusion constraint can. */
+ @Test void campaignSavedAtTheSameMomentIsAnOverlapNotAServerError()throws Exception{
+  var b=book();
+  try(var other=Executors.newSingleThreadExecutor()){
+   var second=new TransactionTemplate(transactions).execute(open->{
+    insert("Đợt A","60 minutes","180 minutes",b.bookCode());
+    var sent=other.submit(()->post(body("Đợt B",in(90),in(240),b.bookCode(),6000)));
+    assertThatThrownBy(()->sent.get(700,TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);return sent;
+   });
+   var r=second.get(10,TimeUnit.SECONDS);assertField(r,"startsAt");assertThat(r.body()).contains("Trùng thời gian với đợt khác");
+  }
+  assertThat(jdbc.queryForObject("select count(*) from flash_sale_campaign",Long.class)).isEqualTo(1);
  }
  @Test void validatesItems()throws Exception{
   var b=book();String c=b.bookCode();Instant s=in(60),e=in(120);
@@ -99,6 +116,20 @@ class FlashSaleCampaignApiTest extends CatalogueTestSupport {
  }
  @Test void createWithPastStartRunsImmediately()throws Exception{
   var b=book();var r=post(body("Chạy ngay",in(-5),in(60),b.bookCode(),6000));assertThat(r.statusCode()).as(r.body()).isEqualTo(201);assertThat(tree(r).path("summary").path("state").asString()).isEqualTo("RUNNING");
+ }
+ @Test void startingInTheMinuteACampaignWasEndedFollowsRightAfterIt()throws Exception{
+  var b=book();long first=insert("Đợt một","-3 hour","-2 hour",b.bookCode()),second=insert("Đợt hai","-1 hour","-30 minute",b.bookCode());
+  Instant minute=Instant.now().minus(10,ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES),firstEnd=minute.plusSeconds(12),secondEnd=minute.plusSeconds(37);
+  jdbc.update("update flash_sale_campaign set starts_at=?,ends_at=? where id=?",java.sql.Timestamp.from(firstEnd),java.sql.Timestamp.from(secondEnd),second);
+  jdbc.update("update flash_sale_campaign set ends_at=? where id=?",java.sql.Timestamp.from(firstEnd),first);
+  var r=post(body("Nối tiếp",minute,in(60),b.bookCode(),6000));assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
+  assertThat(Instant.parse(tree(r).path("summary").path("startsAt").asString())).isEqualTo(secondEnd);assertThat(tree(r).path("summary").path("state").asString()).isEqualTo("RUNNING");
+ }
+ @Test void startingAMinuteBeforeACampaignWasEndedIsStillAnOverlap()throws Exception{
+  var b=book();long id=insert("Vừa xong","-1 hour","-30 minute",b.bookCode());
+  Instant minute=Instant.now().minus(10,ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+  jdbc.update("update flash_sale_campaign set ends_at=? where id=?",java.sql.Timestamp.from(minute.plusSeconds(37)),id);
+  var r=post(body("Sớm quá",minute.minusSeconds(60),in(60),b.bookCode(),6000));assertField(r,"startsAt");assertThat(r.body()).contains("Vừa xong");
  }
  @Test void looksUpPastedCodesKeepingOrder()throws Exception{
   var a=book();var b=book();String ca=a.bookCode(),cb=b.bookCode();

@@ -119,8 +119,11 @@ public final class OrderDtos {
  public record CorrectionRequest(Long version,UUID requestId,String reason,List<CorrectionChange> changes){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
 
  public record SplitItem(String itemId,Long quantity){}
- /** Books leaving this order for a new one of the same customer, and how much of the received money goes along. */
- public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
+ /** Books leaving this order, and how much of the received money goes along: to a new order of the same customer, or to the open one named by targetOrderId as the owner saw it. */
+ public record SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount,String targetOrderId,Long targetVersion){
+  public SplitRequest(Long version,UUID requestId,List<SplitItem> items,Long transferAmount){this(version,requestId,items,transferAmount,null,null);}
+  public MutationMeta meta(){return new MutationMeta(version,requestId);}
+ }
  /** A whole combo into an order: items must be exactly the combo's books, each becoming one catalogue line of one copy. */
  public record ComboItemsRequest(Long version,UUID requestId,String comboId,List<ComboLine> items,String soldOn,String lotLabel){public MutationMeta meta(){return new MutationMeta(version,requestId);}}
  public record ComboLine(String bookCopyId,Long unitPriceVnd,Long unitWeightGrams){}

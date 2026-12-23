@@ -13,6 +13,10 @@ Quy tắc aggregate, version và audit chung tại [CATALOGUE](CATALOGUE.md), UI
 - Một giao dịch: khóa dòng theo ID tăng dần, sai version của bất kỳ cuốn nào trả
   409 `version_conflict` và không cuốn nào đổi; sách trong Thùng rác 409
   `book_trashed`. Cuốn đã 0 là no-op. Audit `SOLD_OUT` và làm mới cache public.
+- Số câu SQL không tăng theo số cuốn: khóa, đọc tồn, cập nhật và ghi audit đều làm
+  một lần cho cả danh sách (test `BookBulkQueryTest`).
+- Bấm nhầm thì mở sách và nhập lại tồn. Sách cũ đang đăng thiếu kiểu bìa hoặc trọng
+  lượng vẫn lưu được, theo quy tắc binding ở [CATALOGUE](CATALOGUE.md).
 
 ## Tải ảnh sách từ trang quản trị
 

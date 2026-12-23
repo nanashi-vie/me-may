@@ -20,7 +20,8 @@ public class CustomerRepository {
   if(!q.isEmpty()){
    String token=literal(q.toLowerCase(java.util.Locale.ROOT));
    String handle=literal((q.startsWith("@")?q.substring(1):q).toLowerCase(java.util.Locale.ROOT));
-   where.append(" and (lower(customer_code) like ? escape '!' or lower(full_name) like ? escape '!' or lower(regexp_replace(zalo_name,'^@','')) like ? escape '!' or lower(regexp_replace(tiktok_id,'^@','')) like ? escape '!' or lower(regexp_replace(threads_id,'^@','')) like ? escape '!' or lower(regexp_replace(facebook_name,'^@','')) like ? escape '!' or lower(regexp_replace(instagram_id,'^@','')) like ? escape '!'");
+   // normalize: names saved before CustomerValidation composed them.
+   where.append(" and (lower(customer_code) like ? escape '!' or lower(normalize(full_name)) like ? escape '!' or lower(normalize(regexp_replace(zalo_name,'^@',''))) like ? escape '!' or lower(normalize(regexp_replace(tiktok_id,'^@',''))) like ? escape '!' or lower(normalize(regexp_replace(threads_id,'^@',''))) like ? escape '!' or lower(normalize(regexp_replace(facebook_name,'^@',''))) like ? escape '!' or lower(normalize(regexp_replace(instagram_id,'^@',''))) like ? escape '!'");
    Collections.addAll(args,token,token,handle,handle,handle,handle,handle);
    String phone=q.replaceAll("[\\s.\\-]","");
    if(phone.matches("(?:\\+84|0)?[0-9]+")){

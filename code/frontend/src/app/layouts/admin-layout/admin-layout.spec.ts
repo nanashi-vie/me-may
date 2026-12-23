@@ -1,4 +1,7 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -29,6 +32,22 @@ describe('AdminLayout', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance, logoutMock, userSignal };
   }
+
+  it('puts a word still being composed into the form of a page inside it', async () => {
+    @Component({ imports: [FormsModule], template: '<input name="title" [(ngModel)]="title" />' })
+    class Typing { title = ''; }
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'admin', component: AdminLayout, children: [{ path: '', component: Typing }] }]),
+      { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
+      { provide: AuthService, useValue: { user: signal(null) } },
+    ] });
+    const harness = await RouterTestingHarness.create('/admin');
+    const input = harness.routeNativeElement!.querySelector('input[name="title"]') as HTMLInputElement;
+    input.dispatchEvent(new Event('compositionstart'));
+    input.value = 'Gấu';
+    input.dispatchEvent(new Event('input'));
+    expect(harness.routeDebugElement!.query(By.directive(Typing)).componentInstance.title).toBe('Gấu');
+  });
 
   it('puts the quick notes under Thùng rác', () => {
     const { fixture } = setup();

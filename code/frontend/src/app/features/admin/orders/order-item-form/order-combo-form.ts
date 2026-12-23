@@ -43,6 +43,8 @@ export class OrderComboForm implements OnInit {
   readonly soldOnChange = output<string>();
   /** A combo was picked by hand, so the refusal of the one before no longer applies. */
   readonly chose = output<void>();
+  /** The picked combo is not offered any more, so it was taken away. */
+  readonly gone = output<void>();
   readonly money = vnd;
   readonly today = shopDay();
   readonly combos = signal<ComboPick[]>([]);
@@ -114,7 +116,11 @@ export class OrderComboForm implements OnInit {
       const picked = this.picked();
       if (!r || !picked) return;
       const fresh = r.find((c) => c.id === picked.id);
-      if (!fresh) return this.change();
+      if (!fresh) {
+        this.change();
+        this.gone.emit();
+        return;
+      }
       const books = new Map(fresh.books.map((b) => [b.book.bookCopyId, b.book]));
       this.picked.set(fresh);
       this.lines = this.lines.map((l) => ({ ...l, book: books.get(l.book.bookCopyId) ?? l.book }));

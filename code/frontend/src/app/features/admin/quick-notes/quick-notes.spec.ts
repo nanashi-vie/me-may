@@ -45,10 +45,11 @@ function setup(items: QuickNote[], role = 'OWNER', rail = false) {
   let current = items;
   const done = vi.fn((..._: unknown[]) => new Subject<QuickNote>());
   const update = vi.fn((..._: unknown[]) => new Subject<QuickNote>());
+  const user = signal<{ id: number; email: string; role: string } | null>({ id: 1, email: 'a@b', role });
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: '**', children: [] }]),
-      { provide: AuthService, useValue: { user: signal({ id: 1, email: 'a@b', role }) } },
+      { provide: AuthService, useValue: { user, refresh: () => new Subject() } },
       { provide: CustomerApi, useValue: {} },
       { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date(Date.now()).toISOString(), items: current }), setDone: done, update } },
     ],
@@ -63,7 +64,7 @@ function setup(items: QuickNote[], role = 'OWNER', rail = false) {
   const all = (selector: string) => [...el.querySelectorAll<HTMLElement>(selector)];
   const send = (target: EventTarget, event: Event) => { target.dispatchEvent(event); flush(); };
   return {
-    el, store, done, update, all, flush, send, fixture,
+    el, store, done, update, user, all, flush, send, fixture,
     marked: vi.spyOn(store, 'markSeen'),
     one: (selector: string) => el.querySelector<HTMLElement>(selector),
     circle: (i: number) => all('.note-circle')[i],
@@ -288,6 +289,19 @@ describe('the bubble', () => {
     expect(t.store.held()).toBe(false);
   });
 
+  it('a change on another device does not light the pressed note that is open, only a skimmed one', () => {
+    const t = setup([leo, note(2)]);
+    const changed = [{ ...leo, text: '@Leo mai', contentUpdatedAt: at(1), version: 1 }, note(2)];
+    t.click(t.circle(0));
+    t.data(changed);
+    expect(t.one('.note-text')!.textContent).toBe('@Leo mai');
+    expect([...t.store.unseen()]).toEqual(['2']);
+    t.click(t.circle(0));
+    t.pointer(t.circle(1), 'pointerenter');
+    t.data([changed[0], note(2, { contentUpdatedAt: at(2), version: 1 })]);
+    expect([...t.store.unseen()]).toEqual(['2']);
+  });
+
   it('keeps every circle where it is while the bubble is open', () => {
     const many = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => note(from + i));
     const t = setup(many(1, 10));
@@ -356,6 +370,22 @@ it('+N lists the hidden notes; pressing one marks only that one', () => {
   expect(t.one('.note-bubble')!.contains(document.activeElement)).toBe(true);
   t.click(t.all('.note-tick')[0]);
   expect(t.done).toHaveBeenCalledWith('10', 0, true);
+});
+
+it.each([[[leo]], [[]]])('keeps an open dialog when the session ends, until it is closed', (items) => {
+  const t = setup(items);
+  t.click(t.one('.notes-title'));
+  const area = t.el.querySelector('textarea')!;
+  area.value = 'Đang viết';
+  area.dispatchEvent(new InputEvent('input'));
+  t.user.set(null);
+  t.flush();
+  expect(t.el.querySelector('textarea')).toBe(area);
+  expect(area.value).toBe('Đang viết');
+  expect(t.store.held()).toBe(true);
+  t.click(t.one('dialog .close'));
+  expect(t.el.querySelector('dialog')).toBeNull();
+  expect(t.store.held()).toBe(false);
 });
 
 it('lets STAFF read but not write', () => {

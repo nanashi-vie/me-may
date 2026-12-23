@@ -2,6 +2,7 @@
   #dialog
   aria-labelledby="customer-form-title"
   (cancel)="onCancel($event)"
+  (close)="onClosed()"
   (click)="onBackdrop($event)"
 >
   @if (owner()) {

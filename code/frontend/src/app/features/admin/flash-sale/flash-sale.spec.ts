@@ -356,4 +356,94 @@ describe('Flash Sale campaign screen', () => {
     expect(el.textContent).toContain('Đã thêm 200 cuốn; vượt quá 200 cuốn: MM-000201');
     expect(el.textContent).toContain('200/200 cuốn');
   });
+
+  it('missingCodesTakeNoPlaceAndLongListsAreLookedUpInParts', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'), [])]);
+    const codes = Array.from({ length: 230 }, (_, i) => 'MM-' + String(i + 1).padStart(6, '0'));
+    const known = new Set(codes.slice(20, 225));
+    api.books.mockImplementation(async (list: string[]) => ({
+      books: list.filter(c => known.has(c)).map(c => book(c)), notFound: list.filter(c => !known.has(c)),
+    }));
+    type(el, 'codes', codes.join('\n'));
+    f.detectChanges();
+    buttonByText(el, 'Thêm')!.click();
+    await settle(f);
+    expect(api.books.mock.calls.map(c => c[0].length)).toEqual([200, 30]);
+    expect(el.textContent).toContain('200/200 cuốn');
+    expect(el.textContent).toContain('Đã thêm 200 cuốn');
+    expect(el.textContent).toContain('không tìm thấy: MM-000001, ');
+    expect(el.textContent).toContain('vượt quá 200 cuốn: MM-000221, MM-000222, MM-000223, MM-000224, MM-000225');
+  });
+
+  it('addsNothingWhenOnePartOfTheLookupFails', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'), [])]);
+    const codes = Array.from({ length: 230 }, (_, i) => 'MM-' + (i + 1));
+    api.books.mockResolvedValueOnce({ books: [book('MM-1')], notFound: codes.slice(1, 200) }).mockRejectedValueOnce(new Error());
+    type(el, 'codes', codes.join(' '));
+    f.detectChanges();
+    buttonByText(el, 'Thêm')!.click();
+    await settle(f);
+    expect(el.textContent).toContain('Chưa tra được mã sách. Thử lại.');
+    expect(el.textContent).toContain('0/200 cuốn');
+    expect(input(el, 'codes').value).toContain('MM-230');
+  });
+
+  it('addingOrRemovingABookKeepsTheErrorsOfOtherFields', async () => {
+    const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'), [book('MM-000001'), book('MM-000002')])]);
+    const { HttpErrorResponse } = await import('@angular/common/http');
+    api.update.mockRejectedValueOnce(new HttpErrorResponse({ status: 400, error: { error: 'validation_error', fieldErrors: {
+      startsAt: ['Trùng thời gian với đợt A'], items: ['Chọn lại sách'], 'items[1].bookCode': ['Lỗi dòng hai'],
+    } } }));
+    buttonByText(el, 'Lưu đợt')!.click();
+    await settle(f);
+    api.books.mockResolvedValue({ books: [book('MM-000003')], notFound: [] });
+    type(el, 'codes', 'MM-000003');
+    f.detectChanges();
+    buttonByText(el, 'Thêm')!.click();
+    await settle(f);
+    const row = (i: number) => el.querySelectorAll('tbody tr')[i].textContent!;
+    expect(el.textContent).toContain('Trùng thời gian với đợt A');
+    expect(el.textContent).not.toContain('Chọn lại sách');
+    expect(row(1)).toContain('Lỗi dòng hai');
+    buttonByText(el, 'Bỏ')!.click();
+    await settle(f);
+    expect(el.textContent).toContain('Trùng thời gian với đợt A');
+    expect(row(0)).toContain('MM-000002');
+    expect(row(0)).toContain('Lỗi dòng hai');
+    expect(row(1)).not.toContain('Lỗi dòng hai');
+    buttonByText(el, 'Bỏ')!.click();
+    await settle(f);
+    expect(el.textContent).not.toContain('Lỗi dòng hai');
+  });
+
+  it('reloadingANewFormKeepsItAndRefreshesTheCards', async () => {
+    const list = [detail(summary(1, 'RUNNING'))];
+    const { f, el, api } = await setup(list);
+    buttonByText(el, 'Sao chép thành đợt mới')!.click();
+    await settle(f);
+    type(el, 'name', 'Đợt đang soạn');
+    f.detectChanges();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    list.push(detail(summary(2, 'UPCOMING')));
+    buttonByText(el, 'Tải lại')!.click();
+    await settle(f);
+    expect(ask).not.toHaveBeenCalled();
+    expect(cards(el).length).toBe(3);
+    expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
+    expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt đang soạn');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloadingAfterACampaignFailedToOpenTriesThatOneAgain', async () => {
+    const { f, el, api } = await setup([detail(summary(1, 'RUNNING')), detail(summary(2, 'UPCOMING'))]);
+    api.get.mockRejectedValueOnce(new Error());
+    cards(el)[2].click();
+    await settle(f);
+    expect(el.textContent).toContain('Chưa tải được đợt này. Thử tải lại.');
+    buttonByText(el, 'Tải lại')!.click();
+    await settle(f);
+    expect(api.get.mock.calls.map(c => c[0])).toEqual([1, 2, 2]);
+    expect(cards(el)[2].getAttribute('aria-pressed')).toBe('true');
+  });
 });

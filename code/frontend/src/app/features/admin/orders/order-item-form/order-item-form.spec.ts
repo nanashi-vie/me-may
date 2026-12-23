@@ -1,10 +1,9 @@
 import { shopDay } from '../../../../shared/date-presets/date-presets';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { COMPOSITION_BUFFER_MODE } from '@angular/forms';
 import { NEVER, Observable, Subject, delay, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { appConfig } from '../../../../app.config';
+import { TYPE_WHILE_COMPOSING } from '../../../../shared/typing/typing';
 import { OrderItemForm } from './order-item-form';
 import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
@@ -31,8 +30,7 @@ function setup() {
   };
   TestBed.configureTestingModule({
     providers: [
-      // The app's own typing mode, so these tests fail when it is lost from the app config.
-      appConfig.providers.filter((p) => 'provide' in p && p.provide === COMPOSITION_BUFFER_MODE),
+      TYPE_WHILE_COMPOSING, // as the admin layout provides it
       { provide: OrderApi, useValue: api },
       { provide: BookApi, useValue: books },
     ],
@@ -303,6 +301,24 @@ describe('OrderItemForm', () => {
     expect(c.requestClose()).toBe(false);
     expect(c.visible()).toBe(true);
   });
+  it('after another device changed the order: focus goes to the reload button, then to the save button', async () => {
+    const { f, c } = setup();
+    document.body.appendChild(f.nativeElement);
+    f.autoDetectChanges();
+    const draft = { status: 'DRAFT', version: 1, items: [item] } as unknown as OrderDetail;
+    c.open(draft, item);
+    await f.whenStable();
+    c.conflict.set(true);
+    await f.whenStable();
+    expect(document.activeElement?.textContent?.trim()).toBe('Tải lại dữ liệu đơn');
+    c.refreshing.set(true);
+    await f.whenStable();
+    c.rebase({ ...draft, version: 2 });
+    c.refreshing.set(false);
+    await f.whenStable();
+    expect(document.activeElement?.textContent?.trim()).toBe('Lưu dòng sách');
+    f.nativeElement.remove();
+  });
   describe('manual title suggestions', () => {
     const draft = { status: 'DRAFT', version: 1, items: [] } as unknown as OrderDetail;
     afterEach(() => vi.useRealTimers());
@@ -393,6 +409,30 @@ describe('OrderItemForm', () => {
       button('Thử lại')!.click();
       await vi.advanceTimersByTimeAsync(400);
       expect(text()).toContain('MM-000006');
+    });
+    it('puts the cursor back in the title when "Thử lại" goes away', async () => {
+      const { f, type, button } = await manual(() => throwError(() => new Error('offline')));
+      document.body.appendChild(f.nativeElement);
+      await type('sách cuối');
+      button('Thử lại')!.focus();
+      button('Thử lại')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.activeElement?.getAttribute('name')).toBe('title');
+      f.nativeElement.remove();
+    });
+    it('announces the result in one line instead of reading every suggestion', async () => {
+      const { f, type } = await manual(() => of(result({ ...book, exact: true }, { ...book, id: '8', title: 'Sách cuối tuần' })));
+      const status = () => f.nativeElement.querySelector('.match-status')!;
+      expect(status().getAttribute('role')).toBe('status');
+      expect(status().textContent).toBe('');
+      await type('sách cuối');
+      expect(status().textContent).toBe('Có 1 sách trùng tên và 1 sách tên gần giống trên website.');
+      expect(f.nativeElement.querySelector('.matches').closest('[aria-live]')).toBeNull();
+    });
+    it('names the book in every "Chọn sách này"', async () => {
+      const { type, button } = await manual(() => of(result(book)));
+      await type('sách cuối');
+      expect(button('Chọn sách này')!.getAttribute('aria-label')).toBe(`Chọn sách này: ${book.title}, ${book.bookCode}`);
     });
     it('still checks a new title after a failure', async () => {
       const { c, api, type } = await manual(() => throwError(() => new Error('offline')));
@@ -736,6 +776,19 @@ describe('OrderItemForm', () => {
         t.c.comboStockChanged();
         await t.settle();
         expect(t.el.querySelector('.combo-line')).toBeNull();
+      });
+      it('says the picked combo cannot be sold any more instead of keeping the old refusal', async () => {
+        const t = await start();
+        await pickCombo(t);
+        t.api.comboPicker.mockReturnValue(of([]).pipe(delay(0)));
+        t.c.fieldErrors.set({ 'items[0].bookCopyId': ['MM-000001 đã hết.'] });
+        t.c.comboStockChanged();
+        t.c.error.set('Sách không còn đủ số lượng. Kiểm tra tồn trước khi thử lại.');
+        await new Promise((done) => setTimeout(done));
+        await t.settle();
+        expect(t.c.error()).toBe('Combo vừa chọn không còn bán được. Chọn combo khác.');
+        expect(t.c.fieldErrors()).toEqual({});
+        expect(t.el.textContent).not.toContain('Sách không còn đủ số lượng');
       });
       it('clears the refusal once another combo is picked', async () => {
         const t = await start();

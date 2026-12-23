@@ -507,11 +507,11 @@ export class OrderList {
       order.filter((s) => (s === value ? on : list.includes(s))),
     );
   }
-  readonly headerMenu = [
+  readonly headerMenu = computed(() => [
     { key: 'lots', label: 'Quản lý lô' },
-    { key: 'export', label: 'Xuất Excel' },
+    { key: 'export', label: this.exportBusy() ? 'Đang tải file Excel…' : 'Xuất Excel', disabled: this.exportBusy() },
     { key: 'reimport', label: 'Nhập lại', link: '/admin/orders/nhap-doi-chieu' },
-  ];
+  ]);
   runHeaderAction(key: string) {
     if (key === 'lots') this.lotManager()?.open();
     if (key === 'export') this.openExport();
@@ -562,10 +562,7 @@ export class OrderList {
       .subscribe({
         next: (response) => {
           if (epoch !== this.auth.epoch()) return;
-          if (!response.body?.size) {
-            this.exportError.set('Không xuất được file. Vui lòng thử lại.');
-            return;
-          }
+          if (!response.body?.size) return this.exportRefused('Không xuất được file. Vui lòng thử lại.');
           const name = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
           const url = URL.createObjectURL(response.body);
           const link = this.document.createElement('a');
@@ -573,7 +570,7 @@ export class OrderList {
           link.download = name ?? 'me-may-don-hang.xlsx';
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 0);
-          this.closeExport();
+          if (this.exportOpen()) this.closeExport();
         },
         error: (e: HttpErrorResponse) => void this.exportFailed(e, epoch),
       });
@@ -590,7 +587,12 @@ export class OrderList {
         /* keep the generic message */
       }
     }
-    if (epoch === this.auth.epoch()) this.exportError.set(message);
+    if (epoch === this.auth.epoch()) this.exportRefused(message);
+  }
+  /** The box may be closed by now: without it, a missing file would have no reason. */
+  private exportRefused(message: string) {
+    this.exportError.set(message);
+    this.exportOpen.set(true);
   }
   canLeave() {
     return true;

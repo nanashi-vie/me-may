@@ -26,7 +26,7 @@ Fixture CSV và wireframe M0 được giữ làm bằng chứng thiết kế tr�
 | variants | BookVariant | Ít nhất một dòng: UUID ổn định, tên tối đa100 ký tự, stock nguyên0..999999, thứ tự; không xóa dòng đã lưu |
 | slug | Listing | Duy nhất, ổn định; chứa code khi cần tránh trùng tên |
 | price_min_vnd, price_max_vnd | Listing | Hai đầu khoảng giá nguyên VND 1..999999999999, min≤max (cho bằng nhau), không suy từ ảnh; hiển thị “Giá sẽ thay đổi dựa vào tình trạng sách cụ thể.” |
-| weight_g | BookCopy | Gram nguyên dương, tối đa 9007199254740991; bắt buộc khi xuất bản; mọi ARCHIVED được thiếu. Sách cũ null không tự ẩn; public bỏ trường chưa biết |
+| weight_g | BookCopy | Gram nguyên dương, tối đa 9007199254740991; bắt buộc khi xuất bản; mọi ARCHIVED được thiếu. Sách cũ null không tự ẩn, vẫn sửa được khi để null; public bỏ trường chưa biết |
 | description | Listing | Nội dung giới thiệu theo dữ liệu có; không tự gán chứng chỉ/reading level |
 | publication_status | Listing | PUBLISHED / ARCHIVED; độc lập availability |
 | age_groups | Mapping listing | Chọn nhiều nhóm trong 0–3 / 4–6 / 7–9 / 10+; để trống nếu chưa xác định, không tự suy từ mức đọc |

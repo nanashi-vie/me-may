@@ -9,7 +9,7 @@ agent, owner chưa nói tới; phần còn lại owner yêu cầu hoặc đã ch
 - Tách đơn: chọn vài cuốn bằng ô tích, chuyển sang một đơn mới của cùng khách, không phải
   xóa rồi nhập lại. Cách hiểu của agent: khách muốn lấy trước một phần, phần còn lại keep tiếp.
 
-Không làm: gộp đơn, chuyển sách sang đơn đã có hoặc sang khách khác, chia một đơn thành nhiều
+Không làm: gộp đơn, chuyển sách sang đơn đã có (23/12 mở ở [ORDER-SPLIT-02](ORDER_SPLIT_EXISTING.md)) hoặc sang khách khác, chia một đơn thành nhiều
 kiện, tách đơn Đang đóng gói/Hoàn tất/Đã hủy, đổi cách tính phí ship.
 
 ## 2. Các cách đã cân nhắc

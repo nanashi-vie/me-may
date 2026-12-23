@@ -122,13 +122,10 @@ public class BookImportV5Plan {
         }
         boolean published=cur.publication()==Publication.PUBLISHED;
         var errors=new LinkedHashMap<String,List<String>>();
-        try { if(published)validation.validateWrite(w); else validation.validateArchived(w); }
+        if(published)errors.putAll(validation.publishedErrors(w,cur.cells().get("the_loai"),
+                !cur.cells().get("kieu_bia").isEmpty(),!cur.cells().get("trong_luong_g").isEmpty()));
+        else try { validation.validateArchived(w); }
         catch(AdminApiException e){errors.putAll(e.fieldErrors);}
-        if(published) {
-            validation.metadataErrors(w).forEach(errors::putIfAbsent);
-            if((!cur.cells().get("kieu_bia").isEmpty() || changed.contains("the_loai")) && BookValidation.usesBinding(w.categoryCode()) && w.binding()==null)
-                errors.putIfAbsent("binding",List.of("Chọn Paperback hoặc Hardcover"));
-        }
         errors.forEach((field,messages)->messages.forEach(m->check.add(COLUMNS.getOrDefault(field,field),"invalid",m)));
         return new PlannedWrite(cur.id(),cur.version(),w,new BookEntryInput.Options(changed.contains("ghi_chu_noi_bo"),w.conditionNote(),
                 changed.contains("tinh_trang"),changed.contains("don_gia_kg"),unit,changed.contains("ton_kho"),stock,false,

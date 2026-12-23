@@ -387,6 +387,7 @@ Contract UI/dirty/modal/search/role tại [CUSTOMERS](CUSTOMERS.md);
 - Switch 60×44px bên trái ngôn ngữ (cả desktop/mobile; trên `≤720px` thu gọn còn 48×38px scale ~0.78 nhưng vẫn giữ hiện tên `Mẹ Mây` cạnh logo tròn ở cả màn `≤420px`). Chỉ phần khách, admin/login giữ sáng.
 - Sáng mặc định; nhớ light/dark qua localStorage memay.theme.v1. Không tự theo
   hệ điều hành, không lưu tài khoản/backend; storage lỗi vẫn chuyển trong phiên.
+  Xóa dữ liệu ở trang bảo mật thì về sáng và tiếng Việt ngay, không cần tải lại.
 - Thay đổi23/11: bỏ Rive, dùng switch CSS/SVG thuần (Uiverse jolly-chicken-91,
   MIT) có sẵn trong HTML SSR; click/Enter/Space, theme là nguồn trạng thái.
 - Không tải runtime/WASM/canvas; reduced motion tắt mọi animation/transition.

@@ -23,6 +23,7 @@ export const listedLot = (lots: readonly string[], label: string) => {
 export function orderError(e: HttpErrorResponse): string {
   const errors: Record<string, string> = {
     version_conflict: 'Đơn đã thay đổi. Tải lại dữ liệu trước khi lưu.',
+    target_changed: 'Đơn nhận sách vừa thay đổi. Xem lại rồi bấm lần nữa.',
     stock_conflict: 'Sách không còn đủ số lượng. Kiểm tra tồn trước khi thử lại.',
     stock_changed: 'Tồn vừa thay đổi. Kiểm tra số mới rồi xác nhận lại.',
     stock_capacity_conflict: 'Chưa thể nhập lại tồn vì vượt sức chứa. Kiểm tra số tồn của sách.',

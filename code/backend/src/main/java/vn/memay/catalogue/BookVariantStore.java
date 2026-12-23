@@ -19,13 +19,12 @@ public class BookVariantStore {
                 (r, n) -> new VariantView(r.getString(1), r.getString(2), r.getLong(3)), bookId);
     }
 
-    public long stockLimit(long bookId) {
-        return Math.min(9007199254740991L,(long)read(bookId).size()*999999L);
+    public static long stockLimit(List<VariantView> rows) {
+        return Math.min(9007199254740991L,(long)rows.size()*999999L);
     }
 
-    public List<VariantWrite> pooledRows(long bookId,long stock) {
-        var rows=read(bookId);
-        long limit=Math.min(9007199254740991L,(long)rows.size()*999999L);
+    public static List<VariantWrite> pooledRows(List<VariantView> rows,long stock) {
+        long limit=stockLimit(rows);
         if(stock<0 || stock>limit) throw AdminApiException.field("stock","Stock exceeds available row capacity");
         long delta=stock-rows.stream().mapToLong(VariantView::stock).sum();
         var values=new ArrayList<>(rows.stream().map(v -> new VariantWrite(v.id(),v.name(),v.stock())).toList());
@@ -43,15 +42,19 @@ public class BookVariantStore {
         return List.copyOf(values);
     }
 
-    public List<VariantView> save(long bookId, List<VariantWrite> rows) {
-        var existing = read(bookId).stream().map(VariantView::id).collect(java.util.stream.Collectors.toSet());
+    /** saved: the rows the book has now, read while the book is locked (none for a new book). */
+    public void save(long bookId, List<VariantView> saved, List<VariantWrite> rows) {
+        var existing = saved.stream().map(VariantView::id).collect(java.util.stream.Collectors.toSet());
         var incoming = rows.stream().map(VariantWrite::id).filter(Objects::nonNull)
                 .collect(java.util.stream.Collectors.toSet());
         if (!existing.equals(incoming))
             throw AdminApiException.field("variants", "Giữ đủ các biến thể đã lưu của sách này");
+        if (rows.equals(saved.stream().map(v -> new VariantWrite(v.id(), v.name(), v.stock())).toList()))
+            return;
         // Clear names in this transaction to permit swapping names without a transient
         // unique conflict.
-        jdbc.update("update book_variant set name=null where book_copy_id=?", bookId);
+        if (saved.size() > 1)
+            jdbc.update("update book_variant set name=null where book_copy_id=?", bookId);
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
             if (row.id() == null)
@@ -61,6 +64,5 @@ public class BookVariantStore {
                 jdbc.update("update book_variant set name=?,stock=?,sort_order=? where id=? and book_copy_id=?",
                         row.name(), row.stock(), i, UUID.fromString(row.id()), bookId);
         }
-        return read(bookId);
     }
 }

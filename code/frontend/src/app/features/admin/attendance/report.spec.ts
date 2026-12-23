@@ -258,3 +258,26 @@ it('exports Excel via the modal dialog from any unlocked tab', async () => {
   expect(dialog.open).toBe(false);
   click.mockRestore();
 });
+
+it('keeps the export dialog for the answer when a second Escape closes it during the download', async () => {
+  const { api, root, unlock, settle } = await setup();
+  await unlock();
+  let refuse: (error: unknown) => void = () => undefined;
+  api.excel.mockImplementation(() => new Promise<Blob>((_, reject) => { refuse = reject; }));
+  const dialog = root().querySelector<HTMLDialogElement>('dialog.export-dialog')!;
+  const press = async (text: string) => {
+    [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!.click();
+    await settle();
+  };
+  await press('Xuất Excel');
+  await press('Tải xuống Excel');
+  dialog.open = false;
+  dialog.dispatchEvent(new Event('close'));
+  expect(dialog.open).toBe(true);
+  refuse(new HttpErrorResponse({ status: 500 }));
+  await settle();
+  expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+  await press('Hủy');
+  dialog.dispatchEvent(new Event('close'));
+  expect(dialog.open).toBe(false);
+});

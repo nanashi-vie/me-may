@@ -91,6 +91,11 @@ export class QuickNotes {
       const opened = this.opened();
       if (opened && opened.kind !== 'all' && !this.rows().length) untracked(() => this.close());
     });
+    // A pressed note is on screen with its new words, so another device cannot light it again.
+    effect(() => {
+      const opened = this.opened();
+      if (opened?.pinned && opened.id && this.store.unseen().has(opened.id)) untracked(() => this.store.markSeen(opened.id!));
+    });
     effect(() => {
       this.rail();
       untracked(() => this.close());

@@ -1,4 +1,4 @@
-<dialog #dialog aria-labelledby="shift-edit-title" (cancel)="cancel($event)">
+<dialog #dialog aria-labelledby="shift-edit-title" (cancel)="cancel($event)" (close)="closed()">
   @if (shift(); as current) {
     <form (ngSubmit)="save()">
       <h2 id="shift-edit-title">Sửa ca</h2>

@@ -313,7 +313,7 @@ Page={items,page,size,totalElements,totalPages}, không trả entity trực ti�
 | PATCH /{id}/items/{itemId} | quantity/giá/weight + version/requestId; giảm quantity khi KEEPING phải có reason |
 | PUT /{id}/items/{itemId}/check | `{version, checked}` → 204; lưu người/giờ, không tăng version; 409 khi version cũ hoặc đơn đã bàn giao/hủy |
 | DELETE /{id}/items/{itemId} | JSON {version,requestId,reason}; KEEPING bắt reason không trắng, tối đa1000; UI confirm |
-| POST /{id}/corrections | Chỉ COMPLETED: `{version,requestId,reason≤300,changes[{op ADD/UPDATE/REMOVE,itemId,line}]}`; tồn/reservation theo chênh lệch, một note `ORDER_CORRECTED`. `POST /{id}/split` (DRAFT/KEEPING) tách đơn: [ORDER_ITEMS §9](ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) |
+| POST /{id}/corrections | Chỉ COMPLETED: `{version,requestId,reason≤300,changes[{op ADD/UPDATE/REMOVE,itemId,line}]}`; tồn/reservation theo chênh lệch, một note `ORDER_CORRECTED`. `POST /{id}/split` (DRAFT/KEEPING) tách sang đơn mới hoặc đơn đã có: [ORDER_ITEMS §9](ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) |
 | GET /sales-export?from&to | OWNER; .xlsx sách đã bán theo ngày bán, tối đa 366 ngày, 400 field `range`, no-store; xem [ORDER_ITEMS §6](ORDER_ITEMS.md) |
 | POST /{id}/payments (multipart), /payments/{paymentId}/void; GET /payments/{paymentId}/proof | Nhận cọc/hoàn tiền kèm ảnh, VOID có lý do, đọc ảnh chỉ OWNER |
 | POST /{id}/keep, /extend-keep | Kiểm cọc/reserve hoặc gia hạn có lý do |

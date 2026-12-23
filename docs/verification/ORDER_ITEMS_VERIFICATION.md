@@ -102,3 +102,16 @@ Tách từ [ORDER_VERIFICATION](ORDER_VERIFICATION.md) ngày 11/12/2026. Contrac
   WebP, tổng 351 kB; trang chi tiết sách chưa cuộn chỉ kệ đầu có ảnh, kệ hai tải khi cuộn tới gần; ảnh bill PNG lưu thành JPEG.
 - WebKit: kệ, ảnh, nén bill và lưu lô bằng nút đạt; Enter trong ô lô không gửi form khi thử bằng WebKit, chưa tìm nguyên nhân.
 - **Chưa kiểm:** production; bộ gõ tiếng Việt thật; sửa dòng cũ trống lô và Nhập lại Excel qua giao diện (có test tự động).
+
+## Tách sách sang đơn đã có — 23/12/2026
+
+`ORDER-SPLIT-02`, contract ở [ORDER_ITEMS](../product/ORDER_ITEMS.md) §9.2, tiêu chí ở [spec](../specs/ORDER_SPLIT_EXISTING.md) §6.
+
+- Tự động: backend `verify` 1038 test (0 lỗi, 3 live bỏ qua), frontend 139 file / 1635 test; build và build:workers đạt (3 cảnh báo budget có sẵn).
+- Trình duyệt local (OWNER thử, khách và đơn giả, `me_may_dev`): tách 3 cuốn sang đơn mới rồi chuyển cuốn bị sót sang đúng đơn đó, không có
+  đơn thứ ba, 860.000đ chia 800.000/60.000đ thành hai cặp chuyển; đơn nhận bị sửa ở nơi khác giữa chừng → báo, tự đọc lại, bấm lần nữa thì
+  xong; cảnh báo khác người nhận; đơn Đang đóng gói bị khóa; nhãn Quá hạn; chọn bằng mũi tên, Esc đóng và focus về nút, xong thì focus
+  vào Mở đơn; 375 px không tràn.
+- Lỗi thấy trên trình duyệt, đã sửa: hàng chọn đơn cao 66 px vì ô tròn nhận chiều cao ô nhập của form admin.
+- **Chưa kiểm:** production; Safari/Firefox; sách website và cuốn Thiếu tồn trên giao diện (có test backend và test component); chưa có review độc lập.
+- Dữ liệu thử đã xóa khỏi `me_may_dev` (3 đơn, 1 khách); số DH-000028 tới DH-000030 bị bỏ qua, audit của chúng còn.

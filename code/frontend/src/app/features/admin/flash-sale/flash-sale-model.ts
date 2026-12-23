@@ -26,6 +26,15 @@ export function parseBookCodes(text: string): string[] {
   return [...new Set(codes)];
 }
 
+/** Server errors name rows by position: drops those of the removed row and moves the later ones up. */
+export function errorsWithoutRow(errors: Record<string, string[]>, index: number): Record<string, string[]> {
+  return Object.fromEntries(Object.entries(errors).flatMap(([key, value]) => {
+    const [, at, field] = /^items\[(\d+)\](.*)$/.exec(key) ?? [];
+    if (at === undefined || Number(at) < index) return [[key, value]];
+    return Number(at) === index ? [] : [[`items[${Number(at) - 1}]${field}`, value]];
+  }));
+}
+
 export function suggestedPrice(pricePerKg: number | null, weightG: number | null): number | null {
   if (pricePerKg === null || weightG === null) return null;
   return calculatedBookPrices(pricePerKg, weightG)?.priceMinVnd ?? null;

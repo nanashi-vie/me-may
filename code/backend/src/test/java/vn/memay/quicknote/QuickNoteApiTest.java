@@ -7,10 +7,14 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import vn.memay.cache.PublicCacheInvalidation;
 import vn.memay.support.AdminHttpClient;
@@ -23,6 +27,8 @@ class QuickNoteApiTest extends CatalogueTestSupport {
     private static final String BASE = "/api/v1/admin/quick-notes";
     @Value("${local.server.port}") int port;
     @MockitoSpyBean PublicCacheInvalidation cache;
+    @Autowired QuickNoteService notes;
+    @Autowired PlatformTransactionManager transactions;
     private AdminHttpClient api;
 
     @BeforeEach void login() throws Exception {
@@ -192,6 +198,22 @@ class QuickNoteApiTest extends CatalogueTestSupport {
         long version = ok(done(first, 0, true)).path("version").asLong();
         created(body("text", "Thay chỗ", "ttlHours", 24));
         failed(done(first, version, false), 409, "quick_note_limit");
+    }
+
+    /** Two devices may save at the same moment: the second must count the note of the first, not the 49 before it. */
+    @Test void twoSavesAtOnceCannotPassTheLimit() throws Exception {
+        for (int i = 0; i < 49; i++)
+            jdbc.update("insert into quick_note(note_text,expires_at,content_updated_at,created_at,updated_at) values('x',now()+interval '1 day',now(),now(),now())");
+        try (var other = Executors.newSingleThreadExecutor()) {
+            Future<HttpResponse<String>> second = new TransactionTemplate(transactions).execute(open -> {
+                notes.create(new QuickNoteDtos.CreateRequest("Thứ 50", null, 24), owner);
+                var sent = other.submit(() -> post(body("text", "Thứ 51", "ttlHours", 24)));
+                assertThatThrownBy(() -> sent.get(700, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                return sent;
+            });
+            failed(second.get(10, TimeUnit.SECONDS), 409, "quick_note_limit");
+        }
+        assertThat(items()).hasSize(50);
     }
 
     @Test void staffReadsOnlyAndAnonymousNothing() throws Exception {

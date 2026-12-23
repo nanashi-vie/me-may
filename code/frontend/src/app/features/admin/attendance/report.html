@@ -102,7 +102,7 @@
       </div>
     }
   }
-  <dialog #exportDialog class="export-dialog" aria-labelledby="export-title" (cancel)="cancelExport($event)">
+  <dialog #exportDialog class="export-dialog" aria-labelledby="export-title" (cancel)="cancelExport($event)" (close)="exportClosed()">
     <form (ngSubmit)="download()">
       <div class="export-head">
         <h2 id="export-title">Xuất bảng công Excel</h2>

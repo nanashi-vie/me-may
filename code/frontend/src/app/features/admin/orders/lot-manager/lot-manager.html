@@ -30,8 +30,8 @@
             <div class="line">
               <strong>{{ lot.name }}</strong>
               <span>{{ lot.books }} cuốn</span>
-              <button type="button" class="text-button" [disabled]="busy()" (click)="begin({ kind: 'rename', id: lot.id }, lot.name)">Đổi tên</button>
-              <button type="button" class="text-button danger-text" [disabled]="busy()" (click)="begin({ kind: 'delete', id: lot.id })">Xóa</button>
+              <button type="button" class="text-button" [attr.aria-label]="'Đổi tên ' + lot.name" [disabled]="busy()" (click)="begin({ kind: 'rename', id: lot.id }, lot.name)">Đổi tên</button>
+              <button type="button" class="text-button danger-text" [attr.aria-label]="'Xóa ' + lot.name" [disabled]="busy()" (click)="begin({ kind: 'delete', id: lot.id })">Xóa</button>
             </div>
             @if (doing(lot, 'rename')) {
               <ng-container [ngTemplateOutlet]="nameForm" [ngTemplateOutletContext]="{ $implicit: 'Lưu tên' }" />
@@ -58,7 +58,7 @@
                 }
                 <ng-container [ngTemplateOutlet]="problem" />
                 <div class="actions">
-                  <button type="button" class="secondary" [disabled]="busy()" (click)="start(null)">Hủy</button>
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="cancel()">Hủy</button>
                   <button type="button" class="primary" [disabled]="busy() || (!!lot.books && !target())" (click)="remove(lot)">
                     {{ lot.books ? 'Gộp và xóa' : 'Xóa lô' }}
                   </button>
@@ -94,7 +94,7 @@
     }
     <ng-container [ngTemplateOutlet]="problem" />
     <div class="actions">
-      <button type="button" class="secondary" [disabled]="busy()" (click)="start(null)">Hủy</button>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="cancel()">Hủy</button>
       <button type="submit" class="primary" [disabled]="busy() || !name().trim()">{{ action }}</button>
     </div>
   </form>

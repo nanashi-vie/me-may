@@ -25,6 +25,7 @@
   span { margin: 0; }
   input { width: 72px; min-height: 36px; padding: 4px 8px; text-align: right; }
 }
+.elsewhere { margin: 12px 0; border-color: #d97706; background: #fff7ed; overflow-wrap: anywhere; }
 .transfer > span { font-weight: 700; }
 .split-result {
   // The shared tables of orders.scss are wide and scroll; this one must fit the dialog.

@@ -96,7 +96,7 @@
           <div class="finder">
             <input type="search" class="finder-input" autocomplete="off" aria-label="Tìm sách để thêm"
               placeholder="Nhập mã MM hoặc tên sách, Enter để thêm" role="combobox" aria-autocomplete="list"
-              aria-controls="combo-book-results" [attr.aria-expanded]="results().length > 0"
+              [attr.aria-controls]="results().length ? 'combo-book-results' : null" [attr.aria-expanded]="results().length > 0"
               [attr.aria-activedescendant]="results().length && active() >= 0 ? 'combo-book-' + active() : null"
               [ngModel]="query()" (ngModelChange)="onQuery($event)" (keydown)="key($event)" (blur)="active.set(-1)" name="finder" />
             @if (results().length) {

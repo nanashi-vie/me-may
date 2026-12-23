@@ -152,6 +152,9 @@ export class OrderItemForm {
   today = shopDay();
   private initial = '';
   constructor() {
+    effect(() => {
+      if (this.conflict() && this.visible()) this.focusAfterRender('.reload-order');
+    });
     // The fields are disabled while the order reloads, so the cursor waits for that.
     effect(() => {
       if (!this.wantFocus() || !this.visible() || this.locked() || this.refreshing()) return;
@@ -507,6 +510,15 @@ export class OrderItemForm {
   }
   retryMatch() {
     this.check(this.model.title.trim());
+    this.focusAfterRender('input[name=title]');
+  }
+  /** One line for a screen reader; the list itself has pictures and buttons, too long to read out on every change. */
+  matchStatus(): string {
+    if (this.matchState() === 'checking') return 'Đang kiểm tra sách tương tự…';
+    if (this.matchState() === 'failed') return 'Chưa kiểm tra được sách tương tự.';
+    const same = this.exactMatches().length && `${this.exactMatches().length} sách trùng tên`;
+    const near = this.nearMatches().length && `${this.nearMatches().length} sách tên gần giống`;
+    return same || near ? `Có ${[same, near].filter(Boolean).join(' và ')} trên website.` : '';
   }
   private check(title: string) {
     this.match.set(null);
@@ -528,6 +540,8 @@ export class OrderItemForm {
   }
   rebase(order: OrderDetail) {
     this.order = order;
+    // The reload button goes away with the conflict.
+    if (this.conflict()) this.focusAfterRender('.form-footer .primary');
     this.conflict.set(false);
     this.error.set('');
     this.stockChanged();
@@ -570,6 +584,11 @@ export class OrderItemForm {
   /** A combo picked by hand: the refusal of the one before is gone. */
   comboChosen() {
     this.error.set('');
+    this.fieldErrors.set({});
+  }
+  /** The refusal spoke of books that are no longer on screen: say what to do now instead. */
+  comboGone() {
+    this.error.set('Combo vừa chọn không còn bán được. Chọn combo khác.');
     this.fieldErrors.set({});
   }
   private writable() {

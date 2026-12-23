@@ -329,8 +329,10 @@ thật): file xuất 125 KB, nên biên 10 MiB và 2000 dòng dư rộng. Số �
 
 **Lưu ý vận hành.** Sau khi nhập làm đổi `trong_luong_g` hoặc `don_gia_kg` (giá tính lại), version
 và giá trong DB đã khác file cũ, nên nhập lại đúng file đó báo xung đột ở dòng ấy: xuất lại trước
-khi sửa tiếp. Sách Ẩn hoặc legacy có giá trị đang lưu không hợp lệ (ví dụ thiếu trọng lượng) bị
-từ chối khi một ô khác trên dòng đó đổi, giống bấm Lưu trong editor.
+khi sửa tiếp. Sách Ẩn hoặc legacy có giá trị đang lưu không hợp lệ bị từ chối khi một ô khác trên
+dòng đó đổi, giống bấm Lưu trong editor. Riêng sách đang đăng vốn thiếu trọng lượng hoặc kiểu bìa
+thì vẫn nhập được khi để trống như cũ (23/12/2026). Mỗi cuốn vẫn lưu qua cùng đường lưu với editor,
+tối đa 17 câu SQL một cuốn; biên nhận ghi một lần cho cả file.
 
 **Hướng đã cân nhắc (owner chọn A, 29/11/2026).** A: một định dạng V5 dùng chung xuất/nhập, có mã
 thì sửa, không mã thì tạo (chọn: đúng ý "y chang", một nút). B: chức năng cập nhật hàng loạt riêng

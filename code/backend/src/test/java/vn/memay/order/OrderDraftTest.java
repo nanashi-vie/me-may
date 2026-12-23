@@ -89,6 +89,13 @@ class OrderDraftTest extends OrderTestSupport {
   var b=ready();
   assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(2L,UUID.randomUUID(),"CATALOG",b.id(),null,1000L,1L,100L,null,null,null,"L","BOARD_BOOK"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->{assertThat(e.status).isEqualTo(400);assertThat(e.fieldErrors).containsKey("categoryCode");});
  }
+ @Test void sendingAnOutsideBookWithoutACategoryAgainAddsItOnce(){
+  long id=draft();var request=new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Sent twice",1000L,1L,100L,null,null,null,"L",null);
+  drafts.addItem(id,request,owner);drafts.addItem(id,request,owner);
+  assertThat(orders.require(id,false).items()).singleElement().satisfies(i->assertThat(i.categoryCode()).isNull());
+  // The same request with a category is another request, not a retry.
+  assertThatThrownBy(()->drafts.addItem(id,new ItemRequest(0L,request.requestId(),"MANUAL",null,"Sent twice",1000L,1L,100L,null,null,null,"L","PICTURE_BOOK"),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.status).isEqualTo(409));
+ }
  @Test void orderSearchMatchesCustomerSocialChannels(){
   long id=draft();jdbc.update("update customer set zalo_name='Huyền Hab',tiktok_id='em bé hyhy',threads_id='minh.threads' where id=(select customer_id from orders where id=?)",id);
   for(String q:List.of("hyhy","@em bé","huyền hab","MINH.THREADS"))

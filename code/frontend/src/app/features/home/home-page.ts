@@ -6,10 +6,8 @@ import {
   RESPONSE_INIT,
   DestroyRef,
   ViewChild,
-  PLATFORM_ID,
   computed,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
 import { HeroCarousel } from './hero-carousel';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -17,12 +15,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PublicSkeleton } from '../catalogue/public-skeleton/public-skeleton';
 import { PublicApi } from '../catalogue/public-api';
 import { FlashSale, HomeData } from '../catalogue/public.models';
+import { refreshAtSaleBoundary } from '../catalogue/sale-refresh';
 import { PublicClock } from '../catalogue/public-clock';
 import {
   countdown,
   countdownParts,
-  saleBoundary,
-  saleRefreshDelay,
 } from '../catalogue/catalogue-state';
 import { BookCarousel } from '../catalogue/book-carousel/book-carousel';
 import { TopicStrip } from './topic-strip/topic-strip';
@@ -78,9 +75,6 @@ export class HomePage {
     const left = Date.parse(s.upcoming.startsAt) - (this.clock.now() || Date.parse(s.serverNow));
     return left <= 24 * 3_600_000 ? Math.max(0, left) : null;
   });
-  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private reached = '';
-  private refreshTimer?: ReturnType<typeof setTimeout>;
   constructor() {
     this.syncMetadata();
     effect(() => {
@@ -89,18 +83,10 @@ export class HomePage {
     });
     this.load();
     this.loadSale();
-    this.destroy.onDestroy(() => clearTimeout(this.refreshTimer));
-    // Sale start or end reached: re-fetch once per boundary after a random 1–3 s back-off;
-    // shelves are reloaded too because their book prices depend on the running campaign.
-    effect(() => {
-      const at = saleBoundary(this.sale());
-      if (!this.browser || !at || this.reached === at || this.clock.now() < Date.parse(at)) return;
-      this.reached = at;
-      clearTimeout(this.refreshTimer);
-      this.refreshTimer = setTimeout(() => {
-        this.loadSale();
-        this.load(true);
-      }, saleRefreshDelay());
+    // Shelves are reloaded too because their book prices depend on the running campaign.
+    refreshAtSaleBoundary(this.sale, () => {
+      this.loadSale();
+      this.load(true);
     });
   }
   /** `silent` keeps the shelves on screen during a countdown boundary refresh. */

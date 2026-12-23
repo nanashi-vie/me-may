@@ -743,9 +743,9 @@
           }
           @if (splitDone(); as s) {
             <div class="split-done" role="status">
-              <p>Đã tách {{ s.books }} cuốn sang {{ s.orderCode }}</p>
+              <p>{{ s.moved ? 'Đã chuyển' : 'Đã tách' }} {{ s.books }} cuốn sang {{ s.orderCode }}</p>
               <div class="actions">
-                <a [routerLink]="['/admin/orders', s.id]">Mở đơn mới</a>
+                <a [routerLink]="['/admin/orders', s.id]">{{ s.moved ? 'Mở đơn' : 'Mở đơn mới' }}</a>
                 <button type="button" class="text-button neutral" aria-label="Đóng thông báo tách đơn" (click)="splitDone.set(null)">Đóng</button>
               </div>
             </div>
@@ -760,7 +760,7 @@
                 }
               </p>
               <div class="actions">
-                <button type="button" class="dark small split-open" [disabled]="busy() || !!pending()" (click)="openSplit()">Tách sang đơn mới</button>
+                <button type="button" class="dark small split-open" [disabled]="busy() || !!pending()" (click)="openSplit()">Tách đơn</button>
                 <button type="button" class="secondary small" [disabled]="busy() || !!pending()" (click)="clearPicked()">Bỏ chọn</button>
               </div>
             </div>
@@ -845,10 +845,10 @@
                       <td>
                         <div class="actions">
                           @if (state === 'removed') {
-                            <button class="text-button neutral" [disabled]="busy()" (click)="undoRow(row.key)">Hoàn tác</button>
+                            <button class="text-button neutral" [attr.aria-label]="'Hoàn tác ' + item.titleSnapshot" [disabled]="busy()" (click)="undoRow(row.key)">Hoàn tác</button>
                           } @else {
-                            <button class="text-button neutral" [disabled]="busy()" (click)="openCorrectionItem(row)">Sửa</button>
-                            <button class="text-button danger-text" [disabled]="busy()" (click)="removeRow(row.key)">Xóa</button>
+                            <button class="text-button neutral" [attr.aria-label]="'Sửa ' + item.titleSnapshot" [disabled]="busy()" (click)="openCorrectionItem(row)">Sửa</button>
+                            <button class="text-button danger-text" [attr.aria-label]="'Xóa ' + item.titleSnapshot" [disabled]="busy()" (click)="removeRow(row.key)">Xóa</button>
                           }
                         </div>
                       </td>
@@ -927,6 +927,7 @@
                           <div class="actions">
                             <button
                               class="text-button neutral"
+                              [attr.aria-label]="'Sửa ' + item.titleSnapshot"
                               [disabled]="busy() || !!pending()"
                               (click)="itemForm()?.open(d, item)"
                             >
@@ -935,6 +936,7 @@
                             @if (editable()) {
                               <button
                                 class="text-button danger-text"
+                                [attr.aria-label]="'Xóa ' + item.titleSnapshot"
                                 [disabled]="busy() || !!pending()"
                                 (click)="remove(item)"
                               >

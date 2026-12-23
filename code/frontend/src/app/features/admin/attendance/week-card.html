@@ -70,7 +70,7 @@
                 </div>
               </td>
               @if (editable()) {
-                <td class="wc-action-cell"><button type="button" class="edit-btn" (click)="edit.emit(shift)">Sửa</button></td>
+                <td class="wc-action-cell"><button type="button" class="edit-btn" [attr.aria-label]="'Sửa ca ' + dayLabel(day.date, index) + ' ' + clock(shift.startedAt)" (click)="edit.emit(shift)">Sửa</button></td>
               }
             </tr>
           } @empty {

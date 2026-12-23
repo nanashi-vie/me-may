@@ -10,10 +10,10 @@ import {
 } from '@angular/core';
 import { PageMetadata } from '../page-metadata';
 import { BackendStatus } from './backend-status';
+import { PublicTheme } from '../public-theme';
 import { PublicI18n } from '../i18n/public-i18n';
 
 export const SHOP_ZALO_URL = 'https://zalo.me/0703260005';
-const THEME_KEY = 'memay.theme.v1';
 
 /** Full-page public notice while the backend origin is unreachable. */
 @Component({
@@ -60,7 +60,8 @@ const THEME_KEY = 'memay.theme.v1';
 export class OutagePage {
   protected readonly i18n = inject(PublicI18n);
   protected readonly zaloUrl = SHOP_ZALO_URL;
-  protected readonly dark = signal(false);
+  private readonly theme = inject(PublicTheme);
+  protected readonly dark = this.theme.dark;
   protected readonly checking = signal(false);
   private readonly status = inject(BackendStatus);
 
@@ -85,13 +86,7 @@ export class OutagePage {
       doc.documentElement.lang = 'vi';
     });
     this.status.reloadOnRecovery = true;
-    afterNextRender(() => {
-      try {
-        this.dark.set(doc.defaultView?.localStorage?.getItem(THEME_KEY) === 'dark');
-      } catch {
-        /* Storage can be blocked; light theme is fine. */
-      }
-    });
+    afterNextRender(() => this.theme.restore());
   }
 
   protected retry() {

@@ -3,11 +3,21 @@
     @let p = preview();
     @let o = order();
     <header class="heading">
-      <h2 id="split-title">Tách {{ p.books }} cuốn sang đơn mới</h2>
+      <h2 id="split-title">
+        @if (target(); as t) {
+          Chuyển {{ p.books }} cuốn sang {{ t.orderCode }}
+        } @else {
+          Tách {{ p.books }} cuốn{{ choice() ? ' sang đơn mới' : '' }}
+        }
+      </h2>
     </header>
     <p class="muted">
-      Khách: {{ o.customerNameSnapshot }} · đơn mới giữ trạng thái {{ statusLabel(o) }}@if (o.status === 'KEEPING' && keepEnd(o.keepUntil); as end) {, hạn {{ end | date: 'dd/MM/yyyy' : '+0700' }}}
+      Khách: {{ o.customerNameSnapshot }}@if (picker()?.alone()) { · đơn mới giữ trạng thái {{ statusLabel(o) }}@if (o.status === 'KEEPING' && keepEnd(o.keepUntil); as end) {, hạn {{ end | date: 'dd/MM/yyyy' : '+0700' }}}}
     </p>
+    <app-order-split-target [order]="o" [short]="short()" [busy]="busy()" (choice)="choice.set($event)" />
+    @if (elsewhere(); as where) {
+      <p class="notice elsewhere" role="status">{{ target()!.orderCode }} giao tới người nhận hoặc địa chỉ khác: {{ where }}</p>
+    }
     <ul class="split-books">
       @for (l of lines(); track l.itemId) {
         <li>
@@ -34,7 +44,7 @@
     </ul>
     @if (holdsMoney()) {
       <label class="transfer"
-        ><span>Chuyển tiền đã nhận sang đơn mới (VNĐ)</span
+        ><span>Chuyển tiền đã nhận sang {{ target()?.orderCode ?? (choice() ? 'đơn mới' : 'đơn nhận sách') }} (VNĐ)</span
         ><input
           appVndInput
           inputmode="numeric"
@@ -50,29 +60,29 @@
         <tr>
           <td></td>
           <th scope="col">Đơn {{ o.orderCode }}</th>
-          <th scope="col">Đơn mới</th>
+          <th scope="col">{{ target() ? 'Đơn ' + target()!.orderCode : choice() ? 'Đơn mới' : 'Đơn nhận sách' }}</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <th scope="row">Tiền sách</th>
           <td>{{ money(p.goodsLeft) }}</td>
-          <td>{{ money(p.goods) }}</td>
+          <td>{{ choice() ? money(p.goods) : '—' }}</td>
         </tr>
         <tr>
           <th scope="row">Phí ship</th>
           <td>{{ o.shippingFee === null ? 'Chưa có' : money(o.shippingFee) }}</td>
-          <td>Chưa có</td>
+          <td>{{ !choice() ? '—' : target()?.shippingFee == null ? 'Chưa có' : money(target()!.shippingFee) }}</td>
         </tr>
         <tr>
           <th scope="row">Đã nhận</th>
           <td>{{ money(p.paidLeft) }}</td>
-          <td>{{ money(p.paidNew) }}</td>
+          <td>{{ choice() ? money(p.paidNew) : '—' }}</td>
         </tr>
         <tr class="due">
           <th scope="row">Còn thu</th>
           <td>{{ due(p.dueLeft) }}</td>
-          <td>{{ due(p.dueNew) }}</td>
+          <td>{{ choice() ? due(p.dueNew) : '—' }}</td>
         </tr>
       </tbody>
     </table>
@@ -91,7 +101,7 @@
     }
     <footer class="form-footer">
       <button type="button" class="secondary" [disabled]="busy()" (click)="cancel.emit()">Hủy</button
-      ><button class="primary" [disabled]="!ready() || busy()">Tách đơn</button>
+      ><button class="primary" [disabled]="!ready() || busy()">{{ target() ? 'Chuyển sách' : 'Tách đơn' }}</button>
     </footer>
   </form>
 </dialog>

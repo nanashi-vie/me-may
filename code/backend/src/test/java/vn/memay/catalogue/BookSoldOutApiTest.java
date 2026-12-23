@@ -90,6 +90,31 @@ class BookSoldOutApiTest extends CatalogueTestSupport {
         assertThat(auditCount()).isEqualTo(1);
     }
 
+    @Test void changesOnlyTheBooksThatStillHaveStock() throws Exception {
+        var empty = ready();
+        var one = ready();
+        var three = ready();
+        assertThat(api.send("POST", PATH, body(empty), true).statusCode()).isEqualTo(200);
+        jdbc.update("update book_variant set stock=3 where book_copy_id=?", Long.parseLong(three.id()));
+        jdbc.update("delete from audit_event where action='SOLD_OUT'");
+        var sold = detail(empty);
+
+        var response = api.send("POST", PATH, body(three, sold, one), true);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        var rows = tree(response);
+        assertThat(rows.size()).isEqualTo(3);
+        for (var row : rows) {
+            var after = queries.detail(row.path("id").asLong(), owner);
+            assertThat(row.path("version").asLong()).isEqualTo(after.version());
+            assertThat(after.totalStock()).isZero();
+            assertThat(after.availability()).isEqualTo(BookDtos.Availability.SOLD);
+        }
+        assertThat(detail(empty)).isEqualTo(sold);
+        assertThat(jdbc.queryForList("select target_id||':'||(before_data->>'totalStock')||':'||aggregate_version from audit_event where action='SOLD_OUT' order by target_id", String.class))
+                .containsExactly(one.id() + ":1:" + (one.version() + 1), three.id() + ":3:" + (three.version() + 1));
+    }
+
     @Test void rejectsStaffMissingCsrfTrashedAndInvalidSelections() throws Exception {
         var book = ready();
         assertThat(api.send("POST", PATH, body(book), false).statusCode()).isEqualTo(403);

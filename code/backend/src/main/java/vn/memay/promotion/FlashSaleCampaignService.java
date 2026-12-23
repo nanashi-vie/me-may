@@ -72,7 +72,7 @@ public class FlashSaleCampaignService {
     @Transactional
     public CampaignDetail create(AdminUser actor, CampaignWrite w) {
         access.requireOwner(actor);
-        var s = validateBasics(w);
+        var s = followEnded(validateBasics(w));
         if (!s.endsAt().isAfter(now()))
             throw AdminApiException.field("endsAt", "Giờ kết thúc phải ở tương lai");
         checkOverlap(0, s.startsAt(), s.endsAt());
@@ -271,6 +271,14 @@ public class FlashSaleCampaignService {
         if (w.pricePerKgVnd() != null && (w.pricePerKgVnd() < 1 || w.pricePerKgVnd() > MAX_VND))
             throw AdminApiException.field("pricePerKgVnd", "Đơn giá/kg không hợp lệ");
         return new Basics(name, s, e);
+    }
+
+    /** "Kết thúc ngay" stops at a second, the form picks minutes: starting in that same minute means right after it. */
+    private Basics followEnded(Basics s) {
+        var end = jdbc.queryForObject(
+                "select max(ends_at) from flash_sale_campaign where ends_at<=current_timestamp and ends_at>?::timestamptz and ends_at<date_trunc('minute',?::timestamptz)+interval '1 minute'",
+                (r, n) -> r.getTimestamp(1), Timestamp.from(s.startsAt()), Timestamp.from(s.startsAt()));
+        return end == null || !end.toInstant().isBefore(s.endsAt()) ? s : new Basics(s.name(), end.toInstant(), s.endsAt());
     }
 
     private void checkOverlap(long selfId, Instant s, Instant e) {

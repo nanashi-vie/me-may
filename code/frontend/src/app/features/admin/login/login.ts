@@ -6,10 +6,12 @@ import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PageMetadata } from '../../../core/page-metadata';
+import { TYPE_WHILE_COMPOSING } from '../../../shared/typing/typing';
 
 @Component({
   selector: 'app-login',
   imports: [ReactiveFormsModule, RouterLink],
+  providers: [TYPE_WHILE_COMPOSING],
   templateUrl: './login.html',
 })
 export class Login {

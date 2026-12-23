@@ -60,6 +60,9 @@ describe('showing a tag', () => {
     expect(splitMention('hẹn @Leo', 'Leo')).toEqual({ before: 'hẹn ', tag: '@Leo', after: '' });
     // A decomposed accent still belongs to the letter before it.
     expect(splitMention('@Le\u0301', 'Le').tag).toBe('');
+    // "leo.shop" is another account, while a full stop or dots end a sentence.
+    for (const other of ['@Leo.shop', '@Leo-2', '@Leo_x']) expect(splitMention(other, 'Leo').tag, other).toBe('');
+    for (const same of ['@Leo.', '@Leo. Mai', '@Leo...mai', '@Leo - mai', '@Leo,mai']) expect(splitMention(same, 'Leo').tag, same).toBe('@Leo');
     expect(splitMention('chỉ chữ', null)).toEqual({ before: 'chỉ chữ', tag: '', after: '' });
   });
   it('names a circle by the tag, else by the first letter or digit', () => {
@@ -78,7 +81,7 @@ describe('showing a tag', () => {
 const MIN = 60_000, HOUR = 60 * MIN;
 it.each([
   [30_000, 'còn 1 phút'], [59 * MIN, 'còn 59 phút'], [HOUR, 'còn 1 tiếng'], [8 * HOUR + 10 * MIN, 'còn 9 tiếng'],
-  [24 * HOUR, 'còn 1 ngày'],
+  [23 * HOUR, 'còn 23 tiếng'], [23 * HOUR + 30 * MIN, 'còn 1 ngày'], [24 * HOUR - MIN, 'còn 1 ngày'], [24 * HOUR, 'còn 1 ngày'],
   // The clock here may be up to a minute behind: a new 12-hour note is not 13 hours away.
   [12 * HOUR + 50_000, 'còn 12 tiếng'], [HOUR + 50_000, 'còn 1 tiếng'], [24 * HOUR + 50_000, 'còn 1 ngày'],
   [71.9 * HOUR, 'còn 3 ngày'], [-5, 'còn 1 phút'],

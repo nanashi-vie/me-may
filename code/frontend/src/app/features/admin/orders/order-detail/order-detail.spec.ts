@@ -1950,7 +1950,7 @@ describe('OrderDetail', () => {
         await settle();
       };
       const openDialog = async () => {
-        buttonNamed(t.f, 'Tách sang đơn mới')!.click();
+        buttonNamed(t.f, 'Tách đơn')!.click();
         await settle();
       };
       return { ...t, api, el, settle, boxes, all, pick, bar, dialog, confirm, openDialog };
@@ -2048,6 +2048,61 @@ describe('OrderDetail', () => {
       expect(c.pending()).toBeNull();
       expect(api.detail.mock.calls.length).toBe(reads + 1);
     });
+    describe('into an order that is already there', () => {
+      const there = (id: string) => ({ id, orderCode: 'DH-000' + id, status: 'KEEPING', keepUntil: null, keepWarning: '', totalQuantity: 1, version: 7, shippingFee: null, totals: { goodsTotal: 10000, paidAmount: 0 } });
+      const openWith = async (...ids: string[]) => {
+        const t = await open();
+        t.api.list.mockImplementation((q: any) => of({ items: q.status === 'KEEPING' ? ids.map(there) : [], totalPages: 1 }));
+        t.api.detail.mockImplementation((id: any) => of(id === '1' ? { ...four, version: 4 } : there(id)));
+        t.api.split.mockReturnValue(of({ id: '1', orderCode: 'DH-000001', version: 4, status: 'KEEPING' }));
+        await t.pick('Ant');
+        await t.openDialog();
+        const choose = async (name: string) => {
+          [...t.dialog()!.querySelectorAll('label')].find((l) => l.textContent!.includes(name))!.querySelector('input')!.click();
+          await t.settle();
+        };
+        return { ...t, choose };
+      };
+      it('sends the order with the version on screen and links to it afterwards', async () => {
+        const { api, choose, confirm, dialog, el, bar } = await openWith('150');
+        await choose('DH-000150');
+        await confirm();
+        expect(api.split.mock.calls[0]).toEqual(['1', { items: [{ itemId: 'a', quantity: 1 }], transferAmount: 0, targetOrderId: '150', targetVersion: 7, version: 3, requestId: expect.any(String) }]);
+        expect(dialog()).toBeNull();
+        expect(bar()).toBeUndefined();
+        const done = el.querySelector('.split-done')!;
+        expect(done.textContent).toContain('Đã chuyển 1 cuốn sang DH-000150');
+        expect(done.querySelector('a')!.textContent).toBe('Mở đơn');
+        expect(done.querySelector('a')!.getAttribute('href')).toBe('/admin/orders/150');
+      });
+      it('retries a lost answer as it was, and another order as a new request', async () => {
+        const { api, choose, confirm } = await openWith('150', '151');
+        api.split.mockReturnValue(throwError(() => ({ status: 0 })));
+        await choose('DH-000150');
+        await confirm();
+        await confirm();
+        await choose('DH-000151');
+        await confirm();
+        await choose('Đơn mới');
+        await confirm();
+        const ids = api.split.mock.calls.map((x: any[]) => x[1].requestId);
+        expect(ids[1]).toBe(ids[0]);
+        expect(new Set(ids).size).toBe(3);
+        expect(api.split.mock.calls[3][1]).not.toHaveProperty('targetOrderId');
+      });
+      it('stays open with the reason when that order has changed', async () => {
+        const { api, choose, confirm, dialog, c } = await openWith('150');
+        api.split.mockReturnValueOnce(throwError(() => ({ status: 409, error: { error: 'target_changed', fieldErrors: { targetOrderId: ['DH-000150 vừa được sửa ở nơi khác.'] } } })));
+        await choose('DH-000150');
+        await confirm();
+        expect(dialog()!.textContent).toContain('Đơn nhận sách vừa thay đổi. Xem lại rồi bấm lần nữa.');
+        expect(dialog()!.textContent).toContain('DH-000150 vừa được sửa ở nơi khác.');
+        expect(c.pending()).toBeNull();
+        await confirm();
+        expect(api.split).toHaveBeenCalledTimes(2);
+        expect(dialog()).toBeNull();
+      });
+    });
     it('keeps the dialog and the choice on a refusal, and the choice when closed', async () => {
       const { c, el, api, pick, openDialog, confirm, dialog, bar, settle } = await open();
       document.body.append(el);
@@ -2061,7 +2116,7 @@ describe('OrderDetail', () => {
       await settle();
       await new Promise((r) => setTimeout(r));
       expect(bar()).toContain('Đã chọn 1 dòng');
-      expect(document.activeElement?.textContent?.trim()).toBe('Tách sang đơn mới');
+      expect(document.activeElement?.textContent?.trim()).toBe('Tách đơn');
       expect(c.fieldErrors()).toEqual({});
       el.remove();
     });

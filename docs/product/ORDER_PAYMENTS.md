@@ -25,13 +25,14 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 
 ## Chuyển tiền khi tách đơn (owner 16/12/2026)
 
-- [Tách đơn](ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) có thể chuyển một phần tiền đã nhận sang đơn mới: một cặp
-  `TRANSFER_OUT` (đơn cũ) / `TRANSFER_IN` (đơn mới) cùng số tiền, chung `transfer_id`, mỗi dòng ghi mã đơn kia (V53). Không có
+- [Tách đơn](ORDER_ITEMS.md#9-tìm-sách-và-tách-đơn-owner-duyệt-16122026) có thể chuyển một phần tiền đã nhận sang đơn nhận sách (mới hoặc đã có): một cặp
+  `TRANSFER_OUT` (đơn cũ) / `TRANSFER_IN` (đơn nhận) cùng số tiền, chung `transfer_id`, mỗi dòng ghi mã đơn kia (V53). Không có
   tiền thật di chuyển, không có ảnh bill; ảnh gốc ở đơn cũ. `POST /payments` gửi hai loại này → 400 `transactionType`.
 - Lịch sử ghi "Chuyển sang DH-…" / "Chuyển từ DH-…" có link.
 - VOID ở một đơn thì vô hiệu cả cặp, cùng lý do; hai đơn tăng version và cần xem lại COD; sách không đổi đơn. 409
   `transfer_locked` (câu lỗi ở `fieldErrors.transfer`) khi đơn nhận không còn đủ tiền để trả lại, hoặc đơn kia ở Thùng rác/đã xóa.
-- Hủy đơn mới không tự trả tiền về đơn cũ: VOID khoản chuyển hoặc Hoàn tiền cho khách.
+- Hai đơn chuyển nhiều lần thì mỗi lần là một cặp riêng, vô hiệu cặp này không đụng cặp kia.
+- Hủy đơn nhận không tự trả tiền về đơn cũ: VOID khoản chuyển hoặc Hoàn tiền cho khách.
 
 ## Giao diện chi tiết đơn
 
