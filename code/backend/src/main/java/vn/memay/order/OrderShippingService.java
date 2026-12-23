@@ -86,7 +86,8 @@ public class OrderShippingService {
   db.jdbc.update("update orders set status='COMPLETED',tracking_code=?,completed_at=?,completed_by=? where id=?",code,now(),actor.getId(),id);return id;
  });}
  public MutationResult returnOrder(long id,ReturnRequest r,AdminUser actor){return mutations.run(actor,"RETURN",id,r.meta(),r,()->{
-  var d=db.require(id,false);transition(d.status()==Status.COMPLETED&&OrderKeepService.everShipped(d));inventory.verify(id,"CONSUMED");
+  var d=db.require(id,false);// Packed again after a failed delivery (before 26/11/2026): the parcel is at the shop, so it can be returned as well.
+  transition((d.status()==Status.COMPLETED||d.status()==Status.READY_TO_SHIP)&&OrderKeepService.everShipped(d));inventory.verify(id,"CONSUMED");
   String reason=text(r.reason(),"reason",1000,true);if(!Boolean.TRUE.equals(r.actualConfirmed()))throw AdminApiException.field("actualConfirmed","Xác nhận hàng thực tế đã nhận");
   if(r.items()==null||r.items().size()!=d.items().size())throw AdminApiException.field("items","Xác nhận đủ từng dòng trong đơn");
   var seen=new HashSet<String>();var received=new TreeMap<Long,Long>();var restocked=new TreeMap<Long,Long>();
@@ -102,6 +103,7 @@ public class OrderShippingService {
   for(var entry:received.entrySet())db.jdbc.update("update order_reservation set returned_quantity=?,restocked_quantity=?,updated_at=? where order_id=? and book_copy_id=? and state='CONSUMED'",entry.getValue(),restocked.get(entry.getKey()),now(),id,entry.getKey());
   for(var line:r.items()){String why=text(line.reason(),"reason",1000,false);db.jdbc.update("insert into order_returns(order_id,item_id,quantity_received,quantity_restocked,reason,created_by,created_at,request_id) values(?,?,?,?,?,?,?,?)",id,OrderValidation.id(line.itemId(),"itemId"),line.quantityReceived(),line.quantityRestocked(),why==null?reason:why,actor.getId(),now(),r.requestId());}
   var shipment=latestHanded(d);db.jdbc.update("update order_shipments set state='FAILED',failed_at=?,failed_by=?,failure_reason=? where id=? and state='HANDED_OVER'",now(),actor.getId(),reason,Long.parseLong(shipment.id()));
+  db.jdbc.update("update order_shipments set state='ABORTED' where order_id=? and state='PLANNED'",id);
   db.jdbc.update("update orders set status='CANCELLED',cancelled_at=?,cancelled_by=?,cancellation_reason=? where id=?",now(),actor.getId(),reason,id);db.note(id,"RETURN",reason,r.meta(),actor);return id;
  });}
  private AppliedRecipient apply(long id,OrderDetail d,ShippingRequest r){

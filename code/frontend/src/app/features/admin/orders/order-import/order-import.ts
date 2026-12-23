@@ -206,7 +206,7 @@ export class OrderImport {
     else if (body?.issues?.length) {
       this.error.set('Chưa nhập dòng nào. Sửa dòng lỗi rồi kiểm tra lại.');
       this.issues.set(body.issues);
-      this.skipped.set(new Set(body.issues.map((i) => i.row)).size);
+      this.skipped.set(new Set(body.issues.map((i) => i.row).filter((r) => r != null)).size);
       this.moreIssues.set(0);
     } else this.error.set('Không xử lý được file. Vui lòng thử lại.');
   }

@@ -15,9 +15,10 @@ describe('lots', () => {
     expect(lotKey('A')).not.toBe(key);
   });
 });
-describe('orderError for combos', () => {
+describe('orderError', () => {
   it.each([
     ['combo_changed', 'Combo vừa được sửa. Chọn lại combo.'],
+    ['upload_limit', 'Đang tải quá nhiều ảnh. Chờ vài phút rồi bấm lưu lại.'],
     ['combo_retired', 'Combo đã được lưu trữ. Chọn combo khác.'],
   ])('says %s in Vietnamese', (code, text) => {
     expect(orderError(new HttpErrorResponse({ status: 409, error: { error: code } }))).toBe(text);

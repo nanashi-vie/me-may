@@ -7163,3 +7163,21 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: màu tick trong danh sách nền trắng (sidebar thu gọn) trên trình duyệt; Safari.
 - **Ghi nhận, chưa sửa**: `LocalUploadService` và `HeroBannerMedia` cũng xóa file tạm khi `STATUS_UNKNOWN`; hộp khách hàng, ghi chú và Chấm công cũng chặn `cancel`, chưa thử Esc nhiều lần.
 - **Git**: owner duyệt, gộp `claude/minor-fixes-1` vào `dev` và push. **Tiếp theo**: owner tự merge `main`; các mục còn lại của danh sách chờ owner chọn.
+
+### 2026-12-23 — MINOR-FIXES-02 — Lỗi nhỏ phần Đơn hàng, mục 6–15
+
+- **Yêu cầu (owner)**: "sửa tiếp mục Đơn hàng 6-15"; ghi chú đã tick xóa hẳn là được, không đổi. Branch `claude/minor-fixes-2` từ `dev` `a5033cf7`; không migration.
+- **Thay đổi**:
+  - 6: `OrderController.decode` trả `fieldErrors.<trường>` khi giá trị sai kiểu chọn hoặc mã sai dạng (`InvalidFormatException`), ví dụ `transactionType`.
+  - 7: `POST /payments` có ảnh thì lấy lượt ở `UploadLimiter` chung; vượt → 429 `upload_limit`, giao diện có câu tiếng Việt. Không ảnh thì không tính.
+  - 8: `withPhotoType` đọc 4 byte đầu khi `file.type` rỗng.
+  - 9: gợi ý tên so cả dòng (giá, gram, lô, thể loại), không chỉ tên; dòng đó biến mất thì bỏ chọn.
+  - 10: Thể loại điền sẵn lấy tên có sẵn trong đơn, nên luôn hiện dù danh sách tải lỗi; bỏ `syncCategoryText`.
+  - 11: lô đích không còn → 400 `fieldErrors.mergeIntoId`; hộp giữ thao tác gộp để chọn lô khác. Lô nguồn không còn vẫn 404 `lot_not_found`.
+  - 12: `OrderInventory.together` khóa mọi sách liên quan theo id trước khi ghi, và chỉ thử giữ lại mã Thiếu tồn sau dòng cuối. Lỗi không có số dòng không còn tính vào số dòng bỏ qua.
+  - 13: không sửa code. Mục log cũ (11/12) đã được `ORDER-CORRECT-01` giải quyết: "Sửa sách trong đơn" có ở mọi đơn Hoàn tất, gồm đơn gửi hãng.
+  - 14: `reopen` khi `keep_until` đã qua thì bắt đầu keep mới 14 ngày; keep còn hạn giữ nguyên. Đổi một phần quy tắc "không reset trần khi reopen", ghi ở DECISIONS.
+  - 15: `returnOrder` nhận cả READY_TO_SHIP đã từng bàn giao; lần giao PLANNED → ABORTED. Menu ⋮ có Hoàn đơn cho đơn này.
+- **Kiểm tra**: test mới đỏ trước rồi xanh. Root `bash code/backend/run-local.sh -B -ntp verify` → 1006 test, 0 lỗi, 3 live bỏ qua. `code/frontend`: 136 file / 1544 test đạt; `build`, `build:workers` đạt, 4 cảnh báo budget cũ. Chrome headless, chặn mọi lệnh ghi: mục 8, 10, 11, 14, 15 đạt; 11, 14, 15 dùng câu trả lời giả lập vì DB local không có dữ liệu như vậy.
+- **Chưa kiểm**: ảnh từ máy thật báo loại rỗng; Safari. Chỉ tự review, chưa có review độc lập.
+- **Git**: commit trên `claude/minor-fixes-2`, chưa gộp `dev`. **Tiếp theo**: owner duyệt gộp; mục 5 và 16–33 chờ owner chọn. Deploy backend trước frontend.

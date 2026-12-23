@@ -55,7 +55,7 @@ Nguồn nền: [DATA](../context/DATA.md), [CUSTOMERS](CUSTOMERS.md), [CATALOGUE
   dùng Hoàn đơn. Không giữ SHIPPED làm trạng thái riêng.
 - Không EXPIRED; quá hạn là thuộc tính tính từ thời gian, không tự hủy/nhả tồn.
 - READY trước lần gửi đầu được reopen có lý do: luôn về KEEPING, giữ tồn và dấu đối chiếu; đã keep
-  thì giữ hạn cũ, chưa từng keep thì hạn 14 ngày từ ngày mở lại.
+  còn hạn thì giữ hạn cũ; chưa từng keep hoặc hạn đã qua thì tính keep mới 14 ngày từ ngày mở lại (23/12).
 - **Mở lại từ Hoàn tất** (owner chốt 02/12): kiện còn ở tiệm, tiệm đã hủy vận đơn J&T. Cần lý do; lần giao cuối là lần
   HANDED_OVER duy nhất còn hiệu lực (đơn gửi lại cũ không mở), không PICKUP. Lần giao → ABORTED (giữ mã cũ), xóa mã/completed, COD chờ duyệt; đích như reopen READY.
   Hoàn tất lại bắt mã mới. Lần giao ABORTED không tính là "đã gửi": đơn hủy thường/chốt lại được.
@@ -167,7 +167,7 @@ Gia hạn nhập hạn mới>hạn cũ, lý do bắt buộc; giữ lịch sử c
 extensionCount. User chốt tổng keep kể cả gia hạn tối đa **30ngày từ đầu**,
 đã gồm14ngày ban đầu; không tính tháng lịch hoặc cộng30ngày sau hạn cũ.
 Giữ cách tính ngày lịch ở trên: hạn cuối không vượt ngày bắt đầu+30ngày,
-cuối ngày đó; bắt đầu16/11 → tối đa hết16/12. Không reset trần khi reopen.
+cuối ngày đó; bắt đầu16/11 → tối đa hết16/12. Reopen khi keep còn hạn không reset trần.
 Không tự gia hạn/cancel/release theo timer, kể cả đã vượt trần.
 Kết thúc keep mở Chốt giao, kiểm lại dữ liệu rồi READY; không nhả reservation.
 
@@ -267,7 +267,7 @@ actor/time và consume reservation cùng transaction; không đợi giao thành 
 hoặc nhận đủ tiền. Bắt mã vận đơn trước bàn giao; sửa mã có lý do/audit.
 Hoàn đơn (26/11) từ COMPLETED: xác nhận số lượng CATALOG thực nhập lại (0..quantity từng
 dòng), lưu phần không nhập/lý do, lần giao cuối HANDED_OVER → FAILED, đóng CANCELLED và ghi
-hoàn tồn một lần; refund riêng. Không còn gửi lại; lịch sử lần giao cũ (FAILED/ABORTED) giữ nguyên.
+hoàn tồn một lần; refund riêng. Không còn gửi lại; lần giao cũ giữ nguyên; đơn gửi lại cũ còn Đang đóng gói cũng Hoàn đơn được (23/12).
 Snapshot mỗi lần giao giữ fee/COD/weight/tracking tại lần đó.
 
 Sau MVP mới xuất .xlsx theo file mẫu J&T gốc: STT, người nhận/SĐT/địa chỉ,
@@ -358,7 +358,7 @@ AC gốc01–20 được giữ qua nhóm kiểm tra sau và bổ sung các case 
   sửa quantity/weight buộc review; giá riêng không gây review cân sai.
 - 08–09: keep qua ranh ngày/tháng, hạn+14ngày lịch, thêm sách không gia hạn,
   gia hạn không vượt ngày bắt đầu+30ngày; thiếu cọc chỉ OWNER ngoại lệ có lý do;
-  quá hạn không tự nhả tồn, reopen không reset hạn.
+  quá hạn không tự nhả tồn, reopen chỉ tính hạn mới khi hạn cũ đã qua.
 - 10/14/15: nhiều lần cọc/payment/refund, discount/overpaid/0đ, COD review,
   tổng phải thu gồm ship, khai giá không gồm ship; hoàn chỉ khi xác nhận thực tế;
   retry/time-out không ghi tiền hai lần.

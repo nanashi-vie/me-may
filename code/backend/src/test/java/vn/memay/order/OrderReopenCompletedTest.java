@@ -72,4 +72,21 @@ class OrderReopenCompletedTest extends OrderShippingTestSupport {
   shipping.returnOrder(returned,new ReturnRequest(version(returned),UUID.randomUUID(),"Carrier return confirmed",true,List.of(new ReturnItem(line.id(),1L,1L,"Actual stock received"))),owner);
   assertThatThrownBy(()->keeps.reopen(returned,reason(returned),owner)).isInstanceOfSatisfying(AdminApiException.class,e->assertThat(e.error).isEqualTo("transition_conflict"));
  }
+ @Test void anExpiredKeepStartsAgainWhenReopenedAndCanBeExtendedAndShippedAgain(){
+  long id=keepShipped();var now=orders.clock.instant();
+  jdbc.update("update orders set keep_started_at=?,keep_until=? where id=?",java.sql.Timestamp.from(now.minus(java.time.Duration.ofDays(40))),java.sql.Timestamp.from(now.minus(java.time.Duration.ofDays(26))),id);
+  keeps.reopen(id,reason(id),owner);var d=orders.require(id,false);
+  assertThat(d.keepUntil()).isAfter(now).isEqualTo(OrderValidation.keepUntil(d.keepStartedAt(),14));
+  String later=d.keepStartedAt().atZone(OrderValidation.ZONE).toLocalDate().plusDays(20).toString();
+  keeps.extend(id,new ExtendRequest(version(id),UUID.randomUUID(),later,"Customer asks for more time"),owner);
+  shipping.finalizeOrder(id,shipping(version(id),0L,300L,0),owner);
+  assertThat(shipping.ship(id,new ShipRequest(version(id),UUID.randomUUID(),"TRACKKEEP02"),owner).status()).isEqualTo(Status.COMPLETED);
+  assertThat(reservation(id)).isEqualTo("CONSUMED");assertThat(stock(book(id))).isZero();
+ }
+ @Test void aRunningKeepIsNotProlongedByReopening(){
+  long id=keepShipped();var now=orders.clock.instant();var started=now.minus(java.time.Duration.ofDays(13));var until=now.plus(java.time.Duration.ofHours(5));
+  jdbc.update("update orders set keep_started_at=?,keep_until=? where id=?",java.sql.Timestamp.from(started),java.sql.Timestamp.from(until),id);var before=orders.require(id,false);
+  keeps.reopen(id,reason(id),owner);var d=orders.require(id,false);
+  assertThat(d.keepUntil()).isEqualTo(before.keepUntil());assertThat(d.keepStartedAt()).isEqualTo(before.keepStartedAt());
+ }
 }

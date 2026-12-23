@@ -22,7 +22,7 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
 |---|---|---|
 | Nháp | Bắt đầu keep | Sửa thông tin, Hủy đơn |
 | Đang keep | (không; Chuyển sang đóng gói màu cam `#fed7aa`/`#b45309`) | Sửa thông tin, Gia hạn keep (còn gia hạn được), Hủy đơn |
-| Đang đóng gói | Đã bàn giao vận chuyển (khóa tới khi đối chiếu đủ, kèm dòng "Đã đối chiếu 3/5" và link mở đối chiếu) | Mở lại đơn đã chốt, Hủy đơn (cả hai khi chưa từng bàn giao) |
+| Đang đóng gói | Đã bàn giao vận chuyển (khóa tới khi đối chiếu đủ, kèm dòng "Đã đối chiếu 3/5" và link mở đối chiếu) | Mở lại đơn đã chốt, Hủy đơn (cả hai khi chưa từng bàn giao); đơn gửi lại cũ đã từng bàn giao: Hoàn đơn |
 | Hoàn tất | Hoàn đơn | Sửa mã vận đơn |
 | Đã hủy / Đã hoàn đơn | (không) | (không có ⋮) |
 

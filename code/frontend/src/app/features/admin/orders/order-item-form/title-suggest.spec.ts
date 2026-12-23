@@ -128,6 +128,25 @@ describe('TitleSuggest', () => {
     expect(t.rows()[1]).toContain('Bé Học Chữ');
     expect(t.box.getAttribute('aria-activedescendant')).toBe(t.option(1).id);
   });
+  it('stays on the same book when two books share a title', () => {
+    const cheap = row({ unitPriceVnd: 30000, lotLabel: 'Lô B' });
+    const t = setup((q) => of(q ? [cheap, row()] : [row(), cheap]));
+    t.focus();
+    t.type('b');
+    t.key('ArrowDown');
+    t.wait(200);
+    expect(t.box.getAttribute('aria-activedescendant')).toBe(t.option(1).id);
+    t.key('Enter');
+    expect(t.picked).toHaveBeenCalledExactlyOnceWith(row());
+  });
+  it('highlights nothing when the highlighted book is gone and only its title is left', () => {
+    const t = setup((q) => of(q ? [row({ unitPriceVnd: 30000 })] : [row()]));
+    t.focus();
+    t.type('b');
+    t.key('ArrowDown');
+    t.wait(200);
+    expect(t.box.hasAttribute('aria-activedescendant')).toBe(false);
+  });
   it('goes back to the typed title with the up arrow', () => {
     const t = setup();
     t.focus();

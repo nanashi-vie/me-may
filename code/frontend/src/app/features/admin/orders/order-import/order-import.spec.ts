@@ -266,6 +266,12 @@ describe('OrderImport', () => {
     t.f.detectChanges();
     expect(t.text(t.el.querySelector('[role="alert"]'))).toContain('Chưa nhập dòng nào');
     expect(t.text(t.el)).toContain('Dòng 3 · Số lượng: Không đủ tồn kho cho sách này.');
+    checked(t);
+    t.button('Nhập 2').click();
+    const whole = { ...issue(3), row: null, message: 'Lỗi của cả file.' };
+    confirms[2].error(new HttpErrorResponse({ status: 422, error: { error: 'import_validation_error', issues: [issue(3), whole], totalIssues: 2 } }));
+    t.f.detectChanges();
+    expect(t.f.componentInstance.skipped()).toBe(1);
   });
 
   it('is reachable at /admin/orders/nhap-doi-chieu, not swallowed by the order detail route', async () => {

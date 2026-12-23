@@ -1,4 +1,4 @@
-import { compressPhoto } from '../../../../shared/compress-photo/compress-photo';
+import { compressPhoto, withPhotoType } from '../../../../shared/compress-photo/compress-photo';
 import { CoverThumb } from '../../../../shared/cover-thumb/cover-thumb';
 import { Pagination } from '../../../../shared/pagination/pagination';
 import {
@@ -56,6 +56,7 @@ import {
   dueAmount,
   hasSavedBill,
   keepDeposit,
+  keepRestarts,
   shortBooks,
   liveHandover,
   menuActions,
@@ -197,6 +198,7 @@ export class OrderDetailPage {
   readonly panel = signal<Panel>('');
   readonly money = vnd;
   readonly keepDeposit = keepDeposit;
+  readonly keepRestarts = keepRestarts;
   readonly shortBooks = shortBooks;
   readonly statusLabel = statusLabel;
   readonly orderIdOfCode = orderIdOfCode;
@@ -1073,6 +1075,10 @@ export class OrderDetailPage {
     this.paymentProof.set(null);
     this.proofError.set('');
     if (!file) return;
+    if (!file.type) {
+      file = await withPhotoType(file);
+      if (turn !== this.proofTurn) return;
+    }
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
       this.proofError.set('Chỉ nhận ảnh JPG hoặc PNG.');
       return;

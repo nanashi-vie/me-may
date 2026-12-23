@@ -142,7 +142,7 @@ public class OrderImportPlanner {
   });
   plans.sort(Comparator.comparing((OrderPlan o)->s(o.customerName()).toLowerCase(Locale.ROOT)).thenComparing(o->s(o.customerCode())).thenComparing(OrderPlan::orderCode));
   issues.sort(Comparator.comparing(ImportIssue::row,Comparator.nullsFirst(Comparator.naturalOrder())));
-  return new Preview(List.copyOf(plans),List.copyOf(issues.subList(0,Math.min(issues.size(),MAX_ISSUES))),issues.size(),(int)issues.stream().map(i->i.row()==null?(Object)i:i.row()).distinct().count(),fingerprint(plans,issues));
+  return new Preview(List.copyOf(plans),List.copyOf(issues.subList(0,Math.min(issues.size(),MAX_ISSUES))),issues.size(),(int)issues.stream().map(ImportIssue::row).filter(Objects::nonNull).distinct().count(),fingerprint(plans,issues));
  }
  /** ids counts every Mã dòng in the whole file. */
  private OrderPlan plan(Draft d,List<FileRow> rows,Map<Long,Integer> ids){

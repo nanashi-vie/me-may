@@ -44,4 +44,14 @@ class OrderReturnTest extends OrderShippingTestSupport {
   try{assertThatThrownBy(()->shipping.returnOrder(id,returned(id,3,true,1,1),owner)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);assertThat(queries.detail(book,owner).totalStock()).isZero();assertThat(orders.require(id,false).status()).isEqualTo(Status.COMPLETED);assertThat(orders.require(id,false).returns()).isEmpty();}
   finally{jdbc.execute("alter table audit_event drop constraint order_return_audit_failure");}
  }
+ /** Before 26/11/2026 a failed delivery could be packed again; such an order still has to be closable. */
+ @Test void aLegacyResendThatNeverLeftCanBeReturned(){
+  long id=shippedOrder();long book=Long.parseLong(orders.require(id,false).items().getFirst().bookCopyId());
+  jdbc.update("update order_shipments set state='FAILED',failed_at=current_timestamp,failed_by=?,failure_reason='Legacy failed attempt' where order_id=?",owner.getId(),id);
+  jdbc.update("insert into order_shipments(order_id,attempt_no,state,shipping_snapshot) values(?,2,'PLANNED','{}'::jsonb)",id);
+  jdbc.update("update orders set status='READY_TO_SHIP',tracking_code=null,completed_at=null,completed_by=null where id=?",id);
+  shipping.returnOrder(id,returned(id,3,true,1,1),owner);var d=orders.require(id,false);
+  assertThat(d.status()).isEqualTo(Status.CANCELLED);assertThat(d.returns()).hasSize(1);assertThat(queries.detail(book,owner).totalStock()).isEqualTo(1);
+  assertThat(d.shipments()).extracting(Shipment::state).containsExactly("FAILED","ABORTED");assertThat(d.shipments().getFirst().failureReason()).isEqualTo("Legacy failed attempt");
+ }
 }

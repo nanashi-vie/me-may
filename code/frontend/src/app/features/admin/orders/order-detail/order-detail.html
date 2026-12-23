@@ -306,7 +306,7 @@
               @if (action === 'reopen') {
                 <p>
                   Đơn về Đang keep, sách vẫn được giữ.
-                  @if (!d.keepStartedAt) {
+                  @if (keepRestarts(d)) {
                     Hạn keep 14 ngày tính từ hôm nay.
                   }
                 </p>
