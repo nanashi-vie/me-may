@@ -4,8 +4,6 @@ import vn.memay.auth.AdminUser;
 import vn.memay.common.AdminApiException;
 import java.sql.Timestamp;
 import java.util.*;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import static vn.memay.order.OrderDtos.*;
 import static vn.memay.order.OrderValidation.*;
 @Service
@@ -23,10 +21,7 @@ public class OrderPaymentService {
   if(r.transactionType()==PaymentType.REFUND&&!Boolean.TRUE.equals(r.actualConfirmed()))throw AdminApiException.field("actualConfirmed","Xác nhận đã hoàn tiền thực tế");
   var when=db.clock.instant();
   String note=text(r.note(),"note",1000,false);
-  var stored=proof==null?null:proofs.store(proof);
-  if(stored!=null)TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){
-   @Override public void afterCompletion(int status){if(status!=STATUS_COMMITTED)proofs.delete(stored.key());}
-  });
+  var stored=proof==null?null:proofs.storeInTransaction(proof);
   db.jdbc.update("insert into order_payments(order_id,transaction_type,amount,occurred_at,note,created_by,created_at,proof_key,proof_mime,proof_bytes,proof_sha256) values(?,?,?,?,?,?,?,?,?,?,?)",id,r.transactionType().name(),amount,Timestamp.from(when),note,actor.getId(),Timestamp.from(db.clock.instant()),stored==null?null:stored.key(),stored==null?null:stored.mime(),stored==null?null:stored.bytes(),stored==null?null:stored.sha256());
   reviewCod(id);return id;
  });

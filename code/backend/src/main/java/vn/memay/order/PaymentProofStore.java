@@ -14,6 +14,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.memay.common.AdminApiException;
 import vn.memay.media.ImageValidator;
 
@@ -51,6 +53,17 @@ public class PaymentProofStore {
             throw new UncheckedIOException(e);
         }
         return new Proof(key, png ? "image/png" : "image/jpeg", bytes.length, sha256(bytes));
+    }
+
+    /** Stores the receipt and removes it on rollback. An unknown outcome may be a saved payment, so that file is left to the sweep. */
+    public Proof storeInTransaction(byte[] bytes) {
+        var proof = store(bytes);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) delete(proof.key());
+            }
+        });
+        return proof;
     }
 
     public byte[] read(String key) {
