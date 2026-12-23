@@ -1,18 +1,13 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { map, Observable, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { pollWhileActive } from '../../../shared/admin-polling/admin-polling';
 import { Toast } from '../../../shared/toast/toast';
 import { QuickNoteApi } from './quick-note-api';
 import { QuickNote, QuickNoteList } from './quick-note-models';
 
 const SEEN_KEY = 'memay.admin-quick-notes.v1';
-const POLL_MS = 60_000;
-/** Each read renews the server session, so reads must stop when nobody is at the computer. */
-const IDLE_MS = 10 * 60_000;
-const RECENT_MS = 10_000;
-const ACTIVITY = ['pointerdown', 'keydown', 'wheel'];
 
 export const LIMIT_MESSAGE = 'Đã đủ 50 ghi chú. Xóa bớt rồi thử lại.';
 export type NoteHolder = 'bubble' | 'dialog';
@@ -28,7 +23,6 @@ function doneMessage(note: QuickNote) {
 export class QuickNotesStore {
   private readonly api = inject(QuickNoteApi);
   private readonly toast = inject(Toast);
-  private readonly document = inject(DOCUMENT);
   private readonly user = inject(AuthService).user;
   private readonly signedIn = computed(() => !!this.user());
 
@@ -46,7 +40,6 @@ export class QuickNotesStore {
   private lastRead = -Infinity;
   /** The server no longer knows this session. The next read that is asked for tries again. */
   private signedOut = false;
-  private lastActivity = Date.now();
   /** Changes whenever a write starts or ends; a read that saw it change is out of date. */
   private revision = 0;
 
@@ -66,20 +59,13 @@ export class QuickNotesStore {
   );
 
   constructor() {
-    const timer = setInterval(() => this.beat(), POLL_MS);
-    const active = () => this.onActivity();
-    const shown = () => {
-      if (this.document.visibilityState === 'visible') this.onReturn();
-    };
-    const options = { capture: true, passive: true };
-    for (const type of ACTIVITY) this.document.addEventListener(type, active, options);
-    this.document.addEventListener('visibilitychange', shown);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
-      this.read?.unsubscribe();
-      for (const type of ACTIVITY) this.document.removeEventListener(type, active, options);
-      this.document.removeEventListener('visibilitychange', shown);
+    pollWhileActive({
+      read: () => this.load(),
+      beat: () => this.clock.set(Date.now() + this.offset),
+      skip: () => this.signedOut || (!!this.read && !this.read.closed),
+      lastRead: () => this.lastRead,
     });
+    inject(DestroyRef).onDestroy(() => this.read?.unsubscribe());
     effect(() => {
       if (this.signedIn()) untracked(() => this.load());
     });
@@ -174,22 +160,6 @@ export class QuickNotesStore {
       error: (error: HttpErrorResponse) =>
         this.failure.set(error.error?.error === 'quick_note_limit' ? LIMIT_MESSAGE : 'Chưa hoàn tác được ghi chú.'),
     });
-  }
-
-  private beat() {
-    this.clock.set(Date.now() + this.offset);
-    const reading = this.read && !this.read.closed;
-    if (!reading && !this.signedOut && this.document.visibilityState === 'visible' && Date.now() - this.lastActivity < IDLE_MS) this.load();
-  }
-
-  private onActivity() {
-    if (Date.now() - this.lastActivity >= IDLE_MS) this.onReturn();
-    this.lastActivity = Date.now();
-  }
-
-  private onReturn() {
-    this.clock.set(Date.now() + this.offset);
-    if (Date.now() - this.lastRead > RECENT_MS) this.load();
   }
 
   private apply({ serverTime, items }: QuickNoteList) {

@@ -49,6 +49,16 @@ describe('AdminHttp', () => {
     expect(r.request.withCredentials).toBe(true);
     r.flush({});
   });
+  it('sends a file as the body, named as plain bytes when its type is unknown', () => {
+    const file = new File(['x'], 'live.mov');
+    api.upload('/live/clips', file).subscribe();
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const r = http.expectOne('/api/v1/admin/live/clips');
+    expect(r.request.body).toBe(file);
+    expect(r.request.headers.get('Content-Type')).toBe('application/octet-stream');
+    expect(r.request.headers.get('X-CSRF-TOKEN')).toBe('t');
+    r.flush({});
+  });
  it('invalidates current auth on 401 but ignores an old request failure after a new boundary',()=>{
    const auth=TestBed.inject(AuthService);const initial=auth.epoch();
    api.get('/taxonomy').subscribe({error:()=>{}});http.expectOne('/api/v1/admin/taxonomy').flush({}, {status:401,statusText:'Unauthorized'});

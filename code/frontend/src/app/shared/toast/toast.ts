@@ -61,7 +61,7 @@ export class Toast {
   styles: `
     :host {
       position: fixed;
-      top: 1rem;
+      top: var(--toast-top, 1rem);
       left: var(--toast-left, 0);
       right: 0;
       z-index: 50;

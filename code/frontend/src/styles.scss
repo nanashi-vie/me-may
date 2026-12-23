@@ -279,6 +279,8 @@ form button { width: 100%; margin-top: 1.5rem; }
   --admin-danger-soft: #fef3f2;
   --admin-btn-radius: 999px;
 }
+/* Whatever a page scrolls to stops below the live bar on phones. */
+html:has(app-live-control.is-bar) { scroll-padding-top: 56px; }
 .admin-shell :is(h1, h2) { font-family: var(--font-sans); }
 .admin-content h1 { font-size: 2.5rem; }
 :where(.admin-shell, .login-page) button:where(:not([role='tab'])) {
