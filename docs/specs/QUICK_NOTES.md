@@ -57,7 +57,7 @@ khi đang rê hoặc bấm.
   hay hộp viết nào đang mở, để ô không chạy khỏi con trỏ. Trong lúc đó ghi chú bị máy khác tick để lại chỗ trống,
   ghi chú mới vào cuối hoặc vào `+N`; đóng ra mới dồn lại.
 - **Bong bóng khi rê:** nền `#1F2328`, chữ trắng, có hai chấm đuôi nối vào ô tròn. Gồm nội dung (giữ xuống dòng, tag đậm
-  nghiêng), `còn 9 tiếng` và nút tick. Chờ 180ms trước khi đóng, như menu con hiện có, để di chuột vào bấm tick kịp.
+  nghiêng), `còn 9 tiếng` và nút tick xanh lá. Chờ 180ms trước khi đóng, như menu con hiện có, để di chuột vào bấm tick kịp.
 - **Khi bấm:** bong bóng giữ mở, chấm đỏ của ghi chú đó tắt, có thêm `Sửa` và `Gia hạn`. Có tag thì tag thành link mở hồ
   sơ khách. Đóng bằng Esc (trả focus về ô), bấm ra ngoài hoặc chuyển trang.
 - **Vị trí DOM:** bong bóng nằm ngay sau dãy ô tròn, `position: fixed` nên `overflow` của sidebar không cắt, thứ tự Tab tự

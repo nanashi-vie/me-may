@@ -22,7 +22,11 @@ export class OrderCorrectionDialog {
   readonly reason = signal('');
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   constructor() {
-    afterNextRender(() => this.dialog()?.nativeElement.showModal?.());
+    afterNextRender(() => this.show());
+  }
+  /** Also after a second Escape, which Chrome does not let a page refuse: only the order page removes this dialog. */
+  show() {
+    this.dialog()?.nativeElement.showModal?.();
   }
   /** A book title or a field name before each message; the request's own keys are not for people. */
   lineErrors() {

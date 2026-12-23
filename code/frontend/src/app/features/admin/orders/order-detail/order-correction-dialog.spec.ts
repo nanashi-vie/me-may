@@ -52,6 +52,19 @@ describe('OrderCorrectionDialog', () => {
     expect(text()).toContain('MM-000012');
     expect(text()).toContain('tăng tồn 1, đơn lấy 1');
   });
+  it('comes back with the reason when the browser force-closes it on a second Escape', () => {
+    const { f } = setup();
+    const box = f.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    box.value = 'Forgot one book';
+    box.dispatchEvent(new Event('input'));
+    f.componentRef.setInput('busy', true);
+    f.detectChanges();
+    const dialog = f.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    dialog.showModal = vi.fn();
+    dialog.dispatchEvent(new Event('close'));
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(box.value).toBe('Forgot one book');
+  });
   it('shows the error and each line error', () => {
     const { text } = setup({ error: 'Sách không còn đủ số lượng.', fieldErrors: { 'changes[0].quantity': ['Không đủ tồn MM-000008 (còn 0 cuốn)'] } });
     expect(text()).toContain('Sách không còn đủ số lượng.');

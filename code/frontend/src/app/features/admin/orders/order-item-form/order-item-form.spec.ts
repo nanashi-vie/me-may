@@ -67,6 +67,34 @@ const book = {
 } as CatalogCandidate;
 const result = (...items: CatalogCandidate[]): MatchResult => ({ normalizedTitle: 'sach cuoi', fingerprint: 'fp', items });
 describe('OrderItemForm', () => {
+  it('comes back when the browser force-closes it on a second Escape, but not after a real close', () => {
+    const { c, f } = setup();
+    c.open(order, item);
+    f.detectChanges();
+    const dialog = f.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    dialog.showModal = vi.fn();
+    c.locked.set(true);
+    dialog.dispatchEvent(new Event('close'));
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    c.locked.set(false);
+    c.close();
+    dialog.dispatchEvent(new Event('close'));
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+  });
+  it('keeps counting typed text as unsaved when the categories arrive late', () => {
+    const { c, books } = setup();
+    const late = new Subject<any>();
+    books.taxonomy.mockReturnValue(late);
+    const old = { ...item, categoryCode: 'HISTORY' } as OrderItem;
+    c.open(order, old);
+    c.model.title = 'Outside, second edition';
+    expect(c.dirty()).toBe(true);
+    late.next({ categories: [{ code: 'HISTORY', label: 'Lịch sử', sortOrder: 3 }] });
+    expect(c.model.categoryText).toBe('Lịch sử');
+    expect(c.dirty()).toBe(true);
+    c.model.title = 'Outside';
+    expect(c.dirty()).toBe(false);
+  });
   it('shows every field title in bold', () => {
     const { c, f } = setup();
     document.body.appendChild(f.nativeElement);
