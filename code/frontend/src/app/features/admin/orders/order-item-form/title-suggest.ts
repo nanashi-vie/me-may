@@ -41,9 +41,10 @@ export class TitleSuggest {
       .subscribe((rows) => {
         if (!rows) return;
         // An arrow pressed while the answer was on its way keeps its book highlighted.
-        const kept = this.rows()[this.active()]?.title;
+        // The whole row is compared: two books can share a title and differ in price or lot.
+        const kept = JSON.stringify(this.rows()[this.active()]);
         this.rows.set(rows);
-        this.active.set(kept === undefined ? -1 : rows.findIndex((r) => r.title === kept));
+        this.active.set(rows.findIndex((r) => JSON.stringify(r) === kept));
       });
   }
   shown() {

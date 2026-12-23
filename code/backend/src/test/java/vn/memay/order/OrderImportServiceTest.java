@@ -261,4 +261,42 @@ class OrderImportServiceTest extends OrderTestSupport {
   assertThat(itemRow(manualId)).containsEntry("lot_label","Lô A2");
   assertThat(itemRow(catalogId)).containsEntry("lot_label","Lô B");
  }
+ private void setStock(String book,long stock){jdbc.update("update book_variant set stock=? where book_copy_id=?",stock,Long.parseLong(book));}
+ private static void row(Sheet s,long item,Consumer<org.apache.poi.ss.usermodel.Row> change){
+  for(int r=1;r<=s.getLastRowNum();r++)if(s.getRow(r)!=null&&Long.toString(item).equals(s.getRow(r).getCell(0).getStringCellValue())){change.accept(s.getRow(r));return;}
+  throw new AssertionError("No row for line "+item);
+ }
+ @Test void aShortDraftInTheSameFileDoesNotTakeTheMovedCopy(){
+  var web=ready();setStock(web.id(),1);
+  long b=draft();long beta=line(b,"Beta",1000,1);catalogLine(b,web.id(),1);
+  jdbc.update("delete from order_reservation where order_id=?",b);setStock(web.id(),1); // B lists the book but holds no copy.
+  long a=draft();long moved=catalogLine(a,web.id(),1);line(a,"Alpha",1000,1);long c=draft();line(c,"Gamma",1000,1);
+  confirm(edit(exported(),s->{row(s,beta,r->r.getCell(12).setCellValue(900));row(s,moved,s::removeRow);add(s,12,code(c),bookCode(web.id()),null,"L",null,1,9000,null);}),moved);
+  assertThat(titles(c)).hasSize(2);assertThat(titles(b)).contains("Beta x1 @900");
+  assertThat(jdbc.queryForList("select order_id from order_reservation where book_copy_id=? and state='ACTIVE'",Long.class,Long.parseLong(web.id()))).containsExactly(c);
+ }
+ @Test void aShortDraftStillGetsACopyNobodyElseInTheFileNeeds(){
+  var web=ready();setStock(web.id(),1);
+  long b=draft();long beta=line(b,"Beta",1000,1);catalogLine(b,web.id(),1);jdbc.update("delete from order_reservation where order_id=?",b);setStock(web.id(),1);
+  long a=draft();long gone=catalogLine(a,web.id(),1);line(a,"Alpha",1000,1);
+  confirm(edit(exported(),s->{row(s,beta,r->r.getCell(12).setCellValue(900));row(s,gone,s::removeRow);}),gone);
+  assertThat(jdbc.queryForList("select order_id from order_reservation where book_copy_id=? and state='ACTIVE'",Long.class,Long.parseLong(web.id()))).containsExactly(b);
+  assertThat(jdbc.queryForObject("select stock from book_variant where book_copy_id=?",Long.class,Long.parseLong(web.id()))).isZero();
+ }
+ /** Another edit locks its books in id order: the import must not sit on a later book while it waits for an earlier one. */
+ @Test void waitsForTheFirstBookBeforeHoldingAnyOther()throws Exception{
+  var one=ready();var two=ready();String low=Long.parseLong(one.id())<Long.parseLong(two.id())?one.id():two.id(),high=low.equals(one.id())?two.id():one.id();setStock(low,5);setStock(high,5);
+  long a=draft();jdbc.update("update orders set customer_name_snapshot='An' where id=?",a);long first=catalogLine(a,high,1);
+  long b=draft();jdbc.update("update orders set customer_name_snapshot='Trang' where id=?",b);long second=catalogLine(b,low,1);
+  var file=edit(exported(),s->{row(s,first,r->r.getCell(12).setCellValue(900));row(s,second,r->r.getCell(12).setCellValue(900));});String fp=imports.preview(owner,file).fingerprint();
+  var pool=Executors.newSingleThreadExecutor();
+  try(var other=jdbc.getDataSource().getConnection();var sql=other.createStatement()){
+   other.setAutoCommit(false);sql.execute("select id from book_copy where id="+low+" for update");
+   var running=pool.submit(()->imports.confirm(owner,file,fp,List.of(),List.of()));
+   long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);
+   while(jdbc.queryForObject("select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock'",Long.class)==0){assertThat(System.nanoTime()).as("the import never waited").isLessThan(until);Thread.sleep(20);}
+   assertThatCode(()->sql.execute("select id from book_copy where id="+high+" for update nowait")).doesNotThrowAnyException();
+   other.rollback();assertThat(running.get(30,TimeUnit.SECONDS).updated()).isEqualTo(2);
+  }finally{pool.shutdown();pool.awaitTermination(30,TimeUnit.SECONDS);}
+ }
 }

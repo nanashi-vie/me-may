@@ -75,7 +75,8 @@ class OrderLotServiceTest extends OrderTestSupport {
   assertThat(service.delete(empty,0L,null,owner)).isEqualTo(new LotChange("Trống",null,0));assertThat(service.names(true)).doesNotContain("Trống");
   assertThat(refused(()->service.delete(used,2L,null,owner)).error).isEqualTo("lot_in_use");
   assertThat(refused(()->service.delete(used,2L,Long.toString(used),owner)).fieldErrors).containsOnlyKeys("mergeIntoId");
-  assertThat(refused(()->service.delete(used,2L,"999999999",owner)).error).isEqualTo("lot_not_found");
+  // Only the lot to move into is gone: nothing was merged, so another one can still be picked.
+  assertThat(refused(()->service.delete(used,2L,"999999999",owner)).fieldErrors).containsOnlyKeys("mergeIntoId");
   assertThat(carrying("Đã dùng")).isEqualTo(1);
  }
  @Test void deleteAsksAgainWhenTheCountMoved(){

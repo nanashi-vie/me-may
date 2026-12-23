@@ -86,9 +86,9 @@ describe('order detail view', () => {
     expect(billTab(cases[key])).toBe(tab);
   });
 
-  it('drops reopen and cancel once a parcel was handed over', () => {
+  it('leaves only a return once a parcel was handed over', () => {
     const resent = order({ status: 'READY_TO_SHIP', shipments: [handed, ship(2, 'PLANNED')] });
-    expect(menuActions(resent)).toEqual([]);
+    expect(menuActions(resent)).toEqual(['return']);
   });
 
   it('offers no reopen for a legacy resent order', () => {

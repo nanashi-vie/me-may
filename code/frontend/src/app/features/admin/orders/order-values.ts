@@ -35,6 +35,7 @@ export function orderError(e: HttpErrorResponse): string {
     idempotency_conflict: 'Nội dung lần thử lại không khớp. Kiểm tra kết quả thao tác trước đó.',
     customer_archived: 'Khách đã được lưu trữ. Chọn khách đang hoạt động.',
     combo_changed: 'Combo vừa được sửa. Chọn lại combo.',
+    upload_limit: 'Đang tải quá nhiều ảnh. Chờ vài phút rồi bấm lưu lại.',
     combo_retired: 'Combo đã được lưu trữ. Chọn combo khác.',
     forbidden: 'Bạn không có quyền quản lý đơn hàng.',
     not_found: 'Không tìm thấy đơn hoặc dòng sách này.',

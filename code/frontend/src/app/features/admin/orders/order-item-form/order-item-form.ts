@@ -53,11 +53,10 @@ function lastSource(order: OrderDetail, rows: CorrectionRow[] | null) {
 }
 /** MM codes typed in any case, with or without the dash and leading zeros. */
 const bookNumber = (code: string) => /^mm-?0*(\d+)$/i.exec(code.trim())?.[1] ?? null;
-/** Category of the outside book added last to this order. */
-function lastCategory(order: OrderDetail) {
+/** Outside book added last to this order, for its category. */
+function lastManual(order: OrderDetail) {
   const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
-  const last = manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
-  return last?.categoryCode ?? null;
+  return manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
 }
 type FormLine = Omit<ItemWrite, 'version' | 'requestId'>;
 /** What was typed for one source, kept while the other one is shown. */
@@ -219,6 +218,7 @@ export class OrderItemForm {
     this.enteredCode = null;
     this.comboOpened.set(false);
     this.today = shopDay();
+    const category = item ?? lastManual(order);
     this.model = {
       sourceType: item?.sourceType ?? lastSource(order, staged),
       bookCopyId: item?.bookCopyId ?? null,
@@ -230,8 +230,9 @@ export class OrderItemForm {
       confirmed: false,
       soldOn: item?.soldOn ?? this.today,
       lotLabel: item ? (item.lotLabel ?? '') : lastLot(order, staged),
-      categoryCode: item ? (item.categoryCode ?? null) : lastCategory(order),
-      categoryText: '',
+      // The name comes with the code, so what will be saved is on screen even without the list.
+      categoryCode: category?.categoryCode ?? null,
+      categoryText: category?.categoryName ?? '',
       saveToCatalogue: false,
     };
     this.categoryOpen.set(false);
@@ -242,10 +243,7 @@ export class OrderItemForm {
     this.books
       .taxonomy()
       .pipe(catchError(() => of(null)))
-      .subscribe((t) => {
-        this.categories.set(t?.categories ?? []);
-        this.syncCategoryText();
-      });
+      .subscribe((t) => this.categories.set(t?.categories ?? []));
     this.reloadLots();
     this.visible.set(true);
     this.opener = document.activeElement as HTMLElement;
@@ -416,14 +414,6 @@ export class OrderItemForm {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
-  }
-  /** Names the category once the list is here, in the unchanged copy too: a late list is not an edit, nor does it hide one. */
-  private syncCategoryText() {
-    const unchanged = JSON.parse(this.initial) as typeof this.model;
-    for (const m of [this.model, unchanged])
-      if (m.categoryCode && !m.categoryText)
-        m.categoryText = this.categories().find((o) => o.code === m.categoryCode)?.label ?? '';
-    this.initial = JSON.stringify(unchanged);
   }
   categoryOptions() {
     // A picked category keeps its full label in the box, so show everything until the text changes.
