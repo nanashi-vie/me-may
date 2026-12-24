@@ -46,6 +46,8 @@ export class LiveFrame {
   protected readonly resting = signal(false);
   /** What the speaker shows. The video gets it through its `muted` property: without a click, unmuting stops the clip. */
   protected readonly sounding = signal(false);
+  /** This clip has played with sound, or its visitor turned the sound on. */
+  private heardHere = false;
   protected readonly hasSpeaker = computed(() => !!this.session.current()?.clip?.sound && !!this.playing() && !this.resting());
 
   constructor() {
@@ -71,7 +73,8 @@ export class LiveFrame {
       const clip = this.prefersReducedMotion() ? null : src;
       this.playing.set(clip);
       this.resting.set(!clip);
-      this.sounding.set(untracked(() => this.startsWithSound()));
+      this.sounding.set(!!untracked(this.session.current)?.clip?.sound);
+      this.heardHere = false;
     });
     // Runs before the render that removes the speaker, while it can still have the focus.
     effect(() => {
@@ -113,10 +116,12 @@ export class LiveFrame {
 
   /** Tries with sound when it may, then muted: browsers refuse sound until the visitor has clicked on the site. */
   private start(video: HTMLVideoElement, src: string, session: string) {
+    // Asked at each start: another tab may have played this session or turned the speaker off since the last one.
+    if (this.sounding() && !this.sound.allows(session, this.heardHere)) this.sounding.set(false);
     video.muted = !this.sounding();
     video.play().then(
       () => {
-        if (!video.muted) this.sound.heard(session);
+        if (!video.muted) this.markHeard(session);
       },
       (error: DOMException) => {
         // Pausing, or moving to another clip, also rejects the start before it.
@@ -128,15 +133,16 @@ export class LiveFrame {
     );
   }
 
-  private startsWithSound() {
-    return !!this.session.current()?.clip?.sound && this.sound.allows(this.session.startsAt());
+  private markHeard(session: string) {
+    this.heardHere = true;
+    this.sound.heard(session);
   }
 
   protected switchSound() {
     const on = !this.sounding();
     this.setSound(on);
     this.sound.choose(on);
-    if (on) this.sound.heard(this.session.startsAt());
+    if (on) this.markHeard(this.session.startsAt());
   }
 
   /** The live room has its own sound. This is not the visitor turning the speaker off. */

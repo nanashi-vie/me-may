@@ -18,10 +18,13 @@ interface Saved {
 export class LiveSound {
   private readonly doc = inject(DOCUMENT);
 
-  /** Whether the clip may start with sound: once per session, and not after the speaker was turned off. */
-  allows(session: string): boolean {
+  /**
+   * Whether the clip may play with sound: once per session, and not after the speaker was turned off. `again` is for a
+   * clip that has had its sound and goes on.
+   */
+  allows(session: string, again = false): boolean {
     const { sound, heard } = this.read();
-    return sound !== 'off' && heard !== session;
+    return sound !== 'off' && (again || heard !== session);
   }
 
   /** The visitor pressed the speaker. */

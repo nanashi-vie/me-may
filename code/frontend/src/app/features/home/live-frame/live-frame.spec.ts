@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { PublicApi } from '../../catalogue/public-api';
@@ -98,6 +98,17 @@ describe('LiveFrame', () => {
     render();
     await settle();
   }
+  /** The next reads wait for an answer; the returned function gives it to the last one. */
+  function holdReads() {
+    let last!: Subject<PublicLive>;
+    read.mockImplementation(() => (last = new Subject<PublicLive>()));
+    return () => {
+      last.next(state);
+      fixture.detectChanges();
+    };
+  }
+  /** What another tab of this browser has written. */
+  const otherTab = (saved: object) => localStorage.setItem(LIVE_SOUND_KEY, JSON.stringify(saved));
   function show(visible: boolean) {
     hidden = !visible;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -414,6 +425,100 @@ describe('LiveFrame', () => {
     expect(call()).toBeNull();
     expect(mutedAt).toEqual([false, false]);
     expect(stored()).toEqual({ heard: TONIGHT });
+  });
+
+  it('waits for the tab when the clip opens behind another one', async () => {
+    const reply = holdReads();
+    render();
+    show(false);
+    reply();
+    after(60_000);
+    expect(video()).not.toBeNull();
+    expect(play).not.toHaveBeenCalled();
+    expect(call()).toBeNull();
+
+    show(true);
+    await settle();
+    expect(mutedAt).toEqual([false]);
+    after(19_999);
+    expect(call()).toBeNull();
+    after(1);
+    expect(call()).not.toBeNull();
+  });
+
+  it('goes on muted when the browser refuses sound on coming back to the tab', async () => {
+    answers = [() => Promise.resolve(), refused];
+    render();
+    await settle();
+    show(false);
+    show(true);
+    await settle();
+    expect(mutedAt).toEqual([false, false, true]);
+    expect(call()).toBeNull();
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+  });
+
+  it('stays muted on return when the speaker was turned off in another tab', async () => {
+    render();
+    await settle();
+    show(false);
+    otherTab({ sound: 'off', heard: TONIGHT });
+    show(true);
+    await settle();
+    expect(mutedAt).toEqual([false, true]);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+    expect(stored()).toEqual({ sound: 'off', heard: TONIGHT });
+  });
+
+  it('starts muted when another tab was heard before this one could start', async () => {
+    const reply = holdReads();
+    render();
+    show(false);
+    reply();
+    otherTab({ heard: TONIGHT });
+    show(true);
+    await settle();
+    expect(mutedAt).toEqual([true]);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+  });
+
+  it('goes on with the sound the visitor turned on here', async () => {
+    answers = [refused];
+    render();
+    await settle();
+    speaker()!.click();
+    show(false);
+    otherTab({ heard: TONIGHT });
+    show(true);
+    await settle();
+    expect(mutedAt).toEqual([false, true, false]);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Tắt tiếng');
+  });
+
+  it('another clip in a session already heard starts muted', async () => {
+    render();
+    await settle();
+    state = { ...state, clip: clip('b') };
+    nextRead();
+    await settle();
+    expect(video()!.getAttribute('src')).toBe(clip('b').src);
+    expect(mutedAt).toEqual([false, true]);
+  });
+
+  it('plays nothing from an old answer until this visit has read, then once', async () => {
+    render();
+    await settle();
+    fixture.destroy();
+    vi.advanceTimersByTime(MIN + 1);
+    const reply = holdReads();
+    render();
+    await settle();
+    expect(el().children.length).toBe(0);
+    expect(play).toHaveBeenCalledTimes(1);
+    reply();
+    await settle();
+    expect(video()).not.toBeNull();
+    expect(play).toHaveBeenCalledTimes(2);
   });
 
   it('shows the call after 20 seconds in view', () => {
