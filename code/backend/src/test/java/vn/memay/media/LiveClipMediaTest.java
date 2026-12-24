@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Collectors;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,6 +32,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.memay.common.AdminApiException;
+import vn.memay.live.LiveService;
 import vn.memay.media.ImageTypes.JobLease;
 import vn.memay.media.ImageTypes.Manifest;
 import vn.memay.media.ImageTypes.Variant;
@@ -49,6 +53,7 @@ class LiveClipMediaTest extends CatalogueTestSupport {
     @Value("${local.server.port}") int port;
     @Autowired ImageJobService worker;
     @Autowired HeroBannerMedia media;
+    @Autowired LiveService live;
     @Autowired PlatformTransactionManager transactions;
 
     @DynamicPropertySource static void props(DynamicPropertyRegistry registry) {
@@ -241,6 +246,40 @@ class LiveClipMediaTest extends CatalogueTestSupport {
         assertThat(worker.claim()).isEmpty();
     }
 
+    /** complete() waits for the clip row while it still leaves the upload row free, which the deletion takes next. */
+    @Test void deletingWhileTheWorkerReportsDoesNotDeadlock() throws Exception {
+        UUID id = add(UUID.randomUUID(), clip);
+        var lease = worker.claim().orElseThrow();
+        var manifest = encode(lease);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var report = new TransactionTemplate(transactions).execute(status -> {
+                jdbc.queryForObject("select media_id from live_clip where media_id=? for update", UUID.class, id);
+                var waiting = pool.submit(() -> worker.complete(lease.jobId(), lease.token(), manifest));
+                awaitBlockedByThisTransaction();
+                live.deleteClip(owner, id);
+                return waiting;
+            });
+            assertThatThrownBy(() -> report.get(10, TimeUnit.SECONDS)).cause().isInstanceOfSatisfying(AdminApiException.class,
+                    e -> assertThat(e.error).isEqualTo("image_generation_conflict"));
+        }
+        assertThat(jdbc.queryForObject("select count(*) from live_clip", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select expires_at<=clock_timestamp() from hero_banner_upload where media_id=?", Boolean.class, id)).isTrue();
+    }
+
+    @Test void onlyAPublishedManifestWithSoundMarksTheClip() throws Exception {
+        UUID id = add(UUID.randomUUID(), clip);
+        var lease = worker.claim().orElseThrow();
+        var good = encode(lease);
+        var broken = new Manifest(good.mediaId(), good.generationId(), good.recipeVersion(), good.variants().subList(0, 1), null, null, true);
+        refused(422, "image_output_not_publishable", () -> worker.complete(lease.jobId(), lease.token(), broken));
+        assertThat(hasSound(id)).isFalse();
+
+        // A worker from before the sound recipe does not send the flag.
+        worker.complete(lease.jobId(), lease.token(), new Manifest(good.mediaId(), good.generationId(), good.recipeVersion(), good.variants()));
+        assertThat(media.liveContent(id, true).mime()).isEqualTo("video/mp4");
+        assertThat(hasSound(id)).isFalse();
+    }
+
     @Test void bannerAndComboEndpointsNeverServeALiveClip() throws Exception {
         UUID id = add(UUID.randomUUID(), clip);
         finish();
@@ -287,6 +326,19 @@ class LiveClipMediaTest extends CatalogueTestSupport {
     private void retire(UUID id) {
         jdbc.update("delete from live_clip where media_id=?", id);
         media.retireLive(id);
+    }
+
+    private boolean hasSound(UUID id) {
+        return jdbc.queryForObject("select has_sound from live_clip where media_id=?", Boolean.class, id);
+    }
+
+    private void awaitBlockedByThisTransaction() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from pg_locks where not granted and pg_backend_pid()=any(pg_blocking_pids(pid)))", Boolean.class))) {
+            assertThat(System.nanoTime()).as("the other transaction waits for this one").isLessThan(deadline);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+        }
     }
 
     private void notPublishable(JobLease lease, Manifest good, List<Variant> variants) {

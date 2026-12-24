@@ -36,15 +36,16 @@ public class LiveService {
     private static final Duration LONGEST_SESSION = Duration.ofHours(12);
     private static final int CLIP_LIMIT = 5;
 
-    private static final String READY_CLIP = "select c.media_id from live_clip c join hero_banner_upload u on u.media_id=c.media_id"
+    private static final String FROM_READY = " from live_clip c join hero_banner_upload u on u.media_id=c.media_id"
             + " join image_job j on j.id=u.job_id where j.status='READY' ";
+    private static final String READY_CLIP = "select c.media_id" + FROM_READY;
     /** Of the ready clips the one visitors see: the drawn one while it is there, else the oldest. */
     private static final String SHOWN = "order by (c.media_id is not distinct from s.clip_id) desc,c.created_at,c.media_id limit 1";
-    /** clip_id is the clip in use. */
-    private static final String STATE = "select t.db_now,s.starts_at,s.ends_at,s.starts_at<=t.db_now and t.db_now<s.ends_at live,"
-            + "case when s.starts_at<=t.db_now and t.db_now<s.ends_at then ("
-            + READY_CLIP + SHOWN + ") end clip_id"
-            + " from live_state s cross join (select clock_timestamp() db_now) t where s.id=1";
+    private static final String RUNNING = "s.starts_at<=t.db_now and t.db_now<s.ends_at";
+    /** clip_id is the clip in use, and has_sound is about that same clip. */
+    private static final String STATE = "select t.db_now,s.starts_at,s.ends_at," + RUNNING + " live,shown.media_id clip_id,shown.has_sound"
+            + " from live_state s cross join (select clock_timestamp() db_now) t"
+            + " left join lateral (select c.media_id,c.has_sound" + FROM_READY + "and " + RUNNING + " " + SHOWN + ") shown on true where s.id=1";
     /**
      * Draws any ready clip, the one the last session showed only when there is no other. That one is not always stored: a session
      * without a drawn clip shows the oldest. Here s is still the last session, and the inner query has its own c, u and j.
@@ -53,14 +54,14 @@ public class LiveService {
             + READY_CLIP + "order by (c.media_id is not distinct from (" + READY_CLIP + "and c.created_at<s.ends_at " + SHOWN
             + ")),random() limit 1) where s.id=1";
 
-    private record State(Instant now, Instant startsAt, Instant endsAt, boolean live, UUID clipId) {
+    private record State(Instant now, Instant startsAt, Instant endsAt, boolean live, UUID clipId, boolean clipSound) {
         boolean canExtend() {
             return live && !endsAt.plus(EXTENSION).isAfter(startsAt.plus(LONGEST_SESSION));
         }
     }
 
     private static final RowMapper<State> STATE_ROW = (r, i) -> new State(instant(r, "db_now"), instant(r, "starts_at"), instant(r, "ends_at"),
-            r.getBoolean("live"), r.getObject("clip_id", UUID.class));
+            r.getBoolean("live"), r.getObject("clip_id", UUID.class), r.getBoolean("has_sound"));
     private static final RowMapper<AdminClip> CLIP_ROW = (r, i) -> {
         String id = r.getString("media_id");
         String status = switch (r.getString("status")) {
@@ -70,7 +71,7 @@ public class LiveService {
         };
         String files = status.equals("READY") ? "/api/v1/admin/live/clips/" + id : null;
         return new AdminClip(UUID.fromString(id), status, status.equals("FAILED") ? r.getString("error_code") : null,
-                files == null ? null : files + "/video", files == null ? null : files + "/poster");
+                files == null ? null : files + "/video", files == null ? null : files + "/poster", r.getBoolean("has_sound"));
     };
 
     private final JdbcTemplate jdbc;
@@ -88,9 +89,10 @@ public class LiveService {
     /** What visitors see. One statement, since every open home page asks each minute. */
     public PublicLive current() {
         var state = state();
-        if (!state.live()) return new PublicLive(false, state.now(), null, null);
+        if (!state.live()) return new PublicLive(false, state.now(), null, null, null);
         String files = "/api/v1/live/clips/" + state.clipId();
-        return new PublicLive(true, state.now(), state.endsAt(), state.clipId() == null ? null : new Clip(files + "/video", files + "/poster"));
+        return new PublicLive(true, state.now(), state.startsAt(), state.endsAt(),
+                state.clipId() == null ? null : new Clip(files + "/video", files + "/poster", state.clipSound()));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -199,7 +201,7 @@ public class LiveService {
 
     private AdminLive view() {
         var state = state();
-        var clips = jdbc.query("select c.media_id,j.status,j.error_code from live_clip c join hero_banner_upload u on u.media_id=c.media_id"
+        var clips = jdbc.query("select c.media_id,c.has_sound,j.status,j.error_code from live_clip c join hero_banner_upload u on u.media_id=c.media_id"
                 + " join image_job j on j.id=u.job_id order by c.created_at,c.media_id", CLIP_ROW);
         return new AdminLive(state.live(), state.now(), state.live() ? state.startsAt() : null, state.live() ? state.endsAt() : null,
                 state.canExtend(), state.clipId(), clips);

@@ -46,6 +46,29 @@ class LiveMigrationTest {
         }
     }
 
+    @Test void v59KeepsRunningStateAndDefaults() {
+        String schema = "live_" + UUID.randomUUID().toString().replace("-", "");
+        var jdbc = PgTestData.jdbc(schema);
+        var flyway = Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")), System.getenv("DB_USER"), System.getenv("DB_PASSWORD"))
+                .schemas(schema).defaultSchema(schema);
+        try {
+            flyway.target("58").load().migrate();
+            UUID media = upload(jdbc);
+            jdbc.update("insert into live_clip(media_id) values(?)", media);
+            jdbc.update("update live_state set starts_at=now(),ends_at=now()+interval '3 hours',clip_id=?", media);
+            var running = jdbc.queryForMap("select * from live_state");
+
+            flyway.target("59").load().migrate();
+            assertThat(jdbc.queryForMap("select * from live_state")).containsAllEntriesOf(running)
+                    .containsEntry("tiktok_seen_at", null).containsEntry("tiktok_checked_at", null).containsEntry("tiktok_off_count", 0)
+                    .containsEntry("extended", false).containsEntry("auto_stopped_at", null);
+            assertThat(jdbc.queryForMap("select media_id,has_sound from live_clip")).containsEntry("media_id", media).containsEntry("has_sound", false);
+            assertThatThrownBy(() -> jdbc.update("update live_state set tiktok_off_count=-1")).isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            PgTestData.jdbc().execute("drop schema if exists " + schema + " cascade");
+        }
+    }
+
     private static UUID upload(JdbcTemplate jdbc) {
         UUID media = UUID.randomUUID();
         UUID generation = UUID.randomUUID();

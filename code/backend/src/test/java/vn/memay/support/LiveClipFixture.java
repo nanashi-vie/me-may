@@ -2,6 +2,8 @@ package vn.memay.support;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import vn.memay.media.ImageTypes.JobLease;
 import vn.memay.media.ImageTypes.Manifest;
@@ -16,9 +18,15 @@ public final class LiveClipFixture {
     private LiveClipFixture() {}
 
     public static byte[] record(Path temp) throws Exception {
-        Path file = temp.resolve("clip.mp4");
-        run(temp, temp, "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=180x320:rate=10:duration=5",
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", file.toString());
+        return record(temp, false);
+    }
+
+    public static byte[] record(Path temp, boolean sound) throws Exception {
+        Path file = temp.resolve(sound ? "clip-with-sound.mp4" : "clip.mp4");
+        var command = new ArrayList<>(List.of("ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=180x320:rate=10:duration=5"));
+        if (sound) command.addAll(List.of("-f", "lavfi", "-i", "sine=frequency=440:duration=5", "-c:a", "aac"));
+        command.addAll(List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", file.toString()));
+        run(temp, temp, command.toArray(String[]::new));
         return Files.readAllBytes(file);
     }
 

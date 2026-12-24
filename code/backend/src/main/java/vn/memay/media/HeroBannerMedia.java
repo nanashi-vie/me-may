@@ -96,6 +96,8 @@ public class HeroBannerMedia {
   if(((Number)r.get("owner_id")).longValue()!=a.getId()&&r.get("published_at")==null)throw new AdminApiException(403,"forbidden");
   return new Upload(id,(UUID)r.get("job_id"),(String)r.get("status"),"/api/v1/admin/"+("COMBO".equals(r.get("purpose"))?"combos":"hero-banners")+"/uploads/"+id+"/content",(String)r.get("error_code"));
  }
+ /** Takes the clip row, so call it before lockUpload: a deletion also takes the clip first and its upload second. */
+ void recordSound(UUID mediaId,boolean sound){jdbc.update("update live_clip set has_sound=? where media_id=?",sound,mediaId);}
  boolean lockUpload(UUID media,UUID generation){return !jdbc.queryForList("select media_id from hero_banner_upload where media_id=? and generation_id=? and expires_at>clock_timestamp() for update",UUID.class,media,generation).isEmpty();}
  @Transactional(readOnly=true) public Content content(AdminUser actor,UUID id,int size,String format,boolean privatePreview){
   if(!Set.of(800,1600,3200).contains(size)||!Set.of("jpg","webp").contains(format))throw new AdminApiException(400,"invalid_banner_variant");

@@ -81,6 +81,8 @@ public class ImageJobService {
         boolean migrate = lease.kind() == JobKind.MIGRATE;
         boolean banner = lease.inputKey().startsWith("banners/");
         boolean live = lease.recipeVersion().equals(LocalImageStore.LIVE_RECIPE);
+        // Before lockUpload, see recordSound. A check that fails below rolls this back.
+        if (live) banners.recordSound(lease.mediaId(), Boolean.TRUE.equals(manifest.sound()));
         var outputStore = banner ? banners.store() : store;
         if (!lease.mediaId().equals(manifest.mediaId()) || !lease.generationId().equals(manifest.generationId())
                 || !lease.recipeVersion().equals(manifest.recipeVersion())

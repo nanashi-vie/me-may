@@ -26,6 +26,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.BooleanNode;
 import vn.memay.media.ImageJobService;
 import vn.memay.support.AdminHttpClient;
 import vn.memay.support.CatalogueTestSupport;
@@ -40,6 +42,7 @@ class LiveClipApiTest extends CatalogueTestSupport {
     @TempDir static Path root;
     @TempDir static Path fixtures;
     private static byte[] clip;
+    private static byte[] clipWithSound;
 
     @Value("${local.server.port}") int port;
     @Autowired ImageJobService worker;
@@ -58,6 +61,7 @@ class LiveClipApiTest extends CatalogueTestSupport {
 
     @BeforeAll static void recordClip() throws Exception {
         clip = LiveClipFixture.record(fixtures);
+        clipWithSound = LiveClipFixture.record(fixtures, true);
     }
 
     @BeforeEach void login() throws Exception {
@@ -80,6 +84,27 @@ class LiveClipApiTest extends CatalogueTestSupport {
         assertThat(ready.path("status").asString()).isEqualTo("READY");
         assertThat(api.download(ready.path("video").asString()).headers().firstValue("content-type")).contains("video/mp4");
         assertThat(api.download(ready.path("poster").asString()).headers().firstValue("content-type")).contains("image/jpeg");
+    }
+
+    /** The public answer is about the clip on screen, not about any other ready clip. */
+    @Test void aClipWithSoundSaysSo() throws Exception {
+        String silent = readyClip();
+        assertThat(api.send("POST", ADMIN + "/start", null, true).statusCode()).isEqualTo(200);
+        assertThat(add(api, UUID.randomUUID(), clipWithSound).statusCode()).isEqualTo(202);
+        encode();
+
+        var clips = tree(api.send("GET", ADMIN, null, false)).path("clips");
+        assertThat(clips).hasSize(2);
+        assertThat(clips.get(0).path("sound")).isEqualTo(BooleanNode.FALSE);
+        assertThat(clips.get(1).path("sound")).isEqualTo(BooleanNode.TRUE);
+        String loud = clips.get(1).path("id").asString();
+        assertThat(onScreen().path("src").asString()).isEqualTo(shown(silent, "video"));
+        assertThat(onScreen().path("sound")).isEqualTo(BooleanNode.FALSE);
+
+        assertThat(api.send("DELETE", ADMIN + "/clips/" + silent, null, true).statusCode()).isEqualTo(200);
+        assertThat(onScreen().path("src").asString()).isEqualTo(shown(loud, "video"));
+        assertThat(onScreen().path("sound")).isEqualTo(BooleanNode.TRUE);
+        assertThat(tree(api.send("GET", ADMIN, null, false)).path("clips").get(0).path("sound")).isEqualTo(BooleanNode.TRUE);
     }
 
     @Test void sixthClipIsRefused() throws Exception {
@@ -213,7 +238,15 @@ class LiveClipApiTest extends CatalogueTestSupport {
     }
 
     private static HttpResponse<String> add(AdminHttpClient client, UUID requestKey) throws Exception {
-        return client.raw(ADMIN + "/clips?requestKey=" + requestKey, BodyPublishers.ofByteArray(clip), true);
+        return add(client, requestKey, clip);
+    }
+
+    private static HttpResponse<String> add(AdminHttpClient client, UUID requestKey, byte[] file) throws Exception {
+        return client.raw(ADMIN + "/clips?requestKey=" + requestKey, BodyPublishers.ofByteArray(file), true);
+    }
+
+    private JsonNode onScreen() throws Exception {
+        return tree(guest.send("GET", "/api/v1/live", null, false)).path("clip");
     }
 
     private String readyClip() throws Exception {

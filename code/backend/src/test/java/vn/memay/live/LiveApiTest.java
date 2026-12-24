@@ -89,6 +89,20 @@ class LiveApiTest extends CatalogueTestSupport {
         assertThat(shown.path("clip").path("poster").asString()).isEqualTo("/api/v1/live/clips/" + clip + "/poster");
     }
 
+    /** A browser tells sessions apart by their start, also when one ended and the next began between two of its requests. */
+    @Test void theSessionIsNamedByItsStart() throws Exception {
+        assertThat(shown().path("startsAt").isNull()).isTrue();
+        var first = ok(post("start"));
+        assertThat(time(shown(), "startsAt")).isEqualTo(time(first, "startsAt"));
+        ok(post("extend"));
+        assertThat(time(shown(), "startsAt")).isEqualTo(time(first, "startsAt"));
+
+        ok(post("stop"));
+        assertThat(shown().path("startsAt").isNull()).isTrue();
+        var second = ok(post("start"));
+        assertThat(time(shown(), "startsAt")).isEqualTo(time(second, "startsAt")).isAfter(time(first, "startsAt"));
+    }
+
     @Test void startTwiceKeepsTheRunningSession() throws Exception {
         clip("READY");
         var first = ok(post("start"));
@@ -397,6 +411,7 @@ class LiveApiTest extends CatalogueTestSupport {
 
     private static void notLive(JsonNode shown) {
         assertThat(shown.path("live").asBoolean()).isFalse();
+        assertThat(shown.path("startsAt").isNull()).isTrue();
         assertThat(shown.path("endsAt").isNull()).isTrue();
         assertThat(shown.path("clip").isNull()).isTrue();
     }
