@@ -7301,3 +7301,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: Dell (amd64), CI với ffmpeg từ apt, lệnh psql và `docker run` trong rollout, clip iPhone HDR thật, link mở app TikTok trên điện thoại, trong Zalo và Facebook.
 - **Môi trường local**: `me_may_dev` đã lên V58 và có recipe `live-v1`; đã xóa clip thử, tắt live, dừng các server tự mở. Bản lưu trước V58: `.local/hero-banners/before-v58.dump`.
 - **Tiếp theo**: owner cho gộp và push `dev`; làm bước worker và recipe rồi mới merge `main`; owner thử tiêu chí 13 trên máy thật; sau nghiệm thu xóa spec và plan.
+
+### 2026-12-24 — HOME-LIVE-01 — Thêm tiếng và tự tắt theo TikTok (chốt thiết kế, cập nhật spec, chưa code)
+
+- **Yêu cầu (owner)**: clip có tiếng, mặc định bật, kèm nút loa, trình duyệt chặn thì chấp nhận; web tự dò để tắt live. Hai quyết định này thay "không tiếng" và "không tự dò TikTok" ngày 23/12. Làm trên `claude/home-live` trước khi gộp `dev`.
+- **Owner chốt qua ba vòng hỏi**: clip 15 giây (đã xét 60 giây rồi bỏ); chỉ nút loa bật được tiếng, không tua lại; mỗi buổi tự phát tiếng một lần, nhớ lựa chọn tắt loa; không có công tắc tiếng từng clip; giữ 30 MB, owner cắt sẵn 15–20 giây. Dò TikTok ngay từ đầu, 5 phút một lần, hỏi lại sau 1 phút; chỉ tắt khi đã từng thấy live, mốc 1 giờ dùng cho buổi chưa thấy lần nào; tự gia hạn tới 12 giờ; đổi dòng trạng thái và báo khi đã tự tắt.
+- **Đo thử tiếng** (Chrome và WebKit, trang tĩnh, không giả thao tác khách): lần đầu mở trang `play()` có tiếng ra `NotAllowedError`, phát câm được; bỏ câm bằng script làm video dừng; bấm nút thì có tiếng; video mới sau một lần bấm tự phát có tiếng. `page.evaluate` của Playwright tính là thao tác khách nên hai lần đo đầu cho kết quả sai.
+- **Đo thử TikTok** (từ Mac, không đăng nhập): `api-live/user/room` trả `status` 2 ở hai kênh tin đang phát, 4 ở 12 tài khoản còn lại, gồm `@andamdaily`. Trang `/live` trả HTML không có dữ liệu, tên client không bắt đầu bằng `Mozilla/5.0` thì nhận nội dung trống. Bổ sung cho kết luận ngày 23/12 là không lấy được trạng thái bằng lệnh.
+- **Đo thử nén**: 60 giây 1080p có tiếng, 62 MB vào, 5,9 MB ra, 39 giây trong container 1 CPU. Chỉ dùng để quyết định, chưa đo bản 15 giây.
+- **Rủi ro owner đã chấp nhận**: endpoint không chính thức; bản điều khoản TikTok lưu năm 2024 cấm script tự động. Giảm bằng cách hỏi thưa, không đăng nhập, không lách chặn, tắt được bằng `MEMAY_LIVE_TIKTOK_USER`.
+- **Kiểm tra**: chỉ đọc code, tài liệu và các phép đo trên. Chưa sửa code, chưa chạy test dự án.
+- **Owner duyệt spec** cùng ngày. Plan bổ sung sáu task thay nội dung `HOME_LIVE_PLAN.md`; plan bản không tiếng đã xong, còn trong lịch sử Git (`db1657ba`).
+- **Đo thêm khi viết plan**: `java.net.http` của Java 21 gọi `api-live/user/room` từ Mac nhận HTTP 200, `status` 4 lúc tiệm không live. Gộp mono rồi `loudnorm` I=-16 cho clip nhỏ tiếng và to tiếng ra -15,2 và -15,3 LUFS; clip im lặng và clip không có luồng tiếng vẫn nén được (ffmpeg 8.1, chưa thử trên 5.1 của image).
+- **Owner duyệt plan** cùng ngày. Bắt đầu code trên `claude/home-live` từ `b96469ce`, theo từng task, mỗi task có người soát riêng. Chưa push.
