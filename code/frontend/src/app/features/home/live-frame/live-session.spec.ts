@@ -151,6 +151,59 @@ describe('LiveSession', () => {
     stop();
   });
 
+  describe('coming back to the home page', () => {
+    /** Leaves it for that long. Only the time of day moves, as on a phone that slept. */
+    function comeBackAfter(ms: number) {
+      const session = create();
+      const leave = session.watch();
+      answer(live());
+      session.collapsed.set(true);
+      TestBed.tick();
+      leave();
+      vi.setSystemTime(Date.now() + ms);
+      const stop = session.watch();
+      TestBed.tick();
+      return { session, stop };
+    }
+
+    it('shows an answer of up to a minute ago at once', () => {
+      const { session, stop } = comeBackAfter(MIN);
+      expect(session.showing()).toBe(true);
+      reads.at(-1)!.error(new Error('offline'));
+      expect(session.showing()).toBe(true);
+      expect(session.collapsed()).toBe(true);
+      stop();
+    });
+
+    it('shows an older answer only once a read of this visit agrees, and keeps the collapsed choice', () => {
+      const { session, stop } = comeBackAfter(MIN + 1);
+      expect(session.showing()).toBe(false);
+      reads.at(-1)!.error(new Error('offline'));
+      expect(session.showing()).toBe(false);
+      vi.advanceTimersByTime(MIN);
+      expect(reads.length).toBe(3);
+      expect(session.showing()).toBe(false);
+      answer(live());
+      expect(session.showing()).toBe(true);
+      expect(session.collapsed()).toBe(true);
+
+      // From then on a failed read changes nothing.
+      vi.advanceTimersByTime(2 * MIN);
+      reads.at(-1)!.error(new Error('offline'));
+      expect(session.showing()).toBe(true);
+      stop();
+    });
+
+    it('shows nothing when the live ended meanwhile', () => {
+      const { session, stop } = comeBackAfter(10 * MIN);
+      expect(session.showing()).toBe(false);
+      answer(off());
+      expect(session.showing()).toBe(false);
+      expect(session.collapsed()).toBe(false);
+      stop();
+    });
+  });
+
   it('stops reading after the returned function runs', () => {
     const session = create();
     const stop = session.watch();

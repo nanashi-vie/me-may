@@ -32,8 +32,9 @@ export class LiveControl {
   readonly liveText = computed(() => {
     const state = this.store.live() ? this.store.state() : null;
     if (!state?.endsAt) return '';
-    if (state.tiktok === 'LIVE') return 'Đang live · theo TikTok';
-    if (state.tiktok === 'NOT_SEEN') return 'Đang live · chưa thấy trên TikTok';
+    const tiktok = this.store.tiktok();
+    if (tiktok === 'LIVE') return 'Đang live · theo TikTok';
+    if (tiktok === 'NOT_SEEN') return 'Đang live · chưa thấy trên TikTok';
     return `Đang live · tự tắt ${this.time(state.endsAt)}`;
   });
   /** Empty unless the server ended the live lately because of TikTok. */

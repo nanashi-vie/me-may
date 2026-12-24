@@ -97,6 +97,22 @@ it.each([
   expect(status()).toBe(words);
 });
 
+it('stops quoting TikTok when its last answer is over 12 minutes old', () => {
+  const { fixture, status } = setup({ ...on(), tiktok: 'LIVE' });
+  const after = (minutes: number) => {
+    vi.advanceTimersByTime(minutes * 60_000);
+    fixture.detectChanges();
+  };
+  after(11);
+  expect(status()).toBe('Đang live · theo TikTok');
+  after(2);
+  expect(status()).toBe('Đang live · tự tắt 23:02');
+  document.dispatchEvent(new Event('pointerdown'));
+  reads.at(-1)!.next({ ...on(), tiktok: 'LIVE' });
+  fixture.detectChanges();
+  expect(status()).toBe('Đang live · theo TikTok');
+});
+
 it('tells that it stopped by itself', () => {
   const { fixture, el, button, status } = setup({ ...off(), autoStoppedAt: at(21, 40) });
   const line = el.querySelector('[role=status]')!;

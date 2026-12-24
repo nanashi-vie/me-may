@@ -14,7 +14,10 @@ export class LiveSession {
   private readonly clock = inject(PublicClock);
   private readonly doc = inject(DOCUMENT);
   private readonly answer = signal<PublicLive | null>(null);
-  private readonly watching = signal(false);
+  /** When it came, by the time of day: that goes on while a phone sleeps. */
+  private answeredAt = -Infinity;
+  /** True while the home page is open and the answer was read on this visit, or at most a minute before it. */
+  private readonly trusted = signal(false);
 
   /** Null when not live, and from `endsAt` on even if no read succeeds any more. */
   readonly current = computed(() => {
@@ -25,7 +28,7 @@ export class LiveSession {
   readonly startsAt = computed(() => this.current()?.startsAt ?? '');
   readonly collapsed = signal(false);
   /** The frame or its round button is on screen. */
-  readonly showing = computed(() => this.watching() && this.current() !== null);
+  readonly showing = computed(() => this.trusted() && this.current() !== null);
 
   constructor() {
     // Also when the shop stopped and started again between two reads.
@@ -45,6 +48,8 @@ export class LiveSession {
         next: (live) => {
           this.clock.align(live.serverNow);
           this.answer.set(live);
+          this.answeredAt = Date.now();
+          this.trusted.set(true);
         },
         // The last answer stays until the next read or `endsAt`.
         error: () => {},
@@ -52,13 +57,13 @@ export class LiveSession {
     };
     const timer = setInterval(read, LIVE_POLL_MS);
     this.doc.addEventListener('visibilitychange', read);
-    this.watching.set(true);
+    this.trusted.set(Date.now() - this.answeredAt <= LIVE_POLL_MS);
     read();
     return () => {
       clearInterval(timer);
       this.doc.removeEventListener('visibilitychange', read);
       request?.unsubscribe();
-      this.watching.set(false);
+      this.trusted.set(false);
     };
   }
 }

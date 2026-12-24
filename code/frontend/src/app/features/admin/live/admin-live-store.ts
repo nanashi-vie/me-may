@@ -6,6 +6,9 @@ import { pollWhileActive } from '../../../shared/admin-polling/admin-polling';
 import { LiveApi } from './live-api';
 import { AdminLive } from './live-models';
 
+/** What TikTok said is not repeated for longer than this. The server ends and extends the live by itself meanwhile. */
+const TIKTOK_VALID_MS = 12 * 60_000;
+
 /** Provided by AdminLayout, so reading starts and stops with the layout. Asks nothing unless an OWNER is signed in. */
 @Injectable()
 export class AdminLiveStore {
@@ -28,11 +31,15 @@ export class AdminLiveStore {
   /** Tells whether the press that failed got its way after all. */
   private wish?: (state: AdminLive) => boolean;
 
-  /** The last answer of the server; null until the first one. Its `live` can be out of date: use `live` here. */
+  /** The last answer of the server; null until the first one. Its `live` and `tiktok` can be out of date: use those here. */
   readonly state = this.answer.asReadonly();
   readonly live = computed(() => {
     const state = this.answer();
     return !!state?.live && !!state.endsAt && this.clock() < Date.parse(state.endsAt);
+  });
+  readonly tiktok = computed(() => {
+    const state = this.answer();
+    return state && this.clock() - Date.parse(state.serverNow) <= TIKTOK_VALID_MS ? state.tiktok : 'UNKNOWN';
   });
   readonly busy = this.pressing.asReadonly();
   readonly error = this.failure.asReadonly();
