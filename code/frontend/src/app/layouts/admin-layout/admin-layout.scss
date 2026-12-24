@@ -1,3 +1,7 @@
+:host {
+  display: block; /* the live bar on phones sticks for the whole height */
+}
+
 .admin-shell {
   --sidebar-w: 240px;
   display: grid;
@@ -21,6 +25,7 @@
   z-index: 40; /* note bubbles and collapsed submenus lie over the page */
   height: 100vh;
   overflow: hidden auto;
+  scroll-padding-top: 7rem; /* a menu item reached by keyboard stops below the live button */
   box-sizing: border-box;
 }
 

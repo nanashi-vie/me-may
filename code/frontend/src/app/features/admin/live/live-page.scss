@@ -1,0 +1,132 @@
+:host {
+  display: block;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-bottom: 1.1rem;
+}
+.head h1 {
+  flex: 1 1 auto;
+  max-width: none;
+  margin: 0;
+
+  &:focus {
+    outline: none;
+  }
+
+  span {
+    color: #667085;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+.head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  font-weight: 600;
+}
+.add {
+  position: relative;
+  margin: 0;
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--admin-primary, #2563eb);
+    outline-offset: 2px;
+  }
+
+  &.disabled,
+  &.disabled input {
+    cursor: not-allowed;
+  }
+
+  &.disabled {
+    opacity: 0.5;
+  }
+}
+.hint,
+.full,
+.empty {
+  margin: 0 0 1rem;
+}
+.hint,
+.empty {
+  color: #667085;
+}
+.full {
+  font-weight: 600;
+}
+.empty {
+  padding: 2rem 0.5rem;
+  text-align: center;
+}
+.clips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 1.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  background: #f9fafb;
+  color: #475467;
+  font-size: 0.92rem;
+  text-align: center;
+
+  &.bad {
+    border-color: #fda29b;
+    background: var(--admin-danger-soft, #fef3f2);
+    color: var(--admin-danger-hover, #b42318);
+  }
+}
+video.frame {
+  display: block;
+  padding: 0;
+  background: #000;
+}
+.silent {
+  margin: 0;
+  color: #667085;
+  font-size: 0.82rem;
+}
+@media (max-width: 768px) {
+  .head h1 {
+    font-size: 1.5rem;
+  }
+}
+@media (max-width: 480px) {
+  .clips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 0.75rem;
+  }
+}

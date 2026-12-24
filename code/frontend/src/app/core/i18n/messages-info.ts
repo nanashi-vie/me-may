@@ -31,7 +31,7 @@ export const VI_INFO_MESSAGES = {
   privacyCollectHeading: 'Mẹ Mây thu thập gì khi bạn xem web',
   privacyCollectItems: [
     'Web không yêu cầu đăng ký tài khoản để xem hay hỏi mua sách.',
-    'Danh sách quan tâm, lịch sử tìm kiếm và lựa chọn hiển thị (ngôn ngữ, sáng/tối) chỉ lưu trên trình duyệt của bạn, tiệm không xem được.',
+    'Danh sách quan tâm, lịch sử tìm kiếm và lựa chọn hiển thị (ngôn ngữ, sáng/tối, tiếng của clip live) chỉ lưu trên trình duyệt của bạn, tiệm không xem được.',
     'Web đếm số lượt truy cập theo ngày và số lượt xem từng cuốn sách để biết sách nào được quan tâm. Số đếm không gắn với tên, số điện thoại hay thiết bị của bạn.',
     'Địa chỉ IP chỉ được dùng tạm thời để chặn truy cập bất thường, không được lưu cùng số đếm.',
     'Web không dùng cookie quảng cáo và không gắn công cụ theo dõi hành vi. Chân trang có khung nhúng Fanpage Facebook từ Meta; khi tải khung này, trình duyệt có thể gửi kết nối kỹ thuật tới Facebook theo chính sách của Meta. Hệ thống máy chủ và mạng phân phối (Cloudflare) xử lý kết nối kỹ thuật theo chính sách của họ.',
@@ -116,7 +116,7 @@ export const EN_INFO_MESSAGES: InfoMessages = {
   privacyCollectHeading: 'What Mẹ Mây collects when you browse',
   privacyCollectItems: [
     'No account registration is required to browse or enquire about books.',
-    'Your wishlist, search history, and display preferences (language, light/dark theme) are stored only in your browser—we cannot access them.',
+    'Your wishlist, search history, and display preferences (language, light/dark theme, live clip sound) are stored only in your browser—we cannot access them.',
     'We count daily visits and individual book views to understand which titles readers are interested in. These counts are never linked to your name, phone number, or device.',
     'IP addresses are used only transiently to prevent abnormal traffic and are never stored alongside view counts.',
     'We do not use advertising cookies or behavioral trackers. The footer embeds a Facebook Page plugin from Meta; loading it may send technical requests from your browser to Facebook under Meta’s policy. Our hosting and CDN provider (Cloudflare) processes technical connections under their privacy policy.',

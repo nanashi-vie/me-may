@@ -102,9 +102,11 @@ public class SecurityConfiguration {
                                                                 "/api/v1/combos", "/api/v1/combos/**",
                                                                 "/api/v1/topics", "/api/v1/topics/**",
                                                                 "/api/v1/taxonomy", "/api/v1/home", "/api/v1/contact",
-                                                                "/api/v1/flash-sale", "/api/v1/cache-policy", "/api/v1/hero-banners/**", "/api/v1/sitemap")
+                                                                "/api/v1/flash-sale", "/api/v1/cache-policy", "/api/v1/hero-banners/**", "/api/v1/sitemap",
+                                                                "/api/v1/live", "/api/v1/live/**")
                                                 .permitAll()
-                                                .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**", "/api/v1/admin/combos/uploads/**")
+                                                .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**", "/api/v1/admin/combos/uploads/**",
+                                                                "/api/v1/admin/live", "/api/v1/admin/live/**")
                                                 .hasRole("OWNER")
                                                 .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**", "/api/v1/admin/dashboard").hasRole("OWNER")
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
@@ -112,12 +114,13 @@ public class SecurityConfiguration {
                                                 .requestMatchers("/api/v1/admin/**").hasRole("OWNER")
                                                 .anyRequest().authenticated())
                                 .headers(headers -> headers.addHeaderWriter((req, res) -> {
-                                        boolean publicBanner = req.getMethod().equals("GET")
+                                        boolean publicMedia = req.getMethod().equals("GET")
                                                         && (req.getRequestURI().startsWith("/api/v1/hero-banners/")
+                                                                        || req.getRequestURI().startsWith("/api/v1/live/clips/")
                                                                         || req.getRequestURI().matches("/api/v1/combos/[^/]+/images/[0-9a-fA-F-]{36}/content"))
-                                                        && (res.getStatus() == 200 || res.getStatus() == 304)
+                                                        && (res.getStatus() == 200 || res.getStatus() == 206 || res.getStatus() == 304)
                                                         && res.getHeader("Cache-Control") != null;
-                                        if (req.getRequestURI().startsWith("/api/") && !publicBanner)
+                                        if (req.getRequestURI().startsWith("/api/") && !publicMedia)
                                                 res.setHeader("Cache-Control", "no-store");
                                         if (req.getMethod().equals("GET") && req.getRequestURI().startsWith("/api/v1/")
                                                         && !req.getRequestURI().startsWith("/api/v1/admin/")

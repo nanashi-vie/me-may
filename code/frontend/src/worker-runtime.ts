@@ -98,6 +98,13 @@ export async function handleWorkerRequest(
     ['800', '1600', '3200'].includes(url.searchParams.get('size') ?? '') &&
     ['jpg', 'webp'].includes(url.searchParams.get('format') ?? '') &&
     [...url.searchParams.keys()].sort().join(',') === 'format,size';
+  // Live clips are the only answers that need byte ranges: Safari will not play a video without them.
+  const clip =
+    request.method === 'GET' && !url.search
+      ? /^\/api\/v1\/(admin\/)?live\/clips\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/(?:video|poster)$/.exec(
+          url.pathname,
+        )
+      : null;
   const media =
     request.method === 'GET' &&
     /^\/api\/v1\/books\/[a-z0-9-]+\/media\/(FRONT|BACK|SPINE|INSIDE_[1-5])$/.test(url.pathname) &&
@@ -178,6 +185,12 @@ export async function handleWorkerRequest(
         const value = request.headers.get(name);
         if (value !== null) headers.set(name, value);
       }
+      if (clip) {
+        for (const name of ['range', 'if-range']) {
+          const value = request.headers.get(name);
+          if (value !== null) headers.set(name, value);
+        }
+      }
       const ip = metrics ? request.headers.get('cf-connecting-ip') : null;
       if (ip !== null) headers.set('cf-connecting-ip', ip);
       const started = Date.now();
@@ -208,9 +221,11 @@ export async function handleWorkerRequest(
           started + 30000,
         );
       }
+      // The admin preview (clip[1]) always stays no-store, which keeps its status and range headers.
+      const publicClip = clip !== null && !clip[1];
       if (
-        banner &&
-        [200, 304].includes(response.status) &&
+        ((banner && [200, 304].includes(response.status)) ||
+          (publicClip && [200, 206, 304].includes(response.status))) &&
         !response.headers.has('set-cookie') &&
         response.headers.get('Cache-Control') === 'public, max-age=86400, immutable'
       )

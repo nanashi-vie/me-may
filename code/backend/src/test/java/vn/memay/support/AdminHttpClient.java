@@ -28,7 +28,16 @@ public final class AdminHttpClient {
   if(csrf)b.header("X-CSRF-TOKEN",tree(send("GET","/api/v1/auth/csrf",null,false)).path("token").asString());
   return client.send(b.POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
  }
- public HttpResponse<byte[]> download(String path)throws Exception{return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path)).GET().build(),HttpResponse.BodyHandlers.ofByteArray());}
+ public HttpResponse<byte[]> download(String path,String... headers)throws Exception{
+  var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path));if(headers.length>0)request.headers(headers);
+  return client.send(request.GET().build(),HttpResponse.BodyHandlers.ofByteArray());
+ }
+ /** The file itself is the body, without multipart. */
+ public HttpResponse<String> raw(String path,HttpRequest.BodyPublisher file,boolean csrf)throws Exception{
+  var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path)).header("Content-Type","video/mp4");
+  if(csrf)request.header("X-CSRF-TOKEN",tree(send("GET","/api/v1/auth/csrf",null,false)).path("token").asString());
+  return client.send(request.POST(file).build(),HttpResponse.BodyHandlers.ofString());
+ }
  public HttpResponse<String> multipart(String path,String filename,byte[] file,java.util.Map<String,String> fields,boolean csrf)throws Exception {
   String boundary="import"+java.util.UUID.randomUUID();var bytes=new java.io.ByteArrayOutputStream();
   for(var e:fields.entrySet())bytes.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\""+e.getKey()+"\"\r\n\r\n"+e.getValue()+"\r\n").getBytes(StandardCharsets.UTF_8));

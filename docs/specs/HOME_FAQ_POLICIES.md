@@ -268,7 +268,7 @@ Giới thiệu:
 - Thêm 3 route public trước route `**`.
 - Nút xoá dữ liệu (trang bảo mật): xoá các khoá `memay.wishlist.v1`,
   `memay.searchHistory.v1`, `memay.metrics.visit.v1`, `memay.metrics.views.v1`,
-  `memay.uiLang.v1`, `memay.theme.v1`; **không** xoá `memay.admin.v1` (cờ của nhân
+  `memay.uiLang.v1`, `memay.theme.v1`, `memay.live.v1` (tiếng của clip live); **không** xoá `memay.admin.v1` (cờ của nhân
   viên, không phải dữ liệu khách). Danh sách quan tâm và số đếm trên header cập
   nhật ngay; hiện dòng xác nhận "Đã xoá dữ liệu trên thiết bị này". Hỏi lại một
   lần trước khi xoá.

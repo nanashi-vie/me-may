@@ -535,7 +535,7 @@
           <svg width="18" height="18" aria-hidden="true"><use href="#icon-threads" /></svg>
         </a>
         <a
-          href="https://www.tiktok.com/@andamdaily"
+          [href]="tiktokUrl"
           target="_blank"
           rel="noopener noreferrer"
           class="social-box"
@@ -556,6 +556,7 @@
   class="back-to-top"
   [class.visible]="showBackToTop()"
   [class.above-detail-bar]="isBookDetail()"
+  [class.beside-live]="live.showing()"
   [attr.aria-hidden]="showBackToTop() ? null : 'true'"
   [attr.tabindex]="showBackToTop() ? 0 : -1"
   [attr.aria-label]="i18n.t().layout.backToTop"

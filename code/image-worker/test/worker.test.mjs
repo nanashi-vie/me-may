@@ -147,3 +147,21 @@ test('missing encoder dependency keeps the public error code and records bounded
   assert.match(result.stderr, /sharp/);
   assert.ok(result.stderr.length <= 4600, 'diagnostic stays bounded');
 });
+
+test('a worker out of file handles reports a retryable failure and stays up', async t => {
+  const { root, job } = await fixture(t);
+  const { execFile: exec } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const script = `import {openSync} from 'node:fs'; import {runJob} from './src/index.mjs';
+    process.stdout; process.stderr; // on macOS each needs one more handle to open
+    const failures=[]; let full;
+    try { for (;;) openSync('/dev/null','r'); } catch (error) { full=error.code; }
+    const result=await runJob({fail:async(_job,code,retryable)=>failures.push([code,retryable]),
+      complete:async()=>{throw Error('must not complete')}},process.argv[1],JSON.parse(process.argv[2]));
+    await new Promise(done=>setTimeout(done,50));
+    process.stdout.write(JSON.stringify({full,result,failures}));`;
+  const { stdout, stderr } = await promisify(exec)('sh', ['-c', 'ulimit -n 64; exec "$0" "$@"', process.execPath,
+    '--input-type=module', '-e', script, root, JSON.stringify(job)], { cwd: new URL('../', import.meta.url) });
+  assert.deepEqual(JSON.parse(stdout), { full: 'EMFILE', result: 'failed', failures: [['encode_failed', true]] });
+  assert.match(stderr, /image_encoder_failed: EMFILE/);
+});

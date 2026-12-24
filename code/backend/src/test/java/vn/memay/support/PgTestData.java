@@ -27,6 +27,11 @@ public final class PgTestData {
     t TEXT;
    BEGIN
     IF to_regclass('combo_image') IS NOT NULL THEN DELETE FROM combo_image; END IF;
+    IF to_regclass('live_clip') IS NOT NULL THEN
+     DELETE FROM live_state;
+     INSERT INTO live_state(id) VALUES(1);
+     DELETE FROM live_clip;
+    END IF;
     IF to_regclass('hero_banner_upload') IS NOT NULL THEN
      SELECT COALESCE(array_agg(media_id), ARRAY[]::UUID[]) INTO media_ids FROM hero_banner_upload;
      DELETE FROM hero_banner_item;

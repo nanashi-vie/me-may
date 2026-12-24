@@ -57,11 +57,14 @@ export class AdminHttp {
         }),
     ));
   }
-  upload<T>(path: string, body: FormData): Observable<HttpEvent<T>> {
+  /** A form, or one file as the whole body. */
+  upload<T>(path: string, body: FormData | Blob): Observable<HttpEvent<T>> {
+    // The browser names the type of a form itself, since that name holds its boundary.
+    const type = body instanceof Blob ? { 'Content-Type': body.type || 'application/octet-stream' } : undefined;
     return this.guarded(this.withCsrf((csrf) =>
         this.uploadHttp.post<T>('/api/v1/admin' + path, body, {
           ...this.options,
-          headers: { [csrf.headerName]: csrf.token },
+          headers: { [csrf.headerName]: csrf.token, ...type },
           observe: 'events',
           reportProgress: true,
         }),

@@ -71,4 +71,55 @@ class LocalImageStoreTest {
                 .isInstanceOf(IOException.class);
         assertThat(root.resolve("input")).doesNotExist();
     }
+
+    @Test void publishesAndReadsBackALiveClip() throws Exception {
+        var store = new LocalImageStore(root.toRealPath());
+        var manifest = stagedClip("live-v1", mp4());
+        store.publish(manifest);
+        for (var variant : manifest.variants())
+            assertThat(store.readVariant(manifest.mediaId(), variant)).isEqualTo(Files.readAllBytes(root.resolve(variant.key())));
+    }
+
+    @Test void acceptsAnMp4OnlyInTheLiveRecipe() throws Exception {
+        var store = new LocalImageStore(root.toRealPath());
+        for (String recipe : List.of("v1", "hero-v1")) {
+            var manifest = stagedClip(recipe, mp4());
+            assertThatThrownBy(() -> store.publish(manifest)).as(recipe).isInstanceOf(IOException.class)
+                    .hasMessage("Unsupported variant type");
+            assertThat(root.resolve(manifest.variants().getFirst().key())).doesNotExist();
+        }
+    }
+
+    @Test void rejectsAnMp4WithoutItsFileTypeBox() throws Exception {
+        var store = new LocalImageStore(root.toRealPath());
+        byte[] renamed = mp4();
+        renamed[4] = 'x';
+        for (byte[] video : List.of(renamed, new byte[]{0, 0, 0, 8, 'f', 't', 'y'})) {
+            var manifest = stagedClip("live-v1", video);
+            assertThatThrownBy(() -> store.publish(manifest)).isInstanceOf(IOException.class)
+                    .hasMessage("Variant content type does not match manifest");
+        }
+    }
+
+    private static byte[] mp4() {
+        return new byte[]{0, 0, 0, 16, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 2, 0};
+    }
+
+    /** Writes a worker output of one video and one poster, and returns its manifest. */
+    private Manifest stagedClip(String recipe, byte[] video) throws Exception {
+        var media = UUID.randomUUID();
+        var generation = UUID.randomUUID();
+        var output = Files.createDirectories(root.resolve("staging/" + generation + "/output"));
+        var poster = ImageValidatorTest.image("jpeg");
+        Files.write(output.resolve("640.mp4"), video);
+        Files.write(output.resolve("640.jpg"), poster);
+        var prefix = "derived/" + media + "/" + generation + "/640.";
+        return new Manifest(media, generation, recipe, List.of(
+                new Variant("640", prefix + "mp4", "video/mp4", 360, 640, video.length, sha256(video)),
+                new Variant("640", prefix + "jpg", "image/jpeg", 360, 640, poster.length, sha256(poster))));
+    }
+
+    private static String sha256(byte[] bytes) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
 }

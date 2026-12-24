@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { VIEWS_KEY, VISIT_KEY } from './metrics/metrics-beacon';
+import { LIVE_SOUND_KEY } from '../features/home/live-frame/live-sound';
 import { WISHLIST_KEY, WishlistStore } from '../features/wishlist/wishlist-store';
 import { SEARCH_HISTORY_KEY } from '../layouts/public-layout/search-bar';
 import { PublicI18n, UI_LANG_KEY } from './i18n/public-i18n';
@@ -14,6 +15,7 @@ export const DEVICE_DATA_KEYS = [
   VIEWS_KEY,
   UI_LANG_KEY,
   THEME_KEY,
+  LIVE_SOUND_KEY,
 ] as const;
 
 @Injectable({ providedIn: 'root' })

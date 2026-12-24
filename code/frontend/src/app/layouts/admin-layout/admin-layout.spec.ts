@@ -8,10 +8,21 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminLayout } from './admin-layout';
 import { AuthService, CurrentAdmin } from '../../core/auth/auth.service';
+import { LiveApi } from '../../features/admin/live/live-api';
+import { AdminLive } from '../../features/admin/live/live-models';
 import { QuickNoteApi } from '../../features/admin/quick-notes/quick-note-api';
 
+const NOT_LIVE: AdminLive = {
+  live: false, serverNow: new Date().toISOString(), startsAt: null, endsAt: null, canExtend: false, clipId: null, clips: [],
+  tiktok: 'UNKNOWN', autoStoppedAt: null,
+};
+const liveApi = () => ({ provide: LiveApi, useValue: { state: vi.fn(() => of(NOT_LIVE)) } });
+
 describe('AdminLayout', () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
   function setup(user: CurrentAdmin | null = { id: 1, email: 'owner@memay.vn', role: 'OWNER' }) {
     const userSignal = signal<CurrentAdmin | null>(user);
     const logoutMock = vi.fn(() => of(undefined));
@@ -19,6 +30,7 @@ describe('AdminLayout', () => {
       providers: [
         provideRouter([]),
         { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
+        liveApi(),
         {
           provide: AuthService,
           useValue: {
@@ -39,6 +51,7 @@ describe('AdminLayout', () => {
     TestBed.configureTestingModule({ providers: [
       provideRouter([{ path: 'admin', component: AdminLayout, children: [{ path: '', component: Typing }] }]),
       { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
+      liveApi(),
       { provide: AuthService, useValue: { user: signal(null) } },
     ] });
     const harness = await RouterTestingHarness.create('/admin');
@@ -47,6 +60,60 @@ describe('AdminLayout', () => {
     input.value = 'Gấu';
     input.dispatchEvent(new Event('input'));
     expect(harness.routeDebugElement!.query(By.directive(Typing)).componentInstance.title).toBe('Gấu');
+  });
+
+  const phone = () =>
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+
+  it('keeps the live button through page changes', async () => {
+    @Component({ template: 'A' })
+    class PageA {}
+    @Component({ template: 'B' })
+    class PageB {}
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'admin', component: AdminLayout, children: [
+        { path: 'a', component: PageA }, { path: 'b', component: PageB },
+      ] }]),
+      { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
+      liveApi(),
+      { provide: AuthService, useValue: { user: signal({ id: 1, email: 'owner@memay.vn', role: 'OWNER' }) } },
+    ] });
+    const harness = await RouterTestingHarness.create('/admin/a');
+    const layout = harness.fixture.nativeElement as HTMLElement;
+    const button = layout.querySelector('app-live-control button');
+    expect(button!.textContent).toContain('Bắt đầu live');
+    await harness.navigateByUrl('/admin/b');
+    expect(layout.querySelector('main')!.textContent).toContain('B');
+    expect(layout.querySelector('app-live-control button')).toBe(button);
+    expect(TestBed.inject(LiveApi).state).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts it under the logo on desktop and before the sidebar on phones', () => {
+    const desktop = setup().fixture.nativeElement as HTMLElement;
+    expect(desktop.querySelectorAll('app-live-control')).toHaveLength(1);
+    expect(desktop.querySelector('.sidebar-header')!.nextElementSibling!.tagName).toBe('APP-LIVE-CONTROL');
+    expect(desktop.querySelector('app-live-control')!.nextElementSibling!.className).toBe('sidebar-nav');
+    const toasts = (el: HTMLElement) => (el.querySelector('app-toast-host') as HTMLElement).style.getPropertyValue('--toast-top');
+    expect(toasts(desktop)).toBe('');
+
+    TestBed.resetTestingModule();
+    phone();
+    const small = setup().fixture.nativeElement as HTMLElement;
+    expect(small.querySelectorAll('app-live-control')).toHaveLength(1);
+    expect(small.firstElementChild!.tagName).toBe('APP-LIVE-CONTROL');
+    expect(small.firstElementChild!.nextElementSibling!.className).toBe('admin-shell');
+    expect(toasts(small)).toBe('4.25rem');
+  });
+
+  it('hides it from staff', () => {
+    const staff: CurrentAdmin = { id: 2, email: 'staff@memay.vn', role: 'STAFF' };
+    expect(setup(staff).fixture.nativeElement.querySelector('app-live-control')).toBeNull();
+    expect(TestBed.inject(LiveApi).state).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    phone();
+    const small = setup(staff).fixture.nativeElement as HTMLElement;
+    expect(small.querySelector('app-live-control')).toBeNull();
+    expect((small.querySelector('app-toast-host') as HTMLElement).style.getPropertyValue('--toast-top')).toBe('');
   });
 
   it('puts the quick notes under Thùng rác', () => {
@@ -109,23 +176,25 @@ describe('AdminLayout', () => {
     expect(text).toContain('OWNER');
 
     const svgIcons = fixture.nativeElement.querySelectorAll('.nav-icon svg');
-    expect(svgIcons.length).toBe(7);
+    expect(svgIcons.length).toBe(8);
     const withIcon = (label: string) =>
       Array.from(fixture.nativeElement.querySelectorAll('.nav-item') as NodeListOf<HTMLElement>).find((i) =>
         i.textContent?.includes(label),
       )?.querySelector('.nav-icon svg');
-    for (const label of ['Khách hàng', 'Đơn hàng', 'Nhân viên']) expect(withIcon(label), label).toBeTruthy();
+    for (const label of ['Khách hàng', 'Đơn hàng', 'Livestream', 'Nhân viên']) expect(withIcon(label), label).toBeTruthy();
     for (const [label, viewBox] of [
       ['Tổng quan', '0 0 462.8 462.8'],
       ['Quản lý sách', '0 0 512 512'],
       ['Khách hàng', '0 0 512 512'],
       ['Đơn hàng', '0 0 32 32'],
+      ['Livestream', '0 0 24 24'],
       ['Nhân viên', '0 0 512 512'],
     ] as const) {
       const icon = withIcon(label);
       expect(icon?.getAttribute('viewBox'), label).toBe(viewBox);
       expect(icon?.getAttribute('fill'), label).toBe('currentColor');
     }
+    expect(fixture.nativeElement.querySelector('a[href="/admin/orders"]').nextElementSibling.getAttribute('href')).toBe('/admin/livestream');
     expect(fixture.nativeElement.querySelectorAll('.sidebar-divider').length).toBe(1);
     expect(fixture.nativeElement.querySelector('.nav-external').nextElementSibling.className).toBe('sidebar-footer');
 
@@ -262,6 +331,7 @@ describe('AdminLayout', () => {
     expect(text).toContain('Sách');
     expect(text).not.toContain('Flash sale');
     expect(fixture.nativeElement.querySelector('a[href="/admin/orders"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/admin/livestream"]')).toBeNull();
     expect(text).toContain('staff@memay.vn');
     expect(fixture.nativeElement.querySelector('a[href="/admin/cham-cong"]')).toBeNull();
     expect(text).toContain('STAFF');
@@ -285,6 +355,7 @@ describe('AdminLayout', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        liveApi(),
         {
           provide: AuthService,
           useValue: {

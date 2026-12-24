@@ -1,0 +1,65 @@
+.live-frame, .live-round {
+  position: fixed; right: 24px; bottom: 28px; z-index: 26;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .24);
+  animation: live-in .2s ease;
+}
+.live-frame { width: 180px; height: 320px; border-radius: 12px; }
+.live-link {
+  position: relative; display: block; width: 100%; height: 100%;
+  border-radius: inherit; overflow: hidden;
+  background: var(--action); color: #fff; text-decoration: none;
+}
+.live-media { position: absolute; inset: 0; pointer-events: none; transition: filter .5s ease, transform .5s ease; }
+.live-media :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The dark layer keeps white text readable on the brightest clip. */
+.live-media::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .6); opacity: 0; transition: opacity .5s ease; }
+/* Scaled up so the soft edge of the blur stays outside the frame. */
+.resting .live-media { filter: blur(6px); transform: scale(1.12); }
+.resting .live-media::after { opacity: 1; }
+.live-badge {
+  position: absolute; top: 10px; left: 8px;
+  display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .45rem;
+  border-radius: 999px; background: rgba(0, 0, 0, .62); font-size: .72rem; font-weight: 700; line-height: 1.3;
+}
+.live-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #ff5a67; }
+.live-call {
+  position: absolute; inset: 44px 8px 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
+  text-align: center; font-size: 1.15rem; line-height: 1.3;
+}
+.live-media ~ .live-call { animation: live-in .2s ease .5s backwards; }
+.live-call strong { text-wrap: balance; }
+.live-logo { border-radius: 50%; }
+.live-watch { padding: .4rem 1rem; border-radius: 999px; background: #fff; color: var(--action); font-size: .92rem; font-weight: 700; }
+.live-close, .live-sound {
+  position: absolute; right: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff;
+}
+.live-close { top: 0; }
+.live-sound { bottom: 0; }
+:is(.live-close, .live-sound) svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: rgba(0, 0, 0, .62); }
+.live-round {
+  width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--action); color: #fff; font-size: .95rem; font-weight: 700;
+}
+.live-round:hover { background: #961d2a; }
+/* White then red, so the ring shows on the page and on the clip in both themes. */
+.live-link:focus-visible, .live-round:focus-visible { outline: 3px solid #fff; outline-offset: 0; box-shadow: 0 0 0 6px var(--action); }
+:is(.live-close, .live-sound):focus-visible { outline: none; }
+:is(.live-close, .live-sound):focus-visible svg { outline: 2px solid #fff; box-shadow: 0 0 0 5px var(--action); }
+@keyframes live-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 720px) {
+  .live-frame, .live-round { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Also on short screens: the page header lies above the frame and is up to 138px high, and the X must stay below it (138 + 320 + 28 < 490). */
+@media (max-width: 720px), (max-height: 490px) {
+  .live-frame { width: 120px; height: 213px; }
+  .live-badge { left: 6px; padding: .15rem .35rem; font-size: .66rem; }
+  .live-call { inset: 42px 6px 8px; gap: .55rem; font-size: .95rem; }
+  .live-watch { padding: .3rem .8rem; font-size: .82rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-frame, .live-round, .live-media ~ .live-call { animation: none; }
+  .live-media, .live-media::after { transition: none; }
+}

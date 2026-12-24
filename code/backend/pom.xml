@@ -20,6 +20,12 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
   </dependencies>
   <build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin><plugin>
+    <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
+    <configuration>
+      <!-- No test may call TikTok: a system property wins over the variable of the developer's shell, in every test context. -->
+      <systemPropertyVariables><MEMAY_LIVE_TIKTOK_USER></MEMAY_LIVE_TIKTOK_USER></systemPropertyVariables>
+    </configuration>
+  </plugin><plugin>
     <groupId>org.flywaydb</groupId><artifactId>flyway-maven-plugin</artifactId><version>${flyway.version}</version>
     <configuration>
       <url>${env.NEON_JDBC_URL_UNPOOLED}</url><user>${env.NEON_DB_USER}</user><password>${env.NEON_DB_PASSWORD}</password>

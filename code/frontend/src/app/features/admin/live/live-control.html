@@ -1,0 +1,62 @@
+<div #box class="live-box" role="group" aria-label="Livestream" tabindex="-1">
+  <p
+    class="live-status"
+    [class.stopped]="stoppedText()"
+    [class.sr-only]="rail() || !(liveText() || stoppedText())"
+    role="status"
+  >{{ liveText() || stoppedText() || (store.state() ? 'Chưa live' : '') }}</p>
+  @if (rail()) {
+    <button
+      #round
+      type="button"
+      class="live-round"
+      [class.on]="store.live()"
+      [disabled]="locked()"
+      [attr.aria-label]="roundText()"
+      [attr.aria-expanded]="store.live() ? panel() : null"
+      [attr.data-tip]="panel() ? null : roundText()"
+      (click)="pressRound($event)"
+    >
+      <ng-container *ngTemplateOutlet="icon" />
+    </button>
+    @if (panel()) {
+      <div class="live-panel" [style.top.px]="panelTop()">
+        @if (store.live()) {
+          <span class="live-status" aria-hidden="true">{{ liveText() }}</span>
+          <ng-container *ngTemplateOutlet="actions" />
+        }
+        <ng-container *ngTemplateOutlet="problem" />
+      </div>
+    }
+  } @else {
+    @if (store.live()) {
+      <ng-container *ngTemplateOutlet="actions" />
+    } @else {
+      <button type="button" class="live-start" [disabled]="locked()" (click)="press('start', $event)">
+        <ng-container *ngTemplateOutlet="icon" />
+        Bắt đầu live
+      </button>
+    }
+    <ng-container *ngTemplateOutlet="problem" />
+  }
+</div>
+
+<ng-template #actions>
+  <span class="live-actions">
+    <button type="button" class="live-stop" [disabled]="locked()" (click)="press('stop', $event)">Kết thúc</button>
+    <button type="button" [disabled]="locked() || !store.state()?.canExtend" (click)="press('extend', $event)">+1 giờ</button>
+  </span>
+</ng-template>
+
+<ng-template #problem>
+  @if (store.error()) {
+    <p class="live-error" role="alert">{{ store.error() }}</p>
+  }
+</ng-template>
+
+<ng-template #icon>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <circle cx="12" cy="12" r="9"></circle>
+    <circle cx="12" cy="12" r="4" fill="currentColor"></circle>
+  </svg>
+</ng-template>

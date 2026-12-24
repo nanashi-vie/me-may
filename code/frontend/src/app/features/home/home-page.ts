@@ -30,6 +30,7 @@ import { KeepDialog } from './keep-dialog/keep-dialog';
 import { CommunityDialog, COMMUNITY_URL } from './community-dialog/community-dialog';
 import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dialog';
 import { HomeFaq } from './home-faq/home-faq';
+import { LiveFrame } from './live-frame/live-frame';
 
 @Component({
   selector: 'app-home-page',
@@ -44,6 +45,7 @@ import { HomeFaq } from './home-faq/home-faq';
     ShippingPromoDialog,
     CommunityDialog,
     HomeFaq,
+    LiveFrame,
   ],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
