@@ -321,13 +321,14 @@ Biết trước khi làm:
   Cloudflare build frontend từ cùng nhánh ([triển khai](DEPLOYMENT.md)). Hai bên chạy riêng, không chọn được bên nào
   xong trước.
 
-Các bước:
+Worker trên Dell là một service Docker Swarm, không chạy bằng compose. Script `.local/live-rollout/update_worker.py`
+(chỉ có trên máy owner, không commit vì repo công khai) làm trọn bước 1–3: chạy không tham số thì chỉ kiểm tra,
+thêm `--apply` thì làm thật. Lỗi sau khi thay worker thì script tự quay về worker cũ. Các lệnh dưới là để làm tay.
 
-1. Backup DB và thư mục `banners/` như [runbook triển khai](DEPLOYMENT.md). Ghi lại tham chiếu image worker cũ
-   và giữ image đó, để rollback và để REBUILD ảnh sách `v1`.
-2. Build worker mới từ đúng commit `dev` sắp merge, ghim `repository@sha256:…` như
-   [cấu hình service ảnh](IMAGE_OPERATIONS.md#3-cấu-hình-backend-và-service-ảnh). So với worker cũ: hash `v1`,
-   `hero-v1` và phiên bản Sharp/libvips phải giống nhau. Chạy lệnh sau trên cả hai image:
+1. Backup DB và thư mục `banners/` như [runbook triển khai](DEPLOYMENT.md). Lưu image worker cũ bằng `docker save`
+   (lệnh dọn image có thể xóa bản không còn container dùng), để rollback và để REBUILD ảnh sách `v1`.
+2. Build worker mới từ đúng commit `dev` sắp merge. So với worker cũ: hash `v1`, `hero-v1` và phiên bản
+   Sharp/libvips phải giống nhau. Chạy lệnh sau trên cả hai image:
 
    ```sh
    docker run --rm --entrypoint node "$IMAGE" --input-type=module -e 'import {createHash} from "node:crypto";
@@ -337,9 +338,15 @@ Các bước:
    ```
 
    Đợi hàng đợi rỗng (`select count(*) from image_job where status in ('PENDING','PROCESSING','RETRYING');`
-   ra `0`), rồi đổi `MEMAY_IMAGE_WORKER_IMAGE` và `MEMAY_IMAGE_WORKER_DIGEST`, chạy `docker compose … up -d`.
+   ra `0`), rồi thay worker (`$ID` là ID image mới):
+
+   ```sh
+   docker service update --no-resolve-image --image "$ID" --env-add MEMAY_IMAGE_WORKER_DIGEST="$ID" \
+     --update-order stop-first --update-failure-action rollback <service worker>
+   ```
+
 3. Đăng ký `live-v1`: đặt `MEMAY_LIVE_RECIPE_SHA` bằng hash `live-v1` in ra ở bước 2, `MEMAY_IMAGE_WORKER_DIGEST` là
-   digest worker mới. Không sửa dòng `v1`, `hero-v1`.
+   `$ID` ở trên. Không sửa dòng `v1`, `hero-v1`.
    Kết quả phải là `t`.
 
    ```sh

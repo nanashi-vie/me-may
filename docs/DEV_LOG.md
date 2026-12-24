@@ -7330,3 +7330,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Môi trường local**: `me_may_dev` đã lên V59, hash recipe `live-v1` đã cập nhật; đã xóa clip thử, tắt live, dừng các server tự mở. Bản lưu trước V59: `.local/hero-banners/before-v59.dump`.
 - **Tiếp theo**: owner cho gộp và push `dev`; làm bước worker, recipe và thử TikTok trên Dell rồi mới merge `main`; owner thử tiêu chí 13, 21; sau nghiệm thu xóa spec và plan.
 - **Gộp `dev`** (24/12, owner yêu cầu): merge `b3e61bb8`, nội dung giống hệt nhánh đã kiểm nên không chạy lại test. Còn lại: worker và recipe trên Dell, owner merge `main`, nghiệm thu.
+
+### 2026-12-24 — HOME-LIVE-01 — Script cập nhật worker và đăng ký `live-v1` (đã thử ở swarm giả lập, chưa chạy trên Dell)
+
+- **Yêu cầu**: owner cần script để chạy bằng root trên Dell; agent không có quyền root.
+- **File**: `.local/live-rollout/update_worker.py` và `worker.tar.gz` (source worker ở `94c37536`), chỉ ở máy owner, không commit vì repo công khai và script có tên service thật. Runbook rollout V58, V59 sửa theo: worker trên Dell là service Docker Swarm, không phải compose.
+- **Cách chạy**: không tham số thì chỉ kiểm tra; `--apply` thì backup (database, `banners/`, cấu hình service, image worker cũ), build, so hash `v1`, `hero-v1` và phiên bản Sharp, nén thử clip 1080p với 1 CPU và 768 MB, thay worker, đăng ký `live-v1`. Lỗi sau khi thay thì quay về worker cũ và gỡ dòng `live-v1`. Đã xong rồi thì chạy lại không đổi gì.
+- **Đã thử** trong Docker-in-Docker riêng (arm64, PostgreSQL 17, backend giả chỉ có health và claim, worker cũ build từ source lần banner): kiểm tra đạt; hàng đợi còn việc, `live-v1` có sẵn nhưng khác, file source hỏng, backend không trả lời, thông số `v1` hoặc `live-v1` bị đổi, thiếu ffmpeg đều dừng trước khi thay worker; ghi recipe lỗi, backend từ chối worker mới, worker mới chết lúc khởi động đều quay về worker cũ, không còn dòng `live-v1`; ca thành công và chạy lại lần hai đạt. Swarm thử đã xóa.
+- **Chưa kiểm**: Dell thật (amd64, phiên bản Docker, tên service còn như ngày 12/11), backend thật.
+- **Tiếp theo**: owner chép thư mục lên Dell, chạy kiểm tra rồi `--apply`; sau đó thử hỏi TikTok từ Dell (bước 4 runbook) và merge `main`.
