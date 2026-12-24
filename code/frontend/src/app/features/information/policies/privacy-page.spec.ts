@@ -24,7 +24,7 @@ describe('PrivacyPage', () => {
     expect(el.textContent).toContain('Ngày hiệu lực: ' + POLICY_EFFECTIVE_DATE);
     expect(el.textContent).toContain('J&T hoặc SPX');
     expect(el.textContent).toContain('1 năm sau đơn cuối');
-    expect(el.textContent).toContain('lịch sử tìm kiếm');
+    expect(el.textContent).toContain('lịch sử tìm kiếm và lựa chọn hiển thị (ngôn ngữ, sáng/tối, tiếng của clip live) chỉ lưu trên trình duyệt');
     expect(el.textContent).toContain('Fanpage Facebook');
     expect(el.textContent).toContain('Meta');
   });
@@ -70,6 +70,7 @@ describe('PrivacyPage', () => {
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Privacy Policy');
     expect(document.title).toBe('Privacy Policy | Mẹ Mây');
     expect(el.textContent).toContain('Effective date: December 14, 2026');
+    expect(el.textContent).toContain('display preferences (language, light/dark theme, live clip sound) are stored only in your browser');
     const clearBtn = [...el.querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === 'Delete data on this device',
     )!;

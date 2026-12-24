@@ -74,6 +74,8 @@ export const VI_HOME_MESSAGES = {
   liveLink: 'Chúng tôi đang live, vào xem trên TikTok',
   liveCollapse: 'Thu nhỏ khung live',
   liveExpand: 'Mở lại khung live',
+  liveSoundOn: 'Bật tiếng',
+  liveSoundOff: 'Tắt tiếng',
 } as const;
 
 export type HomeMessages = DeepString<typeof VI_HOME_MESSAGES>;
@@ -152,4 +154,6 @@ export const EN_HOME_MESSAGES: HomeMessages = {
   liveLink: "We're live on TikTok, watch live",
   liveCollapse: 'Collapse the live frame',
   liveExpand: 'Reopen the live frame',
+  liveSoundOn: 'Turn sound on',
+  liveSoundOff: 'Turn sound off',
 };

@@ -31,12 +31,14 @@
 .live-call strong { text-wrap: balance; }
 .live-logo { border-radius: 50%; }
 .live-watch { padding: .4rem 1rem; border-radius: 999px; background: #fff; color: var(--action); font-size: .92rem; font-weight: 700; }
-.live-close {
-  position: absolute; top: 0; right: 0;
+.live-close, .live-sound {
+  position: absolute; right: 0;
   display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff;
 }
-.live-close svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: rgba(0, 0, 0, .62); }
+.live-close { top: 0; }
+.live-sound { bottom: 0; }
+:is(.live-close, .live-sound) svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: rgba(0, 0, 0, .62); }
 .live-round {
   width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
   background: var(--action); color: #fff; font-size: .95rem; font-weight: 700;
@@ -44,8 +46,8 @@
 .live-round:hover { background: #961d2a; }
 /* White then red, so the ring shows on the page and on the clip in both themes. */
 .live-link:focus-visible, .live-round:focus-visible { outline: 3px solid #fff; outline-offset: 0; box-shadow: 0 0 0 6px var(--action); }
-.live-close:focus-visible { outline: none; }
-.live-close:focus-visible svg { outline: 2px solid #fff; box-shadow: 0 0 0 5px var(--action); }
+:is(.live-close, .live-sound):focus-visible { outline: none; }
+:is(.live-close, .live-sound):focus-visible svg { outline: 2px solid #fff; box-shadow: 0 0 0 5px var(--action); }
 @keyframes live-in { from { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 720px) {
   .live-frame, .live-round { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }

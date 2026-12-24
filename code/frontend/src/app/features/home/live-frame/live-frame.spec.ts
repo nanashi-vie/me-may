@@ -8,22 +8,33 @@ import { PublicClock } from '../../catalogue/public-clock';
 import { PublicLive } from '../../catalogue/public.models';
 import { LiveFrame } from './live-frame';
 import { LiveSession } from './live-session';
+import { LIVE_SOUND_KEY } from './live-sound';
 
 const T0 = Date.parse('2026-12-23T12:00:00Z');
 const MIN = 60_000;
-const clip = (id: string) => ({ src: `/api/v1/live/clips/${id}/video`, poster: `/api/v1/live/clips/${id}/poster` });
+const clip = (id: string, sound = true) => ({ src: `/api/v1/live/clips/${id}/video`, poster: `/api/v1/live/clips/${id}/poster`, sound });
+const TONIGHT = new Date(T0).toISOString();
+const TOMORROW = new Date(T0 + 24 * 60 * MIN).toISOString();
+const refused = () => Promise.reject(new DOMException('blocked', 'NotAllowedError'));
 
 describe('LiveFrame', () => {
   let state: PublicLive;
   let read: ReturnType<typeof vi.fn>;
   let play: ReturnType<typeof vi.fn>;
   let pause: ReturnType<typeof vi.fn>;
+  /** What the next calls of play() answer; after them play() succeeds. */
+  let answers: (() => Promise<void>)[];
+  /** `muted` at each call of play(). */
+  let mutedAt: boolean[];
   let reduced: boolean;
+  let hidden: boolean;
   let fixture: ComponentFixture<LiveFrame>;
   const el = () => fixture.nativeElement as HTMLElement;
   const video = () => el().querySelector('video');
   const link = () => el().querySelector<HTMLAnchorElement>('a')!;
   const close = () => el().querySelector<HTMLButtonElement>('button.live-close')!;
+  const speaker = () => el().querySelector<HTMLButtonElement>('button.live-sound');
+  const stored = () => JSON.parse(localStorage.getItem(LIVE_SOUND_KEY) ?? 'null');
   const round = () => el().querySelector<HTMLButtonElement>('button.live-round');
   const call = () => {
     const parts = [...el().querySelectorAll('.live-call :is(strong, .live-watch)')];
@@ -35,13 +46,22 @@ describe('LiveFrame', () => {
     state = {
       live: true,
       serverNow: new Date(T0).toISOString(),
+      startsAt: TONIGHT,
       endsAt: new Date(T0 + 180 * MIN).toISOString(),
       clip: clip('a'),
     };
     read = vi.fn(() => of(state));
-    play = vi.fn(() => Promise.resolve());
+    answers = [];
+    mutedAt = [];
+    play = vi.fn(function (this: HTMLMediaElement) {
+      mutedAt.push(this.muted);
+      return (answers.shift() ?? (() => Promise.resolve()))();
+    });
     pause = vi.fn();
     reduced = false;
+    hidden = false;
+    localStorage.clear();
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
     HTMLMediaElement.prototype.play = play as unknown as HTMLMediaElement['play'];
     HTMLMediaElement.prototype.pause = pause as unknown as HTMLMediaElement['pause'];
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: reduced })));
@@ -60,6 +80,7 @@ describe('LiveFrame', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
+    localStorage.clear();
   });
 
   function render() {
@@ -68,14 +89,25 @@ describe('LiveFrame', () => {
     fixture.detectChanges();
   }
   async function settle() {
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 6; i++) await Promise.resolve();
     fixture.detectChanges();
   }
-  function nextRead() {
-    vi.advanceTimersByTime(MIN);
+  /** To another page and back to the home page. */
+  async function comeBack() {
+    fixture.destroy();
+    render();
+    await settle();
+  }
+  function show(visible: boolean) {
+    hidden = !visible;
+    document.dispatchEvent(new Event('visibilitychange'));
     fixture.detectChanges();
   }
+  function after(ms: number) {
+    vi.advanceTimersByTime(ms);
+    fixture.detectChanges();
+  }
+  const nextRead = () => after(MIN);
 
   /** Timers of this feature; those Angular schedules for its next render are due at once. */
   function leftTimers() {
@@ -104,17 +136,15 @@ describe('LiveFrame', () => {
   });
 
   it('shows nothing while the shop is not live', () => {
-    state = { ...state, live: false, endsAt: null, clip: null };
+    state = { ...state, live: false, startsAt: null, endsAt: null, clip: null };
     render();
     expect(read).toHaveBeenCalledTimes(1);
     expect(el().children.length).toBe(0);
   });
 
-  it('plays muted and inline, then blurs and shows the call', () => {
+  it('plays inline, then blurs and shows the call', () => {
     render();
     const v = video()!;
-    expect(v.muted).toBe(true);
-    expect(v.hasAttribute('muted')).toBe(true);
     expect(v.hasAttribute('playsinline')).toBe(true);
     expect(v.hasAttribute('controls')).toBe(false);
     expect(v.getAttribute('src')).toBe(clip('a').src);
@@ -174,16 +204,187 @@ describe('LiveFrame', () => {
     }
   });
 
-  it('shows the call after 15 seconds even if the clip never starts', () => {
-    play.mockReturnValue(new Promise(() => {}));
+  it('starts with sound once per session', async () => {
     render();
-    vi.advanceTimersByTime(14_999);
-    fixture.detectChanges();
+    await settle();
+    expect(mutedAt).toEqual([false]);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Tắt tiếng');
+    expect(stored()).toEqual({ heard: TONIGHT });
+
+    await comeBack();
+    expect(mutedAt).toEqual([false, true]);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+
+    state = { ...state, startsAt: TOMORROW };
+    await comeBack();
+    expect(mutedAt).toEqual([false, true, false]);
+    expect(stored()).toEqual({ heard: TOMORROW });
+  });
+
+  it('falls back to muted when the browser refuses sound', async () => {
+    answers = [refused];
+    render();
+    await settle();
+    expect(mutedAt).toEqual([false, true]);
     expect(call()).toBeNull();
-    vi.advanceTimersByTime(1);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+    expect(stored()).toBeNull();
+
+    // Only the speaker turns the sound on, not a click elsewhere on the page.
+    for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) document.body.dispatchEvent(new Event(type, { bubbles: true }));
+    await settle();
+    expect(video()!.muted).toBe(true);
+    expect(play).toHaveBeenCalledTimes(2);
+
+    // Sound that was refused has not been heard, so it is tried again.
+    await comeBack();
+    expect(mutedAt).toEqual([false, true, false]);
+  });
+
+  it('gives up only when muted is refused too', async () => {
+    answers = [refused, refused];
+    render();
+    await settle();
+    expect(mutedAt).toEqual([false, true]);
+    expect(call()).not.toBeNull();
+    expect(video()).toBeNull();
+    expect(speaker()).toBeNull();
+    expect(stored()).toBeNull();
+  });
+
+  it('the speaker switches the sound without rewinding', async () => {
+    answers = [refused];
+    render();
+    await settle();
+    const v = video()!;
+    v.currentTime = 7;
+    const press = async () => {
+      speaker()!.click();
+      await settle();
+      expect(video()).toBe(v);
+      expect(v.currentTime).toBe(7);
+      expect(play).toHaveBeenCalledTimes(2);
+      expect(pause).not.toHaveBeenCalled();
+    };
+    await press();
+    expect(v.muted).toBe(false);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Tắt tiếng');
+    expect(stored()).toEqual({ heard: TONIGHT });
+
+    await press();
+    expect(v.muted).toBe(true);
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+    expect(stored()).toEqual({ sound: 'off', heard: TONIGHT });
+
+    state = { ...state, startsAt: TOMORROW };
+    await comeBack();
+    expect(mutedAt.at(-1)).toBe(true);
+    speaker()!.click();
+    expect(stored()).toEqual({ heard: TOMORROW });
+  });
+
+  it('the speaker is not part of the link and goes with the clip', async () => {
+    render();
+    await settle();
+    expect(speaker()!.type).toBe('button');
+    expect(speaker()!.closest('a')).toBeNull();
+    expect(speaker()!.parentElement!.classList.contains('live-frame')).toBe(true);
+    video()!.dispatchEvent(new Event('ended'));
     fixture.detectChanges();
+    expect(speaker()).toBeNull();
+
+    state = { ...state, startsAt: TOMORROW, clip: clip('silent', false) };
+    await comeBack();
+    expect(video()).not.toBeNull();
+    expect(mutedAt.at(-1)).toBe(true);
+    expect(speaker()).toBeNull();
+    expect(stored()).toEqual({ heard: TONIGHT });
+  });
+
+  it('goes silent when the visitor leaves for TikTok', async () => {
+    render();
+    await settle();
+    link().addEventListener('click', (event) => event.preventDefault());
+    link().click();
+    expect(video()!.muted).toBe(true);
+    await settle();
+    expect(speaker()!.getAttribute('aria-label')).toBe('Bật tiếng');
+    expect(stored()).toEqual({ heard: TONIGHT });
+
+    // Coming back to the tab goes on without sound.
+    show(false);
+    show(true);
+    expect(mutedAt).toEqual([false, true]);
+  });
+
+  it('pauses while the tab is hidden and goes on after', async () => {
+    render();
+    await settle();
+    const v = video()!;
+    after(10_000);
+    expect(pause).not.toHaveBeenCalled();
+    show(false);
+    expect(pause).toHaveBeenCalledTimes(1);
+    after(60_000);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(call()).toBeNull();
+
+    show(true);
+    expect(video()).toBe(v);
+    expect(mutedAt).toEqual([false, false]);
+    after(9_999);
+    expect(call()).toBeNull();
+    after(1);
+    expect(call()).not.toBeNull();
+
+    // Nothing is left to play once the call is up.
+    show(false);
+    show(true);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('survives hiding the tab before the clip has started', async () => {
+    let interrupt!: (error: unknown) => void;
+    answers = [() => new Promise((_, reject) => (interrupt = reject))];
+    pause.mockImplementation(() => interrupt(new DOMException('interrupted', 'AbortError')));
+    render();
+    show(false);
+    await settle();
+    expect(call()).toBeNull();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(stored()).toBeNull();
+
+    show(true);
+    await settle();
+    expect(video()).not.toBeNull();
+    expect(call()).toBeNull();
+    expect(mutedAt).toEqual([false, false]);
+    expect(stored()).toEqual({ heard: TONIGHT });
+  });
+
+  it('shows the call after 20 seconds in view', () => {
+    answers = [() => new Promise(() => {})];
+    render();
+    after(19_999);
+    expect(call()).toBeNull();
+    after(1);
     expect(call()).toEqual(['Chúng tôi đang live', 'Vào xem']);
     expect(pause).toHaveBeenCalled();
+  });
+
+  it('plays as on a first visit while storage is refused', async () => {
+    const deny = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(deny);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(deny);
+    render();
+    await settle();
+    expect(mutedAt).toEqual([false]);
+    speaker()!.click();
+    await settle();
+    expect(video()!.muted).toBe(true);
+    expect(call()).toBeNull();
   });
 
   it('a repeated read of the same clip does not restart it; another src does', () => {
@@ -202,23 +403,33 @@ describe('LiveFrame', () => {
     expect(video()!.getAttribute('src')).toBe(clip('b').src);
     expect(play).toHaveBeenCalledTimes(2);
     expect(call()).toBeNull();
-    vi.advanceTimersByTime(15_000);
-    fixture.detectChanges();
+  });
+
+  it('a new session with the same clip does not replay in an open frame', () => {
+    render();
+    video()!.dispatchEvent(new Event('ended'));
+    state = { ...state, startsAt: TOMORROW };
+    nextRead();
+    expect(play).toHaveBeenCalledTimes(1);
     expect(call()).not.toBeNull();
   });
 
-  it('ignores the interrupted start of the clip before', async () => {
-    let interrupt!: (error: unknown) => void;
-    play.mockReturnValueOnce(new Promise((_, reject) => (interrupt = reject)));
+  it.each(['AbortError', 'NotSupportedError'])('ignores the late %s of the clip before', async (name) => {
+    let fail!: (error: unknown) => void;
+    answers = [() => new Promise((_, reject) => (fail = reject))];
     render();
+    after(5_000);
     state = { ...state, clip: clip('b') };
-    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-    document.dispatchEvent(new Event('visibilitychange'));
-    fixture.detectChanges();
-    interrupt(new DOMException('interrupted', 'AbortError'));
+    show(true);
+    fail(new DOMException('late', name));
     await settle();
     expect(video()!.getAttribute('src')).toBe(clip('b').src);
+    expect(play).toHaveBeenCalledTimes(2);
+    // The time clip a was in view does not count for clip b.
+    after(19_999);
     expect(call()).toBeNull();
+    after(1);
+    expect(call()).not.toBeNull();
   });
 
   it('X leaves a round button that brings the frame back, moving focus both ways', () => {
@@ -231,6 +442,7 @@ describe('LiveFrame', () => {
     expect(round()!.textContent?.trim()).toBe('Live');
     expect(round()!.getAttribute('aria-label')).toBe('Mở lại khung live');
     expect(document.activeElement).toBe(round());
+    expect(pause).toHaveBeenCalled();
     vi.advanceTimersByTime(20_000);
 
     round()!.click();
@@ -266,6 +478,11 @@ describe('LiveFrame', () => {
   it('speaks English when the site does', () => {
     render();
     TestBed.inject(PublicI18n).setLang('en-US');
+    fixture.detectChanges();
+    expect(speaker()!.getAttribute('aria-label')).toBe('Turn sound off');
+    speaker()!.click();
+    fixture.detectChanges();
+    expect(speaker()!.getAttribute('aria-label')).toBe('Turn sound on');
     video()!.dispatchEvent(new Event('ended'));
     fixture.detectChanges();
     expect(el().textContent).toContain('Live now');

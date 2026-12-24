@@ -21,13 +21,17 @@ export class LiveSession {
     const live = this.answer();
     return live?.live && live.endsAt && this.clock.now() < Date.parse(live.endsAt) ? live : null;
   });
+  /** Names the session: another value is another session. Empty when not live. */
+  readonly startsAt = computed(() => this.current()?.startsAt ?? '');
   readonly collapsed = signal(false);
   /** The frame or its round button is on screen. */
   readonly showing = computed(() => this.watching() && this.current() !== null);
 
   constructor() {
+    // Also when the shop stopped and started again between two reads.
     effect(() => {
-      if (!this.current()) this.collapsed.set(false);
+      this.startsAt();
+      this.collapsed.set(false);
     });
   }
 

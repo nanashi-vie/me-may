@@ -5,7 +5,7 @@
   } @else {
     @let clip = session.current()?.clip;
     <div class="live-frame" [class.resting]="resting()">
-      <a #link class="live-link" [href]="liveUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="t.liveLink">
+      <a #link class="live-link" [href]="liveUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="t.liveLink" (click)="leaveForLive()">
         @if (clip) {
           <span class="live-media" aria-hidden="true">
             <img [src]="clip.poster" alt="" />
@@ -13,8 +13,6 @@
               <video
                 #video
                 [src]="src"
-                [muted]="true"
-                muted
                 playsinline
                 preload="auto"
                 (ended)="resting.set(true)"
@@ -39,6 +37,14 @@
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>
       </button>
+      @if (clip?.sound && playing() && !resting()) {
+        <button type="button" class="live-sound" [attr.aria-label]="sounding() ? t.liveSoundOff : t.liveSoundOn" (click)="switchSound()">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4z" />
+            <path [attr.d]="sounding() ? 'M15.5 9a4.5 4.5 0 0 1 0 6M19 5.5a10 10 0 0 1 0 13' : 'm16 9 6 6M22 9l-6 6'" />
+          </svg>
+        </button>
+      }
     </div>
   }
 }

@@ -16,11 +16,12 @@ const at = (ms: number) => new Date(T0 + ms).toISOString();
 const live = (over: Partial<PublicLive> = {}): PublicLive => ({
   live: true,
   serverNow: at(0),
+  startsAt: at(0),
   endsAt: at(180 * MIN),
-  clip: { src: '/api/v1/live/clips/a/video', poster: '/api/v1/live/clips/a/poster' },
+  clip: { src: '/api/v1/live/clips/a/video', poster: '/api/v1/live/clips/a/poster', sound: true },
   ...over,
 });
-const off = (): PublicLive => ({ live: false, serverNow: at(0), endsAt: null, clip: null });
+const off = (): PublicLive => ({ live: false, serverNow: at(0), startsAt: null, endsAt: null, clip: null });
 
 describe('LiveSession', () => {
   let reads: Subject<PublicLive>[];
@@ -130,6 +131,22 @@ describe('LiveSession', () => {
     session.collapsed.set(true);
     clock.now.set(T0 + 180 * MIN);
     TestBed.tick();
+    expect(session.collapsed()).toBe(false);
+    stop();
+  });
+
+  it('forgets the collapsed choice when another session began between two reads', () => {
+    const session = create();
+    const stop = session.watch();
+    answer(live());
+    session.collapsed.set(true);
+    TestBed.tick();
+    vi.advanceTimersByTime(MIN);
+    answer(live({ endsAt: at(240 * MIN) }));
+    expect(session.collapsed()).toBe(true);
+
+    vi.advanceTimersByTime(MIN);
+    answer(live({ startsAt: at(MIN) }));
     expect(session.collapsed()).toBe(false);
     stop();
   });
