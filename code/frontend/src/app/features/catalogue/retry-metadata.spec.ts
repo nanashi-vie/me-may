@@ -1,12 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { NEVER, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { Meta, Title } from '@angular/platform-browser';
 import { PageMetadata } from '../../core/page-metadata';
 import { HomePage } from '../home/home-page';
 import { FlashSalePage } from './flash-sale-page/flash-sale-page';
 import { PublicApi } from './public-api';
+// The home page holds a deferred block, so its metadata resolves asynchronously.
+beforeAll(async () => {
+  await TestBed.configureTestingModule({ imports: [HomePage] }).compileComponents();
+  TestBed.resetTestingModule();
+});
+
 describe('Retry restores successful page metadata', () => {
   for (const kind of ['home', 'sale'])
     it(kind + ' clears error title/noindex after retry', () => {
@@ -22,6 +28,7 @@ describe('Retry restores successful page metadata', () => {
           {
             provide: PublicApi,
             useValue: {
+              live: () => NEVER,
               home: kind === 'home' ? request : () => of({ shelves: [] }),
               sale:
                 kind === 'sale'
@@ -54,6 +61,7 @@ describe('Leaving page cancels its metadata updates', () => {
           {
             provide: PublicApi,
             useValue: {
+              live: () => NEVER,
               home: kind === 'home' ? () => pending : () => of({ shelves: [] }),
               sale:
                 kind === 'sale'

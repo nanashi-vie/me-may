@@ -204,6 +204,6 @@ class DriveBatchRecoveryTest extends MediaTestSupport {
                     "image/jpeg",3,2,jpeg.length,hash));
         }
         worker.complete(job.jobId(),job.token(),new ImageTypes.Manifest(job.mediaId(),job.generationId(),
-                job.recipeVersion(),variants,DIGEST,CONFIG));
+                job.recipeVersion(),variants,DIGEST,CONFIG,null));
     }
 }

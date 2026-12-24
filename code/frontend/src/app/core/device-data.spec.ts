@@ -29,6 +29,7 @@ describe('DeviceData', () => {
     expect(localStorage.getItem('memay.admin.v1')).toBe('1');
     expect(wishlist.codes()).toEqual([]);
     expect([...DEVICE_DATA_KEYS].sort()).toEqual([
+      'memay.live.v1',
       'memay.metrics.views.v1',
       'memay.metrics.visit.v1',
       'memay.searchHistory.v1',

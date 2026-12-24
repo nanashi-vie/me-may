@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,12 +11,41 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function encode(args, signal) {
   return new Promise((done, reject) => {
-    const child = execFile(process.execPath, [fileURLToPath(new URL('./encode.mjs', import.meta.url))], {
-      signal, timeout: 180_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024,
-    }, (error, output, stderr) => {
+    signal.throwIfAborted();
+    // Its own process group, so that killing the job also kills the ffmpeg started by the encoder.
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./encode.mjs', import.meta.url))], { detached: true });
+    let output = '';
+    let stderr = '';
+    let problem;
+    // First of all: without this listener a failed spawn ends the worker. 'close' still follows and settles the job.
+    child.on('error', error => { problem ??= error.code; });
+    const kill = reason => {
+      problem ??= reason;
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+      }
+    };
+    const abort = () => kill('ABORT_ERR');
+    signal.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(() => kill('ETIMEDOUT'), 180_000);
+    // Out of file handles, the child has no streams at all.
+    child.stdout?.setEncoding('utf8').on('data', chunk => {
+      output += chunk;
+      if (output.length > 64 * 1024) kill('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
+    });
+    child.stderr?.setEncoding('utf8').on('data', chunk => {
+      stderr += chunk;
+      if (stderr.length > 64 * 1024) kill('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
+    });
+    child.on('close', code => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      const failed = problem ?? code;
       const diagnostic = () => process.stderr.write('image_encoder_failed: '
-        + String(stderr || error?.code || 'invalid_encoder_response').slice(-4096) + '\n');
-      if (error) { diagnostic(); return reject(new Error('encode_failed')); }
+        + String(stderr || failed || 'invalid_encoder_response').slice(-4096) + '\n');
+      if (failed !== 0) { diagnostic(); return reject(new Error('encode_failed')); }
       try {
         const result = JSON.parse(output);
         if (!result.manifest) {
@@ -29,8 +58,8 @@ function encode(args, signal) {
         reject(new Error('encode_failed'));
       }
     });
-    child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify(args));
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(JSON.stringify(args));
   });
 }
 
@@ -88,7 +117,7 @@ export async function runJob(client, root, job, { signal, heartbeatMs = 30_000, 
       await client.fail(job, error.code, false, work);
       return 'failed';
     }
-    const terminal = ['invalid_job', 'invalid_image', 'unknown_recipe'].includes(error.message);
+    const terminal = ['invalid_job', 'invalid_image', 'invalid_video', 'video_too_short', 'unknown_recipe'].includes(error.message);
     const code = job.kind === 'REBUILD' && error.message === 'unknown_recipe' ? 'recipe_mismatch'
       : terminal ? error.message : error.status === 422 ? 'invalid_output' : 'encode_failed';
     await client.fail(job, code, !terminal && error.status !== 422, work);
@@ -104,7 +133,7 @@ async function main() {
   if (await realpath(root) !== root) throw new Error('invalid_image_root');
   const client = createClient(process.env.MEMAY_IMAGE_WORKER_ORIGIN, process.env.MEMAY_IMAGE_WORKER_TOKEN);
   const stop = new AbortController();
-  for (const name of ['SIGINT', 'SIGTERM']) process.once(name, () => stop.abort());
+  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(name, () => stop.abort());
   while (!stop.signal.aborted) {
     try {
       const job = await client.claim(stop.signal);

@@ -6,6 +6,8 @@ import { ToastHost } from '../../shared/toast/toast';
 import { TYPE_WHILE_COMPOSING } from '../../shared/typing/typing';
 import { AdminNavIcon } from './admin-nav-icon';
 import { AuthService } from '../../core/auth/auth.service';
+import { AdminLiveStore } from '../../features/admin/live/admin-live-store';
+import { LiveControl } from '../../features/admin/live/live-control';
 import { QuickNotes } from '../../features/admin/quick-notes/quick-notes';
 import { QuickNotesStore } from '../../features/admin/quick-notes/quick-notes-store';
 
@@ -17,8 +19,8 @@ const savedRail = () => {
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost, QuickNotes],
-  providers: [QuickNotesStore, TYPE_WHILE_COMPOSING],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost, QuickNotes, LiveControl],
+  providers: [QuickNotesStore, AdminLiveStore, TYPE_WHILE_COMPOSING],
   templateUrl: './admin-layout.html',
   styleUrls: ['./admin-layout.scss', './admin-rail.scss'],
   host: { '(document:pointerdown)': 'pressOutside($event)', '(document:keydown.escape)': 'escape()' },
@@ -54,6 +56,9 @@ export class AdminLayout {
   private readonly collapsed = signal(savedRail());
   /** Icons only; each browser remembers its own choice. */
   readonly rail = computed(() => this.collapsed() && !this.stacked());
+  readonly owner = computed(() => this.auth.user()?.role === 'OWNER');
+  /** On phones the sidebar scrolls away with the page, so the live button is a bar of its own. */
+  readonly liveBar = computed(() => this.owner() && this.stacked());
   /** The submenu beside the rail. A pressed one stays until it is left on purpose, a hovered one follows the mouse. */
   readonly flyout = signal<{ group: NavGroup; pinned: boolean } | null>(null);
   readonly flyoutTop = signal(0);

@@ -584,3 +584,101 @@ describe('robots.txt and sitemap.xml (BOOK-URL-01)', () => {
     expect(r.status).toBe(503);
   });
 });
+describe('live clip proxy', () => {
+  const id = '00000000-0000-0000-0000-000000000001';
+  const clip = `/api/v1/live/clips/${id}`;
+  const oneDay = 'public, max-age=86400, immutable';
+  const range = { Range: 'bytes=0-1', 'If-Range': '"clip"' };
+  const run = async (
+    path: string,
+    reply: { status: number; headers?: Record<string, string> },
+    init?: RequestInit,
+  ) => {
+    const upstream = vi.fn(async (_url: URL, _init: RequestInit) => {
+      const headers = new Headers({ 'Cache-Control': oneDay, ETag: '"clip"', ...reply.headers });
+      return new Response(reply.status === 304 ? null : 'ab', { status: reply.status, headers });
+    });
+    vi.stubGlobal('fetch', upstream);
+    const response = await handleWorkerRequest(
+      new Request(env.MEMAY_SITE_ORIGIN + path, { headers: range, ...init }),
+      env,
+      async () => null,
+    );
+    return { response, sent: new Headers(upstream.mock.calls[0][1].headers) };
+  };
+  const partial = {
+    status: 206,
+    headers: {
+      'Content-Range': 'bytes 0-1/10',
+      'Accept-Ranges': 'bytes',
+      'Content-Length': '2',
+    },
+  };
+  const expectPartial = async (response: Response) => {
+    expect(response.status).toBe(206);
+    expect(response.headers.get('Content-Range')).toBe('bytes 0-1/10');
+    expect(response.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(response.headers.get('Content-Length')).toBe('2');
+    expect(await response.text()).toBe('ab');
+  };
+
+  it('forwards range and passes 200, 206 and 304 through with the one-day cache header', async () => {
+    for (const file of ['video', 'poster']) {
+      for (const status of [200, 206, 304]) {
+        const { response, sent } = await run(
+          `${clip}/${file}`,
+          status === 206 ? partial : { status },
+        );
+        expect(sent.get('range')).toBe('bytes=0-1');
+        expect(sent.get('if-range')).toBe('"clip"');
+        expect(response.status).toBe(status);
+        expect(response.headers.get('Cache-Control')).toBe(oneDay);
+        if (status === 206) await expectPartial(response);
+      }
+    }
+  });
+  it('answers no-store for 404, a query string or another cache header', async () => {
+    const cases: [string, Parameters<typeof run>[1]][] = [
+      [`${clip}/video`, { status: 404 }],
+      [`${clip}/video?x=1`, { status: 200 }],
+      [`${clip}/video`, { status: 200, headers: { 'Cache-Control': 'public, max-age=60' } }],
+      [`${clip}/video`, { status: 200, headers: { 'Set-Cookie': 'SESSION=x' } }],
+    ];
+    for (const [path, reply] of cases) {
+      const { response } = await run(path, reply);
+      expect(response.status).toBe(reply.status);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+    }
+  });
+  it('forwards range for the admin preview but keeps it no-store', async () => {
+    for (const file of ['video', 'poster']) {
+      // Even a cacheable upstream answer must not become cacheable on an admin path.
+      const { response, sent } = await run(`/api/v1/admin/live/clips/${id}/${file}`, partial);
+      expect(sent.get('range')).toBe('bytes=0-1');
+      expect(sent.get('if-range')).toBe('"clip"');
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      await expectPartial(response);
+    }
+  });
+  it('does not forward range anywhere else', async () => {
+    const paths = [
+      '/api/v1/books',
+      `/api/v1/hero-banners/${id}/content?size=800&format=webp`,
+      `${clip}/video?x=1`,
+      `${clip}/other`,
+      '/api/v1/live',
+    ];
+    for (const path of paths) {
+      const { response, sent } = await run(path, { status: 200 });
+      expect(sent.get('range')).toBeNull();
+      expect(sent.get('if-range')).toBeNull();
+      if (path === '/api/v1/live') expect(response.headers.get('Cache-Control')).toBe('no-store');
+    }
+    const { sent } = await run(
+      `${clip}/video`,
+      { status: 200 },
+      { method: 'POST', headers: range },
+    );
+    expect(sent.get('range')).toBeNull();
+  });
+});

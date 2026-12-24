@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   HttpClient,
+  HttpContextToken,
   HttpErrorResponse,
   HttpInterceptorFn,
 } from '@angular/common/http';
@@ -20,6 +21,9 @@ import { PUBLIC_API_ORIGIN } from '../../features/catalogue/public-api';
 const ORIGIN_DOWN = new Set([502, 504, 520, 521, 522, 523, 524, 530]);
 export const OUTAGE_POLL_MS = 30000;
 const OUTAGE_STATE = makeStateKey<{ since: number; code: number }>('memay-outage');
+
+/** Set on a request whose failure must not count as an outage, such as an optional extra of a page. */
+export const QUIET = new HttpContextToken(() => false);
 
 export interface Outage {
   since: number;
@@ -97,7 +101,7 @@ export const outageInterceptor: HttpInterceptorFn = (request, next) => {
   return next(request).pipe(
     catchError((error) => {
       const code = outageCode(error);
-      if (code !== null) status.report(code);
+      if (code !== null && !request.context.get(QUIET)) status.report(code);
       return throwError(() => error);
     }),
   );

@@ -24,6 +24,7 @@ export const routes: Routes = [
       { path: 'orders/nhap-doi-chieu', title: 'Nhập lại đơn hàng | Mẹ Mây', canActivate: [requireOwner], loadComponent: () => import('./features/admin/orders/order-import/order-import').then(m => m.OrderImport) },
       { path: 'orders/:id', title: 'Chi tiết đơn hàng | Mẹ Mây', canActivate: [requireOwner], canDeactivate: [pendingBookChanges], loadComponent: () => import('./features/admin/orders/order-detail/order-detail').then(m => m.OrderDetailPage) },
       { path: 'orders', title: 'Đơn hàng | Mẹ Mây', canActivate: [requireOwner], loadComponent: () => import('./features/admin/orders/order-list/order-list').then(m => m.OrderList) },
+      { path: 'livestream', title: 'Livestream | Mẹ Mây', canActivate: [requireOwner], loadComponent: () => import('./features/admin/live/live-page').then(m => m.LivePage) },
       { path: 'customers', runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Khách hàng | Mẹ Mây', canDeactivate: [pendingBookChanges], loadComponent: () => import('./features/admin/customers/customer-list/customer-list').then(m => m.CustomerList) },
       { path: 'customers/:id', runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Hồ sơ khách hàng | Mẹ Mây', canDeactivate: [pendingBookChanges], loadComponent: () => import('./features/admin/customers/customer-detail/customer-detail').then(m => m.CustomerDetailPage) },
       {

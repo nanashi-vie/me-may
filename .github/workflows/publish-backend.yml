@@ -113,6 +113,9 @@ jobs:
         working-directory: code/image-worker
         run: npm ci
 
+      - name: Install ffmpeg for image worker tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Run image worker tests
         working-directory: code/image-worker
         run: npm test

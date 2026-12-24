@@ -2,7 +2,8 @@ import { DOCUMENT, isPlatformServer } from '@angular/common';
 import { inject, Injectable, InjectionToken, TransferState, makeStateKey, PLATFORM_ID } from '@angular/core';
 import { Observable, tap, map, of, defer, shareReplay } from 'rxjs';
 import { PublicClock } from './public-clock';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { QUIET } from '../../core/outage/backend-status';
 import {
   CatalogueFilter,
   ComboCard,
@@ -12,6 +13,7 @@ import {
   HomeData,
   Page,
   PublicBook,
+  PublicLive,
   RelatedBooks,
   SearchSuggestions,
   Taxonomy,
@@ -80,10 +82,11 @@ export class PublicApi {
     });
   }
 
-  private request<T>(path: string, params?: HttpParams) {
+  private request<T>(path: string, params?: HttpParams, context?: HttpContext) {
     return this.http
       .get<T>(this.origin + '/api/v1' + path, {
         params,
+        context,
         transferCache: false,
         credentials: 'omit',
         timeout: 10000,
@@ -144,5 +147,8 @@ export class PublicApi {
   }
   sale() {
     return this.get<FlashSale>('/flash-sale');
+  }
+  live() {
+    return this.request<PublicLive>('/live', undefined, new HttpContext().set(QUIET, true));
   }
 }

@@ -68,6 +68,14 @@ export const VI_HOME_MESSAGES = {
   shippingWeightTitle: 'Quy định khối lượng',
   shippingWeightDesc: 'Áp dụng cho đơn dưới 3kg. Mỗi kg chênh ra thêm + 6k/kg',
   shippingGotIt: 'Đã hiểu',
+  liveBadge: 'Đang live',
+  liveTitle: 'Chúng tôi đang live',
+  liveWatch: 'Vào xem',
+  liveLink: 'Chúng tôi đang live, vào xem trên TikTok',
+  liveCollapse: 'Thu nhỏ khung live',
+  liveExpand: 'Mở lại khung live',
+  liveSoundOn: 'Bật tiếng',
+  liveSoundOff: 'Tắt tiếng',
 } as const;
 
 export type HomeMessages = DeepString<typeof VI_HOME_MESSAGES>;
@@ -140,4 +148,12 @@ export const EN_HOME_MESSAGES: HomeMessages = {
   shippingWeightTitle: 'Weight Policy',
   shippingWeightDesc: 'Applies to parcels under 3 kg. Extra weight: +6,000 VND/kg.',
   shippingGotIt: 'Got it',
+  liveBadge: 'Live now',
+  liveTitle: "We're live on TikTok",
+  liveWatch: 'Watch live',
+  liveLink: "We're live on TikTok, watch live",
+  liveCollapse: 'Collapse the live frame',
+  liveExpand: 'Reopen the live frame',
+  liveSoundOn: 'Turn sound on',
+  liveSoundOff: 'Turn sound off',
 };

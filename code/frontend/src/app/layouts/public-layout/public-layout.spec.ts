@@ -12,6 +12,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { DeviceData } from '../../core/device-data';
 import { WISHLIST_KEY, WishlistStore } from '../../features/wishlist/wishlist-store';
 import { PublicI18n } from '../../core/i18n/public-i18n';
+import { LiveSession } from '../../features/home/live-frame/live-session';
 import { FAQ_ANCHOR_ID } from '../../features/home/home-faq/faq-content';
 
 @Component({ template: '' })
@@ -330,6 +331,20 @@ describe('Public theme switch', () => {
       Object.defineProperty(window, 'scrollY', { value: originalScrollY, configurable: true });
       Object.defineProperty(window, 'matchMedia', { value: originalMatchMedia, configurable: true, writable: true });
     }
+  });
+
+  it('moves back-to-top to the left while the live frame is on screen', async () => {
+    const showing = signal(false);
+    TestBed.overrideProvider(LiveSession, { useValue: { showing } });
+    const { f } = await setup();
+    const button = (f.nativeElement as HTMLElement).querySelector('button.back-to-top')!;
+    expect(button.classList.contains('beside-live')).toBe(false);
+    showing.set(true);
+    f.detectChanges();
+    expect(button.classList.contains('beside-live')).toBe(true);
+    showing.set(false);
+    f.detectChanges();
+    expect(button.classList.contains('beside-live')).toBe(false);
   });
 
   it('renders single-row header with search beside logo, prefs right of wishlist, pure marquee utility bar, and drawer prefs', async () => {

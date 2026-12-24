@@ -1,8 +1,8 @@
 import { Component, input } from '@angular/core';
 
-export type AdminNavIconName = 'overview' | 'books' | 'customers' | 'orders' | 'employees';
+export type AdminNavIconName = 'overview' | 'books' | 'customers' | 'orders' | 'live' | 'employees';
 
-/** Decorative sidebar icons from SVGRepo, stripped to fill="currentColor" so hover/active states tint them. */
+/** Decorative sidebar icons from SVGRepo (`live` is our own), stripped to fill="currentColor" so hover/active states tint them. */
 @Component({
   selector: 'app-admin-nav-icon',
   template: `
@@ -35,6 +35,12 @@ export type AdminNavIconName = 'overview' | 'books' | 'customers' | 'orders' | '
           <path d="M26,27c-1.7,0-3-1.3-3-3s1.3-3,3-3s3,1.3,3,3S27.7,27,26,27z" />
           <path d="M10,27c-1.7,0-3-1.3-3-3s1.3-3,3-3s3,1.3,3,3S11.7,27,10,27z" />
           <path d="M31.8,17.4l-4-5C27.6,12.1,27.3,12,27,12h-5V9c0-0.6-0.4-1-1-1H5C4.4,8,4,8.4,4,9v1h1c0.6,0,1,0.4,1,1s-0.4,1-1,1H4H3 c-0.6,0-1,0.4-1,1s0.4,1,1,1h1h2c0.6,0,1,0.4,1,1s-0.4,1-1,1H4H1c-0.6,0-1,0.4-1,1s0.4,1,1,1h3v6c0,0.6,0.4,1,1,1h0.1 C5,24.7,5,24.3,5,24c0-2.8,2.2-5,5-5s5,2.2,5,5c0,0.3,0,0.7-0.1,1H21h0.1C21,24.7,21,24.3,21,24c0-2.8,2.2-5,5-5s5,2.2,5,5 c0,0.3,0,0.7-0.1,1H31c0.6,0,1-0.4,1-1v-6C32,17.8,31.9,17.6,31.8,17.4z" />
+        </svg>
+      }
+      @case ('live') {
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+          <path d="M4 5h9a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" />
+          <path d="M17.5 10.4l4-2.7a1 1 0 0 1 1.5.9v6.8a1 1 0 0 1-1.5.9l-4-2.7z" />
         </svg>
       }
       @case ('employees') {

@@ -1,0 +1,75 @@
+<header class="head">
+  <h1 #title tabindex="-1">Clip trong khung nổi @if (store.state()) {<span>({{ clips().length }}/{{ max }})</span>}</h1>
+  <a [href]="liveUrl" target="_blank" rel="noopener noreferrer">Mở phòng live <span aria-hidden="true">↗</span></a>
+  <label class="button add" [class.disabled]="locked()">
+    + Thêm clip
+    <input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" [disabled]="locked()" (change)="choose($event)" />
+  </label>
+</header>
+
+<section class="admin-card" aria-label="Danh sách clip">
+  <p class="hint">Video dọc, từ 5 giây, tối đa 30 MB. Web dùng 15 giây đầu, có tiếng. Nghe thử trước khi dùng.</p>
+  @if (full()) {
+    <p class="full" role="status">Xóa bớt để thêm clip mới</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (clips().length || upload()) {
+    <ul class="clips">
+      @for (clip of clips(); track clip.id; let i = $index) {
+        <li>
+          @switch (clip.status) {
+            @case ('READY') {
+              <video
+                class="frame"
+                controls
+                playsinline
+                preload="none"
+                [src]="clip.video"
+                [poster]="clip.poster"
+                [attr.aria-label]="'Clip ' + (i + 1)"
+              ></video>
+              @if (!clip.sound) {
+                <p class="silent">Không có tiếng</p>
+              }
+            }
+            @case ('PROCESSING') {
+              <p class="frame" role="status">Đang xử lý</p>
+            }
+            @case ('FAILED') {
+              <p class="frame bad" role="status">{{ problem(clip) }}</p>
+            }
+          }
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="!!removing() && removing() !== clip.id"
+            [attr.aria-label]="removing() === clip.id ? null : 'Xóa clip ' + (i + 1)"
+            (click)="remove(clip, i + 1)"
+          >
+            {{ removing() === clip.id ? 'Đang xóa…' : 'Xóa' }}
+          </button>
+        </li>
+      }
+      @if (upload(); as up) {
+        <li>
+          @if (up.error) {
+            <p class="frame bad" role="alert">{{ up.error }}</p>
+            @if (up.retry) {
+              <button type="button" (click)="send()">Thử lại</button>
+            }
+            <button type="button" class="secondary" aria-label="Xóa video chưa tải được" (click)="drop()">Xóa</button>
+          } @else {
+            <p class="frame">{{ up.percent < 100 ? 'Đang tải ' + up.percent + '%' : 'Đang xử lý' }}</p>
+          }
+        </li>
+      }
+    </ul>
+  } @else if (store.state()) {
+    <p class="empty">Chưa có clip. Khi tiệm live, khung nổi ở trang chủ phát một clip trong danh sách này.</p>
+  } @else {
+    <p role="status">Đang tải danh sách clip…</p>
+  }
+</section>
