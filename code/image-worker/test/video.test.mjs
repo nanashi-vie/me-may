@@ -34,6 +34,21 @@ async function probe(path) {
   return JSON.parse(stdout);
 }
 
+const noise = (amplitude, seconds) => `anoisesrc=color=pink:amplitude=${amplitude}:duration=${seconds}:sample_rate=48000`;
+
+// A 6 second input with one sound track per lavfi source.
+const soundClip = (path, ...sounds) => ffmpeg([...colour('360x640', 6),
+  ...sounds.flatMap(source => ['-f', 'lavfi', '-t', '6', '-i', source]),
+  '-map', '0:v', ...sounds.flatMap((_, i) => ['-map', `${i + 1}:a`]), ...h264, '-c:a', 'aac', '-f', 'mp4', path]);
+
+const audioStreams = async path => (await probe(path)).streams.filter(s => s.codec_type === 'audio');
+
+async function loudness(path) {
+  const { stderr } = await run('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', '-i', path,
+    '-af', 'ebur128=framelog=verbose', '-f', 'null', '-']);
+  return Number(/I:\s+(-?[\d.]+) LUFS/.exec(stderr)[1]);
+}
+
 test('v1 and hero-v1 keep their registered hashes', () => {
   assert.equal(sha256(JSON.stringify(recipes.v1)),
     '8a2db7a16ac2e1c2271e4213016b94da84c43b22c79329d6f9d9646c50be10ca');
@@ -41,16 +56,17 @@ test('v1 and hero-v1 keep their registered hashes', () => {
     '41bc1183e4093c298b078c7a5d52097fb9b8fee6bf4046625cbc890cb78cd4f7');
 });
 
-test('live-v1 makes a silent upright 10 second clip and a poster', async t => {
+test('live-v1 makes an upright 15 second clip with sound and a poster', async t => {
   const { args } = await fixture(t);
-  await ffmpeg([...colour('1080x1920', 14), '-f', 'lavfi', '-i', 'sine=duration=14',
+  await ffmpeg([...colour('1080x1920', 18), '-f', 'lavfi', '-i', 'sine=duration=18',
     '-c:v', 'libx265', '-preset', 'ultrafast', '-x265-params', 'log-level=error', '-tag:v', 'hvc1',
-    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-metadata', 'location=+10.7+106.6/', '-f', 'mov', args.inputPath]);
+    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ac', '2', '-metadata', 'location=+10.7+106.6/', '-f', 'mov', args.inputPath]);
   assert.ok((await readFile(args.inputPath)).includes('+10.7+106.6'), 'fixture carries a location');
 
   const manifest = await processVideo(args);
 
-  assert.deepEqual(Object.keys(manifest), ['mediaId', 'generationId', 'recipeVersion', 'variants']);
+  assert.deepEqual(Object.keys(manifest), ['mediaId', 'generationId', 'recipeVersion', 'variants', 'sound']);
+  assert.equal(manifest.sound, true);
   assert.equal(manifest.mediaId, args.mediaId);
   assert.equal(manifest.generationId, args.generationId);
   assert.equal(manifest.recipeVersion, 'live-v1');
@@ -65,14 +81,48 @@ test('live-v1 makes a silent upright 10 second clip and a poster', async t => {
   }
   const output = join(args.outputDir, '640.mp4');
   const { streams, format } = await probe(output);
-  assert.deepEqual(streams.map(s => [s.codec_name, s.pix_fmt, s.width, s.height, s.r_frame_rate]),
-    [['h264', 'yuv420p', 360, 640, '30/1']]);
-  assert.equal(Number(format.duration), 10);
+  assert.equal(streams.length, 2);
+  const [picture, sound] = streams;
+  assert.deepEqual([picture.codec_name, picture.pix_fmt, picture.width, picture.height, picture.r_frame_rate],
+    ['h264', 'yuv420p', 360, 640, '30/1']);
+  assert.deepEqual([sound.codec_name, sound.channels, sound.sample_rate], ['aac', 1, '48000']);
+  assert.ok(Math.abs(Number(format.duration) - 15) <= 0.1, `duration ${format.duration}`);
   assert.ok(!Object.keys(format.tags).some(key => key.startsWith('location')));
   const bytes = await readFile(output);
   assert.ok(bytes.indexOf('moov') < bytes.indexOf('mdat'), 'faststart');
   const poster = await sharp(join(args.outputDir, '640.jpg')).metadata();
   assert.deepEqual([poster.format, poster.width, poster.height, poster.exif], ['jpeg', 360, 640, undefined]);
+});
+
+test('evens out a quiet and a loud clip', async t => {
+  for (const amplitude of [0.01, 0.9]) {
+    const { args } = await fixture(t);
+    await soundClip(args.inputPath, noise(amplitude, 6));
+    await processVideo(args);
+    const lufs = await loudness(join(args.outputDir, '640.mp4'));
+    assert.ok(lufs >= -18 && lufs <= -14, `amplitude ${amplitude} came out at ${lufs} LUFS`);
+  }
+});
+
+test('a clip without a sound track says so', async t => {
+  const { args } = await fixture(t);
+  await clip(args.inputPath, '360x640', 6);
+  assert.equal((await processVideo(args)).sound, false);
+  assert.equal((await probe(join(args.outputDir, '640.mp4'))).streams.length, 1);
+});
+
+test('a silent sound track does not break the clip', async t => {
+  const { args } = await fixture(t);
+  await soundClip(args.inputPath, 'anullsrc=r=48000:cl=stereo');
+  assert.equal((await processVideo(args)).sound, true);
+});
+
+test('takes the first of two sound tracks', async t => {
+  const { args } = await fixture(t);
+  await soundClip(args.inputPath, noise(0.1, 6), 'sine=duration=6');
+  assert.equal((await audioStreams(args.inputPath)).length, 2);
+  await processVideo(args);
+  assert.equal((await audioStreams(join(args.outputDir, '640.mp4'))).length, 1);
 });
 
 test('crops a landscape clip and keeps a 6 second one whole', async t => {

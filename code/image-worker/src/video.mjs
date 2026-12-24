@@ -57,15 +57,23 @@ export async function processVideo({ inputPath, outputDir, mediaId, generationId
   const video = join(outputDir, height + '.mp4');
   const poster = join(outputDir, height + '.jpg');
   await tool('ffmpeg', ['-nostdin', '-v', 'error', '-threads', '1', ...source, '-i', inputPath,
-    '-map', '0:v:0', '-t', String(recipe.seconds), '-an', '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1',
+    '-map', '0:v:0', '-map', '0:a:0?', '-t', String(recipe.seconds), '-sn', '-dn',
+    '-map_metadata', '-1', '-map_chapters', '-1',
     '-vf', `fps=${recipe.fps},scale=${width}:${height}:force_original_aspect_ratio=increase,`
       + `crop=${width}:${height},setsar=1,format=yuv420p`,
     '-c:v', 'libx264', '-preset', 'medium', '-profile:v', 'high',
     '-b:v', recipe.bitrate, '-maxrate', '900k', '-bufsize', '1400k',
+    // Down to mono first: loudnorm has to measure what will actually be played.
+    '-af', `aformat=channel_layouts=mono,loudnorm=${recipe.loudness}`,
+    '-c:a', 'aac', '-b:a', recipe.audioBitrate, '-ar', '48000',
     '-threads', '1', '-movflags', '+faststart', video]);
   if (await seconds(video) < minOutputSeconds) throw failure('invalid_video');
   await tool('ffmpeg', ['-nostdin', '-v', 'error', '-i', video,
     '-frames:v', '1', '-q:v', '3', '-map_metadata', '-1', poster]);
+
+  const { stdout } = await tool('ffprobe', ['-v', 'error', ...source, '-select_streams', 'a',
+    '-show_entries', 'stream=codec_type', '-of', 'json', video]);
+  const sound = JSON.parse(stdout).streams.length > 0;
 
   const variants = [];
   for (const [path, extension, mime] of [[video, 'mp4', 'video/mp4'], [poster, 'jpg', 'image/jpeg']]) {
@@ -74,5 +82,5 @@ export async function processVideo({ inputPath, outputDir, mediaId, generationId
     variants.push({ name, key: `derived/${mediaId}/${generationId}/${name}.${extension}`, mime,
       width, height, bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
   }
-  return { mediaId, generationId, recipeVersion, variants };
+  return { mediaId, generationId, recipeVersion, variants, sound };
 }
