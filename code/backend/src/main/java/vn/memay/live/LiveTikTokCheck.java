@@ -55,14 +55,9 @@ class LiveTikTokCheck {
         switch (tiktok.ask()) {
             case LIVE -> live.recordTikTok(session, true);
             case ENDED -> live.recordTikTok(session, false);
-            case UNKNOWN -> {
-                quietUntil = due.now().plus(LiveService.TIKTOK_EVERY);
-                log.warn("TikTok gave no clear answer, asking again in {} minutes", LiveService.TIKTOK_EVERY.toMinutes());
-            }
-            case REFUSED -> {
-                quietUntil = Instant.MAX;
-                log.warn("TikTok refused to answer, not asking again in this live session");
-            }
+            // TikTokLive has logged why.
+            case UNKNOWN -> quietUntil = due.now().plus(LiveService.TIKTOK_EVERY);
+            case REFUSED -> quietUntil = Instant.MAX;
         }
     }
 

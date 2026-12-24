@@ -17,6 +17,8 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -339,9 +341,11 @@ class LiveTikTokTest extends CatalogueTestSupport {
         assertThat(live.lookedOn.isVirtual()).as("the scheduler thread does not read the database").isTrue();
     }
 
-    @Test void aTickWithoutAUserDoesNothing() {
+    @ParameterizedTest
+    @ValueSource(strings = { "", "@tiemthu" })
+    void aTickWithoutAUsableUserDoesNothing(String user) {
         live.start(owner);
-        var off = new Answers("");
+        var off = new Answers(user);
         var unused = new Service(off);
         var offCheck = new LiveTikTokCheck(off, unused);
         offCheck.tick();
