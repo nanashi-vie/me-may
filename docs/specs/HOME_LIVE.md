@@ -1,7 +1,7 @@
 # Khung livestream nổi ở trang chủ (`HOME-LIVE-01`)
 
-Trạng thái: **đã code và kiểm xong** trên `claude/home-live` (24/12), gồm **tiếng** (mục 4.1) và **tự tắt theo TikTok**
-(mục 5.3). Chờ gộp `dev`, triển khai và owner nghiệm thu tiêu chí 13, 21.
+Trạng thái: **đã gộp `dev`** (24/12, `b3e61bb8`), gồm **tiếng** (mục 4.1) và **tự tắt theo TikTok**
+(mục 5.3). Chờ triển khai và owner nghiệm thu tiêu chí 13, 21.
 Nguồn quyết định: **[owner]** là owner chốt trong phiên; **[agent]** là lựa chọn của agent, owner có thể sửa.
 
 ## 1. Mục đích

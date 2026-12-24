@@ -7329,3 +7329,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: Dell (amd64) và gọi TikTok từ Dell, buổi live thật, điện thoại thật, clip quay thật; ngày hiệu lực ở trang bảo mật chưa đổi dù câu về dữ liệu trên máy khách có thêm "tiếng của clip live".
 - **Môi trường local**: `me_may_dev` đã lên V59, hash recipe `live-v1` đã cập nhật; đã xóa clip thử, tắt live, dừng các server tự mở. Bản lưu trước V59: `.local/hero-banners/before-v59.dump`.
 - **Tiếp theo**: owner cho gộp và push `dev`; làm bước worker, recipe và thử TikTok trên Dell rồi mới merge `main`; owner thử tiêu chí 13, 21; sau nghiệm thu xóa spec và plan.
+- **Gộp `dev`** (24/12, owner yêu cầu): merge `b3e61bb8`, nội dung giống hệt nhánh đã kiểm nên không chạy lại test. Còn lại: worker và recipe trên Dell, owner merge `main`, nghiệm thu.
