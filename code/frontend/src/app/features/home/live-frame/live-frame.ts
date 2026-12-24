@@ -37,6 +37,7 @@ export class LiveFrame {
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly link = viewChild<ElementRef<HTMLAnchorElement>>('link');
   private readonly round = viewChild<ElementRef<HTMLButtonElement>>('round');
+  private readonly speaker = viewChild<ElementRef<HTMLButtonElement>>('speaker');
   private readonly open = computed(() => this.session.showing() && !this.session.collapsed());
   private readonly src = computed(() => this.session.current()?.clip?.src ?? null);
   /** The clip in the frame; null when it cannot or must not play. */
@@ -45,10 +46,7 @@ export class LiveFrame {
   protected readonly resting = signal(false);
   /** What the speaker shows. The video gets it through its `muted` property: without a click, unmuting stops the clip. */
   protected readonly sounding = signal(false);
-  /** The tab is in front. */
-  private readonly visible = signal(true);
-  /** Time in view left to the clip; a new object each time one opens. */
-  private limit = { ms: CLIP_LIMIT_MS };
+  protected readonly hasSpeaker = computed(() => !!this.session.current()?.clip?.sound && !!this.playing() && !this.resting());
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -58,15 +56,11 @@ export class LiveFrame {
       const win = this.doc.defaultView;
       let stop: (() => void) | undefined;
       const start = () => (stop = this.session.watch());
-      const look = () => this.visible.set(!this.doc.hidden);
-      look();
-      this.doc.addEventListener('visibilitychange', look);
       // Nothing here may compete with the page itself.
       if (this.doc.readyState === 'complete') start();
       else win?.addEventListener('load', start, { once: true });
       destroy.onDestroy(() => {
         win?.removeEventListener('load', start);
-        this.doc.removeEventListener('visibilitychange', look);
         stop?.();
       });
     });
@@ -78,22 +72,42 @@ export class LiveFrame {
       this.playing.set(clip);
       this.resting.set(!clip);
       this.sounding.set(untracked(() => this.startsWithSound()));
-      this.limit = { ms: CLIP_LIMIT_MS };
     });
-    // Plays while the tab is in front and pauses when it is not, or when the clip gives way.
+    // Runs before the render that removes the speaker, while it can still have the focus.
+    effect(() => {
+      if (this.hasSpeaker()) return;
+      const speaker = untracked(this.speaker)?.nativeElement;
+      if (speaker && speaker === this.doc.activeElement) this.focusNext(() => this.link());
+    });
+    // Runs once per clip, which plays and uses up its time only while the tab is in front. Hiding the tab stops it
+    // inside the event: a phone may freeze the page before the next render.
     afterRenderEffect((onCleanup) => {
       const video = this.video()?.nativeElement;
       const src = this.playing();
-      if (!video || !src || this.resting() || !this.visible()) return;
-      const limit = this.limit;
-      const since = performance.now();
-      const timer = setTimeout(() => this.resting.set(true), limit.ms);
-      onCleanup(() => {
+      if (!video || !src || this.resting()) return;
+      let left = CLIP_LIMIT_MS;
+      let since = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const halt = () => {
+        if (!timer) return;
         clearTimeout(timer);
-        limit.ms -= performance.now() - since;
+        timer = undefined;
+        left -= performance.now() - since;
         video.pause();
+      };
+      const follow = () => {
+        if (this.doc.hidden) return halt();
+        if (timer) return;
+        since = performance.now();
+        timer = setTimeout(() => this.resting.set(true), left);
+        this.start(video, src, this.session.startsAt());
+      };
+      this.doc.addEventListener('visibilitychange', follow);
+      onCleanup(() => {
+        this.doc.removeEventListener('visibilitychange', follow);
+        halt();
       });
-      untracked(() => this.start(video, src, this.session.startsAt()));
+      untracked(follow);
     });
   }
 

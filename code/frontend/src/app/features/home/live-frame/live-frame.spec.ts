@@ -301,6 +301,42 @@ describe('LiveFrame', () => {
     expect(stored()).toEqual({ heard: TONIGHT });
   });
 
+  const speakerGoes: [string, () => void][] = [
+    ['the clip ends', () => video()!.dispatchEvent(new Event('ended'))],
+    ['the time is up', () => vi.advanceTimersByTime(20_000)],
+    ['the clip breaks', () => video()!.dispatchEvent(new Event('error'))],
+    [
+      'the next clip has no sound',
+      () => {
+        state = { ...state, clip: clip('silent', false) };
+        show(true);
+      },
+    ],
+  ];
+  it.each(speakerGoes)('hands the focus from the speaker to the link when %s', async (_, go) => {
+    render();
+    await settle();
+    speaker()!.focus();
+    go();
+    fixture.detectChanges();
+    expect(speaker()).toBeNull();
+    expect(document.activeElement).toBe(link());
+  });
+
+  it.each(['the X', 'another part of the page', 'nothing'])('leaves the focus on %s when the speaker goes', async (where) => {
+    const other = document.body.appendChild(document.createElement('button'));
+    render();
+    await settle();
+    if (where === 'the X') close().focus();
+    if (where === 'another part of the page') other.focus();
+    const focused = document.activeElement;
+    video()!.dispatchEvent(new Event('ended'));
+    fixture.detectChanges();
+    expect(speaker()).toBeNull();
+    expect(document.activeElement).toBe(focused);
+    other.remove();
+  });
+
   it('goes silent when the visitor leaves for TikTok', async () => {
     render();
     await settle();
@@ -341,6 +377,24 @@ describe('LiveFrame', () => {
     show(false);
     show(true);
     expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops inside the hidden event, for a page frozen before its next render', async () => {
+    render();
+    await settle();
+    after(10_000);
+    hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(pause).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+
+    show(true);
+    expect(call()).toBeNull();
+    expect(mutedAt).toEqual([false, false]);
+    after(9_999);
+    expect(call()).toBeNull();
+    after(1);
+    expect(call()).not.toBeNull();
   });
 
   it('survives hiding the tab before the clip has started', async () => {
