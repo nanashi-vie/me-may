@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -325,6 +326,14 @@ class LiveTikTokTest extends CatalogueTestSupport {
         });
         assertThat(tiktok.asked).hasValue(2);
         assertThat(row()).as("the late answer was about the session before").containsEntry("tiktok_off_count", 0);
+    }
+
+    /** The other tests call the check themselves, so none of them would miss the schedule. */
+    @Test void isLookedAtEveryFifteenSeconds() throws Exception {
+        assertThat(LiveTikTokCheck.class.getDeclaredMethod("tick").getAnnotation(Scheduled.class))
+            .isNotNull()
+            .returns(15_000L, Scheduled::fixedDelay)
+            .returns(TimeUnit.MILLISECONDS, Scheduled::timeUnit);
     }
 
     @Test void aFailureDoesNotEndTheSchedule() {
