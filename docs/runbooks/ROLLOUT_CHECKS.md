@@ -315,7 +315,8 @@ Biết trước khi làm:
 
 - Image worker tăng từ khoảng 450 MB lên khoảng 1 GB vì có ffmpeg. Kiểm dung lượng đĩa trống trên máy chủ,
   đủ giữ cả image cũ và mới.
-- Mới đo trên arm64: clip HEVC 4K 28–29 MB nén mất 12–29 giây với 1 CPU và 768 MB. Chưa đo trên máy chủ thật.
+- Nén với 1 CPU và 768 MB: clip thử 1080p H.264 20 giây mất 8,3 giây trên Dell (24/12), 4,7 giây trên Mac arm64.
+  Clip HEVC 4K 28–29 MB mới đo trên Mac: 12–29 giây.
 - Chưa đăng ký `live-v1` thì tải clip trả 503 (sau khi đã gửi hết file). Mọi phần khác vẫn chạy.
 - **Làm xong bước 1–3 rồi mới merge vào `main`.** Merge là triển khai luôn: Actions publish backend và gọi Dokploy,
   Cloudflare build frontend từ cùng nhánh ([triển khai](DEPLOYMENT.md)). Hai bên chạy riêng, không chọn được bên nào

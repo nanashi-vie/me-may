@@ -7339,3 +7339,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Đã thử** trong Docker-in-Docker riêng (arm64, PostgreSQL 17, backend giả chỉ có health và claim, worker cũ build từ source lần banner): kiểm tra đạt; hàng đợi còn việc, `live-v1` có sẵn nhưng khác, file source hỏng, backend không trả lời, thông số `v1` hoặc `live-v1` bị đổi, thiếu ffmpeg đều dừng trước khi thay worker; ghi recipe lỗi, backend từ chối worker mới, worker mới chết lúc khởi động đều quay về worker cũ, không còn dòng `live-v1`; ca thành công và chạy lại lần hai đạt. Swarm thử đã xóa.
 - **Chưa kiểm**: Dell thật (amd64, phiên bản Docker, tên service còn như ngày 12/11), backend thật.
 - **Tiếp theo**: owner chép thư mục lên Dell, chạy kiểm tra rồi `--apply`; sau đó thử hỏi TikTok từ Dell (bước 4 runbook) và merge `main`.
+
+### 2026-12-24 — HOME-LIVE-01 — Worker mới và `live-v1` đã lên Dell, chờ merge `main`
+
+- **Owner báo** đã chạy xong script trên Dell và gửi dòng nén thử: 8,3 giây, `video/mp4` 1.417.710 byte, `image/jpeg` 17.251 byte (1 CPU, 768 MB; cùng clip mất 4,7 giây trên Mac arm64, 1.419.577 byte). Agent không xem trực tiếp máy chủ; kết quả thử hỏi TikTok từ Dell chưa được gửi.
+- **Kiểm từ ngoài**: PR 111 (`dev` → `main`) đang mở, test đang chạy; web thật còn bản cũ, `GET /api/v1/live` trả 401.
+- **Chưa kiểm**: nén clip HEVC 4K thật trên Dell; smoke sau khi merge (runbook bước 5, 6); tiêu chí 13, 21.
+- **Git**: commit tài liệu này để ở local tới khi PR 111 merge xong mới push `dev`, tránh chạy lại test của PR.
