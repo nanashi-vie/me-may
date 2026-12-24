@@ -16,7 +16,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Phân biệt cấu hình repo và tình trạng máy chủ, kiểm quyền hoặc truy cập | [Hạ tầng](context/INFRASTRUCTURE.md), [bảo mật](context/SECURITY.md) |
 | Chạy backend/frontend, auth hoặc test trên máy mới | [Chạy local](runbooks/LOCAL.md) |
 | Sửa giao diện public/admin, wishlist, CTA, phân trang, banner | [Thiết kế](product/DESIGN.md), [phân trang](product/PAGINATION.md), [banner](product/HERO_BANNERS.md) |
-| Sửa khung live ở trang chủ, nút `Bắt đầu live`, trang `/admin/livestream`, nén clip | [Khung livestream](product/HOME_LIVE.md), [rollout V58](runbooks/ROLLOUT_CHECKS.md#khung-livestream-ở-trang-chủ-v58-2312) |
+| Sửa khung live ở trang chủ, nút `Bắt đầu live`, trang `/admin/livestream`, nén clip, tự tắt theo TikTok | [Khung livestream](product/HOME_LIVE.md), [rollout V58, V59](runbooks/ROLLOUT_CHECKS.md#khung-livestream-ở-trang-chủ-v58-v59) |
 | Nhập, sửa, xuất bản, rà sách thiếu, lọc thùng | [Catalogue](product/CATALOGUE.md), [import CSV/XLSX](product/BOOK_IMPORT.md), [rollout nhập sách](runbooks/BOOK_ENTRY_ROLLOUT.md) |
 | Sửa đánh dấu hết hàng, tải ảnh từ `/admin/sach` | [Thao tác danh sách](product/CATALOGUE_ACTIONS.md) |
 | Sửa thông báo khi máy chủ không phản hồi (530), màn "Tiệm tạm nghỉ", banner admin | [Máy chủ không phản hồi](product/OUTAGE.md) |
@@ -50,7 +50,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
-- [Spec Khung livestream nổi ở trang chủ (`HOME-LIVE-01`, bản không tiếng đã code; phần tiếng và tự tắt theo TikTok đã duyệt spec và plan, đang code)](specs/HOME_LIVE.md), [plan](specs/HOME_LIVE_PLAN.md) — nút `Bắt đầu live` dính trên mọi trang admin, khung góc phải phát một clip ngẫu nhiên theo buổi (tối đa 5 clip) rồi mờ đi, bấm sang phòng live TikTok (V58).
+- [Spec Khung livestream nổi ở trang chủ (`HOME-LIVE-01`, đã code và kiểm xong, chờ gộp `dev` và owner nghiệm thu)](specs/HOME_LIVE.md), [plan](specs/HOME_LIVE_PLAN.md) — nút `Bắt đầu live` dính trên mọi trang admin, khung góc phải phát một clip ngẫu nhiên theo buổi (tối đa 5 clip) có tiếng rồi mờ đi, bấm sang phòng live TikTok; web tự tắt theo TikTok (V58, V59).
 - [Spec Ghi chú nhanh ở sidebar admin (`QUICK-NOTES-01`, đã code, chờ nghiệm thu)](specs/QUICK_NOTES.md), [plan](specs/QUICK_NOTES_PLAN.md) — ghi chú dưới Thùng rác, tag khách bằng `@`, chấm đỏ chưa xem, tự xóa theo hạn, polling 60 giây (V57).
 - [Spec Cột lọc trang sách (`CATALOGUE-FILTER-01`, đã triển khai — chờ nghiệm thu)](specs/CATALOGUE_FILTER.md) — tham số URL, quy tắc lọc giá/trình độ/tương tác/kiểu bìa, giao diện desktop và mobile, thứ tự deploy
 - [Spec Danh sách Lô hàng có quản lý (`ORDER-LOT-LIST-01`, đã code, chờ nghiệm thu)](specs/ORDER_LOTS.md), [plan](specs/ORDER_LOTS_PLAN.md) — chỉ chọn lô có sẵn, tạo lô mới có chủ ý, đổi tên, xóa bằng cách gộp vào lô đúng

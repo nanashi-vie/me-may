@@ -21,8 +21,11 @@ và [chấm công](../product/ATTENDANCE.md).
 ## Phiên, media và vận hành
 
 - Clip livestream là file không tin cậy: worker chỉ đọc kiểu MP4/MOV và chỉ giao thức `file`. Bản công khai
-  đã bỏ tiếng và metadata (gồm vị trí quay). File gốc còn nguyên metadata trong `banners/staging` và backup,
-  không có đường dẫn nào phát ra. Clip đã gỡ trả 404, nhưng trình duyệt đã tải có thể giữ tới 24 giờ.
+  đã bỏ metadata (gồm vị trí quay) nhưng **giữ tiếng**, nên chủ phải nghe thử trước khi dùng.
+  File gốc còn nguyên metadata trong `banners/staging` và backup, không có đường dẫn nào phát ra. Clip đã gỡ trả 404, nhưng trình duyệt đã tải có thể giữ tới 24 giờ.
+- Khi web đang bật live, backend gọi ra `www.tiktok.com` để biết tiệm còn live không: không cookie, không tài khoản, không gửi
+  dữ liệu khách, giới hạn 10 giây và 256 KB, không ghi nội dung trả về vào log. Endpoint không chính thức, owner đã chấp nhận
+  rủi ro; tắt bằng cách để trống `MEMAY_LIVE_TIKTOK_USER`. [Contract](../product/HOME_LIVE.md#tự-tắt-và-tự-gia-hạn-theo-tiktok)
 - Số đếm truy cập: `POST /api/v1/metrics/visit` và `/book-views/{mã}` là endpoint public,
   miễn CSRF vì không có phiên và chỉ tăng bộ đếm theo ngày. Không lưu IP, cookie, mã thiết bị
   hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chuyển

@@ -305,16 +305,17 @@ Thay Bộ sưu tập bằng combo `CB-…`. Quy tắc: [Combo sách](../product/
 4. Rollback: chỉ lùi code, **không đảo V57**. Bản cũ bỏ qua bảng; dọn khách khỏi Thùng rác vẫn chạy vì FK `ON DELETE SET NULL`.
    Ghi chú không tự dọn cho tới khi lên lại bản mới.
 
-## Khung livestream ở trang chủ (V58, 23/12)
+## Khung livestream ở trang chủ (V58, V59)
 
 Contract: [Khung livestream](../product/HOME_LIVE.md). V58 thêm bảng `live_clip`, `live_state` và nới hai CHECK
-(`hero_banner_upload.purpose` thêm `LIVE`, `image_variant.mime` thêm `video/mp4`), không sửa dữ liệu cũ.
+(`hero_banner_upload.purpose` thêm `LIVE`, `image_variant.mime` thêm `video/mp4`). V59 chỉ thêm cột vào hai bảng đó.
+Cả hai không sửa dữ liệu cũ.
 
 Biết trước khi làm:
 
 - Image worker tăng từ khoảng 450 MB lên khoảng 1 GB vì có ffmpeg. Kiểm dung lượng đĩa trống trên máy chủ,
   đủ giữ cả image cũ và mới.
-- Mới đo trên arm64: clip HEVC 4K 28 MB nén mất 19–29 giây với 1 CPU và 768 MB. Chưa đo trên máy chủ thật.
+- Mới đo trên arm64: clip HEVC 4K 28–29 MB nén mất 12–29 giây với 1 CPU và 768 MB. Chưa đo trên máy chủ thật.
 - Chưa đăng ký `live-v1` thì tải clip trả 503 (sau khi đã gửi hết file). Mọi phần khác vẫn chạy.
 - **Làm xong bước 1–3 rồi mới merge vào `main`.** Merge là triển khai luôn: Actions publish backend và gọi Dokploy,
   Cloudflare build frontend từ cùng nhánh ([triển khai](DEPLOYMENT.md)). Hai bên chạy riêng, không chọn được bên nào
@@ -351,24 +352,39 @@ Các bước:
    SQL
    ```
 
-4. Owner merge `dev` vào `main`. Kiểm backend: log Dokploy, image digest, health, Flyway đạt 58. Kiểm Cloudflare có build
+4. Thử hỏi TikTok từ máy chủ, một lần, trong container backend đang chạy:
+
+   ```sh
+   docker exec <container backend> curl -sS -m 10 -A 'Mozilla/5.0 (compatible; LiveStatusCheck/1.0)' 'https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=andamdaily&sourceType=54' | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["liveRoom"]["status"])'
+   ```
+
+   Ra `2` (đang live) hoặc `4` (đã tắt) thì đặt `MEMAY_LIVE_TIKTOK_USER=andamdaily` (không có `@`) cho backend trong Dokploy.
+   Ra lỗi thì để trống, web chạy theo mốc giờ. Không gọi lặp lại.
+5. Owner merge `dev` vào `main`. Kiểm backend: log Dokploy, image digest, health, Flyway đạt 59. Kiểm Cloudflare có build
    đúng merge SHA. Frontend lên trước backend thì không hại: trang chủ không có khung, nút live bị khóa, trang clip
    ghi `Đang tải danh sách clip…`. Khi cả hai đã lên thì tải lại các tab quản trị.
-5. Smoke OWNER:
+6. Smoke OWNER:
    - Cloudflare dashboard: không có Cache Rule nào bao `/api/v1/live`.
-   - `/admin/livestream`: tải một clip thử, chờ xử lý xong, xem thử.
+   - `/admin/livestream`: tải một clip thử có tiếng, chờ xử lý xong, xem và nghe thử.
    - Qua website (không gọi thẳng backend), với đường dẫn video của clip thử:
      `curl -sD - -o /dev/null -H 'Range: bytes=0-1' "https://<website>/api/v1/live/clips/<id>/video"`
      phải ra `206` kèm `Content-Range`.
    - Bấm `Bắt đầu live` là **khách thật** thấy khung, nên chỉ thử lúc tiệm đang live thật trên TikTok; chưa live thì
      để lại bước này. Bấm xong mở trang chủ ở cửa sổ ẩn danh: thấy khung và clip, bấm sang đúng phòng live.
-     `Kết thúc`, khung mất trong 60 giây. Xóa clip thử.
+     Dòng trạng thái phải đổi từ `tự tắt HH:mm` sang `theo TikTok` trong khoảng một phút. Vẫn `tự tắt` thì xem log backend
+     (`ERROR` là gõ sai tên, `WARN` ghi lý do TikTok không trả lời rõ). Đang live thật mà ghi `chưa thấy trên TikTok` thì bấm
+     `+1 giờ` để không bị tắt sau 1 giờ, rồi để trống `MEMAY_LIVE_TIKTOK_USER`.
+   - Tắt live trên điện thoại, không bấm gì trên web: khung mất trong khoảng 7 phút, admin ghi `Đã tự tắt HH:mm theo TikTok`.
+     Lần sau thử thêm `Kết thúc`, khung mất trong 60 giây. Xóa clip thử.
    - STAFF không thấy nút và mục `Livestream`.
-6. Rollback: **chỉ lùi code, không đảo V58**. Trước đó tắt live và chờ không còn clip `Đang xử lý` (backend hoặc
+7. Rollback: **chỉ lùi code, không đảo V58, V59**. Muốn tắt riêng phần dò TikTok thì để trống biến rồi khởi
+   động lại backend. Trước khi lùi code, tắt live và chờ không còn clip `Đang xử lý` (backend hoặc
    worker cũ không xử lý được job clip). Bấm `Kết thúc` xong phải chờ **ít nhất 60 giây** rồi mới lùi backend:
    trang chủ đang mở giữ câu trả lời cuối khi đọc lỗi, chưa kịp đọc lại thì khung còn tới giờ tự tắt.
    Lùi frontend thì khung biến mất, không cần đụng dữ liệu.
-7. Owner thử trên máy thật, ghi kết quả vào DEV_LOG:
+8. Owner thử trên máy thật, ghi kết quả vào DEV_LOG:
    - iPhone và Android có app TikTok, mở web từ trình duyệt, từ trong Zalo và Facebook: link mở app hay mở web.
    - Một clip HDR thật quay bằng iPhone: màu trên web có chấp nhận được không.
+   - Tiếng: mở thẳng trang chủ thì câm và bấm loa có tiếng; vào trang khác rồi về trang chủ thì tự có tiếng một lần.
+   - Rớt sóng TikTok 2–3 phút rồi live lại: web có tự tắt nhầm không.
    - Nếu dùng một điện thoại: rời app TikTok để bấm nút thì live có bị tạm dừng không.
