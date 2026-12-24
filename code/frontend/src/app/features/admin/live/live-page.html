@@ -8,7 +8,7 @@
 </header>
 
 <section class="admin-card" aria-label="Danh sách clip">
-  <p class="hint">Video dọc, từ 5 giây, tối đa 30 MB. Web chỉ dùng 10 giây đầu và bỏ tiếng.</p>
+  <p class="hint">Video dọc, từ 5 giây, tối đa 30 MB. Web dùng 15 giây đầu, có tiếng. Nghe thử trước khi dùng.</p>
   @if (full()) {
     <p class="full" role="status">Xóa bớt để thêm clip mới</p>
   }
@@ -25,14 +25,15 @@
               <video
                 class="frame"
                 controls
-                [muted]="true"
-                muted
                 playsinline
                 preload="none"
                 [src]="clip.video"
                 [poster]="clip.poster"
                 [attr.aria-label]="'Clip ' + (i + 1)"
               ></video>
+              @if (!clip.sound) {
+                <p class="silent">Không có tiếng</p>
+              }
             }
             @case ('PROCESSING') {
               <p class="frame" role="status">Đang xử lý</p>

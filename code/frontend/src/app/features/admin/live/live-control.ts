@@ -28,11 +28,23 @@ export class LiveControl {
   readonly bar = input(false);
 
   readonly locked = computed(() => this.store.busy() || !this.store.state());
-  /** Empty when not live. The end is the time of day on this computer. */
+  /** Empty when not live. Without a clear answer of TikTok it tells the end set for the live. */
   readonly liveText = computed(() => {
-    const endsAt = this.store.live() && this.store.state()?.endsAt;
-    return endsAt ? `Đang live · tự tắt ${formatDate(endsAt, 'HH:mm', 'en-US')}` : '';
+    const state = this.store.live() ? this.store.state() : null;
+    if (!state?.endsAt) return '';
+    if (state.tiktok === 'LIVE') return 'Đang live · theo TikTok';
+    if (state.tiktok === 'NOT_SEEN') return 'Đang live · chưa thấy trên TikTok';
+    return `Đang live · tự tắt ${this.time(state.endsAt)}`;
   });
+  /** Empty unless the server ended the live lately because of TikTok. */
+  readonly stoppedText = computed(() => {
+    const at = !this.store.live() && this.store.state()?.autoStoppedAt;
+    return at ? `Đã tự tắt ${this.time(at)} theo TikTok` : '';
+  });
+  /** The words of the round button: its name and its hover tip. */
+  readonly roundText = computed(() =>
+    this.liveText() || ['Bắt đầu live', this.stoppedText()].filter(Boolean).join(' · '),
+  );
   /** Beside the collapsed sidebar. It goes away when the live starts or ends, unless a failed press has words in it. */
   readonly panel = linkedSignal<[rail: boolean, live: boolean], boolean>({
     source: () => [this.rail(), this.store.live()],
@@ -86,6 +98,11 @@ export class LiveControl {
     if (!this.panel()) return;
     this.panel.set(false);
     this.round()?.nativeElement.focus();
+  }
+
+  /** The time of day on this computer. */
+  private time(iso: string) {
+    return formatDate(iso, 'HH:mm', 'en-US');
   }
 
   /**

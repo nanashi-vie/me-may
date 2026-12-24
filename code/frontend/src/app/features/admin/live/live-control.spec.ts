@@ -13,6 +13,7 @@ import { AdminLive } from './live-models';
 const at = (hour: number, minute: number) => new Date(2026, 11, 23, hour, minute).toISOString();
 const off = (): AdminLive => ({
   live: false, serverNow: new Date().toISOString(), startsAt: null, endsAt: null, canExtend: false, clipId: null, clips: [],
+  tiktok: 'UNKNOWN', autoStoppedAt: null,
 });
 const on = (endsAt = at(23, 2), canExtend = true): AdminLive => ({ ...off(), live: true, startsAt: at(20, 2), endsAt, canExtend });
 
@@ -85,6 +86,30 @@ it('starts with one press', () => {
   expect(button('Bắt đầu live')).toBeNull();
   expect(button('Kết thúc')!.disabled).toBe(false);
   expect(button('+1 giờ')!.disabled).toBe(false);
+});
+
+it.each([
+  ['LIVE', 'Đang live · theo TikTok'],
+  ['NOT_SEEN', 'Đang live · chưa thấy trên TikTok'],
+  ['UNKNOWN', 'Đang live · tự tắt 23:02'],
+] as const)('says %s', (tiktok, words) => {
+  const { status } = setup({ ...on(), tiktok });
+  expect(status()).toBe(words);
+});
+
+it('tells that it stopped by itself', () => {
+  const { fixture, el, button, status } = setup({ ...off(), autoStoppedAt: at(21, 40) });
+  const line = el.querySelector('[role=status]')!;
+  expect(status()).toBe('Đã tự tắt 21:40 theo TikTok');
+  expect(line.classList).toContain('stopped');
+  expect(line.classList).not.toContain('sr-only');
+  expect(button('Bắt đầu live')!.disabled).toBe(false);
+  vi.advanceTimersByTime(60_000);
+  reads.at(-1)!.next(off());
+  fixture.detectChanges();
+  expect(status()).toBe('Chưa live');
+  expect(line.classList).not.toContain('stopped');
+  expect(line.classList).toContain('sr-only');
 });
 
 it('adds an hour and stops without asking', () => {
@@ -162,6 +187,14 @@ it('collapsed: starts with one press, too', () => {
   expect(button('Đang live · tự tắt 23:02')).toBe(round);
   expect(document.activeElement).toBe(round);
   expect(el.querySelector('.live-panel')).toBeNull();
+});
+
+it('collapsed: puts it in the hover words', () => {
+  const { el } = setup({ ...off(), autoStoppedAt: at(21, 40) }, { rail: true });
+  const round = el.querySelector<HTMLButtonElement>('.live-round')!;
+  const words = 'Bắt đầu live · Đã tự tắt 21:40 theo TikTok';
+  expect(round.dataset['tip']).toBe(words);
+  expect(round.getAttribute('aria-label')).toBe(words);
 });
 
 it('collapsed: a named round button opens a panel; Escape and a press outside close it', () => {

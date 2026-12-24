@@ -15,7 +15,8 @@ const iso = (ms: number) => new Date(ms).toISOString();
 /** As the server says it now; `hours` until the end, or null when not live. */
 const answer = (hours: number | null, over: Partial<AdminLive> = {}): AdminLive => ({
   live: hours !== null, serverNow: iso(Date.now()), startsAt: hours === null ? null : iso(Date.now()),
-  endsAt: hours === null ? null : iso(Date.now() + hours * HOUR), canExtend: hours !== null, clipId: null, clips: [], ...over,
+  endsAt: hours === null ? null : iso(Date.now() + hours * HOUR), canExtend: hours !== null, clipId: null, clips: [],
+  tiktok: 'UNKNOWN', autoStoppedAt: null, ...over,
 });
 const failure = (status: number, error = 'x') => new HttpErrorResponse({ status, error: { error } });
 
@@ -141,7 +142,7 @@ it('keeps the newest answer, whichever arrives last', () => {
   store.apply(beforeStart); // a clip upload that the server finished first
   expect(store.live()).toBe(true);
   vi.advanceTimersByTime(MIN);
-  const clip = { id: 'a', status: 'PROCESSING' as const, errorCode: null, video: null, poster: null };
+  const clip = { id: 'a', status: 'PROCESSING' as const, errorCode: null, video: null, poster: null, sound: false };
   store.apply(answer(3, { clips: [clip] }));
   reads.at(-1)!.next(answer(3)); // asked before the clip was there
   expect(store.state()!.clips).toEqual([clip]);

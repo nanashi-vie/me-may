@@ -14,6 +14,7 @@ import { QuickNoteApi } from '../../features/admin/quick-notes/quick-note-api';
 
 const NOT_LIVE: AdminLive = {
   live: false, serverNow: new Date().toISOString(), startsAt: null, endsAt: null, canExtend: false, clipId: null, clips: [],
+  tiktok: 'UNKNOWN', autoStoppedAt: null,
 };
 const liveApi = () => ({ provide: LiveApi, useValue: { state: vi.fn(() => of(NOT_LIVE)) } });
 

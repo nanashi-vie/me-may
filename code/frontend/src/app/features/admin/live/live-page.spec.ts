@@ -19,11 +19,12 @@ const TOO_SHORT = 'Video ngắn quá. Chọn đoạn từ 5 giây trở lên.';
 const FAILED = 'Chưa tải được clip. Thử lại; nếu vẫn lỗi, cắt ngắn video hoặc dùng mạng khác.';
 const NOT_READY = 'Máy chủ chưa sẵn sàng nhận video. Cần cập nhật máy xử lý ảnh trước.';
 
-const ready = (id: string): AdminLiveClip => ({ id, status: 'READY', errorCode: null, video: `/v/${id}`, poster: `/p/${id}` });
-const processing = (id: string): AdminLiveClip => ({ id, status: 'PROCESSING', errorCode: null, video: null, poster: null });
-const failed = (id: string, errorCode: string): AdminLiveClip => ({ id, status: 'FAILED', errorCode, video: null, poster: null });
+const ready = (id: string): AdminLiveClip => ({ id, status: 'READY', errorCode: null, video: `/v/${id}`, poster: `/p/${id}`, sound: true });
+const processing = (id: string): AdminLiveClip => ({ id, status: 'PROCESSING', errorCode: null, video: null, poster: null, sound: false });
+const failed = (id: string, errorCode: string): AdminLiveClip => ({ id, status: 'FAILED', errorCode, video: null, poster: null, sound: false });
 const answer = (...clips: AdminLiveClip[]): AdminLive => ({
   live: false, serverNow: new Date().toISOString(), startsAt: null, endsAt: null, canExtend: false, clipId: null, clips,
+  tiktok: 'UNKNOWN', autoStoppedAt: null,
 });
 const failure = (status: number, error?: string) => new HttpErrorResponse({ status, error: { error } });
 const video = (size = 4) => {
@@ -128,7 +129,7 @@ it('shows the clips, what a clip must be and the way to the live room', () => {
   const { el, tiles, text } = setup(answer(ready('a'), processing('b'), ready('c')));
   expect(el.querySelector('h1')!.textContent!.trim()).toBe('Clip trong khung nổi (3/5)');
   expect(tiles()).toEqual(['Xóa', 'Đang xử lý Xóa', 'Xóa']);
-  expect(text()).toContain('Video dọc, từ 5 giây, tối đa 30 MB. Web chỉ dùng 10 giây đầu và bỏ tiếng.');
+  expect(text()).toContain('Video dọc, từ 5 giây, tối đa 30 MB. Web dùng 15 giây đầu, có tiếng. Nghe thử trước khi dùng.');
   const link = el.querySelector('a')!;
   expect(link.textContent!.trim()).toBe('Mở phòng live ↗');
   expect(link.getAttribute('href')).toBe('https://www.tiktok.com/@andamdaily/live');
@@ -456,16 +457,22 @@ it('takes a clip that is already gone for deleted', () => {
   expect(tiles()).toEqual([]);
 });
 
-it('previews with sound off and controls', () => {
+it('previews with sound and controls', () => {
   const { el } = setup(answer(ready('a'), processing('b'), failed('c', 'invalid_video')));
   const videos = el.querySelectorAll('video');
   expect(videos).toHaveLength(1);
   const [player] = videos;
   expect(player.controls).toBe(true);
-  expect(player.muted).toBe(true);
+  expect(player.muted).toBe(false);
+  expect(player.hasAttribute('muted')).toBe(false);
   expect(player.hasAttribute('playsinline')).toBe(true);
   expect(player.getAttribute('preload')).toBe('none');
   expect(player.getAttribute('src')).toBe('/v/a');
   expect(player.getAttribute('poster')).toBe('/p/a');
   expect(player.getAttribute('aria-label')).toBe('Clip 1');
+});
+
+it('marks a clip that has no sound', () => {
+  const { tiles } = setup(answer(ready('a'), { ...ready('b'), sound: false }, processing('c')));
+  expect(tiles()).toEqual(['Xóa', 'Không có tiếng Xóa', 'Đang xử lý Xóa']);
 });

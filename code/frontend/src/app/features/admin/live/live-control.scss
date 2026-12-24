@@ -37,6 +37,17 @@
     border-radius: 50%;
     background: var(--live);
   }
+
+  /* Under the start button, though it comes first for screen readers. */
+  &.stopped {
+    order: 1;
+    color: #667085;
+    font-weight: 600;
+
+    &::before {
+      content: none;
+    }
+  }
 }
 .live-error {
   margin: 0;
@@ -131,10 +142,20 @@ button {
   .live-status {
     flex: 1 1 0;
     min-width: 0;
+    line-height: 1.15; /* three lines still fit the height of the bar */
+  }
+
+  .live-status.stopped {
+    order: 0; /* left of the button */
   }
 
   .live-start {
     flex: 1 1 auto;
+  }
+
+  /* The words get the room the button does not need. */
+  .live-status.stopped ~ .live-start {
+    flex-grow: 0;
   }
 
   button {

@@ -7,7 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LiveApi } from './live-api';
 import { AdminLive } from './live-models';
 
-const reply = { live: false, clips: [] };
+const reply = { live: false, tiktok: 'UNKNOWN', autoStoppedAt: null, clips: [] };
 
 function setup() {
   TestBed.configureTestingModule({

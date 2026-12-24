@@ -1,5 +1,10 @@
 <div #box class="live-box" role="group" aria-label="Livestream" tabindex="-1">
-  <p class="live-status" [class.sr-only]="rail() || !store.live()" role="status">{{ liveText() || (store.state() ? 'Chưa live' : '') }}</p>
+  <p
+    class="live-status"
+    [class.stopped]="stoppedText()"
+    [class.sr-only]="rail() || !(liveText() || stoppedText())"
+    role="status"
+  >{{ liveText() || stoppedText() || (store.state() ? 'Chưa live' : '') }}</p>
   @if (rail()) {
     <button
       #round
@@ -7,9 +12,9 @@
       class="live-round"
       [class.on]="store.live()"
       [disabled]="locked()"
-      [attr.aria-label]="liveText() || 'Bắt đầu live'"
+      [attr.aria-label]="roundText()"
       [attr.aria-expanded]="store.live() ? panel() : null"
-      [attr.data-tip]="panel() ? null : liveText() || 'Bắt đầu live'"
+      [attr.data-tip]="panel() ? null : roundText()"
       (click)="pressRound($event)"
     >
       <ng-container *ngTemplateOutlet="icon" />
