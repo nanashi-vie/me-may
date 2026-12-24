@@ -16,6 +16,10 @@ public final class LiveDtos {
 
     /** status is PROCESSING, READY or FAILED; video and poster are preview paths of a READY clip. */
     public record AdminClip(UUID id, String status, String errorCode, String video, String poster, boolean sound) {}
-    /** clipId is the clip visitors see now. */
-    public record AdminLive(boolean live, Instant serverNow, Instant startsAt, Instant endsAt, boolean canExtend, UUID clipId, List<AdminClip> clips) {}
+    /**
+     * clipId is the clip visitors see now. tiktok is LIVE, NOT_SEEN (no room in this session yet) or UNKNOWN. autoStoppedAt is set
+     * for an hour after TikTok's answers ended the session.
+     */
+    public record AdminLive(boolean live, Instant serverNow, Instant startsAt, Instant endsAt, boolean canExtend, UUID clipId,
+            List<AdminClip> clips, String tiktok, Instant autoStoppedAt) {}
 }

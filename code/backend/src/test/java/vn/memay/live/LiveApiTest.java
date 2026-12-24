@@ -46,6 +46,7 @@ class LiveApiTest extends CatalogueTestSupport {
     @Value("${local.server.port}") int port;
     @Autowired AuditService audit;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired TikTokLive tiktok;
     private AdminHttpClient api;
     private AdminHttpClient guest;
 
@@ -101,6 +102,15 @@ class LiveApiTest extends CatalogueTestSupport {
         assertThat(shown().path("startsAt").isNull()).isTrue();
         var second = ok(post("start"));
         assertThat(time(shown(), "startsAt")).isEqualTo(time(second, "startsAt")).isAfter(time(first, "startsAt"));
+    }
+
+    /** pom.xml blanks MEMAY_LIVE_TIKTOK_USER for every test, so this holds on a machine that has it set too. */
+    @Test void withoutATikTokUserNothingIsKnown() throws Exception {
+        assertThat(tiktok.enabled()).isFalse();
+        for (var state : List.of(admin(), ok(post("start")), ok(post("stop")))) {
+            assertThat(state.path("tiktok").asString()).isEqualTo("UNKNOWN");
+            assertThat(state.path("autoStoppedAt").isNull()).isTrue();
+        }
     }
 
     @Test void startTwiceKeepsTheRunningSession() throws Exception {
@@ -337,7 +347,7 @@ class LiveApiTest extends CatalogueTestSupport {
 
     @Test void theSessionRunsWithoutLocalMedia() {
         UUID clip = clip("READY");
-        var service = new LiveService(jdbc, audit, transactions, new StaticListableBeanFactory().getBeanProvider(HeroBannerMedia.class));
+        var service = new LiveService(jdbc, audit, transactions, new StaticListableBeanFactory().getBeanProvider(HeroBannerMedia.class), tiktok);
         assertThat(service.start(owner).live()).isTrue();
         assertThat(service.extend(owner).live()).isTrue();
         assertThat(service.current().live()).isTrue();
