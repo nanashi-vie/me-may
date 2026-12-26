@@ -4,6 +4,11 @@ Checkpoint 11/11/2026, đọc trực tiếp dashboard và GitHub; chỉ đọc, 
 cấu hình, không kích hoạt hook và không deploy production trong lần rà này.
 Owner chọn tự kiểm tra ở lần merge dev→main tiếp theo.
 
+> **26/12/2026:** owner báo đã tắt **Enable Preview Builds**. Push `dev` không còn bản preview và không còn
+> check `Workers Builds` trên GitHub; chỉ `main` được build. Kiểm frontend bằng `npm run build:workers` và
+> `npm run check:workers:proxy` ở local trước khi đưa lên `dev`. Chưa đối chứng bằng một lần push mới.
+> Các dòng về preview `dev` bên dưới là lịch sử.
+
 ## Bằng chứng
 
 - Main hiện tại: `0f5ed735f6728865aef6cf49311c7603b3d6431e`, merge PR #36

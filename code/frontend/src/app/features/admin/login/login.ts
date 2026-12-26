@@ -8,6 +8,12 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { PageMetadata } from '../../../core/page-metadata';
 import { TYPE_WHILE_COMPOSING } from '../../../shared/typing/typing';
 
+function waitText(error: HttpErrorResponse): string {
+  const seconds = Number(error.headers.get('Retry-After'));
+  if (!(seconds > 0)) return 'ít phút';
+  return seconds < 60 ? `${seconds} giây` : `${Math.ceil(seconds / 60)} phút`;
+}
+
 @Component({
   selector: 'app-login',
   imports: [ReactiveFormsModule, RouterLink],
@@ -49,7 +55,9 @@ export class Login {
           this.error.set(
             error.status === 401
               ? 'Email hoặc mật khẩu không đúng.'
-              : 'Chưa kết nối được hệ thống. Vui lòng thử lại.',
+              : error.status === 429
+                ? `Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ${waitText(error)}.`
+                : 'Chưa kết nối được hệ thống. Vui lòng thử lại.',
           );
         },
       });

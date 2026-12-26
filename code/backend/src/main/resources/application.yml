@@ -44,6 +44,13 @@ management:
     health:
       show-details: never
 memay:
+  limits:
+    # Must be a header that the proxy in front always sets itself; empty means the address of the connection.
+    client-ip-header: ${MEMAY_CLIENT_IP_HEADER:CF-Connecting-IP}
+    # For one address; 0 turns a limit off.
+    login-failures: ${MEMAY_LIMIT_LOGIN_FAILURES:10}
+    public-per-minute: ${MEMAY_LIMIT_PUBLIC_PER_MINUTE:300}
+    media-per-minute: ${MEMAY_LIMIT_MEDIA_PER_MINUTE:1500}
   performance:
     enabled: ${MEMAY_PERFORMANCE_ENABLED:false}
   media:
