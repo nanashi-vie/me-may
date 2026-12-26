@@ -180,19 +180,23 @@ form/taxonomy public/admin đọcDB, publicURLallowlist và importer nhận2code
 Giới hạn/thứtự/nhãn ở DATA; rolloutbackend trướcfrontend và gate ở DEPLOYMENT.
 
 
-## Cache public và giảm request — 04/11/2026
+## Cache public và giảm request — 04/11, cập nhật 26/12/2026
 
-- Worker Cache API lưu HTML GET / không query và ảnh có cacheKey hợp lệ tối đa30s.
+- Worker Cache API lưu HTML GET tối đa 5 phút, ảnh có cacheKey hợp lệ tối đa 30s. HTML được lưu:
+  `/`, `/sach` (chỉ với `category`, `page`), trang sách, `/combo-sach` (chỉ với `page`), trang combo.
+  Tìm kiếm và mọi bộ lọc khác luôn render mới.
   Cookie/Authorization, admin/wishlist, API JSON, lỗi và Set-Cookie không cache.
   Browser HTML no-store; ảnh browser revalidate bằng ETag, edge giữ bytes.
 - Backend /api/v1/cache-policy chỉ bật cache khi có cấu hình purge. Deadline lấy
   giờ database và mốc sale sắp tới, trừ thời gian chờ policy/render trước khi lưu.
   Cache key HTML chứa Worker version metadata; deploy tránh HTML/bundle cũ.
-- Audit BOOK/COLLECTION/FLASH_SALE/media đánh dấu sau commit, rollback không purge.
+- Mọi thay đổi có ghi audit đánh dấu sau commit, rollback không purge. Trừ `CUSTOMER`, `EMPLOYEE`,
+  `OWNER_PIN`: khách không thấy các dữ liệu này. Đơn hàng chỉ purge khi làm đổi tồn sách.
   Job coalesce, tối đa một purge toàn zone mỗi12s; lỗi giữ pending để retry.
   Startup backend cũng yêu cầu purge. Một instance homelab là phạm vi hiện tại.
-- Purge là eventual. Dữ liệu cũ có thể còn tối đa30s, kể cả fill đang chạy trong
-  lúc purge. Browser ảnh revalidate thay vì giữ immutable sau khi sách bị ẩn.
+- Purge là eventual, thường trong khoảng 12s. Sau mỗi lần thành công có thêm một lần nữa sau 12s để bỏ
+  trang đang render dở lúc purge; purge lỗi thì HTML cũ còn tối đa 5 phút.
+  SSR thiếu dữ liệu từ API gửi `X-Memay-No-Cache` nên không vào cache. Browser ảnh revalidate thay vì giữ immutable sau khi sách bị ẩn.
   API detail/lookup/contact verification vẫn fresh, không dựa cache HTML.
 - Media DTO dùng asset ID cho Cloudinary và generation cho LOCAL. Cloudinary
   giữ URL cũ. LOCAL trả URL mặc định kèm version và các variant sẵn có.
@@ -203,6 +207,8 @@ Giới hạn/thứtự/nhãn ở DATA; rolloutbackend trướcfrontend và gate 
   instance DI, xóa sau admin mutate. Home/listing/metadata SSR transfer body và giờ
   server một lần; không bật transfer cho lookup/detail verification hoặc sale.
   Sale vẫn lấy giờ mới; metadata replay không chỉnh đồng hồ ngược mỗi lần đọc.
+  Trang lấy từ cache có giờ server cũ tối đa 5 phút, nên đồng hồ Flash Sale dùng giờ máy khách khi
+  độ lệch nằm trong khoảng đó.
 - CDN cache chỉ bật trong production config; local/preview mặc định không bật.
   Thiết lập và smoke online nằm DEPLOYMENT. Chưa có đo cải thiện sau deploy.
 
