@@ -196,6 +196,7 @@ Mọi mốc ngày tính theo giờ **Asia/Ho_Chi_Minh**. Đơn và khách trong 
 - Chỉ gửi từ trình duyệt sau khi trang hiển thị (không gửi khi SSR, không gửi từ `/admin`).
   Dùng `navigator.sendBeacon` hoặc `fetch keepalive`, lỗi thì bỏ qua im lặng, không thử lại.
 - Không gửi gì khi trang đang ở màn "Tiệm tạm nghỉ" ([OUTAGE](OUTAGE.md)).
+- Dọn vĩnh viễn một cuốn sách thì xóa luôn lượt xem của cuốn đó, nên tổng lượt xem các ngày cũ giảm theo.
 - Top "Được xem nhiều" chỉ gồm sách đang Xuất bản; sách Ẩn không hiện dù có số cũ.
 
 ### 5.8 Số tiền viết gọn [owner 04/12]

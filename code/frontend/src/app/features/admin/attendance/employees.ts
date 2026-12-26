@@ -113,7 +113,10 @@ export class Employees implements OnInit {
       this.employees.update((list) => list.filter((item) => item.id !== employee.id));
       if (this.editing?.id === employee.id) this.select(null);
       this.toast.show(`Đã xóa hồ sơ ${employee.fullName}.`);
-    } catch (error) { this.deleteError.set(errorMessage(error)); }
+    } catch (error) {
+      this.deleteOwnerPin = '';
+      this.deleteError.set(errorMessage(error));
+    }
     finally { this.busy.set(false); }
   }
 
@@ -138,7 +141,13 @@ export class Employees implements OnInit {
         this.select(saved);
         this.toast.show(`Đã lưu hồ sơ ${saved.fullName}.`);
       }
-    } catch (error) { this.error.set(errorMessage(error)); }
+    } catch (error) {
+      // The shop computer is shared: no PIN waits in the form for the next person.
+      this.form = { ...this.form, pin: '', ownerPin: '' };
+      this.newPin = '';
+      this.proofPin = '';
+      this.error.set(errorMessage(error));
+    }
     finally { this.busy.set(false); }
   }
 }

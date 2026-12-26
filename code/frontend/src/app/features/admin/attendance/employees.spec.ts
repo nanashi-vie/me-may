@@ -113,6 +113,23 @@ it('sends the owner PIN with a profile edit', async () => {
   expect(root.querySelector<HTMLInputElement>('input[name="ownerPin"]')?.value).toBe('');
 });
 
+it('leaves no PIN in the form after a save that failed', async () => {
+  const edit = vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+  const { root, settle, button, type } = await render({ employees: async () => [an], edit: edit as never });
+  root.querySelector<HTMLButtonElement>('[aria-label="Thao tác cho Nguyễn An"]')?.click();
+  await settle();
+  button('Thông tin hồ sơ')?.click();
+  await settle();
+  type('input[name="fullName"]', 'Nguyễn Văn An');
+  type('input[name="ownerPin"]', '135790');
+  await settle();
+  button('Lưu hồ sơ')?.click();
+  await settle();
+  expect(edit).toHaveBeenCalledTimes(1);
+  expect(root.querySelector<HTMLInputElement>('input[name="ownerPin"]')?.value).toBe('');
+  expect(root.querySelector<HTMLInputElement>('input[name="fullName"]')?.value).toBe('Nguyễn Văn An');
+});
+
 it('deletes from a confirmation dialog that asks for the owner PIN and keeps errors inside it', async () => {
   const binh = { ...an, id: 8, code: 'EMP-008', fullName: 'Trần Bình' };
   const remove = vi.fn()
@@ -143,7 +160,10 @@ it('deletes from a confirmation dialog that asks for the owner PIN and keeps err
   expect(remove).toHaveBeenLastCalledWith(7, '135790');
   expect(dialog.open).toBe(true);
   expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Kết thúc ca trước khi xóa');
+  expect(root.querySelector<HTMLInputElement>('dialog input[name="deleteOwnerPin"]')?.value).toBe('');
 
+  type('dialog input[name="deleteOwnerPin"]', '135790');
+  await settle();
   button('Xóa hồ sơ', dialog)?.click();
   await settle();
   expect(dialog.open).toBe(false);

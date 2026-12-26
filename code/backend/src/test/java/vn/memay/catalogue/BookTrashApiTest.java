@@ -98,4 +98,37 @@ class BookTrashApiTest extends CatalogueTestSupport {
         trash.purgeExpired(deleted.plusSeconds(604801));
         assertThat(jdbc.queryForList("select id::text from book_copy",String.class)).containsExactly(inCombo.id());
     }
+
+    @Test void purgesABookThatVisitorsHaveViewed() throws Exception {
+        var api=new AdminHttpClient(port);
+        api.login("owner@catalogue.test");
+        var byOwner=ready();
+        var bySchedule=ready();
+        var kept=ready();
+        for (var book:java.util.List.of(byOwner,bySchedule,kept))
+            jdbc.update("insert into book_view_daily(day,book_copy_id,views) values('2020-01-01',?,3)",Long.parseLong(book.id()));
+        var deleted=Instant.parse("2020-01-01T00:00:00Z");
+        jdbc.update("update book_copy set deleted_at=? where id<>?",Timestamp.from(deleted),Long.parseLong(kept.id()));
+        assertThat(api.send("POST","/api/v1/admin/books/trash/bulk",json(Map.of("items",java.util.List.of(Map.of("id",byOwner.id(),"version",byOwner.version())),"permanent",true,"ownerPin",OWNER_PIN)),true).statusCode()).isEqualTo(204);
+        trash.purgeExpired(deleted.plusSeconds(604801));
+        assertThat(jdbc.queryForList("select id::text from book_copy",String.class)).containsExactly(kept.id());
+        assertThat(jdbc.queryForList("select book_copy_id::text from book_view_daily",String.class)).containsExactly(kept.id());
+    }
+
+    @Test void oneBookThatCannotBeDeletedDoesNotStopTheScheduledPurge() {
+        var stuck=ready();
+        var free=ready();
+        var deleted=Instant.parse("2020-01-01T00:00:00Z");
+        jdbc.update("update book_copy set deleted_at=?",Timestamp.from(deleted));
+        // Stands for a later table that points at a book and that the purge does not know yet.
+        jdbc.execute("create table purge_blocker(book_copy_id bigint references book_copy(id))");
+        try {
+            jdbc.update("insert into purge_blocker values(?)",Long.parseLong(stuck.id()));
+            trash.purgeExpired(deleted.plusSeconds(604801));
+            assertThat(jdbc.queryForList("select id::text from book_copy",String.class)).containsExactly(stuck.id());
+            assertThat(jdbc.queryForObject("select count(*) from book_media where book_copy_id=?",Long.class,Long.parseLong(stuck.id()))).isEqualTo(3);
+        } finally {
+            jdbc.execute("drop table purge_blocker");
+        }
+    }
 }

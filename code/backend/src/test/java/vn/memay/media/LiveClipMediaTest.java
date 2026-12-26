@@ -88,11 +88,11 @@ class LiveClipMediaTest extends CatalogueTestSupport {
         assertThat(jdbc.queryForObject("select status from image_job where media_id=?", String.class, id)).isEqualTo("READY");
         var video = media.liveContent(id, true);
         assertThat(video.mime()).isEqualTo("video/mp4");
-        assertThat(new String(video.bytes(), 4, 4, StandardCharsets.US_ASCII)).isEqualTo("ftyp");
+        assertThat(new String(video.body().getContentAsByteArray(), 4, 4, StandardCharsets.US_ASCII)).isEqualTo("ftyp");
         assertThat(video.etag()).matches("\"[a-f0-9]{64}\"");
         var poster = media.liveContent(id, false);
         assertThat(poster.mime()).isEqualTo("image/jpeg");
-        assertThat(poster.bytes()).startsWith(0xff, 0xd8, 0xff);
+        assertThat(poster.body().getContentAsByteArray()).startsWith(0xff, 0xd8, 0xff);
 
         jdbc.update("delete from live_clip where media_id=?", id);
         refused(404, "live_clip_not_found", () -> media.liveContent(id, true));
@@ -219,7 +219,7 @@ class LiveClipMediaTest extends CatalogueTestSupport {
 
         media.cleanup();
         assertThat(jdbc.queryForList("select media_id from hero_banner_upload", UUID.class)).containsExactly(kept);
-        assertThat(media.liveContent(kept, true).bytes()).isNotEmpty();
+        assertThat(media.liveContent(kept, true).body().isFile()).isTrue();
         assertThat(root.resolve(input)).doesNotExist();
         assertThat(root.resolve("banners/derived/" + gone)).isEmptyDirectory();
         assertThat(jdbc.queryForObject("select count(*) from image_job where media_id=?", Integer.class, gone)).isZero();
@@ -238,7 +238,7 @@ class LiveClipMediaTest extends CatalogueTestSupport {
         media.cleanup();
         assertThat(jdbc.queryForList("select media_id from hero_banner_upload", UUID.class)).contains(gone);
         finish();
-        assertThat(media.liveContent(next, true).bytes()).isNotEmpty();
+        assertThat(media.liveContent(next, true).body().isFile()).isTrue();
 
         jdbc.update("update image_job set lease_until=now()-interval '1 second' where media_id=?", gone);
         media.cleanup();

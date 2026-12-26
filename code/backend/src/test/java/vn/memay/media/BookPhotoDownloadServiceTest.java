@@ -24,7 +24,7 @@ class BookPhotoDownloadServiceTest {
     private final AdminUser owner = new AdminUser("owner@example.test", "unused", AdminUser.Role.OWNER);
     private final MediaTransactions transactions = mock(MediaTransactions.class);
     private final MediaReadService reads = mock(MediaReadService.class);
-    private final BookPhotoDownloadService service = new BookPhotoDownloadService(new BookAccess(), transactions, reads);
+    private final BookPhotoDownloadService service = new BookPhotoDownloadService(new BookAccess(mock(org.springframework.jdbc.core.JdbcTemplate.class)), transactions, reads);
 
     @Test
     void limitsTheSelectionToTwentyBooks() {

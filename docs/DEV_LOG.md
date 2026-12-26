@@ -7339,3 +7339,58 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Đã thử** trong Docker-in-Docker riêng (arm64, PostgreSQL 17, backend giả chỉ có health và claim, worker cũ build từ source lần banner): kiểm tra đạt; hàng đợi còn việc, `live-v1` có sẵn nhưng khác, file source hỏng, backend không trả lời, thông số `v1` hoặc `live-v1` bị đổi, thiếu ffmpeg đều dừng trước khi thay worker; ghi recipe lỗi, backend từ chối worker mới, worker mới chết lúc khởi động đều quay về worker cũ, không còn dòng `live-v1`; ca thành công và chạy lại lần hai đạt. Swarm thử đã xóa.
 - **Chưa kiểm**: Dell thật (amd64, phiên bản Docker, tên service còn như ngày 12/11), backend thật.
 - **Tiếp theo**: owner chép thư mục lên Dell, chạy kiểm tra rồi `--apply`; sau đó thử hỏi TikTok từ Dell (bước 4 runbook) và merge `main`.
+
+### 2026-12-24 — HOME-LIVE-01 — Worker mới và `live-v1` đã lên Dell, chờ merge `main`
+
+- **Owner báo** đã chạy xong script trên Dell và gửi dòng nén thử: 8,3 giây, `video/mp4` 1.417.710 byte, `image/jpeg` 17.251 byte (1 CPU, 768 MB; cùng clip mất 4,7 giây trên Mac arm64, 1.419.577 byte). Agent không xem trực tiếp máy chủ; kết quả thử hỏi TikTok từ Dell chưa được gửi.
+- **Kiểm từ ngoài**: PR 111 (`dev` → `main`) đang mở, test đang chạy; web thật còn bản cũ, `GET /api/v1/live` trả 401.
+- **Chưa kiểm**: nén clip HEVC 4K thật trên Dell; smoke sau khi merge (runbook bước 5, 6); tiêu chí 13, 21.
+- **Git**: commit tài liệu này để ở local tới khi PR 111 merge xong mới push `dev`, tránh chạy lại test của PR.
+
+### 2026-12-24 — AUDIT-01 — Rà soát toàn dự án bằng skill `security-audit` (xong phần chính, còn lượt sâu)
+
+- **Yêu cầu (owner)**: cài skill `security-audit` của Cloudflare ở cấp global, rà soát toàn bộ dự án, đề xuất thêm về giao diện, tốc độ, SEO. Owner chọn quy mô đầy đủ và cho tra OSV.
+- **Cài skill**: nguồn `https://github.com/cloudflare/security-audit-skill`, commit `ff8913ca900023b4b50b7d0db54fb9c321d7d29f`, giấy phép MIT, vào `~/.claude/skills/security-audit` (ngoài repo, không hook, không MCP). Đã đọc script trước khi cài; test của skill 554/556 đạt, 1 bỏ qua, 1 trượt vì ca đó cần chạy trong Git repo.
+- **Cách chạy**: agent chỉ đọc trên bản clone sạch ở `0d6d5335`, không chạy code dự án; không thử tấn công web đang chạy. Tra OSV chỉ gửi tên và phiên bản package công khai.
+- **Kết quả ở máy owner**: `.local/security-audit/2026-12-24/BAO_CAO.md` (Git bỏ qua). Repo công khai nên chi tiết phát hiện chưa xử lý không ghi vào Git, log, commit hay PR; phiên sau đọc file đó và `STATE.md` cùng thư mục để làm tiếp.
+- **Đã đo**: tốc độ, SEO và trợ năng trên `memaybooks.com`; giao diện 8 trang admin ở local bằng tài khoản OWNER local, chỉ lệnh đọc. axe không báo lỗi WCAG A/AA ở các trang đã xem.
+- **Đã chạy**: 61/61 nhóm file, kiểm lại độc lập, soát xuyên nhóm 2 vòng, 11/23 nhóm trạng thái, tra dependency. **Chưa chạy** (hết quota cửa sổ 5 giờ): 12 nhóm trạng thái còn lại, nhóm route, thư viện đọc file, lịch sử sửa lỗi, tìm lỗi cùng gốc, ghép chuỗi. Phát hiện do model đọc code, chưa tái hiện bằng chạy thử.
+- **Thay đổi repo**: chỉ tài liệu bàn giao. Chưa sửa code, chưa commit, chưa push. Đã tắt các server tự mở.
+- **Tiếp theo**: owner đọc báo cáo, chọn mục sửa. Lượt sâu còn lại owner hoãn, chỉ chạy khi owner yêu cầu (cách chạy ở `STATE.md`).
+
+### 2026-12-25 — AUDIT-01 — Chạy nốt các lượt sâu (audit hoàn tất, chưa sửa code)
+
+- **Yêu cầu (owner)**: chạy tiếp các lượt audit đã hoãn ngày 24/12.
+- **Đã chạy** trên cùng bản clone sạch `0d6d5335`: 12 nhóm trạng thái còn lại (đủ 23/23), so sánh 15 nhóm route, lịch sử sửa lỗi, tìm lỗi cùng gốc, ghép chuỗi; kiểm lại độc lập phát hiện mới. Lượt thư viện đọc file không có phiếu nào cần chạy. `final-report.cjs` báo `no gap`.
+- **Bổ sung**: tra OSV cho 123 thư viện trong jar backend (phần do Spring Boot BOM quy định và thư viện gián tiếp, lượt trước chưa tra được); chỉ gửi tên và phiên bản package công khai.
+- **Kết quả ở máy owner**: `.local/security-audit/2026-12-24/BAO_CAO.md` đã cập nhật, gồm thứ tự nên làm. Chi tiết chưa xử lý không ghi vào Git vì repo công khai.
+- **Giới hạn**: phát hiện do model đọc code, phần quan trọng đã đối chiếu lại với code; chưa tái hiện bằng chạy thử, không xem cấu hình trên Dell và dashboard Cloudflare. Không chạy test dự án vì không đổi code.
+- **Thay đổi repo**: chỉ `docs/DEV_LOG.md`, `docs/PROGRESS.md`, chưa commit.
+- **Tiếp theo**: owner chọn mục sửa trong báo cáo; vài mục là cài đặt trên GitHub và Cloudflare, owner tự bật.
+
+### 2026-12-25 — AUDIT-02 — Sửa các mục trong báo cáo rà soát (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: sửa lần lượt các mục đã báo cáo; mục 1 (rule `main-protect`) owner đã tự bật, API GitHub trả `active`.
+- **Backend**: Spring Boot 4.1.1 → 4.1.4. Phiên đối chiếu tài khoản mỗi request, đăng nhập tạo phiên mới, token CSRF chuyển sang cookie `MEMAYCSRF`. Lệnh ghi catalogue kiểm lại OWNER trong transaction, một lần cho cả transaction. Dọn vĩnh viễn sách xóa cả lượt xem, mỗi cuốn một savepoint. Clip, banner, ảnh combo trả theo luồng từ file. Thẻ sách trong danh sách chỉ gửi ảnh bìa, không gửi mô tả. Chỉnh lịch sử sách và tra sách combo theo quyền, giới hạn file Excel, tên sheet chấm công, bộ đếm lượt xem, số kết nối tới kho ảnh.
+- **Frontend**: bỏ link `favicon.svg`; 4 thẻ sách đầu tải ảnh ngay; ảnh chia sẻ mặc định `og-default.jpg` 1200×630 và thẻ `og:`/`twitter:`; JSON-LD `Product` + `Book` khi có giá. Bảng công khóa cả trên server khi hết giờ, báo khi server chưa nhận lệnh Khóa; form PIN/mật khẩu tự xóa khi lưu lỗi; ghi chú nhanh xóa khi hết phiên; tham số kỳ sai ở dashboard không làm hỏng trang. Worker thêm header bảo vệ cho trang HTML.
+- **Vận hành**: job deploy dùng environment `production`; `ops/images/compose.yml` chỉ mount hai thư mục worker cần. `check-worker-proxy.mjs` còn đòi `/lien-he` và nội dung lỗi cũ, đã cập nhật theo hành vi hiện tại.
+- **Quyết định**: không thêm `itemCondition` (FAQ ghi tiệm có bán ít sách mới) và không thêm `availability` (quyết định cũ). Giữ khóa PIN 5 lần/5 phút không tăng dần và cách tính ca bấm ra muộn vì đúng spec `ATTENDANCE.md`. Dọn vĩnh viễn một cuốn làm giảm tổng lượt xem cũ trên dashboard.
+- **Kiểm tra**: viết test trước, thấy trượt rồi mới sửa. Backend `bash code/backend/run-local.sh -B -ntp verify`: 1157 test, 0 trượt, 3 test live bỏ qua. Frontend `ng test`: 1803/1803 đạt. `npm run build`, `npm run build:workers`: đạt, còn 3 cảnh báo dung lượng SCSS có từ trước. `npm run check:workers:proxy`: PASS. Image worker: 29/29 đạt. Trình duyệt local qua Worker: trang chủ, danh sách, chi tiết sách. Qua curl tới Worker: đăng nhập, ghi thiếu token (403), khóa Bảng công, đăng xuất, 304 và Range của banner. Mount mới của worker thử bằng container local với đúng user 10001 và chế độ chỉ đọc.
+- **Chưa kiểm**: thao tác Bảng công và các form PIN bằng tay trên trình duyệt (chỉ có unit test); workflow GitHub thật; mount mới trên Dell; tốc độ sau sửa trên web thật.
+- **Còn mở, owner làm**: các bước cài đặt trên Cloudflare, GitHub và Dell, ghi trong báo cáo ở máy owner (`.local/security-audit/2026-12-24/BAO_CAO.md`). Deploy theo digest thay cho tag chưa làm vì cần thử API Dokploy trước.
+- **Git**: branch `claude/audit-fixes` từ `dev` `0d6d5335`; owner duyệt đưa lên `dev` ngày 26/12, merge `e50ae3a9`. `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này.
+- **26/12**: owner báo đã tắt preview build trên Cloudflare; [runbook](runbooks/CLOUDFLARE_BUILDS.md) đã ghi lại. Lần push `dev` tới xem commit không còn check `Workers Builds` để xác nhận.
+- **Tiếp theo**: owner merge `dev` qua `main`; sau deploy smoke đăng nhập, Bảng công, trang danh sách và thẻ chia sẻ.
+
+### 2026-12-26 — REQUEST-LIMITS-01 — Giới hạn lượt gọi trong backend (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: tự kiểm soát lượt gọi trong code backend để không phụ thuộc Cloudflare khi đổi nơi deploy FE, đồng thời giữ một rule Cloudflare (gói Free cho đúng 1 rule rate limiting).
+- **Thiết kế đã duyệt trong chat**: đếm trong RAM theo IP khách (IPv6 theo /64), không thư viện mới, không migration. Đăng nhập 10 lần sai/15 phút và tối đa 2 lượt kiểm mật khẩu cùng lúc; API công khai 300 request/phút; ảnh và clip 1.500 request/phút; vượt trả `429` kèm `Retry-After`. Ngưỡng và tên header chứa IP chỉnh bằng biến môi trường. Khóa theo IP, không theo tài khoản, để người ngoài không khóa được owner.
+- **Branch**: `claude/request-limits` từ `dev` `2a318e5c`, merge `42485d6c`.
+- **Đã làm**: `RequestLimitFilter` (trước Spring Security), `LoginLimitFilter`, `RequestLimits`, `WindowCounter`, `ClientAddress`; bộ đếm lượt xem dùng chung `ClientAddress`. Trang đăng nhập báo thời gian chờ khi nhận `429`. Contract, biến môi trường, cách đổi khi rời Cloudflare và giá trị rule Cloudflare ở [bảo mật](context/SECURITY.md#giới-hạn-lượt-gọi).
+- **Quyết định khi làm**: so theo đường dẫn đã giải mã vì `/%61pi/...` vẫn vào được API; đọc hết body đăng nhập trước khi chiếm lượt kiểm mật khẩu, để request gửi nhỏ giọt không giữ chỗ; quá 10.000 IP thì bỏ qua IP mới thay vì chặn; đăng nhập đúng không xóa số lần sai. Rule Cloudflare dùng cho `/api/` thay vì riêng đăng nhập, vì gói Free chỉ đếm được theo 10 giây còn backend đã lo dò mật khẩu.
+- **Kiểm tra**: viết test trước, thấy trượt rồi mới sửa. Backend `verify`: 1171 test, 0 trượt, 3 test live bỏ qua. Frontend `ng test`: 1808/1808. `build`, `build:workers`, `check:workers:proxy` đạt, còn 3 cảnh báo SCSS cũ. Qua Worker local: 10 lần sai trả 401, lần 11 trả 429 kèm `Retry-After`; trang đăng nhập hiện đúng thời gian chờ. Một lượt mở trang chủ gọi 2 API và 7 ảnh, trang danh sách 12 ảnh (dữ liệu local, chưa tính lượt gọi khi render trên server).
+- **Chưa kiểm**: IP thật của khách đi qua Worker production (dựa vào tài liệu Cloudflare); rule trên dashboard; ngưỡng với traffic thật.
+- **Smoke sau deploy**: trên 4G nhập sai 10 lần ở `/admin/dang-nhap` tới khi bị báo chờ, rồi đăng nhập từ máy dùng Wi-Fi: vào được thì backend phân biệt đúng IP. Nếu máy kia cũng bị chặn, đặt `MEMAY_LIMIT_LOGIN_FAILURES=0`, `MEMAY_LIMIT_PUBLIC_PER_MINUTE=0`, `MEMAY_LIMIT_MEDIA_PER_MINUTE=0` rồi kiểm lại header IP.
+- **Owner**: báo đã tạo rule rate limiting trên Cloudflare (26/12); agent không xem được dashboard. Duyệt đưa lên `dev` cùng ngày.
+- **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.

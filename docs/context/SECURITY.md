@@ -31,13 +31,22 @@ và [chấm công](../product/ATTENDANCE.md).
   hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chuyển
   `CF-Connecting-IP` cho đường dẫn metrics. Cloudflare edge đặt header này trên mọi request
   đi qua proxy; ranh giới riêng tư là backend chỉ dùng nó trong bộ nhớ để giới hạn 60 tín
-  hiệu/phút, không ghi xuống database hay log, còn origin chỉ vào được qua Tunnel nên header
+  hiệu/phút (IPv6 tính theo dải /64), không ghi xuống database hay log, còn origin chỉ vào được qua Tunnel nên header
   không bị giả từ ngoài. Vượt giới hạn thì bỏ qua và vẫn trả 204. Số đếm là xấp xỉ.
   [Thiết kế](../product/DASHBOARD.md#6-backend).
 
 - Spring Security thực thi quyền sau Worker và frontend. Browser gửi cookie phiên
   tới proxy cùng origin. Dùng CSRF cho thao tác ghi, trả no-store ở vùng admin.
+  - Mỗi request có phiên đều đối chiếu tài khoản hiện tại (`SessionAccountFilter`): tài khoản bị tắt, đổi quyền
+    hoặc đổi mật khẩu thì phiên cũ hết ngay. Lệnh ghi catalogue đọc lại dòng OWNER trong chính transaction.
+  - Đăng nhập luôn tạo phiên mới, không mang theo mở khóa PIN của người trước.
+  - Token CSRF nằm trong cookie `MEMAYCSRF` (`HttpOnly`, `SameSite=Lax`, path `/api`), header vẫn là `X-CSRF-TOKEN`;
+    khách chưa đăng nhập xin token không tạo phiên trên server.
+  - Trang HTML do Worker trả có `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy` và HSTS 30 ngày (chỉ HTTPS,
+    chỉ đúng host). Muốn bỏ HSTS thì trả `max-age=0`, không chỉ gỡ header.
+  - Lịch sử sách trả cho STAFF không có sự kiện và mã đơn; `combos/books` không trả sách trong Thùng rác cho STAFF.
   [Cách kiểm local](../runbooks/LOCAL.md).
+- Giới hạn lượt gọi theo IP: xem [mục riêng](#giới-hạn-lượt-gọi).
 - Metadata nguồn và ảnh nội bộ chỉ dành cho quyền tương ứng. Origin Nginx chỉ
   đọc derived qua mạng nội bộ. Worker lấy job bằng credential riêng trên cổng
   management. DB/catalogue quyết định quyền kể cả khi bytes vẫn còn trên đĩa.
@@ -50,3 +59,28 @@ và [chấm công](../product/ATTENDANCE.md).
   nhập, cookie/CSRF và quyền trực tiếp qua API trên đúng hostname. Thử đọc
   dữ liệu ẩn qua URL cũ/cache, xác nhận backup off-host phục hồi được DB và
   media. Ghi kết quả theo candidate tại [tiến độ](../PROGRESS.md).
+
+## Giới hạn lượt gọi
+
+Hai lớp. Backend tự đếm nên vẫn chạy khi đổi nơi deploy FE; rule ở Cloudflare chặn trước khi request tới Worker và Dell.
+
+| Nhóm trong backend | Ngưỡng cho mỗi IP | Biến môi trường (`0` là tắt) |
+|---|---|---|
+| Đăng nhập sai | 10 lần/15 phút | `MEMAY_LIMIT_LOGIN_FAILURES` |
+| API công khai và `/auth/**` | 300 request/phút | `MEMAY_LIMIT_PUBLIC_PER_MINUTE` |
+| Ảnh sách, combo, banner, clip | 1.500 request/phút | `MEMAY_LIMIT_MEDIA_PER_MINUTE` |
+
+- Vượt ngưỡng trả `429` kèm `Retry-After`: `too_many_requests`, `too_many_attempts` hoặc `login_busy`. `RequestLimitFilter`
+  chạy trước Spring Security nên lượt bị chặn không tốn câu SQL nào. API admin và `/metrics/**` không tính vào đây.
+- Đăng nhập khóa theo IP, không theo tài khoản, để người ngoài không khóa được owner. Lần đúng và lần thiếu CSRF không tính;
+  đang bị khóa thì mật khẩu đúng cũng phải chờ. Toàn server kiểm tối đa 2 mật khẩu cùng lúc, chờ quá 2 giây trả `login_busy`.
+- Bộ đếm nằm trong RAM của một instance: khởi động lại là về 0, chạy nhiều instance thì mỗi bản đếm riêng. Theo dõi tối đa
+  10.000 IP mỗi nhóm; quá số đó thì IP mới không bị đếm, để web không tự đóng với khách. Log chỉ ghi loại giới hạn, không ghi IP.
+- **IP khách** đọc từ header `MEMAY_CLIENT_IP_HEADER`, mặc định `CF-Connecting-IP`. Worker và API cùng zone nên Cloudflare
+  tự chuyển IP thật của khách sang API ([tài liệu](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip-in-worker-subrequests)).
+  Header này phải do proxy đứng trước tự đặt, nếu không khách giả được IP:
+  - API không còn qua Cloudflare: đổi sang header do Traefik đặt (`X-Real-Ip` hoặc `X-Forwarded-For`, lấy mục cuối).
+  - FE rời Workers mà API vẫn qua Cloudflare: mọi khách sẽ mang IP của server FE và dùng chung một ngưỡng. Phải cho server FE
+    gửi kèm IP khách cùng một khóa bí mật trước khi chuyển.
+- **Rule Cloudflare** (gói Free: 1 rule, đếm 10 giây, chặn 10 giây, lọc theo path): path bắt đầu bằng `/api/`, 300 request/10 giây
+  mỗi IP, Block. Rule áp cho cả hai hostname. Chống DDoS làm nghẽn đường mạng vẫn dựa vào Cloudflare.

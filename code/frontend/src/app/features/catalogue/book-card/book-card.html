@@ -12,7 +12,8 @@
           [attr.srcset]="picture.jpeg"
           sizes="(max-width: 480px) 45vw, 240px"
           [alt]="front()!.alt || book().title"
-          loading="lazy"
+          [attr.loading]="priority() ? 'eager' : 'lazy'"
+          [attr.fetchpriority]="priority() ? 'high' : null"
           width="240"
           height="320"
         />

@@ -179,7 +179,8 @@ kiện sẽ giữ phiên admin mãi. Với quy tắc này phiên hết sau tối
 
 - Không chồng request; hủy timer và listener khi layout bị hủy. Bỏ response đọc nếu có lệnh ghi bắt đầu sau nó.
 - Lỗi mạng: giữ dữ liệu cũ, thử lại ở nhịp sau, không báo riêng vì đã có banner máy chủ không phản hồi.
-- 401: dừng polling cho tới khi `AuthService.user()` có lại hoặc tab hiện lại. Lần đọc nền đi qua `AdminHttp.background`,
+- 401: dừng polling cho tới khi `AuthService.user()` có lại hoặc tab hiện lại, và gỡ ghi chú khỏi màn hình (có thể chứa tên
+  khách) trừ khi hộp soạn đang mở. Lần đọc nền đi qua `AdminHttp.background`,
   không gọi `invalidateSession()`, vì hàm đó xóa trắng form đang gõ ở trang khác. Request do người dùng bấm vẫn kết
   thúc phiên như cũ.
 - `còn X tiếng` tính theo chênh lệch với `serverTime`, trừ hao 1 phút để ghi chú 12 tiếng vừa tạo không đọc là 13; làm tròn

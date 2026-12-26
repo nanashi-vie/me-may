@@ -8,9 +8,15 @@ services:
       MEMAY_IMAGE_WORKER_TOKEN: ${MEMAY_IMAGE_WORKER_TOKEN:?Set a worker-only token}
       MEMAY_IMAGE_WORKER_DIGEST: ${MEMAY_IMAGE_WORKER_DIGEST:?Set the worker image digest}
     volumes:
+      # Only the two folders the worker reads and writes; photos in use and payment proofs stay out of its reach.
       - type: bind
-        source: ${MEMAY_IMAGE_ROOT:-/srv/memay/images}
-        target: /srv/memay/images
+        source: ${MEMAY_IMAGE_ROOT:-/srv/memay/images}/staging
+        target: /srv/memay/images/staging
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MEMAY_IMAGE_ROOT:-/srv/memay/images}/banners/staging
+        target: /srv/memay/images/banners/staging
         bind:
           create_host_path: false
     networks: [images]

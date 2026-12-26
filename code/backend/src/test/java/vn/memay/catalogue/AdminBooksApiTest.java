@@ -15,6 +15,16 @@ class AdminBooksApiTest extends CatalogueTestSupport {
   var get=api.send("GET","/api/v1/admin/books/"+b.id(),null,false);assertThat(get.statusCode()).isEqualTo(200);assertThat(tree(get).path("id").isString()).isTrue();assertThat(tree(get).path("publication").asString()).isEqualTo("ARCHIVED");assertThat(get.headers().firstValue("cache-control").orElse("")).contains("no-store");
   assertThat(tree(api.send("GET","/api/v1/admin/books/"+b.id()+"/audit",null,false)).path("totalElements").asInt()).isEqualTo(1);
  }
+ /** Orders are for the OWNER only, so a book's history must not tell STAFF about them. */
+ @Test void staffHistoryLeavesOutOrders()throws Exception{
+  var b=seed(owner,BookFixtures.draft("Từ đơn"));long id=Long.parseLong(b.id());
+  jdbc.update("update audit_event set after_data=after_data||'{\"source\":\"ORDER\",\"orderCode\":\"DH-000035\"}' where target_type='BOOK' and target_id=?",id);
+  jdbc.update("insert into audit_event(actor_id,target_type,target_id,action,aggregate_version) values(?,'BOOK',?,'ORDER_STOCK',1)",owner.getId(),id);
+  String path="/api/v1/admin/books/"+id+"/audit";var staffApi=new AdminHttpClient(port);staffApi.login("staff@catalogue.test");
+  var all=api.send("GET",path,null,false);assertThat(tree(all).path("totalElements").asInt()).isEqualTo(2);assertThat(all.body()).contains("DH-000035","ORDER_STOCK");
+  var seen=staffApi.send("GET",path,null,false);assertThat(tree(seen).path("totalElements").asInt()).isEqualTo(1);assertThat(tree(seen).path("items").size()).isEqualTo(1);
+  assertThat(seen.body()).doesNotContain("DH-000035","ORDER");
+ }
  @Test void forgedBookCodeOrActorReturns400()throws Exception{
   for(String key:List.of("bookCode","actor","publication","unexpected"))assertThat(api.send("POST","/api/v1/admin/books",json(Map.of(key,"forged")),true).statusCode()).isEqualTo(400);
   assertThat(api.send("POST","/api/v1/admin/books","{\"priceMinVnd\":1.5}",true).statusCode()).isEqualTo(400);

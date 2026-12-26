@@ -25,6 +25,7 @@ describe('periodFromQuery', () => {
     expect(at({ ky: 'tuy-chon', tu: '2026-11-20', den: '2026-11-10' })).toEqual(month);
     expect(at({ ky: 'tuy-chon', tu: '2026-11-20', den: '2026-12-04' })).toEqual(month);
     expect(at({ ky: 'tuy-chon', tu: '2026-02-31', den: '2026-03-02' })).toEqual(month);
+    expect(at({ ky: 'tuy-chon', tu: '2026-13-01', den: '2026-11-20' })).toEqual(month);
     expect(at({ ky: 'xyz' })).toEqual(month);
   });
   it('uses the shop day near midnight UTC', () => {

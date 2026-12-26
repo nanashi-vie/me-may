@@ -69,7 +69,7 @@ class ComboImageMediaTest extends CatalogueTestSupport {
   var a=api(owner.getEmail());UUID id=uploaded(a);finish();
   assertThatThrownBy(()->media.attached(id,800,"jpg")).hasMessageContaining("combo_image_not_found");
   attach(combo(),0,id);
-  assertThat(media.attached(id,800,"jpg").bytes()).isNotEmpty();
+  assertThat(media.attached(id,800,"jpg").body().isFile()).isTrue();
  }
  @Test void adminReadsSavedComboImagesForOwnerAndStaff()throws Exception{
   var a=api(owner.getEmail());UUID saved=uploaded(a);finish();UUID loose=uploaded(a);finish();

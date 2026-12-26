@@ -90,7 +90,11 @@ export class QuickNotesStore {
         if (revision === this.revision) this.apply(list);
       },
       // The outage banner already tells; the old notes stay until the next beat.
-      error: (error: HttpErrorResponse) => (this.signedOut = error.status === 401),
+      error: (error: HttpErrorResponse) => {
+        this.signedOut = error.status === 401;
+        // Notes may name customers. The dialog keeps its words: they are not saved yet.
+        if (this.signedOut && !this.writing()) this.items.set([]);
+      },
     });
   }
 

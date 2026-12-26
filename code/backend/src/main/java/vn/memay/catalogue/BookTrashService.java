@@ -6,6 +6,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +20,7 @@ import vn.memay.common.VersionedItem;
 
 @Service
 public class BookTrashService {
+    private static final Logger log = LoggerFactory.getLogger(BookTrashService.class);
     private static final Duration RETENTION = Duration.ofDays(7);
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -82,7 +86,17 @@ public class BookTrashService {
                 limit 100 for update skip locked
                 """, Long.class, Timestamp.from(now.minus(RETENTION)));
         // A book can join an order or combo after the check above was read: skip it rather than roll back the batch.
-        purge(ids, true);
+        // One savepoint per book: a book the database refuses to delete must not cancel the others.
+        for (long id : ids) {
+            jdbc.execute("savepoint purge_book");
+            try {
+                purge(List.of(id), true);
+                jdbc.execute("release savepoint purge_book");
+            } catch (DataIntegrityViolationException e) {
+                jdbc.execute("rollback to savepoint purge_book");
+                log.warn("Scheduled purge skipped book {}: still referenced", id);
+            }
+        }
     }
 
     public List<VersionedItem> selection(AdminUser actor) {
@@ -131,6 +145,7 @@ public class BookTrashService {
                     "listing_collection", "listing_topic")) {
                 jdbc.update("delete from " + table + " where listing_id in (select id from listing where book_copy_id=?)", id);
             }
+            jdbc.update("delete from book_view_daily where book_copy_id=?", id);
             jdbc.update("delete from book_variant where book_copy_id=?", id);
             jdbc.update("delete from listing where book_copy_id=?", id);
             jdbc.update("delete from book_copy where id=?", id);

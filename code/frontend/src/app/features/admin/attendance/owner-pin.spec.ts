@@ -56,7 +56,13 @@ it('shows "Chưa đặt" and sets the PIN with the account password, checking th
   await settle();
   expect(setOwnerPin).toHaveBeenLastCalledWith('mat-khau', '135790');
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('Mật khẩu tài khoản không đúng.');
+  for (const name of ['password', 'pin', 'confirmPin'])
+    expect(root.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value).toBe('');
 
+  type('password', 'mat-khau-dung');
+  type('pin', '135790');
+  type('confirmPin', '135790');
+  await settle();
   button('Lưu PIN')?.click();
   await settle();
   expect(TestBed.inject(Toast).message()).toBe('Đã lưu PIN chủ tiệm.');

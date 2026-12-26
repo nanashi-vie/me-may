@@ -133,6 +133,7 @@ class AuthIntegrationTest {
     }
 
     @Test void loginRotatesTheSessionAndOldCookieCannotEnterAdmin() throws Exception {
+        assertThat(login("staff@test.local").statusCode()).isEqualTo(200);
         var token = csrf();
         var cookies = (CookieManager) client.cookieHandler().orElseThrow();
         var oldSession = cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals("MEMAYSESSION")).findFirst().orElseThrow().getValue();
@@ -142,6 +143,41 @@ class AuthIntegrationTest {
         var oldRequest = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/admin/access"))
                 .header("Cookie", "MEMAYSESSION=" + oldSession).GET().build();
         assertThat(HttpClient.newHttpClient().send(oldRequest, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+    }
+
+    @Test void aNewPasswordEndsSessionsOpenedWithTheOldOne() throws Exception {
+        assertThat(login("owner@test.local").statusCode()).isEqualTo(200);
+        jdbc.update("update admin_user set password_hash=? where email=?",
+                new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode("another-password-456"), "owner@test.local");
+        assertSessionEnded();
+    }
+
+    @Test void aChangedRoleEndsTheSession() throws Exception {
+        assertThat(login("owner@test.local").statusCode()).isEqualTo(200);
+        jdbc.update("update admin_user set role='STAFF' where email=?", "owner@test.local");
+        assertSessionEnded();
+    }
+
+    @Test void aDisabledAccountLosesItsSession() throws Exception {
+        assertThat(login("staff@test.local").statusCode()).isEqualTo(200);
+        jdbc.update("update admin_user set active=false where email=?", "staff@test.local");
+        assertSessionEnded();
+    }
+
+    /** The ended session answers 401 on admin routes, and the browser can still open the shop. */
+    private void assertSessionEnded() throws Exception {
+        assertThat(request("GET", "/api/v1/home", null, null).statusCode()).isEqualTo(200);
+        var response = request("GET", "/api/v1/admin/access", null, null);
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.body()).contains("unauthorized");
+        assertThat(request("GET", "/api/v1/auth/me", null, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test void askingForACsrfTokenDoesNotOpenASession() throws Exception {
+        csrf();
+        var cookies = ((CookieManager) client.cookieHandler().orElseThrow()).getCookieStore().getCookies();
+        assertThat(cookies).noneMatch(c -> c.getName().equals("MEMAYSESSION"));
+        assertThat(cookies).anyMatch(c -> c.isHttpOnly() && c.getPath().equals("/api"));
     }
 
     @TestConfiguration(proxyBeanMethods = false)

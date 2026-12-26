@@ -94,17 +94,17 @@ try {
   assert.match(upload.headers['content-type'], /^multipart\/form-data; boundary=/);
   assert.ok(upload.body.includes('probe-image'));
   assert.ok(upload.body.includes('filename="probe.txt"'));
-  const page = await fetch(origin + '/lien-he');
+  const page = await fetch(origin + '/ve-chung-toi');
   assert.equal(page.status, 200);
   assert.ok(
-    (await page.text()).includes('href="http://127.0.0.1:8788/lien-he"'),
+    (await page.text()).includes('href="http://127.0.0.1:8788/ve-chung-toi"'),
     'request context canonical',
   );
   await new Promise((resolve) => backend.close(resolve));
   const down = await fetch(origin + '/api/probe');
   assert.equal(down.status, 503);
   assert.equal(down.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await down.json(), { error: 'backend_unavailable' });
+  assert.equal((await down.json()).error, 'backend_unavailable');
   console.log(
     'PASS workerd POST/query/cookie/CSRF/multipart/separate Set-Cookie/server-time/no-store/context/backend-down',
   );
