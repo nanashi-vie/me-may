@@ -10,7 +10,7 @@ class PublicMetricsFailureTest {
   var service=mock(MetricsService.class);
   doThrow(new DataAccessResourceFailureException("down")).when(service).recordVisit(any());
   doThrow(new DataAccessResourceFailureException("down")).when(service).recordBookView(any(),any());
-  var controller=new PublicMetricsController(service);
+  var controller=new PublicMetricsController(service, new vn.memay.common.ClientAddress(""));
   var request=new MockHttpServletRequest();
   assertThat(controller.visit(request).getStatusCode().value()).isEqualTo(204);
   assertThat(controller.bookView("MM-1",request).getStatusCode().value()).isEqualTo(204);

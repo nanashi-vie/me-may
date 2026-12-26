@@ -1,3 +1,8 @@
 memay:
+  # The whole suite calls from one address.
+  limits:
+    login-failures: 0
+    public-per-minute: 0
+    media-per-minute: 0
   security:
     bcrypt-strength: 4

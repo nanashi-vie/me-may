@@ -7379,4 +7379,18 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: thao tác Bảng công và các form PIN bằng tay trên trình duyệt (chỉ có unit test); workflow GitHub thật; mount mới trên Dell; tốc độ sau sửa trên web thật.
 - **Còn mở, owner làm**: các bước cài đặt trên Cloudflare, GitHub và Dell, ghi trong báo cáo ở máy owner (`.local/security-audit/2026-12-24/BAO_CAO.md`). Deploy theo digest thay cho tag chưa làm vì cần thử API Dokploy trước.
 - **Git**: branch `claude/audit-fixes` từ `dev` `0d6d5335`; owner duyệt đưa lên `dev` ngày 26/12, merge `e50ae3a9`. `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này.
+- **26/12**: owner báo đã tắt preview build trên Cloudflare; [runbook](runbooks/CLOUDFLARE_BUILDS.md) đã ghi lại. Lần push `dev` tới xem commit không còn check `Workers Builds` để xác nhận.
 - **Tiếp theo**: owner merge `dev` qua `main`; sau deploy smoke đăng nhập, Bảng công, trang danh sách và thẻ chia sẻ.
+
+### 2026-12-26 — REQUEST-LIMITS-01 — Giới hạn lượt gọi trong backend (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: tự kiểm soát lượt gọi trong code backend để không phụ thuộc Cloudflare khi đổi nơi deploy FE, đồng thời giữ một rule Cloudflare (gói Free cho đúng 1 rule rate limiting).
+- **Thiết kế đã duyệt trong chat**: đếm trong RAM theo IP khách (IPv6 theo /64), không thư viện mới, không migration. Đăng nhập 10 lần sai/15 phút và tối đa 2 lượt kiểm mật khẩu cùng lúc; API công khai 300 request/phút; ảnh và clip 1.500 request/phút; vượt trả `429` kèm `Retry-After`. Ngưỡng và tên header chứa IP chỉnh bằng biến môi trường. Khóa theo IP, không theo tài khoản, để người ngoài không khóa được owner.
+- **Branch**: `claude/request-limits` từ `dev` `2a318e5c`.
+- **Đã làm**: `RequestLimitFilter` (trước Spring Security), `LoginLimitFilter`, `RequestLimits`, `WindowCounter`, `ClientAddress`; bộ đếm lượt xem dùng chung `ClientAddress`. Trang đăng nhập báo thời gian chờ khi nhận `429`. Contract, biến môi trường, cách đổi khi rời Cloudflare và giá trị rule Cloudflare ở [bảo mật](context/SECURITY.md#giới-hạn-lượt-gọi).
+- **Quyết định khi làm**: so theo đường dẫn đã giải mã vì `/%61pi/...` vẫn vào được API; đọc hết body đăng nhập trước khi chiếm lượt kiểm mật khẩu, để request gửi nhỏ giọt không giữ chỗ; quá 10.000 IP thì bỏ qua IP mới thay vì chặn; đăng nhập đúng không xóa số lần sai. Rule Cloudflare dùng cho `/api/` thay vì riêng đăng nhập, vì gói Free chỉ đếm được theo 10 giây còn backend đã lo dò mật khẩu.
+- **Kiểm tra**: viết test trước, thấy trượt rồi mới sửa. Backend `verify`: 1171 test, 0 trượt, 3 test live bỏ qua. Frontend `ng test`: 1808/1808. `build`, `build:workers`, `check:workers:proxy` đạt, còn 3 cảnh báo SCSS cũ. Qua Worker local: 10 lần sai trả 401, lần 11 trả 429 kèm `Retry-After`; trang đăng nhập hiện đúng thời gian chờ. Một lượt mở trang chủ gọi 2 API và 7 ảnh, trang danh sách 12 ảnh (dữ liệu local, chưa tính lượt gọi khi render trên server).
+- **Chưa kiểm**: IP thật của khách đi qua Worker production (dựa vào tài liệu Cloudflare); rule trên dashboard; ngưỡng với traffic thật.
+- **Smoke sau deploy**: trên 4G nhập sai 10 lần ở `/admin/dang-nhap` tới khi bị báo chờ, rồi đăng nhập từ máy dùng Wi-Fi: vào được thì backend phân biệt đúng IP. Nếu máy kia cũng bị chặn, đặt `MEMAY_LIMIT_LOGIN_FAILURES=0`, `MEMAY_LIMIT_PUBLIC_PER_MINUTE=0`, `MEMAY_LIMIT_MEDIA_PER_MINUTE=0` rồi kiểm lại header IP.
+- **Owner**: báo đã tạo rule rate limiting trên Cloudflare (26/12); agent không xem được dashboard. Duyệt đưa lên `dev` cùng ngày.
+- **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.

@@ -23,13 +23,6 @@ class PublicMetricsTest extends CatalogueTestSupport {
   assertThat(a.send("POST","/api/v1/metrics/visit",null,false).statusCode()).isEqualTo(204);
   assertThat(visits()).isEqualTo(2);
  }
- /** One home gets a whole /64, so its addresses share one limit. */
- @Test void addressesOfOneIpv6NetworkShareTheirLimit(){
-  assertThat(PublicMetricsController.network("2001:db8:1:2:aaaa::1")).isEqualTo(PublicMetricsController.network("2001:db8:1:2:bbbb:0:0:9"));
-  assertThat(PublicMetricsController.network("2001:db8:1:2::1")).isNotEqualTo(PublicMetricsController.network("2001:db8:1:3::1"));
-  assertThat(PublicMetricsController.network("203.0.113.7")).isEqualTo("203.0.113.7");
-  assertThat(PublicMetricsController.network("not:an address")).isEqualTo("not:an address");
- }
  @Test void bookViewCountsOnlyPublishedBooks()throws Exception{
   var a=new AdminHttpClient(port);var pub=ready();var hidden=ready();
   jdbc.update("update listing set publication_status='PUBLISHED' where book_copy_id=?",Long.parseLong(pub.id()));

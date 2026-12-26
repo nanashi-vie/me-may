@@ -73,7 +73,8 @@ public class SecurityConfiguration {
         @Bean
         SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
                         AdminUserRepository repository, org.springframework.jdbc.core.JdbcTemplate jdbc,
-                        vn.memay.media.MediaRecoveryMode mode,
+                        vn.memay.media.MediaRecoveryMode mode, vn.memay.common.RequestLimits limits,
+                        vn.memay.common.ClientAddress address,
                         @Value("${server.servlet.session.cookie.secure:true}") boolean secureCookies) throws Exception {
                 if (mode.isolated()) http.addFilterAfter(new org.springframework.web.filter.OncePerRequestFilter() {
                         @Override
@@ -97,6 +98,8 @@ public class SecurityConfiguration {
                                 .sessionManagement(s -> s.sessionFixation(fixation -> fixation.newSession()))
                                 .addFilterBefore(new SessionAccountFilter(repository),
                                                 org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class)
+                                .addFilterBefore(new LoginLimitFilter(limits, address),
+                                                org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/actuator/health",
@@ -150,14 +153,18 @@ public class SecurityConfiguration {
                                                 .accessDeniedHandler((req, res, ex) -> json(res, mapper, 403,
                                                                 Map.of("error", ex instanceof org.springframework.security.web.csrf.CsrfException
                                                                         ? "csrf_invalid" : "forbidden"))))
-                                .formLogin(login -> login.loginProcessingUrl("/api/v1/auth/login")
+                                .formLogin(login -> login.loginProcessingUrl(LoginLimitFilter.LOGIN)
                                                 .successHandler((req, res, auth) -> {
                                                         AdminUser account = repository.findByEmail(auth.getName()).orElseThrow();
                                                         SessionAccountFilter.remember(req.getSession(), account);
                                                         json(res, mapper, 200, CurrentAdmin.from(account));
                                                 })
-                                                .failureHandler((req, res, ex) -> json(res, mapper, 401,
-                                                                Map.of("error", "invalid_credentials"))))
+                                                .failureHandler((req, res, ex) -> {
+                                                        // A lookup that broke says nothing about the password.
+                                                        if (!(ex instanceof org.springframework.security.authentication.InternalAuthenticationServiceException))
+                                                                limits.loginFailed(address.of(req));
+                                                        json(res, mapper, 401, Map.of("error", "invalid_credentials"));
+                                                }))
                                 .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
                                                 .addLogoutHandler((req, res, auth) -> {
                                                         Cookie cookie = new Cookie("MEMAYSESSION", "");
