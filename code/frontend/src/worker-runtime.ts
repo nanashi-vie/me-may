@@ -37,6 +37,21 @@ export function serverOrigins(value: ServerOrigins): ServerOrigins {
     MEMAY_SITE_ORIGIN: origin(value.MEMAY_SITE_ORIGIN),
   };
 }
+/** The longest that a page stays at the edge when a purge fails. The backend allows less before a sale starts or ends. */
+const PAGE_CACHE_MS = 300000;
+
+/** Only /sach?category=…&page=… and /combo-sach?page=… are shared: a search or a filter mix rarely has a second visitor. */
+function onlyListParams(url: URL): boolean {
+  const names = [...url.searchParams.keys()];
+  const allowed = url.pathname === '/sach' ? ['category', 'page'] : url.pathname === '/combo-sach' ? ['page'] : [];
+  return (
+    names.every((name) => allowed.includes(name)) &&
+    new Set(names).size === names.length &&
+    /^[A-Z_]{0,40}$/.test(url.searchParams.get('category') ?? '') &&
+    /^[1-9]\d{0,3}$/.test(url.searchParams.get('page') ?? '1')
+  );
+}
+
 /** Every answer of the site; a page also gets the headers that keep it out of frames and on HTTPS. */
 export async function handleWorkerRequest(...args: Parameters<typeof answer>): Promise<Response> {
   const response = await answer(...args);
@@ -103,7 +118,10 @@ async function answer(
     return noStore(new Response('Unrecognized site origin', { status: 400 }));
   }
   const anonymous = !request.headers.has('cookie') && !request.headers.has('authorization');
-  const home = request.method === 'GET' && url.pathname === '/' && !url.search;
+  const page =
+    request.method === 'GET' &&
+    /^\/(?:(?:combo-)?sach(?:\/[a-z0-9-]+)?)?$/.test(url.pathname) &&
+    onlyListParams(url);
   const banner =
     request.method === 'GET' &&
     /^\/api\/v1\/(?:hero-banners\/|combos\/[cC][bB]-\d+\/images\/)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/content$/.test(
@@ -126,9 +144,9 @@ async function answer(
     ['320', '480', '640', '1400'].includes(url.searchParams.get('size') ?? '') &&
     ['webp', 'jpg'].includes(url.searchParams.get('format') ?? '') &&
     [...url.searchParams.keys()].sort().join(',') === 'format,size,v';
-  const cacheable = env.MEMAY_PUBLIC_CACHE === 'true' && anonymous && (home || media) && cache;
+  const cacheable = env.MEMAY_PUBLIC_CACHE === 'true' && anonymous && (page || media) && cache;
   const keyUrl = new URL(url);
-  if (home) keyUrl.searchParams.set('__release', env.MEMAY_VERSION?.id ?? 'local');
+  if (page) keyUrl.searchParams.set('__release', env.MEMAY_VERSION?.id ?? 'local');
   const key = new Request(keyUrl);
   const finish = (response: Response, status: string) => {
     const result = noStore(response);
@@ -155,7 +173,7 @@ async function answer(
     }
   }
   const store = async (response: Response, expires: number) => {
-    const seconds = Math.min(30, Math.floor((expires - Date.now()) / 1000));
+    const seconds = Math.floor((expires - Date.now()) / 1000);
     if (
       cacheable &&
       response.status === 200 &&
@@ -313,7 +331,7 @@ async function answer(
       if (name.toLowerCase().startsWith('x-forwarded-')) headers.delete(name);
     }
     let expires = 0;
-    if (cacheable && home) {
+    if (cacheable && page) {
       const started = Date.now();
       try {
         const policyResponse = await fetch(origins.MEMAY_API_ORIGIN + '/api/v1/cache-policy', {
@@ -329,7 +347,7 @@ async function answer(
           if (policy.enabled)
             expires =
               started +
-              Math.min(30000, Date.parse(policy.expiresAt) - Date.parse(policy.serverNow));
+              Math.min(PAGE_CACHE_MS, Date.parse(policy.expiresAt) - Date.parse(policy.serverNow));
         }
       } catch {
         /* Render without caching when policy cannot be verified. */

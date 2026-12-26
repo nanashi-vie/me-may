@@ -191,6 +191,11 @@ h1 {
   max-width: none;
   margin: 0;
 }
+/* The visitor's own words, up to 200 characters of them. */
+h1.words {
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
 .catalogue-heading.is-topic {
   flex-direction: column;
   align-items: center;
@@ -298,7 +303,8 @@ h1 {
     gap: 1rem;
   }
   .catalogue-sidebar,
-  .category-chips::-webkit-scrollbar {
+  .category-chips::-webkit-scrollbar,
+  .binding-chips {
     display: none;
   }
   .chip-scroll-wrap {
@@ -356,7 +362,7 @@ h1 {
     clip-path: inset(50%);
   }
   .sort-control select,
-  .binding-chips a {
+  .clear-query {
     min-height: 44px;
   }
   .catalogue-heading {

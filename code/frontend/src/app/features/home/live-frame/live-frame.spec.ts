@@ -193,6 +193,24 @@ describe('LiveFrame', () => {
     check();
   });
 
+  it.each([
+    [{ saveData: true, effectiveType: '4g' }, false],
+    [{ saveData: false, effectiveType: '3g' }, false],
+    [{ saveData: false, effectiveType: 'slow-2g' }, false],
+    [{ saveData: false, effectiveType: '4g' }, true],
+  ])('spends mobile data on the clip only when the connection allows it: %j', async (connection, plays) => {
+    Object.defineProperty(navigator, 'connection', { value: connection, configurable: true });
+    try {
+      render();
+      await settle();
+    } finally {
+      Reflect.deleteProperty(navigator, 'connection');
+    }
+    expect(play).toHaveBeenCalledTimes(plays ? 1 : 0);
+    expect(!!fixture.nativeElement.querySelector('video')).toBe(plays);
+    expect(!!fixture.nativeElement.querySelector('.live-call')).toBe(!plays);
+  });
+
   it.each(['reduced motion', 'play() rejected', 'video error', 'no clip'])('goes straight to the call: %s', async (why) => {
     if (why === 'reduced motion') reduced = true;
     if (why === 'play() rejected') play.mockRejectedValue(new DOMException('blocked', 'NotAllowedError'));
@@ -206,7 +224,7 @@ describe('LiveFrame', () => {
     if (why === 'reduced motion' || why === 'no clip') expect(play).not.toHaveBeenCalled();
     const logo = el().querySelector('.live-logo');
     if (why === 'no clip') {
-      expect(logo?.getAttribute('src')).toBe('/favicon/web-app-manifest-192x192.png');
+      expect(logo?.getAttribute('src')).toBe('/favicon/logo-192.webp');
       expect(logo?.getAttribute('alt')).toBe('');
       expect(el().querySelector('.live-media')).toBeNull();
     } else {

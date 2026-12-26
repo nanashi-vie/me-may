@@ -211,6 +211,7 @@
   justify-content: flex-end;
   padding: 0.2rem 0.5rem 0;
   a {
+    line-height: 24px;
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--red);
@@ -241,9 +242,9 @@
   .info-boxes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
   .info-box-item { padding: .42rem .45rem; gap: .45rem; min-height: 50px; border-radius: 6px; }
   .box-icon svg { width: 20px; height: 20px; }
-  .box-title { font-size: .72rem; line-height: 1.18; letter-spacing: .01em; }
-  .box-title.hotline-title { margin-bottom: 1px; }
-  .hotline-link { font-size: .72rem; line-height: 1.22; white-space: nowrap; }
+  .box-title { font-size: .75rem; line-height: 1.18; letter-spacing: .01em; }
+  .box-title.hotline-title { margin-bottom: 0; }
+  .hotline-link { font-size: .8rem; line-height: 24px; white-space: nowrap; }
   :host > section.shelf { width: 100%; margin: 10px 0; border-radius: 0; padding: 0 0 .65rem; box-shadow: none; }
   .shelf header { padding: 0 12px; margin-bottom: .25rem; }
   .shelf h2 { font-size: 1.12rem; padding: .7rem .1rem .5rem; }

@@ -31,6 +31,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, switchMap, combineLatest, Subject, startWith } from 'rxjs';
 import { PublicApi, PUBLIC_SITE_ORIGIN } from '../public-api';
 import { PublicBook, ContactConfig } from '../public.models';
+import { breadcrumbList, writeStructuredData } from '../../../core/structured-data';
 import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { MetricsBeacon } from '../../../core/metrics/metrics-beacon';
 import { PublicError } from '../public-error';
@@ -659,10 +660,9 @@ export class BookDetail {
     }
   }
   private clearStructuredData() {
-    this.document.head.querySelectorAll('script[data-book-ld]').forEach((s) => s.remove());
+    writeStructuredData(this.document, 'data-book-ld');
   }
   private syncStructuredData(b: PublicBook) {
-    this.clearStructuredData();
     const url = this.origin + bookPath(b);
     const author = cleanCredit(b.author);
     const publisher = cleanCredit(b.publisher);
@@ -704,34 +704,7 @@ export class BookDetail {
       ...(format ? { bookFormat: format } : {}),
       ...(offers ? { offers } : {}),
     };
-    const crumbs = this.breadcrumbs(b);
-    const breadcrumbSchema = {
-      '@type': 'BreadcrumbList',
-      itemListElement: crumbs.map((item, idx) => {
-        const params = item.queryParams
-          ? '?' + new URLSearchParams(item.queryParams as Record<string, string>).toString()
-          : '';
-        const itemUrl = item.link
-          ? this.origin + item.link + params
-          : idx === crumbs.length - 1
-            ? url
-            : undefined;
-        return {
-          '@type': 'ListItem',
-          position: idx + 1,
-          name: item.label,
-          ...(itemUrl ? { item: itemUrl } : {}),
-        };
-      }),
-    };
-    const script = this.document.createElement('script');
-    script.type = 'application/ld+json';
-    script.setAttribute('data-book-ld', '');
-    script.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@graph': [bookSchema, breadcrumbSchema],
-    }).replace(/</g, '\\u003c');
-    this.document.head.appendChild(script);
+    writeStructuredData(this.document, 'data-book-ld', [bookSchema, breadcrumbList(this.breadcrumbs(b), this.origin, url)]);
   }
   refresh() {
     this.refreshRequests.next();

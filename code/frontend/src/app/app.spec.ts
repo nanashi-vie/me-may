@@ -90,7 +90,7 @@ describe('public shell', () => {
     expect(fbCard.textContent).toContain('Sách Ngoại Văn Mẹ Mây');
     expect(fbCard.textContent).toContain('Theo dõi trên Facebook ↗');
     expect(fbCard.querySelector('img.fb-page-avatar')?.getAttribute('src')).toBe(
-      '/favicon/web-app-manifest-192x192.png',
+      '/favicon/logo-192.webp',
     );
     const footerSocials = Array.from(footer.querySelectorAll<HTMLAnchorElement>('.footer-socials a.social-box')).map(
       (a) => a.href,

@@ -21,7 +21,7 @@ export const SHOP_ZALO_URL = 'https://zalo.me/0703260005';
   host: { '[attr.data-theme]': "dark() ? 'dark' : 'light'" },
   template: `
     <header class="outage-top">
-      <img src="/favicon/web-app-manifest-192x192.png" alt="" width="44" height="44" />
+      <img src="/favicon/logo-192.webp" alt="" width="44" height="44" />
       <div><b>Mẹ Mây</b><small>{{ i18n.t().layout.brandSubtitle }}</small></div>
     </header>
     <main class="outage-main">

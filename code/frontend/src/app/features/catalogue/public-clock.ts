@@ -17,4 +17,13 @@ export class PublicClock {
     this.offset = timestamp - Date.now();
     this.now.set(timestamp);
   }
+  /**
+   * The time inside a rendered page, which the edge may have kept for five minutes. A device clock within them is
+   * right. The first render still uses the page's own time, so that it matches the HTML.
+   */
+  alignRendered(serverNow: string) {
+    const age = Date.now() - Date.parse(serverNow);
+    this.align(serverNow);
+    if (age >= 0 && age <= 300000) this.offset = 0;
+  }
 }

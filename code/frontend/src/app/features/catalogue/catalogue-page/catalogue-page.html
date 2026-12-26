@@ -64,10 +64,13 @@
     }
     <header class="catalogue-heading" [class.is-topic]="isTopic()">
       <div class="heading-title">
-        <h1>{{ title() }}</h1>
-        @if (isTopic() && !loading() && !error()) {
+        <h1 [class.words]="searching()">{{ title() }}</h1>
+        @if ((isTopic() || searching()) && !loading() && !error()) {
           @let total = page()?.totalElements ?? 0;
           <p class="book-count">{{ total }} {{ total === 1 ? i18n.t().catalogue.bookCountOne : i18n.t().catalogue.bookCountMany }}</p>
+        }
+        @if (searching()) {
+          <button type="button" class="clear-query secondary" (click)="clearQuery()">{{ i18n.t().catalogue.clearQuery }}</button>
         }
         @if (isTopic() && topicDescription() && !loading() && !error()) {
           <p class="topic-desc">{{ topicDescription() }}</p>
@@ -89,33 +92,19 @@
     </header>
     @if (applied().category !== 'BOARD_BOOK') {
       <nav class="binding-chips" [attr.aria-label]="i18n.t().catalogue.bindingAria">
-        <a
-          [routerLink]="[]"
-          [queryParams]="bindingParams('')"
-          [attr.rel]="isFacetOrSearch() ? 'nofollow' : null"
-          [class.active]="!applied().binding"
-          [attr.aria-current]="!applied().binding ? 'page' : null"
-          >{{ i18n.t().catalogue.bindingAll }}</a
-        >
-        <a
-          [routerLink]="[]"
-          [queryParams]="bindingParams('PAPERBACK')"
-          rel="nofollow"
-          [class.active]="applied().binding === 'PAPERBACK'"
-          [attr.aria-current]="applied().binding === 'PAPERBACK' ? 'page' : null"
-          >{{ i18n.t().catalogue.bindingPaperback }}</a
-        >
-        <a
-          [routerLink]="[]"
-          [queryParams]="bindingParams('HARDCOVER')"
-          rel="nofollow"
-          [class.active]="applied().binding === 'HARDCOVER'"
-          [attr.aria-current]="applied().binding === 'HARDCOVER' ? 'page' : null"
-          >{{ i18n.t().catalogue.bindingHardcover }}</a
-        >
+        @for (b of bindings(); track b.code) {
+          <a
+            [routerLink]="[]"
+            [queryParams]="bindingParams(b.code)"
+            [attr.rel]="b.code || isFacetOrSearch() ? 'nofollow' : null"
+            [class.active]="applied().binding === b.code"
+            [attr.aria-current]="applied().binding === b.code ? 'page' : null"
+            >{{ b.label }}</a
+          >
+        }
       </nav>
     }
-    @if (applied().q) {
+    @if (isTopic() && applied().q) {
       <div class="search-query-bar">
         <span>{{ i18n.t().catalogue.resultsForPrefix }}{{ applied().q }}{{ i18n.t().catalogue.resultsForSuffix }}</span>
         <button type="button" class="clear-query secondary" (click)="clearQuery()">{{ i18n.t().catalogue.clearQuery }}</button>
@@ -127,6 +116,7 @@
       } @else if (error()) {
         <app-public-error [status]="error()" (retry)="retry()" />
       } @else if (page()?.items?.length) {
+        <h2 class="sr-only">{{ i18n.t().catalogue.resultsRegionAria }}</h2>
         <div class="book-grid flat-cards">
           @for (b of page()!.items; track b.id) {
             <app-book-card [book]="b" [now]="now()" [showCode]="false" [priority]="$index < 4" />
@@ -136,8 +126,15 @@
       } @else {
         <div class="empty">
           <h2>{{ i18n.t().catalogue.emptyTitle }}</h2>
-          <p>{{ i18n.t().catalogue.emptyBody }}</p>
-          <button class="secondary" (click)="reset()">{{ i18n.t().catalogue.clearFilters }}</button>
+          @if (filterCount() || applied().category) {
+            <p>{{ i18n.t().catalogue.emptyBody }}</p>
+            <button class="secondary" (click)="reset()">{{ i18n.t().catalogue.clearFilters }}</button>
+          } @else if (applied().q) {
+            <p>{{ i18n.t().catalogue.emptySearchBody }}</p>
+          }
+          @if (applied().q) {
+            <a class="button ask-shop" [href]="zaloUrl" target="_blank" rel="noopener noreferrer">{{ i18n.t().catalogue.askShop }}</a>
+          }
         </div>
       }
     </section>
@@ -149,6 +146,19 @@
     <button type="button" class="dialog-close" [attr.aria-label]="i18n.t().catalogue.closeFilters" (click)="closeFilters()">×</button>
   </div>
   <div class="dialog-body">
+    @if (applied().category !== 'BOARD_BOOK') {
+      <details class="filter-group" [attr.open]="isOpen('binding')" (toggle)="onToggle('binding', $event)">
+        <summary>{{ i18n.t().catalogue.bindingAria }}</summary>
+        <div class="filter-options" role="radiogroup" [attr.aria-label]="i18n.t().catalogue.bindingAria">
+          @for (b of bindings(); track b.code) {
+            <label>
+              <input type="radio" name="binding" [value]="b.code" [checked]="draft().binding === b.code" (change)="chooseBinding(b.code)" />
+              <span>{{ b.label }}</span>
+            </label>
+          }
+        </div>
+      </details>
+    }
     <ng-container [ngTemplateOutlet]="filterGroups" [ngTemplateOutletContext]="{ live: false }" />
   </div>
   <div class="dialog-bar dialog-actions">
