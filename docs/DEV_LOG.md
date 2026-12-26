@@ -7394,3 +7394,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Smoke sau deploy**: trên 4G nhập sai 10 lần ở `/admin/dang-nhap` tới khi bị báo chờ, rồi đăng nhập từ máy dùng Wi-Fi: vào được thì backend phân biệt đúng IP. Nếu máy kia cũng bị chặn, đặt `MEMAY_LIMIT_LOGIN_FAILURES=0`, `MEMAY_LIMIT_PUBLIC_PER_MINUTE=0`, `MEMAY_LIMIT_MEDIA_PER_MINUTE=0` rồi kiểm lại header IP.
 - **Owner**: báo đã tạo rule rate limiting trên Cloudflare (26/12); agent không xem được dashboard. Duyệt đưa lên `dev` cùng ngày.
 - **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.
+
+### 2026-12-26 — AUDIT-02, REQUEST-LIMITS-01 — Đã lên production, owner khép lại đợt audit
+
+- **Git**: owner merge `dev` (`8e02491b`) vào `main` qua PR 112, merge SHA `47754272`.
+- **Deploy**: workflow backend cho merge SHA có `publish` và `deploy` thành công; `Workers Builds: me-may` thành công. Commit `dev` không còn check này, khớp với việc owner đã tắt preview build.
+- **Đã xem trên web thật (chỉ đọc)**: trang chủ 200 với đủ header bảo vệ, có `og-default.jpg` (200), không còn `favicon.svg`; `/api/v1/auth/csrf` đặt cookie `MEMAYCSRF`; thẻ sách trong danh sách chỉ còn một ảnh, không có mô tả.
+- **Chưa kiểm trên web thật**: đăng nhập, Bảng công và form PIN, thẻ chia sẻ trong Zalo, giới hạn đăng nhập theo từng IP (cách thử ở mục REQUEST-LIMITS-01 phía trên).
+- **Còn mở**: các bước cài đặt của owner ghi trong báo cáo ở máy owner. Deploy theo digest chưa làm.
