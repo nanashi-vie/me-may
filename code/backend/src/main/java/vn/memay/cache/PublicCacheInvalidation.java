@@ -5,6 +5,7 @@ import java.net.http.*;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,7 +22,9 @@ public class PublicCacheInvalidation {
     private final HttpClient client;
     private final AtomicLong revision = new AtomicLong();
     private volatile long cleared;
-    private long nextAttempt = System.nanoTime();
+    private boolean again;
+    private final LongSupplier nanos;
+    private long nextAttempt;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PublicCacheInvalidation(@Value("${MEMAY_CACHE_ZONE_ID:}") String zone,
@@ -30,7 +33,13 @@ public class PublicCacheInvalidation {
     }
 
     PublicCacheInvalidation(String zone, String token, ObjectMapper mapper, HttpClient client) {
+        this(zone, token, mapper, client, System::nanoTime);
+    }
+
+    PublicCacheInvalidation(String zone, String token, ObjectMapper mapper, HttpClient client, LongSupplier nanos) {
         this.client = client;
+        this.nanos = nanos;
+        this.nextAttempt = nanos.getAsLong();
         if (!zone.isEmpty() && !zone.matches("[a-fA-F0-9]{32}"))
             throw new IllegalArgumentException("MEMAY_CACHE_ZONE_ID must be a Cloudflare zone ID");
         this.zone = zone;
@@ -65,10 +74,11 @@ public class PublicCacheInvalidation {
     void purged(long version) { cleared = version; }
 
     // One zone purge coalesces a batch of imports/edits. TTL bounds stale data if it fails.
+    // A page that was being rendered during the purge can store the old data right after it, so one more purge follows.
     @Scheduled(fixedDelay = 1000)
     public synchronized void flush() {
-        if (!enabled() || !pending() || System.nanoTime() < nextAttempt) return;
-        nextAttempt = System.nanoTime() + Duration.ofSeconds(12).toNanos();
+        if (!enabled() || !(pending() || again) || nanos.getAsLong() < nextAttempt) return;
+        nextAttempt = nanos.getAsLong() + Duration.ofSeconds(12).toNanos();
         long version = revision.get();
         try {
             var request = HttpRequest.newBuilder(
@@ -80,6 +90,7 @@ public class PublicCacheInvalidation {
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200
                     && Boolean.TRUE.equals(mapper.readValue(response.body(), Map.class).get("success"))) {
+                again = pending();
                 purged(version);
             } else {
                 LoggerFactory.getLogger(getClass()).warn("Public cache purge failed (HTTP {}), will retry",
