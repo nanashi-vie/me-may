@@ -57,7 +57,11 @@ export class OwnerPin implements OnInit {
       this.status.set({ set: true, unlocked: false });
       this.close();
       this.toast.show('Đã lưu PIN chủ tiệm.');
-    } catch (error) { this.error.set(errorMessage(error)); }
+    } catch (error) {
+      // The shop computer is shared: with the password left here, the next person could set a PIN of their own.
+      this.form = { ...blank };
+      this.error.set(errorMessage(error));
+    }
     finally { this.busy.set(false); }
   }
 }

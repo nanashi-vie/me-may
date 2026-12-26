@@ -83,8 +83,9 @@ export class AttendanceReport implements OnInit, OnDestroy {
   pin = '';
   from = '';
   to = '';
-  // The server unlock lapses by itself once nobody slides it, so idling locks only this page.
   private readonly idle = new IdleTimer(IDLE_MS, () => {
+    // The server unlock may have been slid up to a minute after the last activity, so a reload would still open the page.
+    this.api.lockOwner().catch(() => undefined);
     this.toLocked('Đã khóa Bảng công sau 5 phút không thao tác.');
   }, () => this.slide());
   /** When a call last slid the server unlock. */
@@ -94,6 +95,8 @@ export class AttendanceReport implements OnInit, OnDestroy {
   /** Only the latest load may update the page. */
   private request = 0;
   private destroyed = false;
+  /** The server is checking a PIN, and opens the timesheet if it is right. */
+  private unlocking = false;
 
   ngOnInit() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
@@ -115,7 +118,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
 
   /** The tab or window is going away: lock on the server by beacon. */
   leavePage() {
-    if (this.access() !== 'open') return;
+    if (this.access() !== 'open' && !this.unlocking) return;
     this.api.lockOwnerBeacon();
     this.toLocked();
   }
@@ -142,14 +145,17 @@ export class AttendanceReport implements OnInit, OnDestroy {
     this.busy.set(true);
     this.error.set('');
     this.notice.set('');
+    this.unlocking = true;
     try {
       await this.api.unlockOwner(this.pin);
-      if (!this.destroyed) this.open();
+      if (this.destroyed) this.api.lockOwner().catch(() => undefined);
+      else this.open();
     } catch (error) {
       if (errorCode(error) === 'owner_pin_missing') this.access.set('missing');
       this.error.set(errorMessage(error));
     } finally {
       this.pin = '';
+      this.unlocking = false;
       this.busy.set(false);
     }
   }
@@ -157,8 +163,11 @@ export class AttendanceReport implements OnInit, OnDestroy {
   /** Locks on the server and returns to the PIN form. */
   lock() {
     if (this.access() !== 'open') return;
-    this.api.lockOwner().catch(() => undefined);
     this.toLocked();
+    this.api.lockOwner().catch(() => {
+      if (!this.destroyed && this.access() === 'locked')
+        this.error.set('Máy chủ chưa nhận lệnh khóa. Kiểm tra mạng, rồi mở và bấm Khóa lại.');
+    });
   }
 
   private open() {
@@ -193,7 +202,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
     this.idle.stop();
     clearTimeout(this.trailing);
     this.trailing = undefined;
-    this.editor()?.close();
+    this.editor()?.dismiss();
     const dialog = this.exportDialog()?.nativeElement;
     if (dialog?.open) dialog.close();
     this.access.set('locked');
@@ -252,7 +261,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
 
   edited() {
     this.toast.show('Đã sửa ca.');
-    void this.load();
+    if (this.access() === 'open') void this.load();
   }
 
   openExport() {

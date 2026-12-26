@@ -692,7 +692,8 @@ export class BookDetail {
             }
           : undefined;
     const bookSchema: Record<string, unknown> = {
-      '@type': 'Book',
+      // A Product must have an offer, so a book without a price stays a plain Book.
+      ...(offers ? { '@type': ['Product', 'Book'], sku: b.bookCode } : { '@type': 'Book' }),
       name: b.title,
       url,
       identifier: b.bookCode,

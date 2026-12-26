@@ -129,7 +129,7 @@
       } @else if (page()?.items?.length) {
         <div class="book-grid flat-cards">
           @for (b of page()!.items; track b.id) {
-            <app-book-card [book]="b" [now]="now()" [showCode]="false" />
+            <app-book-card [book]="b" [now]="now()" [showCode]="false" [priority]="$index < 4" />
           }
         </div>
         <app-pagination class="pagination" [localized]="true" [page]="page()!.page" [totalPages]="page()!.totalPages" [disabled]="loading()" [pageQuery]="pageQuery" [nofollow]="isFacetOrSearch()" (pageChange)="changePage($event)" />

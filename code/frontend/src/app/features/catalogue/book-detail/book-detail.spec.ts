@@ -995,7 +995,12 @@ describe('Readable book links (BOOK-URL-01)', () => {
     expect(raw).not.toContain('PRIVATE_NOTE_SENTINEL');
     expect(raw).not.toContain('"availability"');
     const parsed = JSON.parse(raw);
-    const bookNode = parsed['@graph'].find((n: { '@type': string }) => n['@type'] === 'Book');
+    // Google shows a price only for a Product; `Book` keeps the author, publisher and binding valid.
+    const bookNode = parsed['@graph'].find((n: { '@type': string | string[] }) => Array.isArray(n['@type']));
+    expect(bookNode?.['@type']).toEqual(['Product', 'Book']);
+    expect(bookNode.sku).toBe(ldBook.bookCode);
+    // The shop also sells a few new books, so the page must not claim a condition.
+    expect(raw).not.toContain('itemCondition');
     const crumbNode = parsed['@graph'].find(
       (n: { '@type': string }) => n['@type'] === 'BreadcrumbList',
     );
