@@ -7430,3 +7430,4 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Dữ liệu thử**: khách `QA trùng` (KH-000013) trong `me_may_dev`, đã lưu trữ.
 - **Deploy**: backend và frontend nên lên sát nhau. Frontend cũ với backend mới: khách trùng tên tài khoản không lưu được. Frontend mới với backend cũ: báo chưa kiểm tra được tên tài khoản, vẫn lưu được.
 - **Tiếp theo**: owner merge `dev` qua `main`; sau deploy thử tạo một khách trùng TikTok và mở form thêm sách ở một đơn có sẵn sách.
+- **Dọn branch (owner duyệt)**: sau khi `dev` (`c52e26e8`) đã push, xóa 16 branch local `claude/*` và `dev-ui`, đều đã nằm trong `dev`; xóa `dev-ui` trên GitHub; gỡ worktree `.claude/worktrees/home-live` và thư mục `me-may-ui`; fast-forward `main` local theo `origin/main`. Còn lại chỉ `dev` và `main`.
