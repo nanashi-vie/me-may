@@ -113,6 +113,43 @@
               </div>
             }
           </div>
+          <section id="customer-social-duplicates" aria-live="polite">
+            @if (socialState() === 'checking') {
+              <small>Đang kiểm tra tên tài khoản…</small>
+            }
+            @if (socialState() === 'error') {
+              <small>Chưa kiểm tra được tên tài khoản.</small>
+              <button type="button" class="secondary" (click)="retrySocial()">Thử lại</button>
+            }
+            @if (socialDuplicates().length) {
+              <div class="duplicate-warning">
+                @for (found of socialDuplicates(); track found.field) {
+                  <strong
+                    >{{ socialLabel(found.field) }} đã có trong {{ found.totalElements }} hồ sơ</strong
+                  >
+                  <ul>
+                    @for (match of found.items; track match.id) {
+                      <li>
+                        <a
+                          [href]="'/admin/customers/' + match.id"
+                          (click)="openDuplicate($event, match.id)"
+                          >{{ match.fullName }} ({{ match.customerCode }})</a
+                        >
+                        · {{ match.phone || 'Chưa có SĐT' }} ·
+                        {{ match.status === 'ARCHIVED' ? 'Đã lưu trữ' : 'Đang hoạt động' }}
+                      </li>
+                    }
+                    @if (found.totalElements > found.items.length) {
+                      <li>và {{ found.totalElements - found.items.length }} hồ sơ khác</li>
+                    }
+                  </ul>
+                }
+                <button type="button" class="secondary" (click)="confirmDuplicates()">
+                  {{ customer() ? 'Vẫn lưu thay đổi' : 'Vẫn tạo khách mới' }}
+                </button>
+              </div>
+            }
+          </section>
           <label for="customer-note">Ghi chú nội bộ</label
           ><textarea
             id="customer-note"

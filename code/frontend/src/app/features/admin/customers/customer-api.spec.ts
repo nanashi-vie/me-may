@@ -41,6 +41,15 @@ describe('Customer API', () => {
     expect(error.error.duplicates.totalElements).toBe(1);
     http.verify();
   });
+  it('looks up only the accounts given', () => {
+    const { api, http } = setup();
+    api.socialDuplicates({ tiktokId: '@lan+hoa', facebookName: 'Lan & Hoa' }, '4').subscribe();
+    const r = http.expectOne((r) => r.url.endsWith('/customers/duplicates/social'));
+    expect(r.request.params.keys().sort()).toEqual(['excludeId', 'facebookName', 'tiktokId']);
+    expect(r.request.params.toString()).toContain('tiktokId=@lan%2Bhoa');
+    expect(r.request.params.get('facebookName')).toBe('Lan & Hoa');
+    http.verify();
+  });
   it('encodes plus-phone query and does not retry failed creates', () => {
     const { api, http } = setup();
     api.duplicates('+84987123456', '4', 1, 20).subscribe();

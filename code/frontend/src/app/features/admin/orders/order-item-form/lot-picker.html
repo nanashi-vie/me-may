@@ -1,5 +1,5 @@
 <div class="category-box" [class.has-error]="invalid()">
-  <label class="admin-field"
+  <label class="admin-field" [class.prefilled]="prefilled() && !invalid()"
     ><span class="field-label">Lô hàng *</span
     ><input
       name="lot"
@@ -18,7 +18,7 @@
       (click)="show()"
       (blur)="blurred()"
       (keydown)="key($event)"
-  /></label>
+  />@if (prefilled() && !invalid()) {<small class="prefilled-tag">Nhập sẵn</small>}</label>
   @if (shown()) {
     <ul id="item-lot-list" role="listbox" aria-label="Lô hàng">
       @for (name of rows(); track name; let i = $index) {

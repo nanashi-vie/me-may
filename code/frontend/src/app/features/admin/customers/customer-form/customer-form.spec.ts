@@ -1,12 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi, afterEach } from 'vitest';
 import { CustomerForm } from './customer-form';
 import { CustomerApi } from '../customer-api';
 import { AuthService, CurrentAdmin } from '../../../../core/auth/auth.service';
-import { CustomerDetail, CustomerMutation } from '../customer-models';
+import { CustomerDetail, CustomerMutation, SocialDuplicates, SocialKey } from '../customer-models';
 const detail: CustomerDetail = {
   id: '1',
   customerCode: 'KH-000001',
@@ -41,6 +41,7 @@ describe('CustomerForm', () => {
       duplicates: vi.fn(() =>
         of({ items: [], totalElements: 0, page: 0, size: 20, totalPages: 0 }),
       ),
+      socialDuplicates: vi.fn((_values: any, _excludeId?: string): Observable<SocialDuplicates[]> => of([])),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -231,5 +232,113 @@ describe('CustomerForm', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(nav).toHaveBeenCalledWith(['/admin/customers', '2']);
     expect(c.visible()).toBe(false);
+  });
+  describe('accounts already used by another customer', () => {
+    const other = { id: '2', customerCode: 'KH-000002', fullName: 'Hoa', phone: '0901234567', status: 'ACTIVE' as const };
+    const used = (field: SocialKey, totalElements = 1): SocialDuplicates => ({ field, totalElements, items: [other] });
+    const block = (f: any) => f.nativeElement.querySelector('#customer-social-duplicates') as HTMLElement;
+    const button = (el: Element) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Vẫn'))!;
+    async function typed(found: SocialDuplicates[], values: Partial<Record<SocialKey, string>>, saved: CustomerDetail | null = null) {
+      vi.useFakeTimers();
+      const t = setup();
+      t.api.socialDuplicates.mockReturnValue(of(found));
+      t.c.open(saved);
+      t.c.form.patchValue({ fullName: 'Lan', ...values });
+      await vi.advanceTimersByTimeAsync(310);
+      t.f.changeDetectorRef.markForCheck();
+      t.f.detectChanges();
+      return t;
+    }
+    it('looks up every filled account once and names the channel and the record in use', async () => {
+      const { f, api } = await typed([used('tiktokId', 3)], { tiktokId: ' @lan ', facebookName: 'Lan Nguyễn' });
+      expect(api.socialDuplicates).toHaveBeenCalledOnce();
+      expect(api.socialDuplicates).toHaveBeenCalledWith({ tiktokId: '@lan', facebookName: 'Lan Nguyễn' }, undefined);
+      const text = block(f).textContent!.replace(/\s+/g, ' ');
+      expect(text).toContain('Tên TikTok đã có trong 3 hồ sơ');
+      expect(text).toContain('Hoa (KH-000002)');
+      expect(text).toContain('0901234567');
+      expect(text).toContain('và 2 hồ sơ khác');
+      expect(text).not.toContain('Facebook');
+    });
+    it('does not look up links, too long names or an account the customer already has', async () => {
+      const { api } = await typed([], { tiktokId: 'https://tiktok.com/@lan', instagramId: 'x'.repeat(101), threadsId: 'LAN.thr' }, { ...detail, threadsId: '@lan.thr' });
+      expect(api.socialDuplicates).not.toHaveBeenCalled();
+    });
+    it('refuses to save until confirmed, then confirms the phone and every account shown at once', async () => {
+      const { f, c, api } = await typed([used('tiktokId'), used('zaloName')], { tiktokId: 'lan', zaloName: 'Lan Zalo' });
+      c.form.controls.phone.setValue('0987123456');
+      c.duplicates.set({ items: [other], page: 0, size: 20, totalPages: 1, totalElements: 1 });
+      c.save();
+      expect(api.create).not.toHaveBeenCalled();
+      expect(c.error()).toContain('xác nhận');
+      button(block(f)).click();
+      expect(api.create).toHaveBeenCalledOnce();
+      expect(api.create.mock.calls[0][0]).toMatchObject({
+        confirmDuplicatePhone: true,
+        confirmedPhone: '0987123456',
+        confirmedSocial: { tiktokId: 'lan', zaloName: 'Lan Zalo' },
+      });
+    });
+    it('never confirms a phone whose duplicate is not on screen', async () => {
+      const { f, c, api } = await typed([used('tiktokId')], { tiktokId: 'lan' });
+      c.form.controls.phone.setValue('0987123456');
+      button(block(f)).click();
+      expect(api.create.mock.calls[0][0]).not.toHaveProperty('confirmDuplicatePhone');
+    });
+    it('checks a changed account again and keeps the others', async () => {
+      const { f, c, api } = await typed([used('tiktokId'), used('zaloName')], { tiktokId: 'lan', zaloName: 'Lan Zalo' });
+      api.create.mockReturnValue(throwError(() => ({ status: 0 })) as any);
+      button(block(f)).click();
+      api.create.mockClear();
+      c.form.controls.tiktokId.setValue('hoa');
+      expect(c.socialDuplicates().map((d) => d.field)).toEqual(['zaloName']);
+      await vi.advanceTimersByTimeAsync(310);
+      expect(api.socialDuplicates).toHaveBeenCalledTimes(2);
+      c.save();
+      expect(api.create).not.toHaveBeenCalled(); // the new account is in use too, and was never confirmed
+    });
+    it('shows what the server refused and saves after one confirmation', async () => {
+      const { f, c, api } = await typed([], { tiktokId: 'lan' });
+      c.form.controls.phone.setValue('0987123456');
+      api.create.mockReturnValueOnce(
+        throwError(() => ({
+          status: 409,
+          error: {
+            error: 'CUSTOMER_PHONE_DUPLICATE',
+            duplicates: { items: [other], page: 0, size: 20, totalPages: 1, totalElements: 1 },
+            socialDuplicates: [used('tiktokId')],
+          },
+        })) as any,
+      );
+      c.save();
+      f.changeDetectorRef.markForCheck();
+      f.detectChanges();
+      expect(block(f).textContent).toContain('Tên TikTok đã có trong 1 hồ sơ');
+      button(f.nativeElement.querySelector('#customer-duplicates')).click();
+      expect(api.create.mock.calls[1][0]).toMatchObject({ confirmedPhone: '0987123456', confirmedSocial: { tiktokId: 'lan' } });
+    });
+    it('offers a retry when the lookup fails and still lets the customer be saved', async () => {
+      vi.useFakeTimers();
+      const { f, c, api } = setup();
+      api.socialDuplicates.mockReturnValue(throwError(() => ({ status: 500 })));
+      c.open();
+      c.form.patchValue({ fullName: 'Lan', tiktokId: 'lan' });
+      await vi.advanceTimersByTimeAsync(310);
+      f.changeDetectorRef.markForCheck();
+      f.detectChanges();
+      expect(block(f).textContent).toContain('Chưa kiểm tra được tên tài khoản');
+      api.socialDuplicates.mockReturnValue(of([used('tiktokId')]));
+      (block(f).querySelector('button') as HTMLButtonElement).click();
+      await vi.advanceTimersByTimeAsync(310);
+      expect(c.socialDuplicates().length).toBe(1);
+    });
+    it('forgets everything when the form is closed', async () => {
+      const { c, api } = await typed([used('tiktokId')], { tiktokId: 'lan' });
+      c.requestClose();
+      c.open();
+      await vi.advanceTimersByTimeAsync(310);
+      expect(c.socialDuplicates()).toEqual([]);
+      expect(api.socialDuplicates).toHaveBeenCalledOnce();
+    });
   });
 });

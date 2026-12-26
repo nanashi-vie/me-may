@@ -17,6 +17,12 @@ export function normalizePhone(value: string | null): string | null {
   if (phone?.startsWith('+84')) phone = '0' + phone.slice(3);
   return phone;
 }
+/** Same account written another way: case, a leading @ and extra spaces, as the server compares them. */
+export function sameSocial(a: string | null, b: string | null): boolean {
+  const key = (v: string | null) =>
+    (v ?? '').normalize('NFC').trim().replace(/^@/, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return key(a) === key(b);
+}
 export function normalizeCustomer(body: CustomerWrite): CustomerWrite {
   const result = { ...body };
   for (const key of [

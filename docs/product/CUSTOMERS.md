@@ -48,7 +48,7 @@ actor/thao tác/customerId/version/thời điểm, không sao chép PII vào aud
 | CUS-03 | Chi tiết hồ sơ |
 | CUS-04 | Chỉnh sửa hồ sơ |
 | CUS-05 | Tìm theo mã/tên/SĐT/Zalo/TikTok/Threads/Facebook/Instagram |
-| CUS-06 | Cảnh báo và xác nhận trùng SĐT |
+| CUS-06 | Cảnh báo và xác nhận trùng SĐT, trùng tên tài khoản mạng xã hội |
 | CUS-07 | Lưu trữ và khôi phục |
 | CUS-08 | Phân trang/lọc ở backend |
 
@@ -196,7 +196,7 @@ OWNER xem lịch sử thật qua order list customerId/paging20 và có Tạo đ
 Chỉ hiện chưa có đơn khi API trả rỗng; lỗi có Retry. STAFF ẩn section/không gọi API order.
 404 có thông báo và đường về danh sách.
 
-## 7. Trùng SĐT, lưu trữ và cập nhật đồng thời
+## 7. Trùng SĐT và mạng xã hội, lưu trữ và cập nhật đồng thời
 
 Form thêm khách đặt SĐT trước tên và focus vào SĐT. Kiểm tra sau 300ms khi số hợp lệ,
 hiện cảnh báo ngay dưới ô nhập; lỗi mạng có Thử lại. SĐT vẫn tùy chọn.
@@ -216,6 +216,18 @@ Sửa chỉ kiểm trùng khi số chuẩn hóa thay đổi; số giữ nguyên 
 lại; phone NULL không tra trùng. Không gộp hồ sơ, không chặn trùng tuyệt đối.
 Hai create đồng thời có thể cùng lưu một số nếu cùng chưa thấy hồ sơ kia;
 đây là hành vi được phép vì phone không unique; customer_code vẫn duy nhất.
+
+**Trùng mạng xã hội (owner 26/12/2026):** Zalo, TikTok, Threads, Facebook, Instagram kiểm và xác nhận như SĐT,
+vẫn cho lưu. Chỉ so trong cùng kênh, không so chéo kênh; bỏ qua hoa/thường, `@` ở đầu và khoảng trắng thừa,
+vẫn phân biệt dấu. `CustomerValidation.socialKey` và `CustomerRepository.SOCIAL_KEY` là cùng một quy tắc ở Java
+và SQL, đúng cả khi database dùng locale `C`; sửa một bên phải sửa bên kia. Tra cả khách lưu trữ, bỏ khách trong Thùng rác.
+- Form tra sau 300ms các ô vừa đổi, hiện một khối dưới nhóm 5 ô: kênh nào trùng, hồ sơ nào, SĐT, trạng thái
+  (20 hồ sơ mới nhất mỗi kênh, còn lại ghi số). Zalo và Facebook là tên hiển thị nên có thể trùng tình cờ.
+- Một lần bấm **Vẫn tạo khách mới**/**Vẫn lưu thay đổi** ở khối nào cũng xác nhận mọi trùng lặp đang hiện (cả SĐT),
+  không xác nhận thứ chưa hiện. Đổi giá trị ô nào thì ô đó kiểm và xác nhận lại.
+- Backend kiểm lại trong transaction. Xác nhận gửi `confirmedSocial` = {tên field: giá trị}; giá trị không khớp coi như
+  chưa xác nhận. Trả 409 `CUSTOMER_SOCIAL_DUPLICATE` kèm `socialDuplicates`; nếu SĐT cũng trùng thì mã lỗi là
+  `CUSTOMER_PHONE_DUPLICATE` và có cả `duplicates` lẫn `socialDuplicates`. Đồng bộ từ đơn không đụng 5 ô này.
 
 Lưu trữ hỏi: “Bạn có chắc muốn lưu trữ khách hàng này? Thông tin khách hàng
 sẽ được giữ lại nhưng không còn xuất hiện trong danh sách đang hoạt động.”
@@ -238,6 +250,7 @@ Base `/api/v1/admin/customers`; session/cookie/CSRF hiện hành, API no-store.
 | GET | rỗng | OWNER/STAFF; q,status,page,size; Page<CustomerSummary> |
 | POST | rỗng | OWNER; CustomerWrite + xác nhận trùng; 201 CustomerDetail |
 | GET | /duplicates | OWNER/STAFF; phone,excludeId?,page,size; Page<DuplicateSummary> |
+| GET | /duplicates/social | OWNER/STAFF; các field mạng xã hội cần tra, excludeId?; [{field,totalElements,items}] chỉ gồm kênh có trùng |
 | GET | /{id} | OWNER/STAFF; CustomerDetail |
 | PUT | /{id} | OWNER; CustomerWrite + version + xác nhận trùng; 200 detail |
 | PATCH | /{id}/status | OWNER; {status,version}; 200 detail |
@@ -285,6 +298,7 @@ dựng lịch sử. Chốt/cọc/thanh toán/kiện giao theo contract ORDERS ri
 | 02 | Chỉ nhập tên → vẫn tạo; optional NULL |
 | 03 | Tên trắng/quá dài/SĐT sai/optional quá dài →400, lỗi đúng field, không ghi |
 | 04 | Trùng SĐT → thấy đủ hồ sơ, xem hoặc xác nhận; đổi số hủy xác nhận |
+| 04b | Trùng tên tài khoản cùng kênh → như 04; một lần xác nhận cho mọi trùng lặp đang hiện |
 | 05 | Tìm mã/tên/SĐT/Zalo/TikTok/Threads → đúng kết quả, paging/filter backend |
 | 06 | Sửa địa chỉ/username → lưu mới, giữ ID/mã/createdBy/createdAt |
 | 07 | ACTIVE xác nhận lưu trữ → ARCHIVED, giữ dữ liệu, ẩn ở ACTIVE |
@@ -317,6 +331,7 @@ Không đánh đồng local acceptance với rollout trên môi trường thật
   nhập tên; SĐT, địa chỉ, ba tên tài khoản và ghi chú có thể để trống.
 - Khi có SĐT trùng, xem các hồ sơ trước; chỉ chọn **Vẫn tạo khách mới** khi
   muốn giữ nhiều hồ sơ. Đổi số phải kiểm lại; không có gộp tự động.
+- Tên tài khoản mạng xã hội trùng cũng cảnh báo và xác nhận như SĐT.
 - Nhấn tên/Xem để mở chi tiết; Sửa dùng cùng form. Hủy/Escape/rời trang có
   dữ liệu chưa lưu sẽ hỏi xác nhận. Chọn không thoát giữ nguyên draft.
 - Lưu trữ giữ nguyên hồ sơ/mã; chọn bộ lọc Đã lưu trữ để tìm và Khôi phục.

@@ -20,6 +20,8 @@ export class LotPicker {
   readonly value = input.required<string>();
   /** null when the list could not be read; the server then checks the name. */
   readonly lots = input.required<string[] | null>();
+  /** The lot was filled in by the form and not touched yet. */
+  readonly prefilled = input(false);
   readonly valueChange = output<string>();
   /** A lot that is on the list now, although this page's list may not have it yet. */
   readonly created = output<string>();

@@ -30,6 +30,9 @@ export class OrderComboForm implements OnInit {
   readonly lots = input.required<string[] | null>();
   readonly lotLabel = input('');
   readonly soldOn = input('');
+  /** Still as the form filled them in. */
+  readonly lotPrefilled = input(false);
+  readonly datePrefilled = input(false);
   /** A keeping order needs a weight for every book. */
   readonly keeping = input(false);
   readonly locked = input(false);

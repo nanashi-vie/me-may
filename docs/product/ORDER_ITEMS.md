@@ -53,6 +53,9 @@ thêm gần nhất (đơn trống: Sách website); đổi qua lại giữ nội 
 tìm, chọn sách xong vào ô giá; gõ đủ mã MM rồi Enter thì chọn luôn, gõ tên thì không. **Thêm và nhập tiếp** lưu rồi giữ
 hộp mở cùng nguồn, lô, ngày bán, thể loại (có cả khi sửa đơn Hoàn tất); Enter vẫn là Thêm vào đơn. Ô nhập dùng kiểu
 `.admin-field` như Chi tiết sách, nhãn in đậm; tiêu đề và thanh nút (kèm Thành tiền) ghim, chỉ phần giữa cuộn.
+**Nhãn "Nhập sẵn" (owner 26/12):** khi thêm dòng mới, ô Lô hàng, Ngày bán, Thể loại đang mang giá trị form tự điền có nền vàng nhạt và nhãn
+"Nhập sẵn" (cả Lô, Ngày bán ở nguồn Combo). Sửa hoặc chọn lại ô nào thì ô đó hết nhãn; Thêm và nhập tiếp gắn lại cho cuốn sau. Không gắn cho
+số lượng, giá, gram, thể loại lấy theo sách vừa chọn, ô trống hay khi sửa dòng; không chặn lưu.
 **Không nhảy layout (owner 22/12):** hộp cố định 860×600px (tối đa 90vh; điện thoại 90vh) cho cả ba nguồn. Đang kiểm tra/tìm chỉ là vòng xoay
 trong ô nhập; kết quả trùng/gần giống nằm dưới các ô và cuộn bên trong, trùng hẳn mà chưa tích thì cạnh Thành tiền có nút cuộn tới.
 Lưu snapshot cuốn/số bỏ/actor/time trong history; hoàn tồn cùng transaction.
