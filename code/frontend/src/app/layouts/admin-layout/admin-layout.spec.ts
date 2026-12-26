@@ -23,13 +23,13 @@ describe('AdminLayout', () => {
     localStorage.clear();
     vi.unstubAllGlobals();
   });
-  function setup(user: CurrentAdmin | null = { id: 1, email: 'owner@memay.vn', role: 'OWNER' }) {
+  function setup(user: CurrentAdmin | null = { id: 1, email: 'owner@memay.vn', role: 'OWNER' }, notes: unknown[] = []) {
     const userSignal = signal<CurrentAdmin | null>(user);
     const logoutMock = vi.fn(() => of(undefined));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
+        { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: notes }) } },
         liveApi(),
         {
           provide: AuthService,
@@ -100,8 +100,8 @@ describe('AdminLayout', () => {
     phone();
     const small = setup().fixture.nativeElement as HTMLElement;
     expect(small.querySelectorAll('app-live-control')).toHaveLength(1);
-    expect(small.firstElementChild!.tagName).toBe('APP-LIVE-CONTROL');
-    expect(small.firstElementChild!.nextElementSibling!.className).toBe('admin-shell');
+    expect(small.querySelector('.phone-bar app-live-control')).not.toBeNull();
+    expect(small.firstElementChild!.className).toBe('phone-bar');
     expect(toasts(small)).toBe('4.25rem');
   });
 
@@ -113,7 +113,77 @@ describe('AdminLayout', () => {
     phone();
     const small = setup(staff).fixture.nativeElement as HTMLElement;
     expect(small.querySelector('app-live-control')).toBeNull();
-    expect((small.querySelector('app-toast-host') as HTMLElement).style.getPropertyValue('--toast-top')).toBe('');
+    expect((small.querySelector('app-toast-host') as HTMLElement).style.getPropertyValue('--toast-top')).toBe('4.25rem');
+  });
+
+  describe('the menu on a phone', () => {
+    function small(notes: unknown[] = []) {
+      phone();
+      const { fixture } = setup(undefined, notes);
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      document.body.append(fixture.nativeElement);
+      const el = fixture.nativeElement as HTMLElement;
+      const menu = el.querySelector<HTMLElement>('.admin-sidebar')!;
+      const button = el.querySelector<HTMLButtonElement>('.phone-bar .menu-button')!;
+      const act = (what: () => void) => { what(); fixture.detectChanges(); };
+      act(() => button.click());
+      return { fixture, el, menu, button, act, open: () => menu.classList.contains('open') };
+    }
+
+    it('stays closed until its button is pressed, then holds the focus', () => {
+      phone();
+      const closed = setup().fixture.nativeElement as HTMLElement;
+      expect(closed.querySelector('.admin-sidebar')!.classList.contains('open')).toBe(false);
+      expect(closed.querySelector('.menu-button')!.getAttribute('aria-expanded')).toBe('false');
+      TestBed.resetTestingModule();
+
+      const { el, menu, button, open } = small();
+      expect(open()).toBe(true);
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(menu.contains(document.activeElement)).toBe(true);
+      expect(el.querySelector<HTMLElement>('.admin-main-wrap')!.inert).toBe(true);
+    });
+
+    it.each(['the close button', 'the page behind it', 'Escape'])('closes with %s and gives the focus back', (how) => {
+      const { el, menu, button, act, open } = small();
+      act(() => {
+        if (how === 'Escape') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        else if (how === 'the close button') menu.querySelector<HTMLButtonElement>('[aria-label="Đóng menu"]')!.click();
+        else el.querySelector<HTMLElement>('.menu-backdrop')!.click();
+      });
+      expect(open()).toBe(false);
+      expect(el.querySelector('.menu-backdrop')).toBeNull();
+      expect(el.querySelector<HTMLElement>('.admin-main-wrap')!.inert).toBe(false);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('leaves Escape to a dialog that is open over it', () => {
+      const { menu, act, open } = small();
+      const dialog = menu.appendChild(document.createElement('dialog'));
+      dialog.setAttribute('open', '');
+      act(() => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      expect(open()).toBe(true);
+    });
+
+    it('marks its button while a note inside is unseen', () => {
+      expect(small().button.getAttribute('aria-label')).toBe('Mở menu');
+      TestBed.resetTestingModule();
+      const now = Date.now();
+      const at = (ms: number) => new Date(now + ms).toISOString();
+      const { button } = small([{
+        id: '1', text: 'Gọi khách', mention: null, expiresAt: at(3_600_000), contentUpdatedAt: at(-1000), version: 1,
+      }]);
+      expect(button.getAttribute('aria-label')).toBe('Mở menu, có ghi chú chưa xem');
+      expect(button.querySelector('.menu-dot')).not.toBeNull();
+    });
+
+    it('closes when a page is chosen, not when a group is folded', () => {
+      const { menu, act, open } = small();
+      act(() => menu.querySelector<HTMLButtonElement>('.nav-group-btn')!.click());
+      expect(open()).toBe(true);
+      act(() => menu.querySelector<HTMLAnchorElement>('a[href="/admin/customers"]')!.click());
+      expect(open()).toBe(false);
+    });
   });
 
   it('puts the quick notes under Thùng rác', () => {
@@ -202,7 +272,7 @@ describe('AdminLayout', () => {
     expect(chevron).toBeTruthy();
 
     const logo = fixture.nativeElement.querySelector('.brand-logo') as HTMLImageElement | null;
-    expect(logo?.getAttribute('src')).toContain('favicon/web-app-manifest-192x192.png');
+    expect(logo?.getAttribute('src')).toContain('favicon/logo-192.webp');
 
     const avatar = fixture.nativeElement.querySelector('.account-avatar');
     expect(avatar?.textContent?.trim()).toBe('O');

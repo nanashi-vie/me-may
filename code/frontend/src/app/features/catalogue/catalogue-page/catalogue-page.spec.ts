@@ -190,10 +190,9 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     h.detectChanges();
     const el = h.routeNativeElement!;
 
-    expect(c.title()).toBe('Picture book');
-    expect(title.getTitle()).toBe('Picture book | Mẹ Mây');
+    expect(el.querySelector('h1')?.textContent).toBe('Kết quả cho “usborne”');
+    expect(title.getTitle()).toBe('Kết quả cho “usborne” | Mẹ Mây');
     expect(el.querySelectorAll('.binding-chips a').length).toBe(3);
-    expect(el.querySelector('.search-query-bar')?.textContent).toContain('usborne');
 
     // Category links keep the other filters and reset the page; board books have no binding choice
     expect(c.categoryParams('HISTORY')).toEqual({ q: 'usborne', category: 'HISTORY', binding: 'HARDCOVER', age: ['AGE_4_6'], sort: 'price_asc' });
@@ -207,9 +206,8 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     // Board book hides binding chips and updates title
     await h.navigateByUrl('/sach?category=BOARD_BOOK&q=usborne', CataloguePage);
     h.detectChanges();
-    expect(c.title()).toBe('Board book');
-    expect(title.getTitle()).toBe('Board book | Mẹ Mây');
     expect(el.querySelector('.binding-chips')).toBeNull();
+    expect(el.querySelector('dialog input[name="binding"]')).toBeNull();
 
     // Ticking in the sidebar filters at once, and two quick ticks both count
     el.querySelector<HTMLInputElement>('aside input[value="AGE_0_3"]')!.click();
@@ -219,8 +217,11 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     expect(router.url).toContain('price=UNDER_30K');
 
     // Clear q keeps other filters
-    c.clearQuery();
+    el.querySelector<HTMLButtonElement>('.clear-query')!.click();
     await h.fixture.whenStable();
+    h.detectChanges();
+    expect(c.title()).toBe('Board book');
+    expect(title.getTitle()).toBe('Board book | Mẹ Mây');
     expect(router.url).not.toContain('q=usborne');
     expect(router.url).toContain('category=BOARD_BOOK');
   });
@@ -306,7 +307,7 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
       for (const key of ['price', 'age', 'level', 'feature', 'topic']) {
         expect(group(key).open).toBe(true);
       }
-      expect(el.querySelector('.open-filters')?.textContent?.trim()).toBe('Bộ lọc (1)');
+      expect(el.querySelector('.open-filters')?.textContent?.trim()).toBe('Bộ lọc (2)');
 
       // Manually collapsing a group keeps it collapsed until a URL filter targets it
       group('level').open = false;
@@ -327,11 +328,13 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
       expect(group('level').open).toBe(false);
 
       open();
+      expect(tick('PAPERBACK').checked).toBe(true);
       tick('A1').click();
+      tick('HARDCOVER').click();
       dialog.querySelector<HTMLButtonElement>('.dialog-actions button:last-child')!.click();
       await h.fixture.whenStable();
       h.detectChanges();
-      expect(router.url).toBe('/sach?q=cat&category=HISTORY&binding=PAPERBACK&level=A1&feature=FLAP');
+      expect(router.url).toBe('/sach?q=cat&category=HISTORY&binding=HARDCOVER&level=A1&feature=FLAP');
       expect(tick('A1').checked).toBe(true);
       expect(group('level').open).toBe(true);
       expect(dialog.hasAttribute('open')).toBe(false);
@@ -494,5 +497,69 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     expect(robots()).toBeNull();
     expect(canonical()).toContain('/sach?page=2');
     expect(title.getTitle()).toBe('Tất cả sách – Trang 2 | Mẹ Mây');
+  });
+});
+
+describe('What a visitor sees on a list', () => {
+  const book: PublicBook = { ...testBook(), conditionGrade: null, conditionNote: null, title: 'Book', categoryCode: 'HISTORY', salePriceVnd: null, saleEndsAt: null, variants: [] };
+  async function open(url: string, total: number) {
+    const items = total ? [book] : [];
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'sach', component: CataloguePage }]),
+      { provide: PublicApi, useValue: {
+        books: () => of({ items, page: 0, size: 20, totalElements: total, totalPages: total ? 1 : 0 }),
+        taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [] }),
+      } },
+    ] });
+    const h = await RouterTestingHarness.create();
+    await h.navigateByUrl(url, CataloguePage);
+    h.detectChanges();
+    return { h, el: h.routeNativeElement! };
+  }
+
+  it('counts the books of a search, never of the whole shop', async () => {
+    const { h, el } = await open('/sach?q=cat', 34);
+    expect(el.querySelector('h1')?.textContent).toBe('Kết quả cho “cat”');
+    expect(el.querySelector('.book-count')?.textContent?.trim()).toBe('34 cuốn sách');
+    await h.navigateByUrl('/sach?category=HISTORY', CataloguePage);
+    h.detectChanges();
+    expect(el.querySelector('.book-count')).toBeNull();
+  });
+
+  it('offers the shop on Zalo when a search finds nothing, without a word about filters', async () => {
+    const { el } = await open('/sach?q=zzz', 0);
+    const empty = el.querySelector('.empty')!;
+    expect(empty.textContent).not.toContain('bộ lọc');
+    expect(empty.querySelector<HTMLAnchorElement>('a.ask-shop')?.href).toBe('https://zalo.me/0703260005');
+  });
+
+  it('drops the filters but keeps the search words', async () => {
+    const { h, el } = await open('/sach?q=zzz&binding=HARDCOVER&price=UNDER_30K', 0);
+    const empty = el.querySelector('.empty')!;
+    expect(empty.textContent).toContain('bỏ bớt bộ lọc');
+    expect(empty.querySelector('a.ask-shop')).not.toBeNull();
+    empty.querySelector('button')!.click();
+    await h.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/sach?q=zzz');
+  });
+
+  it('has no level missing between the page title and the book titles', async () => {
+    const { el } = await open('/sach', 1);
+    const levels = [...el.querySelectorAll('.catalogue-main :is(h1, h2, h3)')].map((e) => e.tagName);
+    expect(levels).toEqual(['H1', 'H2', 'H3']);
+  });
+
+  it('describes its breadcrumb to search engines and removes it on leaving', async () => {
+    const { h } = await open('/sach?category=HISTORY', 1);
+    const lists = () => [...document.head.querySelectorAll('script[type="application/ld+json"]')]
+      .flatMap((s) => JSON.parse(s.textContent!)['@graph'])
+      .filter((n: { '@type': string }) => n['@type'] === 'BreadcrumbList');
+    expect(lists()).toHaveLength(1);
+    const items = lists()[0].itemListElement;
+    expect(items.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Tất cả sách', 'Lịch sử']);
+    expect(items[1].item).toMatch(/^https?:\/\/[^/]+\/sach$/);
+    expect(items[2].item).toMatch(/\/sach\?category=HISTORY$/);
+    h.fixture.destroy();
+    expect(lists()).toHaveLength(0);
   });
 });

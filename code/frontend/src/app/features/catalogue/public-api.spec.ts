@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { DOCUMENT } from '@angular/common';
-import { TransferState, makeStateKey } from '@angular/core';
+import { ApplicationRef, PLATFORM_ID, RESPONSE_INIT, TransferState, makeStateKey } from '@angular/core';
 import { PublicClock } from './public-clock';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -154,4 +154,47 @@ describe('transferred server time', () => {
       now.mockRestore();
     });
   }
+
+  const clockAfterLoad = (deviceAhead: number) => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const rendered = Date.parse('2026-11-04T10:00:00Z');
+    const now = vi.spyOn(Date, 'now').mockReturnValue(rendered + deviceAhead);
+    TestBed.inject(TransferState).set(makeStateKey<unknown>('memay-public:/topics'),
+      { body: [], serverNow: '2026-11-04T10:00:00Z' });
+    const clock = TestBed.inject(PublicClock);
+    TestBed.inject(PublicApi).topics().subscribe();
+    TestBed.inject(ApplicationRef).tick();
+    now.mockRestore();
+    return clock.now() - rendered;
+  };
+
+  it('catches up with the time a page has spent at the edge', () => {
+    expect(clockAfterLoad(120000)).toBe(120000);
+  });
+
+  it.each([-60000, 3600000])('keeps the server time when the device cannot be right (%s ms)', (ahead) => {
+    expect(clockAfterLoad(ahead)).toBe(0);
+  });
+});
+
+describe('a page rendered without one of its answers', () => {
+  const render = (status: number) => {
+    const response: ResponseInit = { status: 200 };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: RESPONSE_INIT, useValue: response },
+      ],
+    });
+    TestBed.inject(PublicApi).related('mm-000001').subscribe({ error: () => {} });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/books/mm-000001/related')
+      .flush({}, { status, statusText: 'x' });
+    return new Headers(response.headers).has('X-Memay-No-Cache');
+  };
+
+  it('stays out of the shared cache', () => expect(render(503)).toBe(true));
+  it('is shared when every answer came', () => expect(render(200)).toBe(false));
 });

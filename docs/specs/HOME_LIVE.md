@@ -130,8 +130,8 @@ clip, mục `Livestream` trong sidebar ngay dưới `Đơn hàng`.
 
 - **Desktop (`>768px`):** trong sidebar, ngay dưới logo, không cuộn theo menu. Sidebar thu gọn thì còn nút tròn có tên khi rê
   chuột; đang live thì nút đỏ, bấm mở bảng nhỏ bên cạnh có `Kết thúc` và `+1 giờ`.
-- **Điện thoại (`≤768px`):** thanh cao khoảng 48px dính mép trên màn hình, nằm trước sidebar trong khung admin, vì sidebar ở
-  cỡ này cuộn đi cùng trang. Mép dưới đã có thanh dính của form sửa sách và combo. Thông báo nổi (toast) lùi xuống dưới thanh này.
+- **Điện thoại (`≤768px`):** nằm trong thanh dính mép trên màn hình, cạnh `☰` và logo (26/12), vì sidebar ở
+  cỡ này là menu trượt, bình thường không thấy. Mép dưới đã có thanh dính của form sửa sách và combo. Thông báo nổi (toast) lùi xuống dưới thanh này.
 - Trang đăng nhập admin và trang khách không có nút này.
 - Bấm `Bắt đầu live`: trạng thái đổi ngay tại nút, không hỏi thêm. `Kết thúc` cũng không hỏi xác nhận; bấm nhầm thì bấm nút
   ngược lại. Trong lúc chờ server thì khóa nút; lỗi thì giữ trạng thái cũ và báo lỗi.
@@ -297,7 +297,7 @@ Migration `V58__home_live.sql`, chỉ thêm và nới ràng buộc:
 
 - Mọi thao tác ghi có audit `LIVE`, `target_id=1`: `START`, `EXTEND`, `STOP`, `CLIP_ADD`, `CLIP_DELETE`.
 - `startsAt` cho trình duyệt biết đã sang buổi mới, kể cả khi tắt rồi bật lại giữa hai lần hỏi: quên lựa chọn X và cho phát tiếng lại.
-- Trạng thái live **không** nằm trong HTML dựng sẵn hay `GET /home`, nên cache 30 giây của trang chủ không ảnh hưởng.
+- Trạng thái live **không** nằm trong HTML dựng sẵn hay `GET /home`, nên cache của trang chủ không ảnh hưởng.
 
 ## 8. Tiêu chí nghiệm thu
 

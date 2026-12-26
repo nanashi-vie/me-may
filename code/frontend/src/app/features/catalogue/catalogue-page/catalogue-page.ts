@@ -1,12 +1,12 @@
 import { Pagination } from '../../../shared/pagination/pagination';
 import { PublicSkeleton } from '../public-skeleton/public-skeleton';
-import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, RESPONSE_INIT, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, ElementRef, RESPONSE_INIT, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { PublicApi } from '../public-api';
+import { PUBLIC_SITE_ORIGIN, PublicApi } from '../public-api';
 import { AgeGroup, CategoryCode, CatalogueFilter, Page, PublicBook, Taxonomy } from '../public.models';
 import {
   categoryLabel,
@@ -19,6 +19,8 @@ import {
 import { BookCard } from '../book-card/book-card';
 import { PublicError } from '../public-error';
 import { PublicClock } from '../public-clock';
+import { SHOP_ZALO_URL } from '../../../core/outage/outage-page';
+import { breadcrumbList, writeStructuredData } from '../../../core/structured-data';
 import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { TaxonomyOption } from '../../admin/books/book.models';
@@ -45,6 +47,9 @@ export class CataloguePage {
   private readonly refreshRequests = new Subject<void>();
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   private readonly meta = inject(PageMetadata);
+  private readonly document = inject(DOCUMENT);
+  private readonly origin = inject(PUBLIC_SITE_ORIGIN);
+  protected readonly zaloUrl = SHOP_ZALO_URL;
   readonly loading = signal(true);
   readonly error = signal(0);
   readonly page = signal<Page<PublicBook> | null>(null);
@@ -62,7 +67,13 @@ export class CataloguePage {
   });
   readonly topics = computed<TaxonomyOption[]>(() => this.taxonomy()?.topics ?? []);
   readonly applied = signal<CatalogueFilter>(readFilters(this.route.snapshot.queryParamMap));
+  /** A search on /sach takes over the page title; a topic keeps its name and shows the words below it. */
+  readonly searching = computed(() => !this.isTopic() && !!this.applied().q);
   readonly title = computed(() => {
+    if (this.searching()) {
+      const t = this.i18n.t().catalogue;
+      return t.resultsForPrefix + this.applied().q + t.resultsForSuffix;
+    }
     if (this.isTopic() && this.topicName()) return this.topicName()!;
     const cat = this.applied().category;
     if (!cat) return this.i18n.t().catalogue.allBooksTitle;
@@ -79,7 +90,7 @@ export class CataloguePage {
         { label: this.title() },
       ];
     }
-    if (this.applied().category) {
+    if (this.applied().category || this.searching()) {
       return [
         { label: l.navHome, link: '/' },
         { label: c.allBooksTitle, link: '/sach' },
@@ -113,7 +124,7 @@ export class CataloguePage {
   readonly draft = signal<CatalogueFilter>(this.applied());
   private readonly filterDialog = viewChild<ElementRef<HTMLDialogElement>>('filterDialog');
   private readonly openGroups = signal<ReadonlySet<string>>(
-    new Set(['category', 'price', 'age', 'level', 'feature', 'topic']),
+    new Set(['category', 'binding', 'price', 'age', 'level', 'feature', 'topic']),
   );
   readonly groups = computed<FilterGroup[]>(() => {
     const t = this.i18n.t().catalogue;
@@ -130,13 +141,22 @@ export class CataloguePage {
     if (!this.isTopic()) groups.push({ key: 'topic', label: t.topicsHeading, options: this.topics() });
     return groups.filter((g) => g.options.length);
   });
+  readonly bindings = computed(() => {
+    const t = this.i18n.t().catalogue;
+    return [
+      { code: '', label: t.bindingAll },
+      { code: 'PAPERBACK', label: t.bindingPaperback },
+      { code: 'HARDCOVER', label: t.bindingHardcover },
+    ];
+  });
   readonly filterCount = computed(() => {
     const f = this.applied();
     const topics = this.isTopic() ? 0 : f.topic.length;
-    return f.price.length + f.age.length + f.level.length + f.feature.length + topics;
+    return (f.binding ? 1 : 0) + f.price.length + f.age.length + f.level.length + f.feature.length + topics;
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => writeStructuredData(this.document, 'data-list-ld'));
     effect(() => {
       this.i18n.lang();
       this.syncMetadata();
@@ -217,6 +237,7 @@ export class CataloguePage {
   private syncMetadata() {
     const err = this.error();
     if (err) {
+      writeStructuredData(this.document, 'data-list-ld');
       this.meta.unavailable(err);
       return;
     }
@@ -254,6 +275,9 @@ export class CataloguePage {
       undefined,
       noindex ? { robots: 'noindex, follow' } : undefined,
     );
+    writeStructuredData(this.document, 'data-list-ld', [
+      breadcrumbList(this.breadcrumbs(), this.origin, this.origin + canonicalPath),
+    ]);
   }
 
   categoryParams(category: string): Params {
@@ -291,13 +315,17 @@ export class CataloguePage {
     if (live) this.navigate(this.draft());
   }
 
+  chooseBinding(binding: string) {
+    this.draft.update((f) => ({ ...f, binding }));
+  }
+
   clearGroups() {
     this.clearDraft();
-    this.navigate({ ...this.draft(), binding: '' });
+    this.navigate(this.draft());
   }
 
   clearDraft() {
-    this.draft.update((f) => ({ ...f, price: [], age: [], level: [], feature: [], topic: [] }));
+    this.draft.update((f) => ({ ...f, binding: '', price: [], age: [], level: [], feature: [], topic: [] }));
   }
 
   resetDraft() {
@@ -334,8 +362,10 @@ export class CataloguePage {
     this.navigate(this.applied(), page + 1);
   }
 
+  /** Drops every filter and keeps the search words. */
   reset() {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    const { q } = this.applied();
+    void this.router.navigate([], { relativeTo: this.route, queryParams: q ? { q } : {} });
   }
 
   retry() {

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { PageMetadata } from '../../core/page-metadata';
 import { TrashIcon } from '../../shared/trash-icon/trash-icon';
@@ -22,13 +22,13 @@ const savedRail = () => {
   imports: [RouterLink, RouterLinkActive, RouterOutlet, TrashIcon, AdminNavIcon, ToastHost, QuickNotes, LiveControl],
   providers: [QuickNotesStore, AdminLiveStore, TYPE_WHILE_COMPOSING],
   templateUrl: './admin-layout.html',
-  styleUrls: ['./admin-layout.scss', './admin-rail.scss'],
+  styleUrls: ['./admin-layout.scss', './admin-rail.scss', './admin-phone.scss'],
   host: { '(document:pointerdown)': 'pressOutside($event)', '(document:keydown.escape)': 'escape()' },
 })
 export class AdminLayout {
   constructor() {
     inject(PageMetadata).admin('Quản trị | Mẹ Mây');
-    // Phones and small tablets keep the menu stacked on top of the page.
+    // Phones and small tablets have the menu in a drawer behind the ☰ button.
     const small = globalThis.matchMedia?.('(max-width: 768px)');
     if (small) {
       const read = () => { this.stacked.set(small.matches); this.closeRailExtras(); };
@@ -39,6 +39,9 @@ export class AdminLayout {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.leaving));
   }
   readonly auth = inject(AuthService);
+  private readonly notes = inject(QuickNotesStore);
+  /** The notes are inside the menu, so on phones its button says that one is unseen. */
+  protected readonly unseenNote = computed(() => this.notes.unseen().size > 0);
   private readonly router = inject(Router);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -52,12 +55,15 @@ export class AdminLayout {
   });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly stacked = signal(false);
+  private readonly injector = inject(Injector);
+  protected readonly stacked = signal(false);
+  private readonly drawer = signal(false);
+  protected readonly menuOpen = computed(() => this.stacked() && this.drawer());
   private readonly collapsed = signal(savedRail());
   /** Icons only; each browser remembers its own choice. */
   readonly rail = computed(() => this.collapsed() && !this.stacked());
   readonly owner = computed(() => this.auth.user()?.role === 'OWNER');
-  /** On phones the sidebar scrolls away with the page, so the live button is a bar of its own. */
+  /** On phones the menu is out of sight, so the live button is in the bar beside ☰. */
   readonly liveBar = computed(() => this.owner() && this.stacked());
   /** The submenu beside the rail. A pressed one stays until it is left on purpose, a hovered one follows the mouse. */
   readonly flyout = signal<{ group: NavGroup; pinned: boolean } | null>(null);
@@ -65,7 +71,29 @@ export class AdminLayout {
   readonly tip = signal<{ text: string; top: number } | null>(null);
   private leaving?: ReturnType<typeof setTimeout>;
 
+  openMenu() {
+    this.drawer.set(true);
+    this.focusNext('.sidebar-toggle');
+  }
+
+  closeMenu() {
+    if (!this.menuOpen()) return;
+    this.drawer.set(false);
+    this.focusNext('.menu-button');
+  }
+
+  /** A page was chosen; folding a group keeps the menu open. */
+  pressMenu(event: Event) {
+    this.tip.set(null);
+    if ((event.target as Element).closest('a')) this.closeMenu();
+  }
+
+  private focusNext(selector: string) {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
   toggleSidebar() {
+    if (this.stacked()) return this.closeMenu();
     this.closeRailExtras();
     this.collapsed.update((on) => !on);
     try { globalThis.localStorage?.setItem(RAIL_KEY, this.collapsed() ? 'rail' : 'full'); } catch { /* blocked storage */ }
@@ -106,6 +134,7 @@ export class AdminLayout {
   }
 
   escape() {
+    if (!this.host.nativeElement.querySelector('dialog[open]')) this.closeMenu();
     const open = this.flyout();
     if (!open) return;
     this.closeRailExtras();

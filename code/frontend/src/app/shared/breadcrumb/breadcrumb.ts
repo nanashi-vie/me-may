@@ -51,6 +51,8 @@ export interface BreadcrumbItem {
       min-width: 0;
     }
     a {
+      display: inline-block;
+      line-height: 24px;
       color: var(--ink);
       text-decoration: none;
       font-weight: 500;

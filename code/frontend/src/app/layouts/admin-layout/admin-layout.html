@@ -1,21 +1,44 @@
-@if (liveBar()) {
-  <app-live-control [bar]="true" />
+@if (stacked()) {
+  <header class="phone-bar" [inert]="menuOpen()">
+    <button type="button" class="menu-button" [attr.aria-label]="unseenNote() ? 'Mở menu, có ghi chú chưa xem' : 'Mở menu'" aria-controls="admin-menu" [attr.aria-expanded]="menuOpen()" (click)="openMenu()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16"></path>
+      </svg>
+      @if (unseenNote()) {
+        <span class="menu-dot" aria-hidden="true"></span>
+      }
+    </button>
+    <a class="phone-brand" routerLink="/admin" aria-label="Mẹ Mây — Tổng quan">
+      <img src="/favicon/logo-192.webp" alt="" width="34" height="34" />
+      @if (!liveBar()) {
+        <span>Mẹ Mây</span>
+      }
+    </a>
+    @if (liveBar()) {
+      <app-live-control [bar]="true" />
+    }
+  </header>
+}
+@if (menuOpen()) {
+  <div class="menu-backdrop" (click)="closeMenu()"></div>
 }
 <div class="admin-shell" [class.rail]="rail()">
   <aside
+    id="admin-menu"
     class="admin-sidebar"
+    [class.open]="menuOpen()"
     (pointerover)="showTip($event)"
     (pointerleave)="tip.set(null)"
     (focusin)="showTip($event)"
     (focusout)="tip.set(null)"
-    (click)="tip.set(null)"
+    (click)="pressMenu($event)"
     (scroll)="closeRailExtras()"
   >
     <div class="sidebar-header">
       <a class="brand" routerLink="/admin">
         <img
           class="brand-logo"
-          src="/favicon/web-app-manifest-192x192.png"
+          src="/favicon/logo-192.webp"
           alt=""
           width="34"
           height="34"
@@ -29,12 +52,16 @@
         type="button"
         class="sidebar-toggle"
         (click)="toggleSidebar()"
-        [attr.aria-label]="rail() ? 'Mở sidebar' : 'Thu gọn sidebar'"
-        [attr.data-tip]="rail() ? 'Mở sidebar' : 'Thu gọn sidebar'"
+        [attr.aria-label]="stacked() ? 'Đóng menu' : rail() ? 'Mở sidebar' : 'Thu gọn sidebar'"
+        [attr.data-tip]="stacked() ? null : rail() ? 'Mở sidebar' : 'Thu gọn sidebar'"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="4"></rect>
-          <path d="M8 8.5v7"></path>
+          @if (stacked()) {
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          } @else {
+            <rect x="3" y="4" width="18" height="16" rx="4"></rect>
+            <path d="M8 8.5v7"></path>
+          }
         </svg>
       </button>
     </div>
@@ -217,11 +244,11 @@
     <span class="sidebar-tip" [style.top.px]="t.top" aria-hidden="true">{{ t.text }}</span>
   }
 
-  <div class="admin-main-wrap">
+  <div class="admin-main-wrap" [inert]="menuOpen()">
     @if (error()) {
       <p class="error admin-layout-error" role="alert">{{ error() }}</p>
     }
-    <app-toast-host [style.--toast-top]="liveBar() ? '4.25rem' : null" />
+    <app-toast-host [style.--toast-top]="stacked() ? '4.25rem' : null" />
     <main class="admin-content"><router-outlet /></main>
   </div>
 </div>

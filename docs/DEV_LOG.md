@@ -7402,3 +7402,18 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Đã xem trên web thật (chỉ đọc)**: trang chủ 200 với đủ header bảo vệ, có `og-default.jpg` (200), không còn `favicon.svg`; `/api/v1/auth/csrf` đặt cookie `MEMAYCSRF`; thẻ sách trong danh sách chỉ còn một ảnh, không có mô tả.
 - **Chưa kiểm trên web thật**: đăng nhập, Bảng công và form PIN, thẻ chia sẻ trong Zalo, giới hạn đăng nhập theo từng IP (cách thử ở mục REQUEST-LIMITS-01 phía trên).
 - **Còn mở**: các bước cài đặt của owner ghi trong báo cáo ở máy owner. Deploy theo digest chưa làm.
+
+### 2026-12-26 — AUDIT-UX-01 — Tối ưu tốc độ, SEO và giao diện theo báo cáo audit (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: làm các mục B4, B5, C3, C4, D1, D2, D4–D8 của báo cáo; hỏi trước theo skill `grilling`. Owner đồng ý mọi phương án đề xuất; riêng D4 (vị trí nút `Liên hệ` ở trang sách trên desktop) xin xem ảnh trước, đã xem ba ảnh và chọn **giữ nguyên như hiện tại**, không đổi code.
+- **Branch**: `claude/audit-ux` từ `dev` `f0a7eeab`; owner duyệt đưa lên `dev` ngày 26/12. `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này.
+- **Cache (B4)**: `PAGE_CACHE` 5 phút trong `PublicCatalogueController`, vẫn cắt ở mốc bắt đầu/kết thúc sale. Worker lưu thêm `/sach` (chỉ `category`, `page`), trang sách, `/combo-sach`, trang combo. `AuditService` không purge với `CUSTOMER`, `EMPLOYEE`, `OWNER_PIN`.
+- **Rủi ro khi tăng 30 giây lên 5 phút, đã xử lý**: trang đang render lúc purge có thể nằm lại 5 phút, nên có thêm một lần purge sau 12 giây; đồng hồ Flash Sale chậm theo tuổi trang, nên dùng giờ máy khách khi độ lệch từ 0 đến 5 phút; trang thiếu dữ liệu vì API lỗi gửi `X-Memay-No-Cache` để không bị lưu.
+- **Tải trang (B5)**: `logo-192.webp` 15,9 kB thay PNG 33 kB, có preload; PNG giữ cho manifest và bill. Clip live chỉ hiện poster khi máy tiết kiệm dữ liệu hoặc báo 2G/3G.
+- **SEO (C3, C4)**: `core/structured-data.ts` dùng chung; `BreadcrumbList` ở trang danh sách, chủ đề và combo; `h2` giữa `h1` và tên sách.
+- **Giao diện (D1, D2, D5, D6, D7)**: contract ở [DESIGN](product/DESIGN.md) và [bộ lọc](specs/CATALOGUE_FILTER.md). Menu admin ≤768px là ngăn kéo; vì ghi chú nằm trong đó nên nút `☰` có chấm khi có ghi chú chưa xem, và Escape khi đang mở hộp thoại chỉ đóng hộp thoại.
+- **D8 bỏ**: báo cáo ghi khung Facebook lỗi 404 là sai, trên web thật khung hiển thị bình thường.
+- **Kiểm tra**: test cho hành vi mới được viết trước và thấy trượt. Backend `bash code/backend/run-local.sh -B -ntp verify`: 1184 test, 0 trượt, 3 test live bỏ qua. Trong `code/frontend`: `ng test` 1850/1850; `npm run build`, `npm run build:workers`, `npm run check:workers:proxy` đạt, còn 3 cảnh báo dung lượng SCSS cũ (`book-detail.scss` tăng thêm khoảng 0,1 kB). Trình duyệt local qua Worker ở 375px và 1366px: trang chủ, danh sách, tìm kiếm có và không có kết quả, bảng lọc, chi tiết sách, tổng quan/đơn/khách của admin, menu trượt. Trên trang chủ, danh sách và chi tiết ở 375px không còn chữ dưới 12px.
+- **Chưa kiểm**: HIT/MISS và purge thật trên edge (local tắt cache); đồng hồ sale với trang từ cache; clip khi bật tiết kiệm dữ liệu; điện thoại thật.
+- **Smoke sau deploy**: mở `/sach` hai lần xem `X-Memay-Cache` MISS rồi HIT; sửa giá một cuốn, trong khoảng 30 giây trang phải có giá mới; sửa một khách hàng thì `/sach` vẫn HIT.
+- **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.

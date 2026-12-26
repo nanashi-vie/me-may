@@ -71,6 +71,8 @@ h2 {
   overflow-wrap: anywhere;
 }
 h2 a {
+  display: inline-block;
+  min-height: 24px;
   color: var(--ink);
   text-decoration: none;
 }

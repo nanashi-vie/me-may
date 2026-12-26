@@ -72,6 +72,19 @@ describe('Combo list page', () => {
     expect(el.querySelector('app-pagination a[rel~="prev"]')!.getAttribute('href')).toBe('/combo-sach');
   });
 
+  it('describes its breadcrumb to search engines and removes it on leaving', async () => {
+    const h = await open(() => of(page()));
+    const lists = () => [...document.head.querySelectorAll('script[type="application/ld+json"]')]
+      .flatMap((s) => JSON.parse(s.textContent!)['@graph'] ?? [])
+      .filter((n: { '@type': string }) => n['@type'] === 'BreadcrumbList');
+    expect(lists()).toHaveLength(1);
+    const items = lists()[0].itemListElement;
+    expect(items.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Combo sách']);
+    expect(items[1].item).toMatch(/^https?:\/\/[^/]+\/combo-sach$/);
+    h.fixture.destroy();
+    expect(lists()).toHaveLength(0);
+  });
+
   it('answers 503 and uses the temporary-error metadata when the backend fails', async () => {
     const response: ResponseInit = { status: 200 };
     const spy = vi.spyOn(PageMetadata.prototype, 'temporaryError');

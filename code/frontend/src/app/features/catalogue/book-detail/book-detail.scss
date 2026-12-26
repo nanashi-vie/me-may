@@ -33,7 +33,7 @@ h2 { font-size: 1.1rem; margin-bottom: .3rem; }
 .admin-code svg { color: var(--action, currentColor); }
 .admin-code:hover strong { text-decoration: underline; }
 .meta-col strong { color: var(--ink); }
-.meta-link { color: var(--red); font-weight: 700; text-decoration: none; &:is(:hover, :focus-visible) { text-decoration: underline; } }
+.meta-link { line-height: 24px; display: inline-block; color: var(--red); font-weight: 700; text-decoration: none; &:is(:hover, :focus-visible) { text-decoration: underline; } }
 @media (max-width: 520px) { .detail-meta-grid { grid-template-columns: 1fr; } }
 .pricing { padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .detail-flash-bar { background: #ff625c; border-radius: 10px; padding: .45rem .6rem; margin-bottom: .75rem; }
@@ -58,7 +58,7 @@ dd { margin: 0; }
 }
 .contact-actions > button:active { transform: none; box-shadow: none; }
 .contact-extra { margin-top: .7rem; text-align: center; p { margin: 0; } }
-.community { font-size: .9rem; }
+.community { font-size: .9rem; display: inline-block; line-height: 24px; }
 .loading { min-height: 60vh; padding-top: 3rem; }
 // Cụm thumbnail + ảnh: ảnh rộng W, 5 thumbnail 3:4 cách 8px cao đúng bằng ảnh (4W/3)
 // => thumbnail rộng W/5 - 4.8px, cụm rộng 1.2W + 27.2px (khe 32px; đổi khe g thì 27.2px = g - 4.8px).

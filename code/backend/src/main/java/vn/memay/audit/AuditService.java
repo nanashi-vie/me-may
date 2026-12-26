@@ -43,10 +43,18 @@ public class AuditService {
 
     private static final String INSERT = "insert into audit_event(actor_id,target_type,target_id,action,before_data,after_data,aggregate_version,created_at) values (?,?,?,?,cast(? as jsonb),cast(? as jsonb),?,?)";
 
+    /** Nothing on the public site shows these; every other type empties the public cache, also one added later. */
+    private static final Set<String> NOT_ON_THE_SITE = Set.of("CUSTOMER", "EMPLOYEE", "OWNER_PIN");
+
+    private void changed(String targetType) {
+        if (!NOT_ON_THE_SITE.contains(targetType))
+            publicCache.changed();
+    }
+
     public void record(AdminUser actor, String targetType, long targetId, String action, Map before, Map after,
             long version) {
         jdbc.update(INSERT, row(actor, targetType, action, new Change(targetId, before, after, version)));
-        publicCache.changed();
+        changed(targetType);
     }
 
     public record Change(long targetId, Map<String, ?> before, Map<String, ?> after, long version) {}
@@ -56,7 +64,7 @@ public class AuditService {
         if (changes.isEmpty())
             return;
         jdbc.batchUpdate(INSERT, changes.stream().map(change -> row(actor, targetType, action, change)).toList());
-        publicCache.changed();
+        changed(targetType);
     }
 
     private Object[] row(AdminUser actor, String targetType, String action, Change change) {

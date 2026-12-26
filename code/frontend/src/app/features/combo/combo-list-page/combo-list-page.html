@@ -7,6 +7,7 @@
     } @else if (error()) {
       <app-public-error [status]="error()" (retry)="retry()" />
     } @else if (page()?.items?.length) {
+      <h2 class="sr-only">{{ i18n.t().catalogue.combo.listAria }}</h2>
       <div class="combo-grid">
         @for (c of page()!.items; track c.code) {
           <app-combo-card [combo]="c" />
