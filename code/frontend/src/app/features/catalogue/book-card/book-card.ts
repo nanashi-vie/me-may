@@ -27,6 +27,8 @@ export class BookCard {
   readonly showCode = input(true);
   /** false giữ chỗ trống cho ảnh mà chưa tải. */
   readonly showCover = input(true);
+  /** Thẻ ở hàng đầu trang: tải ảnh bìa ngay vì đây thường là phần lớn nhất khách thấy trước. */
+  readonly priority = input(false);
   readonly current = computed(() => effectiveBook(this.book(), this.now()));
   readonly front = computed(() => this.book().media.find((m) => m.role === 'FRONT'));
   readonly range = (min: number | null, max: number | null) => this.i18n.formatPriceRange(min, max);

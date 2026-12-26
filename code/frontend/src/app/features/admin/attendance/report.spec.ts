@@ -186,7 +186,8 @@ it('locks after 5 idle minutes and slides the unlock on activity at most once a 
   expect(api.ownerCheck).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(300_000);
   await settle();
-  expect(api.lockOwner).not.toHaveBeenCalled();
+  // Without this a reload within the next minute would find the server still unlocked.
+  expect(api.lockOwner).toHaveBeenCalledTimes(1);
   expect(root().querySelector('input.pin-input')).not.toBeNull();
   expect(root().textContent).toContain('Đã khóa Bảng công sau 5 phút không thao tác.');
 });
@@ -227,6 +228,54 @@ it('locks by beacon on pagehide and by API when leaving the route', async () => 
   await first.unlock();
   await first.router.navigateByUrl('/admin/nhan-vien');
   expect(first.api.lockOwner).toHaveBeenCalledTimes(1);
+});
+
+it('locks again when the page is left while the PIN is being checked', async () => {
+  const { api, component, router } = await setup();
+  let accept: () => void = () => undefined;
+  api.unlockOwner.mockImplementationOnce(() => new Promise<undefined>((resolve) => { accept = () => resolve(undefined); }));
+  component.pin = '123456';
+  const unlocking = component.unlock();
+  await router.navigateByUrl('/admin/nhan-vien');
+  expect(api.lockOwner).not.toHaveBeenCalled();
+  accept();
+  await unlocking;
+  expect(api.lockOwner).toHaveBeenCalledTimes(1);
+});
+
+it('says so when the server did not take the lock', async () => {
+  const { api, component, root, unlock, settle } = await setup();
+  await unlock();
+  api.lockOwner.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+  component.lock();
+  await settle();
+  expect(root().querySelector('input.pin-input')).not.toBeNull();
+  expect(root().querySelector('[role="alert"]')?.textContent).toContain('Máy chủ chưa nhận lệnh khóa');
+});
+
+it('takes the shift dialog away when the page locks during a save', async () => {
+  const { api, component, root, unlock, settle } = await setup(undefined, `/admin/cham-cong/bao-cao?week=${MONDAY}&tab=1`);
+  await unlock();
+  let finish: () => void = () => undefined;
+  api.editShift.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  component.openEdit(card(MONDAY, 1).days[0].shifts[0]);
+  await settle();
+  const dialog = root().querySelector<HTMLDialogElement>('app-shift-edit-dialog dialog')!;
+  const reason = dialog.querySelector('textarea')!;
+  reason.value = 'Quên bấm';
+  reason.dispatchEvent(new Event('input'));
+  await settle();
+  dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+  expect(api.editShift).toHaveBeenCalledTimes(1);
+  component.toLocked();
+  dialog.dispatchEvent(new Event('close'));
+  expect(dialog.open).toBe(false);
+  await settle();
+  api.weekSummary.mockClear();
+  finish();
+  await settle();
+  expect(api.weekSummary).not.toHaveBeenCalled();
+  expect(root().querySelector('input.pin-input')).not.toBeNull();
 });
 
 it('exports Excel via the modal dialog from any unlocked tab', async () => {

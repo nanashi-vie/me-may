@@ -43,6 +43,12 @@ public final class PublicCatalogueDtos {
         public String urlSlug() {
             return BookUrls.slug(title, bookCode);
         }
+
+        Book withoutDescription() {
+            return new Book(id, bookCode, slug, title, publisher, author, ageGroups, categoryCode, binding, conditionGrade,
+                    conditionNote, priceMinVnd, priceMaxVnd, salePriceVnd, saleEndsAt, weightG, null, readingLevel,
+                    readingVideoUrl, availability, media, variants, features, topics);
+        }
     }
 
     public record Shelf(String title, String href, List<Book> books) {

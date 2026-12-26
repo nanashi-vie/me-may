@@ -73,7 +73,8 @@ public class SecurityConfiguration {
         @Bean
         SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper,
                         AdminUserRepository repository, org.springframework.jdbc.core.JdbcTemplate jdbc,
-                        vn.memay.media.MediaRecoveryMode mode) throws Exception {
+                        vn.memay.media.MediaRecoveryMode mode,
+                        @Value("${server.servlet.session.cookie.secure:true}") boolean secureCookies) throws Exception {
                 if (mode.isolated()) http.addFilterAfter(new org.springframework.web.filter.OncePerRequestFilter() {
                         @Override
                         protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest request,
@@ -90,7 +91,12 @@ public class SecurityConfiguration {
                         }
                 }, org.springframework.security.web.access.intercept.AuthorizationFilter.class);
                 return http
-                                .csrf(c -> c.ignoringRequestMatchers("/api/v1/metrics/**"))
+                                .csrf(c -> c.ignoringRequestMatchers("/api/v1/metrics/**")
+                                                .csrfTokenRepository(csrfTokens(secureCookies)))
+                                // A new login must not take over what an earlier one unlocked in this browser.
+                                .sessionManagement(s -> s.sessionFixation(fixation -> fixation.newSession()))
+                                .addFilterBefore(new SessionAccountFilter(repository),
+                                                org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class)
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                                 .requestMatchers(HttpMethod.GET, "/actuator/health",
@@ -145,9 +151,11 @@ public class SecurityConfiguration {
                                                                 Map.of("error", ex instanceof org.springframework.security.web.csrf.CsrfException
                                                                         ? "csrf_invalid" : "forbidden"))))
                                 .formLogin(login -> login.loginProcessingUrl("/api/v1/auth/login")
-                                                .successHandler((req, res, auth) -> json(res, mapper, 200,
-                                                                CurrentAdmin.from(repository.findByEmail(auth.getName())
-                                                                                .orElseThrow())))
+                                                .successHandler((req, res, auth) -> {
+                                                        AdminUser account = repository.findByEmail(auth.getName()).orElseThrow();
+                                                        SessionAccountFilter.remember(req.getSession(), account);
+                                                        json(res, mapper, 200, CurrentAdmin.from(account));
+                                                })
                                                 .failureHandler((req, res, ex) -> json(res, mapper, 401,
                                                                 Map.of("error", "invalid_credentials"))))
                                 .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
@@ -162,6 +170,17 @@ public class SecurityConfiguration {
                                                 })
                                                 .logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))
                                 .build();
+        }
+
+        /** Kept in a cookie, so that asking for a token does not open a server session for an anonymous visitor. */
+        private static org.springframework.security.web.csrf.CookieCsrfTokenRepository csrfTokens(boolean secure) {
+                var tokens = new org.springframework.security.web.csrf.CookieCsrfTokenRepository();
+                tokens.setCookieName("MEMAYCSRF");
+                tokens.setCookiePath("/api");
+                // The Worker and the SSR server pass on this header name only.
+                tokens.setHeaderName("X-CSRF-TOKEN");
+                tokens.setCookieCustomizer(cookie -> cookie.secure(secure).httpOnly(true).sameSite("Lax"));
+                return tokens;
         }
 
         private static void json(HttpServletResponse response, ObjectMapper mapper, int status, Object body)

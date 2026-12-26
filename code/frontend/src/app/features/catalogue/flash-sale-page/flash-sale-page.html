@@ -48,7 +48,7 @@
 } @else if (sale()?.items?.length) {
   <div class="sale-grid">
     @for (b of sale()!.items; track b.id) {
-      <app-book-card [book]="b" [now]="clock.now()" />
+      <app-book-card [book]="b" [now]="clock.now()" [priority]="$index < 4" />
     }
   </div>
 }

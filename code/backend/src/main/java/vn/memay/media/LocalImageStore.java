@@ -47,7 +47,8 @@ public final class LocalImageStore {
         };
     }
 
-    byte[] readVariant(UUID media, ImageTypes.Variant variant) throws IOException {
+    /** The file of a variant, after its size and digest were checked. The caller streams it, so a clip never sits in memory whole. */
+    Path verifiedVariant(UUID media, ImageTypes.Variant variant) throws IOException {
         String extension = extension(variant.mime());
         String prefix = "derived/" + media + "/";
         if (!variant.key().startsWith(prefix) || variant.bytes() < 1 || variant.bytes() > MAX_INPUT_BYTES)
@@ -59,10 +60,16 @@ public final class LocalImageStore {
         Path file = directory(prefix + parts[2], false).resolve(parts[3]);
         if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw new IOException("Variant missing");
         try (var input = Files.newInputStream(file, READ, NOFOLLOW_LINKS)) {
-            byte[] bytes = input.readNBytes((int)variant.bytes() + 1);
-            if (bytes.length != variant.bytes() || !HexFormat.of().formatHex(sha256().digest(bytes)).equals(variant.sha256()))
+            var digest = sha256();
+            byte[] buffer = new byte[8192];
+            long size = 0;
+            for (int count; size <= variant.bytes() && (count = input.read(buffer)) != -1;) {
+                size += count;
+                digest.update(buffer, 0, count);
+            }
+            if (size != variant.bytes() || !HexFormat.of().formatHex(digest.digest()).equals(variant.sha256()))
                 throw new IOException("Variant corrupt");
-            return bytes;
+            return file;
         }
     }
 

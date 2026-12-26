@@ -3,6 +3,7 @@ import org.apache.hc.client5.http.classic.methods.*;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
 import org.apache.hc.client5.http.impl.classic.*;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.util.Timeout;
 import tools.jackson.databind.ObjectMapper;
@@ -12,7 +13,8 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 public class DeadlineCloudinaryTransport implements CloudinaryTransport,AutoCloseable {
- private final CloseableHttpClient client=HttpClients.custom().disableRedirectHandling().setDefaultRequestConfig(RequestConfig.custom().setConnectTimeout(Timeout.ofSeconds(5)).setConnectionRequestTimeout(Timeout.ofSeconds(5)).setResponseTimeout(Timeout.ofSeconds(20)).build()).build();
+ /** The default of 5 connections per host let a few slow readers hold them all until the deadline. */
+ private final CloseableHttpClient client=HttpClients.custom().setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create().setMaxConnPerRoute(50).setMaxConnTotal(100).build()).disableRedirectHandling().setDefaultRequestConfig(RequestConfig.custom().setConnectTimeout(Timeout.ofSeconds(5)).setConnectionRequestTimeout(Timeout.ofSeconds(5)).setResponseTimeout(Timeout.ofSeconds(20)).build()).build();
  private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"media-io-deadline");t.setDaemon(true);return t;});
  private final ObjectMapper json;private final Duration deadline;
  public DeadlineCloudinaryTransport(ObjectMapper json){this(json,Duration.ofSeconds(60));}

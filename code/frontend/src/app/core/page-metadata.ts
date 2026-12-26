@@ -9,6 +9,9 @@ export function siteTitle(name: string): string {
   return name + ' | Mẹ Mây';
 }
 
+/** Shared for a page that has no photo of its own; messaging apps show no picture without one. */
+const SHOP_IMAGE = { path: '/og-default.jpg', width: '1200', height: '630' };
+
 @Injectable({ providedIn: 'root' })
 export class PageMetadata {
   private readonly title = inject(Title);
@@ -43,7 +46,12 @@ export class PageMetadata {
       'property="og:description"',
       'property="og:type"',
       'property="og:image"',
+      'property="og:image:width"',
+      'property="og:image:height"',
       'property="og:url"',
+      'property="og:site_name"',
+      'property="og:locale"',
+      'name="twitter:card"',
     ])
       this.meta.removeTag(selector);
     this.document.querySelector('link[rel="canonical"]')?.remove();
@@ -71,7 +79,17 @@ export class PageMetadata {
     }
     canonical.href = this.origin + path;
     this.meta.updateTag({ property: 'og:url', content: canonical.href });
-    if (image) this.meta.updateTag({ property: 'og:image', content: this.origin + image });
-    else this.meta.removeTag('property="og:image"');
+    this.meta.updateTag({ property: 'og:site_name', content: 'Mẹ Mây' });
+    this.meta.updateTag({ property: 'og:locale', content: 'vi_VN' });
+    this.meta.updateTag({ property: 'og:image', content: this.origin + (image ?? SHOP_IMAGE.path) });
+    // A book or combo photo stands upright, so the wide card would crop it.
+    this.meta.updateTag({ name: 'twitter:card', content: image ? 'summary' : 'summary_large_image' });
+    if (image) {
+      this.meta.removeTag('property="og:image:width"');
+      this.meta.removeTag('property="og:image:height"');
+    } else {
+      this.meta.updateTag({ property: 'og:image:width', content: SHOP_IMAGE.width });
+      this.meta.updateTag({ property: 'og:image:height', content: SHOP_IMAGE.height });
+    }
   }
 }

@@ -32,8 +32,11 @@ final class AttendanceWorkbook {
             var nameCounts = report.summary().stream().collect(
                     Collectors.groupingBy(employee -> nameKey(employee.name()), Collectors.counting()));
             for (var employee : report.summary()) {
-                boolean shared = nameCounts.get(nameKey(employee.name())) > 1;
-                var sheet = book.createSheet(sheetName(employee.name(), shared ? " (" + employee.code() + ")" : ""));
+                String name = sheetName(employee.name(), "");
+                if (name.isEmpty()) name = employee.code();
+                else if (nameCounts.get(nameKey(employee.name())) > 1 || book.getSheet(name) != null)
+                    name = sheetName(employee.name(), " (" + employee.code() + ")");
+                var sheet = book.createSheet(name);
                 fill(sheet, styles, report, employee, shifts.getOrDefault(employee.employeeId(), List.of()));
             }
             if (report.summary().isEmpty()) row(book.createSheet("Không có nhân viên"), "Không có nhân viên");

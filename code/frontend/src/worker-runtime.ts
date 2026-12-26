@@ -37,7 +37,21 @@ export function serverOrigins(value: ServerOrigins): ServerOrigins {
     MEMAY_SITE_ORIGIN: origin(value.MEMAY_SITE_ORIGIN),
   };
 }
-export async function handleWorkerRequest(
+/** Every answer of the site; a page also gets the headers that keep it out of frames and on HTTPS. */
+export async function handleWorkerRequest(...args: Parameters<typeof answer>): Promise<Response> {
+  const response = await answer(...args);
+  if (!response.headers.get('content-type')?.startsWith('text/html')) return response;
+  const page = new Response(response.body, response);
+  page.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+  page.headers.set('X-Content-Type-Options', 'nosniff');
+  page.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // 30 days, this host only: long enough to matter, short enough to take back.
+  if (new URL(args[0].url).protocol === 'https:')
+    page.headers.set('Strict-Transport-Security', 'max-age=2592000');
+  return page;
+}
+
+async function answer(
   request: Request,
   env: WorkerEnvironment,
   render: (request: Request, context: ServerOrigins) => Promise<Response | null>,

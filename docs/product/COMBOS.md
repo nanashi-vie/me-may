@@ -139,7 +139,7 @@ lựa chọn**. Cảnh báo khi mô tả có số + "cuốn"/"quyển" hoặc ch
 | PUT | `/api/v1/admin/combos/{id}` | Như POST + `version`, không `sourceComboId`/`requestId`; `status` trống là giữ nguyên; thiếu `bookCopyIds` → 400 (gửi `[]` để bỏ hết sách) |
 | PATCH | `/api/v1/admin/combos/{id}/status` | `{version, status}` |
 | POST/GET | `/api/v1/admin/combos/uploads[/{id}[/content]]` | Upload ảnh (202 + job), trạng thái, xem trước |
-| GET | `/api/v1/admin/combos/books?ids&exclude`, `/picker?q`, `/images/{mediaId}/content` | Sách đang chọn; picker cho đơn; ảnh đã lưu (OWNER/STAFF) |
+| GET | `/api/v1/admin/combos/books?ids&exclude`, `/picker?q`, `/images/{mediaId}/content` | Sách đang chọn (STAFF không thấy sách trong Thùng rác); picker cho đơn; ảnh đã lưu (OWNER/STAFF) |
 | GET | `/api/v1/combos?page`, `/api/v1/combos/{code}`, `/api/v1/combos/{code}/images/{mediaId}/content` | Public; chỉ trường public, ảnh cache `public, max-age=86400, immutable` + ETag |
 
 Id trong JSON là chuỗi số (ví dụ `"comboId": "2"`), như các API admin khác.

@@ -193,15 +193,25 @@ public class BookQueryService {
     public Page<AuditSummary> audit(long id, AdminUser actor, int page, int size) {
         page(page, size);
         detail(id, actor);
-        long total = jdbc.queryForObject("select count(*) from audit_event where target_type='BOOK' and target_id=?",
+        // Orders are for the OWNER only: other roles see the history without order events and order codes.
+        boolean owner = actor.getRole() == AdminUser.Role.OWNER;
+        String visible = " from audit_event where target_type='BOOK' and target_id=?" + (owner ? "" : " and action not like 'ORDER%'");
+        long total = jdbc.queryForObject("select count(*)" + visible,
                 Long.class, id);
         var items = jdbc.query(
-                "select * from audit_event where target_type='BOOK' and target_id=? order by created_at desc,id desc limit ? offset ?",
+                "select *" + visible + " order by created_at desc,id desc limit ? offset ?",
                 (r, n) -> new AuditSummary(r.getString("id"), r.getString("actor_id"), r.getString("action"),
-                        json.readValue(r.getString("before_data"), Map.class),
-                        json.readValue(r.getString("after_data"), Map.class), r.getLong("aggregate_version"),
+                        history(r.getString("before_data"), owner),
+                        history(r.getString("after_data"), owner), r.getLong("aggregate_version"),
                         r.getTimestamp("created_at").toInstant()),
                 id, size, (long) page * size);
         return new Page<>(items, page, size, total, (int) ((total + size - 1) / size));
+    }
+
+    private Map<String, Object> history(String data, boolean owner) {
+        Map<String, Object> fields = json.readValue(data, Map.class);
+        if (!owner && fields.remove("orderCode") != null)
+            fields.remove("source");
+        return fields;
     }
 }

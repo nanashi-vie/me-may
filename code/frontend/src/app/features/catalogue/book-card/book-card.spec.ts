@@ -50,3 +50,17 @@ it('never tells customers whether a book is in stock', () => {
     expect(fixture.nativeElement.textContent).not.toMatch(/còn hàng|hết hàng/i);
   }
 });
+
+it('loads the cover lazily unless the card is in the first row', () => {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const fixture = TestBed.createComponent(BookCard);
+  fixture.componentRef.setInput('book', { ...book, media: [{ role: 'FRONT', alt: null, contentPath: '/front' }] });
+  fixture.detectChanges();
+  const img = () => fixture.nativeElement.querySelector('img') as HTMLImageElement;
+  expect(img().getAttribute('loading')).toBe('lazy');
+  expect(img().hasAttribute('fetchpriority')).toBe(false);
+  fixture.componentRef.setInput('priority', true);
+  fixture.detectChanges();
+  expect(img().getAttribute('loading')).toBe('eager');
+  expect(img().getAttribute('fetchpriority')).toBe('high');
+});

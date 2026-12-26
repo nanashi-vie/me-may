@@ -65,4 +65,16 @@ class CloudinaryMediaGatewayTest {
   t.opened.clear();t.failure=2;assertThatThrownBy(()->gateway.openAdminThumbnail(id)).isInstanceOf(vn.memay.common.AdminApiException.class);assertThat(t.opened).hasSize(1);
   t.opened.clear();assertThatThrownBy(()->gateway.openAdminPreview(id,640)).isInstanceOf(IllegalArgumentException.class);assertThat(t.opened).isEmpty();
  }
+ /** A few visitors on a slow line must not take every connection to the photo store. */
+ @Test void manySlowReadersLeaveConnectionsForOthers()throws Exception{
+  var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+  server.createContext("/",exchange->{exchange.sendResponseHeaders(200,3);exchange.getResponseBody().write(new byte[]{1,2,3});exchange.close();});
+  server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());server.start();
+  var open=new ArrayList<java.io.InputStream>();
+  try(var transport=new DeadlineCloudinaryTransport(tools.jackson.databind.json.JsonMapper.builder().build())){
+   var uri=java.net.URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/a");
+   for(int i=0;i<12;i++)open.add(transport.openInternal(uri,null,-1));
+   assertThat(open).hasSize(12);
+  }finally{for(var stream:open)try{stream.close();}catch(java.io.IOException ignored){}server.stop(0);}
+ }
 }

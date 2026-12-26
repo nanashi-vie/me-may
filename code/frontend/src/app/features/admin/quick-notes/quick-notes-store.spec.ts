@@ -181,7 +181,8 @@ describe('when it asks', () => {
     reads.at(-1)!.error(failure(401));
     vi.advanceTimersByTime(3 * MIN);
     expect(reads).toHaveLength(2);
-    expect(ids(store)).toEqual(['1']);
+    // Notes may name customers, so they leave the screen with the session.
+    expect(ids(store)).toEqual([]);
     show('hidden');
     show('visible'); // signed in again in another tab
     expect(reads).toHaveLength(3);

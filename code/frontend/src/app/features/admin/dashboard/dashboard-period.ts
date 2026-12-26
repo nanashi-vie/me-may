@@ -19,7 +19,7 @@ const shift = (day: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return iso(d);
 };
-const validDay = (v: string | null) => !!v && ISO.test(v) && iso(utc(v)) === v;
+const validDay = (v: string | null) => !!v && ISO.test(v) && !isNaN(utc(v).getTime()) && iso(utc(v)) === v;
 
 /** Resolves the `ky`/`tu`/`den` query to a shop-day range; anything odd falls back to this month. */
 export function periodFromQuery(

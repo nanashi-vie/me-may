@@ -51,6 +51,13 @@ export class ShiftEditDialog {
     this.shift.set(null);
   }
 
+  /** The page locked: the dialog goes at once, even during a save. The save itself still finishes. */
+  dismiss() {
+    this.shift.set(null);
+    this.busy.set(false);
+    this.close();
+  }
+
   /** Escape closes the dialog unless a save is in flight. */
   cancel(event: Event) {
     event.preventDefault();
@@ -79,10 +86,13 @@ export class ShiftEditDialog {
         reason,
         version: shift.version ?? 0,
       });
-      this.busy.set(false);
-      this.close();
+      if (this.shift() === shift) {
+        this.busy.set(false);
+        this.close();
+      }
       this.saved.emit(result);
     } catch (error) {
+      if (this.shift() !== shift) return;
       this.busy.set(false);
       if (errorCode(error) === 'owner_locked' || errorCode(error) === 'owner_pin_missing') {
         this.close();

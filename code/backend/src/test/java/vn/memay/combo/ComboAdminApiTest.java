@@ -178,6 +178,11 @@ class ComboAdminApiTest extends ComboTestSupport {
   assertThat(staffApi.send("PUT",ROOT+"/"+c.path("id").asString(),json(edit),true).statusCode()).isEqualTo(403);
   assertThat(staffApi.send("PATCH",ROOT+"/"+c.path("id").asString()+"/status",json(Map.of("version",0,"status","RETIRED")),true).statusCode()).isEqualTo(403);
  }
+ @Test void onlyTheOwnerLooksUpBooksInTheTrash()throws Exception{
+  long b=book("Đã bỏ",1);jdbc.update("update book_copy set deleted_at=now() where id=?",b);
+  assertThat(tree(client(staff.getEmail()).send("GET",ROOT+"/books?ids="+b,null,false)).size()).isZero();
+  assertThat(tree(api.send("GET",ROOT+"/books?ids="+b,null,false)).get(0).path("trashed").asBoolean()).isTrue();
+ }
  @Test void newTopicsMustBeActive()throws Exception{
   long on=jdbc.queryForObject("insert into topic(name,slug,active) values('Bật','bat',true) returning id",Long.class);
   long off=jdbc.queryForObject("insert into topic(name,slug,active) values('Tắt','tat',false) returning id",Long.class);

@@ -77,7 +77,12 @@ class LocalImageStoreTest {
         var manifest = stagedClip("live-v1", mp4());
         store.publish(manifest);
         for (var variant : manifest.variants())
-            assertThat(store.readVariant(manifest.mediaId(), variant)).isEqualTo(Files.readAllBytes(root.resolve(variant.key())));
+            assertThat(store.verifiedVariant(manifest.mediaId(), variant)).isEqualTo(root.toRealPath().resolve(variant.key()));
+        var changed = manifest.variants().getFirst();
+        var bytes = Files.readAllBytes(root.resolve(changed.key()));
+        bytes[bytes.length - 1] ^= 1;
+        Files.write(root.resolve(changed.key()), bytes);
+        assertThatThrownBy(() -> store.verifiedVariant(manifest.mediaId(), changed)).isInstanceOf(IOException.class).hasMessage("Variant corrupt");
     }
 
     @Test void acceptsAnMp4OnlyInTheLiveRecipe() throws Exception {

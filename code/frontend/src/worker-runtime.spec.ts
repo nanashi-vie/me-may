@@ -682,3 +682,27 @@ describe('live clip proxy', () => {
     expect(sent.get('range')).toBeNull();
   });
 });
+
+describe('Security headers', () => {
+  const run = (path: string, origin = 'http://127.0.0.1:8787') =>
+    handleWorkerRequest(
+      new Request(origin + path),
+      { ...env, MEMAY_SITE_ORIGIN: origin },
+      async () => new Response('<html></html>', { headers: { 'content-type': 'text/html;charset=UTF-8' } }),
+    );
+
+  it('keeps every page out of other sites\' frames', async () => {
+    for (const path of ['/admin/don-hang', '/sach', '/quan-tam']) {
+      const { headers } = await run(path);
+      expect(headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+      expect(headers.get('x-content-type-options')).toBe('nosniff');
+      expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    }
+  });
+  it('asks for HTTPS only on an HTTPS site, and leaves the API alone', async () => {
+    expect((await run('/sach')).headers.get('strict-transport-security')).toBeNull();
+    expect((await run('/sach', 'https://memay.test')).headers.get('strict-transport-security')).toBe('max-age=2592000');
+    vi.stubGlobal('fetch', async () => new Response('{}', { headers: { 'content-type': 'application/json' } }));
+    expect((await run('/api/v1/books')).headers.get('content-security-policy')).toBeNull();
+  });
+});

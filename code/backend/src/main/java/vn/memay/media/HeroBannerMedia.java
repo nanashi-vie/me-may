@@ -5,6 +5,8 @@ import java.nio.file.Path;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -17,7 +19,8 @@ import vn.memay.common.AdminApiException;
 public class HeroBannerMedia {
  public record Upload(UUID id,UUID jobId,String status,String previewUrl,String errorCode){}
  public enum Purpose{BANNER,COMBO,LIVE}
- public record Content(byte[] bytes,String mime,String etag){}
+ /** The body is the file itself: Spring streams it and answers Range and If-None-Match. */
+ public record Content(Resource body,String mime,String etag){}
  /** A clip on disk that no row points to yet. */
  public record StagedLive(UUID inputId,String key,String sha256){}
  private static final RowMapper<ImageTypes.Variant> VARIANT=(r,n)->new ImageTypes.Variant(r.getString("name"),r.getString("storage_key"),r.getString("mime"),r.getInt("width"),r.getInt("height"),r.getLong("bytes"),r.getString("sha256"));
@@ -121,7 +124,7 @@ public class HeroBannerMedia {
  private Content read(UUID id,List<ImageTypes.Variant> variants,String missing){
   if(variants.isEmpty())throw new AdminApiException(404,missing);
   var v=variants.getFirst();
-  try{return new Content(store.readVariant(id,v),v.mime(),"\""+v.sha256()+"\"");}catch(IOException e){throw new AdminApiException(404,missing);}
+  try{return new Content(new FileSystemResource(store.verifiedVariant(id,v)),v.mime(),"\""+v.sha256()+"\"");}catch(IOException e){throw new AdminApiException(404,missing);}
  }
  @org.springframework.scheduling.annotation.Scheduled(fixedDelayString="${memay.media.banners.cleanup-delay-ms:3600000}")
  @Transactional public void cleanup(){

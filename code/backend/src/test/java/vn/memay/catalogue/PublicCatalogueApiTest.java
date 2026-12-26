@@ -44,6 +44,20 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   }
   assertThat(anon.send("GET","/api/v1/books/lookup?"+String.join("&",Collections.nCopies(100,"code=MM-1000000")),null,false).statusCode()).isEqualTo(200);
  }
+ /** A card shows the front cover only, and never the description: both made a page of cards several times larger. */
+ @Test void listsSendOnlyWhatACardShows()throws Exception{
+  var b=published();jdbc.update("update listing set description='Mô tả dài' where book_copy_id=?",Long.parseLong(b.id()));
+  var detail=tree(anon.send("GET","/api/v1/books/"+b.slug(),null,false));
+  assertThat(detail.path("media").size()).isEqualTo(3);assertThat(detail.path("description").asString()).isEqualTo("Mô tả dài");
+  var lists=List.of(tree(anon.send("GET","/api/v1/books",null,false)).path("items"),
+    tree(anon.send("GET","/api/v1/home",null,false)).path("shelves").get(0).path("books"),
+    tree(anon.send("GET","/api/v1/books/lookup?code="+b.bookCode(),null,false)));
+  for(var books:lists){
+   var card=books.get(0);assertThat(card.path("bookCode").asString()).isEqualTo(b.bookCode());
+   assertThat(card.path("media").size()).isEqualTo(1);assertThat(card.path("media").get(0).path("role").asString()).isEqualTo("FRONT");
+   assertThat(card.path("description").isNull()).isTrue();
+  }
+ }
  @Test void anonymousOnlySeesPublishedIncludingSold()throws Exception{
   var draft=ready();var pub=published();jdbc.update("update book_copy set availability='SOLD' where id=?",Long.parseLong(pub.id()));
   var r=anon.send("GET","/api/v1/books",null,false);assertThat(r.statusCode()).isEqualTo(200);assertThat(tree(r).path("totalElements").asInt()).isEqualTo(1);assertThat(r.body()).contains(pub.bookCode(),"SOLD").doesNotContain(draft.bookCode(),"sourceRef","storagePublicId","version","readingLevelBasis");assertThat(r.headers().firstValue("cache-control").orElse("")).contains("no-store");assertThat(r.headers().firstValue("x-memay-server-time").map(java.time.Instant::parse)).isPresent();
