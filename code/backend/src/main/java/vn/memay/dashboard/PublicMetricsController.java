@@ -39,6 +39,17 @@ public class PublicMetricsController {
 
     private static String clientKey(HttpServletRequest request) {
         String ip = request.getHeader("CF-Connecting-IP");
-        return ip != null && !ip.isBlank() ? ip.trim() : request.getRemoteAddr();
+        return network(ip != null && !ip.isBlank() ? ip.trim() : request.getRemoteAddr());
+    }
+
+    /** The address, or for IPv6 its /64: one home owns all of it and could use a new address for every call. */
+    static String network(String ip) {
+        if (!ip.contains(":")) return ip;
+        try {
+            byte[] address = java.net.InetAddress.getByName(ip).getAddress();
+            return address.length == 16 ? java.util.HexFormat.of().formatHex(address, 0, 8) : ip;
+        } catch (java.net.UnknownHostException notAnAddress) {
+            return ip;
+        }
     }
 }

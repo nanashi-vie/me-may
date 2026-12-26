@@ -77,6 +77,15 @@ class AttendanceWorkbookTest {
     }
 
     @Test
+    void usesTheCodeWhenNothingOfTheNameIsAllowedAndNeverRepeatsASheetName() throws Exception {
+        try (var workbook = write(SATURDAY, SATURDAY, List.of(employee(1, "A", 0, 0), employee(2, "a", 0, 0),
+                employee(3, "A (EMP-001)", 0, 0), employee(4, "?", 0, 0)), List.of())) {
+            assertThat(workbook).extracting(Sheet::getSheetName).containsExactly(
+                    "A (EMP-001)", "a (EMP-002)", "A (EMP-001) (EMP-003)", "EMP-004");
+        }
+    }
+
+    @Test
     void keepsTheFileValidWithoutEmployees() throws Exception {
         try (var workbook = write(SATURDAY, SATURDAY, List.of(), List.of())) {
             assertThat(workbook).extracting(Sheet::getSheetName).containsExactly("Không có nhân viên");

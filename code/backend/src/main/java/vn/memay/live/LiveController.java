@@ -2,7 +2,6 @@ package vn.memay.live;
 
 import java.io.InputStream;
 import java.util.UUID;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -78,6 +77,6 @@ public class LiveController {
     private ResponseEntity<Resource> content(UUID id, String file, String cacheControl) {
         var content = live.content(id, file.equals("video"));
         return ResponseEntity.ok().header("Cache-Control", cacheControl).header("X-Content-Type-Options", "nosniff")
-                .eTag(content.etag()).contentType(MediaType.parseMediaType(content.mime())).body(new ByteArrayResource(content.bytes()));
+                .eTag(content.etag()).contentType(MediaType.parseMediaType(content.mime())).body(content.body());
     }
 }

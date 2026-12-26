@@ -150,7 +150,7 @@ public class PublicCatalogueService {
     }
 
     public Book detail(String slug) {
-        List<Book> found = books(SELECT + FROM + " where l.slug=? and l.publication_status='PUBLISHED' and b.deleted_at is null", slug);
+        List<Book> found = load(true, SELECT + FROM + " where l.slug=? and l.publication_status='PUBLISHED' and b.deleted_at is null", slug);
         if (found.isEmpty())
             throw new AdminApiException(404, "not_found");
         return found.getFirst();
@@ -380,8 +380,13 @@ public class PublicCatalogueService {
                 description, level, video, availability, media, List.of(), features, topics));
     }
 
-    /** Runs a SELECT+FROM query and loads ages, topics, media and image variants in batched queries. */
+    /** Books as cards show them: the front cover only and no description. */
     private List<Book> books(String sql, Object... args) {
+        return load(false, sql, args).stream().map(Book::withoutDescription).toList();
+    }
+
+    /** Runs a SELECT+FROM query and loads ages, topics, media and image variants in batched queries. */
+    private List<Book> load(boolean everyPhoto, String sql, Object... args) {
         List<Pending> rows = jdbc.query(sql, this::pending, args);
         if (rows.isEmpty())
             return List.of();
@@ -402,7 +407,8 @@ public class PublicCatalogueService {
                 listings.toArray());
         Map<Long, List<MediaRow>> media = new HashMap<>();
         jdbc.query("select book_copy_id,id,role,alt,serving_generation from book_media where book_copy_id in ("
-                + marks(ids.size()) + ") and state='ACTIVE' order by book_copy_id," + MEDIA_ORDER,
+                + marks(ids.size()) + ") and state='ACTIVE'" + (everyPhoto ? "" : " and role='FRONT'")
+                + " order by book_copy_id," + MEDIA_ORDER,
                 (org.springframework.jdbc.core.RowCallbackHandler) r -> media
                         .computeIfAbsent(r.getLong(1), k -> new ArrayList<>())
                         .add(new MediaRow(r.getObject("id", UUID.class), r.getString("role"), r.getString("alt"),

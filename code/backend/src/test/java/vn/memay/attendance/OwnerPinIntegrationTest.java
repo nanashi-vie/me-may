@@ -173,6 +173,15 @@ class OwnerPinIntegrationTest {
     }
 
     @Test
+    void aNewLoginInTheSameBrowserIsLockedAgain() throws Exception {
+        var owner = owner();
+        assertThat(setPin(owner, "test-password-123", "123456").statusCode()).isEqualTo(204);
+        assertThat(unlock(owner, "123456").statusCode()).isEqualTo(204);
+        login(owner, "owner@test.local");
+        assertThat(JsonPath.<Boolean>read(api(owner, "GET", "", null).body(), "$.unlocked")).isFalse();
+    }
+
+    @Test
     void unlockExpiresAfterFiveIdleMinutesAndSlides() throws Exception {
         var owner = owner();
         assertThat(setPin(owner, "test-password-123", "123456").statusCode()).isEqualTo(204);

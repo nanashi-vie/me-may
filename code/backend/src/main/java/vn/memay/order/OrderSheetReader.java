@@ -24,6 +24,8 @@ public class OrderSheetReader {
  private static final List<String> IDENTITY=List.of("Mã dòng","Mã đơn","Mã sách","Tên sách");
  /** Shown in the export for the owner, never imported, so a broken formula there costs nothing. */
  private static final Set<String> NOT_READ=Set.of("Nguồn khách","Trạng thái",OrderExcelFormat.COMBO);
+ /** No column name is near this long; a longer text is data and not worth normalizing. */
+ private static final int MAX_HEADER=100;
  private record Table(XSSFSheet sheet,int header,Map<String,Integer> columns){}
  public Parsed read(byte[] bytes){
   Path file=null;
@@ -65,7 +67,8 @@ public class OrderSheetReader {
    var row=sheet.getRow(i);if(row==null)continue;
    var columns=new LinkedHashMap<String,Integer>();Integer oldLot=null;
    for(var cell:row)if(cell.getCellType()==CellType.STRING){
-    String text=TitleMatch.normalize(cell.getStringCellValue());
+    String raw=cell.getStringCellValue();if(raw.length()>MAX_HEADER)continue;
+    String text=TitleMatch.normalize(raw);
     for(String h:OrderExcelFormat.HEADERS)if(TitleMatch.normalize(h).equals(text))columns.putIfAbsent(h,cell.getColumnIndex());
     if(oldLot==null&&TitleMatch.normalize(OrderExcelFormat.OLD_LOT).equals(text))oldLot=cell.getColumnIndex();
    }
