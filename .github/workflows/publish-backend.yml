@@ -205,6 +205,8 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 3
     permissions: {}
+    # Holds the deploy secrets for the main branch only; until they move there, the repository ones still apply.
+    environment: production
     steps:
       - name: Trigger Dokploy deployment
         env:

@@ -193,7 +193,7 @@ kho ảnh vào RAM. Giới hạn 25MP vẫn cần đo peak RSS trên server th�
 ```
 
 Staging và derived cùng persistent filesystem để công bố bằng atomic rename.
-Backend/worker ghi root; Nginx mount derived read-only. Cấm traversal/symlink,
+Backend ghi root; worker chỉ mount `staging/` và `banners/staging/`; Nginx mount derived read-only. Cấm traversal/symlink,
 key do server tạo; filename gốc và book code không là đường dẫn tin cậy.
 
 **Staging không phải kho backup ảnh gốc.** Input/attempt không còn tham chiếu

@@ -34,6 +34,9 @@ service production vẫn theo branch `main`, không tự đổi deployment sang 
   `DOKPLOY_URL` (origin HTTPS dashboard Dokploy, không phải hostname API Spring),
   `DOKPLOY_API_KEY` (token từ profile Dokploy), `DOKPLOY_APPLICATION_ID` (ID ứng dụng
   backend; lấy trong Dokploy hoặc GET `/api/project.all`). Không commit giá trị.
+- Job `deploy` chạy trong environment `production` của GitHub (tự tạo ở lần chạy đầu). Nên vào Settings → Environments →
+  `production`: giới hạn branch `main`, thêm ba secret trên vào đó, deploy thử thành công rồi mới xóa bản ở cấp repository.
+  Khi environment chưa có secret, job vẫn dùng secret cấp repository.
 - Dokploy source Docker phải dùng `ghcr.io/nanashi-vie/me-may-api:main`, có quyền
   pull nếu private; runner GitHub cần truy cập được API Dokploy qua HTTPS.
 - POST `/api/application.deploy` chỉ xác nhận enqueue2xx, không chứng minh deploy

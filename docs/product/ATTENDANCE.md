@@ -295,7 +295,7 @@ Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống
 
 Đường dẫn: `/admin/cham-cong/bao-cao`, chỉ chủ.
 
-- Khóa bằng PIN chủ. Trước khi mở, vùng bảng hiện ô nhập PIN chủ; chưa có PIN chủ thì hiện "Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên." kèm link. Mở một lần cho mọi tab; tự khóa sau 5 phút không thao tác, khi rời trang hoặc bấm **Khóa** (đóng/tải lại tab gọi `sendBeacon` lúc `pagehide`). Mọi API của trang trả `423 owner_locked` khi chưa mở khóa.
+- Khóa bằng PIN chủ. Trước khi mở, vùng bảng hiện ô nhập PIN chủ; chưa có PIN chủ thì hiện "Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên." kèm link. Mở một lần cho mọi tab; tự khóa sau 5 phút không thao tác (khóa cả trên server), khi rời trang hoặc bấm **Khóa**; server không nhận được lệnh Khóa thì trang báo (đóng/tải lại tab gọi `sendBeacon` lúc `pagehide`). Mọi API của trang trả `423 owner_locked` khi chưa mở khóa.
 - Bố cục tab giống Đơn hàng: **Tất cả** + một tab mỗi nhân viên (đang hoạt động, hoặc ngừng/xóa nhưng có ca hay lịch trong tuần đang xem; tên kèm "(đã xóa)"). Tab chọn giữ trong `?tab=<employeeId>`, tuần trong `?week=` (thứ Hai; ngày khác trả `invalid_week`). Góc phải thanh tab có nút **Xuất Excel** (mở modal chọn nhanh tháng công/khoảng ngày, dùng được ở mọi tab khi đã mở khóa) và **Khóa**. Mọi tab có thanh tiêu đề tuần và cụm `‹ | Tuần này | ›`.
 - **Tab Tất cả**: mỗi nhân viên một dòng 5 cột (**Nhân viên** gồm avatar chữ cái đầu + tên + mã, **Đăng ký**, **Ngày làm**, **Tổng giờ** `Xh YYm`, **Cần kiểm tra** nhấn pill đỏ nếu > 0); bấm dòng mở tab nhân viên. API `GET /timesheet/week/{monday}`.
 - **Tab nhân viên**: thẻ công tuần (mục 5.6) có nút **Sửa** mỗi ca. API `GET /timesheet/week/{monday}/employees/{id}`.

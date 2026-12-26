@@ -31,12 +31,20 @@ và [chấm công](../product/ATTENDANCE.md).
   hay user agent; bảng chỉ có số. Worker trả 204 cho bot rõ ràng và chuyển
   `CF-Connecting-IP` cho đường dẫn metrics. Cloudflare edge đặt header này trên mọi request
   đi qua proxy; ranh giới riêng tư là backend chỉ dùng nó trong bộ nhớ để giới hạn 60 tín
-  hiệu/phút, không ghi xuống database hay log, còn origin chỉ vào được qua Tunnel nên header
+  hiệu/phút (IPv6 tính theo dải /64), không ghi xuống database hay log, còn origin chỉ vào được qua Tunnel nên header
   không bị giả từ ngoài. Vượt giới hạn thì bỏ qua và vẫn trả 204. Số đếm là xấp xỉ.
   [Thiết kế](../product/DASHBOARD.md#6-backend).
 
 - Spring Security thực thi quyền sau Worker và frontend. Browser gửi cookie phiên
   tới proxy cùng origin. Dùng CSRF cho thao tác ghi, trả no-store ở vùng admin.
+  - Mỗi request có phiên đều đối chiếu tài khoản hiện tại (`SessionAccountFilter`): tài khoản bị tắt, đổi quyền
+    hoặc đổi mật khẩu thì phiên cũ hết ngay. Lệnh ghi catalogue đọc lại dòng OWNER trong chính transaction.
+  - Đăng nhập luôn tạo phiên mới, không mang theo mở khóa PIN của người trước.
+  - Token CSRF nằm trong cookie `MEMAYCSRF` (`HttpOnly`, `SameSite=Lax`, path `/api`), header vẫn là `X-CSRF-TOKEN`;
+    khách chưa đăng nhập xin token không tạo phiên trên server.
+  - Trang HTML do Worker trả có `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy` và HSTS 30 ngày (chỉ HTTPS,
+    chỉ đúng host). Muốn bỏ HSTS thì trả `max-age=0`, không chỉ gỡ header.
+  - Lịch sử sách trả cho STAFF không có sự kiện và mã đơn; `combos/books` không trả sách trong Thùng rác cho STAFF.
   [Cách kiểm local](../runbooks/LOCAL.md).
 - Metadata nguồn và ảnh nội bộ chỉ dành cho quyền tương ứng. Origin Nginx chỉ
   đọc derived qua mạng nội bộ. Worker lấy job bằng credential riêng trên cổng
