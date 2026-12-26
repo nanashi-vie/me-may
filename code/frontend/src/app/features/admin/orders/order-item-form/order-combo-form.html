@@ -41,12 +41,12 @@
 }
 <div class="fields">
   <div>
-    <app-lot-picker [value]="lot()" [lots]="lots()" (valueChange)="setLot($event)" (created)="lotCreated.emit($event)" />
+    <app-lot-picker [value]="lot()" [lots]="lots()" [prefilled]="lotPrefilled()" (valueChange)="setLot($event)" (created)="lotCreated.emit($event)" />
   </div>
-  <label class="admin-field"
+  <label class="admin-field" [class.prefilled]="datePrefilled()"
     ><span class="field-label">Ngày bán *</span
     ><input name="comboSoldOn" type="date" required [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)"
-  /></label>
+  />@if (datePrefilled()) {<small class="prefilled-tag">Nhập sẵn</small>}</label>
   <div class="admin-field">
     <span class="field-label">Giá combo</span>
     <output class="combo-price">{{ picked() ? money(picked()!.priceVnd) : '—' }}</output>

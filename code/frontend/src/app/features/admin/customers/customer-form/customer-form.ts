@@ -34,9 +34,12 @@ import {
   DuplicateSummary,
   Page,
   SOCIAL_FIELDS,
+  SocialDuplicates,
+  SocialKey,
+  SocialValues,
   emptyCustomer,
 } from '../customer-models';
-import { normalizeCustomer, normalizePhone, validateCustomer } from '../customer-validation';
+import { normalizeCustomer, normalizePhone, sameSocial, validateCustomer } from '../customer-validation';
 
 @Component({
   selector: 'app-customer-form',
@@ -67,6 +70,14 @@ export class CustomerForm {
   private readonly lookupRetry = new Subject<string>();
   retryLookup() {
     this.lookupRetry.next(this.form.controls.phone.value);
+  }
+  readonly socialDuplicates = signal<SocialDuplicates[]>([]);
+  readonly socialState = signal<'idle' | 'checking' | 'error'>('idle');
+  /** Accounts accepted although in use, each for the value it had then; typing another value needs a new yes. */
+  private readonly confirmedSocial = signal<SocialValues>({});
+  private readonly socialRetry = new Subject<void>();
+  retrySocial() {
+    this.socialRetry.next();
   }
   readonly confirmedPhone = signal<string | null>(null);
   readonly owner = computed(() => this.auth.user()?.role === 'OWNER');
@@ -124,6 +135,50 @@ export class CustomerForm {
       .subscribe((page) => {
         if (this.visible()) this.duplicates.set(page);
       });
+    merge(
+      this.socialRetry,
+      ...SOCIAL_FIELDS.map(({ key }) =>
+        this.form.controls[key].valueChanges.pipe(
+          tap(() => this.socialDuplicates.update((all) => all.filter((d) => d.field !== key))),
+        ),
+      ),
+    )
+      .pipe(
+        switchMap(() => {
+          this.socialState.set('idle');
+          if (!this.visible()) return of([]);
+          // The other fields of a change made in one go are not in yet, so the values are read after the wait.
+          return timer(300).pipe(
+            switchMap(() => {
+              const values = this.socialToCheck();
+              if (!Object.keys(values).length) return of([]);
+              this.socialState.set('checking');
+              return this.api.socialDuplicates(values, this.customer()?.id);
+            }),
+            tap(() => this.socialState.set('idle')),
+            catchError(() => {
+              this.socialState.set('error');
+              return of([]);
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((found) => this.socialDuplicates.set(found));
+  }
+  /** Accounts worth asking about: filled in, valid and not what this customer already has. */
+  private socialToCheck(): SocialValues {
+    const body = normalizeCustomer(this.form.getRawValue()),
+      errors = validateCustomer(body),
+      values: SocialValues = {};
+    for (const { key } of SOCIAL_FIELDS) {
+      const value = body[key];
+      if (value && !errors[key] && !sameSocial(value, this.customer()?.[key] ?? null)) values[key] = value;
+    }
+    return values;
+  }
+  socialLabel(key: SocialKey) {
+    return SOCIAL_FIELDS.find((f) => f.key === key)!.label;
   }
   open(customer: CustomerDetail | null = null) {
     if (!this.owner()) return;
@@ -157,6 +212,8 @@ export class CustomerForm {
     this.conflict.set(false);
     this.duplicates.set(null);
     this.confirmedPhone.set(null);
+    this.socialDuplicates.set([]);
+    this.confirmedSocial.set({});
     const el = this.dialog()?.nativeElement;
     if (el?.open) {
       if (typeof el.close === 'function') el.close();
@@ -214,9 +271,18 @@ export class CustomerForm {
       this.error.set('Số điện thoại đã tồn tại. Xem hồ sơ hoặc xác nhận vẫn lưu.');
       return;
     }
+    const accepted = this.confirmedSocial(),
+      confirmedSocial: SocialValues = {};
+    for (const { key } of SOCIAL_FIELDS)
+      if (body[key] && accepted[key] === body[key]) confirmedSocial[key] = body[key];
+    if (this.socialDuplicates().some((d) => !confirmedSocial[d.field])) {
+      this.error.set('Tên tài khoản đã có trong hồ sơ khác. Xem hồ sơ hoặc xác nhận vẫn lưu.');
+      return;
+    }
     const request = {
       ...body,
       ...(confirmed ? { confirmDuplicatePhone: true, confirmedPhone: body.phone! } : {}),
+      ...(Object.keys(confirmedSocial).length ? { confirmedSocial } : {}),
     };
     const customer = this.customer(),
       epoch = this.auth.epoch(),
@@ -238,7 +304,10 @@ export class CustomerForm {
           if (epoch !== this.auth.epoch() || generation !== this.generation) return;
           this.busy.set(false);
           this.errors.set(e.error?.fieldErrors || {});
-          if (e.error?.error === 'CUSTOMER_PHONE_DUPLICATE') {
+          this.socialDuplicates.update((all) => e.error?.socialDuplicates ?? all);
+          if (e.error?.error === 'CUSTOMER_SOCIAL_DUPLICATE') {
+            this.error.set('Tên tài khoản đã có trong hồ sơ khác. Vui lòng kiểm tra hồ sơ trùng.');
+          } else if (e.error?.error === 'CUSTOMER_PHONE_DUPLICATE') {
             this.duplicates.set(e.error.duplicates);
             this.confirmedPhone.set(null);
             this.error.set('Số điện thoại đã tồn tại. Vui lòng kiểm tra hồ sơ trùng.');
@@ -258,8 +327,14 @@ export class CustomerForm {
         },
       });
   }
+  /** One yes covers every duplicate on screen, and only those. */
   confirmDuplicates() {
-    this.confirmedPhone.set(normalizePhone(this.form.controls.phone.value));
+    const body = normalizeCustomer(this.form.getRawValue());
+    if (this.duplicates()?.totalElements) this.confirmedPhone.set(body.phone);
+    this.confirmedSocial.update((all) => ({
+      ...all,
+      ...Object.fromEntries(this.socialDuplicates().map((d) => [d.field, body[d.field]])),
+    }));
     this.save();
   }
   moreDuplicates() {

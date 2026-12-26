@@ -7417,3 +7417,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: HIT/MISS và purge thật trên edge (local tắt cache); đồng hồ sale với trang từ cache; clip khi bật tiết kiệm dữ liệu; điện thoại thật.
 - **Smoke sau deploy**: mở `/sach` hai lần xem `X-Memay-Cache` MISS rồi HIT; sửa giá một cuốn, trong khoảng 30 giây trang phải có giá mới; sửa một khách hàng thì `/sach` vẫn HIT.
 - **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.
+
+### 2026-12-26 — ADMIN-SMALL-UI-01 — Nhãn Nhập sẵn khi thêm sách vào đơn, trùng mạng xã hội của khách (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: trước đầu việc lớn tiếp theo, làm nổi bật các ô được nhập sẵn khi thêm sách vào đơn, kiểm tra trùng các trường mạng xã hội của khách như SĐT (vẫn cho lưu), rồi dọn branch. Hỏi trước theo skill `grilling`, owner đồng ý mọi phương án.
+- **Branch**: `claude/admin-small-ui` từ `dev` `cc8643ba`. `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này.
+- **Form thêm sách vào đơn**: `OrderItemForm.untouched` giữ các ô Lô hàng, Ngày bán, Thể loại chưa ai đụng tới; `.admin-field.prefilled` và `.prefilled-tag` ở `styles.scss`. Không gắn cho số lượng, giá, gram vì nếu ô nào cũng nổi bật thì không ô nào nổi bật. Nhãn nằm ở viền dưới để không đè tên ô trên điện thoại.
+- **Khách hàng**: `GET /customers/duplicates/social`, 409 `CUSTOMER_SOCIAL_DUPLICATE`, `confirmedSocial`; contract ở [CUSTOMERS §7](product/CUSTOMERS.md). Một 409 trả đủ SĐT và mọi kênh trùng để chỉ phải xác nhận một lần.
+- **Lỗi tự phát hiện khi làm**: bản đầu so bằng `lower()` nên ở database locale `C` thì `Đặng` và `đặng` không khớp, trong khi database test ở máy này không lộ ra. Đã đổi sang cùng cách với `OrderLots` (tách dấu NFD, đổi tay chữ Đ) và thêm test ép collation `C`.
+- **Kiểm tra**: test viết trước và thấy trượt. Backend `bash code/backend/run-local.sh -B -ntp verify`: 1189 test, 0 trượt, 3 test live bỏ qua. Trong `code/frontend`: `ng test` 1866/1866; `npm run build`, `npm run build:workers`, `npm run check:workers:proxy` đạt, còn 3 cảnh báo dung lượng SCSS cũ. Trình duyệt local: form khách ở 1366px (trùng Zalo và TikTok, bị chặn rồi xác nhận một lần là lưu); form thêm sách ở 1366px cả ba nguồn, ở 375px nguồn Sách ngoài.
+- **Chưa kiểm**: form khách trên điện thoại; nhãn ở ô Thể loại trên trình duyệt (chỉ có unit test vì đơn thử không có thể loại); số khách đang trùng tên tài khoản trong dữ liệu thật.
+- **Dữ liệu thử**: khách `QA trùng` (KH-000013) trong `me_may_dev`, đã lưu trữ.
+- **Deploy**: backend và frontend nên lên sát nhau. Frontend cũ với backend mới: khách trùng tên tài khoản không lưu được. Frontend mới với backend cũ: báo chưa kiểm tra được tên tài khoản, vẫn lưu được.
+- **Tiếp theo**: owner merge `dev` qua `main`; sau deploy thử tạo một khách trùng TikTok và mở form thêm sách ở một đơn có sẵn sách.
