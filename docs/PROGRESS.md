@@ -1,9 +1,10 @@
 # Tiến độ và bàn giao
 
-Cập nhật 26/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
+Cập nhật 27/12/2026 · Asia/Ho_Chi_Minh · branch bàn giao `dev`.
 
 ## Trạng thái hiện tại
 
+- `TOPICS-DATA-01` (27/12, **đã nhập trên production**; chỉ dữ liệu, không đổi code): đủ 16 chủ đề theo thứ tự owner chốt, 1.209 lượt gắn sách, đối chiếu API công khai khớp hoàn toàn; 4 sách người lớn để trống chủ đề. Owner tự bật kệ Trang chủ, đang chạy 6 kệ chủ đề. Chi tiết ở [DEV_LOG](DEV_LOG.md).
 - `ADMIN-SMALL-UI-01` (26/12, **đã gộp `dev`, chưa merge `main`, chưa deploy**; không migration): form Thêm sách vào đơn gắn nhãn `Nhập sẵn` cho Lô hàng, Ngày bán, Thể loại form tự điền; hồ sơ khách cảnh báo và xác nhận trùng 5 tên tài khoản mạng xã hội như SĐT, vẫn cho lưu. Backend 1189 test (3 live bỏ qua), frontend 1866 test, build, build:workers, check:workers:proxy đạt. Nên deploy backend và frontend sát nhau: frontend cũ gặp backend mới sẽ không lưu được khách trùng tên tài khoản. [Khách hàng §7](product/CUSTOMERS.md), [Sách trong đơn](product/ORDER_ITEMS.md).
 - `AUDIT-UX-01` (26/12, **đã gộp `dev`, chưa merge `main`, chưa deploy**; không migration): HTML công khai lưu ở edge 5 phút và chỉ purge khi dữ liệu khách thấy thay đổi; clip live không tải khi tiết kiệm dữ liệu; logo WebP; breadcrumb cho máy tìm kiếm ở trang danh sách, chủ đề, combo; tiêu đề và trạng thái rỗng của tìm kiếm; kiểu bìa vào `Bộ lọc` trên mobile; chữ tối thiểu 12px, vùng chạm tối thiểu 24px; menu trượt cho admin trên điện thoại. Backend 1184 test (3 live bỏ qua), frontend 1850 test, build, build:workers, check:workers:proxy đạt. Backend và frontend deploy thứ tự nào cũng được. Owner giữ nguyên vị trí nút `Liên hệ` ở trang sách trên desktop. [Cache](context/ARCHITECTURE.md), [thiết kế](product/DESIGN.md).
 - `REQUEST-LIMITS-01` (26/12, **đã merge `main` qua PR 112 và deploy (26/12)**; không migration): backend tự giới hạn lượt gọi theo IP cho đăng nhập, API công khai và ảnh; trang đăng nhập báo thời gian chờ. Backend và frontend deploy thứ tự nào cũng được, không bắt buộc thêm biến môi trường. [Contract và rule Cloudflare](context/SECURITY.md#giới-hạn-lượt-gọi), smoke sau deploy ở [DEV_LOG](DEV_LOG.md).

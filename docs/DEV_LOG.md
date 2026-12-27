@@ -7431,3 +7431,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Deploy**: backend và frontend nên lên sát nhau. Frontend cũ với backend mới: khách trùng tên tài khoản không lưu được. Frontend mới với backend cũ: báo chưa kiểm tra được tên tài khoản, vẫn lưu được.
 - **Tiếp theo**: owner merge `dev` qua `main`; sau deploy thử tạo một khách trùng TikTok và mở form thêm sách ở một đơn có sẵn sách.
 - **Dọn branch (owner duyệt)**: sau khi `dev` (`c52e26e8`) đã push, xóa 16 branch local `claude/*` và `dev-ui`, đều đã nằm trong `dev`; xóa `dev-ui` trên GitHub; gỡ worktree `.claude/worktrees/home-live` và thư mục `me-may-ui`; fast-forward `main` local theo `origin/main`. Còn lại chỉ `dev` và `main`.
+
+### 2026-12-27 — TOPICS-DATA-01 — Nhập 16 chủ đề sách trên production (chỉ dữ liệu, không đổi code)
+
+- **Yêu cầu (owner)**: thiết lập mục Chủ đề theo file `chu_de_sach_736.md` của owner (16 chủ đề, 736 sách, ngoài repo), thao tác qua `/admin/chu-de` trên browser đã đăng nhập OWNER.
+- **Đã làm trên `memaybooks.com`**: tạo mới 14 chủ đề; cập nhật 2 chủ đề có sẵn là `giang-sinh` (mô tả) và `the-thao-van-dong` (mô tả, bìa `MM-000596`); dán mã theo từng khối; sắp thứ tự #1–#16 và lưu. Mô tả cũ bị thay: Giáng Sinh "Chủ đề giáng sinh vui vẻ", Thể thao "Các sách về chủ đề bóng đá, bóng rổ, ...".
+- **Kệ Trang chủ**: agent giữ nguyên, chỉ `Giáng Sinh` bật; sau đó owner tự bật thêm. API `/home` lúc commit trả 6 kệ chủ đề: Động vật & Thiên nhiên, Nhân vật quen thuộc, Gia đình, Bạn bè & Cảm xúc, Giờ đi ngủ, Công chúa, Tiên & Phép thuật, Giáng Sinh.
+- **Kiểm tra**: script đọc API công khai `/topics`, `/books?topic=`, `/home`: 16/16 đúng thứ tự, tên, mô tả; tập mã từng chủ đề trùng khớp file, tổng 1.209 lượt gắn; dải chủ đề Trang chủ đủ 16 ô. Không có mã nào không tìm thấy hoặc ở Thùng rác.
+- **Để trống chủ đề theo file**: `MM-000706`, `MM-000707`, `MM-000709`, `MM-000714`.
+- **Chưa kiểm**: từng trang `/chu-de/:slug` trên trình duyệt; hiển thị trên điện thoại thật.
+- **Tiếp theo**: sách đăng mới cần gắn chủ đề, lọc `Chưa có chủ đề` ở `/admin/sach`.
