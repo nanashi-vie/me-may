@@ -1769,6 +1769,46 @@ describe('OrderDetail', () => {
       expect(TestBed.inject(Toast).message()).toContain('Chưa lưu được đối chiếu');
     });
 
+    describe('the message when every book is checked', () => {
+      const done = 'Đã đối chiếu đủ 2/2 dòng sách.';
+      const open = async (first: object = {}, second: object = {}) => {
+        const page = await setup();
+        page.c.order.set(twoItems({}, first, second));
+        await settle(page.f);
+        page.c.checkingBooks.set(true);
+        const said = vi.spyOn(TestBed.inject(Toast), 'show');
+        return { ...page, said, tick: (i: number) => page.c.toggleItemCheck(page.c.order()!.items[i]) };
+      };
+      it('waits until the server saved every tick, then keeps check mode on', async () => {
+        const { c, api, said, tick } = await open();
+        const saves = [new Subject<void>(), new Subject<void>()];
+        saves.forEach((s) => api.checkItem.mockReturnValueOnce(s));
+        const saved = (s: Subject<void>) => (s.next(), s.complete());
+        tick(0);
+        tick(1);
+        saved(saves[0]);
+        expect(said).not.toHaveBeenCalled();
+        saved(saves[1]);
+        expect(said.mock.calls).toEqual([[done]]);
+        expect(c.checkingBooks()).toBe(true);
+      });
+      it('says nothing for an order opened with every book checked, only for a line ticked again', async () => {
+        const { said, tick } = await open({ checkedAt: at }, { checkedAt: at });
+        expect(said).not.toHaveBeenCalled();
+        tick(1);
+        expect(said).not.toHaveBeenCalled();
+        tick(1);
+        expect(said.mock.calls).toEqual([[done]]);
+      });
+      it('says nothing when the last tick was not saved', async () => {
+        const { api, said, tick } = await open({ checkedAt: at });
+        api.checkItem.mockReturnValueOnce(throwError(() => ({ status: 409, error: { error: 'version_conflict' } })));
+        api.detail.mockReturnValue(of(twoItems({ version: 4 }, { checkedAt: at })));
+        tick(1);
+        expect(said.mock.calls.flat()).not.toContain(done);
+      });
+    });
+
     it('does not disturb what is typed in the bill', async () => {
       const { f, c } = await setup();
       c.order.set(twoItems());

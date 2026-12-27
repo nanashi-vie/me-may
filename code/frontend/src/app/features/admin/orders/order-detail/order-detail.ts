@@ -185,6 +185,7 @@ export class OrderDetailPage {
   private readonly ticks = signal<Record<string, boolean>>({});
   /** One request at a time, so quick clicks on a row reach the server in order. */
   private readonly tickQueue = new Subject<{ orderId: string; itemId: string; version: number; checked: boolean }>();
+  private unsavedTicks = 0;
   private checkedOrderId: string | null = null;
   readonly checkable = computed(() => {
     const d = this.order();
@@ -496,10 +497,15 @@ export class OrderDetailPage {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe(({ orderId, itemId, checked, saved }) => {
+        this.unsavedTicks--;
         if (this.order()?.id !== orderId) return;
         if (saved) {
           // The order may have been reloaded from before this tick was saved.
           this.ticks.update((all) => (itemId in all ? all : { ...all, [itemId]: checked }));
+          if (!this.unsavedTicks && this.allItemsChecked()) {
+            const lines = this.order()!.items.length;
+            this.toast.show(`Đã đối chiếu đủ ${lines}/${lines} dòng sách.`);
+          }
           return;
         }
         this.ticks.update(({ [itemId]: _, ...rest }) => rest);
@@ -1493,6 +1499,7 @@ export class OrderDetailPage {
     if (!d || !this.checkable() || this.busy() || this.pending()) return;
     const checked = !this.isItemChecked(item);
     this.ticks.update((all) => ({ ...all, [item.id]: checked }));
+    this.unsavedTicks++;
     this.tickQueue.next({ orderId: d.id, itemId: item.id, version: d.version, checked });
   }
   onItemRowClick(event: MouseEvent, item: OrderItem) {
