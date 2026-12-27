@@ -7441,3 +7441,17 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để trống chủ đề theo file**: `MM-000706`, `MM-000707`, `MM-000709`, `MM-000714`.
 - **Chưa kiểm**: từng trang `/chu-de/:slug` trên trình duyệt; hiển thị trên điện thoại thật.
 - **Tiếp theo**: sách đăng mới cần gắn chủ đề, lọc `Chưa có chủ đề` ở `/admin/sach`.
+
+### 2026-12-27 — CONFIRM-DIALOG-01 — Copy người nhận, báo đủ sách, hộp xác nhận dùng chung
+
+- **Yêu cầu (owner)**: nút copy tên, SĐT, địa chỉ người nhận; thay giao diện hộp thoại hệ thống theo mẫu khung kính mờ; báo khi đối chiếu đủ sách. Hỏi trước theo skill `grilling`, owner đồng ý mọi phương án, thêm: các nút Sao chép trong đơn báo bằng toast.
+- **Branch**: `claude/confirm-dialog` từ `dev` `d8011221`, mỗi task một commit: `ad7809dc` copy, `780ff1e5` toast đủ sách, `c99ca33f` hộp xác nhận. `docs/README.md` (dòng BILL-AMOUNT-01), `docs/specs/BILL_AMOUNT.md`, `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này nên không commit.
+- **Copy**: một dòng chỉ có giá trị, cách bằng dấu phẩy; lấy snapshot khi đã chốt, chưa chốt thì lấy bill đã lưu. `copy(value, label)` thay `copyNumber`, bỏ dòng trạng thái `.copied`.
+- **Đủ sách**: đếm số dấu chưa lưu trong hàng đợi, chỉ báo khi về 0 và mọi dòng đã tick.
+- **Hộp xác nhận**: `shared/confirm` (`Confirm.ask` trả `Promise<boolean>`, `<dialog>` native). Thay 31 chỗ ở admin và 1 ở trang Bảo mật (song ngữ, sáng/tối). `window.confirm` làm dừng trang còn hộp mới thì không, nên chỗ gọi kiểm lại trạng thái sau `await`; guard rời trang nhận thêm `Promise<boolean>`. 9 chỗ `beforeunload` giữ nguyên vì trình duyệt không cho đổi.
+- **Lỗi tìm thấy khi thử trình duyệt, đã sửa kèm test**: bấm Esc liên tiếp không có thao tác khác thì Chrome đóng hẳn form dù đã chặn `cancel`; form tự mở lại và đè lên câu hỏi. Giờ câu hỏi tự lên trên cùng khi có dialog khác đóng. Còn lại: trong ca đó mỗi lần Esc tiếp theo hỏi lại chứ không tắt được câu hỏi, dùng Enter hoặc bấm nút; chữ đã gõ không mất.
+- **Kiểm tra** (`code/frontend`): `ng test` 149 file, 1887 test đạt; `tsc -p tsconfig.spec.json` đạt; `npm run build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS (`search-bar`, `book-detail`, `order-detail`). Test mới đều đã thấy đỏ trước khi sửa.
+- **Trình duyệt local** (`127.0.0.1`, DB `me_may_dev`): copy và toast; toast đủ 5/5 đúng một lần ở DH-000018; hộp xanh và đỏ, con trỏ ban đầu, Enter, Esc, ✕, bấm khung, bấm ngoài, trả focus; rời trang bằng menu và nút Back; Enter ở ô Mã vận đơn không tự bàn giao; 375px; trang Bảo mật tiếng Việt nền sáng, tiếng Anh nền tối. Dấu tick ở DH-000018 đã bỏ lại như cũ, không lưu bill hay đổi trạng thái đơn nào.
+- **Chưa kiểm**: Safari, Firefox và điện thoại thật; chưa mở từng chỗ trong 32 chỗ trên trình duyệt (các chỗ còn lại chỉ có unit test). Backend không đổi nên không chạy test backend.
+- **Lưu ý local**: `ng serve` (HMR) có thể giữ template cũ sau khi đổi branch hoặc sửa nhiều file và báo lỗi như `ctx.copied is not a function`; khởi động lại server là hết. Server ở cổng 4200 đang gặp tình trạng này.
+- **Tiếp theo**: owner xem trên `dev` rồi merge `main`; deploy chỉ frontend, không cần biến môi trường.

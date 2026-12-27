@@ -45,7 +45,6 @@ Publication: `PUBLISHED` / `ARCHIVED`; availability: `AVAILABLE` (Còn hàng) / 
 
 M5 thay quyền Staff nhập nháp bằng STAFF chỉ đọc; mọi ghi do OWNER thực hiện. Không mở rộng quyền qua UI đơn thuần.
 
-
 ## Home theo mẫu NXB Kim Đồng
 
 Trạng thái: bố cục M0 đã được người dùng duyệt; visual chi tiết chưa khóa và Home hiện mới là shell M1. Nguồn thị giác là screenshot local do người dùng cung cấp, không phải kiểm tra website đang chạy. Các nhãn/giá trong wireframe và fixture đều là dữ liệu minh họa. Wireframe/CSV M0 chưa cập nhật bộ lọc, ba ảnh và CTA của baseline trước M2; khi có khác biệt, quy tắc hiện hành trong tài liệu này và MASTER_PLAN được ưu tiên. Chưa dựng lại visual hoặc coi sơ đồ là kiểm thử UI.
@@ -257,6 +256,9 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 
 Loading, empty, error, forbidden, not-found, unsaved changes và concurrent edit đều cần mô tả/test khi chuyển thành technical spec. Focus rõ, nút có nhãn, form có label, badge không dựa duy nhất vào màu. Public đọc được từ HTML đầu tiên theo chiến lược render đã qua spike; browser API của wishlist/clipboard không chạy trong server initialization.
 
+- Hộp xác nhận (owner 27/12, thay `window.confirm`): mọi câu hỏi có/không gọi `Confirm.ask` ở `shared/confirm`; khung kính mờ quanh thẻ trắng, icon tròn, nút hủy bên trái, nút hành động bên phải ghi đúng việc (`Bỏ thay đổi`), không ghi `OK`. Đỏ khi mất dữ liệu, con trỏ ở nút hủy; xanh khi xác nhận nghiệp vụ, con trỏ ở nút hành động. Esc, ✕, bấm ra ngoài là hủy.
+- Hộp này không dừng trang như `window.confirm`: sau khi có câu trả lời phải kiểm lại trạng thái rồi mới làm. Đóng tab hoặc tải lại trang vẫn là hộp của trình duyệt (`beforeunload`), không đổi giao diện được.
+
 ## Trạng thái triển khai M3 local
 
 Home/catalogue/combo/detail đã nối API, gallery 2–8 ảnh thật (M5), metadata/OG/404 và no-store trên local. Gallery desktop ảnh trước lớn + hai ảnh dưới, mobile một cột nội dung. Bộ lọc dùng details có thể đóng/mở, checkbox tuổi, select thể loại/kiểu bìa; URL giữ query/sort/page. M4 đã thêm wishlist theo mục trên.
@@ -287,7 +289,6 @@ hiện đơn giá và hai giá tự tính; trống hiện Chưa nhập giá và 
 Form sửa tay được; load/upload ảnh không tính lại giá, thiếu giá chặn xuất bản.
 File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng trùng tên.
 [Contract và hướng dẫn](BOOK_IMPORT.md), [schema](../context/DATA.md#format-file-import--contract-duyệt31102026).
-
 
 ## Trạng thái khởi động và tải dữ liệu — 04/11/2026
 
