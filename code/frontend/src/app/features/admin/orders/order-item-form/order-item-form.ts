@@ -37,6 +37,7 @@ import { TitleSuggest, reveal } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 import { LotPicker } from './lot-picker';
 import { OrderComboForm } from './order-combo-form';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 /** Lot of the line added last that has one, website or outside book, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail, rows: CorrectionRow[] | null) {
   const staged = rows?.filter((r) => !r.original && r.line?.lotLabel).at(-1)?.line?.lotLabel;
@@ -83,6 +84,7 @@ export class OrderItemForm {
   private readonly books = inject(BookApi);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly confirm = inject(Confirm);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private opener: HTMLElement | null = null;
@@ -762,9 +764,10 @@ export class OrderItemForm {
     const combo = this.model.sourceType === 'COMBO' && !!this.comboForm()?.dirty();
     return this.visible() && (combo || JSON.stringify(this.model) !== this.initial);
   }
-  requestClose() {
+  async requestClose(): Promise<boolean> {
     if (this.locked() || this.refreshing()) return false;
-    if (this.dirty() && !window.confirm('Bỏ thay đổi dòng sách chưa lưu?')) return false;
+    if (this.dirty() && !(await this.confirm.ask(discard('Dòng sách đang nhập chưa được lưu.')))) return false;
+    if (this.locked() || this.refreshing()) return false;
     this.close();
     return true;
   }

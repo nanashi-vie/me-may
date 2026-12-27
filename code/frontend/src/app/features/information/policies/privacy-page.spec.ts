@@ -5,6 +5,7 @@ import { POLICY_EFFECTIVE_DATE } from './policy-dates';
 import { DeviceData } from '../../../core/device-data';
 import { PublicI18n, UI_LANG_KEY } from '../../../core/i18n/public-i18n';
 import { canonical, renderPolicy } from './policy-test-setup';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 describe('PrivacyPage', () => {
   afterEach(() => {
@@ -29,39 +30,42 @@ describe('PrivacyPage', () => {
     expect(el.textContent).toContain('Meta');
   });
 
-  it('asks before clearing and does nothing when declined', () => {
+  it('asks before clearing and does nothing when declined', async () => {
     clear.mockClear();
     const { el, fixture } = render();
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     button(el).click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(clear).not.toHaveBeenCalled();
     expect(el.textContent).not.toContain('Đã xoá dữ liệu trên thiết bị này');
   });
 
-  it('clears once and confirms when accepted', () => {
+  it('clears once and confirms when accepted', async () => {
     clear.mockClear();
     const { el, fixture } = render();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     button(el).click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(clear).toHaveBeenCalledTimes(1);
     expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe('Đã xoá dữ liệu trên thiết bị này.');
   });
 
-  it('says when the browser kept some data', () => {
+  it('says when the browser kept some data', async () => {
     clear.mockClear();
     clear.mockReturnValueOnce(false);
     const { el, fixture } = render();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     button(el).click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Chưa xoá được hết dữ liệu. Bạn thử xoá dữ liệu duyệt web của trình duyệt nhé.',
     );
   });
 
-  it('renders English privacy policy and resets language immediately when clearing device data', () => {
+  it('renders English privacy policy and resets language immediately when clearing device data', async () => {
     const { el, fixture } = renderPolicy(PrivacyPage);
     const i18n = TestBed.inject(PublicI18n);
     i18n.setLang('en-US');
@@ -76,8 +80,10 @@ describe('PrivacyPage', () => {
     )!;
     expect(clearBtn).toBeTruthy();
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     clearBtn.click();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete data on this device?', yes: 'Delete data', no: 'Go back', danger: true }));
     fixture.detectChanges();
 
     expect(i18n.lang()).toBe('vi');

@@ -8,6 +8,7 @@ import { OrderApi } from '../order-api';
 import { Toast } from '../../../../shared/toast/toast';
 import { CustomerApi } from '../../customers/customer-api';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 export const detail: any = {
   id: '1',
   orderCode: 'DH-000001',
@@ -303,7 +304,7 @@ describe('OrderDetail', () => {
       const { c, params } = await start();
       c.removeRow('9');
       c.reviewCorrection();
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
       params.next(convertToParamMap({ id: '2' }));
       expect(c.correctionRows()).toBeNull();
       expect(c.reviewing()).toBe(false);
@@ -342,12 +343,12 @@ describe('OrderDetail', () => {
     it('asks before throwing staged changes away', async () => {
       const { c } = await start();
       c.removeRow('9');
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-      c.cancelCorrection();
+      const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+      await c.cancelCorrection();
       expect(confirm).toHaveBeenCalled();
       expect(c.correctionRows()).not.toBeNull();
-      confirm.mockReturnValue(true);
-      c.cancelCorrection();
+      confirm.mockResolvedValue(true);
+      await c.cancelCorrection();
       expect(c.correctionRows()).toBeNull();
       confirm.mockRestore();
     });
@@ -595,8 +596,8 @@ describe('OrderDetail', () => {
     c.actualConfirmed = true;
     c.returns[0].quantityReceived = 1;
     c.returns[0].quantityRestocked = 1;
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    c.submitAction();
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
+    await c.submitAction();
     expect(api.command.mock.calls.at(-1)![1]).toBe('return');
     vi.restoreAllMocks();
   });
@@ -1082,15 +1083,15 @@ describe('OrderDetail', () => {
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.codAmount = 12345;
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     c.selectTab('detail');
-    c.runHeaderAction('ship');
-    expect(ask).toHaveBeenCalledWith('Bill có thay đổi chưa lưu. Bỏ các thay đổi này và tiếp tục?');
+    await c.runHeaderAction('ship');
+    expect(ask).toHaveBeenCalledWith(discard('Bill có thay đổi chưa lưu. Tiếp tục sẽ bỏ các thay đổi này.'));
     expect(c.panel()).toBe('');
     expect(c.tab()).toBe('bill');
     expect(c.shippingForm()!.model.codAmount).toBe(12345);
-    ask.mockReturnValue(true);
-    c.runHeaderAction('ship');
+    ask.mockResolvedValue(true);
+    await c.runHeaderAction('ship');
     expect(c.panel()).toBe('ship');
     vi.restoreAllMocks();
   });
@@ -1190,10 +1191,33 @@ describe('OrderDetail', () => {
     c.runHeaderAction('ship');
     f.detectChanges();
     expect(f.nativeElement.querySelector('input[name=tracking]')).toBeNull();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    c.submitAction();
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
+    await c.submitAction();
     expect((api.command.mock.calls.at(-1) as any[]).slice(1, 3)).toEqual(['ship', expect.not.objectContaining({ trackingCode: expect.anything() })]);
     vi.restoreAllMocks();
+  });
+  it('hands over only after the question is answered, and not when the order went away meanwhile', async () => {
+    const { f, c, api, params } = await setup();
+    c.order.set(billable({ status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot: {}, handedOverAt: null }], shippingFee: 30000, shippingProvider: 'JNT' }));
+    await settle(f);
+    const question = () => document.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    const ship = () => {
+      c.openPanel('ship');
+      c.trackingCode = '842800765741';
+      return c.submitAction();
+    };
+    let sent = ship();
+    expect(text(question())).toContain('Đã bàn giao kiện hàng cho đơn vị vận chuyển?');
+    expect(question().classList.contains('danger')).toBe(false);
+    question().querySelector<HTMLButtonElement>('.confirm-no')!.click();
+    await sent;
+    expect(api.command).not.toHaveBeenCalled();
+
+    sent = ship();
+    params.next(convertToParamMap({ id: '2' }));
+    question().querySelector<HTMLButtonElement>('.confirm-yes')!.click();
+    await sent;
+    expect(api.command).not.toHaveBeenCalled();
   });
   it('switches between J&T and Shopee Express at handover, not to pickup', async () => {
     const { f, c, api } = await setup();
@@ -1209,8 +1233,8 @@ describe('OrderDetail', () => {
     ]);
     c.shipCarrier = 'SPX';
     c.trackingCode = 'spxvn0001';
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    c.submitAction();
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
+    await c.submitAction();
     expect((api.command.mock.calls.at(-1) as any[]).slice(1, 3)).toEqual(['ship', expect.objectContaining({ trackingCode: 'spxvn0001', shippingProvider: 'SPX' })]);
     vi.restoreAllMocks();
   });
@@ -1218,7 +1242,7 @@ describe('OrderDetail', () => {
     const { f, c } = await setup();
     c.order.set(billable({ status: 'DRAFT' }));
     await settle(f);
-    const ask = vi.spyOn(window, 'confirm');
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask');
     c.runHeaderAction('cancel');
     expect(ask).not.toHaveBeenCalled();
     expect(c.panel()).toBe('cancel');
@@ -1247,9 +1271,9 @@ describe('OrderDetail', () => {
     c.selectTab('bill');
     await settle(f);
     c.shippingForm()!.model.recipientName = 'Typed name';
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     api.detail.mockReturnValue(of(billable({ version: 4 })));
-    c.runHeaderAction('cancel');
+    await c.runHeaderAction('cancel');
     c.actionReason = 'Khách hủy';
     c.submitAction();
     await settle(f);
@@ -1264,7 +1288,7 @@ describe('OrderDetail', () => {
     c.order.set(billable());
     c.selectTab('bill');
     await settle(f);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     api.detail.mockReturnValueOnce(throwError(() => ({ status: 0 })) as any);
     c.runHeaderAction('extend-keep');
     c.mutate('extend-keep', { keepUntil: '2026-12-01' });
@@ -1447,8 +1471,8 @@ describe('OrderDetail', () => {
     expect(c.keepProgress()).toBe(100);
     expect(c.keepText()).toContain('Quá hạn');
     c.pending.set({ kind: 'command', action: 'keep', body: { version: 3, requestId: 'x' } } as any);
-    const spy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(c.canLeave()).toBe(false);
+    const spy = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    expect(await c.canLeave()).toBe(false);
     spy.mockRestore();
   });
   it('quick-created active customer is selected and archived is rejected', async () => {
@@ -1528,10 +1552,10 @@ describe('OrderDetail', () => {
     child.open();
     child.form.controls.fullName.setValue('Unsaved customer');
     child.form.markAsDirty();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(c.canLeave()).toBe(false);
+    const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    expect(await c.canLeave()).toBe(false);
     child.busy.set(true);
-    expect(c.canLeave()).toBe(false);
+    expect(await c.canLeave()).toBe(false);
     confirm.mockRestore();
   });
   describe('customer picker', () => {
@@ -1672,11 +1696,11 @@ describe('OrderDetail', () => {
     });
     it('forgets an unsaved customer when the edit panel closes or reopens', async () => {
       const { c, button, settle, type } = await editing();
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
       await type();
       button('KH-000007')!.click();
       await settle();
-      c.closePanel();
+      await c.closePanel();
       expect([c.selectedCustomer(), c.customerQ]).toEqual([null, '']);
       c.selectedCustomer.set(reader);
       c.openPanel('edit');

@@ -40,6 +40,7 @@ import {
   emptyCustomer,
 } from '../customer-models';
 import { normalizeCustomer, normalizePhone, sameSocial, validateCustomer } from '../customer-validation';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 
 @Component({
   selector: 'app-customer-form',
@@ -52,6 +53,7 @@ export class CustomerForm {
   private readonly router = inject(Router);
   readonly auth = inject(AuthService);
   private readonly destroy = inject(DestroyRef);
+  private readonly confirm = inject(Confirm);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private opener: HTMLElement | null = null;
   private submission?: Subscription;
@@ -220,16 +222,15 @@ export class CustomerForm {
       else el.removeAttribute('open');
     }
   }
-  canLeave(): boolean {
-    return (
-      !this.visible() ||
-      (!this.busy() &&
-        (!this.form.dirty ||
-          window.confirm('Bạn có thay đổi chưa được lưu. Bạn có chắc muốn thoát?')))
-    );
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.visible()) return true;
+    if (this.busy()) return false;
+    return !this.form.dirty || this.confirm.ask(discard('Thông tin khách đang nhập chưa được lưu.'));
   }
-  requestClose(): boolean {
-    if (!this.canLeave()) return false;
+  async requestClose(): Promise<boolean> {
+    const generation = this.generation;
+    if (!(await this.canLeave())) return false;
+    if (generation !== this.generation) return true;
     this.reset();
     this.opener?.focus();
     this.cancelled.emit();
@@ -250,10 +251,10 @@ export class CustomerForm {
   onBackdrop(event: MouseEvent) {
     if (event.target === this.dialog()?.nativeElement) this.requestClose();
   }
-  openDuplicate(event: Event, id: string) {
+  async openDuplicate(event: Event, id: string) {
     event.preventDefault();
     event.stopPropagation();
-    if (!this.requestClose()) return;
+    if (!(await this.requestClose())) return;
     void this.router.navigate(['/admin/customers', id]);
   }
   @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent) {
@@ -356,15 +357,12 @@ export class CustomerForm {
         error: () => this.error.set('Chưa tải được các hồ sơ trùng. Vui lòng thử lại.'),
       });
   }
-  reload() {
-    const customer = this.customer();
-    if (
-      !customer ||
-      this.busy() ||
-      !window.confirm('Tải lại sẽ bỏ thay đổi chưa lưu. Bạn có muốn tiếp tục?')
-    )
-      return;
-    const generation = this.generation;
+  async reload() {
+    const customer = this.customer(),
+      generation = this.generation;
+    if (!customer || this.busy()) return;
+    if (!(await this.confirm.ask(discard('Tải lại hồ sơ sẽ bỏ nội dung đang nhập.')))) return;
+    if (this.busy() || generation !== this.generation) return;
     this.busy.set(true);
     this.api
       .detail(customer.id)

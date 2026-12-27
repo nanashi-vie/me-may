@@ -9,10 +9,11 @@ import { FileUpload } from '../../../../shared/file-upload/file-upload';
 import { BookImportApi } from '../book-import-api';
 import { ImportedBook,ImportIssue,V5Item,ImportOptions,ImportPreview,ImportReceipt,ImportWrite } from '../book-import-models';
 import { formatAdminPriceRange } from '../book-copy';
+import { Confirm } from '../../../../shared/confirm/confirm';
 
 @Component({selector:'app-book-import',imports:[RouterLink,ReactiveFormsModule,FileUpload],templateUrl:'./book-import.html',styleUrl:'./book-import.scss'})
 export class BookImport {
-  readonly auth=inject(AuthService);private readonly api=inject(BookImportApi);private readonly destroy=inject(DestroyRef);
+  readonly auth=inject(AuthService);private readonly api=inject(BookImportApi);private readonly destroy=inject(DestroyRef);private readonly question=inject(Confirm);
   readonly fileUpload=viewChild(FileUpload);
   readonly selectedFile=signal<File|null>(null);
   readonly selectedFileLabel=computed(()=>{const f=this.selectedFile();return f?`${f.name} (${this.formatBytes(f.size)})`:'';});readonly preview=signal<ImportPreview|null>(null);readonly receipt=signal<ImportReceipt|null>(null);
@@ -150,13 +151,13 @@ export class BookImport {
     }});
   }
   display(value:unknown){return value===null||value===undefined||value===''?'—':Array.isArray(value)?value.join('; '):String(value);}
-  canLeave(){
+  canLeave():boolean|Promise<boolean>{
     if(this.pending && this.busy()) return false;
     if((!this.selectedFile()||this.receipt())&&!this.busy()&&!this.loginBusy()) return true;
     if(typeof window==='undefined') return true;
-    return window.confirm(this.pending
-      ? 'Chưa rõ kết quả ghi. Khi quay lại, chọn cùng file để kiểm tra biên nhận. Rời trang?'
-      : 'Rời trang sẽ hủy lần kiểm tra này. Bạn muốn rời trang?');
+    return this.question.ask({title:'Rời trang?',yes:'Rời trang',no:'Ở lại',danger:true,text:this.pending
+      ? 'Chưa rõ kết quả ghi. Khi quay lại, chọn cùng file để kiểm tra biên nhận.'
+      : 'Rời trang sẽ hủy lần kiểm tra này.'});
   }
   @HostListener('window:beforeunload',['$event']) beforeUnload(event:BeforeUnloadEvent){if((this.selectedFile()&&!this.receipt())||this.busy()||this.loginBusy()){event.preventDefault();event.returnValue='';}}
 }

@@ -14,6 +14,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { TopicApi, TopicDto } from '../topic-api';
 import { TopicBooksDialog } from '../topic-books-dialog/topic-books-dialog';
 import { ActionMenu } from '../../../../shared/action-menu/action-menu';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 
 export { parseBookCodes } from '../topic-api';
 
@@ -40,6 +41,7 @@ export function slugifyVietnamese(raw: string): string {
 export class TopicList implements OnInit {
   readonly auth = inject(AuthService);
   private readonly api = inject(TopicApi);
+  private readonly confirm = inject(Confirm);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly formDialogRef = viewChild<ElementRef<HTMLDialogElement>>('formDialog');
@@ -167,10 +169,8 @@ export class TopicList implements OnInit {
     this.showNativeDialog(this.formDialogRef()?.nativeElement);
   }
 
-  closeFormModal() {
-    if (this.form.dirty && !window.confirm('Thay đổi chủ đề chưa được lưu. Đóng hộp thoại?')) {
-      return;
-    }
+  async closeFormModal() {
+    if (this.form.dirty && !(await this.confirm.ask(discard('Chủ đề đang nhập chưa được lưu.')))) return;
     this.form.reset();
     this.editing.set(null);
     this.formError.set('');
@@ -178,13 +178,8 @@ export class TopicList implements OnInit {
   }
 
   onFormCancel(event: Event) {
-    if (this.form.dirty && !window.confirm('Thay đổi chủ đề chưa được lưu. Đóng hộp thoại?')) {
-      event.preventDefault();
-      return;
-    }
-    this.form.reset();
-    this.editing.set(null);
-    this.formError.set('');
+    event.preventDefault();
+    void this.closeFormModal();
   }
 
   /** Chrome closes a dialog on a second Escape without asking the page: unsaved changes bring it back. */
@@ -409,11 +404,8 @@ export class TopicList implements OnInit {
     });
   }
 
-  canLeave() {
-    if (this.form.dirty || this.orderDirty()) {
-      return window.confirm('Thay đổi chủ đề hoặc thứ tự chưa được lưu. Rời trang này?');
-    }
-    return true;
+  canLeave(): boolean | Promise<boolean> {
+    return !(this.form.dirty || this.orderDirty()) || this.confirm.ask(discard('Chủ đề hoặc thứ tự đang sửa chưa được lưu.'));
   }
 
   @HostListener('window:beforeunload', ['$event']) unload(event: BeforeUnloadEvent) {

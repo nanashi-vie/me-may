@@ -10,6 +10,7 @@ import { SHOP_TIKTOK_LIVE_URL } from '../../information/shop-info';
 import { AdminLiveStore } from './admin-live-store';
 import { LiveApi } from './live-api';
 import { AdminLive, AdminLiveClip } from './live-models';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 const MAX_CLIPS = 5;
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -55,6 +56,7 @@ export class LivePage {
   readonly store = inject(AdminLiveStore);
   private readonly api = inject(LiveApi);
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -137,8 +139,10 @@ export class LivePage {
     this.keepFocus();
   }
 
-  remove(clip: AdminLiveClip, number: number) {
-    if (this.removing() || !window.confirm(`Xóa clip ${number}? Không thể hoàn tác.`)) return;
+  async remove(clip: AdminLiveClip, number: number) {
+    if (this.removing()) return;
+    const sure = await this.confirm.ask({ title: `Xóa clip ${number}?`, text: 'Không thể hoàn tác.', yes: 'Xóa clip', danger: true });
+    if (!sure || this.removing()) return;
     this.removing.set(clip.id);
     this.error.set('');
     this.api.remove(clip.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

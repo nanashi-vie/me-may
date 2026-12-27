@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { AuthService } from './core/auth/auth.service';
 import { requireAdmin } from './core/auth/auth.guard';
 
-const pendingBookChanges: CanDeactivateFn<{ canLeave(): boolean }> = (component) =>
+const pendingBookChanges: CanDeactivateFn<{ canLeave(): boolean | Promise<boolean> }> = (component) =>
   component.canLeave();
 
 const requireOwner = () =>

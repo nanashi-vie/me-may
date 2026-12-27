@@ -10,6 +10,7 @@ import { CustomerOrderHistory } from '../../orders/customer-order-history/custom
 import { CustomerForm } from '../customer-form/customer-form';
 import { Toast } from '../../../../shared/toast/toast';
 import { ActionMenu } from '../../../../shared/action-menu/action-menu';
+import { Confirm } from '../../../../shared/confirm/confirm';
 @Component({
   selector: 'app-customer-detail',
   imports: [ActionMenu, DatePipe, RouterLink, CustomerForm, CustomerOrderHistory],
@@ -29,6 +30,7 @@ export class CustomerDetailPage {
   readonly busy = signal(false);
   readonly error = signal('');
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   readonly backQuery = this.route.snapshot.queryParams;
   readonly socialFields = SOCIAL_FIELDS;
   constructor() {
@@ -73,16 +75,19 @@ export class CustomerDetailPage {
     this.customer.set(customer);
     this.toast.show('Đã cập nhật khách hàng');
   }
-  changeCustomerStatus() {
+  async changeCustomerStatus() {
     const c = this.customer();
     if (!c || !this.owner() || this.busy()) return;
     if (
       c.status === 'ACTIVE' &&
-      !window.confirm(
-        'Bạn có chắc muốn lưu trữ khách hàng này? Thông tin khách hàng sẽ được giữ lại nhưng không còn xuất hiện trong danh sách đang hoạt động.',
-      )
+      !(await this.confirm.ask({
+        title: 'Lưu trữ khách hàng này?',
+        text: 'Thông tin khách hàng được giữ lại nhưng không còn xuất hiện trong danh sách đang hoạt động.',
+        yes: 'Lưu trữ',
+      }))
     )
       return;
+    if (this.busy() || this.customer() !== c) return;
     const epoch = this.auth.epoch();
     this.busy.set(true);
     this.error.set('');
@@ -110,7 +115,7 @@ export class CustomerDetailPage {
         },
       });
   }
-  canLeave() {
+  canLeave(): boolean | Promise<boolean> {
     const editor = this.editor();
     return !editor?.visible() || editor.requestClose();
   }

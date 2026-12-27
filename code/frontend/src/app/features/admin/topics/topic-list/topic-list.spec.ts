@@ -6,6 +6,7 @@ import { BookApi } from '../../books/book-api';
 import { BookPage, BookSummary } from '../../books/book.models';
 import { TopicApi, TopicDto } from '../topic-api';
 import { parseBookCodes, slugifyVietnamese, TopicList } from './topic-list';
+import { Confirm } from '../../../../shared/confirm/confirm';
 
 function sampleTopic(overrides: Partial<TopicDto> = {}): TopicDto {
   return {
@@ -284,7 +285,7 @@ describe('TopicList', () => {
     });
   });
 
-  it('brings the form back when a second Escape closes it by force with unsaved changes', () => {
+  it('brings the form back when a second Escape closes it by force with unsaved changes', async () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { user: () => ({ id: 1, email: 'owner@test', role: 'OWNER' }) } },
@@ -304,9 +305,20 @@ describe('TopicList', () => {
     force();
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(c.form.controls.name.value).toBe('Khoa học');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    c.closeFormModal();
-    force();
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    const escape = () => {
+      const event = new Event('cancel', { cancelable: true });
+      dialog.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    // The page answers later, so the browser must not close the form meanwhile.
+    expect(escape()).toBe(true);
+    await f.whenStable();
+    expect(c.form.controls.name.value).toBe('Khoa học');
+    ask.mockResolvedValue(true);
+    expect(escape()).toBe(true);
+    await f.whenStable();
+    expect(ask).toHaveBeenCalledTimes(2);
     expect(dialog.hasAttribute('open')).toBe(false);
   });
 

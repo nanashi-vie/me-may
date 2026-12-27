@@ -7,6 +7,7 @@ import { CustomerForm } from './customer-form';
 import { CustomerApi } from '../customer-api';
 import { AuthService, CurrentAdmin } from '../../../../core/auth/auth.service';
 import { CustomerDetail, CustomerMutation, SocialDuplicates, SocialKey } from '../customer-models';
+import { Confirm } from '../../../../shared/confirm/confirm';
 const detail: CustomerDetail = {
   id: '1',
   customerCode: 'KH-000001',
@@ -72,13 +73,13 @@ describe('CustomerForm', () => {
     expect(saved).toHaveBeenCalledTimes(1);
     expect(c.visible()).toBe(false);
   });
-  it('protects dirty dismissal and retains input on network and stale errors', () => {
+  it('protects dirty dismissal and retains input on network and stale errors', async () => {
     const { c, api } = setup();
     c.open(detail);
     c.form.controls.fullName.setValue('Changed');
     c.form.markAsDirty();
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(c.requestClose()).toBe(false);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    expect(await c.requestClose()).toBe(false);
     expect(c.visible()).toBe(true);
     api.update.mockReturnValue(
       throwError(() => ({
@@ -94,7 +95,7 @@ describe('CustomerForm', () => {
     expect(c.form.controls.fullName.value).toBe('Changed');
     expect(c.error()).toContain('kiểm tra danh sách');
   });
-  it('comes back when a second Escape closes it by force with unsaved changes', () => {
+  it('comes back when a second Escape closes it by force with unsaved changes', async () => {
     const { f, c, pending } = setup();
     c.open();
     f.detectChanges();
@@ -115,6 +116,7 @@ describe('CustomerForm', () => {
     c.cancelled.subscribe(cancelled);
     c.open();
     force(); // nothing typed: closed is closed
+    await f.whenStable();
     expect(c.visible()).toBe(false);
     expect(cancelled).toHaveBeenCalledTimes(1);
   });
@@ -195,7 +197,7 @@ describe('CustomerForm', () => {
     expect(api.create).not.toHaveBeenCalled();
     expect(api.update).not.toHaveBeenCalled();
   });
-  it('makes exactly one discard decision for a real duplicate-link click', () => {
+  it('makes exactly one discard decision for a real duplicate-link click', async () => {
     const { f, c } = setup();
     const router = TestBed.inject(Router);
     const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -219,16 +221,18 @@ describe('CustomerForm', () => {
       totalElements: 1,
     });
     f.detectChanges();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     const link = f.nativeElement.querySelector('#customer-duplicates a') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/admin/customers/2');
     link.click();
+    await f.whenStable();
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(nav).not.toHaveBeenCalled();
     expect(byUrl).not.toHaveBeenCalled();
     expect(c.visible()).toBe(true);
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     link.click();
+    await f.whenStable();
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(nav).toHaveBeenCalledWith(['/admin/customers', '2']);
     expect(c.visible()).toBe(false);

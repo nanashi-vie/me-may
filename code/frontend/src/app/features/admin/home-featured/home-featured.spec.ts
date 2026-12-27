@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HomeFeaturedEditor, HomeFeaturedConfig } from './home-featured';
 import { AuthService } from '../../../core/auth/auth.service';
 import { Toast } from '../../../shared/toast/toast';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 describe('HomeFeaturedEditor', () => {
   const sampleConfig: HomeFeaturedConfig = {
@@ -125,7 +126,7 @@ describe('HomeFeaturedEditor', () => {
     http.verify();
   });
 
-  it('keeps banner and shelf saves independent and uses one shared leave guard', () => {
+  it('keeps banner and shelf saves independent and uses one shared leave guard', async () => {
     const { fixture, component, http } = setup();
     http.expectOne('/api/v1/admin/home-featured').flush(sampleConfig);
     fixture.detectChanges();
@@ -141,8 +142,8 @@ describe('HomeFeaturedEditor', () => {
     http.expectOne('/api/v1/auth/csrf').flush({ headerName: 'X-CSRF-TOKEN', token: 'x' });
     http.expectOne('/api/v1/admin/home-featured').flush({ ...sampleConfig, version: 3 });
     expect(banners.dirty()).toBe(true);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(component.canLeave()).toBe(false);
+    const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    expect(await component.canLeave()).toBe(false);
     expect(confirm).toHaveBeenCalledTimes(1);
     confirm.mockRestore();
     http.verify();

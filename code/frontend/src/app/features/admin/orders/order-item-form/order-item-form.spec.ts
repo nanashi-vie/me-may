@@ -9,6 +9,7 @@ import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
 import { CatalogCandidate, MatchResult, OrderDetail, OrderItem } from '../order-models';
 import { startRows } from '../order-correction';
+import { Confirm } from '../../../../shared/confirm/confirm';
 function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
@@ -294,11 +295,11 @@ describe('OrderItemForm', () => {
       vi.useRealTimers();
     }
   });
-  it('cannot close dirty form while save outcome is pending', () => {
+  it('cannot close dirty form while save outcome is pending', async () => {
     const { c } = setup();
     c.open(order, item);
     c.locked.set(true);
-    expect(c.requestClose()).toBe(false);
+    expect(await c.requestClose()).toBe(false);
     expect(c.visible()).toBe(true);
   });
   it('after another device changed the order: focus goes to the reload button, then to the save button', async () => {
@@ -757,8 +758,8 @@ describe('OrderItemForm', () => {
         await t.settle();
         expect(t.c.comboForm()!.dirty()).toBe(true);
         expect(t.c.dirty()).toBe(true);
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-        expect(t.c.requestClose()).toBe(false);
+        const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+        expect(await t.c.requestClose()).toBe(false);
         expect(confirm).toHaveBeenCalledOnce();
         expect(t.c.visible()).toBe(true);
         confirm.mockRestore();

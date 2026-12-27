@@ -31,6 +31,7 @@ import { BookStatusActions } from '../book-status-actions/book-status-actions';
 import { BookAuditPanel } from '../book-audit-panel/book-audit-panel';
 import { MEDIA_LABELS, PRICE_NOTE, READING_NOTE } from '../book-copy';
 import { Toast } from '../../../../shared/toast/toast';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 @Component({
   selector: 'app-book-editor',
   providers: [BookUploadQueue],
@@ -41,6 +42,7 @@ import { Toast } from '../../../../shared/toast/toast';
 export class BookEditor {
   readonly api = inject(BookApi);
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   private readonly handoff=inject(BookDetailHandoff);
   private metadataRequests=new Subscription();
   private loadSequence=0;
@@ -664,13 +666,13 @@ export class BookEditor {
       },
     });
   }
-  canLeave() {
+  canLeave(): boolean | Promise<boolean> {
     if (this.busy() || this.otherBusy() || this.photos.processing() ||
         this.photos.rows().some(row => row.state === 'removing' || row.state === 'uploading')) return false;
     return (
       (!this.form.dirty && !this.mediaDirty() && !this.createUncertain() && !this.updateUncertain()) ||
       typeof window === 'undefined' ||
-      window.confirm('Nội dung chưa lưu sẽ mất khi rời trang. Bạn muốn rời trang?')
+      this.confirm.ask(discard('Nội dung sách đang nhập sẽ mất khi rời trang.'))
     );
   }
   @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent) {

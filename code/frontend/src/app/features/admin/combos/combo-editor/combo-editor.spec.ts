@@ -13,6 +13,7 @@ import { TopicApi } from '../../topics/topic-api';
 import { AdminHttp } from '../../../../core/auth/admin-http';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Toast } from '../../../../shared/toast/toast';
+import { Confirm } from '../../../../shared/confirm/confirm';
 
 const book = (n: number, over: Partial<ComboBook> = {}): ComboBook => ({
   bookCopyId: String(n), bookCode: 'MM-00010' + n, title: 'Sách ' + n, coverUrl: null, priceMinVnd: 100000,
@@ -215,13 +216,13 @@ describe('ComboEditor', () => {
     expect(dirty.defaultPrevented).toBe(true);
   });
 
-  it('asks before leaving with unsaved changes', () => {
+  it('asks before leaving with unsaved changes', async () => {
     const { c } = setup();
     expect(c.canLeave()).toBe(true);
     c.name.set('x');
     c.touch();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(c.canLeave()).toBe(false);
+    const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    expect(await c.canLeave()).toBe(false);
     expect(confirm).toHaveBeenCalled();
   });
 
