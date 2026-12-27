@@ -85,6 +85,13 @@ class PublicCatalogueApiTest extends CatalogueTestSupport {
   assertThat(anon.send("GET","/api/v1/admin/books",null,false).statusCode()).isEqualTo(401);
  }
 
+ @Test void anonymousCachePolicyLastsFiveMinutesWithoutASale() throws Exception {
+  var policy = tree(anon.send("GET", "/api/v1/cache-policy", null, false));
+  var now = java.time.Instant.parse(policy.path("serverNow").asString());
+  var expiry = java.time.Instant.parse(policy.path("expiresAt").asString());
+  assertThat(java.time.Duration.between(now, expiry)).isEqualTo(java.time.Duration.ofMinutes(5));
+ }
+
  @Test void anonymousCachePolicyStopsBeforeTheNextSaleTransition() throws Exception {
   jdbc.update("insert into flash_sale_campaign(name,starts_at,ends_at,created_by) values('Soon',current_timestamp+interval '10 seconds',current_timestamp+interval '1 hour',(select min(id) from admin_user))");
   var response = anon.send("GET", "/api/v1/cache-policy", null, false);

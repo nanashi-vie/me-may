@@ -14,6 +14,7 @@ import {
   ComboBook, ComboDetail, ComboStatus, ComboWrite, MAX_BOOKS, STATUS_LABELS, comboTotals, descriptionWarning, vnd,
 } from '../combo-model';
 import { ComboImages } from '../combo-images/combo-images';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 
 const bookNumber = (code: string) => /^mm-?0*(\d+)$/i.exec(code.trim())?.[1] ?? null;
 
@@ -31,6 +32,7 @@ export class ComboEditor implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   private readonly destroy = inject(DestroyRef);
   readonly images = viewChild(ComboImages);
 
@@ -135,7 +137,7 @@ export class ComboEditor implements OnInit {
       event.returnValue = '';
     }
   }
-  canLeave() { return !this.dirty() || window.confirm('Combo có thay đổi chưa lưu. Rời trang và bỏ thay đổi?'); }
+  canLeave(): boolean | Promise<boolean> { return !this.dirty() || this.confirm.ask(discard('Combo đang sửa chưa được lưu.')); }
 
   setPrice(v: number | null) { this.price.set(v); this.touch('priceVnd'); }
   toggle(list: WritableSignal<string[]>, value: string) {

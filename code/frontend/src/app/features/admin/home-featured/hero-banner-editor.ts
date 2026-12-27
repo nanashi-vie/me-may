@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import { AuthService } from '../../../core/auth/auth.service';
 import { Toast } from '../../../shared/toast/toast';
+import { Confirm, discard } from '../../../shared/confirm/confirm';
 
 interface BannerConfig {
   version: number;
@@ -54,6 +55,7 @@ export class HeroBannerEditor implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   readonly pending = computed(() => this.rows().some((r) => r.pending));
   readonly canSave = computed(
     () =>
@@ -104,14 +106,11 @@ export class HeroBannerEditor implements OnInit {
     );
     this.dirty.set(false);
   }
-  load() {
-    if (
-      this.loading() ||
-      this.saving() ||
-      this.pending() ||
-      (this.dirty() && !window.confirm('Banner có thay đổi chưa lưu. Bỏ thay đổi để tải lại?'))
-    )
-      return;
+  async load() {
+    const working = () => this.loading() || this.saving() || this.pending();
+    if (working()) return;
+    if (this.dirty() && !(await this.confirm.ask(discard('Tải lại sẽ bỏ thay đổi của banner.')))) return;
+    if (working()) return;
     this.loading.set(true);
     this.error.set('');
     const epoch = this.auth.epoch();

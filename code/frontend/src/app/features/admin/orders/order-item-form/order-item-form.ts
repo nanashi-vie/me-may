@@ -37,6 +37,7 @@ import { TitleSuggest, reveal } from './title-suggest';
 import { fold, matchCategories } from './category-match';
 import { LotPicker } from './lot-picker';
 import { OrderComboForm } from './order-combo-form';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
 /** Lot of the line added last that has one, website or outside book, so a run from one lot needs no retyping. */
 function lastLot(order: OrderDetail, rows: CorrectionRow[] | null) {
   const staged = rows?.filter((r) => !r.original && r.line?.lotLabel).at(-1)?.line?.lotLabel;
@@ -58,6 +59,8 @@ function lastManual(order: OrderDetail) {
   const manual = order.items.filter((i) => i.sourceType === 'MANUAL');
   return manual.reduce<OrderItem | null>((a, i) => (!a || i.addedAt >= a.addedAt ? i : a), null);
 }
+/** Fields a new line takes over from the one before, or from today; easy to leave wrong without noticing. */
+type CarriedField = 'lotLabel' | 'categoryText' | 'soldOn';
 type FormLine = Omit<ItemWrite, 'version' | 'requestId'>;
 /** What was typed for one source, kept while the other one is shown. */
 interface SourceDraft {
@@ -81,6 +84,7 @@ export class OrderItemForm {
   private readonly books = inject(BookApi);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly confirm = inject(Confirm);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private opener: HTMLElement | null = null;
@@ -149,6 +153,8 @@ export class OrderItemForm {
   readonly categoryOpen = signal(false);
   readonly categoryActive = signal(0);
   readonly categoryTouched = signal(false);
+  /** Carried fields nobody has touched for this line yet. */
+  private readonly untouched = signal<readonly CarriedField[]>([]);
   today = shopDay();
   private initial = '';
   constructor() {
@@ -238,6 +244,7 @@ export class OrderItemForm {
       categoryText: category?.categoryName ?? '',
       saveToCatalogue: false,
     };
+    this.markCarried();
     this.categoryOpen.set(false);
     this.categoryTouched.set(false);
     this.categories.set([]);
@@ -255,6 +262,23 @@ export class OrderItemForm {
     this.q = (staged && item?.sourceType === 'CATALOG' && item.bookCodeSnapshot) || '';
     if (this.model.sourceType !== 'MANUAL') this.search();
     this.wantFocus.set(!item);
+  }
+  private markCarried() {
+    this.untouched.set(this.item ? [] : ['lotLabel', 'categoryText', 'soldOn']);
+  }
+  touched(field: CarriedField) {
+    this.untouched.update((all) => all.filter((f) => f !== field));
+  }
+  prefilled(field: CarriedField) {
+    return this.untouched().includes(field) && !!this.model[field];
+  }
+  lotChanged(name: string) {
+    this.model.lotLabel = name;
+    this.touched('lotLabel');
+  }
+  soldOnChanged(day: string) {
+    this.model.soldOn = day;
+    this.touched('soldOn');
   }
   reloadLots() {
     this.api
@@ -423,12 +447,14 @@ export class OrderItemForm {
     return this.model.categoryCode ? this.categories() : matchCategories(this.categories(), this.model.categoryText);
   }
   categoryTyped(text: string) {
+    this.touched('categoryText');
     this.model.categoryText = text;
     this.model.categoryCode = null;
     this.categoryActive.set(0);
     this.categoryOpen.set(true);
   }
   categoryPicked(o: TaxonomyOption) {
+    this.touched('categoryText');
     this.model.categoryCode = o.code;
     this.model.categoryText = o.label;
     this.categoryOpen.set(false);
@@ -481,6 +507,7 @@ export class OrderItemForm {
   /** An outside book entered before: the book itself is filled in, what was agreed this time (price, lot) is not. */
   titlePicked(t: ManualTitle) {
     this.titleChanged(t.title);
+    this.touched('categoryText');
     this.model.unitWeightGrams = t.unitWeightGrams;
     this.model.categoryCode = t.categoryCode;
     this.model.categoryText = t.categoryCode
@@ -718,6 +745,7 @@ export class OrderItemForm {
       confirmed: false,
       saveToCatalogue: false,
     });
+    this.markCarried();
     this.ngForm()?.form.markAsUntouched();
     this.categoryTouched.set(false);
     this.check('');
@@ -736,9 +764,10 @@ export class OrderItemForm {
     const combo = this.model.sourceType === 'COMBO' && !!this.comboForm()?.dirty();
     return this.visible() && (combo || JSON.stringify(this.model) !== this.initial);
   }
-  requestClose() {
+  async requestClose(): Promise<boolean> {
     if (this.locked() || this.refreshing()) return false;
-    if (this.dirty() && !window.confirm('Bỏ thay đổi dòng sách chưa lưu?')) return false;
+    if (this.dirty() && !(await this.confirm.ask(discard('Dòng sách đang nhập chưa được lưu.')))) return false;
+    if (this.locked() || this.refreshing()) return false;
     this.close();
     return true;
   }

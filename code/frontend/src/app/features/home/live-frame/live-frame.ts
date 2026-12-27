@@ -70,7 +70,7 @@ export class LiveFrame {
     effect(() => {
       const src = this.src();
       if (!this.open()) return;
-      const clip = this.prefersReducedMotion() ? null : src;
+      const clip = this.prefersReducedMotion() || this.savesData() ? null : src;
       this.playing.set(clip);
       this.resting.set(!clip);
       this.sounding.set(!!untracked(this.session.current)?.clip?.sound);
@@ -178,5 +178,12 @@ export class LiveFrame {
 
   private prefersReducedMotion() {
     return this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+  }
+
+  /** A clip is about 1.4 MB. Safari and Firefox do not tell, and play it. */
+  private savesData() {
+    const network = (this.doc.defaultView?.navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+      ?.connection;
+    return !!network?.saveData || /2g|3g/.test(network?.effectiveType ?? '');
   }
 }

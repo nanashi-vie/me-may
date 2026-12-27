@@ -9,6 +9,7 @@ import { BookApi } from '../../books/book-api';
 import { OrderApi } from '../order-api';
 import { CatalogCandidate, MatchResult, OrderDetail, OrderItem } from '../order-models';
 import { startRows } from '../order-correction';
+import { Confirm } from '../../../../shared/confirm/confirm';
 function setup() {
   const api = {
     catalog: vi.fn(() => of({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })),
@@ -294,11 +295,11 @@ describe('OrderItemForm', () => {
       vi.useRealTimers();
     }
   });
-  it('cannot close dirty form while save outcome is pending', () => {
+  it('cannot close dirty form while save outcome is pending', async () => {
     const { c } = setup();
     c.open(order, item);
     c.locked.set(true);
-    expect(c.requestClose()).toBe(false);
+    expect(await c.requestClose()).toBe(false);
     expect(c.visible()).toBe(true);
   });
   it('after another device changed the order: focus goes to the reload button, then to the save button', async () => {
@@ -757,8 +758,8 @@ describe('OrderItemForm', () => {
         await t.settle();
         expect(t.c.comboForm()!.dirty()).toBe(true);
         expect(t.c.dirty()).toBe(true);
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-        expect(t.c.requestClose()).toBe(false);
+        const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+        expect(await t.c.requestClose()).toBe(false);
         expect(confirm).toHaveBeenCalledOnce();
         expect(t.c.visible()).toBe(true);
         confirm.mockRestore();
@@ -1564,6 +1565,93 @@ describe('OrderItemForm', () => {
       await settle(f);
       expect(box(f)).not.toBeNull();
       expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: null }));
+    });
+  });
+  describe('marks what the form filled in from the line before', () => {
+    const last = { ...item, addedAt: '2026-12-20T00:00:00Z', categoryCode: 'HISTORY', categoryName: 'Lịch sử' } as OrderItem;
+    const keeping = { status: 'KEEPING', version: 2, items: [last] } as OrderDetail;
+    async function opened(over: Partial<OrderDetail> = {}, edit: OrderItem | null = null) {
+      const t = setup();
+      const render = async () => {
+        t.f.changeDetectorRef.markForCheck();
+        t.f.detectChanges();
+        await t.f.whenStable();
+        t.f.detectChanges();
+      };
+      const box = (name: string) => t.f.nativeElement.querySelector(`input[name=${name}]`) as HTMLInputElement;
+      const type = async (name: string, value: string) => {
+        box(name).value = value;
+        box(name).dispatchEvent(new Event('input'));
+        await render();
+      };
+      const marked = () => {
+        const fields = [...t.f.nativeElement.querySelectorAll('.prefilled')] as HTMLElement[];
+        for (const field of fields) expect(field.textContent).toContain('Nhập sẵn');
+        return fields.map((field) => field.querySelector('input')!.name);
+      };
+      t.c.open({ ...keeping, ...over }, edit);
+      await render();
+      return { ...t, render, box, type, marked };
+    }
+    it('marks lot, category and date but not what comes with the book', async () => {
+      const { marked } = await opened();
+      expect(marked()).toEqual(['lot', 'category', 'soldOn']);
+    });
+    it('marks nothing that is still empty', async () => {
+      const { marked } = await opened({ items: [] });
+      expect(marked()).toEqual(['soldOn']);
+    });
+    it('clears each mark once that field is changed or chosen again, and never blocks saving', async () => {
+      const { c, marked, type, render, box, f } = await opened();
+      Object.assign(c.model, { title: 'Sách mới', unitPriceVnd: 1000, unitWeightGrams: 10 });
+      expect(c.valid()).toBe(true);
+      await type('soldOn', '2026-12-01');
+      expect(marked()).toEqual(['lot', 'category']);
+      box('lot').click();
+      await render();
+      ([...f.nativeElement.querySelectorAll('#item-lot-list li')] as HTMLElement[]).find((li) => li.textContent!.trim() === 'Lô 1')!.click();
+      await render();
+      expect(marked()).toEqual(['category']);
+      await type('category', 'Lịch');
+      expect(marked()).toEqual([]);
+    });
+    it('does not mark a category that came with a picked outside book', async () => {
+      const { c, marked, render } = await opened();
+      c.titlePicked({ title: 'Cũ', unitWeightGrams: 10, categoryCode: 'PICTURE_BOOK', categoryName: 'Picture book', unitPriceVnd: 5 } as any);
+      await render();
+      expect(marked()).toEqual(['lot', 'soldOn']);
+    });
+    it('marks nothing when a saved line is edited', async () => {
+      const { marked } = await opened({}, { ...last, soldOn: '2026-12-01' } as OrderItem);
+      expect(marked()).toEqual([]);
+    });
+    it('marks the kept values again for the next book', async () => {
+      const { c, marked, type, render } = await opened();
+      await type('soldOn', '2026-12-01');
+      await type('lot', 'Lô 3');
+      c.categoryPicked({ code: 'PICTURE_BOOK', label: 'Picture book', sortOrder: 2 });
+      Object.assign(c.model, { title: 'Sách mới', unitPriceVnd: 1000, unitWeightGrams: 10 });
+      await render();
+      expect(marked()).toEqual([]);
+      c.submit(true);
+      c.done();
+      await render();
+      expect(marked()).toEqual(['lot', 'category', 'soldOn']);
+    });
+    it('marks lot and date of a combo, and a change there counts for the other sources', async () => {
+      const { c, marked, type, render } = await opened();
+      c.model.sourceType = 'COMBO';
+      c.sourceChanged();
+      await render();
+      expect(marked()).toEqual(['lot', 'comboSoldOn']);
+      await type('comboSoldOn', '2026-12-01');
+      expect(marked()).toEqual(['lot']);
+      c.model.sourceType = 'MANUAL';
+      c.sourceChanged();
+      await render();
+      const shown = marked();
+      expect(shown).toContain('category');
+      expect(shown).not.toContain('soldOn');
     });
   });
 });

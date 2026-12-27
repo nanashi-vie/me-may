@@ -10,6 +10,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { CustomerApi } from './customer-api';
 import { CustomerForm } from './customer-form/customer-form';
 import { CustomerDetailPage } from './customer-detail/customer-detail';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 describe('Customer route reuse', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -63,11 +64,11 @@ describe('Customer route reuse', () => {
       .componentInstance as CustomerForm;
     editor.form.controls.note.setValue('Draft for 2');
     editor.form.markAsDirty();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     await harness.navigateByUrl('/admin/customers/1');
     expect(TestBed.inject(Router).url).toBe('/admin/customers/2');
     expect(editor.visible()).toBe(true);
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     const reused = await harness.navigateByUrl('/admin/customers/1', CustomerDetailPage);
     expect(reused).toBe(current);
     expect(editor.visible()).toBe(false);
@@ -78,7 +79,7 @@ describe('Customer route reuse', () => {
     harness.detectChanges();
     editor.form.controls.note.setValue('Query draft');
     editor.form.markAsDirty();
-    confirm.mockReturnValue(false);
+    confirm.mockResolvedValue(false);
     await harness.navigateByUrl('/admin/customers/1?q=lan');
     expect(TestBed.inject(Router).url).toBe('/admin/customers/1');
   });

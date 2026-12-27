@@ -41,6 +41,9 @@ tự gia hạn. Web không tự bật, không có lịch đặt trước, không
 - Nhớ trong `localStorage` khóa `memay.live.v1`: `{"sound":"off","heard":"<startsAt>"}`. Nút xóa dữ liệu ở trang bảo mật
   xóa khóa này. Bị chặn hoặc hỏng thì coi như chưa chọn gì.
 
+**Tiết kiệm dữ liệu (26/12).** Máy bật tiết kiệm dữ liệu hoặc báo mạng 2G/3G thì khung chỉ hiện poster, không tải clip, giống
+khi bật giảm chuyển động. Trình duyệt không cho biết (Safari, Firefox) thì vẫn phát.
+
 **Đọc trạng thái.** HTML SSR và `GET /home` không chứa trạng thái live. Sau sự kiện `load`, trình duyệt gọi
 `GET /api/v1/live`, gọi lại mỗi 60 giây khi tab đang hiện, và gọi ngay khi quay lại tab. Lỗi thì giữ câu trả
 lời cũ và không báo khách (không chuyển sang trang mất kết nối). Qua `endsAt` theo giờ server thì khung tự ẩn.
@@ -54,7 +57,7 @@ Chỉ OWNER. Có trên mọi trang admin, không có ở trang đăng nhập.
 |---|---|
 | Rộng hơn 768px | Trong sidebar, dưới logo, không cuộn theo menu |
 | Sidebar thu gọn | Nút tròn; đang live thì nút đỏ, bấm mở bảng nhỏ bên cạnh |
-| Tối đa 768px | Thanh dính mép trên; thông báo nổi lùi xuống dưới thanh |
+| Tối đa 768px | Trong thanh dính mép trên, cạnh `☰` và logo; thông báo nổi lùi xuống dưới thanh |
 
 - Chưa live: `Bắt đầu live`. Đang live: dòng trạng thái, `Kết thúc`, `+1 giờ`.
 - Dòng trạng thái theo TikTok: [bảng ở dưới](#tự-tắt-và-tự-gia-hạn-theo-tiktok). Vừa tự tắt thì hiện `Đã tự tắt HH:mm theo TikTok`, chữ

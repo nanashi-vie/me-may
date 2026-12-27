@@ -4,6 +4,7 @@ import { DeviceData } from '../../../core/device-data';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { POLICY_EFFECTIVE_DATE } from './policy-dates';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 @Component({
   selector: 'app-privacy-page',
@@ -27,6 +28,7 @@ export class PrivacyPage {
     return '';
   });
   private readonly deviceData = inject(DeviceData);
+  private readonly confirm = inject(Confirm);
 
   constructor() {
     const meta = inject(PageMetadata);
@@ -38,8 +40,16 @@ export class PrivacyPage {
     effect(syncMeta);
   }
 
-  clearDeviceData(): void {
-    if (!globalThis.confirm?.(this.i18n.t().info.privacyClearConfirm)) return;
+  async clearDeviceData() {
+    const info = this.i18n.t().info;
+    const sure = await this.confirm.ask({
+      title: info.privacyClearTitle,
+      text: info.privacyClearConfirm,
+      yes: info.privacyClearYes,
+      no: info.privacyClearNo,
+      danger: true,
+    });
+    if (!sure) return;
     this.statusCode.set(this.deviceData.clear() ? 'done' : 'fail');
   }
 }

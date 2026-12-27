@@ -18,12 +18,12 @@ trong [DESIGN](../product/DESIGN.md#catalogue--collection--desktop-và-mobile-ch
 | Trình độ đọc | `level` (lặp) | `PRE_A1`…`C2` | có (cập nhật 21/12) |
 | Tương tác | `feature` (lặp) | mã `book_feature` | có (cập nhật 21/12) |
 | Chủ đề | `topic` (lặp) | slug | có (cập nhật 21/12) |
-| Kiểu bìa (chip trên lưới) | `binding` | `PAPERBACK`, `HARDCOVER` | — |
+| Kiểu bìa | `binding` | `PAPERBACK`, `HARDCOVER` | — |
 
 - Trong một mục là **hoặc**, giữa các mục là **và**. Đổi bộ lọc về trang 1; đổi Danh mục giữ bộ lọc khác.
 - Giá so theo giá khách thấy: giá Flash Sale đang chạy, nếu không thì giá thấp nhất. Mốc dưới thuộc
   khoảng, mốc trên thuộc khoảng sau (50.000đ nằm ở 50–100k). Sắp xếp giá không đổi.
-- Chip kiểu bìa hiện ở mọi kết quả trừ khi chọn Board book. `HARDCOVER` tính cả Board book, vì loại này
+- Chọn kiểu bìa hiện ở mọi kết quả trừ khi chọn Board book: chip trên lưới ở desktop, trong bảng `Bộ lọc` ở mobile (26/12). `HARDCOVER` tính cả Board book, vì loại này
   chỉ có bìa cứng và không lưu `binding`; với `category=BOARD_BOOK` thì bỏ qua `binding`.
 - `/api/v1/taxonomy` công khai chỉ trả trình độ và tương tác có ít nhất một sách đang đăng (Chủ đề đã vậy).
   Taxonomy quản trị giữ đủ.

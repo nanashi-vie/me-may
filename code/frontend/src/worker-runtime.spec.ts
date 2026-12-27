@@ -333,6 +333,72 @@ describe('public edge cache', () => {
     );
     expect(storage.put).toHaveBeenCalledTimes(2);
   });
+  const policy = (seconds: number) =>
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        enabled: true,
+        serverNow: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
+      }),
+    );
+  const page = async () =>
+    new Response('<html>page</html>', { headers: { 'content-type': 'text/html' } });
+  const visit = (path: string, storage: ReturnType<typeof cache>) =>
+    handleWorkerRequest(
+      new Request(env.MEMAY_SITE_ORIGIN + path),
+      { ...env, MEMAY_PUBLIC_CACHE: 'true' },
+      page,
+      storage,
+    );
+
+  it.each([
+    '/',
+    '/sach',
+    '/sach?category=PICTURE_BOOK',
+    '/sach?page=2',
+    '/sach?category=PICTURE_BOOK&page=2',
+    '/sach/365-stories-mm-000767',
+    '/combo-sach',
+    '/combo-sach?page=2',
+    '/combo-sach/tron-bo-cb-000001',
+  ])('keeps %s for the visitors after the first', async (path) => {
+    const storage = cache();
+    policy(300);
+    expect((await visit(path, storage)).headers.get('x-memay-cache')).toBe('MISS');
+    expect((await visit(path, storage)).headers.get('x-memay-cache')).toBe('HIT');
+  });
+
+  it.each([
+    '/sach?q=bible',
+    '/sach?category=PICTURE_BOOK&binding=HARDCOVER',
+    '/sach?sort=price_asc',
+    '/sach?page=2&page=3',
+    '/sach?category=%3Cscript%3E',
+    '/sach?page=0',
+    '/sach/365-stories-mm-000767?fbclid=1',
+    '/combo-sach?category=PICTURE_BOOK',
+    '/flash-sale',
+    '/chu-de/giang-sinh',
+  ])('renders %s for every visitor', async (path) => {
+    const storage = cache();
+    policy(300);
+    await visit(path, storage);
+    expect(storage.put).not.toHaveBeenCalled();
+  });
+
+  it('keeps a page for five minutes at most and never past the next sale change', async () => {
+    const seconds = async (allowed: number) => {
+      const storage = cache();
+      policy(allowed);
+      await visit('/sach', storage);
+      const stored = storage.put.mock.calls[0][1];
+      return Number(/max-age=(\d+)/.exec(stored.headers.get('cache-control')!)![1]);
+    };
+    expect(await seconds(3600)).toBeGreaterThan(290);
+    expect(await seconds(3600)).toBeLessThanOrEqual(300);
+    expect(await seconds(40)).toBeLessThanOrEqual(40);
+  });
+
   it('does not cache errors, cookies, disabled policy or a crossed sale boundary', async () => {
     const storage = cache();
     for (const response of [

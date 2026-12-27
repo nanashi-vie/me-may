@@ -46,6 +46,56 @@ class CustomerIntegrationTest extends CatalogueTestSupport {
   assertThat(tree(a.send("GET",BASE+"/duplicates?phone=0987123456&excludeId="+c.path("id").asString(),null,false)).path("totalElements").asLong()).isEqualTo(1);
   var update=body("Lan renamed","0987123456");update.put("version",1);assertThat(a.send("PUT",path,json(update),true).statusCode()).isEqualTo(200);
  }
+ private String social(String query){return BASE+"/duplicates/social?"+query;}
+ private static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ /** Same channel only; case, a leading @ and extra spaces do not matter, accents do. */
+ @Test void socialLookupMatchesTheSameAccountOnTheSameChannel()throws Exception{
+  var a=ownerApi();var b=body("Lan","0987123456");b.put("tiktokId","@Lan.Books");b.put("facebookName","Đặng  Lan");var c=tree(a.send("POST",BASE,json(b),true));String id=c.path("id").asString();
+  a.send("PATCH",BASE+"/"+id+"/status",json(Map.of("status","ARCHIVED","version",0)),true);
+  var found=tree(a.send("GET",social("tiktokId=lan.books&facebookName="+enc("@đặng lan")),null,false));
+  assertThat(found.size()).isEqualTo(2);
+  assertThat(found.get(0).path("field").asString()).isEqualTo("tiktokId");assertThat(found.get(0).path("totalElements").asLong()).isEqualTo(1);
+  var match=found.get(0).path("items").get(0);assertThat(match.path("id").asString()).isEqualTo(id);assertThat(match.path("phone").asString()).isEqualTo("0987123456");assertThat(match.path("status").asString()).isEqualTo("ARCHIVED");
+  assertThat(found.get(1).path("field").asString()).isEqualTo("facebookName");
+  for(String q:List.of("threadsId=lan.books&instagramId=lan.books&zaloName=lan.books","tiktokId=lan","facebookName="+enc("Đăng Lan"),"tiktokId=lan.books&excludeId="+id,"tiktokId=","tiktokId=%25",""))
+   assertThat(tree(a.send("GET",social(q),null,false)).size()).as(q).isZero();
+  assertThat(a.send("GET",social("tiktokId="+enc("https://tiktok.com/@lan")),null,false).statusCode()).isEqualTo(400);
+  jdbc.update("update customer set deleted_at=now() where id=?",Long.parseLong(id));
+  assertThat(tree(a.send("GET",social("tiktokId=lan.books"),null,false)).size()).isZero();
+  a.login("staff@catalogue.test");assertThat(a.send("GET",social("tiktokId=x"),null,false).statusCode()).isEqualTo(200);
+  assertThat(new AdminHttpClient(port).send("GET",social("tiktokId=x"),null,false).statusCode()).isEqualTo(401);
+ }
+ /** The live database may use the C locale, which lowers ASCII only. */
+ @Test void databaseAndCodeAgreeOnTheSameAccountInAnyLocale(){
+  for(String collation:List.of("","collate \"C\""))for(String v:List.of("@ĐẶNG  Ầ É"," @ Lan\u00A0Books ","ĐẶNG","@","İ x","lan_%"))
+   assertThat(jdbc.queryForObject("select "+CustomerRepository.SOCIAL_KEY.formatted("(?::text "+collation+")"),String.class,v)).as(collation+v).isEqualTo(CustomerValidation.socialKey(v));
+  assertThat(CustomerValidation.sameSocial("@ĐẶNG Lan","đặng  lan")).isTrue();assertThat(CustomerValidation.sameSocial("Lan","Lân")).isFalse();
+ }
+ @Test void socialDuplicatesNeedAConfirmationBoundToTheValue()throws Exception{
+  var a=ownerApi();
+  for(String field:List.of("zaloName","tiktokId","threadsId","facebookName","instagramId")){
+   var b=body("Lan",null);b.put(field,"@Lan "+field);assertThat(a.send("POST",BASE,json(b),true).statusCode()).as(field).isEqualTo(201);
+   b.put(field,"lan "+field);var dup=a.send("POST",BASE,json(b),true);assertThat(dup.statusCode()).as(field).isEqualTo(409);
+   assertThat(tree(dup).path("error").asString()).isEqualTo("CUSTOMER_SOCIAL_DUPLICATE");assertThat(tree(dup).path("socialDuplicates").get(0).path("field").asString()).isEqualTo(field);assertThat(tree(dup).has("duplicates")).isFalse();
+   b.put("confirmedSocial",Map.of(field,"someone else"));assertThat(a.send("POST",BASE,json(b),true).statusCode()).as(field).isEqualTo(409);
+   b.put("confirmedSocial",Map.of(field,"lan "+field));assertThat(a.send("POST",BASE,json(b),true).statusCode()).as(field).isEqualTo(201);
+  }
+ }
+ @Test void oneRefusalNamesThePhoneAndEveryAccountInUse()throws Exception{
+  var a=ownerApi();var b=body("Lan","0987123456");b.put("tiktokId","lan.tik");b.put("instagramId","lan.insta");a.send("POST",BASE,json(b),true);
+  var both=tree(a.send("POST",BASE,json(b),true));assertThat(both.path("error").asString()).isEqualTo("CUSTOMER_PHONE_DUPLICATE");
+  assertThat(both.path("duplicates").path("totalElements").asLong()).isEqualTo(1);assertThat(both.path("socialDuplicates").size()).isEqualTo(2);
+  b.put("confirmDuplicatePhone",true);b.put("confirmedPhone","0987123456");b.put("confirmedSocial",Map.of("tiktokId","lan.tik"));
+  var left=tree(a.send("POST",BASE,json(b),true));assertThat(left.path("error").asString()).isEqualTo("CUSTOMER_SOCIAL_DUPLICATE");assertThat(left.path("socialDuplicates").size()).isEqualTo(1);assertThat(left.path("socialDuplicates").get(0).path("field").asString()).isEqualTo("instagramId");
+  b.put("confirmedSocial",Map.of("tiktokId","lan.tik","instagramId","lan.insta"));assertThat(a.send("POST",BASE,json(b),true).statusCode()).isEqualTo(201);
+ }
+ @Test void editingChecksOnlyTheAccountsThatChange()throws Exception{
+  var a=ownerApi();jdbc.update("insert into customer(full_name,tiktok_id,threads_id) values('Old','lan.tik','lan.thr')");
+  var b=body("Lan",null);b.put("tiktokId","lan.tik");b.put("confirmedSocial",Map.of("tiktokId","lan.tik"));var c=tree(a.send("POST",BASE,json(b),true));String path=BASE+"/"+c.path("id").asString();
+  b.remove("confirmedSocial");b.put("tiktokId","@Lan.tik");b.put("note","x");b.put("version",0);assertThat(a.send("PUT",path,json(b),true).statusCode()).isEqualTo(200);
+  b.put("threadsId","lan.thr");b.put("version",1);var dup=a.send("PUT",path,json(b),true);assertThat(dup.statusCode()).isEqualTo(409);assertThat(tree(dup).path("socialDuplicates").size()).isEqualTo(1);
+  b.put("confirmedSocial",Map.of("threadsId","lan.thr"));assertThat(a.send("PUT",path,json(b),true).statusCode()).isEqualTo(200);
+ }
  /** Names typed or pasted on a Mac may arrive with the accents as separate characters. */
  @Test void decomposedNamesAreFoundAndStoredComposed()throws Exception{
   var a=ownerApi();String nfd=Normalizer.normalize("Hương Giang",Normalizer.Form.NFD);

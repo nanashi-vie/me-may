@@ -1180,7 +1180,7 @@
                   type="button"
                   class="text-button"
                   [attr.aria-label]="'Sao chép khai giá ' + f.declaredValue"
-                  (click)="copyNumber(f.declaredValue, 'khai giá')"
+                  (click)="copy(f.declaredValue, 'khai giá')"
                 >
                   Sao chép
                 </button>
@@ -1196,7 +1196,7 @@
                   type="button"
                   class="text-button"
                   [attr.aria-label]="'Sao chép COD ' + cod"
-                  (click)="copyNumber(cod, 'COD')"
+                  (click)="copy(cod, 'COD')"
                 >
                   Sao chép
                 </button>
@@ -1207,7 +1207,19 @@
           </div>
         </ng-template>
         <section class="card delivery-card" aria-labelledby="delivery-title">
-          <h2 id="delivery-title">Giao hàng</h2>
+          <div class="card-head">
+            <h2 id="delivery-title">Giao hàng</h2>
+            @if (recipientText()) {
+              <button
+                type="button"
+                class="secondary small copy-recipient"
+                aria-label="Sao chép tên, SĐT và địa chỉ người nhận"
+                (click)="copy(recipientText(), 'thông tin người nhận')"
+              >
+                Sao chép người nhận
+              </button>
+            }
+          </div>
           @if (shipment(); as s) {
             <dl class="facts">
               <div>
@@ -1318,7 +1330,6 @@
               </button>
             }
           }
-          <p class="copied" role="status" aria-live="polite">{{ copied() }}</p>
           @if (d.shipments.length) {
             <details>
               <summary>Lịch sử giao hàng</summary>

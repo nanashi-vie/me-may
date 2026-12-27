@@ -24,12 +24,6 @@
   }
 }
 
-@media (max-width: 768px) {
-  .sidebar-toggle {
-    display: none;
-  }
-}
-
 /* Names of the icons. Fixed, because the scrolling sidebar would cut them off. */
 .sidebar-tip {
   position: fixed;

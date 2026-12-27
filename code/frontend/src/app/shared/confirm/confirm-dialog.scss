@@ -1,0 +1,97 @@
+// A see-through frame around a solid card. The tokens come from the layout it opens in; the public one has a dark theme.
+.confirm {
+  --tone: var(--admin-primary, #2563eb);
+  --tone-hover: var(--admin-primary-hover, #1d4ed8);
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--surface) 80%, transparent);
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 24px 64px rgb(16 24 40 / 28%);
+  color: var(--ink);
+  overscroll-behavior: contain;
+
+  &.danger {
+    --tone: var(--admin-danger, #d92d20);
+    --tone-hover: var(--admin-danger-hover, #b42318);
+  }
+  &::backdrop { background: rgb(16 24 40 / 34%); }
+}
+.confirm-card {
+  position: relative;
+  padding: 32px 24px 24px;
+  border-radius: 21px;
+  background: var(--surface);
+  text-align: center;
+
+  h2 { margin: 24px 0 8px; font: 700 1.3rem/1.35 var(--font-sans); overflow-wrap: anywhere; text-wrap: balance; }
+  p { margin: 0 auto; max-width: 42ch; color: var(--muted); font-size: 0.95rem; line-height: 1.5; overflow-wrap: anywhere; }
+}
+.confirm-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface));
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--tone) 9%, var(--surface));
+  color: var(--tone);
+}
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 24px;
+
+  button {
+    min-height: 46px;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font: 700 0.95rem/1.3 var(--font-sans);
+  }
+}
+.confirm-no {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  &:hover { border-color: var(--muted); background: var(--surface); }
+}
+.confirm-yes {
+  border: 1px solid var(--tone);
+  background: var(--tone);
+  color: #fff;
+  &:hover { border-color: var(--tone-hover); background: var(--tone-hover); }
+}
+.confirm-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  &:hover { background: var(--surface-hover); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .confirm[open] { animation: confirm-in 160ms ease-out; }
+  @keyframes confirm-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .confirm { background: var(--surface-soft); }
+}

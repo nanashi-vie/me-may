@@ -62,4 +62,27 @@ class PublicCacheInvalidationTest {
         successful.flush();
         assertThat(successful.pending()).isFalse();
     }
+
+    @Test
+    void purgesOnceMoreSoAPageRenderedDuringThePurgeDoesNotStay() throws Exception {
+        var client = org.mockito.Mockito.mock(java.net.http.HttpClient.class);
+        var response = org.mockito.Mockito.mock(java.net.http.HttpResponse.class);
+        org.mockito.Mockito.when(client.send(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(response);
+        org.mockito.Mockito.when(response.statusCode()).thenReturn(200);
+        org.mockito.Mockito.when(response.body()).thenReturn("{\"success\":true}");
+        var seconds = new java.util.concurrent.atomic.AtomicLong();
+        var cache = new PublicCacheInvalidation("a".repeat(32), "test-token", new tools.jackson.databind.ObjectMapper(),
+                client, () -> seconds.get() * 1_000_000_000L);
+        cache.changed();
+        for (int purges : new int[] { 1, 2, 2 }) {
+            cache.flush();
+            cache.flush();
+            org.mockito.Mockito.verify(client, org.mockito.Mockito.times(purges)).send(
+                    org.mockito.ArgumentMatchers.any(),
+                    org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<String>>any());
+            seconds.addAndGet(12);
+        }
+    }
 }

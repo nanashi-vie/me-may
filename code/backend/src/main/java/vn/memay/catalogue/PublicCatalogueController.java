@@ -137,13 +137,16 @@ public class PublicCatalogueController {
         return catalogue.home();
     }
 
+    /** How long the edge may keep a page. A purge follows every change, so this bounds a purge that failed. */
+    private static final java.time.Duration PAGE_CACHE = java.time.Duration.ofMinutes(5);
+
     @GetMapping("/cache-policy")
     public java.util.Map<String, Object> cachePolicy() {
         java.time.Instant now = jdbc.queryForObject("select current_timestamp", (r, n) -> r.getTimestamp(1).toInstant());
         List<java.sql.Timestamp> transitions = jdbc.queryForList(
                 "select t from flash_sale_campaign, unnest(array[starts_at, ends_at]) t where t>current_timestamp order by t limit 1",
                 java.sql.Timestamp.class);
-        java.time.Instant expires = now != null ? now.plusSeconds(30) : java.time.Instant.now().plusSeconds(30);
+        java.time.Instant expires = (now != null ? now : java.time.Instant.now()).plus(PAGE_CACHE);
         for (java.sql.Timestamp transition : transitions)
             if (transition != null && transition.toInstant().isBefore(expires)) expires = transition.toInstant();
         return java.util.Map.of("enabled", publicCache.enabled(), "expiresAt", expires.toString(),

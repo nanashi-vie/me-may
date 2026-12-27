@@ -10,6 +10,7 @@ import { Page } from '../../orders/order-models';
 import { ComboApi, ComboFilter } from '../combo-api';
 import { ComboStatus, ComboSummary, STATUS_LABELS, vnd } from '../combo-model';
 import { ActionMenu, ActionMenuItem } from '../../../../shared/action-menu/action-menu';
+import { Confirm } from '../../../../shared/confirm/confirm';
 
 const STATUSES = ['PUBLISHED', 'HIDDEN', 'RETIRED'];
 const STOCKS = ['IN', 'OUT'];
@@ -38,6 +39,7 @@ export class ComboList implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   private readonly destroy = inject(DestroyRef);
   readonly owner = computed(() => this.auth.user()?.role === 'OWNER');
   readonly page = signal<Page<ComboSummary> | null>(null);
@@ -122,8 +124,9 @@ export class ComboList implements OnInit {
   }
   toggle(c: ComboSummary) { this.setStatus(c, c.status === 'PUBLISHED' ? 'HIDDEN' : 'PUBLISHED'); }
   unretire(c: ComboSummary) { this.setStatus(c, 'HIDDEN'); }
-  retire(c: ComboSummary) {
-    if (window.confirm(`Lưu trữ ${c.code}? Combo sẽ ngừng hiện với khách; đơn cũ không đổi.`)) this.setStatus(c, 'RETIRED');
+  async retire(c: ComboSummary) {
+    const text = 'Combo sẽ ngừng hiện với khách; đơn cũ không đổi.';
+    if (await this.confirm.ask({ title: `Lưu trữ ${c.code}?`, text, yes: 'Lưu trữ' })) this.setStatus(c, 'RETIRED');
   }
   private setStatus(c: ComboSummary, status: ComboStatus) {
     if (this.busy()) return;

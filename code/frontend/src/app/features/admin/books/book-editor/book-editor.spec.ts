@@ -11,6 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { testBook } from '../book-test-fixture';
 import { UploadItem } from '../book-upload-queue';
 import { Toast } from '../../../../shared/toast/toast';
+import { Confirm } from '../../../../shared/confirm/confirm';
 const saved = {
   ...testBook(),
   publication: 'PUBLISHED',
@@ -325,11 +326,11 @@ describe('BookEditor safe final saves', () => {
     await e.save(true);
     expect(create).not.toHaveBeenCalled();
   });
-  it('warns before leaving unsaved text or photos', () => {
+  it('warns before leaving unsaved text or photos', async () => {
     const e = editor();
     ready(e);
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(e.canLeave()).toBe(false);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+    expect(await e.canLeave()).toBe(false);
     const event = new Event('beforeunload', { cancelable: true });
     e.beforeUnload(event as BeforeUnloadEvent);
     expect(event.defaultPrevented).toBe(true);

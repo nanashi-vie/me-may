@@ -133,10 +133,9 @@ export class CustomerList {
       return value ? [{ label: f.shortLabel, value }] : [];
     });
   }
-  canLeave() {
+  canLeave(): boolean | Promise<boolean> {
     const editor = this.editor();
-    if (editor?.visible() && !editor.requestClose()) return false;
-    return true;
+    return !editor?.visible() || editor.requestClose();
   }
   /** The whole row opens the customer, as in the order list; selecting text or its buttons does not. */
   openRow(event: MouseEvent, id: string) {

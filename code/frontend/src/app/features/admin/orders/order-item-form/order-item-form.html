@@ -189,7 +189,8 @@
             <app-lot-picker
               [value]="model.lotLabel"
               [lots]="lots()"
-              (valueChange)="model.lotLabel = $event"
+              [prefilled]="prefilled('lotLabel')"
+              (valueChange)="lotChanged($event)"
               (created)="lotCreated($event)"
             />
             @if (item && !item.lotLabel) {
@@ -197,7 +198,11 @@
             }
           </div>
           @if (model.sourceType === 'MANUAL') {
-            <div class="category-box admin-field" [class.has-error]="categoryInvalid() && categoryTouched()">
+            <div
+              class="category-box admin-field"
+              [class.has-error]="categoryInvalid() && categoryTouched()"
+              [class.prefilled]="prefilled('categoryText')"
+            >
               <label class="field-label" for="item-category">Thể loại</label>
               <input
                 id="item-category"
@@ -210,6 +215,7 @@
                 [attr.aria-expanded]="categoryOpen() && categoryOptions().length > 0"
                 [attr.aria-activedescendant]="categoryOpen() && categoryOptions().length ? 'item-category-' + categoryActive() : null"
                 [attr.aria-invalid]="categoryInvalid() && categoryTouched()"
+                [attr.aria-describedby]="prefilled('categoryText') ? 'item-category-prefilled' : null"
                 [ngModel]="model.categoryText"
                 (ngModelChange)="categoryTyped($event)"
                 (focus)="openCategories()"
@@ -217,6 +223,9 @@
                 (blur)="categoryBlurred()"
                 (keydown)="categoryKey($event)"
               />
+              @if (prefilled('categoryText')) {
+                <small id="item-category-prefilled" class="prefilled-tag">Nhập sẵn</small>
+              }
               @if (categoryOpen() && categoryOptions().length) {
                 <ul id="item-category-list" role="listbox" aria-label="Thể loại">
                   @for (o of categoryOptions(); track o.code; let i = $index) {
@@ -238,15 +247,16 @@
               }
             </div>
           }
-          <label class="admin-field"
+          <label class="admin-field" [class.prefilled]="prefilled('soldOn')"
             ><span class="field-label">Ngày bán *</span
             ><input
               name="soldOn"
               type="date"
               required
               [max]="today"
-              [(ngModel)]="model.soldOn"
-          /></label>
+              [ngModel]="model.soldOn"
+              (ngModelChange)="soldOnChanged($event)"
+          />@if (prefilled('soldOn')) {<small class="prefilled-tag">Nhập sẵn</small>}</label>
         </div>
         @if (requiresReason()) {
           <label class="admin-field"
@@ -337,8 +347,10 @@
             [keeping]="keepingOrder()"
             [locked]="locked() || refreshing()"
             [errors]="fieldErrors()"
-            (lotLabelChange)="model.lotLabel = $event"
-            (soldOnChange)="model.soldOn = $event"
+            [lotPrefilled]="prefilled('lotLabel')"
+            [datePrefilled]="prefilled('soldOn')"
+            (lotLabelChange)="lotChanged($event)"
+            (soldOnChange)="soldOnChanged($event)"
             (chose)="comboChosen()"
             (gone)="comboGone()"
             (lotCreated)="lotCreated($event)"

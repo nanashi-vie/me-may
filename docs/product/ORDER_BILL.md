@@ -103,6 +103,8 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
   - Thêm dòng, tăng `SL` hoặc đổi tên sách (kể cả nhập Excel) thì dòng đó phải đối chiếu lại. Giảm `SL`, đổi
     giá/gram, chuyển sang đóng gói, mở lại đơn đều giữ dấu.
   - Đủ mọi dòng mới bàn giao được, gồm Khách tự lấy; backend chặn bằng `409 books_unchecked`, không có ngoại lệ.
+  - Đánh dấu xong dòng cuối và server đã lưu thì hiện toast `Đã đối chiếu đủ X/X dòng sách.` (owner 27/12); mở
+    đơn đã đủ sẵn thì không báo, chế độ đối chiếu không tự tắt.
 - **Giao hàng** (owner 27/11): 3 nút J&T Express (mặc định) / Shopee Express / Khách tự lấy
   ở đầu phần Nội bộ. Shopee Express cùng luật J&T. Khách tự lấy: bill ẩn Địa chỉ, Phí ship ghi
   "Khách tự lấy" (phí 0, Tổng tiền = tiền sách); Nội bộ ẩn phương thức/cân/COD; lưu chỉ cần
@@ -175,6 +177,9 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 - Card Giao hàng (đơn hàng chỉ OWNER, như toàn module): sau "Thanh toán ship" là Ship thực tế · Phí khai giá ·
   Tổng ship J&T · Ship khách chịu · Tiệm chịu thêm · **COD nhập J&T** (nút copy số không dấu
   chấm) và Khai giá (giá trị hàng) có nút copy.
+- Nút `Sao chép người nhận` ở tiêu đề card Giao hàng (owner 27/12): chép tên, SĐT, địa chỉ thành một dòng
+  chỉ có giá trị, cách nhau bằng dấu phẩy; ô trống thì bỏ, địa chỉ nhiều dòng gộp lại, Khách tự lấy không có
+  địa chỉ. Đã chốt thì lấy snapshot, chưa chốt thì lấy bill đã lưu. Mọi nút copy trong đơn báo bằng toast.
 
 ## Bill để chụp màn hình
 

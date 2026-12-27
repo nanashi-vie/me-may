@@ -1,5 +1,5 @@
 import { DOCUMENT, isPlatformServer } from '@angular/common';
-import { inject, Injectable, InjectionToken, TransferState, makeStateKey, PLATFORM_ID } from '@angular/core';
+import { inject, Injectable, InjectionToken, TransferState, makeStateKey, PLATFORM_ID, RESPONSE_INIT } from '@angular/core';
 import { Observable, tap, map, of, defer, shareReplay } from 'rxjs';
 import { PublicClock } from './public-clock';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
@@ -40,6 +40,7 @@ export class PublicApi {
   private readonly origin = inject(PUBLIC_API_ORIGIN);
   private readonly state = inject(TransferState);
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
+  private readonly response = inject(RESPONSE_INIT, { optional: true });
   private readonly metadata = new Map<string, { expires: number; value: Observable<unknown> }>();
 
   invalidateMetadata() {
@@ -70,7 +71,7 @@ export class PublicApi {
       if (transfer && !this.server && this.state.hasKey(key)) {
         const entry = this.state.get(key, { body: null as T, serverNow: null });
         this.state.remove(key);
-        if (entry.serverNow) this.clock.align(entry.serverNow);
+        if (entry.serverNow) this.clock.alignRendered(entry.serverNow);
         return of(entry.body);
       }
       return this.request<T>(path, params).pipe(tap(value => {
@@ -80,6 +81,14 @@ export class PublicApi {
         });
       }));
     });
+  }
+
+  /** A page that lacks an answer is fine for this visitor, not for everyone in the next five minutes. */
+  private keepOutOfCache() {
+    if (!this.server || !this.response) return;
+    const headers = new Headers(this.response.headers);
+    headers.set('X-Memay-No-Cache', 'incomplete');
+    this.response.headers = headers;
   }
 
   private request<T>(path: string, params?: HttpParams, context?: HttpContext) {
@@ -93,9 +102,12 @@ export class PublicApi {
         observe: 'response',
       })
       .pipe(
-        tap((r) => {
-          const time = r.headers.get('X-Memay-Server-Time');
-          if (time) this.clock.align(time);
+        tap({
+          next: (r) => {
+            const time = r.headers.get('X-Memay-Server-Time');
+            if (time) this.clock.align(time);
+          },
+          error: () => this.keepOutOfCache(),
         }),
         map((r) => r.body as T),
       );

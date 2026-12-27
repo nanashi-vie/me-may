@@ -1,12 +1,13 @@
-import { Component, RESPONSE_INIT, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, DOCUMENT, RESPONSE_INIT, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap, combineLatest } from 'rxjs';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { PageMetadata, siteTitle } from '../../../core/page-metadata';
+import { breadcrumbList, writeStructuredData } from '../../../core/structured-data';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { Pagination } from '../../../shared/pagination/pagination';
-import { PublicApi } from '../../catalogue/public-api';
+import { PUBLIC_SITE_ORIGIN, PublicApi } from '../../catalogue/public-api';
 import { PublicError } from '../../catalogue/public-error';
 import { PublicSkeleton } from '../../catalogue/public-skeleton/public-skeleton';
 import { ComboCard, Page } from '../../catalogue/public.models';
@@ -26,6 +27,8 @@ export class ComboListPage {
   private readonly router = inject(Router);
   private readonly meta = inject(PageMetadata);
   private readonly response = inject(RESPONSE_INIT, { optional: true });
+  private readonly document = inject(DOCUMENT);
+  private readonly origin = inject(PUBLIC_SITE_ORIGIN);
   private readonly retryRequests = new Subject<void>();
   readonly loading = signal(true);
   readonly error = signal(0);
@@ -39,6 +42,7 @@ export class ComboListPage {
   }
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => writeStructuredData(this.document, 'data-list-ld'));
     effect(() => {
       this.i18n.lang();
       this.syncMetadata();
@@ -70,11 +74,14 @@ export class ComboListPage {
     const err = this.error();
     if (err) {
       this.meta.unavailable(err);
+      writeStructuredData(this.document, 'data-list-ld');
       return;
     }
     const c = this.i18n.t().catalogue.combo;
     const n = this.pageNumber();
-    this.meta.set(siteTitle(c.listTitle), c.listDescription, '/combo-sach' + (n > 1 ? '?page=' + n : ''));
+    const path = '/combo-sach' + (n > 1 ? '?page=' + n : '');
+    this.meta.set(siteTitle(c.listTitle), c.listDescription, path);
+    writeStructuredData(this.document, 'data-list-ld', [breadcrumbList(this.breadcrumbs(), this.origin, this.origin + path)]);
   }
 
   changePage(zeroBased: number) {

@@ -5,6 +5,7 @@ import {
 } from './attendance-display';
 import { Toast } from '../../../shared/toast/toast';
 import { ActionMenu } from '../../../shared/action-menu/action-menu';
+import { Confirm, discard } from '../../../shared/confirm/confirm';
 
 export const NOTE_LIMIT = 2000;
 interface NoteBox { note: MonthNote; text: string; error: string; saving: boolean }
@@ -25,6 +26,7 @@ export class Schedule implements OnInit {
   readonly error = signal('');
   readonly notice = signal('');
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   readonly weekdays = weekdays;
   readonly weekdayShort = weekdayShort;
   readonly day = displayDay;
@@ -110,12 +112,12 @@ export class Schedule implements OnInit {
     this.closePopover();
   }
 
-  canLeave() {
-    return !(this.dirty() || this.notesDirty()) || window.confirm('Trang có thay đổi chưa lưu. Rời trang và bỏ thay đổi?');
+  canLeave(): boolean | Promise<boolean> {
+    return !(this.dirty() || this.notesDirty()) || this.confirm.ask(discard('Lịch hoặc ghi chú đang sửa chưa được lưu.'));
   }
 
   async changeWeek(week: string) {
-    if (this.busy() || !this.canLeave()) return;
+    if (this.busy() || !(await this.canLeave())) return;
     await this.load(week);
   }
 
@@ -184,9 +186,13 @@ export class Schedule implements OnInit {
     this.closePopover();
     const hasSchedule = [week, this.saved()].some((value) =>
       (value?.rows ?? []).some((row) => row.days.some(Boolean)));
-    if ((hasSchedule || this.dirty()) && !window.confirm(
-      'Tuần đang mở đã có lịch hoặc có thay đổi chưa lưu. Thay các ô bằng lịch tuần trước?',
-    )) return;
+    if ((hasSchedule || this.dirty()) && !(await this.confirm.ask({
+      title: 'Thay bằng lịch tuần trước?',
+      text: 'Tuần đang mở đã có lịch hoặc có thay đổi chưa lưu. Các ô sẽ được thay bằng lịch tuần trước.',
+      yes: 'Thay lịch',
+      danger: true,
+    }))) return;
+    if (this.busy() || this.week() !== week) return;
 
     this.busy.set(true);
     this.error.set('');

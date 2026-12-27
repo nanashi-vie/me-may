@@ -278,7 +278,7 @@
   }
   <section class="related-section" [attr.aria-label]="i18n.t().catalogue.relatedPublisherHeading">
     <div class="section-divider">
-      <span>{{ i18n.t().catalogue.relatedPublisherHeading }}</span>
+      <h2>{{ i18n.t().catalogue.relatedPublisherHeading }}</h2>
     </div>
     @if (related()?.samePublisherBooks?.length) {
       <app-book-carousel
@@ -299,7 +299,7 @@
 
   <section class="related-section" [attr.aria-label]="i18n.t().catalogue.relatedCategoryHeading">
     <div class="section-divider">
-      <span>{{ i18n.t().catalogue.relatedCategoryHeading }}</span>
+      <h2>{{ i18n.t().catalogue.relatedCategoryHeading }}</h2>
     </div>
     @if (related()?.sameCategoryBooks?.length) {
       <app-book-carousel

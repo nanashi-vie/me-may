@@ -12,6 +12,7 @@ import { QuickNoteApi } from './quick-note-api';
 import { NOTE_MAX, NoteMention, QuickNote, QuickNoteWrite, Ttl, TTL_LABELS } from './quick-note-models';
 import { channelOf, insertMention, mentionLabel, mentionQuery, splitMention } from './quick-note-text';
 import { LIMIT_MESSAGE, QuickNotesStore } from './quick-notes-store';
+import { Confirm, discard } from '../../../shared/confirm/confirm';
 
 const TTLS: Ttl[] = [12, 24, 72, 168];
 /** Where "@" starts and where the caret was when the word was typed. */
@@ -30,6 +31,7 @@ export class QuickNoteDialog {
   private readonly store = inject(QuickNotesStore);
   private readonly auth = inject(AuthService);
   private readonly injector = inject(Injector);
+  private readonly confirm = inject(Confirm);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly area = viewChild.required<ElementRef<HTMLTextAreaElement>>('area');
   readonly closed = output<void>();
@@ -136,9 +138,11 @@ export class QuickNoteDialog {
     this.closed.emit();
   }
 
-  onCancel(event: Event) {
+  async onCancel(event: Event) {
     event.preventDefault();
-    if (!this.busy() && (!this.changed() || window.confirm('Bỏ chữ vừa viết trong ghi chú?'))) this.close();
+    if (this.busy()) return;
+    if (this.changed() && !(await this.confirm.ask(discard('Chữ vừa viết trong ghi chú chưa được lưu.')))) return;
+    this.close();
   }
 
   /** Chrome closes a dialog on a second Escape without asking the page. Unsaved words, or a save on its way, bring it back. */

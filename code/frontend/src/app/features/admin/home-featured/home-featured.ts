@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { formatAdminPriceRange } from '../books/book-copy';
 import { Toast } from '../../../shared/toast/toast';
 import { ActionMenu } from '../../../shared/action-menu/action-menu';
+import { Confirm, discard } from '../../../shared/confirm/confirm';
 
 export interface PinnedBookItem {
   id: string;
@@ -49,6 +50,7 @@ export class HomeFeaturedEditor implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
 
   priceLabel(book: PinnedBookItem): string {
     return formatAdminPriceRange(book.priceMinVnd, book.priceMaxVnd);
@@ -74,12 +76,10 @@ export class HomeFeaturedEditor implements OnInit {
     this.dirty = false;
   }
 
-  load() {
-    if (
-      this.busy() ||
-      (this.dirty && !window.confirm('Kệ sách có thay đổi chưa lưu. Bỏ thay đổi để tải lại?'))
-    )
-      return;
+  async load() {
+    if (this.busy()) return;
+    if (this.dirty && !(await this.confirm.ask(discard('Tải lại sẽ bỏ thay đổi của kệ sách.')))) return;
+    if (this.busy()) return;
     this.error.set('');
     this.busy.set(true);
     this.http.get<HomeFeaturedConfig>('/home-featured').subscribe({
@@ -195,11 +195,11 @@ export class HomeFeaturedEditor implements OnInit {
       });
   }
 
-  canLeave() {
+  canLeave(): boolean | Promise<boolean> {
     return (
       !(this.dirty || this.bannerEditor()?.dirty() || this.bannerEditor()?.pending()) ||
       typeof window === 'undefined' ||
-      window.confirm('Cấu hình trang chủ có thay đổi chưa lưu. Bỏ thay đổi?')
+      this.confirm.ask(discard('Cấu hình trang chủ đang sửa chưa được lưu.'))
     );
   }
 

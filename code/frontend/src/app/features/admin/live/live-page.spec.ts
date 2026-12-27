@@ -10,6 +10,7 @@ import { AdminLiveStore } from './admin-live-store';
 import { LiveApi } from './live-api';
 import { AdminLive, AdminLiveClip } from './live-models';
 import { LivePage } from './live-page';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 const T0 = Date.parse('2026-12-23T12:00:00Z');
 const FULL = 'Xóa bớt để thêm clip mới';
@@ -414,14 +415,19 @@ it('says the list is full when the server refuses a sixth clip, and reads it aga
   expect(input().disabled).toBe(false);
 });
 
-it('asks before deleting, then drops the clip', () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+const answered = () => vi.advanceTimersByTimeAsync(0);
+
+it('asks before deleting, then drops the clip', async () => {
   const { el, press, tiles, show } = setup(answer(ready('a'), ready('b')));
+  const confirm = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
   press('Xóa clip 2');
-  expect(confirm).toHaveBeenCalledWith('Xóa clip 2? Không thể hoàn tác.');
+  await answered();
+  expect(confirm).toHaveBeenCalledWith({ title: 'Xóa clip 2?', text: 'Không thể hoàn tác.', yes: 'Xóa clip', danger: true });
   expect(removals).toHaveLength(0);
-  confirm.mockReturnValue(true);
+  confirm.mockResolvedValue(true);
   press('Xóa clip 2');
+  await answered();
+  show();
   expect(removals.map((r) => r.id)).toEqual(['b']);
   expect(tiles()).toEqual(['Xóa', 'Đang xóa…']);
   removals[0].reply.next(answer(ready('a')));
@@ -432,23 +438,27 @@ it('asks before deleting, then drops the clip', () => {
 
 it.each([[500, 'Chưa xóa được clip. Thử lại.'], [401, 'Phiên đã hết hạn. Đăng nhập lại rồi thử lại.']])(
   'keeps the clip when deleting fails (%s)',
-  (status, words) => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  async (status, words) => {
     const { el, press, button, show } = setup(answer(ready('a')));
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     press('Xóa clip 1');
+    await answered();
     removals[0].reply.error(failure(status));
     show();
     expect(el.querySelector('[role=alert]')!.textContent).toContain(words);
     expect(button('Xóa clip 1')).not.toBeNull();
     press('Xóa clip 1');
+    await answered();
+    show();
     expect(el.querySelector('[role=alert]')).toBeNull();
   },
 );
 
-it('takes a clip that is already gone for deleted', () => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+it('takes a clip that is already gone for deleted', async () => {
   const { el, press, read, show, tiles } = setup(answer(ready('a')));
+  vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
   press('Xóa clip 1');
+  await answered();
   removals[0].reply.error(failure(404, 'live_clip_not_found'));
   show();
   expect(el.querySelector('[role=alert]')).toBeNull();

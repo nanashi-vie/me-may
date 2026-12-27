@@ -1,5 +1,5 @@
 :host {
-  display: block; /* the live bar on phones sticks for the whole height */
+  display: block; /* the bar on phones sticks for the whole height */
 }
 
 .admin-shell {
@@ -396,58 +396,6 @@ app-toast-host {
 
   .admin-shell {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .admin-sidebar {
-    position: static;
-    height: auto;
-    padding: 1rem;
-    border-right: 0;
-    border-bottom: 1px solid #e5e7eb;
-  }
-
-  .sidebar-header {
-    margin-bottom: 0.75rem;
-  }
-
-  .sidebar-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .nav-group {
-    width: 100%;
-  }
-
-  .nav-sub-group {
-    margin-left: 0;
-    padding-left: 0;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.25rem;
-
-    &::before {
-      display: none;
-    }
-  }
-
-  .nav-sub-item::before {
-    display: none;
-  }
-
-  .sidebar-divider {
-    display: none;
-  }
-
-  .sidebar-footer {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-  }
-
-  .footer-row {
-    width: 100%;
   }
 
   .admin-content {

@@ -10,6 +10,7 @@ import { QuickNoteApi } from './quick-note-api';
 import { QuickNoteDialog } from './quick-note-dialog';
 import { QuickNote } from './quick-note-models';
 import { QuickNotesStore } from './quick-notes-store';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 const customer = (over: Partial<CustomerSummary> = {}): CustomerSummary => ({
   id: '12', customerCode: 'KH-000012', fullName: 'Phạm Lan', phone: null, defaultAddress: null, status: 'ACTIVE',
@@ -495,17 +496,19 @@ it('leaves the session alone while the dialog is closed', () => {
   expect(t.auth.refresh).not.toHaveBeenCalled();
 });
 
-it('Escape asks before changed words are lost', () => {
+it('Escape asks before changed words are lost', async () => {
   const t = setup();
-  const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
   t.open(note);
   t.type('@Leo mai');
   t.cancel();
-  expect(ask).toHaveBeenCalledWith('Bỏ chữ vừa viết trong ghi chú?');
+  await t.fixture.whenStable();
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ text: 'Chữ vừa viết trong ghi chú chưa được lưu.', danger: true }));
   expect(t.dialog.open).toBe(true);
   expect(t.area.value).toBe('@Leo mai');
-  ask.mockReturnValue(true);
+  ask.mockResolvedValue(true);
   t.cancel();
+  await t.fixture.whenStable();
   expect(t.dialog.open).toBe(false);
   t.open(note);
   t.cancel();

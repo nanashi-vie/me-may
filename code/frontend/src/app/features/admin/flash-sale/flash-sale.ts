@@ -14,11 +14,11 @@ import {
   sortCampaigns, suggestedPrice,
 } from './flash-sale-model';
 import { Toast } from '../../../shared/toast/toast';
+import { Confirm, discard } from '../../../shared/confirm/confirm';
 
 const MAX_BOOKS = 200;
 /** Most codes the server looks up at once. */
 const MAX_LOOKUP = 200;
-const LEAVE_QUESTION = 'Bỏ thay đổi chưa lưu?';
 const HOUR = 3600000;
 const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
@@ -64,6 +64,7 @@ export class FlashSaleEditor {
   readonly error = signal('');
   readonly notice = signal('');
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   readonly fieldErrors = signal<Record<string, string[]>>({});
   readonly dirty = signal(false);
 
@@ -165,22 +166,22 @@ export class FlashSaleEditor {
     }
   }
 
-  reload() {
+  async reload() {
     if (this.busy()) return;
     // The server knows nothing of a new form: only the cards are read again, what was typed stays.
     if (this.loaded() && this.target === null) {
       this.loadCards();
       return;
     }
-    if (!this.canLeave()) return;
+    if (this.dirty() && (!(await this.canLeave()) || this.busy())) return;
     this.dirty.set(false);
     this.load(this.target);
   }
 
-  select(id: number | null) {
+  async select(id: number | null) {
     if (this.busy() || (id === this.selectedId() && !this.isNew())) return;
     if (id === null && this.isNew() && !this.dirty()) return;
-    if (!this.canLeave()) return;
+    if (this.dirty() && (!(await this.canLeave()) || this.busy())) return;
     this.dirty.set(false);
     this.open(id);
   }
@@ -412,7 +413,13 @@ export class FlashSaleEditor {
     const current = this.detail();
     if (!current || !this.running() || this.busy()) return;
     const lost = this.dirty() ? ' Thay đổi chưa lưu sẽ bị bỏ.' : '';
-    if (!window.confirm(`Kết thúc ngay đợt "${current.summary.name}"? Khách sẽ không còn thấy giá sale.${lost}`)) return;
+    const sure = await this.confirm.ask({
+      title: `Kết thúc ngay đợt "${current.summary.name}"?`,
+      text: `Khách sẽ không còn thấy giá sale.${lost}`,
+      yes: 'Kết thúc đợt',
+      danger: true,
+    });
+    if (!sure || this.busy()) return;
     this.busy.set(true);
     try {
       this.accept(await this.api.end(current.summary.id, current.summary.version));
@@ -427,7 +434,13 @@ export class FlashSaleEditor {
   async remove() {
     const current = this.detail();
     if (!current || this.state() !== 'UPCOMING' || this.busy()) return;
-    if (!window.confirm(`Xóa đợt "${current.summary.name}"? Không thể hoàn tác.`)) return;
+    const sure = await this.confirm.ask({
+      title: `Xóa đợt "${current.summary.name}"?`,
+      text: 'Không thể hoàn tác.',
+      yes: 'Xóa đợt',
+      danger: true,
+    });
+    if (!sure || this.busy()) return;
     this.busy.set(true);
     try {
       await this.api.remove(current.summary.id, current.summary.version);
@@ -445,9 +458,10 @@ export class FlashSaleEditor {
   }
 
   /** Copies the saved campaign (unsaved edits are dropped after asking) into an unsaved new form. */
-  copy() {
+  async copy() {
     const source = this.detail();
-    if (!source || this.busy() || !this.canLeave()) return;
+    if (!source || this.busy()) return;
+    if (this.dirty() && (!(await this.canLeave()) || this.busy())) return;
     this.setUrl(null);
     this.fill(null, {
       name: `${source.summary.name} (bản sao)`, startsAt: '', endsAt: '', pricePerKg: source.summary.pricePerKgVnd,
@@ -475,8 +489,8 @@ export class FlashSaleEditor {
     );
   }
 
-  canLeave() {
-    return !this.dirty() || typeof window === 'undefined' || window.confirm(LEAVE_QUESTION);
+  canLeave(): boolean | Promise<boolean> {
+    return !this.dirty() || typeof window === 'undefined' || this.confirm.ask(discard('Đợt sale đang sửa chưa được lưu.'));
   }
 
   @HostListener('window:beforeunload', ['$event']) beforeUnload(e: BeforeUnloadEvent) {

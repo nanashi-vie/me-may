@@ -9,6 +9,8 @@ import {
   CustomerFilter,
   DuplicateSummary,
   Page,
+  SocialDuplicates,
+  SocialValues,
 } from './customer-models';
 @Injectable({ providedIn: 'root' })
 export class CustomerApi {
@@ -26,6 +28,11 @@ export class CustomerApi {
     let params = new HttpParams().set('phone', phone).set('page', page).set('size', size);
     if (excludeId) params = params.set('excludeId', excludeId);
     return this.http.get<Page<DuplicateSummary>>('/customers/duplicates', params);
+  }
+  socialDuplicates(values: SocialValues, excludeId?: string) {
+    let params = new HttpParams({ fromObject: { ...values } });
+    if (excludeId) params = params.set('excludeId', excludeId);
+    return this.http.get<SocialDuplicates[]>('/customers/duplicates/social', params);
   }
   create(body: CustomerMutation) {
     return this.http.mutate<CustomerDetail>('POST', '/customers', body);

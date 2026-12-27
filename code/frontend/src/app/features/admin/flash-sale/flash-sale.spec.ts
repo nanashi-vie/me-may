@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlashSaleEditor } from './flash-sale';
 import { BookInfo, CampaignDetail, CampaignSummary, FlashSaleApi } from './flash-sale-api';
 import { AuthService } from '../../../core/auth/auth.service';
+import { Confirm, discard } from '../../../shared/confirm/confirm';
 
 const book = (code: string, over: Partial<BookInfo> = {}): BookInfo => ({
   bookCopyId: 'copy-' + code, bookCode: code, title: 'Sách ' + code, coverUrl: null, weightG: 450,
@@ -97,15 +98,15 @@ describe('Flash Sale campaign screen', () => {
     const { f, el, api, c } = await setup([detail(summary(1, 'RUNNING')), detail(summary(2, 'UPCOMING'))]);
     type(el, 'name', 'Tên mới');
     f.detectChanges();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     cards(el)[2].click();
     await settle(f);
-    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect(ask).toHaveBeenCalledWith(discard('Đợt sale đang sửa chưa được lưu.'));
     expect(api.get).not.toHaveBeenCalledWith(2);
     expect(cards(el)[1].getAttribute('aria-pressed')).toBe('true');
     expect((input(el, 'name') as HTMLInputElement).value).toBe('Tên mới');
-    expect(c.canLeave()).toBe(false);
-    ask.mockReturnValue(true);
+    expect(await c.canLeave()).toBe(false);
+    ask.mockResolvedValue(true);
     cards(el)[2].click();
     await settle(f);
     expect(api.get).toHaveBeenCalledWith(2);
@@ -175,11 +176,11 @@ describe('Flash Sale campaign screen', () => {
   it('endsRunningCampaignAfterConfirm', async () => {
     const s = summary(1, 'RUNNING');
     const { f, el, api } = await setup([detail(s)]);
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     api.end.mockResolvedValue(detail({ ...s, state: 'ENDED', version: 3 }));
     buttonByText(el, 'Kết thúc ngay')!.click();
     await settle(f);
-    expect(ask.mock.calls[0][0]).toContain('Đợt 1');
+    expect(ask.mock.calls[0][0]).toMatchObject({ title: 'Kết thúc ngay đợt "Đợt 1"?', danger: true });
     expect(api.end).toHaveBeenCalledWith(1, 2);
     expect(buttonByText(el, 'Sao chép thành đợt mới')).toBeTruthy();
     expect(buttonByText(el, 'Lưu đợt')).toBeUndefined();
@@ -189,11 +190,11 @@ describe('Flash Sale campaign screen', () => {
     const { f, el, api } = await setup([detail(summary(2, 'UPCOMING'))]);
     expect((input(el, 'startsAt') as HTMLInputElement).disabled).toBe(false);
     expect(buttonByText(el, 'Kết thúc ngay')).toBeUndefined();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     api.remove.mockResolvedValue(undefined);
     buttonByText(el, 'Xóa đợt')!.click();
     await settle(f);
-    expect(ask.mock.calls[0][0]).toContain('Đợt 2');
+    expect(ask.mock.calls[0][0]).toMatchObject({ title: 'Xóa đợt "Đợt 2"?', danger: true });
     expect(api.remove).toHaveBeenCalledWith(2, 2);
     expect(cards(el).length).toBe(1);
     expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
@@ -308,10 +309,10 @@ describe('Flash Sale campaign screen', () => {
     buttonByText(el, 'Sao chép thành đợt mới')!.click();
     await settle(f);
     expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt 1 (bản sao)');
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     cards(el)[2].click();
     await settle(f);
-    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect(ask).toHaveBeenCalledWith(discard('Đợt sale đang sửa chưa được lưu.'));
     expect(api.get).not.toHaveBeenCalledWith(2);
     expect(cards(el)[0].getAttribute('aria-pressed')).toBe('true');
   });
@@ -320,10 +321,10 @@ describe('Flash Sale campaign screen', () => {
     const { f, el } = await setup([detail(summary(1, 'RUNNING'))]);
     buttonByText(el, 'Sao chép thành đợt mới')!.click();
     await settle(f);
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     cards(el)[0].click();
     await settle(f);
-    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect(ask).toHaveBeenCalledWith(discard('Đợt sale đang sửa chưa được lưu.'));
     expect((input(el, 'name') as HTMLInputElement).value).toBe('');
     expect(el.querySelectorAll('tbody tr').length).toBe(0);
   });
@@ -332,12 +333,12 @@ describe('Flash Sale campaign screen', () => {
     const { f, el } = await setup([detail(summary(1, 'RUNNING'))]);
     type(el, 'name', 'Tên chưa lưu');
     f.detectChanges();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
     buttonByText(el, 'Sao chép thành đợt mới')!.click();
     await settle(f);
-    expect(ask).toHaveBeenCalledWith('Bỏ thay đổi chưa lưu?');
+    expect(ask).toHaveBeenCalledWith(discard('Đợt sale đang sửa chưa được lưu.'));
     expect((input(el, 'name') as HTMLInputElement).value).toBe('Tên chưa lưu');
-    ask.mockReturnValue(true);
+    ask.mockResolvedValue(true);
     buttonByText(el, 'Sao chép thành đợt mới')!.click();
     await settle(f);
     expect((input(el, 'name') as HTMLInputElement).value).toBe('Đợt 1 (bản sao)');
@@ -423,7 +424,7 @@ describe('Flash Sale campaign screen', () => {
     await settle(f);
     type(el, 'name', 'Đợt đang soạn');
     f.detectChanges();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
     list.push(detail(summary(2, 'UPCOMING')));
     buttonByText(el, 'Tải lại')!.click();
     await settle(f);

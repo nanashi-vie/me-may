@@ -45,7 +45,6 @@ Publication: `PUBLISHED` / `ARCHIVED`; availability: `AVAILABLE` (Còn hàng) / 
 
 M5 thay quyền Staff nhập nháp bằng STAFF chỉ đọc; mọi ghi do OWNER thực hiện. Không mở rộng quyền qua UI đơn thuần.
 
-
 ## Home theo mẫu NXB Kim Đồng
 
 Trạng thái: bố cục M0 đã được người dùng duyệt; visual chi tiết chưa khóa và Home hiện mới là shell M1. Nguồn thị giác là screenshot local do người dùng cung cấp, không phải kiểm tra website đang chạy. Các nhãn/giá trong wireframe và fixture đều là dữ liệu minh họa. Wireframe/CSV M0 chưa cập nhật bộ lọc, ba ảnh và CTA của baseline trước M2; khi có khác biệt, quy tắc hiện hành trong tài liệu này và MASTER_PLAN được ưu tiên. Chưa dựng lại visual hoặc coi sơ đồ là kiểm thử UI.
@@ -122,10 +121,10 @@ Header tìm kiếm và Quan tâm dùng chung với Home. URL: `q`, `category`, `
 
 - **Desktop (>720px):** Breadcrumb (`Trang chủ / Tất cả sách [/ Thể loại]` hoặc `Trang chủ / Chủ đề / Tên`) → bố cục 2 cột:
   - Cột trái (19/12, cập nhật 21/12): **sticky khi cuộn** trên desktop/tablet (`top: 80px` desktop `>960px`, `top: 68px` tablet `721–960px`, tự cuộn nội bộ trong `calc(100dvh - 96px)`/`84px`), các mục đóng/mở có tiêu đề nền đỏ chữ trắng, dòng cao 32px: `Danh mục` (chỉ `/sach`, giữ bộ lọc khác, về trang 1), `Giá`, `Độ tuổi`, `Trình độ đọc`, `Tương tác`, `Chủ đề` (chỉ `/sach`). **Tất cả mục mở sẵn mặc định** (vẫn đóng/mở tay được, mục có lựa chọn trên URL tự mở lại). Tick là lọc ngay; `Xóa bộ lọc` hiện ở đầu cột khi đang lọc.
-  - Vùng phải: tiêu đề IN HOA theo thể loại đang chọn (mặc định `TẤT CẢ SÁCH`, `<title>` `{Tên thể loại} | Mẹ Mây`), select `Sắp xếp theo:` ở góc phải (đổi là áp ngay, về trang 1). Mọi kết quả trừ Board book có 3 chip ngay dưới tiêu đề (Hardcover tính cả Board book): `Tất cả · Paperback · Hardcover` (`aria-current` cho chip đang chọn). Khi URL có `q` hiện dòng `Kết quả cho “q”` + nút `✕ Xóa` (bỏ `q`, giữ filter khác). Bỏ ô tìm tên/mã và select Thể loại/Kiểu bìa cũ trong panel lọc.
-- **Mobile (≤720px, 19/12):** hàng chip Danh mục cuộn ngang → tiêu đề → nút `Bộ lọc (n)` + Sắp xếp → chip kiểu bìa → dòng kết quả `q` → grid 2 cột → pagination. `Bộ lọc` mở bảng toàn màn hình; chỉ lọc khi bấm `Xem kết quả`, đóng bảng thì bỏ lựa chọn chưa áp dụng. Vùng chạm ≥44px.
+  - Vùng phải: tiêu đề IN HOA theo thể loại đang chọn (mặc định `TẤT CẢ SÁCH`, `<title>` `{Tên thể loại} | Mẹ Mây`), select `Sắp xếp theo:` ở góc phải (đổi là áp ngay, về trang 1). Mọi kết quả trừ Board book có 3 chip ngay dưới tiêu đề (Hardcover tính cả Board book): `Tất cả · Paperback · Hardcover` (`aria-current` cho chip đang chọn). Khi URL có `q` thì tiêu đề là `Kết quả cho “q”` kèm số cuốn và nút `✕ Xóa` (bỏ `q`, giữ filter khác) (26/12). Bỏ ô tìm tên/mã và select Thể loại/Kiểu bìa cũ trong panel lọc.
+- **Mobile (≤720px, 19/12):** hàng chip Danh mục cuộn ngang → tiêu đề → nút `Bộ lọc (n)` + Sắp xếp → grid 2 cột → pagination. `Bộ lọc` mở bảng toàn màn hình; chỉ lọc khi bấm `Xem kết quả`, đóng bảng thì bỏ lựa chọn chưa áp dụng. Kiểu bìa nằm trong bảng này và tính vào `(n)` (26/12). Vùng chạm ≥44px.
 
-Trang khách `/sach` không hiện tổng số sách (duyệt14/11); vẫn giữ phân trang. Đổi bộ lọc cập nhật URL và giữ vị trí cuộn; browser back giữ query/filter/page. Xóa tất cả có thể trở lại catalogue mặc định. Khi đổi filter, page về 1. Page/filter không hợp lệ được chuẩn hóa hoặc báo lỗi có hướng dẫn, không crash. Trạng thái không kết quả có nút bỏ bớt bộ lọc; lỗi tải có nút thử lại; loading không giả thành “0 cuốn”.
+Trang khách `/sach` không hiện tổng số sách (duyệt14/11), trừ khi đang tìm kiếm (26/12); vẫn giữ phân trang. Đổi bộ lọc cập nhật URL và giữ vị trí cuộn; browser back giữ query/filter/page. Xóa tất cả có thể trở lại catalogue mặc định. Khi đổi filter, page về 1. Page/filter không hợp lệ được chuẩn hóa hoặc báo lỗi có hướng dẫn, không crash. Không kết quả: có nút `Hỏi tiệm qua Zalo`, chỉ gợi ý bỏ bớt bộ lọc khi đang lọc (26/12). Chữ trang khách nhỏ nhất 12px, link cao ít nhất 24px (26/12); lỗi tải có nút thử lại; loading không giả thành “0 cuốn”.
 
 ## Chi tiết cuốn — khách mobile
 
@@ -179,7 +178,7 @@ Refresh khi vào trang/retry/foreground/codes thay đổi; hủy response cũ. S
 ## Bảng quản trị — desktop
 
 Sidebar trắng + vùng nội dung xám lạnh `#F4F5F7` (chốt 28/11/2026; sidebar rộng 240px, nền `#FFFFFF`, viền phải `#E5E7EB`, sticky 100vh):
-- Đầu sidebar: logo tròn Mẹ Mây (`favicon/web-app-manifest-192x192.png`) + chữ **Mẹ Mây** đỏ chuẩn (`#9B1C28`, font Baloo 2) và nhãn `Trang quản trị`.
+- Đầu sidebar: logo tròn Mẹ Mây (`favicon/logo-192.webp`) + chữ **Mẹ Mây** đỏ chuẩn (`#9B1C28`, font Baloo 2) và nhãn `Trang quản trị`.
 - Menu điều hướng kèm icon SVG (`AdminNavIcon` `currentColor` cho `Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`; các mục khác tùy chỉnh/Lucide): `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), `Livestream` cùng nút `Bắt đầu live` dưới logo (OWNER, [contract](HOME_LIVE.md)), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER). `Xem website` (↗) nằm ngay trên hàng tài khoản (22/12).
 - Trạng thái Active & nhánh submenu: mục cấp 1 và mục con active dùng nền đỏ pastel `#FEF2F2` + chữ/icon đỏ `#9B1C28` in đậm (nhóm cha chữ `#9B1C28` nền `#FAFAFB`); submenu dùng đường nhánh cong mảnh `#E2E8F0`. Hover nền `#F3F4F6` chữ `#1F2328`.
 - Đáy sidebar: 1 hàng gọn gồm avatar tròn (`#FEF2F2` / `#9B1C28`), email + badge `OWNER`/`STAFF` và nút icon Đăng xuất ở mép phải (tooltip `Đăng xuất`, hover đỏ `#D92D20`). Bỏ thanh admin-header phía trên.
@@ -250,12 +249,15 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 - **Accordion & Submenu**: `Quản lý sách` mặc định mở; `Nhân viên` (`Hồ sơ nhân viên`, `Lịch làm việc`, `Bảng công`) mặc định đóng (tự mở khi đang ở route nhân viên/chấm công). Submenu nối đường nhánh cong mảnh `#E2E8F0`; mục con active nền `#FEF2F2` chữ `#9B1C28`.
 - **Thu gọn (owner 22/12)**: nút icon khung có vạch bên phải logo (`Thu gọn sidebar`/`Mở sidebar`) đổi sidebar 240px thành dải icon 72px, trượt 0,2s; khi thu gọn nút nằm ngay dưới logo. Trình duyệt nhớ ở `memay.admin-sidebar.v1` (`rail`/`full`), mặc định mở. Menu con hiện bảng bên phải có tên nhóm: rê chuột để xem, bấm hoặc bàn phím thì giữ mở; chọn mục, bấm ngoài hoặc Esc thì đóng. Mục khác hiện tên khi rê; chân còn avatar (rê thấy email · vai trò) và Đăng xuất. Style ở `admin-rail.scss`.
 - **Ghi chú nhanh (owner 22/12)**: `Ghi chú +` và các ô tròn dưới Thùng rác; bong bóng tối khi rê, vòng viền màu là chưa xem, bấm mới tắt; thu gọn thì là một icon. [Contract](../specs/QUICK_NOTES.md).
-- **Responsive mobile**: Tự động chuyển layout linh hoạt khi màn hình hẹp (`≤ 768px`); không có nút thu gọn.
+- **Responsive mobile (26/12)**: `≤ 768px` có thanh trên cùng dính khi cuộn: `☰` (chấm xanh khi có ghi chú chưa xem), logo, nút live của owner. `☰` mở menu trượt từ trái; đóng bằng `✕`, vùng tối, Escape hoặc khi chọn một trang.
 - **Nút phụ trong ⋮ (owner 22/12)**: đầu trang và mỗi dòng chỉ để lộ nút chính, các nút còn lại vào nút tròn ⋮ bên phải nó (`shared/action-menu`, bàn phím và focus theo [menu ⋮ của đơn](ORDER_BILL.md#header)). Giữ ngoài: trang chỉ có một nút, nút cuối form, Xuất Excel/Khóa ở Bảng công, Chuyển sang đóng gói.
 
 ## Trạng thái UX dùng chung
 
 Loading, empty, error, forbidden, not-found, unsaved changes và concurrent edit đều cần mô tả/test khi chuyển thành technical spec. Focus rõ, nút có nhãn, form có label, badge không dựa duy nhất vào màu. Public đọc được từ HTML đầu tiên theo chiến lược render đã qua spike; browser API của wishlist/clipboard không chạy trong server initialization.
+
+- Hộp xác nhận (owner 27/12, thay `window.confirm`): mọi câu hỏi có/không gọi `Confirm.ask` ở `shared/confirm`; khung kính mờ quanh thẻ trắng, icon tròn, nút hủy bên trái, nút hành động bên phải ghi đúng việc (`Bỏ thay đổi`), không ghi `OK`. Đỏ khi mất dữ liệu, con trỏ ở nút hủy; xanh khi xác nhận nghiệp vụ, con trỏ ở nút hành động. Esc, ✕, bấm ra ngoài là hủy.
+- Hộp này không dừng trang như `window.confirm`: sau khi có câu trả lời phải kiểm lại trạng thái rồi mới làm. Đóng tab hoặc tải lại trang vẫn là hộp của trình duyệt (`beforeunload`), không đổi giao diện được.
 
 ## Trạng thái triển khai M3 local
 
@@ -287,7 +289,6 @@ hiện đơn giá và hai giá tự tính; trống hiện Chưa nhập giá và 
 Form sửa tay được; load/upload ảnh không tính lại giá, thiếu giá chặn xuất bản.
 File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng trùng tên.
 [Contract và hướng dẫn](BOOK_IMPORT.md), [schema](../context/DATA.md#format-file-import--contract-duyệt31102026).
-
 
 ## Trạng thái khởi động và tải dữ liệu — 04/11/2026
 

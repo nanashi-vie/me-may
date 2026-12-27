@@ -69,6 +69,8 @@ import { matchesItem } from '../order-item-search';
 import { orderIdOfCode, splitLines, splitNoteOrder } from '../order-split';
 import { OrderSplitDialog, SplitDraft } from './order-split-dialog';
 import { OrderCorrectionDialog } from './order-correction-dialog';
+import { Confirm, discard } from '../../../../shared/confirm/confirm';
+import { ConfirmQuestion } from '../../../../shared/confirm/confirm-dialog';
 import {
   CorrectionRow,
   changeKeys,
@@ -171,6 +173,7 @@ export class OrderDetailPage {
   readonly fieldErrors = signal<Record<string, string[]>>({});
   readonly duplicatePhoneWarning = signal<DuplicateCustomerMatch[]>([]);
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
   readonly pending = signal<Pending | null>(null);
   readonly paymentConflict = signal(false);
   /** The receipt stays outside `pending` (which is JSON-cloned) so a retry resends the same file. */
@@ -185,6 +188,7 @@ export class OrderDetailPage {
   private readonly ticks = signal<Record<string, boolean>>({});
   /** One request at a time, so quick clicks on a row reach the server in order. */
   private readonly tickQueue = new Subject<{ orderId: string; itemId: string; version: number; checked: boolean }>();
+  private unsavedTicks = 0;
   private checkedOrderId: string | null = null;
   readonly checkable = computed(() => {
     const d = this.order();
@@ -299,21 +303,28 @@ export class OrderDetailPage {
       declaredValue: d.totals.goodsTotal,
     };
   });
-  readonly copied = signal('');
-  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Copies a plain number (no thousands dots) to paste into the J&T form. */
-  async copyNumber(value: number | null | undefined, label: string) {
+  /** Name, phone and address as the delivery card shows them, on one line to paste elsewhere. */
+  readonly recipientText = computed(() => {
+    const d = this.order(),
+      sent = this.shipment()?.shippingSnapshot;
+    const from = sent ?? (this.billDraftSaved() ? d : null);
+    if (!d || !from) return '';
+    const address = !sent && carrierOf(d.shippingProvider) === 'PICKUP' ? '' : from.shippingAddress;
+    return [from.recipientName, from.recipientPhone, address]
+      .flatMap((value) => (value ?? '').split('\n'))
+      .map((line) => line.trim().replace(/[\s,]+$/, ''))
+      .filter(Boolean)
+      .join(', ');
+  });
+  /** Numbers go in plain, without thousands dots, to paste into the J&T form. */
+  async copy(value: string | number | null | undefined, label: string) {
     if (value == null) return;
     try {
-      const clipboard = globalThis.navigator?.clipboard;
-      if (!clipboard) throw new Error('Clipboard unavailable');
-      await clipboard.writeText(String(value));
-      this.copied.set(`Đã sao chép ${label}`);
+      await globalThis.navigator.clipboard.writeText(String(value));
+      this.toast.show(`Đã sao chép ${label}.`);
     } catch {
-      this.copied.set(`Chưa sao chép được ${label}`);
+      this.toast.show(`Chưa sao chép được ${label}, hãy chép tay.`);
     }
-    clearTimeout(this.copiedTimer);
-    this.copiedTimer = setTimeout(() => this.copied.set(''), 2000);
   }
   readonly billDraftSaved = computed(() => {
     const d = this.order();
@@ -384,14 +395,14 @@ export class OrderDetailPage {
   /** Set after a saved command: the next order replaces whatever the bill form holds. */
   private reloadBill = true;
   /** Header actions reload the bill form afterwards, so unsaved bill edits are confirmed first. */
-  runHeaderAction(action: HeaderAction) {
+  async runHeaderAction(action: HeaderAction) {
     if (action === 'correct') {
       this.startCorrection();
       return;
     }
     if (
       this.shippingForm()?.dirty() &&
-      !window.confirm('Bill có thay đổi chưa lưu. Bỏ các thay đổi này và tiếp tục?')
+      !(await this.confirm.ask(discard('Bill có thay đổi chưa lưu. Tiếp tục sẽ bỏ các thay đổi này.')))
     ) {
       this.selectTab('bill');
       return;
@@ -489,10 +500,15 @@ export class OrderDetailPage {
         takeUntilDestroyed(this.destroy),
       )
       .subscribe(({ orderId, itemId, checked, saved }) => {
+        this.unsavedTicks--;
         if (this.order()?.id !== orderId) return;
         if (saved) {
           // The order may have been reloaded from before this tick was saved.
           this.ticks.update((all) => (itemId in all ? all : { ...all, [itemId]: checked }));
+          if (!this.unsavedTicks && this.allItemsChecked()) {
+            const lines = this.order()!.items.length;
+            this.toast.show(`Đã đối chiếu đủ ${lines}/${lines} dòng sách.`);
+          }
           return;
         }
         this.ticks.update(({ [itemId]: _, ...rest }) => rest);
@@ -539,7 +555,6 @@ export class OrderDetailPage {
     });
     this.destroy.onDestroy(() => {
       clearTimeout(this.flashTimer);
-      clearTimeout(this.copiedTimer);
     });
     toObservable(this.order)
       .pipe(
@@ -735,14 +750,15 @@ export class OrderDetailPage {
       injector: this.injector,
     });
   }
-  create() {
+  async create() {
     const c = this.selectedCustomer();
     if (!c || !this.existingKeeps()) return;
     if (
       this.existingKeeps()!.totalElements > 0 &&
-      !window.confirm('Khách đang có đơn keep. Vẫn tạo đơn mới riêng?')
+      !(await this.confirm.ask({ title: 'Vẫn tạo đơn mới riêng?', text: 'Khách đang có đơn keep.', yes: 'Tạo đơn mới' }))
     )
       return;
+    if (this.selectedCustomer() !== c) return;
     this.sendNew({
       kind: 'create',
       body: {
@@ -1109,13 +1125,21 @@ export class OrderDetailPage {
     if (p) this.lastViewed = p.id;
   }
   private lastViewed = '';
-  closePanel() {
+  async closePanel() {
     if (this.pending() || this.busy()) return;
-    if (!window.confirm('Đóng form và bỏ thông tin chưa lưu?')) return;
+    const text = 'Thông tin chưa lưu sẽ bị bỏ.';
+    if (!(await this.confirm.ask({ title: 'Đóng form?', text, yes: 'Đóng form', danger: true }))) return;
+    if (this.pending() || this.busy()) return;
     this.resetCustomerPicker();
     this.panel.set('');
   }
-  submitAction() {
+  /** Asks before sending; false too when the order or the form went away before the answer. */
+  private async sure(question: ConfirmQuestion) {
+    const id = this.order()?.id,
+      panel = this.panel();
+    return (await this.confirm.ask(question)) && this.order()?.id === id && this.panel() === panel;
+  }
+  async submitAction() {
     const d = this.order(),
       panel = this.panel();
     if (!d || !panel || this.pending() || this.busy()) return;
@@ -1183,7 +1207,11 @@ export class OrderDetailPage {
       if (
         this.selectedCustomer() &&
         this.selectedCustomer()!.id !== d.customerId &&
-        !window.confirm('Đổi khách của đơn nháp sang khách đã chọn?')
+        !(await this.sure({
+          title: 'Đổi khách của đơn nháp?',
+          text: `Đơn sẽ chuyển sang ${this.selectedCustomer()!.fullName}.`,
+          yes: 'Đổi khách',
+        }))
       )
         return;
       this.sendNew({
@@ -1217,7 +1245,7 @@ export class OrderDetailPage {
     }
     if (panel === 'ship') {
       if (carrierOf(d.shippingProvider) === 'PICKUP') {
-        if (!window.confirm('Xác nhận khách đã nhận hàng tại tiệm? Đơn sẽ hoàn tất.')) return;
+        if (!(await this.sure({ title: 'Khách đã nhận hàng tại tiệm?', text: 'Đơn sẽ hoàn tất.', yes: 'Khách đã nhận' }))) return;
         this.mutate('ship', {});
         return;
       }
@@ -1225,7 +1253,7 @@ export class OrderDetailPage {
         this.error.set('Nhập mã vận đơn trước khi bàn giao.');
         return;
       }
-      if (!window.confirm('Xác nhận đã bàn giao kiện hàng cho đơn vị vận chuyển? Đơn sẽ hoàn tất.'))
+      if (!(await this.sure({ title: 'Đã bàn giao kiện hàng cho đơn vị vận chuyển?', text: 'Đơn sẽ hoàn tất.', yes: 'Đã bàn giao' })))
         return;
       this.mutate('ship', { trackingCode: this.trackingCode.trim(), shippingProvider: this.shipCarrier });
       return;
@@ -1244,9 +1272,11 @@ export class OrderDetailPage {
         return;
       }
       if (
-        !window.confirm(
-          'Đóng đơn và nhập lại đúng lượng sách đã xác nhận? Hoàn tiền được ghi riêng sau khi đã thực hiện.',
-        )
+        !(await this.sure({
+          title: 'Đóng đơn và nhập lại sách?',
+          text: 'Nhập lại đúng lượng sách đã xác nhận. Hoàn tiền được ghi riêng sau khi đã thực hiện.',
+          yes: 'Đóng đơn',
+        }))
       )
         return;
       this.mutate('return', {
@@ -1404,9 +1434,10 @@ export class OrderDetailPage {
     this.fieldErrors.set({});
     this.correctionRows.set(startRows(d));
   }
-  cancelCorrection() {
+  async cancelCorrection() {
     if (this.busy()) return;
-    if (this.correctionChanges().length && !window.confirm('Bỏ các thay đổi sách chưa lưu?')) return;
+    if (this.correctionChanges().length && !(await this.confirm.ask(discard('Thay đổi sách trong đơn chưa được lưu.')))) return;
+    if (this.busy()) return;
     this.correctionRows.set(null);
     this.reviewing.set(false);
     this.pending.set(null);
@@ -1487,6 +1518,7 @@ export class OrderDetailPage {
     if (!d || !this.checkable() || this.busy() || this.pending()) return;
     const checked = !this.isItemChecked(item);
     this.ticks.update((all) => ({ ...all, [item.id]: checked }));
+    this.unsavedTicks++;
     this.tickQueue.next({ orderId: d.id, itemId: item.id, version: d.version, checked });
   }
   onItemRowClick(event: MouseEvent, item: OrderItem) {
@@ -1553,17 +1585,22 @@ export class OrderDetailPage {
       !!this.shippingForm()?.dirty()
     );
   }
-  canLeave() {
-    if (this.customerForm()?.canLeave() === false) return false;
+  async canLeave(): Promise<boolean> {
+    const customer = this.customerForm();
+    if (customer && !(await customer.canLeave())) return false;
     if (this.busy()) return false;
     if (
       this.pending() &&
-      !window.confirm(
-        'Kết quả lưu chưa xác định. Rời trang rồi hãy kiểm tra lại đơn trước khi thao tác tiếp. Vẫn rời trang?',
-      )
+      !(await this.confirm.ask({
+        title: 'Vẫn rời trang?',
+        text: 'Kết quả lưu chưa xác định. Rời trang rồi hãy kiểm tra lại đơn trước khi thao tác tiếp.',
+        yes: 'Rời trang',
+        no: 'Ở lại',
+        danger: true,
+      }))
     )
       return false;
-    return !this.dirty() || window.confirm('Rời trang và bỏ thông tin chưa lưu?');
+    return !this.dirty() || this.confirm.ask(discard('Thông tin đang nhập sẽ mất khi rời trang.'));
   }
   @HostListener('window:beforeunload', ['$event']) beforeUnload(e: BeforeUnloadEvent) {
     if (this.busy() || this.pending() || this.dirty()) e.preventDefault();

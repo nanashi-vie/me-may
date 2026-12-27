@@ -135,11 +135,6 @@ export class HomePage {
         error: () => {
           this.sale.set(null);
           this.saleError.set(true);
-          if (this.response) {
-            const headers = new Headers(this.response.headers);
-            headers.set('X-Memay-No-Cache', 'sale-unavailable');
-            this.response.headers = headers;
-          }
         },
       });
   }

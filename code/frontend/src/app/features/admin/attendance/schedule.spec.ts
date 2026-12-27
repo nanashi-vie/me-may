@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { expect, it, vi } from 'vitest';
 import { AttendanceApi, Employee, MonthNote, Week } from './attendance-api';
 import { Schedule } from './schedule';
+import { Confirm } from '../../../shared/confirm/confirm';
 
 const sampleEmployees: Employee[] = [
   { id: 1, code: 'EMP-001', fullName: 'Hưng lùn', phone: null, startedOn: null, active: true, version: 1, openShiftStartedAt: null },
@@ -35,18 +36,18 @@ it('replaces the target draft by employee ID only after confirmation, then warns
   const component = fixture.componentInstance;
   await component.load(target.monday);
 
-  const prompt = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const prompt = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
   try {
     await component.copy();
     expect(component.week()?.rows).toEqual(target.rows);
-    prompt.mockReturnValueOnce(true);
+    prompt.mockResolvedValueOnce(true);
     await component.copy();
     expect(component.week()?.rows).toEqual([
       { employeeId: 1, days: source.rows[1].days },
       { employeeId: 3, days: [false, false, false, false, false, false, false] },
     ]);
     expect(saveWeek).not.toHaveBeenCalled();
-    expect(component.canLeave()).toBe(false);
+    expect(await component.canLeave()).toBe(false);
     await component.save();
     expect(component.canLeave()).toBe(true);
     expect(saveWeek).toHaveBeenCalledTimes(1);
@@ -98,8 +99,8 @@ it('saves a note independently of the schedule, even for a past week', async () 
   component.editNote('2026-11', 'mới');
   fixture.detectChanges();
   expect(component.dirty()).toBe(false);
-  const prompt = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  expect(component.canLeave()).toBe(false);
+  const prompt = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
+  expect(await component.canLeave()).toBe(false);
   prompt.mockRestore();
   expect(save().disabled).toBe(false);
   await component.saveNote('2026-11');

@@ -7394,3 +7394,64 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Smoke sau deploy**: trên 4G nhập sai 10 lần ở `/admin/dang-nhap` tới khi bị báo chờ, rồi đăng nhập từ máy dùng Wi-Fi: vào được thì backend phân biệt đúng IP. Nếu máy kia cũng bị chặn, đặt `MEMAY_LIMIT_LOGIN_FAILURES=0`, `MEMAY_LIMIT_PUBLIC_PER_MINUTE=0`, `MEMAY_LIMIT_MEDIA_PER_MINUTE=0` rồi kiểm lại header IP.
 - **Owner**: báo đã tạo rule rate limiting trên Cloudflare (26/12); agent không xem được dashboard. Duyệt đưa lên `dev` cùng ngày.
 - **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.
+
+### 2026-12-26 — AUDIT-02, REQUEST-LIMITS-01 — Đã lên production, owner khép lại đợt audit
+
+- **Git**: owner merge `dev` (`8e02491b`) vào `main` qua PR 112, merge SHA `47754272`.
+- **Deploy**: workflow backend cho merge SHA có `publish` và `deploy` thành công; `Workers Builds: me-may` thành công. Commit `dev` không còn check này, khớp với việc owner đã tắt preview build.
+- **Đã xem trên web thật (chỉ đọc)**: trang chủ 200 với đủ header bảo vệ, có `og-default.jpg` (200), không còn `favicon.svg`; `/api/v1/auth/csrf` đặt cookie `MEMAYCSRF`; thẻ sách trong danh sách chỉ còn một ảnh, không có mô tả.
+- **Chưa kiểm trên web thật**: đăng nhập, Bảng công và form PIN, thẻ chia sẻ trong Zalo, giới hạn đăng nhập theo từng IP (cách thử ở mục REQUEST-LIMITS-01 phía trên).
+- **Còn mở**: các bước cài đặt của owner ghi trong báo cáo ở máy owner. Deploy theo digest chưa làm.
+
+### 2026-12-26 — AUDIT-UX-01 — Tối ưu tốc độ, SEO và giao diện theo báo cáo audit (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: làm các mục B4, B5, C3, C4, D1, D2, D4–D8 của báo cáo; hỏi trước theo skill `grilling`. Owner đồng ý mọi phương án đề xuất; riêng D4 (vị trí nút `Liên hệ` ở trang sách trên desktop) xin xem ảnh trước, đã xem ba ảnh và chọn **giữ nguyên như hiện tại**, không đổi code.
+- **Branch**: `claude/audit-ux` từ `dev` `f0a7eeab`; owner duyệt đưa lên `dev` ngày 26/12. `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này.
+- **Cache (B4)**: `PAGE_CACHE` 5 phút trong `PublicCatalogueController`, vẫn cắt ở mốc bắt đầu/kết thúc sale. Worker lưu thêm `/sach` (chỉ `category`, `page`), trang sách, `/combo-sach`, trang combo. `AuditService` không purge với `CUSTOMER`, `EMPLOYEE`, `OWNER_PIN`.
+- **Rủi ro khi tăng 30 giây lên 5 phút, đã xử lý**: trang đang render lúc purge có thể nằm lại 5 phút, nên có thêm một lần purge sau 12 giây; đồng hồ Flash Sale chậm theo tuổi trang, nên dùng giờ máy khách khi độ lệch từ 0 đến 5 phút; trang thiếu dữ liệu vì API lỗi gửi `X-Memay-No-Cache` để không bị lưu.
+- **Tải trang (B5)**: `logo-192.webp` 15,9 kB thay PNG 33 kB, có preload; PNG giữ cho manifest và bill. Clip live chỉ hiện poster khi máy tiết kiệm dữ liệu hoặc báo 2G/3G.
+- **SEO (C3, C4)**: `core/structured-data.ts` dùng chung; `BreadcrumbList` ở trang danh sách, chủ đề và combo; `h2` giữa `h1` và tên sách.
+- **Giao diện (D1, D2, D5, D6, D7)**: contract ở [DESIGN](product/DESIGN.md) và [bộ lọc](specs/CATALOGUE_FILTER.md). Menu admin ≤768px là ngăn kéo; vì ghi chú nằm trong đó nên nút `☰` có chấm khi có ghi chú chưa xem, và Escape khi đang mở hộp thoại chỉ đóng hộp thoại.
+- **D8 bỏ**: báo cáo ghi khung Facebook lỗi 404 là sai, trên web thật khung hiển thị bình thường.
+- **Kiểm tra**: test cho hành vi mới được viết trước và thấy trượt. Backend `bash code/backend/run-local.sh -B -ntp verify`: 1184 test, 0 trượt, 3 test live bỏ qua. Trong `code/frontend`: `ng test` 1850/1850; `npm run build`, `npm run build:workers`, `npm run check:workers:proxy` đạt, còn 3 cảnh báo dung lượng SCSS cũ (`book-detail.scss` tăng thêm khoảng 0,1 kB). Trình duyệt local qua Worker ở 375px và 1366px: trang chủ, danh sách, tìm kiếm có và không có kết quả, bảng lọc, chi tiết sách, tổng quan/đơn/khách của admin, menu trượt. Trên trang chủ, danh sách và chi tiết ở 375px không còn chữ dưới 12px.
+- **Chưa kiểm**: HIT/MISS và purge thật trên edge (local tắt cache); đồng hồ sale với trang từ cache; clip khi bật tiết kiệm dữ liệu; điện thoại thật.
+- **Smoke sau deploy**: mở `/sach` hai lần xem `X-Memay-Cache` MISS rồi HIT; sửa giá một cuốn, trong khoảng 30 giây trang phải có giá mới; sửa một khách hàng thì `/sach` vẫn HIT.
+- **Tiếp theo**: owner merge `dev` qua `main`, rồi smoke như trên.
+
+### 2026-12-26 — ADMIN-SMALL-UI-01 — Nhãn Nhập sẵn khi thêm sách vào đơn, trùng mạng xã hội của khách (đã gộp `dev`)
+
+- **Yêu cầu (owner)**: trước đầu việc lớn tiếp theo, làm nổi bật các ô được nhập sẵn khi thêm sách vào đơn, kiểm tra trùng các trường mạng xã hội của khách như SĐT (vẫn cho lưu), rồi dọn branch. Hỏi trước theo skill `grilling`, owner đồng ý mọi phương án.
+- **Branch**: `claude/admin-small-ui` từ `dev` `cc8643ba`. `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này.
+- **Form thêm sách vào đơn**: `OrderItemForm.untouched` giữ các ô Lô hàng, Ngày bán, Thể loại chưa ai đụng tới; `.admin-field.prefilled` và `.prefilled-tag` ở `styles.scss`. Không gắn cho số lượng, giá, gram vì nếu ô nào cũng nổi bật thì không ô nào nổi bật. Nhãn nằm ở viền dưới để không đè tên ô trên điện thoại.
+- **Khách hàng**: `GET /customers/duplicates/social`, 409 `CUSTOMER_SOCIAL_DUPLICATE`, `confirmedSocial`; contract ở [CUSTOMERS §7](product/CUSTOMERS.md). Một 409 trả đủ SĐT và mọi kênh trùng để chỉ phải xác nhận một lần.
+- **Lỗi tự phát hiện khi làm**: bản đầu so bằng `lower()` nên ở database locale `C` thì `Đặng` và `đặng` không khớp, trong khi database test ở máy này không lộ ra. Đã đổi sang cùng cách với `OrderLots` (tách dấu NFD, đổi tay chữ Đ) và thêm test ép collation `C`.
+- **Kiểm tra**: test viết trước và thấy trượt. Backend `bash code/backend/run-local.sh -B -ntp verify`: 1189 test, 0 trượt, 3 test live bỏ qua. Trong `code/frontend`: `ng test` 1866/1866; `npm run build`, `npm run build:workers`, `npm run check:workers:proxy` đạt, còn 3 cảnh báo dung lượng SCSS cũ. Trình duyệt local: form khách ở 1366px (trùng Zalo và TikTok, bị chặn rồi xác nhận một lần là lưu); form thêm sách ở 1366px cả ba nguồn, ở 375px nguồn Sách ngoài.
+- **Chưa kiểm**: form khách trên điện thoại; nhãn ở ô Thể loại trên trình duyệt (chỉ có unit test vì đơn thử không có thể loại); số khách đang trùng tên tài khoản trong dữ liệu thật.
+- **Dữ liệu thử**: khách `QA trùng` (KH-000013) trong `me_may_dev`, đã lưu trữ.
+- **Deploy**: backend và frontend nên lên sát nhau. Frontend cũ với backend mới: khách trùng tên tài khoản không lưu được. Frontend mới với backend cũ: báo chưa kiểm tra được tên tài khoản, vẫn lưu được.
+- **Tiếp theo**: owner merge `dev` qua `main`; sau deploy thử tạo một khách trùng TikTok và mở form thêm sách ở một đơn có sẵn sách.
+- **Dọn branch (owner duyệt)**: sau khi `dev` (`c52e26e8`) đã push, xóa 16 branch local `claude/*` và `dev-ui`, đều đã nằm trong `dev`; xóa `dev-ui` trên GitHub; gỡ worktree `.claude/worktrees/home-live` và thư mục `me-may-ui`; fast-forward `main` local theo `origin/main`. Còn lại chỉ `dev` và `main`.
+
+### 2026-12-27 — TOPICS-DATA-01 — Nhập 16 chủ đề sách trên production (chỉ dữ liệu, không đổi code)
+
+- **Yêu cầu (owner)**: thiết lập mục Chủ đề theo file `chu_de_sach_736.md` của owner (16 chủ đề, 736 sách, ngoài repo), thao tác qua `/admin/chu-de` trên browser đã đăng nhập OWNER.
+- **Đã làm trên `memaybooks.com`**: tạo mới 14 chủ đề; cập nhật 2 chủ đề có sẵn là `giang-sinh` (mô tả) và `the-thao-van-dong` (mô tả, bìa `MM-000596`); dán mã theo từng khối; sắp thứ tự #1–#16 và lưu. Mô tả cũ bị thay: Giáng Sinh "Chủ đề giáng sinh vui vẻ", Thể thao "Các sách về chủ đề bóng đá, bóng rổ, ...".
+- **Kệ Trang chủ**: agent giữ nguyên, chỉ `Giáng Sinh` bật; sau đó owner tự bật thêm. API `/home` lúc commit trả 6 kệ chủ đề: Động vật & Thiên nhiên, Nhân vật quen thuộc, Gia đình, Bạn bè & Cảm xúc, Giờ đi ngủ, Công chúa, Tiên & Phép thuật, Giáng Sinh.
+- **Kiểm tra**: script đọc API công khai `/topics`, `/books?topic=`, `/home`: 16/16 đúng thứ tự, tên, mô tả; tập mã từng chủ đề trùng khớp file, tổng 1.209 lượt gắn; dải chủ đề Trang chủ đủ 16 ô. Không có mã nào không tìm thấy hoặc ở Thùng rác.
+- **Để trống chủ đề theo file**: `MM-000706`, `MM-000707`, `MM-000709`, `MM-000714`.
+- **Chưa kiểm**: từng trang `/chu-de/:slug` trên trình duyệt; hiển thị trên điện thoại thật.
+- **Tiếp theo**: sách đăng mới cần gắn chủ đề, lọc `Chưa có chủ đề` ở `/admin/sach`.
+
+### 2026-12-27 — CONFIRM-DIALOG-01 — Copy người nhận, báo đủ sách, hộp xác nhận dùng chung
+
+- **Yêu cầu (owner)**: nút copy tên, SĐT, địa chỉ người nhận; thay giao diện hộp thoại hệ thống theo mẫu khung kính mờ; báo khi đối chiếu đủ sách. Hỏi trước theo skill `grilling`, owner đồng ý mọi phương án, thêm: các nút Sao chép trong đơn báo bằng toast.
+- **Branch**: `claude/confirm-dialog` từ `dev` `d8011221`, mỗi task một commit: `ad7809dc` copy, `780ff1e5` toast đủ sách, `c99ca33f` hộp xác nhận. `docs/README.md` (dòng BILL-AMOUNT-01), `docs/specs/BILL_AMOUNT.md`, `docs/specs/VISUAL_SEARCH.md` có sẵn trong checkout, không thuộc đầu việc này nên không commit.
+- **Copy**: một dòng chỉ có giá trị, cách bằng dấu phẩy; lấy snapshot khi đã chốt, chưa chốt thì lấy bill đã lưu. `copy(value, label)` thay `copyNumber`, bỏ dòng trạng thái `.copied`.
+- **Đủ sách**: đếm số dấu chưa lưu trong hàng đợi, chỉ báo khi về 0 và mọi dòng đã tick.
+- **Hộp xác nhận**: `shared/confirm` (`Confirm.ask` trả `Promise<boolean>`, `<dialog>` native). Thay 31 chỗ ở admin và 1 ở trang Bảo mật (song ngữ, sáng/tối). `window.confirm` làm dừng trang còn hộp mới thì không, nên chỗ gọi kiểm lại trạng thái sau `await`; guard rời trang nhận thêm `Promise<boolean>`. 9 chỗ `beforeunload` giữ nguyên vì trình duyệt không cho đổi.
+- **Lỗi tìm thấy khi thử trình duyệt, đã sửa kèm test**: bấm Esc liên tiếp không có thao tác khác thì Chrome đóng hẳn form dù đã chặn `cancel`; form tự mở lại và đè lên câu hỏi. Giờ câu hỏi tự lên trên cùng khi có dialog khác đóng. Còn lại: trong ca đó mỗi lần Esc tiếp theo hỏi lại chứ không tắt được câu hỏi, dùng Enter hoặc bấm nút; chữ đã gõ không mất.
+- **Kiểm tra** (`code/frontend`): `ng test` 149 file, 1887 test đạt; `tsc -p tsconfig.spec.json` đạt; `npm run build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS (`search-bar`, `book-detail`, `order-detail`). Test mới đều đã thấy đỏ trước khi sửa.
+- **Trình duyệt local** (`127.0.0.1`, DB `me_may_dev`): copy và toast; toast đủ 5/5 đúng một lần ở DH-000018; hộp xanh và đỏ, con trỏ ban đầu, Enter, Esc, ✕, bấm khung, bấm ngoài, trả focus; rời trang bằng menu và nút Back; Enter ở ô Mã vận đơn không tự bàn giao; 375px; trang Bảo mật tiếng Việt nền sáng, tiếng Anh nền tối. Dấu tick ở DH-000018 đã bỏ lại như cũ, không lưu bill hay đổi trạng thái đơn nào.
+- **Chưa kiểm**: Safari, Firefox và điện thoại thật; chưa mở từng chỗ trong 32 chỗ trên trình duyệt (các chỗ còn lại chỉ có unit test). Backend không đổi nên không chạy test backend.
+- **Lưu ý local**: `ng serve` (HMR) có thể giữ template cũ sau khi đổi branch hoặc sửa nhiều file và báo lỗi như `ctx.copied is not a function`; khởi động lại server là hết. Server ở cổng 4200 đang gặp tình trạng này.
+- **Tiếp theo**: owner xem trên `dev` rồi merge `main`; deploy chỉ frontend, không cần biến môi trường.

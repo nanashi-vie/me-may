@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
+import { breadcrumbList, writeStructuredData } from '../../../core/structured-data';
 import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 import { cleanMetaDescription, publicThumb } from '../../catalogue/catalogue-state';
@@ -173,14 +174,12 @@ export class ComboDetailPage {
   }
 
   private clearStructuredData() {
-    this.document.head.querySelectorAll('script[data-combo-ld]').forEach((s) => s.remove());
+    writeStructuredData(this.document, 'data-combo-ld');
   }
 
   /** Product with price and photos; no availability, because a combo never says Còn/Hết. */
   private syncStructuredData(d: ComboDetail) {
-    this.clearStructuredData();
     const url = this.url();
-    const crumbs = this.breadcrumbs(d);
     const product = {
       '@type': 'Product',
       name: d.combo.name,
@@ -190,20 +189,7 @@ export class ComboDetailPage {
       ...(d.images.length ? { image: d.images.map((i) => this.origin + i.src) } : {}),
       offers: { '@type': 'Offer', priceCurrency: 'VND', price: d.combo.priceVnd, url },
     };
-    const breadcrumb = {
-      '@type': 'BreadcrumbList',
-      itemListElement: crumbs.map((item, idx) => ({
-        '@type': 'ListItem',
-        position: idx + 1,
-        name: item.label,
-        item: item.link ? this.origin + item.link : url,
-      })),
-    };
-    const script = this.document.createElement('script');
-    script.type = 'application/ld+json';
-    script.setAttribute('data-combo-ld', '');
-    script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': [product, breadcrumb] }).replace(/</g, '\\u003c');
-    this.document.head.appendChild(script);
+    writeStructuredData(this.document, 'data-combo-ld', [product, breadcrumbList(this.breadcrumbs(d), this.origin, url)]);
   }
 
   /** A renamed combo's old link moves to the current one: 301 in SSR, replaceState in the browser. */

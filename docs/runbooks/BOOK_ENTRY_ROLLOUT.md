@@ -27,7 +27,7 @@ Contract06/11/2026 ở [DATA](../context/DATA.md), [CATALOGUE](../product/CATALO
    null, variants rỗng; không chứa marker ghi chú, đơn giá hoặc tên nhóm tồn.
    Admin OWNER/STAFF vẫn xem note; STAFF không sửa, anonymous không đọc admin.
 3. Purge cache public/SSR, kiểm version/deploy key và nhiều POP khi có thể.
-   Cache hiện hành có TTL30s và purge eventual; chờ hết cửa sổ stale kể cả fill
+   Cache hiện hành có TTL 5 phút cho HTML, 30s cho ảnh và purge eventual; chờ hết cửa sổ stale kể cả fill
    đang dở rồi kiểm lại. Không thể thu hồi HTML đã gửi hoặc nội dung công khai cũ.
 4. Frontend mới: form không có hai field tình trạng/biến thể; note optional,
    tồn gộp đúng tổng cũ, mở sách không đổi giá. Đổi U/W→giá mới, manual override,
