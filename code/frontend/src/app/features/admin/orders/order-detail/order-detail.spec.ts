@@ -1108,7 +1108,57 @@ describe('OrderDetail', () => {
     (card.querySelector('[aria-label="Sao chép COD 384476"]') as HTMLButtonElement).click();
     await settle(f);
     expect(writeText).toHaveBeenCalledWith('384476');
-    expect(text(card.querySelector('.copied'))).toBe('Đã sao chép COD');
+    expect(TestBed.inject(Toast).message()).toBe('Đã sao chép COD.');
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    (card.querySelector('[aria-label="Sao chép khai giá 485000"]') as HTMLButtonElement).click();
+    await settle(f);
+    expect(TestBed.inject(Toast).message()).toBe('Chưa sao chép được khai giá, hãy chép tay.');
+  });
+  describe('copying the recipient', () => {
+    const recipient = { shippingProvider: 'JNT', shippingFee: 30000, recipientName: ' Yến Nhi ', recipientPhone: '0985642424', shippingAddress: '12 Lý Thường Kiệt,\nPhường 7\n\nQuận 10 ' };
+    const copyButton = (f: any) =>
+      f.nativeElement.querySelector('.delivery-card .copy-recipient') as HTMLButtonElement | null;
+    const clipboard = () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      return writeText;
+    };
+    it('puts name, phone and address of the saved bill on one line', async () => {
+      const { f, c } = await setup();
+      const writeText = clipboard();
+      c.order.set(billable(recipient));
+      await settle(f);
+      copyButton(f)!.click();
+      await settle(f);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('Yến Nhi, 0985642424, 12 Lý Thường Kiệt, Phường 7, Quận 10');
+      expect(TestBed.inject(Toast).message()).toBe('Đã sao chép thông tin người nhận.');
+    });
+    it('takes the packed shipment over the order', async () => {
+      const { f, c } = await setup();
+      const writeText = clipboard();
+      const shippingSnapshot = { ...recipient, recipientName: 'Người nhận kiện', recipientPhone: '0901', shippingAddress: 'Hà Nội' };
+      c.order.set(billable({ ...recipient, status: 'READY_TO_SHIP', shipments: [{ id: '1', state: 'PLANNED', shippingSnapshot, handedOverAt: null }] }));
+      await settle(f);
+      copyButton(f)!.click();
+      await settle(f);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('Người nhận kiện, 0901, Hà Nội');
+    });
+    it('leaves out what is missing and the address of a pickup', async () => {
+      const { f, c } = await setup();
+      const writeText = clipboard();
+      c.order.set(billable({ ...recipient, shippingProvider: 'PICKUP', shippingFee: 0, recipientPhone: null }));
+      await settle(f);
+      copyButton(f)!.click();
+      await settle(f);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('Yến Nhi');
+    });
+    it('has no button before a bill is saved', async () => {
+      const { f, c } = await setup();
+      c.order.set(billable({ shippingFee: null }));
+      await settle(f);
+      expect(f.nativeElement.querySelector('.delivery-card').textContent).toContain('Chưa chốt bill');
+      expect(copyButton(f)).toBeNull();
+    });
   });
   it('hides J&T fees for bills saved before they existed', async () => {
     const { f, c } = await setup();

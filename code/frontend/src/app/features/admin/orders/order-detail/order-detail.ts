@@ -299,21 +299,28 @@ export class OrderDetailPage {
       declaredValue: d.totals.goodsTotal,
     };
   });
-  readonly copied = signal('');
-  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Copies a plain number (no thousands dots) to paste into the J&T form. */
-  async copyNumber(value: number | null | undefined, label: string) {
+  /** Name, phone and address as the delivery card shows them, on one line to paste elsewhere. */
+  readonly recipientText = computed(() => {
+    const d = this.order(),
+      sent = this.shipment()?.shippingSnapshot;
+    const from = sent ?? (this.billDraftSaved() ? d : null);
+    if (!d || !from) return '';
+    const address = !sent && carrierOf(d.shippingProvider) === 'PICKUP' ? '' : from.shippingAddress;
+    return [from.recipientName, from.recipientPhone, address]
+      .flatMap((value) => (value ?? '').split('\n'))
+      .map((line) => line.trim().replace(/[\s,]+$/, ''))
+      .filter(Boolean)
+      .join(', ');
+  });
+  /** Numbers go in plain, without thousands dots, to paste into the J&T form. */
+  async copy(value: string | number | null | undefined, label: string) {
     if (value == null) return;
     try {
-      const clipboard = globalThis.navigator?.clipboard;
-      if (!clipboard) throw new Error('Clipboard unavailable');
-      await clipboard.writeText(String(value));
-      this.copied.set(`Đã sao chép ${label}`);
+      await globalThis.navigator.clipboard.writeText(String(value));
+      this.toast.show(`Đã sao chép ${label}.`);
     } catch {
-      this.copied.set(`Chưa sao chép được ${label}`);
+      this.toast.show(`Chưa sao chép được ${label}, hãy chép tay.`);
     }
-    clearTimeout(this.copiedTimer);
-    this.copiedTimer = setTimeout(() => this.copied.set(''), 2000);
   }
   readonly billDraftSaved = computed(() => {
     const d = this.order();
@@ -539,7 +546,6 @@ export class OrderDetailPage {
     });
     this.destroy.onDestroy(() => {
       clearTimeout(this.flashTimer);
-      clearTimeout(this.copiedTimer);
     });
     toObservable(this.order)
       .pipe(
