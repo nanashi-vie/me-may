@@ -1,6 +1,6 @@
 # Spec `BILL-AMOUNT-01`: Đọc số tiền từ ảnh bill chuyển khoản
 
-Trạng thái: **Owner duyệt 28/12/2026, đã code Task 1–6, chờ đo trên bill thật (mục 6.7)** · Ngày: 26/12/2026 · Branch: `claude/bill-amount`.
+Trạng thái: **Owner duyệt 28/12/2026, đã code và gộp `dev`; owner tự thử bill thật thay cho phép đo ở mục 6.7** · Ngày: 26/12/2026.
 **[owner]** là owner chốt trong phiên; **[agent]** là lựa chọn của agent, owner có thể sửa.
 Contract hiện hành của form: [Nhận tiền và ảnh bill](../product/ORDER_PAYMENTS.md). Plan: [BILL_AMOUNT_PLAN](BILL_AMOUNT_PLAN.md).
 

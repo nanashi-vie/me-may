@@ -79,7 +79,7 @@ Key local đặt trong `.local/ai.env`, `run-local.sh` tự nạp. Test tự đ�
 
 **Bật trên production.** Cần đủ, theo thứ tự:
 
-1. Đo xong trên bill mẫu ([mục 6 của spec](../specs/BILL_AMOUNT.md#6-nghiệm-thu)); sửa `OPENROUTER_BILL_MODELS` nếu kết quả đổi thứ tự.
+1. Owner đã tự thử trên bill thật ở local và thấy số đọc đúng (thay cho phép đo ở [mục 6 của spec](../specs/BILL_AMOUNT.md#6-nghiệm-thu)); sửa `OPENROUTER_BILL_MODELS` nếu kết quả đổi thứ tự.
 2. Trang Chính sách bảo mật mới đã lên production; đặt `POLICY_EFFECTIVE_DATE` là ngày đăng trong commit phát hành.
 3. OpenRouter có số dư. Key riêng của tiệm, gắn guardrail tắt cả ba mục cho dùng dữ liệu, giới hạn 3 USD/tháng.
    `GET https://openrouter.ai/api/v1/models/user` với key đó phải có cả hai model.

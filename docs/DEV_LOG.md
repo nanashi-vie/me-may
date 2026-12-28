@@ -7535,3 +7535,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Để lại**: `250k` vẫn đọc thành 250 nếu cả hai trường của model cùng sai như vậy; trình đọc màn hình không đọc lên câu báo số đã được điền.
 - **Kiểm tra**: `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua; frontend 1941/1941; `build`, `build:workers`, `check:workers:proxy` đạt. Chưa xem lại popup trên trình duyệt sau lượt sửa này.
 - **Còn**: như checkpoint trên; branch `claude/bill-amount` chưa gộp `dev`, chưa push.
+
+### 2026-12-28 — BILL-AMOUNT-01 gộp `dev` — Owner tự thử bill thật
+
+- **Yêu cầu (owner)**: đã đặt key trong `.local/ai.env`, tự thử bill bằng tay, gộp và push `dev`.
+- **Quyết định**: phép đo tự động ở Task 7 của plan không làm nữa, trừ khi owner yêu cầu lại; điều kiện 1 của mục "Bật trên production" đổi theo.
+- **Kiểm tra**: `claude/bill-amount` nằm ngay trên `origin/dev` `c1b20888`, gộp fast-forward. Sau lượt test cuối chỉ đổi tài liệu nên không chạy lại test.
+- **Chưa biết**: hai API có nhận đúng request không, độ chính xác, thời gian và chi phí. Khi thử, xem dòng log `Bill amount from …` của backend.
+- **Tiếp theo**: owner báo kết quả thử; đọc sai hoặc lỗi thì sửa prompt, thứ tự model hoặc request. Đạt thì gộp phần còn giá trị vào tài liệu chuẩn và xóa plan.
