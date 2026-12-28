@@ -116,6 +116,13 @@ class OrderPaymentProofApiTest extends OrderTestSupport {
         for (int i = 0; i < 9; i++) assertThat(post(id, payment(deposit(i + 1, UUID.randomUUID(), 1000)), proof(PNG)).statusCode()).isEqualTo(200);
     }
 
+    /** The keys are blank in every test, whatever the developer's shell holds: no test sends an image to a model. */
+    @Test void readsNoAmountWithoutAKey() throws Exception {
+        var r = api.parts(BASE + "/payment-proofs/amount", List.of(proof(PNG)), true);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        assertThat(r.body()).isEqualTo("{\"status\":\"OFF\"}");
+    }
+
     @Test void rejectsFakeImageAndLeavesNoFile() throws Exception {
         long id = invoice();
         assertThat(post(id, payment(deposit(0, UUID.randomUUID(), 100000)), proof("not an image".getBytes(StandardCharsets.UTF_8))).statusCode()).isEqualTo(415);
