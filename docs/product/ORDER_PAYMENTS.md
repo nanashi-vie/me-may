@@ -44,8 +44,48 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
   lưu; tiệm không còn giữ ảnh gốc. Ảnh bill cũ giữ nguyên.
 - Máy không báo loại file (`file.type` rỗng) thì đọc byte đầu để nhận JPEG/PNG.
 - Lỗi mạng giữ số tiền, ghi chú, ảnh và gửi lại cùng `requestId`.
+- Có ảnh thì ô Số tiền tự điền, xem [mục riêng](#đọc-số-tiền-từ-ảnh-bill-owner-duyệt-28122026).
 - Lịch sử thu/hoàn: loại, ảnh nhỏ (bấm mở ảnh lớn, Esc đóng, focus trở về ảnh nhỏ),
   số tiền, ghi chú/VOID. Dòng cũ không ảnh hiện "Không có ảnh". Bill gửi khách không có ảnh.
+
+## Đọc số tiền từ ảnh bill (owner duyệt 28/12/2026)
+
+`BILL-AMOUNT-01`, [spec](../specs/BILL_AMOUNT.md). Chỉ điền sẵn: chủ xem lại số, tự kiểm bill thật hay giả rồi mới lưu.
+
+- Chọn, dán hoặc kéo ảnh hợp lệ là form gửi bản đã nén đi đọc. Ô không bị khóa, vẫn gõ và lưu được trong lúc chờ.
+  Ô trống thì điền số, nền vàng và nhãn "Nhập sẵn"; chủ sửa thì bỏ nhãn. Chủ đã gõ số khác thì giữ số đó, hiện
+  "Bill ghi …đ" kèm nút "Dùng số này"; đã gõ đúng số thì không báo gì.
+- Không đọc được hoặc hết lượt thì có một dòng chữ đỏ dưới ô. Dòng này nằm trong popup, không dùng toast, vì popup mở bằng
+  `showModal` nên che mất toast. Chưa đặt key thì không hiện gì.
+- Đổi ảnh, xóa ảnh, tick "Chuyển khoản không có ảnh bill" hoặc đóng popup: số còn nhãn bị xóa, số chủ gõ được giữ khi popup
+  còn mở. Bỏ tick thì đọc lại ảnh đang có. Kết quả về muộn hơn các thao tác này hoặc sau khi bấm lưu thì bỏ qua. Trình duyệt chờ tối đa 15 giây.
+- `POST /api/v1/admin/orders/payment-proofs/amount`: chỉ OWNER, CSRF, multipart một file `proof`, tính vào `UploadLimiter`
+  chung. Trả `{status, amount?}`, `status` là `READ`, `UNREADABLE`, `LIMIT`, `UNAVAILABLE` hoặc `OFF`; ảnh sai → 415/413.
+  Không lưu ảnh, không giữ kết nối database trong lúc chờ.
+- Backend hỏi lần lượt từng nguồn (`BillAmountReader`), mỗi nguồn 6 giây, cả lượt 10 giây. OpenRouter nhận cả hai model trong một
+  request và tự sang model sau khi model trước lỗi; không được thì tới Gemini. Nguồn đã trả lời đúng định dạng thì dừng, kể
+  cả khi không đọc được. Chỉ nhận khi con số và chuỗi in trên bill khớp nhau.
+
+| Biến môi trường | Để trống thì |
+|---|---|
+| `OPENROUTER_API_KEY`, `GEMINI_API_KEY` | không dùng nguồn đó; trống cả hai là tắt |
+| `OPENROUTER_BILL_MODELS` | `nvidia/nemotron-3.5-super-vl,particle-ai/particle-1` |
+| `GEMINI_BILL_MODEL` | `gemini-3.5-flash-lite` |
+| `BILL_SOURCES` | `openrouter,gemini` |
+
+Key local đặt trong `.local/ai.env`, `run-local.sh` tự nạp. Test tự động luôn chạy với hai key rỗng.
+
+**Bật trên production.** Cần đủ, theo thứ tự:
+
+1. Đo xong trên bill mẫu ([mục 6 của spec](../specs/BILL_AMOUNT.md#6-nghiệm-thu)); sửa `OPENROUTER_BILL_MODELS` nếu kết quả đổi thứ tự.
+2. Trang Chính sách bảo mật mới đã lên production; đặt `POLICY_EFFECTIVE_DATE` là ngày đăng trong commit phát hành.
+3. OpenRouter có số dư. Key riêng của tiệm, gắn guardrail tắt cả ba mục cho dùng dữ liệu, giới hạn 3 USD/tháng.
+   `GET https://openrouter.ai/api/v1/models/user` với key đó phải có cả hai model.
+4. `GEMINI_API_KEY` để trống, trừ khi project đó đã bật thanh toán, đặt mức chi tối đa và tắt Logs trong AI Studio.
+5. Đặt `OPENROUTER_API_KEY` cho backend trong Dokploy, khởi động lại, thử một bill. Log có dòng
+   `Bill amount from openrouter (…): READ, … ms`.
+
+Tắt: để trống cả hai key rồi khởi động lại; form trở về nhập tay.
 
 ## API và lưu trữ
 

@@ -7514,3 +7514,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chờ owner**: xem plan; `.local/ai.env` có `OPENROUTER_API_KEY` và `GEMINI_API_KEY`; khoảng 20 bill mẫu ngoài repo.
 - **Owner đã duyệt cùng spec**: trên production để trống key Gemini cho tới khi project đó bật thanh toán.
 - **Tiếp theo**: làm Task 1–6 của plan (không cần key), rồi Task 7 khi có key và bill mẫu. Thay đổi đang ở commit local trên `claude/bill-amount`.
+
+### 2026-12-28 — BILL-AMOUNT-01 Task 1–6 — Code đọc số tiền từ ảnh bill
+
+- **Yêu cầu (owner)**: "Làm luôn bước 1–6" của [plan](specs/BILL_AMOUNT_PLAN.md). Branch `claude/bill-amount`, đã rebase lên `dev` `c1b20888`.
+- **File**: backend `ai/AiChat`, `order/BillText`, `order/BillAmountReader`, `order/BillAmountController`, `pom.xml`, `run-local.sh`, `.env.example`; frontend `order-detail/bill-reading.ts`,
+  `order-detail.{ts,html}`, `order-payment.scss`, `order-api.ts`, `order-models.ts`, `styles.scss`, `messages-info.ts`; tài liệu ORDER_PAYMENTS, SECURITY, chỉ mục.
+- **Quyết định khi làm**: các dòng báo nằm trong popup, không dùng toast, vì popup mở bằng `showModal` nên che toast; hai dòng lỗi chữ đỏ theo quy ước 28/12. Đóng popup thì hủy luôn ảnh đang nén,
+  để form đã đóng không gửi ảnh ra ngoài. Số âm từ model lấy trị tuyệt đối. Log chỉ ghi tên model có trong cấu hình.
+- **Kiểm tra**: `verify` backend 1278 test, 0 lỗi, 3 live bỏ qua; frontend 1937/1937. Test chạy với key giả trong shell vẫn trả `OFF`, tức test không gọi model. Xem popup ở 1440px và 375px bằng API giả,
+  proxy chặn mọi thao tác ghi. Khi `ng serve` nạp nóng SCSS lúc popup đang mở thì popup đóng; chỉ xảy ra ở máy dev.
+- **Chưa chạy**: chưa gọi OpenRouter hay Gemini lần nào, nên chưa biết hai API có nhận đúng request này không, đọc bill Việt Nam đúng bao nhiêu, mất bao lâu và tốn bao nhiêu.
+- **Tiếp theo**: Task 7 khi có key và bill mẫu; owner đồng ý thì gộp và push `dev`.

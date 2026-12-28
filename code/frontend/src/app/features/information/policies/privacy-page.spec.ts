@@ -30,6 +30,21 @@ describe('PrivacyPage', () => {
     expect(el.textContent).toContain('Meta');
   });
 
+  it('says that receipts go to an outside service, right after what is stored', () => {
+    const { el, fixture } = render();
+    const orders = () => [...el.querySelectorAll('li')].map((li) => li.textContent!.trim());
+    const vi = 'Ảnh xác nhận chuyển khoản được gửi tới dịch vụ bên ngoài để đọc số tiền. Hoàn toàn không dùng vì mục đích khác.';
+    expect(orders()).toContain(vi);
+    expect(orders()[orders().indexOf(vi) - 1]).toContain('ảnh xác nhận chuyển khoản');
+    expect(orders()).toContain('Ngoài các trường hợp nêu trên, thông tin chỉ nhân viên tiệm có tài khoản quản trị mới xem được.');
+    TestBed.inject(PublicI18n).setLang('en-US');
+    fixture.detectChanges();
+    const en = 'Transfer confirmation images are sent to an external service to read the amount. They are never used for any other purpose.';
+    expect(orders()).toContain(en);
+    expect(orders()[orders().indexOf(en) - 1]).toContain('transfer confirmation images');
+    expect(orders()).toContain('Except as described above, order records are accessible only to authorized shop staff with admin accounts.');
+  });
+
   it('asks before clearing and does nothing when declined', async () => {
     clear.mockClear();
     const { el, fixture } = render();

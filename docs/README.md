@@ -50,7 +50,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
-- [Spec Đọc số tiền từ ảnh bill (`BILL-AMOUNT-01`, owner duyệt 28/12/2026, chưa code)](specs/BILL_AMOUNT.md), [plan](specs/BILL_AMOUNT_PLAN.md) — model đọc bill (OpenRouter, dự phòng Gemini AI Studio) và điền sẵn ô Số tiền khi Nhận cọc/Hoàn tiền, chủ xem lại rồi lưu; setting dữ liệu và điều kiện đọc bill của khách.
+- [Spec Đọc số tiền từ ảnh bill (`BILL-AMOUNT-01`, owner duyệt 28/12/2026, đã code, chờ đo trên bill thật)](specs/BILL_AMOUNT.md), [plan](specs/BILL_AMOUNT_PLAN.md) — model đọc bill (OpenRouter, dự phòng Gemini AI Studio) và điền sẵn ô Số tiền khi Nhận cọc/Hoàn tiền, chủ xem lại rồi lưu; setting dữ liệu và điều kiện đọc bill của khách.
 - [Spec Khung livestream nổi ở trang chủ (`HOME-LIVE-01`, đã gộp `dev`, chờ triển khai và owner nghiệm thu)](specs/HOME_LIVE.md), [plan](specs/HOME_LIVE_PLAN.md) — nút `Bắt đầu live` dính trên mọi trang admin, khung góc phải phát một clip ngẫu nhiên theo buổi (tối đa 5 clip) có tiếng rồi mờ đi, bấm sang phòng live TikTok; web tự tắt theo TikTok (V58, V59).
 - [Spec Ghi chú nhanh ở sidebar admin (`QUICK-NOTES-01`, đã code, chờ nghiệm thu)](specs/QUICK_NOTES.md), [plan](specs/QUICK_NOTES_PLAN.md) — ghi chú dưới Thùng rác, tag khách bằng `@`, chấm đỏ chưa xem, tự xóa theo hạn, polling 60 giây (V57).
 - [Spec Cột lọc trang sách (`CATALOGUE-FILTER-01`, đã triển khai — chờ nghiệm thu)](specs/CATALOGUE_FILTER.md) — tham số URL, quy tắc lọc giá/trình độ/tương tác/kiểu bìa, giao diện desktop và mobile, thứ tự deploy
