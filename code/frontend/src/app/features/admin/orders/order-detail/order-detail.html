@@ -386,14 +386,28 @@
               }
               @if (action === 'payment') {
                 <label class="check"
-                  ><input type="checkbox" name="noProof" [(ngModel)]="payment.noProof" />Chuyển
+                  ><input type="checkbox" name="noProof" [(ngModel)]="payment.noProof" (ngModelChange)="noProofChanged($event)" />Chuyển
                   khoản không có ảnh bill</label
                 >
                 <div class="grid payment-grid">
-                  <label
-                    ><span>Số tiền (VNĐ) *</span
-                    ><input appVndInput name="amount" required [(ngModel)]="payment.amount"
-                  /></label>
+                  <div class="payment-amount" [class.prefilled]="bill.filled() !== null">
+                    <label
+                      ><span>Số tiền (VNĐ) *</span
+                      ><input
+                        appVndInput
+                        name="amount"
+                        required
+                        [readonly]="amountLocked()"
+                        [placeholder]="amountLocked() && !bill.busy() ? 'Thêm ảnh bill trước' : ''"
+                        [attr.aria-describedby]="payment.noProof ? null : 'amount-prefilled bill-status'"
+                        #amountField="ngModel"
+                        [(ngModel)]="payment.amount"
+                        (ngModelChange)="bill.typed($event)"
+                    /></label>
+                    @if (bill.filled() !== null) {
+                      <small id="amount-prefilled" class="prefilled-tag">Nhập sẵn</small>
+                    }
+                  </div>
                   <label class="payment-note"
                     ><span>{{ payment.noProof ? 'Lý do không có ảnh *' : 'Ghi chú' }}</span
                     ><textarea
@@ -404,6 +418,18 @@
                     ></textarea>
                   </label>
                   @if (!payment.noProof) {
+                    <p class="bill-status full" [class.failed]="bill.failure()" id="bill-status" aria-live="polite">
+                      @if (bill.busy()) {
+                        Đang đọc số tiền từ bill…
+                      } @else if (bill.offered(); as amount) {
+                        Bill ghi {{ money(amount) }}
+                        <button type="button" class="text-button" (click)="useBillAmount()">Dùng số này</button>
+                      } @else if (bill.failure() === 'limit') {
+                        Đã hết lượt đọc bill, bạn nhập tay nhé.
+                      } @else if (bill.failure()) {
+                        Không đọc được số tiền, bạn nhập tay nhé.
+                      }
+                    </p>
                     <div class="proof-field full">
                       <span class="field-caption">Ảnh bill chuyển khoản *</span>
                       <app-file-upload

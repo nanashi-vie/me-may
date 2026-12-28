@@ -2,7 +2,37 @@
 .payment-grid {
   align-items: start;
 }
+.payment-amount {
+  position: relative;
+  align-self: start;
+  margin: 0 0 16px;
+  label {
+    margin: 0;
+  }
+  input {
+    display: block;
+  }
+}
+/* What the receipt said; takes no room while there is nothing to say. */
+.bill-status {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  &:not(:empty) {
+    margin-bottom: 12px;
+  }
+  &.failed {
+    color: #b42318;
+  }
+  .text-button {
+    min-height: 0;
+    margin-left: 6px;
+    padding: 4px 0;
+    font-weight: 600;
+  }
+}
 .payment-note textarea {
+  display: block;
   height: 46px;
   min-height: 46px;
   padding: 11px 16px;

@@ -39,9 +39,10 @@ export const VI_INFO_MESSAGES = {
   privacyOrderHeading: 'Khi bạn đặt mua',
   privacyOrderItems: [
     'Để giữ sách và giao hàng, tiệm lưu tên, số điện thoại, địa chỉ nhận hàng, các đơn đã mua, khoản cọc/thanh toán và ảnh xác nhận chuyển khoản.',
+    'Ảnh xác nhận chuyển khoản được gửi tới dịch vụ bên ngoài để đọc số tiền. Hoàn toàn không dùng vì mục đích khác.',
     'Thông tin người nhận được chuyển cho đơn vị vận chuyển (J&T hoặc SPX) chỉ để giao hàng.',
     'Trao đổi qua Zalo tuân theo chính sách của Zalo.',
-    'Thông tin chỉ nhân viên tiệm có tài khoản quản trị mới xem được.',
+    'Ngoài các trường hợp nêu trên, thông tin chỉ nhân viên tiệm có tài khoản quản trị mới xem được.',
     'Thông tin được lưu trong thời gian bạn còn giao dịch với tiệm và 1 năm sau đơn cuối để đối soát.',
   ] as readonly string[],
   privacyRightsHeading: 'Quyền của bạn',
@@ -127,9 +128,10 @@ export const EN_INFO_MESSAGES: InfoMessages = {
   privacyOrderHeading: 'When you place an order',
   privacyOrderItems: [
     'To hold books and arrange delivery, we record your name, phone number, shipping address, order history, deposit/payment amounts, and transfer confirmation images.',
+    'Transfer confirmation images are sent to an external service to read the amount. They are never used for any other purpose.',
     'Recipient details are shared with shipping carriers (J&T or SPX) solely for parcel delivery.',
     'Conversations on Zalo are governed by Zalo’s own privacy policy.',
-    'Order records are accessible only to authorized shop staff with admin accounts.',
+    'Except as described above, order records are accessible only to authorized shop staff with admin accounts.',
     'Records are retained while you remain active with the shop and for 1 year after your last order for reconciliation.',
   ] as readonly string[],
   privacyRightsHeading: 'Your rights',

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { PublicApi } from '../../catalogue/public-api';
 import { OrderApi } from './order-api';
 describe('OrderApi', () => {
   function setup() {
@@ -162,6 +163,22 @@ describe('OrderApi', () => {
     http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
     const form = http.expectOne('/api/v1/admin/orders/5/payments').request.body as FormData;
     expect(form.has('proof')).toBe(false);
+    http.verify();
+  });
+  it('sends one receipt to have its amount read, and leaves the public cache alone', () => {
+    const { api, http } = setup();
+    const invalidate = vi.spyOn(TestBed.inject(PublicApi), 'invalidateMetadata');
+    const proof = new File([new Uint8Array([137, 80, 78, 71])], 'bill.png', { type: 'image/png' });
+    let result: any;
+    api.readBillAmount(proof).subscribe((r) => (result = r));
+    http.expectOne('/api/v1/auth/csrf').flush({ token: 't', headerName: 'X-CSRF-TOKEN' });
+    const r = http.expectOne('/api/v1/admin/orders/payment-proofs/amount');
+    expect(r.request.method).toBe('POST');
+    expect(r.request.headers.get('X-CSRF-TOKEN')).toBe('t');
+    expect([...(r.request.body as FormData).entries()]).toEqual([['proof', proof]]);
+    r.flush({ status: 'READ', amount: 250000 });
+    expect(result).toEqual({ status: 'READ', amount: 250000 });
+    expect(invalidate).not.toHaveBeenCalled();
     http.verify();
   });
   it('points receipt images at the private admin path', () => {

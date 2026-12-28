@@ -7502,3 +7502,73 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local** (bản sao dữ liệu): 1440×800 trang có 3 ảnh cao khoảng 1.600px (trước 3.426px); 1100×760; 375×812 không tràn ngang. Đã thử báo thiếu, xuất bản, ẩn sách, lưu rồi mở cuốn kế tiếp, hết hàng chờ, gập cột, kéo thả ảnh và ảnh tải lỗi, rời trang khi chưa lưu.
 - **Chưa kiểm**: tải ảnh thành công, thay ảnh và xác minh Drive trên trình duyệt (bản local tắt kho ảnh, chỉ có test; ảnh xem thử là ảnh giả); tài khoản STAFF trên trình duyệt; Safari, Firefox, điện thoại thật.
 - **Tiếp theo**: owner thử trên `dev` rồi merge `main`. Deploy cả ADMIN-COMPACT-01: frontend trước hoặc cùng lúc backend (V60).
+
+### 2026-12-28 — BILL-AMOUNT-01 — Đọc số tiền từ ảnh bill: spec đã duyệt, đã có plan (chưa code)
+
+- **Yêu cầu (owner)**: tự điền số tiền từ ảnh bill ở Nhận cọc/Hoàn tiền; chỉ cần số tiền, bill thật hay giả owner tự kiểm.
+- **Quyết định**: model đọc ảnh, backend gọi OpenRouter trước rồi Gemini AI Studio; không đi qua 9router. OpenRouter dùng `nemotron-3.5-super-vl` rồi `particle-1` bản trả phí, vì setting của owner
+  tắt mọi bên dùng dữ liệu để huấn luyện nên bản `:free` của hai model bị chặn. "Luân phiên" là thử theo thứ tự. Lý do và số liệu ở [spec](specs/BILL_AMOUNT.md).
+- **File**: `docs/specs/BILL_AMOUNT.md`, `docs/specs/BILL_AMOUNT_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`. Owner tự viết câu tiếng Việt cho Chính sách bảo mật.
+- **Kiểm tra**: đọc tài liệu và API công khai của OpenRouter, tài liệu Gemini, mã nguồn 9router; thử biểu thức đọc số tiền với bảng ví dụ trong plan. **Chưa chạy**: chưa gọi model nào, chưa có số đo độ chính xác,
+  thời gian hay chi phí thật.
+- **Chờ owner**: xem plan; `.local/ai.env` có `OPENROUTER_API_KEY` và `GEMINI_API_KEY`; khoảng 20 bill mẫu ngoài repo.
+- **Owner đã duyệt cùng spec**: trên production để trống key Gemini cho tới khi project đó bật thanh toán.
+- **Tiếp theo**: làm Task 1–6 của plan (không cần key), rồi Task 7 khi có key và bill mẫu. Thay đổi đang ở commit local trên `claude/bill-amount`.
+
+### 2026-12-28 — BILL-AMOUNT-01 Task 1–6 — Code đọc số tiền từ ảnh bill
+
+- **Yêu cầu (owner)**: "Làm luôn bước 1–6" của plan. Branch `claude/bill-amount`, đã rebase lên `dev` `c1b20888`.
+- **File**: backend `ai/AiChat`, `order/BillText`, `order/BillAmountReader`, `order/BillAmountController`, `pom.xml`, `run-local.sh`, `.env.example`; frontend `order-detail/bill-reading.ts`,
+  `order-detail.{ts,html}`, `order-payment.scss`, `order-api.ts`, `order-models.ts`, `styles.scss`, `messages-info.ts`; tài liệu ORDER_PAYMENTS, SECURITY, chỉ mục.
+- **Quyết định khi làm**: các dòng báo nằm trong popup, không dùng toast, vì popup mở bằng `showModal` nên che toast; hai dòng lỗi chữ đỏ theo quy ước 28/12. Đóng popup thì hủy luôn ảnh đang nén,
+  để form đã đóng không gửi ảnh ra ngoài. Số âm từ model lấy trị tuyệt đối. Log chỉ ghi tên model có trong cấu hình.
+- **Kiểm tra**: `verify` backend 1278 test, 0 lỗi, 3 live bỏ qua; frontend 1937/1937. Test chạy với key giả trong shell vẫn trả `OFF`, tức test không gọi model. Xem popup ở 1440px và 375px bằng API giả,
+  proxy chặn mọi thao tác ghi. Khi `ng serve` nạp nóng SCSS lúc popup đang mở thì popup đóng; chỉ xảy ra ở máy dev.
+- **Chưa chạy**: chưa gọi OpenRouter hay Gemini lần nào, nên chưa biết hai API có nhận đúng request này không, đọc bill Việt Nam đúng bao nhiêu, mất bao lâu và tốn bao nhiêu.
+- **Tiếp theo**: Task 7 khi có key và bill mẫu; owner đồng ý thì gộp và push `dev`.
+
+### 2026-12-28 — BILL-AMOUNT-01 review — Sửa lỗi review độc lập tìm thấy
+
+- **Phạm vi**: agent độc lập review `c1b20888..77ab5dac`: không có lỗi nghiêm trọng, 2 lỗi quan trọng, 4 lỗi nhỏ. Mỗi lỗi đã sửa đều có test đỏ trước.
+- **Đã sửa**: (1) dòng "Bill ghi …" mất hẳn sau khi số đang gõ trùng số bill, nên gõ dư số 0 không được nhắc; (2) chữ chưa hợp lệ như `300,000` bị coi là ô trống và bị ghi đè;
+  (3) rời trang khi ảnh đang nén thì ảnh vẫn được gửi đi đọc; (4) `250.00`, `1.250.00` được nhận thành 250 và 1.250; (5) bấm "Dùng số này" xong thì mất focus.
+- **Để lại**: `250k` vẫn đọc thành 250 nếu cả hai trường của model cùng sai như vậy; trình đọc màn hình không đọc lên câu báo số đã được điền.
+- **Kiểm tra**: `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua; frontend 1941/1941; `build`, `build:workers`, `check:workers:proxy` đạt. Chưa xem lại popup trên trình duyệt sau lượt sửa này.
+- **Còn**: như checkpoint trên; branch `claude/bill-amount` chưa gộp `dev`, chưa push.
+
+### 2026-12-28 — BILL-AMOUNT-01 gộp `dev` — Owner tự thử bill thật
+
+- **Yêu cầu (owner)**: đã đặt key trong `.local/ai.env`, tự thử bill bằng tay, gộp và push `dev`.
+- **Quyết định**: phép đo tự động ở Task 7 của plan không làm nữa, trừ khi owner yêu cầu lại; điều kiện 1 của mục "Bật trên production" đổi theo.
+- **Kiểm tra**: `claude/bill-amount` nằm ngay trên `origin/dev` `c1b20888`, gộp fast-forward. Sau lượt test cuối chỉ đổi tài liệu nên không chạy lại test.
+- **Chưa biết**: hai API có nhận đúng request không, độ chính xác, thời gian và chi phí. Khi thử, xem dòng log `Bill amount from …` của backend.
+- **Tiếp theo**: owner báo kết quả thử; đọc sai hoặc lỗi thì sửa prompt, thứ tự model hoặc request. Đạt thì gộp phần còn giá trị vào tài liệu chuẩn và xóa plan.
+
+### 2026-12-28 — BILL-AMOUNT-01 — Owner thử bill thật đạt, dọn plan
+
+- **Kết quả (owner báo kèm log)**: 2 bill thật, Nemotron qua OpenRouter và Gemini đều đọc đúng số tiền, mỗi lượt dưới 3 giây. Hai API nhận đúng request hiện tại.
+- **File**: bằng chứng và phần chưa thử ở [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026); cập nhật ORDER_PAYMENTS, spec, chỉ mục, PROGRESS;
+  xóa `docs/specs/BILL_AMOUNT_PLAN.md` vì đã hết vai trò. Giữ spec tới khi bật trên production. Chỉ đổi tài liệu, không chạy lại test.
+- **Tiếp theo**: owner làm các điều kiện bật trên production. Task tìm kiếm tự nhiên chờ owner chốt hướng.
+
+### 2026-12-28 — BILL-AMOUNT-01 — Tắt suy luận để bớt token
+
+- **Yêu cầu (owner)**: đưa mức suy luận xuống thấp nhất hoặc tắt; tìm model OpenRouter rẻ hơn, ví dụ Gemma.
+- **Số owner đo**: Gemini 1.211 token vào; Nemotron 2,85K token tổng.
+- **Đã đổi**: OpenRouter từ `minimal` sang `none` (`BillAmountReader`). Model card Nemotron chỉ có tắt/vừa/bật nên `minimal` vẫn suy luận. Gemini 3.5 Flash-Lite giữ `minimal`: tài liệu Google ghi không tắt được.
+- **Tra cứu, chưa đo**: Nemotron và Qwen4 tính 1 token cho mỗi 32×32 px ảnh, Gemini 3 tối đa 1.120 token/ảnh, Gemma 4 mặc định 280 token/ảnh nên rẻ hơn nhưng nhìn ảnh ở độ phân giải thấp hơn.
+- **Kiểm tra**: `BillAmountReaderTest` RED→GREEN; `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua. Chưa gọi lại model thật sau khi tắt suy luận.
+
+### 2026-12-28 — BILL-AMOUNT-01 — Khóa ô Số tiền cho tới khi đọc xong ảnh, Qwen4 làm mặc định
+
+- **Yêu cầu (owner)**: "qwen đã ổn"; khóa ô Số tiền khi đang đọc, sau đó đổi thành khóa ngay từ đầu, chỉ mở khi đã có ảnh và đọc xong. Xong thì owner merge `main` và đóng task.
+- **Đã đổi**: `amountLocked()` ở `order-detail.ts`, `bill-reading.ts` (`wait()`: tính là đang đọc từ lúc chọn ảnh, trước cả bước nén), `order-detail.html`, màu ô khóa ở `styles.scss`;
+  model OpenRouter mặc định `qwen/qwen4-35b-a3b` rồi Nemotron, bỏ Particle-1; `POLICY_EFFECTIVE_DATE` 28/12/2026 (agent tự đặt theo ngày owner định merge).
+- **Quyết định của agent**: đọc thất bại, hết lượt, chưa có key hoặc quá 15 giây vẫn mở ô để nhập tay, nếu không thì không lưu được khoản có bill. Tick "Chuyển khoản không có ảnh bill" cũng mở.
+  Dùng `readonly` thay `disabled` để giữ con trỏ và phím dán ảnh. Màu ô khóa chọn theo `[readonly]`, không dùng `:read-only`, vì `:read-only` khớp cả ô `disabled` ở trang khác.
+- **Test chập chờn có sẵn trên `dev`**: `confirm.spec.ts` lúc đỏ lúc xanh. Vitest chạy `isolate: false`, `book-media-panel.spec.ts` thay `HTMLDialogElement.prototype.close` mà không trả lại, nên file
+  chạy sau trong cùng worker nhận `close` giả. Dựng lại được trên `dev` sạch với `VITEST_MAX_WORKERS=1`; sửa bằng `afterAll` trả hàm gốc. Năm file khác ở `attendance` và `quick-notes` cũng thay mà không trả
+  (bản giả của chúng không phát sự kiện `close`), chưa sửa.
+- **Kiểm tra**: test mới RED→GREEN; frontend 1943/1943 ba lượt; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS như trước; `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua
+  (chạy sau lần sửa backend cuối). Trình duyệt ở [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026).
+- **Tiếp theo**: owner merge `main`, rồi làm mục "Bật trên production" ở ORDER_PAYMENTS. Task tìm kiếm tự nhiên chờ owner.

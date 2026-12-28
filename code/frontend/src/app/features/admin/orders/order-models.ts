@@ -537,3 +537,8 @@ export type ReconcileResult = {
   removed: number;
   links: { id: string; orderCode: string }[];
 };
+/** What the backend read on a transfer receipt; the amount is there only for READ. OFF: no key is set. */
+export interface BillAmount {
+  status: 'READ' | 'UNREADABLE' | 'LIMIT' | 'UNAVAILABLE' | 'OFF';
+  amount?: number;
+}

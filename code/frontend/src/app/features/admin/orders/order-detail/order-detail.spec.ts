@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { OrderDetailPage } from './order-detail';
 import { OrderApi } from '../order-api';
+import { BillAmount } from '../order-models';
 import { Toast } from '../../../../shared/toast/toast';
 import { CustomerApi } from '../../customers/customer-api';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -44,6 +45,7 @@ async function setup(id = '1', queryParams: Record<string, string> = {}, page: a
     detail: vi.fn(() => of(detail)),
     command: vi.fn((..._args: any[]) => of({ id: '1', version: 4, status: 'KEEPING' })),
     recordPayment: vi.fn((..._args: any[]) => of({ id: '1', version: 4, status: 'KEEPING' })),
+    readBillAmount: vi.fn((_proof: File): Observable<BillAmount> => of({ status: 'OFF' })),
     proofUrl: vi.fn((id: string, p: string) => '/proof/' + id + '/' + p),
     removeItem: vi.fn((..._args: any[]) => of({ id: '1', version: 4 })),
     checkItem: vi.fn((..._args: any[]) => of(undefined) as any),
@@ -517,16 +519,302 @@ describe('OrderDetail', () => {
       turns[0](photo);
       await first;
       expect([c.proofFileName(), c.paymentProof()!.size, c.proofError()]).toEqual(['moi.jpg', 10, '']);
+      expect(api.readBillAmount).toHaveBeenCalledExactlyOnceWith(c.paymentProof());
       const late = c.chooseProof(file('huy.png'));
       c.chooseProof(null);
       turns[2](photo);
       await late;
       expect(c.paymentProof()).toBeNull();
+      expect(api.readBillAmount).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
       vi.restoreAllMocks();
       f.destroy();
     }
+  });
+  describe('the amount read from the receipt', () => {
+    const READ: BillAmount = { status: 'READ', amount: 250000 };
+    async function open(kind: 'DEPOSIT' | 'REFUND' = 'DEPOSIT') {
+      const t = await setup();
+      t.c.order.set({ ...detail, totals: { ...detail.totals, paidAmount: 500000 } });
+      t.c.openPayment(kind);
+      await settle(t.f);
+      const find = <T extends HTMLElement>(selector: string) => t.f.nativeElement.querySelector('#payment-dialog ' + selector) as T;
+      const amount = () => find<HTMLInputElement>('input[name=amount]');
+      const type = async (value: string) => {
+        expect(amount().readOnly).toBe(false);
+        amount().value = value;
+        amount().dispatchEvent(new Event('input'));
+        await settle(t.f);
+      };
+      const choose = async (file: File | null) => {
+        await t.c.chooseProof(file);
+        await settle(t.f);
+      };
+      return {
+        ...t,
+        find,
+        amount,
+        type,
+        choose,
+        /** The amount opens only once a receipt was read, so a number of the owner's own follows one that could not be. */
+        typeByHand: async (value: string) => {
+          t.api.readBillAmount.mockReturnValueOnce(of({ status: 'UNREADABLE' }));
+          await choose(png());
+          await type(value);
+        },
+        tag: () => text(find('.payment-amount .prefilled-tag')),
+        status: () => text(find('#bill-status')),
+        noProof: async () => {
+          find('input[name=noProof]').click();
+          await settle(t.f);
+        },
+      };
+    }
+
+    it('fills the amount and saves it with the receipt', async () => {
+      const { f, c, api, amount, tag, status, find, choose } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      document.body.append(f.nativeElement);
+      amount().focus();
+      const file = png();
+      await choose(file);
+      expect(document.activeElement).toBe(amount());
+      expect([amount().value, tag(), status()]).toEqual(['250.000', 'Nhập sẵn', '']);
+      expect(find('.payment-amount').classList).toContain('prefilled');
+      const described = amount().getAttribute('aria-describedby')!.split(' ');
+      expect(described.map((id) => text(find('#' + id)))).toContain('Nhập sẵn');
+      buttonNamed(f, 'Xác nhận')!.click();
+      const [, body, proof] = api.recordPayment.mock.calls[0] as any[];
+      expect(body).toMatchObject({ transactionType: 'DEPOSIT', amount: 250000 });
+      expect(proof).toBe(file);
+      f.nativeElement.remove();
+    });
+    it('drops the tag when the owner edits the number', async () => {
+      const { c, api, amount, tag, find, type, choose } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      await choose(png());
+      await type('260.000');
+      expect([amount().value, tag(), c.payment.amount]).toEqual(['260.000', '', 260000]);
+      expect(find('.payment-amount').classList).not.toContain('prefilled');
+      await choose(null);
+      expect(amount().value).toBe('260.000');
+    });
+    it('clears a number from the receipt when the receipt changes or goes away', async () => {
+      const { f, c, api, amount, tag, find, choose, noProof } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      await choose(png());
+      const next = new Subject<BillAmount>();
+      api.readBillAmount.mockReturnValue(next);
+      await choose(png());
+      expect([amount().value, tag(), c.payment.amount]).toEqual(['', '', null]);
+      next.next({ status: 'READ', amount: 90000 });
+      await settle(f);
+      expect([amount().value, tag()]).toEqual(['90.000', 'Nhập sẵn']);
+      find('app-file-upload .clear-btn').click();
+      await settle(f);
+      expect([amount().value, tag()]).toEqual(['', '']);
+      api.readBillAmount.mockReturnValue(of(READ));
+      await choose(png());
+      await noProof();
+      expect([amount().value, tag(), find('#bill-status')]).toEqual(['', '', null]);
+      expect(amount().hasAttribute('aria-describedby')).toBe(false);
+    });
+    it('reads the shown receipt again when "không có ảnh" is unticked', async () => {
+      const { api, c, amount, choose, noProof } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      const file = png();
+      await choose(file);
+      await noProof();
+      expect(api.readBillAmount).toHaveBeenCalledOnce();
+      await noProof();
+      expect(c.paymentProof()).toBe(file);
+      expect(api.readBillAmount.mock.calls).toEqual([[file], [file]]);
+      expect(amount().value).toBe('250.000');
+    });
+    it('does not send a receipt that is ready only after "không có ảnh" was ticked or the form was closed', async () => {
+      const { f, c, api, noProof } = await open();
+      const chosen = c.chooseProof(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'bill'));
+      await noProof();
+      await chosen;
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+      await noProof();
+      expect(api.readBillAmount).toHaveBeenCalledOnce();
+      const late = c.chooseProof(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'bill'));
+      c.panel.set('');
+      f.detectChanges();
+      await late;
+      expect(api.readBillAmount).toHaveBeenCalledOnce();
+      expect(c.paymentProof()).toBeNull();
+    });
+    it('offers the number beside a different one that was typed', async () => {
+      const { f, api, amount, tag, status, typeByHand, choose } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      await typeByHand('25.000');
+      await choose(png());
+      expect([amount().value, tag(), status()]).toEqual(['25.000', '', 'Bill ghi 250.000đ Dùng số này']);
+      const use = buttonNamed(f, 'Dùng số này')!;
+      expect(use.type).toBe('button');
+      document.body.append(f.nativeElement);
+      // Opening the form puts the focus in the amount by itself; that must be over first.
+      await new Promise((r) => setTimeout(r, 0));
+      use.focus();
+      expect(document.activeElement).toBe(use);
+      use.click();
+      await settle(f);
+      expect([amount().value, tag(), status()]).toEqual(['250.000', 'Nhập sẵn', '']);
+      expect(document.activeElement).toBe(amount());
+      f.nativeElement.remove();
+    });
+    it('keeps text that is no amount yet, and warns again about a digit too many', async () => {
+      const { f, c, api, amount, tag, status, type, typeByHand, choose } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      await typeByHand('300,000');
+      expect(c.payment.amount).toBeNull();
+      await choose(png());
+      expect([amount().value, tag(), status()]).toEqual(['300,000', '', 'Bill ghi 250.000đ Dùng số này']);
+      await type('250.000');
+      expect(status()).toBe('');
+      await type('2.500.000');
+      expect(status()).toBe('Bill ghi 250.000đ Dùng số này');
+      await type('2.500.000đ');
+      buttonNamed(f, 'Dùng số này')!.click();
+      await settle(f);
+      expect([amount().value, tag(), c.payment.amount]).toEqual(['250.000', 'Nhập sẵn', 250000]);
+    });
+    it('says that it is reading, or why it could not', async () => {
+      const { f, api, find, status, choose } = await open();
+      expect(find('#bill-status').getAttribute('aria-live')).toBe('polite');
+      expect(status()).toBe('');
+      for (const [answer, line] of [
+        ['UNREADABLE', 'Không đọc được số tiền, bạn nhập tay nhé.'],
+        ['UNAVAILABLE', 'Không đọc được số tiền, bạn nhập tay nhé.'],
+        ['LIMIT', 'Đã hết lượt đọc bill, bạn nhập tay nhé.'],
+        ['OFF', ''],
+      ] as const) {
+        const reading = new Subject<BillAmount>();
+        api.readBillAmount.mockReturnValue(reading);
+        await choose(png());
+        expect(status()).toBe('Đang đọc số tiền từ bill…');
+        reading.next({ status: answer });
+        await settle(f);
+        expect(status()).toBe(line);
+        expect(find('#bill-status').classList.contains('failed')).toBe(line !== '');
+      }
+      api.readBillAmount.mockReturnValue(throwError(() => ({ status: 500 })));
+      await choose(png());
+      expect(status()).toBe('Không đọc được số tiền, bạn nhập tay nhé.');
+    });
+    it('fills a refund the same way and still asks to confirm it', async () => {
+      const { c, api, amount, tag, choose } = await open('REFUND');
+      api.readBillAmount.mockReturnValue(of(READ));
+      await choose(png());
+      expect([amount().value, tag()]).toEqual(['250.000', 'Nhập sẵn']);
+      c.submitAction();
+      expect(api.recordPayment).not.toHaveBeenCalled();
+      c.actualConfirmed = true;
+      c.submitAction();
+      expect((api.recordPayment.mock.calls[0] as any[])[1]).toMatchObject({ transactionType: 'REFUND', amount: 250000 });
+    });
+    it('keeps the amount locked until a receipt was read, whatever came of it', async () => {
+      const { f, api, amount, find, choose, noProof } = await open();
+      const locked = () => [amount().readOnly, amount().placeholder];
+      document.body.append(f.nativeElement);
+      await new Promise((r) => setTimeout(r, 0));
+      amount().focus();
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      let reading = new Subject<BillAmount>();
+      const next = async () => {
+        reading = new Subject<BillAmount>();
+        api.readBillAmount.mockReturnValue(reading);
+        await choose(png());
+        expect(locked()).toEqual([true, '']);
+      };
+      for (const answer of [READ, { status: 'UNREADABLE' }, { status: 'LIMIT' }, { status: 'UNAVAILABLE' }, { status: 'OFF' }] as BillAmount[]) {
+        await next();
+        reading.next(answer);
+        await settle(f);
+        expect(locked()).toEqual([false, '']);
+      }
+      await next();
+      reading.error({ status: 0 });
+      await settle(f);
+      expect(locked()).toEqual([false, '']);
+      expect([amount().disabled, document.activeElement === amount()]).toEqual([false, true]);
+      find('app-file-upload .clear-btn').click();
+      await settle(f);
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      await noProof();
+      expect(locked()).toEqual([false, '']);
+      await noProof();
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      await choose(new File(['x'], 'bill.pdf', { type: 'application/pdf' }));
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      f.nativeElement.remove();
+    });
+    it('says that it is reading from the moment a receipt is chosen, not only once it is compressed', async () => {
+      const { f, c, api, amount, status, noProof } = await open();
+      api.readBillAmount.mockReturnValue(new Subject<BillAmount>());
+      const chosen = c.chooseProof(png());
+      f.detectChanges();
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+      expect([amount().readOnly, amount().placeholder, status()]).toEqual([true, '', 'Đang đọc số tiền từ bill…']);
+      await noProof();
+      expect(amount().readOnly).toBe(false);
+      await chosen;
+      await settle(f);
+      expect(amount().readOnly).toBe(false);
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+    });
+    it('lets the owner save while the receipt is read, and drops the late answer', async () => {
+      const { f, c, api, amount, status, typeByHand, choose } = await open();
+      const reading = new Subject<BillAmount>();
+      api.readBillAmount.mockReturnValue(reading);
+      const saving = new Subject<any>();
+      api.recordPayment.mockReturnValue(saving);
+      await typeByHand('100.000');
+      await choose(png());
+      expect(reading.observed).toBe(true);
+      buttonNamed(f, 'Xác nhận')!.click();
+      await settle(f);
+      expect((api.recordPayment.mock.calls[0] as any[])[1]).toMatchObject({ amount: 100000 });
+      expect(reading.observed).toBe(false);
+      expect([amount().value, status()]).toEqual(['100.000', '']);
+      saving.error({ status: 0 });
+      await settle(f);
+      expect(c.payment.amount).toBe(100000);
+    });
+    it('drops an answer that comes after the form was closed', async () => {
+      const { f, c, api, amount, status, choose } = await open();
+      const reading = new Subject<BillAmount>();
+      api.readBillAmount.mockReturnValue(reading);
+      await choose(png());
+      expect(reading.observed).toBe(true);
+      vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
+      await c.closePanel();
+      await settle(f);
+      expect(reading.observed).toBe(false);
+      c.openPayment('DEPOSIT');
+      await settle(f);
+      expect([amount().value, status()]).toEqual(['', '']);
+    });
+    it('stops reading when the page goes away', async () => {
+      const { f, api, choose } = await open();
+      const reading = new Subject<BillAmount>();
+      api.readBillAmount.mockReturnValue(reading);
+      await choose(png());
+      expect(reading.observed).toBe(true);
+      f.destroy();
+      expect(reading.observed).toBe(false);
+    });
+    it('does not send a receipt that is ready only after the page went away', async () => {
+      const { f, c, api } = await open();
+      const late = c.chooseProof(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'bill'));
+      f.destroy();
+      await late;
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+      expect(c.paymentProof()).toBeNull();
+    });
   });
   it('titles the refund form and still asks to confirm the actual refund', async () => {
     const { f, c, api } = await setup();
