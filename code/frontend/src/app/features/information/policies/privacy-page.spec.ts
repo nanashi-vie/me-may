@@ -88,7 +88,7 @@ describe('PrivacyPage', () => {
 
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Privacy Policy');
     expect(document.title).toBe('Privacy Policy | Mẹ Mây');
-    expect(el.textContent).toContain('Effective date: December 14, 2026');
+    expect(el.textContent).toContain('Effective date: ' + i18n.formatPolicyDate(POLICY_EFFECTIVE_DATE));
     expect(el.textContent).toContain('display preferences (language, light/dark theme, live clip sound) are stored only in your browser');
     const clearBtn = [...el.querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === 'Delete data on this device',
