@@ -23,6 +23,11 @@ export class BillReading {
     private readonly field: { blank(): boolean; get(): number | null; set(value: number | null): void },
   ) {}
 
+  /** A receipt was chosen and is still being compressed; to the owner the reading has begun. */
+  wait() {
+    this.busy.set(true);
+  }
+
   start(proof: File) {
     this.reset();
     this.busy.set(true);

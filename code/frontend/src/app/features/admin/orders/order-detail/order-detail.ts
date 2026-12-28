@@ -1119,12 +1119,17 @@ export class OrderDetailPage {
       this.proofError.set('Ảnh tối đa 10 MB.');
       return;
     }
+    if (!this.payment.noProof) this.bill.wait();
     const proof = await compressPhoto(file);
     if (turn !== this.proofTurn) return;
     this.proofError.set('');
     this.paymentProof.set(proof);
     this.proofPreview.set(URL.createObjectURL?.(proof) ?? '');
     if (!this.payment.noProof) this.bill.start(proof);
+  }
+  /** The amount waits for the receipt and for its reading to end, also when it could not be read: then it is typed by hand. */
+  amountLocked() {
+    return !this.payment.noProof && (!this.paymentProof() || this.bill.busy());
   }
   /** The button goes away with its offer, so the focus moves on to the number. */
   useBillAmount() {

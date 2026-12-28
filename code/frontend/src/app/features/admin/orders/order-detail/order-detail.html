@@ -397,6 +397,8 @@
                         appVndInput
                         name="amount"
                         required
+                        [readonly]="amountLocked()"
+                        [placeholder]="amountLocked() && !bill.busy() ? 'Thêm ảnh bill trước' : ''"
                         [attr.aria-describedby]="payment.noProof ? null : 'amount-prefilled bill-status'"
                         #amountField="ngModel"
                         [(ngModel)]="payment.amount"

@@ -605,6 +605,13 @@ select,textarea {font:inherit;width:100%;padding:.65rem;border:1px solid #999188
     background-color: #fff8eb;
   }
 
+  /* Locked until the form has what the value comes from. */
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='submit']):not([type='button'])[readonly] {
+    background-color: #f2f4f7;
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
   .prefilled-tag {
     position: absolute;
     right: 10px;

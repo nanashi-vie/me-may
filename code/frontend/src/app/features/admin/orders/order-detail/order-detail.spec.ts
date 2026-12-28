@@ -534,28 +534,37 @@ describe('OrderDetail', () => {
   });
   describe('the amount read from the receipt', () => {
     const READ: BillAmount = { status: 'READ', amount: 250000 };
-    async function open(type: 'DEPOSIT' | 'REFUND' = 'DEPOSIT') {
+    async function open(kind: 'DEPOSIT' | 'REFUND' = 'DEPOSIT') {
       const t = await setup();
       t.c.order.set({ ...detail, totals: { ...detail.totals, paidAmount: 500000 } });
-      t.c.openPayment(type);
+      t.c.openPayment(kind);
       await settle(t.f);
       const find = <T extends HTMLElement>(selector: string) => t.f.nativeElement.querySelector('#payment-dialog ' + selector) as T;
       const amount = () => find<HTMLInputElement>('input[name=amount]');
+      const type = async (value: string) => {
+        expect(amount().readOnly).toBe(false);
+        amount().value = value;
+        amount().dispatchEvent(new Event('input'));
+        await settle(t.f);
+      };
+      const choose = async (file: File | null) => {
+        await t.c.chooseProof(file);
+        await settle(t.f);
+      };
       return {
         ...t,
         find,
         amount,
+        type,
+        choose,
+        /** The amount opens only once a receipt was read, so a number of the owner's own follows one that could not be. */
+        typeByHand: async (value: string) => {
+          t.api.readBillAmount.mockReturnValueOnce(of({ status: 'UNREADABLE' }));
+          await choose(png());
+          await type(value);
+        },
         tag: () => text(find('.payment-amount .prefilled-tag')),
         status: () => text(find('#bill-status')),
-        type: async (value: string) => {
-          amount().value = value;
-          amount().dispatchEvent(new Event('input'));
-          await settle(t.f);
-        },
-        choose: async (file: File | null) => {
-          await t.c.chooseProof(file);
-          await settle(t.f);
-        },
         noProof: async () => {
           find('input[name=noProof]').click();
           await settle(t.f);
@@ -639,9 +648,9 @@ describe('OrderDetail', () => {
       expect(c.paymentProof()).toBeNull();
     });
     it('offers the number beside a different one that was typed', async () => {
-      const { f, api, amount, tag, status, type, choose } = await open();
+      const { f, api, amount, tag, status, typeByHand, choose } = await open();
       api.readBillAmount.mockReturnValue(of(READ));
-      await type('25.000');
+      await typeByHand('25.000');
       await choose(png());
       expect([amount().value, tag(), status()]).toEqual(['25.000', '', 'Bill ghi 250.000đ Dùng số này']);
       const use = buttonNamed(f, 'Dùng số này')!;
@@ -658,9 +667,9 @@ describe('OrderDetail', () => {
       f.nativeElement.remove();
     });
     it('keeps text that is no amount yet, and warns again about a digit too many', async () => {
-      const { f, c, api, amount, tag, status, type, choose } = await open();
+      const { f, c, api, amount, tag, status, type, typeByHand, choose } = await open();
       api.readBillAmount.mockReturnValue(of(READ));
-      await type('300,000');
+      await typeByHand('300,000');
       expect(c.payment.amount).toBeNull();
       await choose(png());
       expect([amount().value, tag(), status()]).toEqual(['300,000', '', 'Bill ghi 250.000đ Dùng số này']);
@@ -707,15 +716,65 @@ describe('OrderDetail', () => {
       c.submitAction();
       expect((api.recordPayment.mock.calls[0] as any[])[1]).toMatchObject({ transactionType: 'REFUND', amount: 250000 });
     });
+    it('keeps the amount locked until a receipt was read, whatever came of it', async () => {
+      const { f, api, amount, find, choose, noProof } = await open();
+      const locked = () => [amount().readOnly, amount().placeholder];
+      document.body.append(f.nativeElement);
+      await new Promise((r) => setTimeout(r, 0));
+      amount().focus();
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      let reading = new Subject<BillAmount>();
+      const next = async () => {
+        reading = new Subject<BillAmount>();
+        api.readBillAmount.mockReturnValue(reading);
+        await choose(png());
+        expect(locked()).toEqual([true, '']);
+      };
+      for (const answer of [READ, { status: 'UNREADABLE' }, { status: 'LIMIT' }, { status: 'UNAVAILABLE' }, { status: 'OFF' }] as BillAmount[]) {
+        await next();
+        reading.next(answer);
+        await settle(f);
+        expect(locked()).toEqual([false, '']);
+      }
+      await next();
+      reading.error({ status: 0 });
+      await settle(f);
+      expect(locked()).toEqual([false, '']);
+      expect([amount().disabled, document.activeElement === amount()]).toEqual([false, true]);
+      find('app-file-upload .clear-btn').click();
+      await settle(f);
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      await noProof();
+      expect(locked()).toEqual([false, '']);
+      await noProof();
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      await choose(new File(['x'], 'bill.pdf', { type: 'application/pdf' }));
+      expect(locked()).toEqual([true, 'Thêm ảnh bill trước']);
+      f.nativeElement.remove();
+    });
+    it('says that it is reading from the moment a receipt is chosen, not only once it is compressed', async () => {
+      const { f, c, api, amount, status, noProof } = await open();
+      api.readBillAmount.mockReturnValue(new Subject<BillAmount>());
+      const chosen = c.chooseProof(png());
+      f.detectChanges();
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+      expect([amount().readOnly, amount().placeholder, status()]).toEqual([true, '', 'Đang đọc số tiền từ bill…']);
+      await noProof();
+      expect(amount().readOnly).toBe(false);
+      await chosen;
+      await settle(f);
+      expect(amount().readOnly).toBe(false);
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+    });
     it('lets the owner save while the receipt is read, and drops the late answer', async () => {
-      const { f, c, api, amount, status, type, choose } = await open();
+      const { f, c, api, amount, status, typeByHand, choose } = await open();
       const reading = new Subject<BillAmount>();
       api.readBillAmount.mockReturnValue(reading);
       const saving = new Subject<any>();
       api.recordPayment.mockReturnValue(saving);
+      await typeByHand('100.000');
       await choose(png());
       expect(reading.observed).toBe(true);
-      await type('100.000');
       buttonNamed(f, 'Xác nhận')!.click();
       await settle(f);
       expect((api.recordPayment.mock.calls[0] as any[])[1]).toMatchObject({ amount: 100000 });
