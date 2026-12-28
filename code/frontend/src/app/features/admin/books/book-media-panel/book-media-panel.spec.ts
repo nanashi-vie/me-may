@@ -10,7 +10,9 @@ import { BookUploadQueue } from '../book-upload-queue';
 import { BookApi } from '../book-api';
 import { testBook } from '../book-test-fixture';
 import { Toast } from '../../../../shared/toast/toast';
-// jsdom has no modal dialogs.
+// jsdom has no modal dialogs. Test files share one page, so what was there comes back afterwards.
+const nativeDialog = { showModal: HTMLDialogElement.prototype.showModal, close: HTMLDialogElement.prototype.close };
+afterAll(() => { Object.assign(HTMLDialogElement.prototype, nativeDialog); });
 beforeAll(() => {
  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
  HTMLDialogElement.prototype.close = function () {
