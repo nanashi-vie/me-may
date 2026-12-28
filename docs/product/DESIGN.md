@@ -177,11 +177,11 @@ Refresh khi vào trang/retry/foreground/codes thay đổi; hủy response cũ. S
 
 ## Bảng quản trị — desktop
 
-Sidebar trắng + vùng nội dung xám lạnh `#F4F5F7` (chốt 28/11/2026; sidebar rộng 240px, nền `#FFFFFF`, viền phải `#E5E7EB`, sticky 100vh):
+Sidebar trắng + vùng nội dung xám lạnh `#F4F5F7` (chốt 28/11/2026; sidebar rộng 220px từ 28/12, nền `#FFFFFF`, viền phải `#E5E7EB`, sticky 100vh):
 - Đầu sidebar: logo tròn Mẹ Mây (`favicon/logo-192.webp`) + chữ **Mẹ Mây** đỏ chuẩn (`#9B1C28`, font Baloo 2) và nhãn `Trang quản trị`.
-- Menu điều hướng kèm icon SVG (`AdminNavIcon` `currentColor` cho `Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`; các mục khác tùy chỉnh/Lucide): `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), `Livestream` cùng nút `Bắt đầu live` dưới logo (OWNER, [contract](HOME_LIVE.md)), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER). `Xem website` (↗) nằm ngay trên hàng tài khoản (22/12).
+- Menu điều hướng kèm icon SVG (`AdminNavIcon` `currentColor` cho `Tổng quan`, `Quản lý sách`, `Khách hàng`, `Đơn hàng`, `Nhân viên`; các mục khác tùy chỉnh/Lucide): `Tổng quan`, nhóm `Quản lý sách` (mở sẵn), `Khách hàng`, `Đơn hàng` (OWNER), `Livestream` cùng nút `Bắt đầu live` dưới logo (OWNER, [contract](HOME_LIVE.md)), nhóm `Nhân viên` (OWNER, **đóng mặc định**, tự mở khi đang ở route `/admin/nhan-vien` hoặc `/admin/cham-cong`), phân cách, `Thùng rác` (OWNER).
 - Trạng thái Active & nhánh submenu: mục cấp 1 và mục con active dùng nền đỏ pastel `#FEF2F2` + chữ/icon đỏ `#9B1C28` in đậm (nhóm cha chữ `#9B1C28` nền `#FAFAFB`); submenu dùng đường nhánh cong mảnh `#E2E8F0`. Hover nền `#F3F4F6` chữ `#1F2328`.
-- Đáy sidebar: 1 hàng gọn gồm avatar tròn (`#FEF2F2` / `#9B1C28`), email + badge `OWNER`/`STAFF` và nút icon Đăng xuất ở mép phải (tooltip `Đăng xuất`, hover đỏ `#D92D20`). Bỏ thanh admin-header phía trên.
+- Đáy sidebar: 1 hàng gọn gồm avatar tròn (`#FEF2F2` / `#9B1C28`), email + badge `OWNER`/`STAFF`, icon quả địa cầu `Xem website` (mở tab mới) và icon Đăng xuất ở mép phải (có tooltip, Đăng xuất hover đỏ `#D92D20`). Bỏ thanh admin-header phía trên.
 - Lối vào admin (owner 05/12): trang public không có link "Quản trị" (footer, menu mobile, header); chủ và nhân viên vào bằng `memaybooks.com/admin` (bookmark). Ở trang chi tiết sách, trình duyệt có phiên admin còn hạn (OWNER/STAFF) thấy Mã sách thành link ↗ mở `/admin/sach/{id}` ở tab mới; chỉ hiện sau khi trang tải trên trình duyệt, chỉ gọi `/api/v1/auth/me` khi `localStorage` có cờ `memay.admin.v1` (đặt khi có phiên, xóa khi 401/đăng xuất), khách thường không phát sinh request.
 - Nút Quan tâm (mọi thẻ sách và trang chi tiết) và nút Liên hệ cạnh nó nhích lên 2px + bóng nhẹ khi hover, 150ms; chỉ trên thiết bị có chuột, không nhích khi giảm chuyển động.
 
@@ -191,45 +191,7 @@ MVP chỉ nhập thủ công, không có nút import CSV/Excel. Import là bư�
 
 Dashboard Tổng quan (OWNER) theo [thiết kế riêng](DASHBOARD.md); STAFF chỉ thấy thẻ chào, không có số tiền/đơn. Owner đổi trạng thái bằng control rõ ràng, cập nhật server thành công mới báo thành công; network error giữ nguyên trạng thái đã xác nhận trước đó. STAFF không có control tạo hoặc sửa sách, ảnh, trạng thái. Backend từ chối request vượt quyền kể cả tự gọi API.
 
-## Editor — desktop
-
-Danh sách sách quản trị hiển thị cột “Tồn kho” bằng tổng tồn các biến thể, gồm cả 0;
-bộ lọc Còn hàng/Hết hàng vẫn dựa trên khả dụng dẫn xuất từ tổng tồn.
-
-Cột nội dung chính: chọn/thả nhiều file tối đa8ảnh  lên đầu form tạo/sửa, mặc định FRONT/BACK/SPINE/INSIDE_1..INSIDE_5, alt text, bìa trước làm thumbnail → tên sách, ISBN, NXB/tác giả, ngôn ngữ → chọn một thể loại, mọi thể loại ngoài Board book có lựa chọn Paperback hoặc Hardcover → khoảng giá từ–đến, trọng lượng gram, đơn giá/kg optional, tồn gộp/ghi chú riêng optional và các thông tin còn lại. Có thể nhập thông tin trong khi ảnh đang upload. Publication, khả dụng dẫn xuất từ tồn, version/cập nhật và sửa/preview/ẩn/hiện theo quyền; hai nút lưu nằm cuối form; xác nhận bộ ảnh khi xuất bản.
-
-Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có DRAFT. Đăng sách yêu cầu tên, khoảng giá nguyên dương, trọng lượng gram nguyên dương, thể loại, kiểu bìa trừ Board book, 2–8 ảnh có FRONT/BACK đã kiểm tra. Upload tạm24giờ không sinh sách/mã; hết hạn giữ form/file để tạo lại phiên. Retry final giữ cùng payload để tránh tạo trùng. Sách ẩn có thể lưu thiếu kiểu bìa. Có lựa chọn mức đọc “Chưa xác định”; mức đọc/link video không chặn publish. Có lỗi phải nêu trường/ảnh nào và giữ dữ liệu người dùng vừa nhập. Rời form chưa lưu có cảnh báo. Version conflict không ghi đè; cho tải bản mới và đối chiếu thay đổi. Upload có progress/lỗi từng ảnh; không báo lưu hoàn tất khi ảnh chưa gắn vào cuốn.
-
-### Nhập giá theo kg và tồn gộp — duyệt06/11
-
-- Ngôn ngữ mới mặc định Tiếng Anh, không điền đè sách cũ. VND input giữ model
-  nguyên, dấu phân nhóm/caret. DATA giữ công thức +15% và làm tròn lên nghìn.
-- Hai giá tự tính khi user đổi U/W, vẫn sửa tay; không tính khi load/upload.
-- Một ô tồn mặc định1, max từ stockLimit; tên trùng không tự gộp hoặc tăng tồn.
-- Ghi chú nội bộ optional≤4000, không cần để publish; không hiển thị public.
-- Cảnh báo tên trùng dùng has-error của field hiện hành (nhãn/viền đỏ/icon/helper),
-  nhưng không setErrors hoặc khóa save/publish; ưu tiên validation thật.
-- Nội dung: “Tên sách đã tồn tại. Vui lòng kiểm tra sách đã có trước khi thêm mới.”
-- Lookup300ms, hủy stale response, loại ID đang sửa. Lỗi mạng báo chưa kiểm tra,
-  vẫn lưu được; helper aria-describedby/live hỗ trợ đọc màn hình.
-- Public bỏ selector và Tình trạng thực tế; enquiry không có tên/ID biến thể,
-  vẫn kiểm giá trước copy; không phân biệt còn/hết (10/12).
-- Ảnh chung không hứa tình trạng mọi bản; tiệm chốt bản và giá qua tin nhắn.
-- Wishlist theo mục sách; không giữ kho/đồng bộ thiết bị. Quyền quản trị giữ nguyên.
-
-### Bố cục form nhập sách (cập nhật06/11)
-
-- Khung form `.book-form` thu gọn `max-width: 780px` với Grid 20 cột (`repeat(20, minmax(0, 1fr))`):
-  - Hàng 1: Tên sách (`span 15`, ~75%) · ISBN (`span 5`, ~25%).
-  - Hàng 2: Nhà xuất bản (`span 8`, 40%) · Tác giả (`span 7`, 35%) · Ngôn ngữ (`span 5`, 25%).
-  - Hàng 3: Thể loại (`span 14`, 70%) · Trọng lượng sách (g) (`span 6`, 30%).
-  - Hàng 4: Đơn giá/kg (`span 8`) · Giá từ (`span 6`) · Giá đến (`span 6`).
-  - Một ô tồn gộp, `max-width: 180px`; không có nút thêm/tên biến thể.
-  - Ghi chú nội bộ optional và Mô tả sách: 100% khung 780px.
-  - Meta row: Trình độ đọc tham khảo (`7fr`, 35%) · Link video đọc sách (`13fr`, 65%).
-  - Panel ảnh: Bỏ câu thừa "Các biến thể dùng chung bộ ảnh; tiệm xác nhận ảnh/video đúng bản khi khách hỏi.".
-
-### Hệ thống Input Field, CTA & Dropdown Popover quản trị /admin (cập nhật 28/11)
+## Hệ thống Input Field, CTA & Dropdown Popover quản trị /admin (cập nhật 28/11)
 
 - Notched Outlined Label: nhãn cố định trên viền trên (`background: #ffffff`), cao 46px, bo góc 8px. Active/Focus, checkbox/radio, link hành động thường (`Xuất bill →`) và phân trang admin dùng xanh Cobalt `#2563EB` (`rgba(37, 99, 235, 0.16)`), giữ nguyên 100% public màu đỏ.
 - Nút CTA admin dùng bo tròn viên thuốc (`999px`): Primary `#2563EB` (hover `#1D4ED8`), Secondary nền `#FFFFFF` viền `#D0D5DD` chữ `#1F2328` (hover `#F3F4F6`), nút `Nhận cọc` xanh lá `#16A34A` (hover `#15803D`), Danger (`Xóa`, `Hủy đơn`, thùng rác, `Dọn vĩnh viễn`) giữ riêng đỏ `#D92D20`. Các nút quay lại trang chi tiết/con bỏ chữ, dùng nút icon tròn `←` (`36×36px`) đặt ngang hàng bên trái `<h1>`. Tên sách bảng `/admin/sach` chữ đen đậm không gạch chân, bấm cả dòng để mở sửa (như Khách hàng/Đơn hàng).
@@ -246,8 +208,9 @@ Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có
 
 ## Thanh điều hướng Admin Sidebar — 06/11 (cập nhật 28/11/2026)
 
-- **Accordion & Submenu**: `Quản lý sách` mặc định mở; `Nhân viên` (`Hồ sơ nhân viên`, `Lịch làm việc`, `Bảng công`) mặc định đóng (tự mở khi đang ở route nhân viên/chấm công). Submenu nối đường nhánh cong mảnh `#E2E8F0`; mục con active nền `#FEF2F2` chữ `#9B1C28`.
-- **Thu gọn (owner 22/12)**: nút icon khung có vạch bên phải logo (`Thu gọn sidebar`/`Mở sidebar`) đổi sidebar 240px thành dải icon 72px, trượt 0,2s; khi thu gọn nút nằm ngay dưới logo. Trình duyệt nhớ ở `memay.admin-sidebar.v1` (`rail`/`full`), mặc định mở. Menu con hiện bảng bên phải có tên nhóm: rê chuột để xem, bấm hoặc bàn phím thì giữ mở; chọn mục, bấm ngoài hoặc Esc thì đóng. Mục khác hiện tên khi rê; chân còn avatar (rê thấy email · vai trò) và Đăng xuất. Style ở `admin-rail.scss`.
+- **Gọn (owner 28/12)**: mục chính cao 36px, mục con 30px (menu điện thoại vẫn 44px) để cả menu vừa cửa sổ 800px. Chỉ phần menu cuộn khi cửa sổ thấp; logo, nút live và hàng tài khoản đứng yên.
+- **Accordion & Submenu**: mỗi lúc chỉ mở một nhóm, mở nhóm này thì nhóm kia đóng (28/12). Mặc định mở `Quản lý sách`; ở route nhân viên/chấm công thì mở `Nhân viên` (`Hồ sơ nhân viên`, `Lịch làm việc`, `Bảng công`). Submenu nối đường nhánh cong mảnh `#E2E8F0`; mục con active nền `#FEF2F2` chữ `#9B1C28`.
+- **Thu gọn (owner 22/12)**: nút icon khung có vạch bên phải logo (`Thu gọn sidebar`/`Mở sidebar`) đổi sidebar thành dải icon 72px, trượt 0,2s; khi thu gọn nút nằm ngay dưới logo. Trình duyệt nhớ ở `memay.admin-sidebar.v1` (`rail`/`full`), mặc định mở. Menu con hiện bảng bên phải có tên nhóm: rê chuột để xem, bấm hoặc bàn phím thì giữ mở; chọn mục, bấm ngoài hoặc Esc thì đóng. Mục khác hiện tên khi rê; chân còn avatar (rê thấy email · vai trò), Xem website và Đăng xuất. Style ở `admin-rail.scss`.
 - **Ghi chú nhanh (owner 22/12)**: `Ghi chú +` và các ô tròn dưới Thùng rác; bong bóng tối khi rê, vòng viền màu là chưa xem, bấm mới tắt; thu gọn thì là một icon. [Contract](../specs/QUICK_NOTES.md).
 - **Responsive mobile (26/12)**: `≤ 768px` có thanh trên cùng dính khi cuộn: `☰` (chấm xanh khi có ghi chú chưa xem), logo, nút live của owner. `☰` mở menu trượt từ trái; đóng bằng `✕`, vùng tối, Escape hoặc khi chọn một trang.
 - **Nút phụ trong ⋮ (owner 22/12)**: đầu trang và mỗi dòng chỉ để lộ nút chính, các nút còn lại vào nút tròn ⋮ bên phải nó (`shared/action-menu`, bàn phím và focus theo [menu ⋮ của đơn](ORDER_BILL.md#header)). Giữ ngoài: trang chỉ có một nút, nút cuối form, Xuất Excel/Khóa ở Bảng công, Chuyển sang đóng gói.
@@ -264,16 +227,6 @@ Loading, empty, error, forbidden, not-found, unsaved changes và concurrent edit
 Home/catalogue/combo/detail đã nối API, gallery 2–8 ảnh thật (M5), metadata/OG/404 và no-store trên local. Gallery desktop ảnh trước lớn + hai ảnh dưới, mobile một cột nội dung. Bộ lọc dùng details có thể đóng/mở, checkbox tuổi, select thể loại/kiểu bìa; URL giữ query/sort/page. M4 đã thêm wishlist theo mục trên.
 
 Nội dung liên hệ nằm trong dialog native: textarea chọn được, nút copy, mở Zalo khi có link, Escape đóng và trả focus. Link hotline/nhóm lấy cấu hình môi trường; chưa có thì hiển thị đang cập nhật. Chưa kiểm chứng mở Zalo thật hoặc preview crawler Cloudflare.
-
-## Xem ảnh và phản hồi khi nhập sách —30/10
-
-Grid quản trị dùng thumbnail320, khung220px/contain ổnđịnh và chỉtải khi vào
-viewport. Nút “Xem ảnh lớn” giữ preview1280 choOWNER/STAFF đượcphép đọc;
-dialog hỗtrợ Escape/đóng/trảfocus. Trạngthái đangtảipreview/lỗipreview/tảilại
-riêng với đangupload/đãupload; lỗixemảnh khôngbiến thành lỗitạo sách.
-Taxonomy có làm mới thủcông; lịch sử chỉtải khi mở. Đăngthànhcông
-đi thẳng sang bảnresponse chínhthức, không GET lại ngay khi handoff còn hợp lệ.
-Mất phản hồi vẫn thửlại cùng lầnđăng, không tựtạo cuốn thứhai.
 
 ## Import CSV/Excel —31/10
 
@@ -307,24 +260,13 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 - Detail chỉ tải ảnh lớn được chọn; thumbnail ưu tiên WebP320. URL cùng asset/
   size/format/cacheKey ổn định để tái sử dụng cache và xác thực ETag.
 
-## Lưu/xuất bản, nhóm ảnh và tags —06/11/2026
+## Tags trên trang khách — 06/11/2026
 
-- Mới/ARCHIVED: “Lưu thay đổi” secondary trái và “Lưu và xuất bản” đỏ primary phải,
-  grid50:50 cùng cao48px. PUBLISHED: một “Lưu thay đổi” toàn chiều rộng; giữẨn sách,
-  bỏ nútXuất bản trùng bên dưới. Trạng thái gần nút: Chưa từng xuất bản/Đang ẩn/Đã xuất bản.
-- Save-only cho thiếu metadata ở ARCHIVED; publish mới kiểm đủ và checkbox đúngảnh.
-  Đang lưu khóa thao tác xung đột, loading theo hành động, lỗi giữform/ảnh.
-  Kết quả chưa rõ phải kiểm session/book trước retry, không tự báo xuất bản.
-- Một nhóm tối đa tám ảnh. Chọn nhiều file, thay/gỡ ảnh, đổi vai trò, xem lớn,
-  thử lại và chỉnh metadata. Khi xuất bản, tất cả ảnh ACTIVE hiển thị cùng sách.
-- Fieldset “Đặc điểm sách” checkbox, đếm n/3; chọn tối đa3, nút “Đặt nổi bật”
-  đưa tag chọn lên đầu, không cần drag. Không tự gắn theo tên hoặc thể loại.
 - Book card Home/catalogue/chủ đề/related: tối đa1tag đầu ở góc dưới trái ảnh,
   nềncream/chữđỏ có tương phản; không chồng giá/discount/stock/wishlist, pointer-events
   none, text dài ellipsis, label đầy đủ vẫn screenreader đọc và titletooltip.
 - Detail dưới tiêu đề hiện tất cảtags theo thứ tự, wrap/mobile, khônglink/filter.
   Khôngfeatures khôngplaceholder; khungảnh giữ kích thước, không layoutshift đáng kể.
-- Preview mô phỏng khách với tất cả ảnh ACTIVE và tags; ghi chú và nguồn ảnh chỉ ở admin.
 
 ## Box tiện ích & hỗ trợ bên dưới Banner Hero — 06–07/11/2026 (chuẩn mẫu IPM)
 
@@ -363,17 +305,11 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 ## Hàng chờ và Thùng rác
 
-- Trang sửa sách có hàng chờ ghim bên phải trên desktop. Màn hình hẹp mở
-  hộp thoại qua nút Chưa xuất bản. Danh sách lọc sách Ẩn chưa từng đăng,
-  hỗ trợ tìm tên/mã và phân trang.
-- **Xuất bản và mở cuốn tiếp theo** chuyển cuốn sau khi xác nhận ghi
-  thành công. Chọn cuốn đầu tiên trong hàng chờ theo thứ tự cập nhật mới
-  nhất và ID giảm dần, bỏ qua từ khóa trong panel. Hàng chờ hết hoặc tải lỗi
-  thì ở lại. **Lưu và xuất bản** ở lại cuốn hiện tại. Đổi cuốn dùng kiểm
-  tra thay đổi chưa lưu và thao tác ảnh đang chạy.
+- Hàng chờ ở trang sửa sách: [form sách](BOOK_FORM.md#hàng-chờ).
+- Danh sách sách quản trị hiển thị cột “Tồn kho” bằng tổng tồn các biến thể, gồm cả 0;
+  bộ lọc Còn hàng/Hết hàng vẫn dựa trên khả dụng dẫn xuất từ tổng tồn.
 - Cột Thao tác (25/11) căn giữa: nút `Hết hàng` viền trung tính cao 40px cạnh nút thùng rác SVG `currentColor` 20px trong ô 40×40; OWNER, sách tồn > 0. Mở hộp thoại `X → 0`; xong cập nhật tại chỗ, tồn 0 hiện nhãn xám "Hết hàng". Nút hàng loạt `Đánh dấu hết hàng (N cuốn)` bỏ qua cuốn đã 0; 409 báo ngay trong hộp thoại và tải lại danh sách.
 - Thùng rác mở hộp thoại tên/mã, cảnh báo xóa vĩnh viễn sau 7 ngày; trang chung ba tab `/admin/thung-rac` và nút ở Khách/Đơn theo [TRASH](TRASH.md).
-- Hai ảnh bổ sung có checkbox **Hiện trên trang sách**, mặc định tắt.
 
 ## Quản lý khách hàng —12/11/2026
 

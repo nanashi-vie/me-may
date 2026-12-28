@@ -59,18 +59,14 @@ export class LiveControl {
     effect(() => {
       if (this.store.error()) untracked(() => this.panel.set(this.rail()));
     });
-    // The sidebar can scroll a little before the button sticks, so the panel follows it.
+    // The words over the button can take another line at another size, so the panel follows it.
     effect((onCleanup) => {
       const view = this.document.defaultView;
       if (!this.panel() || !view) return;
       const place = () => this.panelTop.set(this.round()?.nativeElement.getBoundingClientRect().top ?? 0);
       place();
-      this.document.addEventListener('scroll', place, { capture: true, passive: true });
       view.addEventListener('resize', place);
-      onCleanup(() => {
-        this.document.removeEventListener('scroll', place, { capture: true });
-        view.removeEventListener('resize', place);
-      });
+      onCleanup(() => view.removeEventListener('resize', place));
     });
     effect(() => {
       if (this.store.busy() || !this.pressed) return;
