@@ -7502,3 +7502,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local** (bản sao dữ liệu): 1440×800 trang có 3 ảnh cao khoảng 1.600px (trước 3.426px); 1100×760; 375×812 không tràn ngang. Đã thử báo thiếu, xuất bản, ẩn sách, lưu rồi mở cuốn kế tiếp, hết hàng chờ, gập cột, kéo thả ảnh và ảnh tải lỗi, rời trang khi chưa lưu.
 - **Chưa kiểm**: tải ảnh thành công, thay ảnh và xác minh Drive trên trình duyệt (bản local tắt kho ảnh, chỉ có test; ảnh xem thử là ảnh giả); tài khoản STAFF trên trình duyệt; Safari, Firefox, điện thoại thật.
 - **Tiếp theo**: owner thử trên `dev` rồi merge `main`. Deploy cả ADMIN-COMPACT-01: frontend trước hoặc cùng lúc backend (V60).
+
+### 2026-12-28 — BILL-AMOUNT-01 — Đọc số tiền từ ảnh bill: spec đã duyệt, đã có plan (chưa code)
+
+- **Yêu cầu (owner)**: tự điền số tiền từ ảnh bill ở Nhận cọc/Hoàn tiền; chỉ cần số tiền, bill thật hay giả owner tự kiểm.
+- **Quyết định**: model đọc ảnh, backend gọi OpenRouter trước rồi Gemini AI Studio; không đi qua 9router. OpenRouter dùng `nemotron-3.5-super-vl` rồi `particle-1` bản trả phí, vì setting của owner
+  tắt mọi bên dùng dữ liệu để huấn luyện nên bản `:free` của hai model bị chặn. "Luân phiên" là thử theo thứ tự. Lý do và số liệu ở [spec](specs/BILL_AMOUNT.md).
+- **File**: `docs/specs/BILL_AMOUNT.md`, `docs/specs/BILL_AMOUNT_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`. Owner tự viết câu tiếng Việt cho Chính sách bảo mật.
+- **Kiểm tra**: đọc tài liệu và API công khai của OpenRouter, tài liệu Gemini, mã nguồn 9router; thử biểu thức đọc số tiền với bảng ví dụ trong plan. **Chưa chạy**: chưa gọi model nào, chưa có số đo độ chính xác,
+  thời gian hay chi phí thật.
+- **Chờ owner**: xem plan; `.local/ai.env` có `OPENROUTER_API_KEY` và `GEMINI_API_KEY`; khoảng 20 bill mẫu ngoài repo; chốt điều kiện để trống key Gemini trên production khi chưa bật thanh toán.
+- **Tiếp theo**: làm Task 1–6 của plan (không cần key), rồi Task 7 khi có key và bill mẫu. Thay đổi đang ở commit local trên `claude/bill-amount`.
