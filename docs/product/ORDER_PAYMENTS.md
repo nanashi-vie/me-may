@@ -52,7 +52,10 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 
 `BILL-AMOUNT-01`, [spec](../specs/BILL_AMOUNT.md). Chỉ điền sẵn: chủ xem lại số, tự kiểm bill thật hay giả rồi mới lưu.
 
-- Chọn, dán hoặc kéo ảnh hợp lệ là form gửi bản đã nén đi đọc. Ô không bị khóa, vẫn gõ và lưu được trong lúc chờ.
+- Chọn, dán hoặc kéo ảnh hợp lệ là form gửi bản đã nén đi đọc.
+  **Ô Số tiền khóa từ lúc mở popup** (`readonly`, chữ mờ "Thêm ảnh bill trước", owner 28/12), chỉ mở khi đã có ảnh và đọc xong. Đọc thất bại,
+  hết lượt, chưa có key hoặc quá 15 giây cũng mở để nhập tay. Tick "Chuyển khoản không có ảnh bill" thì mở ngay; xóa ảnh thì khóa lại.
+  Con trỏ vẫn nằm ở ô này khi khóa, dán ảnh bằng Ctrl+V/Cmd+V vẫn nhận.
   Ô trống thì điền số, nền vàng và nhãn "Nhập sẵn"; chủ sửa thì bỏ nhãn. Chủ đã gõ số khác thì giữ số đó, hiện
   "Bill ghi …đ" kèm nút "Dùng số này"; gõ đúng số thì dòng này ẩn, gõ tiếp thành số khác (dư một số 0) thì hiện lại.
   Chữ chưa thành số hợp lệ như `300,000` cũng tính là đã gõ, không bị ghi đè.
@@ -71,16 +74,19 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 | Biến môi trường | Để trống thì |
 |---|---|
 | `OPENROUTER_API_KEY`, `GEMINI_API_KEY` | không dùng nguồn đó; trống cả hai là tắt |
-| `OPENROUTER_BILL_MODELS` | `nvidia/nemotron-3.5-super-vl,particle-ai/particle-1` |
+| `OPENROUTER_BILL_MODELS` | `qwen/qwen4-35b-a3b,nvidia/nemotron-3.5-super-vl` |
 | `GEMINI_BILL_MODEL` | `gemini-3.5-flash-lite` |
 | `BILL_SOURCES` | `openrouter,gemini` |
+
+OpenRouter chạy với suy luận tắt (`effort: none`), nên chỉ đặt ở `OPENROUTER_BILL_MODELS` model cho tắt; Gemini 3 không tắt được,
+đang ở mức thấp nhất `minimal`. Phần lớn token còn lại là ảnh.
 
 Key local đặt trong `.local/ai.env`, `run-local.sh` tự nạp. Test tự động luôn chạy với hai key rỗng.
 
 **Bật trên production.** Cần đủ, theo thứ tự:
 
-1. Owner đã tự thử trên bill thật ở local và thấy số đọc đúng (thay cho phép đo ở [mục 6 của spec](../specs/BILL_AMOUNT.md#6-nghiệm-thu)); sửa `OPENROUTER_BILL_MODELS` nếu kết quả đổi thứ tự.
-2. Trang Chính sách bảo mật mới đã lên production; đặt `POLICY_EFFECTIVE_DATE` là ngày đăng trong commit phát hành.
+1. Đã xong 28/12: owner thử bill thật ở local, số đọc đúng ([bằng chứng](../verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026)). Sau này một model hay đọc sai thì đổi thứ tự hoặc bỏ nó ở `OPENROUTER_BILL_MODELS`.
+2. Trang Chính sách bảo mật mới đã lên production; `POLICY_EFFECTIVE_DATE` đang là 28/12/2026, đăng ngày khác thì sửa trước khi merge.
 3. OpenRouter có số dư. Key riêng của tiệm, gắn guardrail tắt cả ba mục cho dùng dữ liệu, giới hạn 3 USD/tháng.
    `GET https://openrouter.ai/api/v1/models/user` với key đó phải có cả hai model.
 4. `GEMINI_API_KEY` để trống, trừ khi project đó đã bật thanh toán, đặt mức chi tối đa và tắt Logs trong AI Studio.

@@ -1,8 +1,8 @@
 # Spec `BILL-AMOUNT-01`: Đọc số tiền từ ảnh bill chuyển khoản
 
-Trạng thái: **Owner duyệt 28/12/2026, đã code và gộp `dev`; owner tự thử bill thật thay cho phép đo ở mục 6.7** · Ngày: 26/12/2026.
+Trạng thái: **Owner duyệt 28/12/2026, đã code và gộp `dev`, owner thử bill thật đạt; chờ bật trên production** · Ngày: 26/12/2026.
 **[owner]** là owner chốt trong phiên; **[agent]** là lựa chọn của agent, owner có thể sửa.
-Contract hiện hành của form: [Nhận tiền và ảnh bill](../product/ORDER_PAYMENTS.md). Plan: [BILL_AMOUNT_PLAN](BILL_AMOUNT_PLAN.md).
+Contract hiện hành của form: [Nhận tiền và ảnh bill](../product/ORDER_PAYMENTS.md).
 
 ## 1. Mục đích
 
@@ -49,12 +49,12 @@ Số tiền (VNĐ) *                    Ghi chú
 ┌ [ảnh bill vừa dán] ───────────────────────────── 🗑 ┐
 ```
 
-Ngay khi ảnh hợp lệ được chọn, dán hoặc kéo vào, form gửi ảnh đi đọc. Chủ vẫn gõ và lưu được
-trong lúc chờ.
+Ngay khi ảnh hợp lệ được chọn, dán hoặc kéo vào, form gửi ảnh đi đọc. Ô Số tiền khóa
+từ lúc mở form, chỉ mở khi đã có ảnh và đọc xong, kể cả khi đọc thất bại [owner 28/12].
 
 | Tình huống | Ô Số tiền |
 |---|---|
-| Đang đọc | Dòng nhỏ "Đang đọc số tiền từ bill…"; ô không bị khóa |
+| Đang đọc | Dòng nhỏ "Đang đọc số tiền từ bill…"; ô vẫn khóa, chậm nhất 15 giây thì mở |
 | Đọc được, ô đang trống | Tự điền, nền vàng nhạt và nhãn "Nhập sẵn" (kiểu của form Thêm sách vào đơn) |
 | Chủ sửa số vừa điền | Bỏ nhãn |
 | Đọc được, chủ đã gõ số **giống** bill | Giữ nguyên, không báo gì |
@@ -90,10 +90,10 @@ như API ghi giao dịch.
 
    | Thứ tự | Nguồn | Địa chỉ | Model mặc định |
    |---|---|---|---|
-   | 1 | OpenRouter | `https://openrouter.ai/api/v1/chat/completions` | `nvidia/nemotron-3.5-super-vl`, lỗi thì `particle-ai/particle-1` [owner] |
+   | 1 | OpenRouter | `https://openrouter.ai/api/v1/chat/completions` | `qwen/qwen4-35b-a3b`, lỗi thì `nvidia/nemotron-3.5-super-vl` [owner thử và chọn 28/12, thay Nemotron rồi Particle-1] |
    | 2 | Google AI Studio | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | `gemini-3.5-flash-lite` |
 
-   - ảnh gửi kèm dạng `image_url` với data URL base64; mức suy luận `minimal`, tối đa 1.000 token
+   - ảnh gửi kèm dạng `image_url` với data URL base64; OpenRouter tắt suy luận (`none`), Gemini `minimal` (không tắt được), tối đa 1.000 token
      trả lời;
    - `response_format` theo JSON schema: `amount` (số nguyên hoặc null) và `amountText` (đúng
      chuỗi số tiền nhìn thấy trên bill);
@@ -186,7 +186,7 @@ trả lời của model hay key. Key chỉ nằm ở biến môi trường của
    nguồn lỗi, quá 10 giây hoặc không có key: vẫn nhập tay và lưu được.
 5. STAFF và người chưa đăng nhập không gọi được API đọc bill.
 6. Request gửi OpenRouter có `data_collection: "deny"`; log không có số tiền, nội dung bill hay key.
-7. **Đo trên bill thật:** khoảng 20 bill của chủ tiệm từ các ngân hàng khách hay dùng, gồm nền
+7. **Đo trên bill thật** (owner 28/12: tự thử bằng tay thay cho phép đo này, xem ORDER_VERIFICATION): khoảng 20 bill của chủ tiệm từ các ngân hàng khách hay dùng, gồm nền
    tối, ảnh cuộn dài và bill có phí, chạy riêng qua từng model. Model đạt khi **không bill nào
    điền sai số** và ít nhất 18/20 bill điền được trong 6 giây; model không đạt thì bỏ khỏi danh
    sách. Ảnh giữ ngoài repo; chỉ ghi kết quả đếm, thời gian và chi phí vào
@@ -194,8 +194,7 @@ trả lời của model hay key. Key chỉ nằm ở biến môi trường của
 
 ## 7. Người làm tự quyết
 
-- Thứ tự Nemotron và Particle-1 theo kết quả đo. Particle-1 là model chuyên viết code, chỉ có một
-  bên chạy, nên đứng sau cho tới khi có số đo.
+- Thứ tự model theo kết quả thử: owner chọn Qwen4 ngày 28/12, Nemotron dự phòng, bỏ Particle-1 vì chưa thử.
 - Không dùng `gemini-3.1-flash-lite`: Google ghi ngày ngừng sớm nhất là 07/05/2027.
 - Câu chữ prompt, tên class và cách chia component, miễn đạt nghiệm thu.
 

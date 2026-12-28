@@ -7517,7 +7517,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 ### 2026-12-28 — BILL-AMOUNT-01 Task 1–6 — Code đọc số tiền từ ảnh bill
 
-- **Yêu cầu (owner)**: "Làm luôn bước 1–6" của [plan](specs/BILL_AMOUNT_PLAN.md). Branch `claude/bill-amount`, đã rebase lên `dev` `c1b20888`.
+- **Yêu cầu (owner)**: "Làm luôn bước 1–6" của plan. Branch `claude/bill-amount`, đã rebase lên `dev` `c1b20888`.
 - **File**: backend `ai/AiChat`, `order/BillText`, `order/BillAmountReader`, `order/BillAmountController`, `pom.xml`, `run-local.sh`, `.env.example`; frontend `order-detail/bill-reading.ts`,
   `order-detail.{ts,html}`, `order-payment.scss`, `order-api.ts`, `order-models.ts`, `styles.scss`, `messages-info.ts`; tài liệu ORDER_PAYMENTS, SECURITY, chỉ mục.
 - **Quyết định khi làm**: các dòng báo nằm trong popup, không dùng toast, vì popup mở bằng `showModal` nên che toast; hai dòng lỗi chữ đỏ theo quy ước 28/12. Đóng popup thì hủy luôn ảnh đang nén,
@@ -7543,3 +7543,32 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `claude/bill-amount` nằm ngay trên `origin/dev` `c1b20888`, gộp fast-forward. Sau lượt test cuối chỉ đổi tài liệu nên không chạy lại test.
 - **Chưa biết**: hai API có nhận đúng request không, độ chính xác, thời gian và chi phí. Khi thử, xem dòng log `Bill amount from …` của backend.
 - **Tiếp theo**: owner báo kết quả thử; đọc sai hoặc lỗi thì sửa prompt, thứ tự model hoặc request. Đạt thì gộp phần còn giá trị vào tài liệu chuẩn và xóa plan.
+
+### 2026-12-28 — BILL-AMOUNT-01 — Owner thử bill thật đạt, dọn plan
+
+- **Kết quả (owner báo kèm log)**: 2 bill thật, Nemotron qua OpenRouter và Gemini đều đọc đúng số tiền, mỗi lượt dưới 3 giây. Hai API nhận đúng request hiện tại.
+- **File**: bằng chứng và phần chưa thử ở [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026); cập nhật ORDER_PAYMENTS, spec, chỉ mục, PROGRESS;
+  xóa `docs/specs/BILL_AMOUNT_PLAN.md` vì đã hết vai trò. Giữ spec tới khi bật trên production. Chỉ đổi tài liệu, không chạy lại test.
+- **Tiếp theo**: owner làm các điều kiện bật trên production. Task tìm kiếm tự nhiên chờ owner chốt hướng.
+
+### 2026-12-28 — BILL-AMOUNT-01 — Tắt suy luận để bớt token
+
+- **Yêu cầu (owner)**: đưa mức suy luận xuống thấp nhất hoặc tắt; tìm model OpenRouter rẻ hơn, ví dụ Gemma.
+- **Số owner đo**: Gemini 1.211 token vào; Nemotron 2,85K token tổng.
+- **Đã đổi**: OpenRouter từ `minimal` sang `none` (`BillAmountReader`). Model card Nemotron chỉ có tắt/vừa/bật nên `minimal` vẫn suy luận. Gemini 3.5 Flash-Lite giữ `minimal`: tài liệu Google ghi không tắt được.
+- **Tra cứu, chưa đo**: Nemotron và Qwen4 tính 1 token cho mỗi 32×32 px ảnh, Gemini 3 tối đa 1.120 token/ảnh, Gemma 4 mặc định 280 token/ảnh nên rẻ hơn nhưng nhìn ảnh ở độ phân giải thấp hơn.
+- **Kiểm tra**: `BillAmountReaderTest` RED→GREEN; `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua. Chưa gọi lại model thật sau khi tắt suy luận.
+
+### 2026-12-28 — BILL-AMOUNT-01 — Khóa ô Số tiền cho tới khi đọc xong ảnh, Qwen4 làm mặc định
+
+- **Yêu cầu (owner)**: "qwen đã ổn"; khóa ô Số tiền khi đang đọc, sau đó đổi thành khóa ngay từ đầu, chỉ mở khi đã có ảnh và đọc xong. Xong thì owner merge `main` và đóng task.
+- **Đã đổi**: `amountLocked()` ở `order-detail.ts`, `bill-reading.ts` (`wait()`: tính là đang đọc từ lúc chọn ảnh, trước cả bước nén), `order-detail.html`, màu ô khóa ở `styles.scss`;
+  model OpenRouter mặc định `qwen/qwen4-35b-a3b` rồi Nemotron, bỏ Particle-1; `POLICY_EFFECTIVE_DATE` 28/12/2026 (agent tự đặt theo ngày owner định merge).
+- **Quyết định của agent**: đọc thất bại, hết lượt, chưa có key hoặc quá 15 giây vẫn mở ô để nhập tay, nếu không thì không lưu được khoản có bill. Tick "Chuyển khoản không có ảnh bill" cũng mở.
+  Dùng `readonly` thay `disabled` để giữ con trỏ và phím dán ảnh. Màu ô khóa chọn theo `[readonly]`, không dùng `:read-only`, vì `:read-only` khớp cả ô `disabled` ở trang khác.
+- **Test chập chờn có sẵn trên `dev`**: `confirm.spec.ts` lúc đỏ lúc xanh. Vitest chạy `isolate: false`, `book-media-panel.spec.ts` thay `HTMLDialogElement.prototype.close` mà không trả lại, nên file
+  chạy sau trong cùng worker nhận `close` giả. Dựng lại được trên `dev` sạch với `VITEST_MAX_WORKERS=1`; sửa bằng `afterAll` trả hàm gốc. Năm file khác ở `attendance` và `quick-notes` cũng thay mà không trả
+  (bản giả của chúng không phát sự kiện `close`), chưa sửa.
+- **Kiểm tra**: test mới RED→GREEN; frontend 1943/1943 ba lượt; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS như trước; `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua
+  (chạy sau lần sửa backend cuối). Trình duyệt ở [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026).
+- **Tiếp theo**: owner merge `main`, rồi làm mục "Bật trên production" ở ORDER_PAYMENTS. Task tìm kiếm tự nhiên chờ owner.

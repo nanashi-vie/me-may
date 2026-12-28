@@ -371,3 +371,19 @@ Contract: [ORDERS §3](../product/ORDERS.md#3-trạng-thái-và-thao-tác). Khô
 
 Từ 09/12/2026, phần sách trong đơn, card Sách bán và nhập Excel ghi ở
 [ORDER_ITEMS_VERIFICATION](ORDER_ITEMS_VERIFICATION.md).
+
+## Đọc số tiền từ ảnh bill — 28/12/2026
+
+`BILL-AMOUNT-01`. Tự động: `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua; frontend 1943/1943 (chạy 3 lượt); `build`, `build:workers`,
+`check:workers:proxy` đạt. Test tự động không gọi model.
+
+| Thử bằng tay trên local (owner, 2 bill thật) | Kết quả | Thời gian |
+|---|---|---|
+| OpenRouter, `nvidia/nemotron-3.5-super-vl` | đúng số tiền | 2.992 ms |
+| Gemini, `gemini-3.5-flash-lite` | đúng số tiền | 2.586 ms |
+| OpenRouter, Qwen4 | owner báo "đã ổn" | không ghi |
+
+Ảnh chụp popup Nhận cọc: số tự điền, nền vàng, nhãn "Nhập sẵn", ô Số tiền và Ghi chú thẳng hàng. Mẫu chỉ có 2 bill nên chưa nói được tỷ lệ đúng.
+Khóa ô Số tiền (API giả, đơn 18): mở popup là khóa, gõ không vào; mở sau khi đọc được, đọc thất bại hoặc tick không có ảnh; xóa ảnh khóa lại.
+Chrome 159: ô `readonly` đang có con trỏ vẫn phát sự kiện dán. Chưa thử Safari, Firefox và dán ảnh thật khi ô khóa. Chưa thử: tự chuyển sang Gemini khi OpenRouter lỗi thật (mới có test giả lập), bill nền tối, ảnh cuộn dài, bill có phí; chưa
+ghi chi phí một lượt.
