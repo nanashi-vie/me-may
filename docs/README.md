@@ -17,7 +17,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Chạy backend/frontend, auth hoặc test trên máy mới | [Chạy local](runbooks/LOCAL.md) |
 | Sửa giao diện public/admin, wishlist, CTA, phân trang, banner | [Thiết kế](product/DESIGN.md), [phân trang](product/PAGINATION.md), [banner](product/HERO_BANNERS.md) |
 | Sửa khung live ở trang chủ, nút `Bắt đầu live`, trang `/admin/livestream`, nén clip, tự tắt theo TikTok | [Khung livestream](product/HOME_LIVE.md), [rollout V58, V59](runbooks/ROLLOUT_CHECKS.md#khung-livestream-ở-trang-chủ-v58-v59) |
-| Nhập, sửa, xuất bản, rà sách thiếu, lọc thùng | [Catalogue](product/CATALOGUE.md), [import CSV/XLSX](product/BOOK_IMPORT.md), [rollout nhập sách](runbooks/BOOK_ENTRY_ROLLOUT.md) |
+| Nhập, sửa, xuất bản, rà sách thiếu, lọc thùng | [Form sách](product/BOOK_FORM.md), [Catalogue](product/CATALOGUE.md), [import CSV/XLSX](product/BOOK_IMPORT.md), [rollout nhập sách](runbooks/BOOK_ENTRY_ROLLOUT.md) |
 | Sửa đánh dấu hết hàng, tải ảnh từ `/admin/sach` | [Thao tác danh sách](product/CATALOGUE_ACTIONS.md) |
 | Sửa thông báo khi máy chủ không phản hồi (530), màn "Tiệm tạm nghỉ", banner admin | [Máy chủ không phản hồi](product/OUTAGE.md) |
 | Xóa, khôi phục, dọn sách/khách/đơn; Thùng rác chung | [Thùng rác](product/TRASH.md) |

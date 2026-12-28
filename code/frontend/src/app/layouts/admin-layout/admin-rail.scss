@@ -45,7 +45,7 @@
   --sidebar-w: 72px;
 
   .admin-sidebar {
-    padding-inline: 0.75rem;
+    padding-inline: 0.7rem;
   }
 
   .sidebar-header {
@@ -63,8 +63,7 @@
     clip-path: inset(50%);
   }
 
-  .nav-chevron,
-  .nav-arrow {
+  .nav-chevron {
     display: none;
   }
 
@@ -82,6 +81,7 @@
     z-index: 60;
     left: calc(var(--sidebar-w) + 4px);
     min-width: 200px;
+    gap: 2px;
     margin: 0;
     padding: 8px;
     border: 1px solid #e5e7eb;
@@ -105,10 +105,6 @@
 
   .footer-row {
     flex-direction: column;
-  }
-
-  .logout-button {
-    margin-left: 0;
   }
 }
 

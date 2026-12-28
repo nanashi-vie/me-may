@@ -7478,3 +7478,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local** (bản sao dữ liệu, 1440×800, 1280×720, 375×812): bill 15 dòng có một tên dài cao 717px; 16 dòng ra trang 2; tên dài đẩy SĐT xuống hàng; thiếu địa chỉ báo toast đỏ và con trỏ vào ô Địa chỉ; đơn Hoàn tất chỉ xem; không tràn ngang.
 - **Chưa kiểm**: Safari, Firefox, điện thoại thật, đơn Khách tự lấy trên trình duyệt.
 - **Tiếp theo**: phần 3, sidebar.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 3 — Sidebar gọn
+
+- **Branch**: `claude/admin-sidebar-compact` từ `dev` `a9458f89`. Chỉ frontend.
+- **Thay đổi**: rộng 240 còn 220px, mục chính 36px, mục con 30px (menu điện thoại vẫn 44px); "Hiển thị sách nổi bật" trong menu đổi thành "Sách nổi bật"; "Xem website" thành icon cạnh Đăng xuất. Một signal `unfolded` thay hai signal mở nhóm, nên mỗi lúc chỉ mở một nhóm.
+- **Vùng cuộn**: chỉ `.sidebar-nav` cuộn, logo, nút live và tài khoản đứng yên. Vì vậy nút live không cần `position: sticky` và không cần nghe `scroll` nữa.
+- **Tài liệu**: `DESIGN.md` vượt 400 dòng nên phần form sách chuyển nguyên văn sang `product/BOOK_FORM.md`; phần tag trên trang khách ở lại.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước khi sửa; `ng test` 149 file, 1891 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt.
+- **Trình duyệt local**: 1440×800 cả menu vừa, không cuộn (trước cao 888px); 1280×560 chỉ phần menu cuộn, tài khoản vẫn thấy; dải icon 72px mở nhóm đúng; 375×812 mọi mục 44px, không tràn.
+- **Chưa kiểm**: lúc đang live thật, Safari, điện thoại thật.
+- **Tiếp theo**: phần 4, form sách.

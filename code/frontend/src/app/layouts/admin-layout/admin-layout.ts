@@ -45,9 +45,9 @@ export class AdminLayout {
   private readonly router = inject(Router);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly bookMenuOpen = signal(true);
-  readonly employeeMenuOpen = signal(
-    this.router.url.startsWith('/admin/nhan-vien') || this.router.url.startsWith('/admin/cham-cong'),
+  /** One group at a time, so the whole menu fits the window. */
+  private readonly unfolded = signal<NavGroup | null>(
+    /^\/admin\/(nhan-vien|cham-cong)/.test(this.router.url) ? 'employees' : 'books',
   );
   readonly userInitials = computed(() => {
     const email = this.auth.user()?.email || '';
@@ -101,11 +101,11 @@ export class AdminLayout {
 
   groupOpen(group: NavGroup) {
     if (this.rail()) return this.flyout()?.group === group;
-    return group === 'books' ? this.bookMenuOpen() : this.employeeMenuOpen();
+    return this.unfolded() === group;
   }
 
   toggleGroup(group: NavGroup) {
-    if (!this.rail()) return (group === 'books' ? this.bookMenuOpen : this.employeeMenuOpen).update((open) => !open);
+    if (!this.rail()) return this.unfolded.update((open) => (open === group ? null : group));
     const now = this.flyout();
     if (now?.group === group && now.pinned) this.closeRailExtras();
     else this.openFlyout(group, true);

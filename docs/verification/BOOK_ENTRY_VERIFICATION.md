@@ -3,7 +3,7 @@
 Bằng chứng local từ S025 ngày 30/10 và các đợt V14–V15 ngày 06/11.
 Ca S025 đo theo biến thể. Từ 06/11 form quản trị dùng tồn gộp.
 Hành vi nhập sách ở [CATALOGUE](../product/CATALOGUE.md). Quy tắc tồn và giá ở [DATA](../context/DATA.md#tồn-gộp-và-tương-thích-biến-thể--quyết-định06112026),
-[DESIGN](../product/DESIGN.md#nhập-giá-theo-kg-và-tồn-gộp--duyệt0611) và
+[form sách](../product/BOOK_FORM.md#nhập-giá-theo-kg-và-tồn-gộp--duyệt0611) và
 [ARCHITECTURE](../context/ARCHITECTURE.md#tồn-gộp-và-tương-thích-biến-thể--contract06112026).
 
 ## Tự động
