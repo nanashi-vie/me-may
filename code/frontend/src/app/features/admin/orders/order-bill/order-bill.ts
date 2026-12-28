@@ -4,7 +4,7 @@ import { OrderDetail } from '../order-models';
 import { vnd } from '../order-values';
 import type { ShippingDraft } from '../order-shipping-form/order-shipping-form';
 /** Lines that fit one screenshot on a 1440×800 screen together with the totals. */
-const LINES_PER_PAGE = 12;
+const LINES_PER_PAGE = 15;
 export type BillDraft = Pick<ShippingDraft, 'recipientName' | 'recipientPhone' | 'shippingAddress' | 'shippingFee'>;
 /** What the shop screenshots for the customer: contact and money only, nothing internal. */
 @Component({

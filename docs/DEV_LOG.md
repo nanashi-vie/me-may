@@ -7467,3 +7467,14 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: Nhập lại Excel và sửa đơn Hoàn tất trên trình duyệt (chỉ có test); điện thoại thật.
 - **Deploy**: frontend trước hoặc cùng lúc backend. V60 chỉ thêm; chưa thử chạy backend cũ sau V60, và nếu quay lại backend cũ thì form sách sẽ thấy cả "Khác".
 - **Tiếp theo**: phần 2, tab Xuất bill.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 2 — Tab Xuất bill hai cột, 15 sách, toast đỏ
+
+- **Branch**: `claude/order-bill-columns` từ `dev` `67781650`. Chỉ frontend.
+- **Bố cục**: bill bên trái, card Nội bộ bên phải dính khi cuộn, nút Lưu bill dính đáy cửa sổ; dùng container query 940px vì độ rộng vùng nội dung đổi theo sidebar. Hẹp hơn thì xếp dọc. Lỗi khi lưu chuyển vào card Nội bộ, cạnh nút.
+- **Bill**: `LINES_PER_PAGE` 12 lên 15; giữ cỡ chữ, logo 52px, ngày ở góc phải, SĐT cùng hàng Người nhận (`field-sizing: content`, trình duyệt chưa hỗ trợ thì ô tên cuộn ngang), khoảng cách dòng hẹp hơn. Điện thoại dùng chữ và lề nhỏ hơn vì bảng từng tràn khỏi khung.
+- **Toast**: thêm `toast.error` (đỏ, 8 giây). Dùng cho "Còn thiếu để đóng gói" (thay dòng trong trang) và 4 thông báo lỗi/nhắc của đơn trước đây hiện màu xanh: chép lỗi, lưu đối chiếu lỗi, bill chưa lưu khi tách đơn, chưa rõ lần tách.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước khi sửa; `ng test` 149 file, 1891 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt, vẫn 3 cảnh báo dung lượng SCSS như trước.
+- **Trình duyệt local** (bản sao dữ liệu, 1440×800, 1280×720, 375×812): bill 15 dòng có một tên dài cao 717px; 16 dòng ra trang 2; tên dài đẩy SĐT xuống hàng; thiếu địa chỉ báo toast đỏ và con trỏ vào ô Địa chỉ; đơn Hoàn tất chỉ xem; không tràn ngang.
+- **Chưa kiểm**: Safari, Firefox, điện thoại thật, đơn Khách tự lấy trên trình duyệt.
+- **Tiếp theo**: phần 3, sidebar.

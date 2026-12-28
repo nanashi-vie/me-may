@@ -26,255 +26,256 @@
     (change)="emitChange()"
   >
     <fieldset [disabled]="locked() || refreshing() || readOnly()">
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
-      @if (gapsAsked() && mode === 'finalize' && missing().length) {
-        <p class="error gaps" role="alert">Còn thiếu để đóng gói: {{ missing().join(', ') }}</p>
-      }
-      @if (current(); as o) {
-        <app-order-bill [order]="o" [draft]="draft()" [dirty]="dirty()">
-          <div billContact class="bill-contact">
-            <label
-              ><span>Người nhận:</span
-              ><input
-                name="name"
-                required
-                maxlength="150"
-                placeholder="Nhập tên người nhận"
-                [(ngModel)]="model.recipientName" /></label
-            ><label
-              ><span>SĐT:</span
-              ><input
-                name="phone"
-                type="tel"
-                required
-                maxlength="20"
-                placeholder="Nhập SĐT"
-                [(ngModel)]="model.recipientPhone"
-            /></label>
-            @if (!pickup()) {
-              <label
-                ><span>Địa chỉ:</span
-                ><textarea
-                  name="address"
-                  required
-                  maxlength="500"
-                  rows="2"
-                  placeholder="Nhập địa chỉ nhận"
-                  [(ngModel)]="model.shippingAddress"
-                ></textarea>
+      <div class="bill-columns">
+        <div>
+          @if (current(); as o) {
+            <app-order-bill [order]="o" [draft]="draft()" [dirty]="dirty()">
+              <div billContact class="bill-contact">
+                <label
+                  ><span>Người nhận:</span
+                  ><input
+                    name="name"
+                    required
+                    maxlength="150"
+                    placeholder="Nhập tên người nhận"
+                    [(ngModel)]="model.recipientName" /></label
+                ><label
+                  ><span>SĐT:</span
+                  ><input
+                    name="phone"
+                    type="tel"
+                    required
+                    maxlength="20"
+                    placeholder="Nhập SĐT"
+                    [(ngModel)]="model.recipientPhone"
+                /></label>
+                @if (!pickup()) {
+                  <label
+                    ><span>Địa chỉ:</span
+                    ><textarea
+                      name="address"
+                      required
+                      maxlength="500"
+                      rows="2"
+                      placeholder="Nhập địa chỉ nhận"
+                      [(ngModel)]="model.shippingAddress"
+                    ></textarea>
+                  </label>
+                }
+              </div>
+              <label billFee class="split bill-fee"
+                ><span>Phí ship</span>
+                @if (pickup()) {
+                  <span>Khách tự lấy</span>
+                } @else {
+                  <span class="fee-field">
+                    @if (model.shippingFee === 0) {
+                      <small>Miễn phí</small>
+                    }
+                    <input
+                      appVndInput
+                      name="fee"
+                      required
+                      placeholder="nhập phí"
+                      aria-label="Phí ship khách trả (VNĐ)"
+                      [(ngModel)]="model.shippingFee"
+                      (ngModelChange)="feeTyped()"
+                    />
+                    @if (model.shippingFee !== null) {
+                      đ
+                    }
+                  </span>
+                }
               </label>
-            }
-          </div>
-          <label billFee class="split bill-fee"
-            ><span>Phí ship</span>
-            @if (pickup()) {
-              <span>Khách tự lấy</span>
-            } @else {
-              <span class="fee-field">
-                @if (model.shippingFee === 0) {
-                  <small>Miễn phí</small>
-                }
-                <input
-                  appVndInput
-                  name="fee"
-                  required
-                  placeholder="nhập phí"
-                  aria-label="Phí ship khách trả (VNĐ)"
-                  [(ngModel)]="model.shippingFee"
-                  (ngModelChange)="feeTyped()"
-                />
-                @if (model.shippingFee !== null) {
-                  đ
-                }
-              </span>
-            }
-          </label>
-        </app-order-bill>
-      }
-      <section class="internal" aria-labelledby="internal-title">
-        <h2 id="internal-title">Nội bộ · không gửi khách</h2>
-        <fieldset class="modes carriers">
-          <legend>Giao hàng</legend>
-          @for (c of carriers; track c[0]) {
-            <label
-              ><input
-                type="radio"
-                name="carrier"
-                [value]="c[0]"
-                [checked]="model.shippingProvider === c[0]"
-                (change)="chooseCarrier(c[0])"
-              />{{ c[1] }}</label
-            >
+            </app-order-bill>
           }
-        </fieldset>
-        @if (!pickup()) {
-          <div class="grid">
-            <fieldset class="modes full">
-              <legend>Phương thức thanh toán</legend>
+        </div>
+        <section class="internal" aria-labelledby="internal-title">
+          <h2 id="internal-title">Nội bộ · không gửi khách</h2>
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+          <fieldset class="modes carriers">
+            <legend>Giao hàng</legend>
+            @for (c of carriers; track c[0]) {
               <label
                 ><input
                   type="radio"
-                  name="mode"
-                  value="RECIPIENT"
-                  [(ngModel)]="model.customerPaymentMode"
-                  (ngModelChange)="manualCod = false; suggestCod(); requestQuote()"
-                />Người nhận thanh toán</label
-              ><label
-                ><input
-                  type="radio"
-                  name="mode"
-                  value="MONTHLY"
-                  [(ngModel)]="model.customerPaymentMode"
-                  (ngModelChange)="manualCod = false; suggestCod(); requestQuote()"
-                />Thanh toán cuối tháng</label
+                  name="carrier"
+                  [value]="c[0]"
+                  [checked]="model.shippingProvider === c[0]"
+                  (change)="chooseCarrier(c[0])"
+                />{{ c[1] }}</label
               >
-            </fieldset>
-            <label
-              ><span>Trọng lượng sau đóng gói (gram) *</span
-              ><input
-                type="number"
-                min="1"
-                step="1"
-                name="weight"
-                required
-                [(ngModel)]="model.parcelWeightGrams"
-                (ngModelChange)="manualWeight = true; model.parcelWeightConfirmed = false; requestQuote()"
-              />
-              @if (weightHint(); as hint) {
-                <small>{{ hint }}</small>
-              }
-            </label>
-            @if (model.customerPaymentMode === 'RECIPIENT') {
+            }
+          </fieldset>
+          @if (!pickup()) {
+            <div class="grid">
+              <fieldset class="modes full">
+                <legend>Phương thức thanh toán</legend>
+                <label
+                  ><input
+                    type="radio"
+                    name="mode"
+                    value="RECIPIENT"
+                    [(ngModel)]="model.customerPaymentMode"
+                    (ngModelChange)="manualCod = false; suggestCod(); requestQuote()"
+                  />Người nhận thanh toán</label
+                ><label
+                  ><input
+                    type="radio"
+                    name="mode"
+                    value="MONTHLY"
+                    [(ngModel)]="model.customerPaymentMode"
+                    (ngModelChange)="manualCod = false; suggestCod(); requestQuote()"
+                  />Thanh toán cuối tháng</label
+                >
+              </fieldset>
               <label
-                >Tiền thu hộ COD (VNĐ) *
-                <input
-                  appVndInput
-                  name="cod"
+                ><span>Trọng lượng sau đóng gói (gram) *</span
+                ><input
+                  type="number"
+                  min="1"
+                  step="1"
+                  name="weight"
                   required
-                  [(ngModel)]="model.codAmount"
-                  (ngModelChange)="manualCod = true"
+                  [(ngModel)]="model.parcelWeightGrams"
+                  (ngModelChange)="manualWeight = true; model.parcelWeightConfirmed = false; requestQuote()"
                 />
+                @if (weightHint(); as hint) {
+                  <small>{{ hint }}</small>
+                }
               </label>
-            } @else if ((balance() ?? 0) > 0 && !readOnly()) {
+              @if (model.customerPaymentMode === 'RECIPIENT') {
+                <label
+                  ><span>Tiền thu hộ COD (VNĐ) *</span>
+                  <input
+                    appVndInput
+                    name="cod"
+                    required
+                    [(ngModel)]="model.codAmount"
+                    (ngModelChange)="manualCod = true"
+                  />
+                </label>
+              } @else if ((balance() ?? 0) > 0 && !readOnly()) {
+                <p>
+                  Còn thiếu {{ money(balance()) }}.
+                  <button type="button" class="dark small take-deposit" (click)="paymentRequested.emit()">
+                    Nhận cọc
+                  </button>
+                </p>
+              }
+            </div>
+            @if (policyFee(); as fee) {
+              <p class="policy-fee">
+                Phí ship theo chính sách: {{ money(fee) }}
+                <button type="button" class="text-button" (click)="applyPolicyFee()">Áp dụng</button>
+              </p>
+            }
+            @if (quote(); as q) {
+              @if (q.jntTotal !== null) {
+                <dl class="jnt-fees" aria-label="Phí J&T">
+                  <div>
+                    <dt>Ship thực tế</dt>
+                    <dd>{{ money(q.actualFee) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Phí khai giá <small>0,108% × {{ money(declaredValue()) }}</small></dt>
+                    <dd>{{ money(q.insuranceFee) }}</dd>
+                  </div>
+                  <div class="strong">
+                    <dt>Tổng ship J&T</dt>
+                    <dd>{{ money(q.jntTotal) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Ship khách chịu</dt>
+                    <dd>{{ money(model.shippingFee) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Tiệm chịu thêm @if ((q.shopExtra ?? 0) < 0) {<small>tiệm có lời</small>}</dt>
+                    <dd>{{ money(q.shopExtra) }}</dd>
+                  </div>
+                  @if (model.customerPaymentMode === 'RECIPIENT') {
+                    <div class="strong">
+                      <dt>COD gợi ý</dt>
+                      <dd>
+                        {{ money(q.codSuggestion) }}
+                        @if (!readOnly() && model.codAmount !== q.codSuggestion) {
+                          <button type="button" class="text-button" (click)="useCodSuggestion()">
+                            Dùng số này
+                          </button>
+                        }
+                      </dd>
+                    </div>
+                  }
+                </dl>
+                @if (model.customerPaymentMode === 'RECIPIENT' && q.codShortfall) {
+                  <p class="warning" role="status">
+                    Khách sẽ trả shipper nhiều hơn số còn thu {{ money(q.codShortfall) }}, nên đổi sang
+                    Thanh toán cuối tháng hoặc giảm Phí ship.
+                  </p>
+                }
+              }
+            }
+          } @else {
+            <p class="muted">Khách lấy tại tiệm: cần thanh toán đủ trước khi giao.</p>
+            @if ((balance() ?? 0) > 0 && !readOnly()) {
               <p>
                 Còn thiếu {{ money(balance()) }}.
-                <button type="button" class="dark small take-deposit" (click)="paymentRequested.emit()">
+                <button type="button" class="dark small" (click)="paymentRequested.emit()">
                   Nhận cọc
                 </button>
               </p>
             }
-          </div>
-          @if (policyFee(); as fee) {
-            <p class="policy-fee">
-              Phí ship theo chính sách: {{ money(fee) }}
-              <button type="button" class="text-button" (click)="applyPolicyFee()">Áp dụng</button>
-            </p>
           }
-          @if (quote(); as q) {
-            @if (q.jntTotal !== null) {
-              <dl class="jnt-fees" aria-label="Phí J&T">
-                <div>
-                  <dt>Ship thực tế</dt>
-                  <dd>{{ money(q.actualFee) }}</dd>
-                </div>
-                <div>
-                  <dt>Phí khai giá <small>0,108% × {{ money(declaredValue()) }}</small></dt>
-                  <dd>{{ money(q.insuranceFee) }}</dd>
-                </div>
-                <div class="strong">
-                  <dt>Tổng ship J&T</dt>
-                  <dd>{{ money(q.jntTotal) }}</dd>
-                </div>
-                <div>
-                  <dt>Ship khách chịu</dt>
-                  <dd>{{ money(model.shippingFee) }}</dd>
-                </div>
-                <div>
-                  <dt>Tiệm chịu thêm @if ((q.shopExtra ?? 0) < 0) {<small>tiệm có lời</small>}</dt>
-                  <dd>{{ money(q.shopExtra) }}</dd>
-                </div>
-                @if (model.customerPaymentMode === 'RECIPIENT') {
-                  <div class="strong">
-                    <dt>COD gợi ý</dt>
-                    <dd>
-                      {{ money(q.codSuggestion) }}
-                      @if (!readOnly() && model.codAmount !== q.codSuggestion) {
-                        <button type="button" class="text-button" (click)="useCodSuggestion()">
-                          Dùng số này
-                        </button>
-                      }
-                    </dd>
-                  </div>
-                }
-              </dl>
-              @if (model.customerPaymentMode === 'RECIPIENT' && q.codShortfall) {
-                <p class="warning" role="status">
-                  Khách sẽ trả shipper nhiều hơn số còn thu {{ money(q.codShortfall) }}, nên đổi sang
-                  Thanh toán cuối tháng hoặc giảm Phí ship.
-                </p>
+          @if (!readOnly()) {
+            @if (autoFillProfileHint(); as hint) {
+              <p class="muted sync-hint">{{ hint }}</p>
+            }
+            @if (profileDiffers()) {
+              <label class="check sync-profile">
+                <input
+                  type="checkbox"
+                  name="syncCustomerProfile"
+                  [(ngModel)]="model.syncCustomerProfile"
+                />Cập nhật thông tin người nhận vào hồ sơ khách hàng
+              </label>
+            }
+          }
+          @if (reviewRequired && !readOnly()) {
+            <button type="button" class="secondary review-done" (click)="reviewRequired = false">
+              Đã kiểm tra lại COD và cân nặng
+            </button>
+          }
+          @if (!readOnly()) {
+            @if (mode === 'finalize' && uncheckedItems() > 0) {
+              <p class="missing check-missing" role="status">
+                Đã đối chiếu {{ totalItems() - uncheckedItems() }}/{{ totalItems() }} dòng sách. Cần đối chiếu đủ trước khi bàn giao.
+                <button type="button" class="text-button" (click)="checkItemsRequested.emit()">
+                  Mở đối chiếu sách →
+                </button>
+              </p>
+            }
+            @if (missing().length) {
+              <p class="missing">
+                {{ mode === 'finalize' ? 'Còn thiếu để đóng gói: ' : 'Còn thiếu: ' }}{{ missing().join(', ') }}
+              </p>
+            }
+            <footer class="form-footer">
+              @if (dirty()) {
+                <button type="button" class="secondary" (click)="undo()">Hoàn tác</button>
               }
-            }
+              @if (mode === 'finalize') {
+                <button type="button" class="secondary" [disabled]="!draftValid()" (click)="saveDraft()">
+                  Lưu bill
+                </button>
+              } @else {
+                <button type="submit" class="primary" [disabled]="!valid() || form.invalid">Lưu bill</button>
+              }
+            </footer>
           }
-        } @else {
-          <p class="muted">Khách lấy tại tiệm: cần thanh toán đủ trước khi giao.</p>
-          @if ((balance() ?? 0) > 0 && !readOnly()) {
-            <p>
-              Còn thiếu {{ money(balance()) }}.
-              <button type="button" class="dark small" (click)="paymentRequested.emit()">
-                Nhận cọc
-              </button>
-            </p>
-          }
-        }
-        @if (!readOnly()) {
-          @if (autoFillProfileHint(); as hint) {
-            <p class="muted sync-hint">{{ hint }}</p>
-          }
-          @if (profileDiffers()) {
-            <label class="check sync-profile">
-              <input
-                type="checkbox"
-                name="syncCustomerProfile"
-                [(ngModel)]="model.syncCustomerProfile"
-              />Cập nhật thông tin người nhận vào hồ sơ khách hàng
-            </label>
-          }
-        }
-        @if (reviewRequired && !readOnly()) {
-          <button type="button" class="secondary review-done" (click)="reviewRequired = false">
-            Đã kiểm tra lại COD và cân nặng
-          </button>
-        }
-        @if (!readOnly()) {
-          @if (mode === 'finalize' && uncheckedItems() > 0) {
-            <p class="missing check-missing" role="status">
-              Đã đối chiếu {{ totalItems() - uncheckedItems() }}/{{ totalItems() }} dòng sách. Cần đối chiếu đủ trước khi bàn giao.
-              <button type="button" class="text-button" (click)="checkItemsRequested.emit()">
-                Mở đối chiếu sách →
-              </button>
-            </p>
-          }
-          @if (missing().length) {
-            <p class="missing">
-              {{ mode === 'finalize' ? 'Còn thiếu để đóng gói: ' : 'Còn thiếu: ' }}{{ missing().join(', ') }}
-            </p>
-          }
-          <footer class="form-footer">
-            @if (dirty()) {
-              <button type="button" class="secondary" (click)="undo()">Hoàn tác</button>
-            }
-            @if (mode === 'finalize') {
-              <button type="button" class="secondary" [disabled]="!draftValid()" (click)="saveDraft()">
-                Lưu bill
-              </button>
-            } @else {
-              <button type="submit" class="primary" [disabled]="!valid() || form.invalid">Lưu bill</button>
-            }
-          </footer>
-        }
-      </section>
+        </section>
+      </div>
     </fieldset>
   </form>
 }

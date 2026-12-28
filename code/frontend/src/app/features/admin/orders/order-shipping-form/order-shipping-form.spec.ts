@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Toast } from '../../../../shared/toast/toast';
 import { OrderShippingForm } from './order-shipping-form';
 import { vi } from 'vitest';
 import { of } from 'rxjs';
@@ -311,25 +312,36 @@ describe('OrderShippingForm', () => {
       expect(t.c.model.codAmount).toBe(170000 + 30000);
     });
   });
-  it('names what is missing on top and goes to the first place to fix it', async () => {
+  it('names what is missing in a red toast and goes to the first place to fix it', async () => {
     const t = await shown(order({ shippingAddress: null, shippingFee: null }));
     const el = t.f.nativeElement as HTMLElement;
     document.body.append(el);
-    expect(el.querySelector('.gaps')).toBeNull();
+    const toast = TestBed.inject(Toast);
     t.c.showGaps();
     await t.repaint();
-    expect(el.querySelector('.gaps')!.textContent).toContain('Còn thiếu để đóng gói: địa chỉ, phí ship');
+    expect(toast.items()).toMatchObject([{ text: 'Còn thiếu để đóng gói: địa chỉ, phí ship', tone: 'error' }]);
     expect(document.activeElement).toBe(el.querySelector('[name=address]'));
     t.c.model.shippingAddress = 'Số 1';
     t.c.model.shippingFee = 0;
     t.c.emitChange();
     await t.repaint();
-    expect(el.querySelector('.gaps')).toBeNull();
     t.c.reviewRequired = true;
     t.c.showGaps();
     await t.repaint();
     expect(document.activeElement).toBe(el.querySelector('.review-done'));
     el.remove();
+  });
+  it('keeps the internal part, its errors and the save button in one card beside the bill', async () => {
+    const t = await shown(order({ shippingAddress: null }));
+    const el = t.f.nativeElement as HTMLElement;
+    const [bill, internal] = [...el.querySelector('.bill-columns')!.children] as HTMLElement[];
+    expect(bill.querySelector('app-order-bill')).not.toBeNull();
+    expect(internal.matches('.internal')).toBe(true);
+    expect(internal.querySelector('.form-footer button[type=button], .form-footer button[type=submit]')).not.toBeNull();
+    t.c.error.set('Không lưu được');
+    await t.repaint();
+    expect(internal.querySelector('.error')!.textContent).toBe('Không lưu được');
+    expect(bill.querySelector('.error')).toBeNull();
   });
   it('reminds of unchecked books without blocking packing', async () => {
     const t = await shown(order());

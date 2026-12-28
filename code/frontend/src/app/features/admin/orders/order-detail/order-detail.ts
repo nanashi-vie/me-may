@@ -323,7 +323,7 @@ export class OrderDetailPage {
       await globalThis.navigator.clipboard.writeText(String(value));
       this.toast.show(`Đã sao chép ${label}.`);
     } catch {
-      this.toast.show(`Chưa sao chép được ${label}, hãy chép tay.`);
+      this.toast.error(`Chưa sao chép được ${label}, hãy chép tay.`);
     }
   }
   readonly billDraftSaved = computed(() => {
@@ -512,7 +512,7 @@ export class OrderDetailPage {
           return;
         }
         this.ticks.update(({ [itemId]: _, ...rest }) => rest);
-        this.toast.show('Chưa lưu được đối chiếu. Đơn đã được tải lại, kiểm tra rồi dò lại dòng đó.');
+        this.toast.error('Chưa lưu được đối chiếu. Đơn đã được tải lại, kiểm tra rồi dò lại dòng đó.');
         this.refresh();
       });
     // Each new order reaches the bill form: saved values when nothing is typed or after a
@@ -1381,7 +1381,7 @@ export class OrderDetailPage {
   openSplit() {
     if (this.busy() || this.pending() || !this.selected().size) return;
     if (this.shippingForm()?.dirty()) {
-      this.toast.show('Lưu hoặc hoàn tác bill đang sửa trước khi tách đơn.');
+      this.toast.error('Lưu hoặc hoàn tác bill đang sửa trước khi tách đơn.');
       return;
     }
     this.error.set('');
@@ -1419,7 +1419,7 @@ export class OrderDetailPage {
     if (unknown) {
       // The books may already have left; ticking them again by habit would make a second order.
       this.selected.set(new Set());
-      this.toast.show('Chưa rõ lần tách vừa rồi đã lưu chưa. Xem Ghi chú / lịch sử xử lý trước khi tách lại.');
+      this.toast.error('Chưa rõ lần tách vừa rồi đã lưu chưa. Xem Ghi chú / lịch sử xử lý trước khi tách lại.');
     }
     this.focusAfterRender('.split-open');
     // After a refusal or a lost answer the order may no longer be what is on screen.

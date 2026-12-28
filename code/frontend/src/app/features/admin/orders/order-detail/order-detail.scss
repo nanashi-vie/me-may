@@ -127,7 +127,7 @@ button.small {
   align-items: start;
 }
 // One card: the editable customer bill on top, internal shipping fields below.
-.bill-card { max-width: 640px; margin-inline: auto; }
+.bill-card { padding: 0; border: 0; background: none; box-shadow: none; }
 @media (max-width: 1023px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
