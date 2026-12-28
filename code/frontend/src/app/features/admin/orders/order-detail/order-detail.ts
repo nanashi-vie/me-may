@@ -48,6 +48,7 @@ import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
 import { grams, OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
 import { integer, keepEnd, orderError, vnd } from '../order-values';
+import { BillReading } from './bill-reading';
 import {
   ACTION_LABELS,
   HeaderAction,
@@ -182,6 +183,10 @@ export class OrderDetailPage {
   readonly proofPreview = signal('');
   readonly proofError = signal('');
   private proofTurn = 0;
+  readonly bill = new BillReading((proof) => this.api.readBillAmount(proof), {
+    get: () => this.payment.amount,
+    set: (amount) => (this.payment.amount = amount),
+  });
   readonly viewing = signal<OrderPayment | null>(null);
   readonly checkingBooks = signal(false);
   /** Ticks clicked since this order was loaded; they win over what it says. */
@@ -553,7 +558,12 @@ export class OrderDetailPage {
         this.flash(item.id);
       });
     });
+    // A closed payment form sends no receipt and takes no number any more.
+    effect(() => {
+      if (this.panel() !== 'payment') untracked(() => void this.chooseProof(null));
+    });
     this.destroy.onDestroy(() => {
+      this.bill.stop();
       clearTimeout(this.flashTimer);
     });
     toObservable(this.order)
@@ -1089,6 +1099,7 @@ export class OrderDetailPage {
   /** The photo is made lighter first; a newer choice or a cancel drops the answer still on its way. */
   async chooseProof(file: File | null) {
     const turn = ++this.proofTurn;
+    this.bill.reset();
     if (this.proofPreview()) URL.revokeObjectURL?.(this.proofPreview());
     this.proofPreview.set('');
     this.paymentProof.set(null);
@@ -1111,6 +1122,13 @@ export class OrderDetailPage {
     this.proofError.set('');
     this.paymentProof.set(proof);
     this.proofPreview.set(URL.createObjectURL?.(proof) ?? '');
+    if (!this.payment.noProof) this.bill.start(proof);
+  }
+  /** Without a receipt, a number that came from it goes too; the image itself stays for when the box is unticked. */
+  noProofChanged(noProof: boolean) {
+    const proof = this.paymentProof();
+    if (noProof) this.bill.reset();
+    else if (proof) this.bill.start(proof);
   }
   proofUrl(p: OrderPayment) {
     return this.api.proofUrl(this.order()!.id, p.id);
@@ -1190,6 +1208,7 @@ export class OrderDetailPage {
         if (!this.proofError()) this.proofError.set('Chọn ảnh bill chuyển khoản.');
         return;
       }
+      this.bill.stop();
       this.sendNew({
         kind: 'payment',
         orderId: d.id,
