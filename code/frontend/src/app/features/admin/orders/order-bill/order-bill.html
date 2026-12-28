@@ -5,7 +5,7 @@
 <section class="bill" aria-label="Bill gửi khách">
   <header>
     <div class="brand">
-      <img class="logo" src="/favicon/web-app-manifest-192x192.png" alt="" width="64" height="64" />
+      <img class="logo" src="/favicon/web-app-manifest-192x192.png" alt="" width="52" height="52" />
       <div>
         <p class="shop">Mẹ Mây</p>
         <p class="tagline">Sách ngoại văn cho bé</p>
@@ -92,10 +92,12 @@
   </footer>
 }
 <ng-template #contact>
-  <p>Người nhận: <strong>{{ name() }}</strong></p>
-  @if (phone()) {
-    <p>SĐT: <strong>{{ phone() }}</strong></p>
-  }
+  <div class="contact">
+    <p>Người nhận: <strong>{{ name() }}</strong></p>
+    @if (phone()) {
+      <p>SĐT: <strong>{{ phone() }}</strong></p>
+    }
+  </div>
   @if (address()) {
     <p class="address">Địa chỉ: {{ address() }}</p>
   }

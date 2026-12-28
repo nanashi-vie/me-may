@@ -75,11 +75,11 @@ chỉ ở card Ghi chú. Mốc đã qua cuối cùng có `aria-current="step"`.
 
 ### Tab Xuất bill
 
-Một card (rộng tối đa 640px, căn giữa) gộp form và bill (owner chốt 27/11): trên là **bill gửi
+Hai card cạnh nhau khi vùng nội dung rộng từ 940px (owner 28/12), hẹp hơn thì xếp dọc: trái là **bill gửi
 khách sửa trực tiếp** — Người nhận/SĐT/Địa chỉ ở đầu trang 1 (điền sẵn từ hồ sơ khách khi đơn chưa
 có), **Phí ship** là ô số ở dòng tiền trang cuối (0 → "Miễn phí", trống → Tạm tính); ô trông như chữ
-bill, gạch mờ khi rê, khung khi gõ, chữ gợi ý đỏ mờ khi trống. Dưới vạch là **"Nội bộ · không gửi
-khách"**: 2 nút chọn Người nhận thanh toán / Thanh toán cuối tháng (giữ nhãn, vẫn lưu
+bill, gạch mờ khi rê, khung khi gõ, chữ gợi ý đỏ mờ khi trống. Phải là **"Nội bộ · không gửi
+khách"**, dính dưới header khi cuộn, nút Lưu bill luôn ở đáy cửa sổ: 2 nút chọn Người nhận thanh toán / Thanh toán cuối tháng (giữ nhãn, vẫn lưu
 RECIPIENT/MONTHLY cho file J&T sau này), cân nặng + gợi ý, COD, "Còn thiếu: …" khi chưa đủ để
 lưu, Hoàn tác / Lưu bill. Không lặp Đã nhận / Còn thu (bill đã có, owner 27/11); chỉ Thanh toán
 cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn thiếu X · Nhận cọc".
@@ -91,6 +91,8 @@ cuối tháng hoặc Khách tự lấy còn thiếu tiền mới có dòng "Còn
 | Nháp / Đang keep | Form; **Lưu bill** (nút phụ, bật khi sửa) lưu linh hoạt nháp bill giữ nguyên trạng thái (`PATCH /{id}/bill`, không đổi tồn/tạo shipment, không chặn thiếu ô hay chưa thu đủ); còn dòng chưa đối chiếu thì nhắc kèm link `Mở đối chiếu sách →`; chốt bằng nút **Chuyển sang đóng gói** ở [header](#header), lưu và chốt đơn 1 bước sang Đang đóng gói, ở lại tab |
 | Đang đóng gói | Form; Lưu bill sửa thông tin bill |
 | Hoàn tất / Đã hoàn đơn | Chỉ xem: ô trên bill thành chữ thường, không Lưu bill/Chuyển sang đóng gói/Hoàn tác/Nhận cọc |
+
+Bấm Chuyển sang đóng gói khi còn thiếu: toast đỏ "Còn thiếu để đóng gói: …" và con trỏ vào ô thiếu đầu tiên. Lỗi khi lưu hiện ở đầu card Nội bộ.
 
 - **Đồng bộ hồ sơ khách từ Xuất bill / Sửa thông tin đơn** (chốt 08/12/2026): khi lưu bill (`PATCH /{id}/bill`), chốt đóng gói (`POST /{id}/finalize`), sửa bill ở Đang đóng gói (`PATCH /{id}/shipping`) hoặc `⋮ → Sửa thông tin đơn` (`PUT /{id}`):
   - Nếu hồ sơ khách đang trống SĐT hoặc Địa chỉ (trừ `PICKUP` không động địa chỉ), hệ thống **tự điền** giá trị vừa nhập vào hồ sơ khách và lan sang các đơn Nháp/Đang keep/Đang đóng gói khác còn trống hoặc trùng giá trị cũ.
@@ -184,8 +186,8 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 ## Bill để chụp màn hình
 
 - Chỉ OWNER, trong tab Xuất bill. Không có link công khai, tải ảnh, in hay PDF.
-- Hiện: logo tròn (favicon 192px) bên trái "Mẹ Mây" và "Sách ngoại văn cho bé", **ngày xuất bill** (ngày `serverNow`, giờ Việt Nam),
-  **Người nhận** (thay "Khách" từ 27/11), **SĐT** (ô SĐT người nhận, trống thì SĐT hồ sơ; bill chỉ xem dùng SĐT đã lưu trên đơn),
+- Hiện: logo tròn (favicon 192px) bên trái "Mẹ Mây" và "Sách ngoại văn cho bé", **ngày xuất bill** ở góc phải trên (ngày `serverNow`, giờ Việt Nam),
+  **Người nhận** (thay "Khách" từ 27/11), **SĐT** cùng hàng, tên dài thì xuống hàng riêng (ô SĐT người nhận, trống thì SĐT hồ sơ; bill chỉ xem dùng SĐT đã lưu trên đơn),
   **Địa chỉ** (ô địa chỉ đang nhập, trống thì địa chỉ đã lưu; trống hẳn thì ẩn dòng); mỗi
   dòng bảng 5 cột tiêu đề đậm **STT · Tên sách · SL · Đơn giá · Thành tiền** (STT đếm liên
   tục qua các trang); các khoản tiền bên dưới.
@@ -204,7 +206,7 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 | Dòng cuối | Cần thanh toán / Đã thanh toán đủ (xanh lá, 11/12) / Tiền thừa; hai dòng còn lại đỏ |
 
 - Tiền sách là `goodsTotal` (= tổng tiền các dòng; không còn giảm giá đơn từ V50).
-- Khung 560px, màu cố định, nút ‹ Trước / Sau › nằm ngoài khung. 12 dòng mỗi trang, có
+- Khung 560px, màu cố định, nút ‹ Trước / Sau › nằm ngoài khung. 15 dòng mỗi trang (từ 28/12), có
   "Trang 1/3" khi nhiều trang, phần tiền chỉ ở trang cuối; về trang 1 khi số sách đổi. Tên dài
   xuống dòng, không cắt.
 

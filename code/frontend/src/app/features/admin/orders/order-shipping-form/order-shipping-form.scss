@@ -1,11 +1,66 @@
 // The global admin field rule is `.admin-shell input:not(…)×5`; the same :not chain lets these
 // bill fields outrank it.
 $bill-field: ':is(.bill-contact, .bill-fee) :is(input, textarea):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])';
+// The customer bill on the left, the shop's own part beside it so COD and Lưu bill stay in view.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+.bill-columns {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+.bill-columns > * {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.bill-columns > .internal {
+  padding: 18px 20px;
+}
+@container (min-width: 940px) {
+  .bill-columns {
+    grid-template-columns: 592px minmax(0, 1fr);
+  }
+  // Stays below the sticky order header, and its buttons at the bottom of the window.
+  .bill-columns > .internal {
+    position: sticky;
+    top: 106px;
+  }
+  .bill-columns > .internal:has(.form-footer) {
+    padding-bottom: 0;
+  }
+  .internal .form-footer {
+    position: sticky;
+    bottom: 0;
+    margin: 14px -20px 0;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 14px 14px;
+    background: #fff;
+  }
+}
 // The recipient and fee fields sit inside the customer bill: they read as bill text and only
 // show a line on hover and a frame while typing, so a screenshot stays clean.
 .bill-contact {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+// The phone shares the recipient's row; a long name grows and pushes it to its own row.
+.bill-contact label {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.bill-contact label:has([name='name']) {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+.bill-contact label:has([name='phone']) {
+  flex: 0 0 11.5rem;
 }
 .bill-contact label,
 .bill-fee {
@@ -50,6 +105,12 @@ $bill-field: ':is(.bill-contact, .bill-fee) :is(input, textarea):not([type="chec
   font-weight: 700;
   line-height: inherit;
 }
+#{$bill-field}[name='name'] {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 8ch;
+  field-sizing: content;
+}
 #{$bill-field}:is(textarea) {
   font-weight: 400;
   resize: none;
@@ -84,9 +145,6 @@ $bill-field: ':is(.bill-contact, .bill-fee) :is(input, textarea):not([type="chec
   color: #68615a;
 }
 .internal {
-  margin-top: 24px;
-  padding-top: 18px;
-  border-top: 1px dashed var(--line);
   h2 {
     margin: 0 0 14px;
     color: var(--muted);

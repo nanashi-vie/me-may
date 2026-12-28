@@ -919,7 +919,7 @@ describe('OrderDetail', () => {
       await settle(f);
       expect(dialog(f)).toBeNull();
       expect(c.tab()).toBe('bill');
-      expect(text(f.nativeElement.querySelector('.gaps'))).toBe('Còn thiếu để đóng gói: địa chỉ');
+      expect(TestBed.inject(Toast).items()).toMatchObject([{ text: 'Còn thiếu để đóng gói: địa chỉ', tone: 'error' }]);
     });
     it('waits for the J&T fee before showing the numbers', async () => {
       const { f, c, api } = await setup();

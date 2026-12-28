@@ -4,6 +4,7 @@ import { VndInput } from '../../books/vnd-input';
 import { OrderBill } from '../order-bill/order-bill';
 import { OrderApi } from '../order-api';
 import { Carrier, CARRIER_LABELS, carrierOf, CustomerPaymentMode, JntQuote, OrderDetail, ShippingPaymentType } from '../order-models';
+import { Toast } from '../../../../shared/toast/toast';
 import { normalizePhone } from '../../customers/customer-validation';
 import { integer, vnd } from '../order-values';
 export interface ShippingDraft {
@@ -49,7 +50,7 @@ export class OrderShippingForm implements OnDestroy {
   private afterQuote: (() => void) | null = null;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  readonly gapsAsked = signal(false);
+  private readonly toast = inject(Toast);
   private initial = '';
   readonly uncheckedItems = input(0);
   readonly totalItems = input(0);
@@ -130,7 +131,6 @@ export class OrderShippingForm implements OnDestroy {
     this.conflict.set(false);
     this.refreshing.set(false);
     this.reviewRequired = false;
-    this.gapsAsked.set(false);
     this.afterQuote = null;
     this.manualWeight = keepSavedWeight;
     this.manualCod = keepSavedCod;
@@ -362,9 +362,9 @@ export class OrderShippingForm implements OnDestroy {
   missing() {
     return this.gaps().map((g) => g.name);
   }
-  /** Packing was asked for while something is missing: name it on top and go to the first place to fix. */
+  /** Packing was asked for while something is missing: name it and go to the first place to fix. */
   showGaps() {
-    this.gapsAsked.set(true);
+    if (this.gaps().length) this.toast.error('Còn thiếu để đóng gói: ' + this.missing().join(', '));
     const at = this.gaps()[0]?.at;
     afterNextRender(
       () => {
