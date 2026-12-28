@@ -87,7 +87,7 @@ public class PublicCatalogueService {
             throw AdminApiException.field("feature", "Quá nhiều lựa chọn tương tác");
         List<String> topicSlugs = normalizeTopicSlugs(filter.topics());
         if (category != null
-                && !jdbc.queryForObject("select exists(select 1 from category where code=?)", Boolean.class, category))
+                && !jdbc.queryForObject("select exists(select 1 from category where code=? and not order_only)", Boolean.class, category))
             throw AdminApiException.field("category", "Thể loại không hợp lệ");
         if ("BOARD_BOOK".equals(category))
             binding = null;

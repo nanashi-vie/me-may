@@ -209,7 +209,7 @@ class OrderComboTest extends OrderShippingTestSupport {
  @Test void excelHasComboCodeAndReimports()throws Exception{
   var books=books(2,1);long c=combo("PUBLISHED",20000,books);long order=draft();
   ok(order,body(order,c,lines(books,each(2,10000),null)));
-  drafts.addItem(order,new ItemRequest(version(order),UUID.randomUUID(),"MANUAL",null,"Outside combo test",5000L,1L,100L,null,null,null,"Lô combo"),owner);
+  drafts.addItem(order,new ItemRequest(version(order),UUID.randomUUID(),"MANUAL",null,"Outside combo test",5000L,1L,100L,null,null,null,"Lô combo","PICTURE_BOOK"),owner);
   var filter=new ExportFilter(null,null,null,EnumSet.of(Status.DRAFT,Status.KEEPING,Status.READY_TO_SHIP,Status.COMPLETED));
   byte[] file=export.render(filter,owner);
   var sheet=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new ByteArrayInputStream(file)).getSheet(OrderExcelFormat.MAIN);

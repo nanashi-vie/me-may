@@ -141,7 +141,8 @@ public class OrderDraftService {
   var today=db.clock.instant().atZone(OrderValidation.ZONE).toLocalDate();var soldOn=soldOn(r.soldOn(),old==null?today:old.soldOn(),today);
   String lot=lots.require(r.lotLabel());
   var catCode=r.categoryCode()==null?"":r.categoryCode().trim();Long category=null;
-  if(!catCode.isEmpty()){
+  if(catCode.isEmpty()){if(source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Chọn thể loại cho sách ngoài.");}
+  else{
    if(!source.equals("MANUAL"))throw AdminApiException.field("categoryCode","Thể loại chỉ dành cho sách ngoài");
    category=db.jdbc.query("select id from category where code=?",(rs,n)->rs.getLong(1),catCode).stream().findFirst().orElseThrow(()->AdminApiException.field("categoryCode","Chọn thể loại trong danh sách"));
   }

@@ -17,4 +17,7 @@ public class Category {
     public String slug;
     @Column(nullable = false)
     public Integer sortOrder;
+    /** Only outside lines of an order may use it; the website and its books never show it. */
+    @Column(nullable = false)
+    public boolean orderOnly;
 }

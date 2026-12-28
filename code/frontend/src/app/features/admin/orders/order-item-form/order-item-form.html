@@ -203,13 +203,14 @@
               [class.has-error]="categoryInvalid() && categoryTouched()"
               [class.prefilled]="prefilled('categoryText')"
             >
-              <label class="field-label" for="item-category">Thể loại</label>
+              <label class="field-label" for="item-category">Thể loại *</label>
               <input
                 id="item-category"
                 name="category"
                 role="combobox"
                 autocomplete="off"
-                placeholder="Không bắt buộc"
+                placeholder="Chọn thể loại"
+                required
                 aria-autocomplete="list"
                 [attr.aria-controls]="categoryOpen() && categoryOptions().length ? 'item-category-list' : null"
                 [attr.aria-expanded]="categoryOpen() && categoryOptions().length > 0"
@@ -243,7 +244,15 @@
                 </ul>
               }
               @if (categoryInvalid() && categoryTouched()) {
-                <p class="error" role="alert">Chọn thể loại trong danh sách</p>
+                <p class="error" role="alert">{{ model.categoryText.trim() ? 'Chọn thể loại trong danh sách' : 'Chọn thể loại cho sách ngoài' }}</p>
+              } @else if (item && categoryInvalid()) {
+                <small>Dòng này chưa có thể loại. Chọn thể loại để lưu.</small>
+              }
+              @if (categoriesFailed()) {
+                <p class="error" role="alert">
+                  Không tải được thể loại.
+                  <button type="button" class="text-button reload-categories" (click)="reloadCategories()">Tải lại</button>
+                </p>
               }
             </div>
           }
