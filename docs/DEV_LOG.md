@@ -7511,5 +7511,6 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **File**: `docs/specs/BILL_AMOUNT.md`, `docs/specs/BILL_AMOUNT_PLAN.md`, `docs/README.md`, `docs/PROGRESS.md`. Owner tự viết câu tiếng Việt cho Chính sách bảo mật.
 - **Kiểm tra**: đọc tài liệu và API công khai của OpenRouter, tài liệu Gemini, mã nguồn 9router; thử biểu thức đọc số tiền với bảng ví dụ trong plan. **Chưa chạy**: chưa gọi model nào, chưa có số đo độ chính xác,
   thời gian hay chi phí thật.
-- **Chờ owner**: xem plan; `.local/ai.env` có `OPENROUTER_API_KEY` và `GEMINI_API_KEY`; khoảng 20 bill mẫu ngoài repo; chốt điều kiện để trống key Gemini trên production khi chưa bật thanh toán.
+- **Chờ owner**: xem plan; `.local/ai.env` có `OPENROUTER_API_KEY` và `GEMINI_API_KEY`; khoảng 20 bill mẫu ngoài repo.
+- **Owner đã duyệt cùng spec**: trên production để trống key Gemini cho tới khi project đó bật thanh toán.
 - **Tiếp theo**: làm Task 1–6 của plan (không cần key), rồi Task 7 khi có key và bill mẫu. Thay đổi đang ở commit local trên `claude/bill-amount`.

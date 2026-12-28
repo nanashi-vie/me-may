@@ -147,7 +147,7 @@ Hai giai đoạn, cùng code, chỉ khác key và setting:
 
 1. **Thử trên máy local** [owner]: cả hai nguồn, gồm Gemini free, bằng bill của chính chủ tiệm
    hoặc bill đã che tên và số tài khoản.
-2. **Đọc bill của khách trên production** [agent, **chờ owner chốt**]. Phải đủ:
+2. **Đọc bill của khách trên production** [owner duyệt 28/12]. Phải đủ:
    - OpenRouter có số dư; key riêng của tiệm có guardrail trên và giới hạn chi 3 USD/tháng;
    - `GEMINI_API_KEY` để trống, **trừ khi** project đó đã bật thanh toán, đặt mức chi tối đa và
      tắt Logs trong AI Studio;
