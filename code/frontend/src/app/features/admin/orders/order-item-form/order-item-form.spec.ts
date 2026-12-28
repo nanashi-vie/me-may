@@ -26,6 +26,12 @@ function setup() {
           { code: 'PICTURE_BOOK', label: 'Picture book', sortOrder: 2 },
           { code: 'HISTORY', label: 'Lịch sử', sortOrder: 3 },
         ],
+        orderCategories: [
+          { code: 'BOARD_BOOK', label: 'Board book', sortOrder: 1 },
+          { code: 'PICTURE_BOOK', label: 'Picture book', sortOrder: 2 },
+          { code: 'HISTORY', label: 'Lịch sử', sortOrder: 3 },
+          { code: 'OTHER', label: 'Khác', sortOrder: 9 },
+        ],
       }),
     ),
   };
@@ -49,6 +55,8 @@ const item = {
   unitPriceVnd: 75000,
   unitWeightGrams: 250,
   lotLabel: 'Lô 1',
+  categoryCode: 'PICTURE_BOOK',
+  categoryName: 'Picture book',
 } as OrderItem;
 const book = {
   id: '6',
@@ -103,12 +111,12 @@ describe('OrderItemForm', () => {
     f.detectChanges();
     const titles = [...f.nativeElement.querySelectorAll('.field-label')] as HTMLElement[];
     expect(titles.map((t) => t.textContent)).toEqual([
-      'Tên sách *', 'Đơn giá chốt (đ) *', 'Số lượng *', 'Trọng lượng (g) *', 'Lô hàng *', 'Thể loại', 'Ngày bán *',
+      'Tên sách *', 'Đơn giá chốt (đ) *', 'Số lượng *', 'Trọng lượng (g) *', 'Lô hàng *', 'Thể loại *', 'Ngày bán *',
     ]);
     for (const title of titles) expect(getComputedStyle(title).fontWeight, title.textContent!).toBe('700');
   });
   describe('staged for a completed-order correction', () => {
-    const line = { ...item, soldOn: '2026-12-01', categoryCode: null } as OrderItem;
+    const line = { ...item, soldOn: '2026-12-01' } as OrderItem;
     const done = {
       status: 'COMPLETED', shippingProvider: 'JNT', version: 5,
       items: [line],
@@ -332,7 +340,7 @@ describe('OrderItemForm', () => {
       await vi.advanceTimersByTimeAsync(400);
       (f.nativeElement.querySelector('input[name=source][value=MANUAL]') as HTMLInputElement).click();
       await vi.advanceTimersByTimeAsync(0);
-      Object.assign(c.model, { unitPriceVnd: 90000, quantity: 2, unitWeightGrams: 300, lotLabel: 'Lô 1' });
+      Object.assign(c.model, { unitPriceVnd: 90000, quantity: 2, unitWeightGrams: 300, lotLabel: 'Lô 1', categoryCode: 'PICTURE_BOOK', categoryText: 'Picture book' });
       const type = async (title: string, wait = 400) => {
         const input = f.nativeElement.querySelector('input[name=title]') as HTMLInputElement;
         input.value = title;
@@ -884,7 +892,7 @@ describe('OrderItemForm', () => {
   });
   describe('saving an outside book to the book list', () => {
     const exact = { ...book, exact: true };
-    const kept = { ...order, items: [{ id: '3', sourceType: 'MANUAL', lotLabel: 'Lô 1', addedAt: '2026-12-01T00:00:00Z' }] } as OrderDetail;
+    const kept = { ...order, items: [{ id: '3', sourceType: 'MANUAL', lotLabel: 'Lô 1', categoryCode: 'PICTURE_BOOK', categoryName: 'Picture book', addedAt: '2026-12-01T00:00:00Z' }] } as OrderDetail;
     const start = async (edit: OrderItem | null = null, staged = false) => {
       const t = setup();
       const el = t.f.nativeElement as HTMLElement;
@@ -1027,7 +1035,9 @@ describe('OrderItemForm', () => {
       expect(api.matches).toHaveBeenLastCalledWith('Bé Học Chữ');
       c.titlePicked({ ...before, categoryCode: null, categoryName: null });
       expect(c.model).toMatchObject({ categoryCode: null, categoryText: '' });
-      expect(c.categoryInvalid()).toBe(false);
+      // The box went empty by itself, so the form says at once what is missing.
+      await render();
+      expect(f.nativeElement.textContent).toContain('Chọn thể loại cho sách ngoài');
     });
     it('drops the last price once the title is edited, the source changes or the form reopens', async () => {
       const { c, render, hint } = await manual();
@@ -1188,7 +1198,7 @@ describe('OrderItemForm', () => {
       items: [
         { id: '1', sourceType: 'MANUAL', lotLabel: 'Lô cũ', addedAt: '2026-11-20T03:00:00Z' },
         { id: '2', sourceType: 'CATALOG', lotLabel: null, addedAt: '2026-11-28T03:00:00Z' },
-        { id: '3', sourceType: 'MANUAL', lotLabel: 'Lô Mỹ 11', addedAt: '2026-11-27T03:00:00Z' },
+        { id: '3', sourceType: 'MANUAL', lotLabel: 'Lô Mỹ 11', categoryCode: 'PICTURE_BOOK', categoryName: 'Picture book', addedAt: '2026-11-27T03:00:00Z' },
       ],
     } as OrderDetail;
     it('starts a new outside book with the lot of the last one, reads every lot and sends it trimmed', () => {
@@ -1430,11 +1440,12 @@ describe('OrderItemForm', () => {
     });
     it('shows the full list for a prefilled box and again on click after picking', async () => {
       const { c, f } = await manual();
-      expect(box(f).placeholder).toBe('Không bắt buộc');
+      expect(box(f).placeholder).toBe('Chọn thể loại');
+      expect(box(f).required).toBe(true);
       box(f).dispatchEvent(new Event('focus'));
       await settle(f);
       const count = () => f.nativeElement.querySelectorAll('[role="option"]').length;
-      expect(count()).toBe(3);
+      expect(count()).toBe(4);
       await type(f, 'pic');
       expect(count()).toBe(1);
       (f.nativeElement.querySelector('[role="option"]') as HTMLElement).click();
@@ -1442,7 +1453,7 @@ describe('OrderItemForm', () => {
       expect(c.categoryOpen()).toBe(false);
       box(f).click();
       await settle(f);
-      expect(count()).toBe(3);
+      expect(count()).toBe(4);
     });
     it('keeps a prefilled category on Enter and steps from it with the arrow keys', async () => {
       const history = { ...lines, items: [{ id: '1', sourceType: 'MANUAL', categoryCode: 'HISTORY', categoryName: 'Lịch sử', addedAt: '2026-11-20T03:00:00Z' }] } as OrderDetail;
@@ -1464,6 +1475,24 @@ describe('OrderItemForm', () => {
       const { c, f } = await manual(lines, { ...item, id: '3', soldOn: '2026-11-20', categoryCode: null, categoryName: null } as OrderItem);
       expect(c.model.categoryCode).toBeNull();
       expect(box(f).value).toBe('');
+      expect(f.nativeElement.textContent).toContain('Dòng này chưa có thể loại. Chọn thể loại để lưu.');
+      expect(submitted(c)).not.toHaveBeenCalled();
+    });
+    it('offers the order-only category', async () => {
+      const { c, f } = await manual();
+      await type(f, 'khac');
+      (f.nativeElement.querySelector('[role="option"]') as HTMLElement).click();
+      await settle(f);
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: 'OTHER' }));
+    });
+    it('uses the book categories while the server has no list for orders', async () => {
+      const { c, f, books } = setup();
+      books.taxonomy.mockReturnValue(of({ categories: [{ code: 'HISTORY', label: 'Lịch sử', sortOrder: 3 }] }) as any);
+      c.open(lines);
+      c.model.sourceType = 'MANUAL';
+      await settle(f);
+      expect(c.categoryOptions().length + c.categories().length).toBeGreaterThan(0);
+      expect(c.categories().map((o) => o.code)).toEqual(['HISTORY']);
     });
     it('filters while typing and sends the picked code', async () => {
       const { c, f } = await manual();
@@ -1514,11 +1543,14 @@ describe('OrderItemForm', () => {
       expect(c.model.categoryCode).toBe('HISTORY');
       expect(box(f).value).toBe('Lịch sử');
     });
-    it('clears the category when the box is emptied', async () => {
+    it('asks for a category when the box is left empty', async () => {
       const { c, f } = await manual();
+      expect(c.valid()).toBe(true);
       await type(f, '');
       await blur(f);
-      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: null }));
+      expect(f.nativeElement.textContent).toContain('Chọn thể loại cho sách ngoài');
+      expect(c.valid()).toBe(false);
+      expect(submitted(c)).not.toHaveBeenCalled();
     });
     it('has no box for website books and sends no category', async () => {
       const { c, f } = setup();
@@ -1554,17 +1586,24 @@ describe('OrderItemForm', () => {
       expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: 'HISTORY' }));
       await type(f, '');
       await blur(f);
-      expect(submitted(c)).toHaveBeenLastCalledWith(expect.objectContaining({ categoryCode: null }));
+      expect(submitted(c)).not.toHaveBeenCalled();
     });
-    it('still saves with an empty box when the categories fail to load', async () => {
+    it('loads the categories again when they failed to load', async () => {
       const { c, f, books } = setup();
-      books.taxonomy.mockReturnValue(throwError(() => new Error('down')));
+      books.taxonomy.mockReturnValueOnce(throwError(() => new Error('down')));
       c.open({ ...lines, items: [] } as OrderDetail);
       c.model.sourceType = 'MANUAL';
       fill(c);
       await settle(f);
-      expect(box(f)).not.toBeNull();
-      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: null }));
+      expect(submitted(c)).not.toHaveBeenCalled();
+      expect(f.nativeElement.textContent).toContain('Không tải được thể loại.');
+      (f.nativeElement.querySelector('.reload-categories') as HTMLButtonElement).click();
+      await settle(f);
+      expect(f.nativeElement.textContent).not.toContain('Không tải được thể loại.');
+      await type(f, 'pic');
+      (f.nativeElement.querySelector('[role="option"]') as HTMLElement).click();
+      await settle(f);
+      expect(submitted(c)).toHaveBeenCalledWith(expect.objectContaining({ categoryCode: 'PICTURE_BOOK' }));
     });
   });
   describe('marks what the form filled in from the line before', () => {

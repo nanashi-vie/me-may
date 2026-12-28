@@ -15,9 +15,8 @@ public class TaxonomyService {
     }
 
     public Taxonomy get() {
-        return new Taxonomy(
-                categories.findAllByOrderBySortOrderAsc().stream().map(c -> new Option(c.code, c.name, c.sortOrder))
-                        .toList(),
+        var all = categories.findAllByOrderBySortOrderAsc();
+        return new Taxonomy(categoryOptions(all.stream().filter(c -> !c.orderOnly)),
                 options(BookValidation.AGES, List.of("0–3", "4–6", "7–9", "10+")),
                 options(List.of("PAPERBACK", "HARDCOVER"), List.of("Paperback", "Hardcover")),
                 options(BookValidation.LEVELS, List.of("Starters · Pre A1", "Movers · A1", "Flyers / Key · A2",
@@ -35,7 +34,12 @@ public class TaxonomyService {
                               where lt.topic_id = t.id and l.publication_status = 'PUBLISHED' and b.deleted_at is null
                           )
                         order by t.sort_order, t.name, t.id
-                        """, (r, n) -> new Option(r.getString(1), r.getString(2), r.getInt(3))));
+                        """, (r, n) -> new Option(r.getString(1), r.getString(2), r.getInt(3))),
+                categoryOptions(all.stream()));
+    }
+
+    private static List<Option> categoryOptions(java.util.stream.Stream<Category> rows) {
+        return rows.map(c -> new Option(c.code, c.name, c.sortOrder)).toList();
     }
 
     /** Public filter options: reading levels and features appear once a published book uses them. */

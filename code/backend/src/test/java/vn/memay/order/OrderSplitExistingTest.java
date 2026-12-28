@@ -34,7 +34,7 @@ class OrderSplitExistingTest extends OrderShippingTestSupport {
   var b=ready();book=Long.parseLong(b.id());jdbc.update("update book_variant set stock=10 where book_copy_id=?",book);
   long id=draft();add(id,"CATALOG",b.id(),null,100000L,2L,250L);add(id,"CATALOG",b.id(),null,120000L,3L,260L);add(id,"MANUAL",null,"Outside book",50000L,1L,100L);return id;
  }
- private void add(long id,String source,String bookId,String title,long price,long quantity,long grams){drafts.addItem(id,new ItemRequest(version(id),UUID.randomUUID(),source,bookId,title,price,quantity,grams,null,null,null,"L"),owner);}
+ private void add(long id,String source,String bookId,String title,long price,long quantity,long grams){drafts.addItem(id,new ItemRequest(version(id),UUID.randomUUID(),source,bookId,title,price,quantity,grams,null,null,null,"L","MANUAL".equals(source)?"PICTURE_BOOK":null),owner);}
  private ReasonRequest reason(long id){return new ReasonRequest(version(id),UUID.randomUUID(),"Synthetic");}
 
  @Test void addsTheForgottenBookToTheOrderSplitBefore(){

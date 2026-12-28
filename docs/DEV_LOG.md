@@ -7455,3 +7455,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: Safari, Firefox và điện thoại thật; chưa mở từng chỗ trong 32 chỗ trên trình duyệt (các chỗ còn lại chỉ có unit test). Backend không đổi nên không chạy test backend.
 - **Lưu ý local**: `ng serve` (HMR) có thể giữ template cũ sau khi đổi branch hoặc sửa nhiều file và báo lỗi như `ctx.copied is not a function`; khởi động lại server là hết. Server ở cổng 4200 đang gặp tình trạng này.
 - **Tiếp theo**: owner xem trên `dev` rồi merge `main`; deploy chỉ frontend, không cần biến môi trường.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 1 — Thể loại bắt buộc cho Sách ngoài, mục "Khác"
+
+- **Yêu cầu (owner)**: gọn sidebar và form chi tiết sách, tách phần nội bộ của tab Xuất bill và cho 15 sách mỗi bill, bắt buộc Thể loại khi thêm sách vào đơn. Hỏi trước theo skill `grilling`, owner duyệt hết ngày 27–28/12 và cho gộp, đẩy `dev` từng phần: (1) Thể loại, (2) tab Xuất bill, (3) sidebar, (4) form sách. Mọi thông báo thiếu/lỗi khi lưu form sách dùng toast chung, màu đỏ khi thiếu.
+- **Branch phần 1**: `claude/order-category-required` từ `dev` `009d27a7`, làm trong worktree riêng.
+- **Backend**: V60 thêm cột `category.order_only` và dòng `OTHER` "Khác". `OrderDraftService.writeItem` bắt buộc `categoryCode` cho dòng MANUAL (thêm, sửa, sửa đơn Hoàn tất). Nhập lại Excel đơn: dòng sách ngoài thêm mới hoặc có thay đổi mà thiếu hay sai thể loại là lỗi ở bản kiểm tra; dòng đã có thể loại mà ô ghi tên lạ vẫn chỉ cảnh báo và giữ như cũ. `GET /admin/taxonomy` thêm `orderCategories`. Sách, nhập sách và bộ lọc công khai từ chối `OTHER`; tích Lưu vào danh sách sách với "Khác" thì sách mới không có thể loại.
+- **Frontend**: ô `Thể loại *`, để trống báo tại ô; mở dòng cũ chưa có thể loại thì nhắc chọn; tải danh sách lỗi có nút Tải lại; backend chưa có `orderCategories` thì dùng `categories`. Sửa kèm: nhãn `Nhập sẵn` của Ngày bán không còn rơi xuống khi ô bên cạnh báo lỗi.
+- **Kiểm tra**: test mới đều đỏ trước khi sửa. Backend `run-local.sh verify` 1194 test, 3 live bỏ qua: 11 test ảnh (`LiveClipApiTest`, `ComboImageMediaTest`) lỗi ở lượt đầu vì worktree thiếu `code/image-worker/node_modules`, chép vào rồi chạy lại hai lớp đó đạt 17/17. Frontend 149 file, 1889 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt.
+- **Trình duyệt local** (`localhost:4231`, backend riêng cổng 18095, dữ liệu là bản sao của `me_may_dev` trong schema `ui_batch` của `me_may_test`, tắt Cloudinary): V60 chạy trên bản sao; để trống báo lỗi; gõ `khac` rồi Enter; thêm vào đơn Nháp kèm Lưu vào danh sách sách ra sách mới Chưa xuất bản, không thể loại.
+- **Chưa kiểm**: Nhập lại Excel và sửa đơn Hoàn tất trên trình duyệt (chỉ có test); điện thoại thật.
+- **Deploy**: frontend trước hoặc cùng lúc backend. V60 chỉ thêm; chưa thử chạy backend cũ sau V60, và nếu quay lại backend cũ thì form sách sẽ thấy cả "Khác".
+- **Tiếp theo**: phần 2, tab Xuất bill.

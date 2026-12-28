@@ -88,7 +88,7 @@ public class BookImportTransaction {
     static ResolvedImport resolve(JdbcTemplate jdbc,List<ImportGroup> groups,boolean lock) {
         var errors=new ArrayList<ImportIssue>();
         validateTitles(jdbc,groups,errors);
-        Set<String> categories=new HashSet<>(jdbc.queryForList("select code from category",String.class));
+        Set<String> categories=new HashSet<>(jdbc.queryForList("select code from category where not order_only",String.class));
         var result=new ArrayList<ImportGroup>();
         for(var group:groups) {
             if(!categories.contains(group.write().categoryCode()))for(int row:group.rows())errors.add(new ImportIssue(null,row,"the_loai","reference","Thể loại không còn hợp lệ."));

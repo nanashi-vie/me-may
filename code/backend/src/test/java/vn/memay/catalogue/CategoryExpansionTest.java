@@ -29,6 +29,18 @@ class CategoryExpansionTest extends CatalogueTestSupport {
             assertThat(tree(response).path("items").get(0).path("bookCode").asString()).isEqualTo(book.bookCode());
         }
     }
+    @Test void theOrderOnlyCategoryIsOfferedToOrdersAndRefusedForBooks()throws Exception {
+        var api=new AdminHttpClient(port);api.login("owner@catalogue.test");
+        var admin=tree(api.send("GET","/api/v1/admin/taxonomy",null,false));var open=tree(api.send("GET","/api/v1/taxonomy",null,false));
+        for(var t:List.of(admin,open))assertThat(t.path("categories").toString()).contains("BIBLE").doesNotContain("OTHER");
+        assertThat(admin.path("orderCategories").size()).isEqualTo(admin.path("categories").size()+1);
+        var last=admin.path("orderCategories").get(admin.path("orderCategories").size()-1);
+        assertThat(last.path("code").asString()).isEqualTo("OTHER");assertThat(last.path("label").asString()).isEqualTo("Khác");
+        assertThat(open.has("orderCategories")).isFalse();
+        assertThat(api.send("GET","/api/v1/books?category=OTHER",null,false).statusCode()).isEqualTo(400);
+        var book=ready();var write=BookFixtures.write("Order only",  "OTHER","HARDCOVER",21000L,null,null,List.of(),List.of());
+        assertThatThrownBy(()->update(Long.parseLong(book.id()),book.version(),owner,write)).isInstanceOfSatisfying(vn.memay.common.AdminApiException.class,e->assertThat(e.fieldErrors).containsKey("categoryCode"));
+    }
     @Test void v12AddsCategoriesWithoutChangingExistingCategoriesOrBooks() {
         String schema="categories_"+UUID.randomUUID().toString().replace("-","");var db=PgTestData.jdbc(schema);
         var config=Flyway.configure().dataSource(PgTestData.requireTestJdbcUrl(System.getenv("TEST_DB_URL")),System.getenv("DB_USER"),System.getenv("DB_PASSWORD")).schemas(schema).defaultSchema(schema);
@@ -38,8 +50,9 @@ class CategoryExpansionTest extends CatalogueTestSupport {
             db.update("insert into listing(book_copy_id,slug,publication_status,category_id) values(1,'keep-old','ARCHIVED',(select id from category where code='BOARD_BOOK'))");
             var books=db.queryForList("select b.*,l.* from book_copy b join listing l on b.id=l.book_copy_id");
             config.target(MigrationVersion.LATEST).load().migrate();
-            assertThat(db.queryForList("select * from category where sort_order<6 order by id")).isEqualTo(old);
-            assertThat(db.queryForObject("select count(*) from category",Long.class)).isEqualTo(9);
+            var kept=db.queryForList("select * from category where sort_order<6 order by id");
+            kept.forEach(row->assertThat(row.remove("order_only")).isEqualTo(false));assertThat(kept).isEqualTo(old);
+            assertThat(db.queryForObject("select count(*) from category",Long.class)).isEqualTo(10);
             var after=db.queryForList("select b.*,l.* from book_copy b join listing l on b.id=l.book_copy_id");
             after.forEach(row -> {assertThat(row.remove("unit_price_per_kg_vnd")).isNull(); assertThat(row.remove("deleted_at")).isNull(); assertThat(row.remove("storage_box_number")).isNull();});
             assertThat(after).isEqualTo(books);

@@ -188,7 +188,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     void restockOnAnOutsideBookIsAFieldError() {
         long a = book(1);
         long id = completed(a, 1);
-        var outside = new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L", null, 1L, 0L, 0L);
+        var outside = new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L", "PICTURE_BOOK", 1L, 0L, 0L);
         assertThatThrownBy(() -> correct(id, "Extra", add(outside))).satisfies(e -> {
             assertThat(error(e).status).isEqualTo(400);
             assertThat(error(e).fieldErrors).containsKey("changes[0].addStock");
@@ -201,7 +201,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         long id = completed(a, 1);
         jdbc.update("update book_variant set stock=999999 where book_copy_id=?", a);
         var line = order(id).items().getFirst();
-        var other = add(new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L"));
+        var other = add(new ItemRequest(null, null, "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L", "PICTURE_BOOK"));
         assertThatThrownBy(() -> correct(id, "Not sent", other, remove(line))).satisfies(e -> {
             assertThat(error(e).error).isEqualTo("stock_capacity_conflict");
             assertThat(error(e).fieldErrors.get("changes[1].quantity").getFirst()).contains(order(id).items().getFirst().bookCodeSnapshot());
@@ -299,7 +299,7 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
         assertThatThrownBy(() -> corrections.correct(id, stale, owner)).satisfies(e -> assertThat(error(e).error).isEqualTo("version_conflict"));
 
         long open = draft();
-        drafts.addItem(open, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L"), owner);
+        drafts.addItem(open, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Synthetic outside book", 1000L, 1L, 100L, null, null, null, "L", "PICTURE_BOOK"), owner);
         var draftLine = order(open).items().getFirst();
         assertThatThrownBy(() -> correct(open, "Not completed", update(draftLine, same(draftLine, 2000L, 1))))
                 .satisfies(e -> assertThat(error(e).error).isEqualTo("transition_conflict"));
@@ -330,12 +330,12 @@ class OrderCorrectionTest extends OrderShippingTestSupport {
     void outsideBookFieldsAreCorrectedAndListedInTheNote() {
         lots("Lot 11");
         long id = draft();
-        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Wrogn title", 100000L, 1L, 250L, null, null, null, "L"), owner);
+        drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Wrogn title", 100000L, 1L, 250L, null, null, null, "L", "PICTURE_BOOK"), owner);
         checkAll(id);
         shipping.finalizeOrder(id, shipping(order(id).version(), 30000L, 300L, 0), owner);
         shipping.ship(id, new ShipRequest(order(id).version(), UUID.randomUUID(), "TRACKFIX02", null), owner);
         var line = order(id).items().getFirst();
-        var fixed = new ItemRequest(null, null, null, null, "Wrong title fixed", 100000L, 1L, 250L, null, null, line.soldOn().toString(), "Lot 11", null);
+        var fixed = new ItemRequest(null, null, null, null, "Wrong title fixed", 100000L, 1L, 250L, null, null, line.soldOn().toString(), "Lot 11", "PICTURE_BOOK");
         correct(id, "Typing mistake", update(line, fixed));
         assertThat(order(id).items().getFirst().titleSnapshot()).isEqualTo("Wrong title fixed");
         assertThat(order(id).notes().getLast().reason()).contains("Tên Wrogn title → Wrong title fixed", "Lô hàng L → Lot 11");

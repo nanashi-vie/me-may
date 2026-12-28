@@ -110,7 +110,7 @@ class OrderLotServiceTest extends OrderTestSupport {
  }
  @Test void aLineStillBeingSavedIsMovedToo()throws Exception{
   long right=lot("T7 - 2026"),wrong=lot("T7- 2026"),id=draft();
-  mergeDuring(wrong,right,1,()->drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Being saved",1000L,1L,100L,null,null,null,"T7- 2026"),owner));
+  mergeDuring(wrong,right,1,()->drafts.addItem(id,new ItemRequest(0L,UUID.randomUUID(),"MANUAL",null,"Being saved",1000L,1L,100L,null,null,null,"T7- 2026","PICTURE_BOOK"),owner));
   assertThat(orders.require(id,false).items().getFirst().lotLabel()).isEqualTo("T7 - 2026");
  }
  @Test void aSplitStillBeingSavedIsMovedToo()throws Exception{

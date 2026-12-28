@@ -54,12 +54,15 @@ public class OrderImportPlanner {
    return d;
   }
   boolean fits(FileRow r,String column,String value,int max){if(value.length()<=max)return true;issue(r,column,column+" tối đa "+max+" ký tự.");return false;}
-  /** The category named in the row; null when blank or unknown, the latter with a warning. */
+  /** The category named in the row; null when blank or unknown. */
   Category category(FileRow r){
    if(r.category().isEmpty())return null;
-   var found=db.jdbc.query("select code,name from category where lower(name)=lower(?) or lower(code)=lower(?) order by id limit 1",(rs,n)->new Category(rs.getString(1),rs.getString(2)),r.category(),r.category()).stream().findFirst().orElse(null);
-   if(found==null)note(r,"Không có thể loại \""+r.category()+"\", giữ thể loại trên web.");
-   return found;
+   return db.jdbc.query("select code,name from category where lower(name)=lower(?) or lower(code)=lower(?) order by id limit 1",(rs,n)->new Category(rs.getString(1),rs.getString(2)),r.category(),r.category()).stream().findFirst().orElse(null);
+  }
+  /** Every outside line written needs a category, like the lot. */
+  boolean categorised(FileRow r,String code){
+   if(code!=null)return true;
+   issue(r,"Thể loại",r.category().isEmpty()?"Nhập Thể loại cho sách ngoài.":"Không có thể loại \""+r.category()+"\".");return false;
   }
   void existing(FileRow r,Line line,By by){
    int before=issues.size();
@@ -74,6 +77,7 @@ public class OrderImportPlanner {
    if(issues.size()>before)return;
    if(line.manual()){
     var c=r.category().equalsIgnoreCase(s(line.category()))?null:category(r);if(c!=null){categoryCode=c.code();category=c.name();}
+    else if(categoryCode!=null&&!r.category().isEmpty()&&!r.category().equalsIgnoreCase(s(line.category())))note(r,"Không có thể loại \""+r.category()+"\", giữ thể loại trên web.");
    }else if(!r.title().isEmpty()&&!TitleMatch.normalize(r.title()).equals(TitleMatch.normalize(line.title()))||!r.category().isEmpty()&&!r.category().equalsIgnoreCase(s(line.category())))keptByCatalogue(r);
    var diffs=new ArrayList<FieldDiff>();
    diff(diffs,"soldOn",line.soldOn(),soldOn);diff(diffs,"quantity",line.quantity(),qty);diff(diffs,"unitPrice",line.unitPrice(),price);diff(diffs,"weight",line.weight(),weight);
@@ -88,7 +92,7 @@ public class OrderImportPlanner {
     completedOnlyMeta(r);return;
    }
    if(!editable()){readOnly(r);return;}
-   if(!lot(r,lot))return;
+   if(!lot(r,lot)||line.manual()&&!categorised(r,categoryCode))return;
    changes.add(new Change(Kind.UPDATE,r.row(),line.id(),line.sourceType(),line.bookCopyId(),line.bookCode(),title,lot,categoryCode,soldOn,weight,qty,price,List.copyOf(diffs),false,title.equals(line.title())?List.of():sameTitle(title)));
   }
   void added(FileRow r,Web similar){
@@ -116,7 +120,7 @@ public class OrderImportPlanner {
    }
    if(issues.size()>before)return;
    if("CATALOG".equals(source)){if(!r.category().isEmpty())keptByCatalogue(r);}
-   else{var c=category(r);if(c!=null)categoryCode=c.code();warnings.addAll(sameTitle(title));}
+   else{var c=category(r);if(c!=null)categoryCode=c.code();if(!categorised(r,categoryCode))return;warnings.addAll(sameTitle(title));}
    boolean deleted=!r.itemId().isEmpty();
    if(deleted)warnings.add("Dòng này đã bị xóa trên web. Tích nếu muốn thêm lại.");
    if(similar!=null)warnings.add("Có thể là \""+similar.title()+"\" đã có trong đơn.");
