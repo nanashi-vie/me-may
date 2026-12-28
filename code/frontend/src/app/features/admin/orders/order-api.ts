@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpParams } from '@angular/common/http';
 import { AdminHttp } from '../../../core/auth/admin-http';
 import {
+  BillAmount,
   CatalogCandidate,
   ComboItemsWrite,
   ComboPick,
@@ -158,6 +159,12 @@ export class OrderApi {
     form.append('payment', new Blob([JSON.stringify(body)], { type: 'application/json' }));
     if (proof) form.append('proof', proof);
     return this.http.mutate<MutationResult>('POST', this.path(id) + '/payments', form);
+  }
+  /** Reads the amount on a transfer receipt; saves nothing. */
+  readBillAmount(proof: File) {
+    const form = new FormData();
+    form.append('proof', proof);
+    return this.http.lookup<BillAmount>('/orders/payment-proofs/amount', form);
   }
   proofUrl(id: string, paymentId: string) {
     return '/api/v1/admin' + this.path(id) + '/payments/' + encodeURIComponent(paymentId) + '/proof';
