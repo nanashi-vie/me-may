@@ -1,9 +1,10 @@
-.audit-panel {
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
-  margin-top: 2rem;
+:host {
+  display: block;
 }
-details {
+.audit-panel > summary {
+  font-weight: 600;
+}
+details details {
   border-bottom: 1px solid var(--line);
   padding: 1rem 0;
 }

@@ -279,6 +279,11 @@ form button { width: 100%; margin-top: 1.5rem; }
   --admin-danger-soft: #fef3f2;
   --admin-btn-radius: 999px;
 }
+/* The book form keeps its save buttons at the top; messages and what is scrolled to stay clear of them. */
+@media (min-width: 769px) {
+  .admin-shell:has(.editor-bar) app-toast-host { --toast-top: 5.25rem; }
+  html:has(.editor-bar) { scroll-padding-top: 6rem; }
+}
 /* Whatever a page scrolls to stops below the live bar on phones. */
 html:has(app-live-control.is-bar) { scroll-padding-top: 56px; }
 .admin-shell :is(h1, h2) { font-family: var(--font-sans); }

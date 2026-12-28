@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { vi } from 'vitest';
-import { TestBed, DeferBlockState, DeferBlockBehavior } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -9,34 +9,38 @@ import { BookMediaPanel } from './book-media-panel';
 import { BookUploadQueue } from '../book-upload-queue';
 import { BookApi } from '../book-api';
 import { testBook } from '../book-test-fixture';
+import { Toast } from '../../../../shared/toast/toast';
+// jsdom has no modal dialogs.
+beforeAll(() => {
+ HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+ HTMLDialogElement.prototype.close = function () {
+  if (!this.hasAttribute('open')) return;
+  this.removeAttribute('open'); this.dispatchEvent(new Event('close'));
+ };
+});
+
 describe('BookMediaPanel protected thumbnails',()=>{
  beforeEach(()=>TestBed.configureTestingModule({providers:[provideHttpClient(),BookUploadQueue,{provide:BookApi,useValue:{cancelSession:()=>of(null)}}]}));
- it('requests small server images in grid and loads full preview only on open',async()=>{
+ it('requests small server images in the row and the full one only on open',()=>{
   const photos=TestBed.inject(BookUploadQueue);photos.configure({...testBook(),media:[{id:'photo-1',role:'FRONT',alt:'Bìa',sourceRef:null,contentPath:'/api/v1/admin/books/1/media/FRONT/content'}]});
   const fixture=TestBed.createComponent(BookMediaPanel);fixture.detectChanges();
-  const blocks=await fixture.getDeferBlocks();expect(fixture.nativeElement.querySelector('.photo-slot img')).toBeNull();
-  for(const block of blocks)await block.render(DeferBlockState.Complete);
-  const root=fixture.nativeElement as HTMLElement;const image=root.querySelector('.photo-slot img')!;
+  const root=fixture.nativeElement as HTMLElement;const image=root.querySelector('.photo-tile img')!;
   expect(image.getAttribute('src')).toContain('size=320');
   expect(image.getAttribute('loading')).toBe('lazy');expect(image.getAttribute('decoding')).toBe('async');
-  expect(root.textContent).toContain('Đang tải ảnh xem trước');
-  image.dispatchEvent(new Event('load'));fixture.detectChanges();expect(root.textContent).not.toContain('Đang tải ảnh xem trước');
   expect(root.querySelector('dialog img')).toBeNull();
   const dialog=root.querySelector('dialog') as HTMLDialogElement;
-  dialog.showModal=()=>dialog.setAttribute('open','');dialog.close=()=>dialog.removeAttribute('open');
-  (root.querySelector('.view-photo') as HTMLButtonElement).click();fixture.detectChanges();
+  (root.querySelector('.photo-open') as HTMLButtonElement).click();fixture.detectChanges();
   const full=root.querySelector('dialog img')!;
   expect(full.getAttribute('src')).not.toContain('size=320');
   expect(dialog.hasAttribute('open')).toBe(true);
-  (root.querySelector('dialog button') as HTMLButtonElement).click();fixture.detectChanges();
+  (root.querySelector('.photo-close') as HTMLButtonElement).click();fixture.detectChanges();
   expect(root.querySelector('dialog img')).toBeNull();
  });
- it('keeps blob previews local',async()=>{
+ it('keeps blob previews local',()=>{
   const photos=TestBed.inject(BookUploadQueue);photos.configure({...testBook(),media:[{id:'photo-1',role:'FRONT',alt:'Bìa',sourceRef:null,contentPath:'/api/v1/admin/books/1/media/FRONT/content'}]});
   photos.rows.update(rows=>rows.map(r=>({...r,preview:'blob:local-fixture'})));
   const fixture=TestBed.createComponent(BookMediaPanel);fixture.detectChanges();
-  for(const block of await fixture.getDeferBlocks())await block.render(DeferBlockState.Complete);
-  expect(fixture.nativeElement.querySelector('.photo-slot img').getAttribute('src')).toBe('blob:local-fixture');
+  expect(fixture.nativeElement.querySelector('.photo-tile img').getAttribute('src')).toBe('blob:local-fixture');
  });
 });
 
@@ -52,7 +56,7 @@ describe('Drive import through the photo panel',()=>{
    createDriveBatch:vi.fn((_input:unknown)=>of(ready)),
    confirmDriveBatch:vi.fn((_id:string,input:any)=>of({...ready,state:'CONFIRMED',bookVersion:1,selections:input.selections})),
   };
-  TestBed.configureTestingModule({deferBlockBehavior:DeferBlockBehavior.Manual,providers:[provideHttpClient(),BookUploadQueue,
+  TestBed.configureTestingModule({providers:[provideHttpClient(),BookUploadQueue,
    {provide:BookApi,useValue:api},{provide:AuthService,useValue:{user:signal({id:1,role:'OWNER'}),epoch:signal(1)}}]});
   const q=TestBed.inject(BookUploadQueue);q.configure({...testBook(),media:[
    {id:'a',role:'FRONT',provider:'LOCAL',alt:null,sourceRef:null,contentPath:'/cover'},
@@ -70,8 +74,7 @@ describe('Drive import through the photo panel',()=>{
   expect(root.querySelector('.drive-panel .error')?.textContent).toContain('một ảnh khác nhau');
   selects[1].value='a';selects[1].dispatchEvent(new Event('change'));f.detectChanges();
   expect(root.querySelectorAll('.drive-item img')).toHaveLength(0);
-  for(const block of await f.getDeferBlocks())await block.render(DeferBlockState.Complete);
-  expect(root.querySelectorAll('.photo-slot img')).toHaveLength(2);
+  expect(root.querySelectorAll('.photo-tile img')).toHaveLength(2);
   await panel.drive.confirm();f.detectChanges();
   expect(root.querySelectorAll('.drive-item')).toHaveLength(0);
   expect(root.querySelector('.drive-panel')?.textContent).toContain('2/2');
@@ -100,7 +103,7 @@ describe('Drive import through the photo panel',()=>{
     return of(book);
    }),
   };
-  TestBed.configureTestingModule({deferBlockBehavior:DeferBlockBehavior.Manual,providers:[provideHttpClient(),BookUploadQueue,{provide:BookApi,useValue:api},
+  TestBed.configureTestingModule({providers:[provideHttpClient(),BookUploadQueue,{provide:BookApi,useValue:api},
    {provide:AuthService,useValue:{user:signal({id:1,role:'OWNER'}),epoch:signal(1)}}]});
   const q=TestBed.inject(BookUploadQueue);q.configure(book);
   const f=TestBed.createComponent(BookMediaPanel);f.detectChanges();
@@ -168,25 +171,72 @@ describe('photo panel accessible order and readonly mode',()=>{
    .find(button=>button.textContent?.includes('Tải ảnh từ Drive'));
   expect(button).toBeDefined();expect(button?.disabled).toBe(false);
  });
- it('changes a role with the dropdown available to keyboard and mobile users',()=>{
-  const {q,f}=setup();expect(Array.from(f.nativeElement.querySelectorAll('.photo-slot select') as NodeListOf<HTMLSelectElement>).map(s=>s.value)).toEqual(['FRONT','BACK']);
-  const role=f.nativeElement.querySelector('.photo-slot select') as HTMLSelectElement;role.value='BACK';role.dispatchEvent(new Event('change'));f.detectChanges();
-  expect(q.assignments()).toEqual([{mediaId:'b',role:'FRONT'},{mediaId:'a',role:'BACK'}]);expect(f.nativeElement.querySelector('[aria-live]')?.textContent).toContain('vai trò Lưng');
+ const open=(f:ReturnType<typeof setup>['f'],index=0)=>{
+  (f.nativeElement.querySelectorAll('.photo-open')[index] as HTMLButtonElement).click();f.detectChanges();
+  return f.nativeElement.querySelector('dialog') as HTMLDialogElement;
+ };
+ it('keeps the row to pictures with their role; everything else is in the dialog of one photo',()=>{
+  const {q,f}=setup();const root=f.nativeElement as HTMLElement;
+  expect([...root.querySelectorAll('.photo-tile .photo-role')].map(e=>e.textContent!.trim())).toEqual(['Bìa','Lưng']);
+  expect(root.querySelectorAll('.photo-row select, .photo-row fieldset')).toHaveLength(0);
+  const dialog=open(f);
+  const role=dialog.querySelector('select')!;expect(role.value).toBe('FRONT');
+  role.value='BACK';role.dispatchEvent(new Event('change'));f.detectChanges();
+  expect(q.assignments()).toEqual([{mediaId:'b',role:'FRONT'},{mediaId:'a',role:'BACK'}]);
+  expect(root.querySelector('[aria-live]')?.textContent).toContain('vai trò Lưng');
+  // Still the same photo.
+  expect(dialog.querySelector('img')!.getAttribute('src')).toContain('/a');expect(dialog.querySelector('select')!.value).toBe('BACK');
+  const alt=dialog.querySelector('.photo-alt input') as HTMLInputElement;
+  alt.value='Bìa sau';alt.dispatchEvent(new Event('input'));
+  expect(q.rows().find(row=>row.mediaId==='a')!.alt).toBe('Bìa sau');
  });
- it('shows photos while hiding all write controls for STAFF',async()=>{
+ it('stays on the photo that replaces the open one and closes when it is removed',async()=>{
+  const {q,f}=setup();const dialog=open(f,1);
+  vi.spyOn(q as any,'pump').mockResolvedValue(undefined);
+  const input=dialog.querySelector('.replace-action input') as HTMLInputElement;
+  Object.defineProperty(input,'files',{value:[new File(['x'],'moi.jpg',{type:'image/jpeg'})]});
+  input.dispatchEvent(new Event('change'));f.detectChanges();
+  expect(dialog.hasAttribute('open')).toBe(true);expect(dialog.textContent).toContain('moi.jpg');
+  q.rows.update(rows=>rows.filter(row=>row.role!=='BACK'));f.detectChanges();
+  expect(dialog.hasAttribute('open')).toBe(false);
+ });
+ it('shows photos while hiding all write controls for STAFF',()=>{
   const {f}=setup();f.componentRef.setInput('readonly',true);f.detectChanges();
-  for(const block of await f.getDeferBlocks())await block.render(DeferBlockState.Complete);
-  expect(f.nativeElement.querySelectorAll('img')).toHaveLength(2);expect(f.nativeElement.querySelectorAll('input,select,fieldset')).toHaveLength(0);expect(f.nativeElement.querySelectorAll('.view-photo')).toHaveLength(2);
+  const dialog=open(f);
+  expect(dialog.querySelectorAll('img')).toHaveLength(1);
+  expect(f.nativeElement.querySelectorAll('.photo-tile img')).toHaveLength(2);expect(f.nativeElement.querySelectorAll('input,select,fieldset')).toHaveLength(0);
  });
- it('uses shared multi-file upload card with photo count footer and pill replace controls',()=>{
-  const {f}=setup();
-  const root=f.nativeElement as HTMLElement;
-  expect(root.querySelector('app-file-upload input[type="file"][multiple]')).not.toBeNull();
-  expect(root.querySelector('app-file-upload .file-label')?.textContent?.trim()).toBe('Đã có 2 / 8 ảnh');
-  expect(root.querySelector('app-file-upload .clear-btn')).toBeNull();
-  expect(root.querySelectorAll('.photo-slot label.replace-action')).toHaveLength(2);
+ it('takes photos from the + tile or dropped anywhere on the block, up to eight',()=>{
+  const {q,f}=setup();const root=f.nativeElement as HTMLElement;
+  const add=vi.spyOn(q,'add').mockImplementation(()=>{});
+  const input=root.querySelector('.photo-add input') as HTMLInputElement;expect(input.multiple).toBe(true);
+  const photo=new File(['x'],'a.jpg',{type:'image/jpeg'});
+  Object.defineProperty(input,'files',{value:[photo],configurable:true});input.dispatchEvent(new Event('change'));
+  expect(add).toHaveBeenLastCalledWith([photo]);
+  const drag=(type:string,types:string[],files:File[]=[])=>{
+   const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{dataTransfer:{types,files,dropEffect:''}});
+   root.querySelector('.photo-role')!.dispatchEvent(event);f.detectChanges();return event;
+  };
+  drag('dragenter',['text/plain']);expect(root.querySelector('.photos.dragging')).toBeNull();
+  drag('dragenter',['Files']);expect(root.querySelector('.photos.dragging')).not.toBeNull();
+  expect(drag('dragover',['Files']).defaultPrevented).toBe(true);
+  expect(drag('drop',['Files'],[photo,photo]).defaultPrevented).toBe(true);
+  expect(add).toHaveBeenCalledTimes(2);expect(root.querySelector('.photos.dragging')).toBeNull();
+  expect(root.querySelector('.photo-count')!.textContent!.trim()).toBe('2/8');
+  q.rows.update(rows=>Array.from({length:8},(_,i)=>({...rows[0],id:'p'+i,role:panelRoles[i]})));f.detectChanges();
+  expect(root.querySelector('.photo-add')).toBeNull();
+ });
+ it('says in a red toast why photos were not taken or did not upload',()=>{
+  const {q,f}=setup();const toast=TestBed.inject(Toast);
+  f.componentInstance.addFiles(Array.from({length:7},()=>new File(['x'],'a.jpg',{type:'image/jpeg'})));
+  expect(toast.items()[0]).toMatchObject({text:expect.stringContaining('Tối đa 8 ảnh'),tone:'error'});
+  q.rows.update(rows=>rows.map(row=>row.role==='BACK'?{...row,state:'error' as const,error:'Ảnh vượt 10 MiB.'}:row));f.detectChanges();
+  expect(toast.items()[0]).toMatchObject({text:'Lưng: Ảnh vượt 10 MiB.',tone:'error'});
+  expect(f.nativeElement.querySelectorAll('.photo-tile')[1].textContent).toContain('Lỗi');
+  expect(open(f,1).textContent).toContain('Thử lại ảnh này');
  });
 });
+const panelRoles=['FRONT','BACK','SPINE','INSIDE_1','INSIDE_2','INSIDE_3','INSIDE_4','INSIDE_5'] as const;
 
 describe('BookMediaPanel clipboard paste and Drive source status', () => {
  function setupWithMedia(media: ReturnType<typeof testBook>['media'] = []) {
@@ -219,7 +269,7 @@ describe('BookMediaPanel clipboard paste and Drive source status', () => {
 
  it('adds one or multiple pasted images and advertises Ctrl+V in the upload prompt', () => {
   const { q, root } = setupWithMedia();
-  expect(root.querySelector('.prompt')?.textContent).toContain('Ctrl+V');
+  expect(root.querySelector('.photo-hint')?.textContent).toContain('Ctrl+V');
   const addSpy = vi.spyOn(q, 'add').mockImplementation(() => {});
 
   const unnamed = new File(['img1'], '', { type: 'image/png' });
@@ -261,14 +311,14 @@ describe('BookMediaPanel clipboard paste and Drive source status', () => {
   f.detectChanges();
   expect(dispatchPaste(root, { files: [img] }).defaultPrevented).toBe(false);
   f.componentRef.setInput('disabled', false);
-  panel.selectedPhoto.set({ src: '/photo.jpg', alt: 'Ảnh' });
+  panel.viewer()!.nativeElement.showModal();
   f.detectChanges();
   expect(dispatchPaste(root, { files: [img] }).defaultPrevented).toBe(false);
   expect(addSpy).not.toHaveBeenCalled();
  });
 
  it('shows verified badge + Drive link and unverified/changed source highlights per photo', () => {
-  const { root } = setupWithMedia([
+  const { root, f } = setupWithMedia([
    {
     id: 'm1',
     role: 'FRONT',
@@ -311,20 +361,22 @@ describe('BookMediaPanel clipboard paste and Drive source status', () => {
    },
   ]);
 
-  const slots = Array.from(root.querySelectorAll('.photo-slot'));
-  expect(slots[0].classList.contains('unverified-source')).toBe(false);
-  expect(slots[0].querySelector('.source-badge.verified')?.textContent).toContain('Đã xác minh nguồn');
-  const link = slots[0].querySelector<HTMLAnchorElement>('.source-badge.verified a');
-  expect(link?.getAttribute('href')).toBe('https://drive.google.com/file/d/drive-file-123/view');
-  expect(link?.textContent?.trim()).toBe('drive-file-123');
-
-  expect(slots[1].classList.contains('unverified-source')).toBe(true);
-  expect(slots[1].querySelector('.source-badge.unverified')?.textContent).toContain('Chưa xác minh nguồn Drive');
-
-  expect(slots[2].classList.contains('unverified-source')).toBe(true);
-  expect(slots[2].querySelector('.source-badge.unverified')?.textContent).toContain('Nguồn Drive đã thay đổi');
-
-  expect(slots[3].classList.contains('unverified-source')).toBe(false);
-  expect(slots[3].querySelector('.source-badge')).toBeNull();
+  const tiles = Array.from(root.querySelectorAll('.photo-tile'));
+  expect(tiles.map((tile) => tile.classList.contains('unverified-source'))).toEqual([false, true, true, false]);
+  expect(tiles.map((tile) => tile.querySelector('.photo-note')?.textContent?.trim() ?? '')).toEqual([
+   '', 'Chưa xác minh nguồn Drive', 'Nguồn Drive đã thay đổi', '',
+  ]);
+  const badge = (index: number) => {
+   (tiles[index].querySelector('.photo-open') as HTMLButtonElement).click();
+   f.detectChanges();
+   return root.querySelector('dialog .source-badge');
+  };
+  expect(badge(0)?.textContent).toContain('Đã xác minh nguồn');
+  const link = badge(0)!.querySelector('a')!;
+  expect(link.getAttribute('href')).toBe('https://drive.google.com/file/d/drive-file-123/view');
+  expect(link.textContent?.trim()).toBe('drive-file-123');
+  expect(badge(2)?.classList.contains('unverified')).toBe(true);
+  expect(badge(2)?.textContent).toContain('Nguồn Drive đã thay đổi');
+  expect(badge(3)).toBeNull();
  });
 });
