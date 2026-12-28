@@ -83,11 +83,11 @@ class BillAmountReaderTest {
         reader(LONG, LONG).read(IMAGE, "image/png");
         var request = asked.get("openrouter").getFirst();
         assertThat(request.path("models")).extracting(JsonNode::stringValue)
-                .containsExactly("nvidia/nemotron-3.5-super-vl", "particle-ai/particle-1");
+                .containsExactly("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-super-vl");
         assertThat(request.has("model")).isFalse();
         assertThat(request.at("/provider/data_collection").stringValue()).isEqualTo("deny");
         assertThat(request.at("/provider/require_parameters").booleanValue()).isTrue();
-        assertThat(request.at("/reasoning/effort").stringValue()).isEqualTo("minimal");
+        assertThat(request.at("/reasoning/effort").stringValue()).isEqualTo("none");
         assertThat(request.has("reasoning_effort")).isFalse();
         assertThat(request.path("max_tokens").intValue()).isEqualTo(1000);
         assertThat(request.at("/response_format/type").stringValue()).isEqualTo("json_schema");
@@ -182,7 +182,7 @@ class BillAmountReaderTest {
     @Test void emptySettingsMeanTheDefaults() {
         assertThat(BillAmountReader.sources(" ", " k \n", "", "g", " ")).containsExactly(
                 new Source("openrouter", URI.create("https://openrouter.ai/api/v1/chat/completions"), "k",
-                        List.of("nvidia/nemotron-3.5-super-vl", "particle-ai/particle-1")),
+                        List.of("qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-super-vl")),
                 new Source("gemini", URI.create("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), "g",
                         List.of("gemini-3.5-flash-lite")));
         assertThat(logged.list).isEmpty();
