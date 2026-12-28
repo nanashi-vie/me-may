@@ -355,8 +355,8 @@ phân biệt tất cả, công khai, ẩn từng đăng và chưa xuất bản.
   bìa hoặc xóa kiểu bìa của sách công khai, phải chọn Paperback/Hardcover.
   Áp dụng cùng quy tắc cho bộ lọc khách và [import](BOOK_IMPORT.md).
 - Hàng chờ giữ tìm tên/mã, phân trang và lý do thiếu. Một cuốn có thể nằm
-  cả hai nhóm. Nhóm Chưa xuất bản dùng Xuất bản và mở cuốn tiếp theo;
-  nhóm Thiếu thông tin cho lưu rồi mở cuốn kế tiếp còn khớp.
+  cả hai nhóm. Công tắc Lưu xong mở cuốn tiếp theo và cách chọn cuốn kế tiếp
+  ở [form sách](BOOK_FORM.md#hàng-chờ).
 - Lưu và quay lại giữ từ khóa, bộ lọc, sắp xếp và ngữ cảnh gốc khi đổi cuốn
   qua hàng chờ. Mở trực tiếp dùng danh sách mặc định. Lưu lỗi giữ nguyên form.
   Khi lưu thành công, tìm trang của dòng vừa lưu, cuộn và làm nổi dòng. Nếu

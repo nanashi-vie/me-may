@@ -5,6 +5,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { BookEditor } from './book-editor';
 import { BookApi } from '../book-api';
+import { TopicApi } from '../../topics/topic-api';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { BookDetail } from '../book.models';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -25,6 +26,7 @@ const saved = {
 describe('BookEditor safe final saves', () => {
   let create: ReturnType<typeof vi.fn>, update: ReturnType<typeof vi.fn>, list: ReturnType<typeof vi.fn>, role: string;
   beforeEach(() => {
+    localStorage.clear();
     role = 'OWNER';
     create = vi.fn(() => of(saved));
     update = vi.fn(() => of(saved));
@@ -48,12 +50,34 @@ describe('BookEditor safe final saves', () => {
             audit: () => of({items:[],page:0,size:20,totalElements:0,totalPages:0}),
           },
         },
+        { provide: TopicApi, useValue: { list: () => of([]) } },
         { provide: AuthService, useValue: { user: () => ({ role }), epoch:signal(0) } },
       ],
     });
   });
   function editor() {
     return TestBed.createComponent(BookEditor).componentInstance;
+  }
+  /** The newest message on screen. */
+  const said = () => TestBed.inject(Toast).items()[0];
+  /** The page itself, for what a press on a button does. */
+  function page(book?: BookDetail) {
+    const fixture = TestBed.createComponent(BookEditor);
+    const e = fixture.componentInstance, root = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    if (book) { e.accept(book); fixture.detectChanges(); }
+    const labels = (selector: string) => [...root.querySelectorAll(selector)].map((b) => b.textContent!.trim());
+    const press = async (label: string) => {
+      ([...root.querySelectorAll('button')].find((b) => b.textContent!.trim() === label) as HTMLButtonElement).click();
+      await new Promise((done) => setTimeout(done));
+      fixture.detectChanges();
+    };
+    const menu = async () => {
+      (root.querySelector('.actions-menu-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      return labels('.actions-menu .menu-item');
+    };
+    return { fixture, e, root, labels, press, menu };
   }
   function ready(e: BookEditor) {
     e.form.patchValue({
@@ -120,39 +144,40 @@ describe('BookEditor safe final saves', () => {
     }));
   });
 
-  it('opens the first unfiltered pending book only after a successful publish', async () => {
+  it.each([['Lưu', false], ['Lưu và xuất bản', true]])('with the switch on, %s opens the book right after this one once it is saved', async (label, publish) => {
     const navigate=vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
-    const e=editor();
-    e.accept({...saved,publication:'ARCHIVED',publishedAt:null});
-    ready(e);
-    e.queueSearch.setValue('khác');
+    list.mockReturnValue(of({items:['7',saved.id,'92','93'].map(id=>({id})),page:0,size:20,totalElements:4,totalPages:1}));
+    localStorage.setItem('memay.book-queue.v1', JSON.stringify({next:true}));
+    const t=page({...saved,publication:'ARCHIVED',publishedAt:null});
+    ready(t.e);
     const response=new Subject<BookDetail>();
     update.mockReturnValue(response);
-    list.mockImplementation((filter: {size?:number}) => of({
-      items:filter.size===1 ? [{id:'92'}] : [],page:0,size:1,totalElements:1,totalPages:1,
-    }));
-    await e.save(true,true);
+    await t.press(label);
+    expect(update.mock.calls[0][4]).toBe(publish);
     expect(navigate).not.toHaveBeenCalled();
     response.next(saved);
-    expect(list).toHaveBeenCalledWith({unpublishedOnly:true,page:0,size:1});
-    expect(navigate).toHaveBeenCalledWith(['/admin/sach','92'],{queryParamsHandling:'preserve'});
+    await vi.waitFor(()=>expect(navigate).toHaveBeenCalledWith(['/admin/sach','92'],{queryParamsHandling:'preserve'}));
+  });
+  it('stays on the saved book while the switch is off', async () => {
+    const navigate=vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
+    list.mockReturnValue(of({items:[{id:saved.id},{id:'92'}],page:0,size:20,totalElements:2,totalPages:1}));
+    const t=page({...saved,publication:'ARCHIVED',publishedAt:null});ready(t.e);
+    await t.press('Lưu');
+    expect(update).toHaveBeenCalledTimes(1);expect(navigate).not.toHaveBeenCalled();
+    expect(said()).toMatchObject({text:'Đã lưu thay đổi.'});
   });
   it('defaults language and makes private notes optional', () => {
     const fixture=TestBed.createComponent(BookEditor);const e=fixture.componentInstance;
     expect(e.form.controls.language.value).toBe('Tiếng Anh');ready(e);fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[formControlName="conditionGrade"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[formControlName="internalNote"]')).not.toBeNull();
-    expect(e.canPublish()).toBe(true);
+    expect(e.missing(true)).toEqual([]);
     e.accept({...saved,language:null});expect(e.form.controls.language.value).toBeNull();
   });
-  it('changes photo roles with the dropdown while retaining upload and replace controls', () => {
-    const fixture=TestBed.createComponent(BookEditor);const e=fixture.componentInstance;ready(e);fixture.detectChanges();
-    const root=fixture.nativeElement as HTMLElement;
-    expect(root.textContent).not.toContain('Đưa lên');expect(root.textContent).not.toContain('Đưa xuống');
-    expect(root.querySelector('[draggable="true"]')).toBeNull();
-    expect(root.querySelector('input[type="file"][multiple]')).not.toBeNull();
-    const role=root.querySelector('.photo-slot select') as HTMLSelectElement;role.value='BACK';role.dispatchEvent(new Event('change'));
-    expect(e.photos.assignments()).toEqual([{mediaId:'server1',role:'FRONT'},{mediaId:'server0',role:'BACK'}]);
+  it('takes several photos at once', () => {
+    const t=page();ready(t.e);t.fixture.detectChanges();
+    expect(t.root.querySelector('input[type="file"][multiple]')).not.toBeNull();
+    expect(t.root.querySelectorAll('.photo-tile')).toHaveLength(2);
   });
   it('sends one pooled stock and never sends legacy condition or variant fields', async () => {
     vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true);
@@ -186,9 +211,9 @@ describe('BookEditor safe final saves', () => {
       fieldErrors:{media:['BACK','FRONT','INSIDE_1','INSIDE_2','SPINE']},
     }})));
     await e.save(true);
-    expect(e.error()).toContain('chưa xác minh nguồn Drive');
-    for(const label of ['Bìa','Lưng','Gáy','Nội dung 1','Nội dung 2'])expect(e.error()).toContain(label);
-    expect(e.error()).not.toContain('Dữ liệu đã thay đổi');
+    expect(said()).toMatchObject({tone:'error',text:expect.stringContaining('chưa xác minh nguồn Drive')});
+    for(const label of ['Bìa','Lưng','Gáy','Nội dung 1','Nội dung 2'])expect(said().text).toContain(label);
+    expect(e.conflict()).toBe(false);
     expect(e.fields()).not.toHaveProperty('media');
     expect(e.form.controls.title.value).toBe('Tên đang sửa');expect(e.form.dirty).toBe(true);
     expect(e.book()?.publication).toBe('ARCHIVED');
@@ -201,7 +226,7 @@ describe('BookEditor safe final saves', () => {
     }})));
     await e.save(true);
     expect(e.createUncertain()).toBe(false);expect(e.photos.locked()).toBe(false);
-    expect(e.error()).toContain('chưa xác minh nguồn Drive');
+    expect(said().text).toContain('chưa xác minh nguồn Drive');
     await e.save(false);
     expect(create.mock.calls[1][0].publication).toBe('ARCHIVED');
   });
@@ -220,7 +245,7 @@ describe('BookEditor safe final saves', () => {
   });
   it('completes an unpriced imported book without recalculating on photo upload',()=>{
     const e=editor();e.accept({...saved,publication:'ARCHIVED',priceMinVnd:null,priceMaxVnd:null,unitPricePerKgVnd:null,weightG:450});
-    expect(e.form.controls.priceMinVnd.value).toBeNull();expect(e.form.controls.priceMaxVnd.value).toBeNull();expect(e.canPublish()).toBe(false);
+    expect(e.form.controls.priceMinVnd.value).toBeNull();expect(e.form.controls.priceMaxVnd.value).toBeNull();expect(e.missing(true).map(m=>m.key)).toEqual(expect.arrayContaining(['priceMinVnd','priceMaxVnd']));
     e.form.controls.unitPricePerKgVnd.setValue(80000);e.calculatePrices();
     expect(e.form.controls.priceMinVnd.value).toBe(36000);expect(e.form.controls.priceMaxVnd.value).toBe(42000);
     e.form.controls.priceMaxVnd.setValue(44000);e.priceEdited('max');e.finishPrice('max');
@@ -311,6 +336,7 @@ describe('BookEditor safe final saves', () => {
     await e.save(true);
     expect(e.form.dirty).toBe(true);
     expect(e.form.controls.title.value).toBe('Changed');
+    expect(e.conflict()).toBe(true);
     update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
     await e.save(true);
     expect(e.needsLogin()).toBe(true);
@@ -350,7 +376,7 @@ describe('BookEditor safe final saves', () => {
     const e=editor();ready(e);await e.save(true);
     const auth=TestBed.inject(AuthService);(auth.epoch as any).set(1);
     pending.next(saved);pending.complete();expect(e.book()).toBeNull();expect(e.createUncertain()).toBe(true);
-    expect(e.error()).toContain('Phiên đăng nhập đã thay đổi');
+    expect(said().text).toContain('Phiên đăng nhập đã thay đổi');
   });
   it('saves a title-only new book as ARCHIVED using an empty upload session',async()=>{
     const e=editor();e.form.controls.title.setValue('Unfinished');
@@ -398,25 +424,114 @@ describe('BookEditor safe final saves', () => {
     e.accept(saved);
     e.form.controls.title.setValue('Changed');
     update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({status:400})));
-    await e.save(false, false, true);
+    await e.save(false, true);
     expect(navigate).not.toHaveBeenCalled();
     expect(e.form.controls.title.value).toBe('Changed');
-    await e.save(false, false, true);
+    await e.save(false, true);
     expect(navigate).toHaveBeenCalledWith(['/admin/sach'], {
       queryParamsHandling:'preserve', state:{savedBookId:saved.id, returnScroll:0},
     });
   });
-  it('offers save and return for a published book',()=>{
-    const f=TestBed.createComponent(BookEditor);const e=f.componentInstance;f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.save-actions button').length).toBe(2);
-    expect(f.nativeElement.textContent).toContain('Chưa từng xuất bản');
-    e.accept({...saved,publication:'ARCHIVED',publishedAt:'2026-11-01T00:00:00Z'});f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('Đang ẩn');
-    expect(f.nativeElement.querySelector('app-book-status-actions .status-actions .buttons button')).toBeNull();
-    e.accept(saved);f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.save-actions button').length).toBe(2);
-    expect(f.nativeElement.textContent).toContain('Lưu thay đổi và quay lại');
-    expect(f.nativeElement.textContent).toContain('Đã xuất bản');
+  it('keeps the bar to the save buttons and puts the rest in its menu', async () => {
+    const t=page();
+    expect(t.labels('.save-actions button')).toEqual(['Lưu','Lưu và xuất bản']);
+    expect(t.root.querySelector('.actions-menu-toggle')).toBeNull();
+    expect(t.root.textContent).not.toContain('Làm mới thể loại');
+    t.e.accept({...saved,publication:'ARCHIVED',publishedAt:'2026-11-01T00:00:00Z'});t.fixture.detectChanges();
+    expect(t.root.querySelector('.editor-bar')!.textContent).toContain('Đang ẩn');
+    expect(t.labels('.save-actions button')).toEqual(['Lưu','Lưu và xuất bản']);
+    expect(await t.menu()).toEqual(['Lưu và quay lại','Xem trước']);
+    t.e.accept(saved);t.fixture.detectChanges();
+    const bar=t.root.querySelector('.editor-bar')!.textContent;
+    for(const word of [saved.title!,saved.bookCode,'Đã xuất bản'])expect(bar).toContain(word);
+    expect(t.root.textContent).not.toContain('Phiên bản');
+    expect(t.labels('.save-actions button')).toEqual(['Lưu']);
+    expect(t.labels('.actions-menu .menu-item')).toEqual(['Lưu và quay lại','Xem trước','Ẩn sách']);
+    const opened=vi.spyOn(window,'open').mockReturnValue(null);
+    await t.press('Xem trước');
+    expect(opened).toHaveBeenCalledExactlyOnceWith(`/admin/sach/${saved.id}/xem-truoc`,'_blank','noopener');
+  });
+  it('hides a published book after a yes, and only when nothing is left unsaved', async () => {
+    const hidden={...saved,publication:'ARCHIVED' as const,version:saved.version+1};
+    const publication=vi.fn(()=>of(hidden));(TestBed.inject(BookApi) as any).publication=publication;
+    const ask=vi.spyOn(TestBed.inject(Confirm),'ask').mockResolvedValue(false);
+    const t=page(saved);
+    t.e.form.markAsDirty();await t.menu();await t.press('Ẩn sách');
+    expect(ask).not.toHaveBeenCalled();expect(said()).toMatchObject({text:'Lưu thay đổi trước khi ẩn sách.',tone:'error'});
+    t.e.form.markAsPristine();await t.menu();await t.press('Ẩn sách');
+    expect(ask).toHaveBeenCalledTimes(1);expect(publication).not.toHaveBeenCalled();
+    ask.mockResolvedValue(true);await t.menu();await t.press('Ẩn sách');
+    expect(publication).toHaveBeenCalledExactlyOnceWith(saved.id,saved.version,'ARCHIVED',false);
+    expect(t.e.book()?.publication).toBe('ARCHIVED');expect(said().text).toBe('Đã ẩn sách.');
+  });
+  it('names what is missing in the order of the page, marks it and goes to the first one', async () => {
+    const t=page({...saved,publication:'ARCHIVED',categoryCode:'PICTURE_BOOK',binding:null,priceMinVnd:null,priceMaxVnd:null});
+    ready(t.e);t.e.form.patchValue({categoryCode:'PICTURE_BOOK',binding:null,priceMinVnd:null,priceMaxVnd:null});
+    t.e.photos.rows.update(rows=>rows.slice(0,1));t.e.confirmed.set(false);t.fixture.detectChanges();
+    await t.press('Lưu và xuất bản');
+    expect(update).not.toHaveBeenCalled();
+    expect(said()).toMatchObject({text:'Còn thiếu: ảnh lưng, xác nhận bộ ảnh, giá từ, giá đến, kiểu bìa.',tone:'error'});
+    expect(t.root.querySelector('.field-price-min.has-error')).not.toBeNull();
+    expect(t.root.querySelector('.photo-add.lacking')).not.toBeNull();
+    expect(document.activeElement).toBe(t.root.querySelector('.photo-add input'));
+    for(const [field,value] of [['priceMinVnd','20000'],['priceMaxVnd','30000']]){
+      const input=t.root.querySelector<HTMLInputElement>(`[formControlName="${field}"]`)!;
+      input.value=value;input.dispatchEvent(new Event('input'));
+    }
+    t.fixture.detectChanges();
+    expect(t.root.querySelector('.field-price-min.has-error')).toBeNull();
+    // Saving without publishing asks for none of this.
+    await t.press('Lưu');expect(update).toHaveBeenCalledTimes(1);
+  });
+  it('names the fields to correct', async () => {
+    const e=editor();e.accept({...saved,publication:'ARCHIVED'});
+    e.form.patchValue({stock:-1,priceMinVnd:50000,priceMaxVnd:20000,readingVideoUrl:'http://video'});
+    await e.save();
+    expect(update).not.toHaveBeenCalled();
+    expect(said()).toMatchObject({text:'Kiểm tra lại: giá đến, tồn kho, link video.',tone:'error'});
+  });
+  it('asks for a title or a photo before the first save', async () => {
+    const e=editor();await e.save();
+    expect(create).not.toHaveBeenCalled();
+    expect(said()).toMatchObject({text:'Nhập tên sách hoặc thêm ảnh trước khi lưu.',tone:'error'});
+  });
+  it.each([
+    [{state:'uploading'},'Ảnh đang tải lên. Chờ xong rồi lưu.'],
+    [{state:'error'},'Có ảnh chưa tải được. Bấm vào ảnh báo lỗi để thử lại hoặc gỡ.'],
+    [{pendingLocal:true},'Ảnh mới chưa gắn vào sách. Bấm "Gắn tất cả ảnh vào sách" ở khối Ảnh.'],
+  ] as [Partial<UploadItem>,string][])('says why photos hold the save back: %o', async (row,text) => {
+    const e=editor();e.accept({...saved,publication:'ARCHIVED'});ready(e);
+    e.photos.rows.update(rows=>rows.map((r,i)=>i?r:{...r,...row}));
+    await e.save();
+    expect(update).not.toHaveBeenCalled();expect(said()).toMatchObject({text,tone:'error'});
+  });
+  it('offers the saved copy in another tab only after a conflict', async () => {
+    const t=page(saved);
+    expect(t.root.textContent).not.toContain('Mở bản đã lưu');
+    update.mockReturnValue(throwError(()=>new HttpErrorResponse({status:409})));
+    await t.press('Lưu');
+    const link=[...t.root.querySelectorAll('a')].find(a=>a.textContent!.includes('Mở bản đã lưu'))!;
+    expect(link.getAttribute('href')).toBe('/admin/sach/'+saved.id);expect(link.target).toBe('_blank');
+    expect(said()).toMatchObject({tone:'error'});
+  });
+  it('puts the cursor in the login form when the session ran out while saving', async () => {
+    const t=page(saved);
+    update.mockReturnValue(throwError(()=>new HttpErrorResponse({status:401})));
+    await t.press('Lưu');
+    expect(document.activeElement).toBe(t.root.querySelector('.reauth input'));
+    expect(said()).toMatchObject({text:expect.stringContaining('Đăng nhập lại ở đầu trang'),tone:'error'});
+  });
+  it('says which fields the server refused', async () => {
+    const e=editor();e.accept(saved);
+    update.mockReturnValue(throwError(()=>new HttpErrorResponse({status:400,error:{message:'Dữ liệu chưa hợp lệ.',fieldErrors:{isbn:['ISBN không đúng.']}}})));
+    await e.save();
+    expect(said()).toMatchObject({text:'Dữ liệu chưa hợp lệ. ISBN: ISBN không đúng.',tone:'error'});
+  });
+  it('shows STAFF the book without any way to change it', () => {
+    role='STAFF';const t=page(saved);
+    expect(t.labels('.save-actions button')).toEqual([]);
+    expect(t.root.querySelector('app-book-queue')).toBeNull();
+    expect(t.root.textContent).toContain('Chỉ chủ tiệm được thêm và sửa sách');
   });
   it('sends content and selected features with one atomic publish update',async()=>{
     const e=editor();e.accept({...saved,publication:'ARCHIVED',media:[
@@ -437,7 +552,7 @@ describe('BookEditor safe final saves', () => {
     await e.save();expect(update).toHaveBeenCalledTimes(1);
     const full=editor();full.accept({...old,binding:'PAPERBACK',weightG:250});full.form.controls.weightG.setValue(null);
     await full.save();expect(update).toHaveBeenCalledTimes(1);
-    expect(full.error()).toContain('trọng lượng');
+    expect(said()).toMatchObject({text:'Còn thiếu: trọng lượng.',tone:'error'});
   });
   it('limits features to three and lets the owner promote the first tag',()=>{
     const e=editor();e.toggleFeature('SOUND',true);e.toggleFeature('FLAP',true);e.toggleFeature('SLIDE',true);e.toggleFeature('SPIN',true);

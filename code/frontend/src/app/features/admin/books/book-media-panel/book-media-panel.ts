@@ -1,11 +1,10 @@
-import { Component, computed, ElementRef, HostListener, inject, input, signal, viewChild } from '@angular/core';
-import { FileUpload } from '../../../../shared/file-upload/file-upload';
+import { Component, computed, effect, ElementRef, HostListener, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Toast } from '../../../../shared/toast/toast';
 import { BookUploadQueue, UploadItem } from '../book-upload-queue';
 import { DriveBatch } from '../drive-batch';
 import { MEDIA_ROLES, MEDIA_LABELS } from '../book-copy';
 @Component({
   selector: 'app-book-media-panel',
-  imports: [FileUpload],
   providers: [DriveBatch],
   templateUrl: './book-media-panel.html',
   styleUrl: './book-media-panel.scss',
@@ -15,6 +14,8 @@ export class BookMediaPanel {
   readonly drive = inject(DriveBatch);
   readonly disabled = input(false);
   readonly readonly = input(false);
+  /** Publishing was tried without a cover or back photo. */
+  readonly lacking = input(false);
   readonly writeLocked = computed(() => this.disabled() || this.photos.attaching());
   readonly driveTotal = computed(() => this.drive.view()?.items?.length ?? 0);
   readonly driveCompleted = computed(() => {
@@ -24,29 +25,63 @@ export class BookMediaPanel {
   });
   readonly roles = MEDIA_ROLES;
   readonly labels = MEDIA_LABELS;
-  readonly photoSummary = computed(() => {
-    const count = this.photos.rows().length;
-    return count ? `Đã có ${count} / 8 ảnh` : 'Chưa có ảnh nào (tối đa 8 ảnh)';
-  });
   readonly viewer = viewChild<ElementRef<HTMLDialogElement>>('viewer');
-  readonly selectedPhoto = signal<{src:string;alt:string}|null>(null);
+  /** The photo in the dialog. */
+  readonly openId = signal<string | null>(null);
+  readonly current = computed(() => this.photos.rows().find(row => row.id === this.openId()) ?? null);
   readonly viewerFailed = signal(false);
-  readonly previewLoaded=signal<Record<string,boolean>>({});
-  readonly viewerLoaded=signal(false);
+  readonly viewerLoaded = signal(false);
   readonly failedPreviews = signal<Record<string,boolean>>({});
-  readonly previewRetries = signal<Record<string,number>>({});
+  private readonly retries = signal(0);
+  readonly dragging = signal(false);
+  private dragDepth = 0;
+  private readonly toast = inject(Toast);
+  /** Photos whose failure was told already. */
+  private told = new Set<string>();
   readonly sourceInputs = signal<Partial<Record<string, string>>>({});
   readonly batchInput = signal('');
   readonly sourceTargets = computed(() => this.photos.sorted()
     .filter(row => row.provider === 'LOCAL' && row.state === 'READY' && row.mediaId));
   readonly acceptedImages = computed(() => this.photos.capability()?.formats.join(',') || 'image/jpeg,image/png,image/webp');
 
+  constructor() {
+    effect(() => {
+      const failed = this.photos.rows().filter(row => row.state === 'error');
+      const fresh = failed.filter(row => !this.told.has(row.id));
+      this.told = new Set(failed.map(row => row.id));
+      if (fresh.length) untracked(() => this.toast.error(fresh.map(row => `${this.labels[row.role]}: ${row.error || 'Chưa tải được ảnh.'}`).join(' ')));
+    });
+    for (const problem of [this.photos.attachmentError, this.drive.error])
+      effect(() => { const text = problem(); if (text) untracked(() => this.toast.error(text)); });
+    // Removed, or saved into another row: nothing is left to show.
+    effect(() => { if (this.openId() && !this.current()) untracked(() => this.viewer()?.nativeElement.close()); });
+  }
+
+  rowLocked(row: UploadItem) { return this.writeLocked() || this.drive.active() || !!row.sourceBusy || !!row.commitBusy; }
+  unverified(row: UploadItem) { return row.provider === 'LOCAL' && row.state === 'READY' && row.sourceStatus !== 'VERIFIED'; }
+  /** What is worth knowing about a photo without opening it. */
+  note(row: UploadItem): string {
+    if (row.state === 'error') return 'Lỗi, bấm để xem';
+    if (row.state !== 'READY') return this.stateText(row);
+    if (row.pendingLocal) return 'Chưa gắn vào sách';
+    return this.unverified(row) ? this.sourceStatusLabel(row.sourceStatus) : '';
+  }
+  stateText(row: UploadItem): string {
+    return ({ preparing: 'Đang xử lý ảnh…', queued: 'Đang chờ tải…', removing: 'Đang gỡ ảnh…' } as Record<string, string>)[row.state]
+      ?? 'Đang tải ảnh…';
+  }
+
   setSource(id: string, value: string) {
     this.sourceInputs.update(inputs => ({ ...inputs, [id]: value }));
   }
   setBatch(value: string) { this.batchInput.set(value); }
-  async importSources() { if (!this.writeLocked() && !this.readonly()) await this.drive.submit('IMPORT',this.batchInput()); }
-  async matchSources() { if (!this.writeLocked() && !this.readonly()) await this.drive.submit('MATCH',this.batchInput()); }
+  async importSources() { if (!this.writeLocked() && !this.readonly()) await this.sendBatch('IMPORT'); }
+  async matchSources() { if (!this.writeLocked() && !this.readonly()) await this.sendBatch('MATCH'); }
+  private async sendBatch(mode: 'IMPORT' | 'MATCH') {
+    await this.drive.submit(mode, this.batchInput());
+    // Said again for the same mistake twice in a row, which leaves the signal as it was.
+    if (this.drive.error()) this.toast.error(this.drive.error());
+  }
   sourceState(state: string) {
     const labels: Record<string,string> = {PENDING:'Đang chờ',DOWNLOADING:'Đang tải từ Drive',
       PROCESSING:'Đang xử lý',ENCODING:'Đang tạo bộ ảnh',READY:'Sẵn sàng',FAILED:'Có lỗi',
@@ -60,46 +95,69 @@ export class BookMediaPanel {
       invalid_image:'File ảnh không hợp lệ.',lease_expired:'Hết thời gian xử lý.'};
     return labels[code] ?? 'Không xử lý được nguồn ảnh này.';
   }
-  private opener:HTMLElement|null=null;
   preview(row:UploadItem) {
     return row.state==='error' && row.previous ? row.previous.preview:row.preview;
   }
   thumbnail(row:UploadItem) {
     const src=this.preview(row);
     if(!src.startsWith('/api/v1/admin/'))return src;
-    return src+(src.includes('?')?'&':'?')+'size=320&previewRetry='+(this.previewRetries()[row.id]??0);
+    return src+(src.includes('?')?'&':'?')+'size=320&previewRetry='+this.retries();
   }
-  openPhoto(row:UploadItem,event:Event) {
-    this.opener=event.currentTarget as HTMLElement;
+  largePhoto(src:string) {
+    return src.startsWith('/api/v1/admin/') && this.retries() ? src+(src.includes('?')?'&':'?')+'previewRetry='+this.retries() : src;
+  }
+  /** Closing gives the focus back to the photo by itself. */
+  openPhoto(row:UploadItem) {
     this.viewerFailed.set(false);this.viewerLoaded.set(false);
-    this.selectedPhoto.set({src:this.preview(row),alt:row.alt||this.labels[row.role]});
+    this.openId.set(row.id);
     this.viewer()?.nativeElement.showModal();
   }
-  closePhoto() {
-    this.viewer()?.nativeElement.close();
-    this.selectedPhoto.set(null);
-    this.opener?.focus();
-    this.opener=null;
-  }
-  previewReady(id:string){this.previewLoaded.update(values=>({...values,[id]:true}));}
-  retryPreview(row:UploadItem) {
-    this.previewLoaded.update(values=>({...values,[row.id]:false}));
-    this.failedPreviews.update(values=>({...values,[row.id]:false}));
-    this.previewRetries.update(values=>({...values,[row.id]:(values[row.id]??0)+1}));
-  }
-  retryLargePhoto() {
-    const photo=this.selectedPhoto();if(!photo)return;
-    const src=photo.src;
+  retryPhoto(row:UploadItem) {
     this.viewerFailed.set(false);this.viewerLoaded.set(false);
-    this.selectedPhoto.set({...photo,src:src.startsWith('/api/v1/admin/')?src+(src.includes('?')?'&':'?')+'previewRetry='+Date.now():src});
+    this.failedPreviews.update(values=>({...values,[row.id]:false}));
+    this.retries.set(Date.now());
   }
   previewFailed(id:string) {this.failedPreviews.update(values=>({...values,[id]:true}));}
+  pick(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.addFiles(Array.from(input.files ?? []));
+    input.value = '';
+  }
   addFiles(files: File[]) {
-    if (!this.writeLocked() && !this.readonly() && files.length) this.photos.add(files);
+    if (this.writeLocked() || this.readonly() || !files.length) return;
+    this.photos.error.set('');
+    this.photos.add(files);
+    if (this.photos.error()) this.toast.error(this.photos.error());
+  }
+  /** Only files: a drag of text or of a link is not for this block. */
+  private takesDrag(event: DragEvent) {
+    return !this.readonly() && !this.writeLocked() && !!event.dataTransfer?.types.includes('Files');
+  }
+  dragEnter(event: DragEvent) {
+    if (!this.takesDrag(event)) return;
+    event.preventDefault();
+    this.dragDepth++;
+    this.dragging.set(true);
+  }
+  dragOver(event: DragEvent) {
+    if (!this.takesDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = 'copy';
+  }
+  dragLeave() {
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (!this.dragDepth) this.dragging.set(false);
+  }
+  drop(event: DragEvent) {
+    this.dragDepth = 0;
+    this.dragging.set(false);
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault(); // or the browser leaves the page to show the file
+    this.addFiles(Array.from(event.dataTransfer.files));
   }
   @HostListener('window:paste', ['$event'])
   pastePhotos(event: ClipboardEvent) {
-    if (this.readonly() || this.writeLocked() || this.selectedPhoto() !== null) return;
+    if (this.readonly() || this.writeLocked() || this.viewer()?.nativeElement.open) return;
     const data = event.clipboardData;
     if (!data) return;
     if (this.isTextInput(event.target) && (data.getData('text/plain') || '').trim().length > 0) return;
@@ -146,10 +204,21 @@ export class BookMediaPanel {
   driveFileUrl(fileId?: string): string | null {
     return fileId ? 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view' : null;
   }
-  replace(id: string, event: Event) {
+  replace(row: UploadItem, event: Event) {
     const input = event.target as HTMLInputElement;
-    if (input.files?.[0] && !this.writeLocked() && !this.readonly())
-      this.photos.replace(id, input.files[0]);
+    if (input.files?.[0] && !this.writeLocked() && !this.readonly()) {
+      this.photos.replace(row.id, input.files[0]);
+      this.follow(row);
+    }
     input.value = '';
+  }
+  keepPrevious(row: UploadItem) {
+    this.photos.keepPrevious(row.id);
+    this.follow(row);
+  }
+  /** The photo that took this one's place has an id of its own. */
+  private follow(row: UploadItem) {
+    this.viewerFailed.set(false);this.viewerLoaded.set(false);
+    this.openId.set(this.photos.rows().find(other => other.role === row.role)?.id ?? null);
   }
 }

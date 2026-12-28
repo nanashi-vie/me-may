@@ -2,74 +2,84 @@
 
 Trang Thêm sách và Sửa sách (`features/admin/books/book-editor`). Kiểu ô nhập, nút và bảng chung ở
 [DESIGN](DESIGN.md), quy tắc xuất bản và hàng chờ thiếu thông tin ở [CATALOGUE](CATALOGUE.md), ảnh ở [IMAGES](IMAGES.md).
+Bố cục dưới đây được owner duyệt 27–28/12/2026 (`ADMIN-COMPACT-01`), thay bố cục 06/11.
+
+## Bố cục
+
+- Một trang, không chia tab. Thứ tự: thanh dính, Ảnh, Thông tin chính, Giá và kho, Phân loại, Nội dung,
+  Lịch sử thay đổi (gập sẵn, chỉ tải khi mở). Trang Thêm sách dùng cùng bố cục, không có hàng chờ và lịch sử.
+- **Thanh dính** đầu trang: quay lại, tên sách đã lưu, mã, trạng thái (Chưa từng xuất bản, Đang ẩn, Đã xuất bản),
+  Còn hàng/Hết hàng, nút lưu và menu ⋮. Trên điện thoại tên cuộn theo trang, hai nút lưu ghim ở đáy màn hình.
+- **Nút lưu**: sách chưa công khai có `Lưu` và `Lưu và xuất bản`; sách đang công khai chỉ có `Lưu`.
+- **Menu ⋮**: `Lưu và quay lại`, `Xem trước` (bản đã lưu, tab mới), `Ẩn sách` (chỉ sách đang công khai, hỏi lại
+  trước khi ẩn, còn thay đổi chưa lưu thì báo lưu trước). STAFF chỉ thấy `Xem trước`.
+- **Thông tin chính**: tên, ISBN, NXB, tác giả, ngôn ngữ. **Giá và kho**: trọng lượng, đơn giá/kg, giá từ, giá đến,
+  tồn kho, nơi lưu trữ và `Thêm thùng`. **Phân loại**: thể loại kèm kiểu bìa, trình độ đọc, rồi độ tuổi,
+  đặc điểm và chủ đề là các viên bấm. **Nội dung**: mô tả, ghi chú nội bộ, link video.
+- Mỗi thẻ là Grid 20 cột, đổi theo độ rộng của form (container query) vì cột hàng chờ mở hoặc gập được.
+- Sách có 3 ảnh ở cửa sổ 1440×800 cao khoảng 1.600px (trước đó 3.426px).
+- Không có nút làm mới thể loại, chủ đề: thêm chủ đề ở tab khác thì tải lại trang form.
 
 ## Trường và quy tắc
 
-Cột nội dung chính: chọn/thả nhiều file tối đa8ảnh  lên đầu form tạo/sửa, mặc định FRONT/BACK/SPINE/INSIDE_1..INSIDE_5, alt text, bìa trước làm thumbnail → tên sách, ISBN, NXB/tác giả, ngôn ngữ → chọn một thể loại, mọi thể loại ngoài Board book có lựa chọn Paperback hoặc Hardcover → khoảng giá từ–đến, trọng lượng gram, đơn giá/kg optional, tồn gộp/ghi chú riêng optional và các thông tin còn lại. Có thể nhập thông tin trong khi ảnh đang upload. Publication, khả dụng dẫn xuất từ tồn, version/cập nhật và sửa/preview/ẩn/hiện theo quyền; hai nút lưu nằm cuối form; xác nhận bộ ảnh khi xuất bản.
+- Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có DRAFT.
+- Xuất bản cần tên, khoảng giá nguyên dương, trọng lượng gram nguyên dương, thể loại, kiểu bìa trừ Board book,
+  2–8 ảnh có bìa và lưng, và ô xác nhận bộ ảnh ở cuối khối Ảnh. Sách ẩn có thể lưu thiếu. Mức đọc và link video
+  không chặn xuất bản. Sách cũ đang công khai thiếu trọng lượng hoặc kiểu bìa vẫn lưu được, nhưng không được xóa
+  giá trị đã có.
+- Sách mới cần ít nhất tên hoặc một ảnh thì mới lưu được.
+- Upload tạm 24 giờ không sinh sách/mã; hết hạn giữ form/file để tạo lại phiên. Có thể nhập thông tin trong khi ảnh
+  đang tải, nhưng lưu phải chờ ảnh tải xong.
+- Ngôn ngữ mới mặc định Tiếng Anh, không điền đè sách cũ. VND input giữ model nguyên, dấu phân nhóm và con trỏ.
+  Công thức giá (+15%, làm tròn lên nghìn) ở [DATA](../context/DATA.md).
+- Hai giá tự tính khi đổi trọng lượng hoặc đơn giá/kg, vẫn sửa tay được; không tính khi mở trang hay tải ảnh.
+- Một ô tồn gộp, mặc định 1, tối đa theo `stockLimit`; tên trùng không tự gộp hoặc tăng tồn.
+- Ghi chú nội bộ tối đa 4000 ký tự, chỉ ở admin. Ảnh chung không hứa tình trạng mọi bản; tiệm chốt bản và giá qua tin nhắn.
+- Đặc điểm: tối đa 3, có đếm n/3. ★ là đặc điểm hiện trên thẻ sách; bấm ☆ để đưa đặc điểm khác lên thay.
+  Không tự gắn theo tên hoặc thể loại.
+- Trang xem trước mô phỏng trang khách với tất cả ảnh ACTIVE và đặc điểm; ghi chú và nguồn ảnh chỉ ở admin.
+- Trang khách không có chọn biến thể hay Tình trạng thực tế; lời hỏi mua không có tên/ID biến thể, vẫn kiểm giá trước
+  khi chép, không phân biệt còn/hết (10/12). Wishlist theo mục sách, không giữ kho.
+- Tên trùng: ô Tên sách đỏ với câu “Tên sách đã tồn tại. Vui lòng kiểm tra sách đã có trước khi thêm mới.”, không
+  khóa lưu hay xuất bản. Tra sau 300ms, bỏ phản hồi cũ và ID đang sửa; lỗi mạng báo chưa kiểm tra được, vẫn lưu được.
 
-Mã bất biến sau khi tạo. Lưu chưa công khai dùng ARCHIVED, không có DRAFT. Đăng sách yêu cầu tên, khoảng giá nguyên dương, trọng lượng gram nguyên dương, thể loại, kiểu bìa trừ Board book, 2–8 ảnh có FRONT/BACK đã kiểm tra. Upload tạm24giờ không sinh sách/mã; hết hạn giữ form/file để tạo lại phiên. Retry final giữ cùng payload để tránh tạo trùng. Sách ẩn có thể lưu thiếu kiểu bìa. Có lựa chọn mức đọc “Chưa xác định”; mức đọc/link video không chặn publish. Có lỗi phải nêu trường/ảnh nào và giữ dữ liệu người dùng vừa nhập. Rời form chưa lưu có cảnh báo. Version conflict không ghi đè; cho tải bản mới và đối chiếu thay đổi. Upload có progress/lỗi từng ảnh; không báo lưu hoàn tất khi ảnh chưa gắn vào cuốn.
+## Báo thiếu và báo lỗi
 
-### Nhập giá theo kg và tồn gộp — duyệt06/11
+- Mọi thông báo dùng [toast chung](DESIGN.md#trạng-thái-ux-dùng-chung): xanh khi xong, đỏ khi thiếu hoặc lỗi. Trên form
+  này toast nằm dưới thanh dính để không che nút lưu.
+- Bấm `Lưu và xuất bản` khi còn thiếu: toast nêu đủ các mục theo thứ tự trên trang, ví dụ “Còn thiếu: ảnh lưng, xác nhận
+  bộ ảnh, giá từ.”, tô đỏ từng ô, cuộn tới và đặt con trỏ ở mục đầu tiên. Ô hết đỏ ngay khi điền. Giá trị sai thì
+  “Kiểm tra lại: …”. Lỗi từng trường do backend trả về cũng nêu tên trường.
+- Nút lưu không mờ khi còn thiếu hoặc ảnh đang tải; bấm vào thì toast nói lý do. Chỉ khóa khi đang tải hoặc đang lưu,
+  hoặc chưa rõ kết quả lần lưu trước.
+- Chỉ những tình huống có việc phải làm mới có khung trong trang, ngay dưới thanh dính: chưa tải được sách, đăng nhập lại,
+  chưa rõ kết quả tạo hoặc lưu, sách bị sửa ở nơi khác (link `Mở bản đã lưu trong tab khác`).
+- Xung đột phiên bản không ghi đè. Mất phản hồi khi tạo thì thử lại cùng lần lưu, không tự tạo cuốn thứ hai; mất phản hồi
+  khi lưu phải kiểm kết quả trước khi lưu tiếp. Tạo xong chuyển sang trang sửa bằng chính phản hồi của máy chủ, không tải lại. Mọi lỗi giữ nguyên nội dung và ảnh. Rời trang khi chưa lưu có hỏi lại.
 
-- Ngôn ngữ mới mặc định Tiếng Anh, không điền đè sách cũ. VND input giữ model
-  nguyên, dấu phân nhóm/caret. DATA giữ công thức +15% và làm tròn lên nghìn.
-- Hai giá tự tính khi user đổi U/W, vẫn sửa tay; không tính khi load/upload.
-- Một ô tồn mặc định1, max từ stockLimit; tên trùng không tự gộp hoặc tăng tồn.
-- Ghi chú nội bộ optional≤4000, không cần để publish; không hiển thị public.
-- Cảnh báo tên trùng dùng has-error của field hiện hành (nhãn/viền đỏ/icon/helper),
-  nhưng không setErrors hoặc khóa save/publish; ưu tiên validation thật.
-- Nội dung: “Tên sách đã tồn tại. Vui lòng kiểm tra sách đã có trước khi thêm mới.”
-- Lookup300ms, hủy stale response, loại ID đang sửa. Lỗi mạng báo chưa kiểm tra,
-  vẫn lưu được; helper aria-describedby/live hỗ trợ đọc màn hình.
-- Public bỏ selector và Tình trạng thực tế; enquiry không có tên/ID biến thể,
-  vẫn kiểm giá trước copy; không phân biệt còn/hết (10/12).
-- Ảnh chung không hứa tình trạng mọi bản; tiệm chốt bản và giá qua tin nhắn.
-- Wishlist theo mục sách; không giữ kho/đồng bộ thiết bị. Quyền quản trị giữ nguyên.
+## Khối ảnh
 
-### Bố cục form nhập sách (cập nhật06/11)
-
-- Khung form `.book-form` thu gọn `max-width: 780px` với Grid 20 cột (`repeat(20, minmax(0, 1fr))`):
-  - Hàng 1: Tên sách (`span 15`, ~75%) · ISBN (`span 5`, ~25%).
-  - Hàng 2: Nhà xuất bản (`span 8`, 40%) · Tác giả (`span 7`, 35%) · Ngôn ngữ (`span 5`, 25%).
-  - Hàng 3: Thể loại (`span 14`, 70%) · Trọng lượng sách (g) (`span 6`, 30%).
-  - Hàng 4: Đơn giá/kg (`span 8`) · Giá từ (`span 6`) · Giá đến (`span 6`).
-  - Một ô tồn gộp, `max-width: 180px`; không có nút thêm/tên biến thể.
-  - Ghi chú nội bộ optional và Mô tả sách: 100% khung 780px.
-  - Meta row: Trình độ đọc tham khảo (`7fr`, 35%) · Link video đọc sách (`13fr`, 65%).
-  - Panel ảnh: Bỏ câu thừa "Các biến thể dùng chung bộ ảnh; tiệm xác nhận ảnh/video đúng bản khi khách hỏi.".
-
-## Xem ảnh và phản hồi khi nhập sách —30/10
-
-Grid quản trị dùng thumbnail320, khung220px/contain ổnđịnh và chỉtải khi vào
-viewport. Nút “Xem ảnh lớn” giữ preview1280 choOWNER/STAFF đượcphép đọc;
-dialog hỗtrợ Escape/đóng/trảfocus. Trạngthái đangtảipreview/lỗipreview/tảilại
-riêng với đangupload/đãupload; lỗixemảnh khôngbiến thành lỗitạo sách.
-Taxonomy có làm mới thủcông; lịch sử chỉtải khi mở. Đăngthànhcông
-đi thẳng sang bảnresponse chínhthức, không GET lại ngay khi handoff còn hợp lệ.
-Mất phản hồi vẫn thửlại cùng lầnđăng, không tựtạo cuốn thứhai.
-
-## Lưu/xuất bản, nhóm ảnh và tags —06/11/2026
-
-- Mới/ARCHIVED: “Lưu thay đổi” secondary trái và “Lưu và xuất bản” đỏ primary phải,
-  grid50:50 cùng cao48px. PUBLISHED: một “Lưu thay đổi” toàn chiều rộng; giữẨn sách,
-  bỏ nútXuất bản trùng bên dưới. Trạng thái gần nút: Chưa từng xuất bản/Đang ẩn/Đã xuất bản.
-- Save-only cho thiếu metadata ở ARCHIVED; publish mới kiểm đủ và checkbox đúngảnh.
-  Đang lưu khóa thao tác xung đột, loading theo hành động, lỗi giữform/ảnh.
-  Kết quả chưa rõ phải kiểm session/book trước retry, không tự báo xuất bản.
-- Một nhóm tối đa tám ảnh. Chọn nhiều file, thay/gỡ ảnh, đổi vai trò, xem lớn,
-  thử lại và chỉnh metadata. Khi xuất bản, tất cả ảnh ACTIVE hiển thị cùng sách.
-- Fieldset “Đặc điểm sách” checkbox, đếm n/3; chọn tối đa3, nút “Đặt nổi bật”
-  đưa tag chọn lên đầu, không cần drag. Không tự gắn theo tên hoặc thể loại.
-- Preview mô phỏng khách với tất cả ảnh ACTIVE và tags; ghi chú và nguồn ảnh chỉ ở admin.
-- Hai ảnh bổ sung có checkbox **Hiện trên trang sách**, mặc định tắt.
+- Một nhóm tối đa 8 ảnh: hàng ảnh nhỏ (thumbnail 320) ghi vai trò, cuối hàng là ô `+`. Mặc định theo thứ tự FRONT, BACK,
+  SPINE, INSIDE_1–INSIDE_5. Khi xuất bản, tất cả ảnh ACTIVE hiển thị cùng sách.
+- Kéo thả vào bất kỳ chỗ nào trong khối, dán Ctrl+V/⌘V, hoặc chọn nhiều file ở ô `+`. Dán chữ trong ô nhập không bị chặn.
+- Bấm vào ảnh mở hộp: xem lớn (preview 1280), đổi vai trò, thay, gỡ, mô tả ảnh, nguồn, xác minh Drive, thử lại khi lỗi.
+  Thay ảnh xong hộp ở lại với ảnh mới. Esc hoặc `Đóng` trả con trỏ về ảnh vừa bấm. STAFF chỉ xem.
+- Hàng ảnh chỉ ghi điều cần chú ý: đang tải, lỗi, chưa gắn vào sách, chưa xác minh nguồn Drive. Ảnh tải lỗi báo thêm một
+  toast nêu vai trò. Ảnh lỗi vì mất kết nối giữa chừng chỉ cho thử lại, chưa cho gỡ, vì chưa rõ máy chủ đã lưu hay chưa.
+- Lỗi xem ảnh có nút tải lại riêng, không coi là lỗi lưu sách. `Nhập ảnh từ Drive hoặc tự ghép nguồn` gập sẵn dưới hàng ảnh.
 
 ## Hàng chờ
 
-- Trang sửa sách có hàng chờ ghim bên phải trên desktop. Màn hình hẹp mở
-  hộp thoại qua nút Chưa xuất bản. Danh sách lọc sách Ẩn chưa từng đăng,
-  hỗ trợ tìm tên/mã và phân trang.
-- **Xuất bản và mở cuốn tiếp theo** chuyển cuốn sau khi xác nhận ghi
-  thành công. Chọn cuốn đầu tiên trong hàng chờ theo thứ tự cập nhật mới
-  nhất và ID giảm dần, bỏ qua từ khóa trong panel. Hàng chờ hết hoặc tải lỗi
-  thì ở lại. **Lưu và xuất bản** ở lại cuốn hiện tại. Đổi cuốn dùng kiểm
-  tra thay đổi chưa lưu và thao tác ảnh đang chạy.
+Component `book-queue`, có ở trang Sửa sách của OWNER.
+
+- Từ 76rem trở lên là cột phải 300px dính khi cuộn, gập được để form rộng hết trang. Hẹp hơn thì mở bằng nút `Hàng chờ`
+  trên thanh dính, trong hộp thoại.
+- Hai nhóm Chưa xuất bản và Thiếu thông tin, tìm tên/mã, phân trang. Danh sách mở ở trang có cuốn đang sửa và đánh dấu
+  cuốn đó.
+- Công tắc **Lưu xong mở cuốn tiếp theo** áp dụng cho cả `Lưu` và `Lưu và xuất bản`; `Lưu và quay lại` bỏ qua công tắc.
+  Công tắc và trạng thái gập nhớ trong trình duyệt (`memay.book-queue.v1`). Khi cột gập, nút ghi `Hàng chờ · tự mở`.
+- Cuốn tiếp theo là cuốn **ngay sau cuốn đang mở trong danh sách đang xem** (đúng nhóm và từ khóa), tính theo thứ tự trước
+  khi lưu, vì lưu xong cuốn đó nhảy lên đầu hoặc rời danh sách. Hết trang thì sang trang sau. Cuốn đang mở không nằm
+  trong danh sách thì mở cuốn đầu.
+- Không còn cuốn phía sau thì ở lại và báo “Hàng chờ không còn cuốn nào phía sau.”. Lưu lỗi thì không chuyển.
+  Tải cuốn tiếp theo lỗi thì ở lại và báo đã lưu.

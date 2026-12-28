@@ -7489,3 +7489,16 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Trình duyệt local**: 1440×800 cả menu vừa, không cuộn (trước cao 888px); 1280×560 chỉ phần menu cuộn, tài khoản vẫn thấy; dải icon 72px mở nhóm đúng; 375×812 mọi mục 44px, không tràn.
 - **Chưa kiểm**: lúc đang live thật, Safari, điện thoại thật.
 - **Tiếp theo**: phần 4, form sách.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 4 — Form chi tiết sách
+
+- **Branch**: `claude/book-form-compact` từ `dev` `ccdc0c91`. Chỉ frontend, không migration.
+- **Form**: một trang 5 thẻ (Ảnh, Thông tin chính, Giá và kho, Phân loại, Nội dung), thanh dính có tên, trạng thái, nút lưu và menu ⋮; điện thoại ghim nút lưu ở đáy. Bỏ "Làm mới thể loại và bộ sưu tập", "Phiên bản N" và component `book-status-actions` (Ẩn sách vào menu ⋮, hỏi bằng `Confirm`).
+- **Hàng chờ**: component mới `book-queue`, cột 300px gập được, hẹp hơn 76rem thì là hộp thoại. Hai nút "…mở cuốn tiếp theo" thành một công tắc nhớ trong trình duyệt. Cuốn tiếp theo là cuốn ngay sau trong danh sách đang xem, tính theo danh sách trước khi lưu; trước đây luôn lấy cuốn đầu danh sách, bỏ qua từ khóa.
+- **Ảnh**: hàng ảnh nhỏ và ô `+`, kéo thả/dán trên cả khối, mọi thao tác của một ảnh nằm trong hộp mở khi bấm vào ảnh.
+- **Thông báo**: mọi dòng lỗi/nhắc trong trang chuyển sang toast; bấm xuất bản khi thiếu thì nêu đủ mục thiếu, tô đỏ và đưa con trỏ tới mục đầu. Khung trong trang chỉ còn ở chỗ có việc phải làm. Toast ở trang này nằm dưới thanh dính (`styles.scss`), vì vị trí cũ che nút lưu.
+- **Tài liệu**: viết lại `product/BOOK_FORM.md` theo form mới. Bỏ dòng "Hai ảnh bổ sung có checkbox Hiện trên trang sách" vì code không còn ô này từ trước.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước khi sửa; `ng test` 149 file, 1914 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt, vẫn 3 cảnh báo dung lượng SCSS như trước.
+- **Trình duyệt local** (bản sao dữ liệu): 1440×800 trang có 3 ảnh cao khoảng 1.600px (trước 3.426px); 1100×760; 375×812 không tràn ngang. Đã thử báo thiếu, xuất bản, ẩn sách, lưu rồi mở cuốn kế tiếp, hết hàng chờ, gập cột, kéo thả ảnh và ảnh tải lỗi, rời trang khi chưa lưu.
+- **Chưa kiểm**: tải ảnh thành công, thay ảnh và xác minh Drive trên trình duyệt (bản local tắt kho ảnh, chỉ có test; ảnh xem thử là ảnh giả); tài khoản STAFF trên trình duyệt; Safari, Firefox, điện thoại thật.
+- **Tiếp theo**: owner thử trên `dev` rồi merge `main`. Deploy cả ADMIN-COMPACT-01: frontend trước hoặc cùng lúc backend (V60).
