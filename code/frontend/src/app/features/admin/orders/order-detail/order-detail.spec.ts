@@ -646,9 +646,32 @@ describe('OrderDetail', () => {
       expect([amount().value, tag(), status()]).toEqual(['25.000', '', 'Bill ghi 250.000đ Dùng số này']);
       const use = buttonNamed(f, 'Dùng số này')!;
       expect(use.type).toBe('button');
+      document.body.append(f.nativeElement);
+      // Opening the form puts the focus in the amount by itself; that must be over first.
+      await new Promise((r) => setTimeout(r, 0));
+      use.focus();
+      expect(document.activeElement).toBe(use);
       use.click();
       await settle(f);
       expect([amount().value, tag(), status()]).toEqual(['250.000', 'Nhập sẵn', '']);
+      expect(document.activeElement).toBe(amount());
+      f.nativeElement.remove();
+    });
+    it('keeps text that is no amount yet, and warns again about a digit too many', async () => {
+      const { f, c, api, amount, tag, status, type, choose } = await open();
+      api.readBillAmount.mockReturnValue(of(READ));
+      await type('300,000');
+      expect(c.payment.amount).toBeNull();
+      await choose(png());
+      expect([amount().value, tag(), status()]).toEqual(['300,000', '', 'Bill ghi 250.000đ Dùng số này']);
+      await type('250.000');
+      expect(status()).toBe('');
+      await type('2.500.000');
+      expect(status()).toBe('Bill ghi 250.000đ Dùng số này');
+      await type('2.500.000đ');
+      buttonNamed(f, 'Dùng số này')!.click();
+      await settle(f);
+      expect([amount().value, tag(), c.payment.amount]).toEqual(['250.000', 'Nhập sẵn', 250000]);
     });
     it('says that it is reading, or why it could not', async () => {
       const { f, api, find, status, choose } = await open();
@@ -724,6 +747,14 @@ describe('OrderDetail', () => {
       expect(reading.observed).toBe(true);
       f.destroy();
       expect(reading.observed).toBe(false);
+    });
+    it('does not send a receipt that is ready only after the page went away', async () => {
+      const { f, c, api } = await open();
+      const late = c.chooseProof(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'bill'));
+      f.destroy();
+      await late;
+      expect(api.readBillAmount).not.toHaveBeenCalled();
+      expect(c.paymentProof()).toBeNull();
     });
   });
   it('titles the refund form and still asks to confirm the actual refund', async () => {

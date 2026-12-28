@@ -13,11 +13,14 @@ export class BillReading {
   readonly offered = signal<number | null>(null);
   /** The number that came from the receipt and that the owner has not touched. */
   readonly filled = signal<number | null>(null);
+  /** The same number, kept while the owner types: one digit too many has to bring the offer back. */
+  private onBill: number | null = null;
   private reading: Subscription | null = null;
 
   constructor(
     private readonly read: (proof: File) => Observable<BillAmount>,
-    private readonly field: { get(): number | null; set(value: number | null): void },
+    /** blank is not the same as no number: "300,000" is no amount yet, but it was typed. */
+    private readonly field: { blank(): boolean; get(): number | null; set(value: number | null): void },
   ) {}
 
   start(proof: File) {
@@ -31,13 +34,21 @@ export class BillReading {
   private done(bill: BillAmount) {
     this.busy.set(false);
     if (bill.status === 'READ' && bill.amount) {
-      const typed = this.field.get();
-      if (typed === null) this.fill(bill.amount);
-      else if (typed !== bill.amount) this.offered.set(bill.amount);
+      if (this.field.blank()) this.fill(bill.amount);
+      else {
+        this.onBill = bill.amount;
+        this.compare(this.field.get());
+      }
     } else if (bill.status !== 'OFF') this.failure.set(bill.status === 'LIMIT' ? 'limit' : 'unread');
   }
 
+  private compare(typed: number | null) {
+    this.offered.set(typed === this.onBill ? null : this.onBill);
+  }
+
   private fill(amount: number) {
+    this.onBill = null;
+    this.offered.set(null);
     this.field.set(amount);
     this.filled.set(amount);
   }
@@ -53,6 +64,7 @@ export class BillReading {
   reset() {
     this.stop();
     this.failure.set('');
+    this.onBill = null;
     this.offered.set(null);
     if (this.filled() === null) return;
     this.filled.set(null);
@@ -61,14 +73,12 @@ export class BillReading {
 
   typed(value: number | null) {
     this.filled.set(null);
-    if (this.offered() === value) this.offered.set(null);
+    if (this.onBill !== null) this.compare(value);
   }
 
   /** "Dùng số này". */
   use() {
     const amount = this.offered();
-    if (amount === null) return;
-    this.offered.set(null);
-    this.fill(amount);
+    if (amount !== null) this.fill(amount);
   }
 }

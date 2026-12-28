@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DatePipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Subject, catchError, combineLatest, concatMap, map, of, switchMap, timer } from 'rxjs';
@@ -183,7 +183,9 @@ export class OrderDetailPage {
   readonly proofPreview = signal('');
   readonly proofError = signal('');
   private proofTurn = 0;
+  private readonly amountField = viewChild<NgModel>('amountField');
   readonly bill = new BillReading((proof) => this.api.readBillAmount(proof), {
+    blank: () => this.payment.amount === null && !this.amountField()?.hasError('vnd'),
     get: () => this.payment.amount,
     set: (amount) => (this.payment.amount = amount),
   });
@@ -563,7 +565,7 @@ export class OrderDetailPage {
       if (this.panel() !== 'payment') untracked(() => void this.chooseProof(null));
     });
     this.destroy.onDestroy(() => {
-      this.bill.stop();
+      void this.chooseProof(null);
       clearTimeout(this.flashTimer);
     });
     toObservable(this.order)
@@ -1123,6 +1125,11 @@ export class OrderDetailPage {
     this.paymentProof.set(proof);
     this.proofPreview.set(URL.createObjectURL?.(proof) ?? '');
     if (!this.payment.noProof) this.bill.start(proof);
+  }
+  /** The button goes away with its offer, so the focus moves on to the number. */
+  useBillAmount() {
+    this.bill.use();
+    this.focusAfterRender('#payment-dialog [name="amount"]');
   }
   /** Without a receipt, a number that came from it goes too; the image itself stays for when the box is unticked. */
   noProofChanged(noProof: boolean) {

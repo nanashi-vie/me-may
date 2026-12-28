@@ -398,6 +398,7 @@
                         name="amount"
                         required
                         [attr.aria-describedby]="payment.noProof ? null : 'amount-prefilled bill-status'"
+                        #amountField="ngModel"
                         [(ngModel)]="payment.amount"
                         (ngModelChange)="bill.typed($event)"
                     /></label>
@@ -420,7 +421,7 @@
                         Đang đọc số tiền từ bill…
                       } @else if (bill.offered(); as amount) {
                         Bill ghi {{ money(amount) }}
-                        <button type="button" class="text-button" (click)="bill.use()">Dùng số này</button>
+                        <button type="button" class="text-button" (click)="useBillAmount()">Dùng số này</button>
                       } @else if (bill.failure() === 'limit') {
                         Đã hết lượt đọc bill, bạn nhập tay nhé.
                       } @else if (bill.failure()) {

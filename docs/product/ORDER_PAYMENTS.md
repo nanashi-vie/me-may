@@ -54,7 +54,8 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
 
 - Chọn, dán hoặc kéo ảnh hợp lệ là form gửi bản đã nén đi đọc. Ô không bị khóa, vẫn gõ và lưu được trong lúc chờ.
   Ô trống thì điền số, nền vàng và nhãn "Nhập sẵn"; chủ sửa thì bỏ nhãn. Chủ đã gõ số khác thì giữ số đó, hiện
-  "Bill ghi …đ" kèm nút "Dùng số này"; đã gõ đúng số thì không báo gì.
+  "Bill ghi …đ" kèm nút "Dùng số này"; gõ đúng số thì dòng này ẩn, gõ tiếp thành số khác (dư một số 0) thì hiện lại.
+  Chữ chưa thành số hợp lệ như `300,000` cũng tính là đã gõ, không bị ghi đè.
 - Không đọc được hoặc hết lượt thì có một dòng chữ đỏ dưới ô. Dòng này nằm trong popup, không dùng toast, vì popup mở bằng
   `showModal` nên che mất toast. Chưa đặt key thì không hiện gì.
 - Đổi ảnh, xóa ảnh, tick "Chuyển khoản không có ảnh bill" hoặc đóng popup: số còn nhãn bị xóa, số chủ gõ được giữ khi popup
@@ -64,7 +65,8 @@ Owner chốt 26/11/2026 (`ORDER-MONEY-LIST-01`), thay phần giao dịch tiền 
   Không lưu ảnh, không giữ kết nối database trong lúc chờ.
 - Backend hỏi lần lượt từng nguồn (`BillAmountReader`), mỗi nguồn 6 giây, cả lượt 10 giây. OpenRouter nhận cả hai model trong một
   request và tự sang model sau khi model trước lỗi; không được thì tới Gemini. Nguồn đã trả lời đúng định dạng thì dừng, kể
-  cả khi không đọc được. Chỉ nhận khi con số và chuỗi in trên bill khớp nhau.
+  cả khi không đọc được. Chỉ nhận khi con số và chuỗi in trên bill khớp nhau; chuỗi trông như bị cắt đuôi
+  (`250.00`, `1.250.00`) thì coi là không đọc được.
 
 | Biến môi trường | Để trống thì |
 |---|---|

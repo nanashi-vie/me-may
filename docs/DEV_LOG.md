@@ -7526,3 +7526,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
   proxy chặn mọi thao tác ghi. Khi `ng serve` nạp nóng SCSS lúc popup đang mở thì popup đóng; chỉ xảy ra ở máy dev.
 - **Chưa chạy**: chưa gọi OpenRouter hay Gemini lần nào, nên chưa biết hai API có nhận đúng request này không, đọc bill Việt Nam đúng bao nhiêu, mất bao lâu và tốn bao nhiêu.
 - **Tiếp theo**: Task 7 khi có key và bill mẫu; owner đồng ý thì gộp và push `dev`.
+
+### 2026-12-28 — BILL-AMOUNT-01 review — Sửa lỗi review độc lập tìm thấy
+
+- **Phạm vi**: agent độc lập review `c1b20888..77ab5dac`: không có lỗi nghiêm trọng, 2 lỗi quan trọng, 4 lỗi nhỏ. Mỗi lỗi đã sửa đều có test đỏ trước.
+- **Đã sửa**: (1) dòng "Bill ghi …" mất hẳn sau khi số đang gõ trùng số bill, nên gõ dư số 0 không được nhắc; (2) chữ chưa hợp lệ như `300,000` bị coi là ô trống và bị ghi đè;
+  (3) rời trang khi ảnh đang nén thì ảnh vẫn được gửi đi đọc; (4) `250.00`, `1.250.00` được nhận thành 250 và 1.250; (5) bấm "Dùng số này" xong thì mất focus.
+- **Để lại**: `250k` vẫn đọc thành 250 nếu cả hai trường của model cùng sai như vậy; trình đọc màn hình không đọc lên câu báo số đã được điền.
+- **Kiểm tra**: `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua; frontend 1941/1941; `build`, `build:workers`, `check:workers:proxy` đạt. Chưa xem lại popup trên trình duyệt sau lượt sửa này.
+- **Còn**: như checkpoint trên; branch `claude/bill-amount` chưa gộp `dev`, chưa push.

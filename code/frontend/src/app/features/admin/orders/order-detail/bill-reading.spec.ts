@@ -7,7 +7,8 @@ const READ: BillAmount = { status: 'READ', amount: 250000 };
 
 describe('BillReading', () => {
   function setup(amount: number | null = null) {
-    const field = { amount };
+    // refused: the field holds text that is no amount, such as "300,000", so it has no number and is not empty either.
+    const field = { amount, refused: false };
     const answers = new Map<string, Subject<BillAmount>>();
     const reading = new BillReading(
       (proof) => {
@@ -15,7 +16,7 @@ describe('BillReading', () => {
         answers.set(proof.name, answer);
         return answer;
       },
-      { get: () => field.amount, set: (value) => (field.amount = value) },
+      { blank: () => field.amount === null && !field.refused, get: () => field.amount, set: (value) => (field.amount = value) },
     );
     /** What the owner sees. */
     const seen = () => ({
@@ -29,7 +30,7 @@ describe('BillReading', () => {
       field.amount = value;
       reading.typed(value);
     };
-    return { reading, seen, type, answer: (name: string, value: BillAmount) => answers.get(name)!.next(value), answers };
+    return { reading, field, seen, type, answer: (name: string, value: BillAmount) => answers.get(name)!.next(value), answers };
   }
   const quiet = { busy: false, failure: '', offered: null, filled: null };
 
@@ -59,12 +60,37 @@ describe('BillReading', () => {
     expect(seen()).toEqual({ ...quiet, amount: 250000 });
   });
 
+  it('offers the number again when typing goes on past it', () => {
+    for (const before of [25, 250000]) {
+      const { reading, seen, type, answer } = setup(before);
+      reading.start(bill('a'));
+      answer('a', READ);
+      type(250000);
+      expect(seen().offered).toBe(null);
+      type(2500000);
+      expect(seen()).toEqual({ ...quiet, amount: 2500000, offered: 250000 });
+      reading.reset();
+      type(25000000);
+      expect(seen()).toEqual({ ...quiet, amount: 25000000 });
+    }
+  });
+
+  it('offers the number beside text that is no amount yet, instead of replacing it', () => {
+    const { reading, field, seen, answer } = setup();
+    field.refused = true;
+    reading.start(bill('a'));
+    answer('a', READ);
+    expect(seen()).toEqual({ ...quiet, amount: null, offered: 250000 });
+  });
+
   it('puts the offered number in and tags it', () => {
-    const { reading, seen, answer } = setup(25);
+    const { reading, seen, type, answer } = setup(25);
     reading.start(bill('a'));
     answer('a', READ);
     reading.use();
     expect(seen()).toEqual({ ...quiet, amount: 250000, filled: 250000 });
+    type(260000);
+    expect(seen()).toEqual({ ...quiet, amount: 260000 });
   });
 
   it('drops the tag once the owner edits, and then keeps the number', () => {
