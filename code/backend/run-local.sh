@@ -7,6 +7,8 @@ if [[ ! -f ../../.env ]]; then
 fi
 set -a
 source ../../.env
+# Keys of the models, kept out of the root .env.
+if [[ -f ../../.local/ai.env ]]; then source ../../.local/ai.env; fi
 set +a
 for key in DB_URL DB_USER DB_PASSWORD; do
   if [[ -z "${!key:-}" ]]; then
