@@ -14,7 +14,7 @@
 }
 .bill {
   border: 1px solid #ddd7ce;
-  padding: 22px 28px;
+  padding: 16px 28px 14px;
   background: #fff;
   color: #292724;
   font-size: 0.92rem;
@@ -23,17 +23,20 @@
 p {
   margin: 0;
 }
+header {
+  position: relative;
+}
 .brand {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .logo {
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
 }
 .shop {
@@ -63,7 +66,7 @@ p {
 }
 table {
   width: 100%;
-  margin: 12px 0;
+  margin: 8px 0;
   border-block: 1px solid #ddd7ce;
   border-collapse: collapse;
 }
@@ -75,7 +78,7 @@ th {
 }
 th,
 td {
-  padding: 5px 0 5px 14px;
+  padding: 3px 0 3px 14px;
   vertical-align: top;
 }
 th:first-child,
@@ -90,12 +93,12 @@ td:first-child {
 }
 .bill-totals {
   display: grid;
-  gap: 5px;
+  gap: 3px;
   font-variant-numeric: tabular-nums;
 }
 .due {
-  margin-top: 4px;
-  padding-top: 9px;
+  margin-top: 2px;
+  padding-top: 6px;
   border-top: 1px solid #ddd7ce;
   color: #b32635;
   font-size: 1.08rem;
@@ -135,8 +138,35 @@ footer button:disabled {
 .address {
   overflow-wrap: anywhere;
 }
+/* The phone shares the recipient's row and moves to its own when the name is long. */
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+}
+.contact p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .date {
-  margin-bottom: 4px;
+  position: absolute;
+  top: 0;
+  right: 0;
   color: #68615a;
-  text-align: right;
+}
+@media (max-width: 520px) {
+  .bill {
+    padding-inline: 12px;
+    font-size: 0.86rem;
+  }
+  th,
+  td {
+    padding-left: 8px;
+  }
+  .date {
+    position: static;
+    margin-bottom: 4px;
+    text-align: right;
+  }
 }

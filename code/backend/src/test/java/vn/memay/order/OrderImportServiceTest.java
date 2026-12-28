@@ -17,7 +17,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  @Autowired OrderExcelExport export;@Autowired OrderImportService imports;@Autowired OrderDraftService drafts;@Autowired OrderKeepService keeps;@Value("${local.server.port}") int port;
  long line(long order,String title,long price,long qty){
   long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
-  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"MANUAL",null,title,price,qty,250L,null,null,DAY.toString(),"L",null),owner);
+  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"MANUAL",null,title,price,qty,250L,null,null,DAY.toString(),"L","PICTURE_BOOK"),owner);
   return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
  }
  long catalogLine(long order,String bookId,long qty){
@@ -126,7 +126,7 @@ class OrderImportServiceTest extends OrderTestSupport {
  }
  @Test void revertOnWebThenReimportAppliesAgain(){
   long o=draft();long a=line(o,"Alpha",1000,1);var file=edit(exported(),s->s.getRow(1).getCell(12).setCellValue(900));confirm(file);
-  drafts.updateItem(o,a,new OrderDtos.ItemRequest(orders.require(o,false).version(),UUID.randomUUID(),null,null,"Alpha",1000L,1L,250L,null,null,null,"L"),owner);
+  drafts.updateItem(o,a,new OrderDtos.ItemRequest(orders.require(o,false).version(),UUID.randomUUID(),null,null,"Alpha",1000L,1L,250L,null,null,null,"L","PICTURE_BOOK"),owner);
   confirm(file);assertThat(titles(o)).containsExactly("Alpha x1 @900");
  }
  @Test void dateOnlyEditKeepsStockMoneyAndChecks(){
@@ -167,7 +167,7 @@ class OrderImportServiceTest extends OrderTestSupport {
   var file=edit(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);add(s,5,code(o),null,"History atlas two","L",null,1,500,100);s.getRow(5).getCell(10).setCellValue("History atlas");});
   // The exported line keeps its Mã dòng, so the near title is compared with leftover lines only.
   assertThat(imports.preview(owner,file).orders().getFirst().changes()).filteredOn(c->c.kind()==OrderImportDtos.Kind.ADD).allMatch(c->!c.optional());
-  var near=OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng","Lô hàng"),new Object[]{code(o),"History atlas",500,100,"L"});
+  var near=OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng","Lô hàng","Thể loại"),new Object[]{code(o),"History atlas",500,100,"L","Picture book"});
   rejected(400,"nothing_to_import",()->confirm(near));assertThat(titles(o)).hasSize(1);
   confirm(near,List.of(),List.of(2));assertThat(titles(o)).containsExactly("World History atlas x1 @1000","History atlas x1 @500");
  }

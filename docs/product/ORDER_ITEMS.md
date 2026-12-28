@@ -255,15 +255,19 @@ vẫn bắt xác nhận cả gợi ý gần giống.
 - **Dữ liệu** (V43): `order_items.category_id` trỏ `category(id)`, NULL được; chỉ Sách ngoài
   (CHECK như `lot_label`). API nhận/trả `categoryCode` (mã như sách); gửi cho sách website
   hoặc mã không tồn tại: 400 `categoryCode`. Sách website lấy thể loại từ `listing.category_id` khi cần (`book_copy` không có cột này).
-- **Form**: ô "Thể loại" không bắt buộc, hàng riêng bên dưới Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
+- **Bắt buộc cho Sách ngoài** (owner 27/12): mọi lần thêm hoặc sửa dòng, gồm sửa đơn Hoàn tất, thiếu thì 400 `categoryCode`. Dòng cũ
+  chưa có thể loại giữ nguyên, chỉ cần chọn khi sửa đúng dòng đó. Sách website và combo không có ô này.
+- **Mục "Khác"** (`OTHER`, V60, `category.order_only`): chỉ dùng trong đơn và Excel đơn, như thùng nhiều loại sách. API admin trả ở
+  `orderCategories`; `categories`, bộ lọc website, form sách và nhập sách không có và từ chối mã này. Tích Lưu vào danh sách sách thì sách mới để trống thể loại.
+- **Form**: ô "Thể loại *", hàng riêng bên dưới Trọng lượng và Lô hàng. Bấm vào hiện đủ danh
   sách; gõ để lọc không dấu, khớp đầu từ (`pic` → Picture book, `bb` → Board book, `lich` →
-  Lịch sử). Phải chọn một mục trong danh sách; chữ không khớp báo lỗi tại ô, không lưu. Danh
-  sách lấy từ `GET /api/v1/admin/taxonomy`.
+  Lịch sử). Phải chọn một mục trong danh sách; để trống hoặc chữ không khớp báo lỗi tại ô, không lưu. Danh
+  sách lấy từ `GET /api/v1/admin/taxonomy`; tải lỗi thì có nút Tải lại.
 - Dòng Sách ngoài mới điền sẵn thể loại của Sách ngoài thêm gần nhất trong đơn (như Lô).
   Chọn gợi ý chuyển sang Sách website thì bỏ thể loại; quay lại Sách ngoài khôi phục như tên/giá.
 - **Hiển thị**: bảng Sách trong đơn ghi thể loại ở dòng phụ dưới tên Sách ngoài. Sách ngoài không có ô ảnh; đơn chỉ có Sách ngoài thì ẩn cột ảnh (owner 22/12).
 - Audit dòng có thể loại; request không có `categoryCode` giữ fingerprint cũ.
-- Ngoài phạm vi: xuất Excel, gán thể loại hàng loạt cho dòng cũ, quản lý danh mục thể loại.
+- Ngoài phạm vi: gán thể loại hàng loạt cho dòng cũ, quản lý danh mục thể loại.
 
 ## 6. Xuất Excel đơn hàng và Nhập lại theo mã DH (owner duyệt 08/12, thay phần nhập 10/12/2026)
 
@@ -294,7 +298,7 @@ Excel), sửa trong file rồi nhập lại. Chỉ OWNER (backend kiểm, STAFF 
   tất** chỉ nhận sửa **Lô hàng** và **Ngày bán** trên các dòng sách có sẵn (không thêm dòng, không gợi ý
   xóa dòng thiếu trong file, không sửa SL/giá/trọng lượng/tên/thể loại, không đụng tồn kho/reservation/tiền/vận đơn).
 - **Khớp dòng trong đơn**: theo Mã dòng → Mã sách → Tên sách trùng hẳn. Nhiều dòng trùng tên thì ưu
-  tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá và Lô hàng bắt buộc, SL trống = 1, Ngày bán trống =
+  tiên cùng giá, rồi lô, rồi ngày bán. Không khớp = sách thêm mới (giá, Lô hàng và Thể loại của sách ngoài bắt buộc, SL trống = 1, Ngày bán trống =
   hôm nay; sách ngoài cần Tên sách và Trọng lượng; đơn Hoàn tất báo lỗi bỏ qua dòng thêm).
 - **Cần tích mới làm**: cuốn web có mà file không có ở đơn Nháp/Đang keep (mặc định giữ lại, tích để xóa);
   dòng thêm có tên gần giống cuốn còn lại trong đơn; dòng có Mã dòng đã bị xóa trên web.

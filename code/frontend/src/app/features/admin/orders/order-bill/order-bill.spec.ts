@@ -132,16 +132,16 @@ describe('OrderBill', () => {
   });
   it.each([
     [1, [1]],
-    [12, [12]],
-    [13, [12, 1]],
-    [25, [12, 12, 1]],
+    [15, [15]],
+    [16, [15, 1]],
+    [31, [15, 15, 1]],
   ])('splits %i lines into screenshots with totals on the last', (n, pages) => {
     const t = setup(order(n));
     const seen: string[] = [];
     pages.forEach((size, i) => {
       expect(t.rows().length).toBe(size);
       seen.push(...t.rows());
-      expect(t.rows()[0].split(' ')[0]).toBe(String(i * 12 + 1));
+      expect(t.rows()[0].split(' ')[0]).toBe(String(i * 15 + 1));
       const last = i === pages.length - 1;
       expect(t.sums().length > 0).toBe(last);
       expect(t.text(t.card()).includes(`Trang ${i + 1}/${pages.length}`)).toBe(pages.length > 1);
@@ -156,18 +156,18 @@ describe('OrderBill', () => {
     expect(new Set(seen).size).toBe(n);
   });
   it('keeps its controls outside the screenshot and has no close button', () => {
-    const t = setup(order(13));
+    const t = setup(order(16));
     expect(t.card()!.querySelector('button, a')).toBeNull();
     expect(t.el.querySelectorAll('button').length).toBe(2);
   });
   it('goes back to the first page when the books change', () => {
-    const t = setup(order(25));
+    const t = setup(order(31));
     t.press('Trang sau');
     t.press('Trang sau');
     t.set('order', order(3));
     expect(t.rows().length).toBe(3);
     expect(t.sums().length).toBeGreaterThan(0);
-    t.set('order', order(25));
+    t.set('order', order(31));
     expect(t.text(t.card())).toContain('Trang 1/3');
   });
 });

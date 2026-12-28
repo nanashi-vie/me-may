@@ -43,7 +43,7 @@ class OrderDraftHoldTest extends OrderTestSupport {
         return jdbc.queryForObject("select max(id) from order_items where order_id=?", Long.class, order);
     }
     private void outside(long order, String title) {
-        drafts.addItem(order, new ItemRequest(version(order), UUID.randomUUID(), "MANUAL", null, title, 1000L, 1L, 100L, null, null, null, "L"), owner);
+        drafts.addItem(order, new ItemRequest(version(order), UUID.randomUUID(), "MANUAL", null, title, 1000L, 1L, 100L, null, null, null, "L", "PICTURE_BOOK"), owner);
     }
     private ReasonRequest reason(long order) {
         return new ReasonRequest(version(order), UUID.randomUUID(), "synthetic");

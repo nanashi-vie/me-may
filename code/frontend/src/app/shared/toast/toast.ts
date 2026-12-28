@@ -1,6 +1,8 @@
 import { Component, computed, Injectable, inject, signal } from '@angular/core';
 
 const HIDE_AFTER_MS = 5000;
+/** A list of what is missing takes longer to read. */
+const HIDE_ERROR_AFTER_MS = 8000;
 
 export interface ToastAction {
   label: string;
@@ -11,9 +13,11 @@ export interface ToastItem {
   id: number;
   text: string;
   action?: ToastAction;
+  /** Red: something is missing or did not work. */
+  tone?: 'error';
 }
 
-/** Admin-wide success messages. Each has its own time, so an action such as "Hoàn tác" outlives the next message. */
+/** Admin-wide messages, green for done and red for missing or failed. Each has its own time, so an action such as "Hoàn tác" outlives the next message. */
 @Injectable({ providedIn: 'root' })
 export class Toast {
   /** Newest first: one that runs out then never moves the buttons of the others. */
@@ -25,11 +29,18 @@ export class Toast {
   readonly message = computed(() => this.stack()[0]?.text ?? null);
 
   show(text: string, action?: ToastAction) {
+    this.add({ text, action }, HIDE_AFTER_MS);
+  }
+  /** Something is missing or did not work. */
+  error(text: string) {
+    this.add({ text, tone: 'error' }, HIDE_ERROR_AFTER_MS);
+  }
+  private add(item: Omit<ToastItem, 'id'>, hideAfter: number) {
     // The same plain words twice say nothing new.
-    if (!action) this.stack().filter((t) => !t.action && t.text === text).forEach((t) => this.dismiss(t.id));
+    if (!item.action) this.stack().filter((t) => !t.action && t.text === item.text).forEach((t) => this.dismiss(t.id));
     const id = ++this.lastId;
-    this.stack.update((items) => [{ id, text, action }, ...items]);
-    this.timers.set(id, setTimeout(() => this.dismiss(id), HIDE_AFTER_MS));
+    this.stack.update((items) => [{ id, ...item }, ...items]);
+    this.timers.set(id, setTimeout(() => this.dismiss(id), hideAfter));
   }
 
   /** Without an id every message goes. */
@@ -48,8 +59,8 @@ export class Toast {
   host: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'false' },
   template: `
     @for (t of toast.items(); track t.id) {
-      <div class="toast">
-        <span class="toast-icon" aria-hidden="true">✓</span>
+      <div class="toast" [class.error]="t.tone === 'error'">
+        <span class="toast-icon" aria-hidden="true">{{ t.tone === 'error' ? '!' : '✓' }}</span>
         <span class="toast-text">{{ t.text }}</span>
         @if (t.action; as action) {
           <button type="button" class="toast-action" [attr.aria-label]="action.label + ': ' + t.text" (click)="act(t.id, action)">{{ action.label }}</button>
@@ -84,6 +95,7 @@ export class Toast {
       box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
       animation: toast-in 160ms ease-out;
     }
+    .toast.error { background: var(--admin-danger-hover, #b42318); }
     .toast-icon { font-weight: 700; }
     .toast-action {
       min-height: 32px;

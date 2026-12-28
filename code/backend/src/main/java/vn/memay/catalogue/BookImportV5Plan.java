@@ -217,7 +217,7 @@ public class BookImportV5Plan {
     /** Reference data loaded once per build (no per-row detail queries). */
     private final class Refs {
         record TopicRef(long id,boolean active) {}
-        final Set<String> categories=new HashSet<>(jdbc.queryForList("select code from category",String.class));
+        final Set<String> categories=new HashSet<>(jdbc.queryForList("select code from category where not order_only",String.class));
         final Set<Integer> boxes=new HashSet<>(BookImportV5Plan.this.boxes.list());
         final Map<String,String> featureLookup=new HashMap<>();
         final Map<String,TopicRef> topics=new HashMap<>();

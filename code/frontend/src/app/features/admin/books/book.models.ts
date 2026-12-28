@@ -153,6 +153,8 @@ export interface Taxonomy {
   features?: TaxonomyOption[];
   topics?: TaxonomyOption[];
   categories: TaxonomyOption<CategoryCode>[];
+  /** What an outside line of an order may use, the order-only "Khác" included. */
+  orderCategories?: TaxonomyOption[];
   ageGroups: TaxonomyOption<AgeGroup>[];
   bindings: TaxonomyOption<Binding>[];
   readingLevels: TaxonomyOption<ReadingLevel>[];

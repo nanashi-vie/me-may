@@ -3,7 +3,7 @@
 }
 
 .admin-shell {
-  --sidebar-w: 240px;
+  --sidebar-w: 220px;
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   transition: grid-template-columns 0.2s ease;
@@ -18,14 +18,12 @@
   color: #374151;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 1.25rem 0.9rem 1rem;
+  padding: 1.1rem 0.8rem 0.75rem;
   position: sticky;
   top: 0;
   z-index: 40; /* note bubbles and collapsed submenus lie over the page */
   height: 100vh;
-  overflow: hidden auto;
-  scroll-padding-top: 7rem; /* a menu item reached by keyboard stops below the live button */
+  overflow: hidden; /* only the menu inside scrolls */
   box-sizing: border-box;
 }
 
@@ -34,8 +32,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
-  padding-inline: 0.45rem;
+  flex-shrink: 0;
+  margin-bottom: 0.9rem;
+  padding-inline: 0.35rem;
 
   .brand {
     display: flex;
@@ -81,16 +80,28 @@
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  flex: 1 0 auto;
+  gap: 0.15rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* Room for the focus rings, which the scrolling edge would cut. */
+  margin-inline: -4px;
+  padding: 4px;
+
+  > * {
+    flex-shrink: 0;
+  }
 }
 
 .nav-item {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.62rem 0.8rem;
-  border-radius: 10px;
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 9px;
   text-decoration: none;
   color: #475467;
   font-size: 0.93rem;
@@ -122,15 +133,6 @@
     .nav-icon,
     .nav-chevron {
       color: #9b1c28;
-    }
-  }
-
-  &.nav-external {
-    color: #667085;
-
-    &:hover {
-      color: #1f2328;
-      background: #f3f4f6;
     }
   }
 }
@@ -174,18 +176,18 @@
 
 .nav-sub-group {
   position: relative;
-  margin: 0.25rem 0 0.35rem 1.45rem;
+  margin: 0.1rem 0 0.25rem 1.3rem;
   padding-left: 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0;
 
   &::before {
     content: '';
     position: absolute;
     left: 0;
     top: 0;
-    bottom: 1.05rem;
+    bottom: 15px;
     width: 1px;
     background: #e2e8f0;
     pointer-events: none;
@@ -200,7 +202,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0.45rem 0.65rem;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding: 0.2rem 0.65rem;
   border-radius: 8px;
   text-decoration: none;
   color: #475467;
@@ -255,32 +259,22 @@
   text-overflow: ellipsis;
 }
 
-.nav-arrow {
-  font-size: 0.9rem;
-  color: #98a2b3;
-  margin-left: auto;
-}
-
 .sidebar-divider {
   height: 1px;
   background: #eaecf0;
-  margin: 0.65rem 0.25rem;
-}
-
-.nav-external {
-  flex-shrink: 0;
-  margin: 0.75rem 0 0.5rem;
+  margin: 0.35rem 0.25rem;
 }
 
 .sidebar-footer {
-  padding-top: 0.9rem;
+  flex-shrink: 0;
+  padding-top: 0.7rem;
   border-top: 1px solid #eaecf0;
 }
 
 .footer-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
@@ -331,14 +325,13 @@
   }
 }
 
-.logout-button {
+.footer-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
+  width: 32px;
   height: 34px;
   padding: 0;
-  margin-left: auto;
   flex-shrink: 0;
   background: transparent;
   border: 0;
@@ -347,9 +340,9 @@
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 
-  &:hover:not(:disabled) {
-    background: #fef2f2;
-    color: #d92d20;
+  &:hover {
+    background: #f3f4f6;
+    color: #1f2328;
   }
 
   &:focus-visible {
@@ -361,6 +354,11 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+}
+
+.logout-button:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #d92d20;
 }
 
 .logout-icon {

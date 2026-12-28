@@ -64,7 +64,7 @@ class OrderApiTest extends OrderTestSupport {
  }
  @Test void outsideBookIsSavedToTheCatalogueOverHttp()throws Exception{
   var a=api();long id=draft();String path=BASE+"/"+id+"/items";
-  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title","Totoro","unitPriceVnd",1000,"quantity",1,"unitWeightGrams",250,"lotLabel","L"));
+  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title","Totoro","unitPriceVnd",1000,"quantity",1,"unitWeightGrams",250,"lotLabel","L","categoryCode","PICTURE_BOOK"));
   body.put("saveToCatalogue","yes");var bad=a.send("POST",path,json(body),true);assertThat(bad.statusCode()).isEqualTo(400);assertThat(tree(bad).path("fieldErrors").has("saveToCatalogue")).isTrue();
   body.put("saveToCatalogue",true);var ok=a.send("POST",path,json(body),true);assertThat(ok.statusCode()).isEqualTo(200);assertThat(tree(ok).path("createdBook").path("bookCode").asString()).startsWith("MM-");
   body.put("version",1);body.put("requestId",UUID.randomUUID());body.put("title","Ponyo");body.remove("saveToCatalogue");
@@ -87,7 +87,7 @@ class OrderApiTest extends OrderTestSupport {
  }
  @Test void exactTitleConfirmationWorksWithoutReasonAndIgnoresTheOldOne()throws Exception{
   var a=api();var b=ready();long id=draft();
-  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title",b.title(),"unitPriceVnd",100,"quantity",1,"unitWeightGrams",250,"lotLabel","L"));
+  var body=new HashMap<String,Object>(Map.of("version",0,"requestId",UUID.randomUUID(),"sourceType","MANUAL","title",b.title(),"unitPriceVnd",100,"quantity",1,"unitWeightGrams",250,"lotLabel","L","categoryCode","PICTURE_BOOK"));
   var m=tree(a.send("POST",BASE+"/"+id+"/items",json(body),true)).path("matches");String title=m.path("normalizedTitle").asString(),fp=m.path("fingerprint").asString();
   body.put("matchConfirmation",Map.of("normalizedTitle",title,"fingerprint",fp));
   assertThat(a.send("POST",BASE+"/"+id+"/items",json(body),true).statusCode()).isEqualTo(200);

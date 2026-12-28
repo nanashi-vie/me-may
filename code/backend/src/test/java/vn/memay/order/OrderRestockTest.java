@@ -193,7 +193,7 @@ class OrderRestockTest extends OrderTestSupport {
         refusedField(() -> add(id, 1, null, 0L));
         refusedField(() -> add(id, 1, 0L, 0L));
         refusedField(() -> add(id, 1, 1L, -1L));
-        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Outside", 1000L, 1L, 100L, null, null, null, "L", null, 1L, 0L, 0L), owner));
+        refusedField(() -> drafts.addItem(id, new ItemRequest(0L, UUID.randomUUID(), "MANUAL", null, "Outside", 1000L, 1L, 100L, null, null, null, "L", "PICTURE_BOOK", 1L, 0L, 0L), owner));
         stock(1);
         add(id, 1, null, null);
         var d = orders.require(id, false);

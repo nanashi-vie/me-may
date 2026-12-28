@@ -1,25 +1,74 @@
-<section aria-labelledby="photo-heading">
-  <h2 id="photo-heading">Bộ ảnh chung của sách</h2>
-  <p>
-    Tối đa 8 ảnh. Tất cả ảnh hiển thị khi sách được xuất bản. Khi xuất bản cần bìa và lưng;
-    có thể lưu sách ẩn khi bộ ảnh chưa hoàn thiện.
-  </p>
+<section
+  aria-labelledby="photo-heading"
+  class="photos"
+  [class.dragging]="dragging()"
+  (dragenter)="dragEnter($event)"
+  (dragover)="dragOver($event)"
+  (dragleave)="dragLeave()"
+  (drop)="drop($event)"
+>
+  <div class="photo-head">
+    <h2 id="photo-heading">Ảnh <small class="photo-count">{{ photos.rows().length }}/8</small></h2>
+    @if (!readonly()) {
+      <p class="photo-hint">
+        @if (dragging()) {
+          Thả ảnh vào đây
+        } @else {
+          <span class="hint-desk">Kéo thả hoặc dán ảnh (Ctrl+V / ⌘V) vào đây.</span>
+          Mỗi ảnh tối đa 10 MiB và 25 megapixel. Bấm vào ảnh để xem lớn và sửa.
+        }
+      </p>
+    }
+  </div>
+  <p class="sr-only" role="status" aria-live="polite">{{ photos.announcement() }}</p>
+  <ul class="photo-row">
+    @for (row of photos.sorted(); track row.id) {
+      <li class="photo-tile" [class.unverified-source]="unverified(row)" [class.failed]="row.state === 'error'">
+        <button type="button" class="photo-open" [attr.aria-label]="'Ảnh ' + labels[row.role] + (note(row) ? ', ' + note(row) : '')" (click)="openPhoto(row)">
+          @if (row.preview && !failedPreviews()[row.id]) {
+            <img [src]="thumbnail(row)" alt="" width="104" height="128" loading="lazy" decoding="async" (error)="previewFailed(row.id)" />
+          } @else {
+            <span class="photo-blank">{{ row.preview ? 'Chưa xem được' : '…' }}</span>
+          }
+          @if (row.state === 'uploading') {
+            <progress [value]="row.progress" max="100" [attr.aria-label]="'Tiến trình tải ' + labels[row.role]"></progress>
+          }
+        </button>
+        <span class="photo-role">{{ labels[row.role] }}</span>
+        @if (note(row); as text) {
+          <span class="photo-note">{{ text }}</span>
+        }
+      </li>
+    }
+    @if (!readonly() && photos.rows().length < 8) {
+      <li>
+        <label class="photo-add" [class.disabled]="writeLocked()" [class.lacking]="lacking()">
+          <input type="file" multiple aria-label="Chọn nhiều ảnh sách" [accept]="acceptedImages()" [disabled]="writeLocked()" (change)="pick($event)" />
+          <span aria-hidden="true">+</span>
+          Thêm ảnh
+        </label>
+      </li>
+    }
+  </ul>
   @if (!readonly()) {
-    <div class="media-upload">
-      <app-file-upload
-        [accept]="acceptedImages()"
-        [multiple]="true"
-        [disabled]="writeLocked()"
-        [clearable]="false"
-        ariaLabel="Chọn nhiều ảnh sách"
-        prompt="Chọn nhiều ảnh, kéo thả hoặc dán (Ctrl+V / ⌘V) vào đây"
-        hint="Ảnh tối đa 10 MiB và 25 megapixel. Với LOCAL, chọn file gốc dùng để đối chiếu nguồn Drive."
-        [footerText]="photoSummary()"
-        (filesSelected)="addFiles($event)"
-      />
-    </div>
-  }
-  @if (!readonly()) {
+    @if (photos.expired()) {
+      <p class="photo-action">
+        Phiên ảnh đã hết hạn.
+        <button type="button" [disabled]="writeLocked() || photos.processing()" (click)="photos.renew()">Tạo lại phiên ảnh</button>
+      </p>
+    }
+    @if (photos.pendingAttachments().length) {
+      <p class="photo-action">
+        Ảnh mới chưa thuộc về sách.
+        <button type="button" [disabled]="writeLocked() || drive.active() || photos.processing()" (click)="photos.commitAllLocal()">Gắn tất cả ảnh vào sách</button>
+      </p>
+    }
+    @if (photos.attachmentProgress(); as progress) {
+      <p class="photo-foot" role="status" aria-live="polite">{{ photos.attaching() ? 'Đang gắn ảnh' : 'Đã gắn' }}: {{ progress.done }}/{{ progress.total }} ảnh</p>
+    }
+    @if (photos.persisted() && photos.dirty()) {
+      <p class="photo-foot" role="status">Thay đổi về ảnh sẽ được lưu khi bấm Lưu.</p>
+    }
     <details class="drive-panel">
       <summary>Nhập ảnh từ Drive hoặc tự ghép nguồn</summary>
       <p>Dán tối đa 8 link ảnh theo thứ tự bất kỳ. Khi nhập từ Drive, xem ảnh thu nhỏ và chọn vai trò trước khi xác nhận.</p>
@@ -36,7 +85,6 @@
             (click)="matchSources()">Tự ghép nguồn cho ảnh đã tải</button>
         }
       </div>
-      @if (drive.error()) { <p class="error" role="alert">{{ drive.error() }}</p> }
       @if (drive.view(); as batch) {
         <p role="status" aria-live="polite">
           {{ batch.state === 'CONFIRMED' ? 'Đã xác minh nguồn' : sourceState(batch.state) }}:
@@ -102,197 +150,107 @@
       }
     </details>
   }
-  @if (photos.error()) {
-    <p class="error" role="alert">{{ photos.error() }}</p>
-  }
-  @if (photos.expired() && !readonly()) {
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="writeLocked() || photos.processing()"
-      (click)="photos.renew()"
-    >
-      Tạo lại phiên ảnh, giữ các file đã chọn
-    </button>
-  }
-  <p role="status" aria-live="polite">{{ photos.announcement() }}</p>
-  @if (!readonly() && photos.pendingAttachments().length) {
-    <button type="button" [disabled]="writeLocked() || drive.active() || photos.processing()"
-      (click)="photos.commitAllLocal()">Gắn tất cả ảnh vào sách</button>
-  }
-  @if (photos.attachmentProgress(); as progress) {
-    <p role="status" aria-live="polite">{{ photos.attaching() ? 'Đang gắn ảnh' : 'Đã gắn' }}:
-      {{ progress.done }}/{{ progress.total }} ảnh</p>
-  }
-  @if (photos.attachmentError()) { <p class="error" role="alert">{{ photos.attachmentError() }}</p> }
-  <div class="photo-grid">
-    @for (row of photos.sorted(); track row.id; let i = $index) {
-      <article
-        class="photo-slot"
-        [class.unverified-source]="row.provider === 'LOCAL' && row.state === 'READY' && row.sourceStatus !== 'VERIFIED'"
-      >
-        <h3>{{ labels[row.role] }}</h3>
-        @if (row.preview) {
-          <div class="preview-wrap">
-          @defer (on viewport) {
-          <img
-            [src]="thumbnail(row)"
-            [alt]="row.alt || labels[row.role]"
-            width="240"
-            height="320"
-            loading="lazy"
-            decoding="async"
-            (error)="previewFailed(row.id)"
-            (load)="previewReady(row.id)"
-          />
-          @if(!previewLoaded()[row.id] && !failedPreviews()[row.id]){<p class="preview-loading" role="status">Đang tải ảnh xem trước…</p>}
-          } @placeholder {<div class="photo-placeholder" aria-hidden="true"></div>}
-          </div>
-          <button type="button" class="secondary view-photo" (click)="openPhoto(row,$event)">Xem ảnh lớn</button>
-          @if (failedPreviews()[row.id]) {
-            <p role="status">Chưa tải được ảnh xem trước.</p>
-            <button type="button" class="secondary" (click)="retryPreview(row)">Tải lại ảnh xem trước</button>
+
+  <dialog #viewer aria-labelledby="photo-viewer-title" (close)="openId.set(null)">
+    @if (current(); as row) {
+      <div class="viewer-heading">
+        <h3 id="photo-viewer-title">Ảnh {{ labels[row.role] }}</h3>
+        <button type="button" class="secondary photo-close" autofocus (click)="viewer.close()">Đóng</button>
+      </div>
+      <div class="viewer-body">
+        <div class="viewer-photo">
+          @if (preview(row); as src) {
+            <img [src]="largePhoto(src)" [alt]="row.alt || labels[row.role]" decoding="async" (error)="viewerFailed.set(true)" (load)="viewerLoaded.set(true)" />
           }
-        }
-        @if (row.file) {
-          <small>{{ row.file.name }}</small>
-        }
-        @if (row.large) {
-          <p class="warning">Ảnh nguồn lớn hơn 5 MB, đang dùng bản thu gọn.</p>
-        }
-        <p role="status">
-          {{
-            row.state === 'READY'
-              ? 'Đã tải ảnh'
-              : row.state === 'error'
-                ? 'Chưa tải được ảnh'
-                : row.state === 'preparing'
-                  ? 'Đang xử lý ảnh…'
-                  : row.state === 'queued'
-                    ? 'Đang chờ tải…'
-                    : 'Đang tải ảnh…'
-          }}
-        </p>
-        @if (row.state === 'uploading') {
-          <progress
-            [value]="row.progress"
-            max="100"
-            [attr.aria-label]="'Tiến trình tải ' + labels[row.role]"
-          ></progress>
-        }
-        @if (row.error) {
-          <p class="error" role="alert">{{ row.error }}</p>
-        }
-        @if (row.provider === 'LOCAL' && row.state === 'READY') {
-          @if (row.sourceStatus === 'VERIFIED') {
-            <p class="source-badge verified" role="status">
-              Đã xác minh nguồn@if (driveFileUrl(row.sourceFile); as url) {
-                · <a [href]="url" target="_blank" rel="noopener">{{ row.sourceFile }}</a>
-              }
-            </p>
-          } @else {
-            <p class="source-badge unverified" role="status">{{ sourceStatusLabel(row.sourceStatus) }}</p>
+          @if (viewerFailed()) {
+            <p role="status">Chưa tải được ảnh. <button type="button" class="secondary" (click)="retryPhoto(row)">Tải lại ảnh</button></p>
+          } @else if (!viewerLoaded()) {
+            <p role="status">Đang tải ảnh…</p>
           }
-        }
-        @if (!readonly()) {
-          <fieldset [disabled]="writeLocked() || drive.active() || row.sourceBusy || row.commitBusy">
-            <label class="admin-field"
-              ><span class="field-label">Vai trò ảnh</span><select
-                (change)="photos.assignRole(row.id, $any($event.target).value)"
-              >
-                @for (role of roles; track role) {
-                  <option [value]="role" [selected]="role === row.role">{{ labels[role] }}</option>
+        </div>
+        <div class="viewer-side">
+          @if (row.file) {
+            <small>{{ row.file.name }}</small>
+          }
+          @if (row.large) {
+            <p class="warning">Ảnh nguồn lớn hơn 5 MB, đang dùng bản thu gọn.</p>
+          }
+          @if (row.state !== 'READY' && row.state !== 'error') {
+            <p role="status">{{ stateText(row) }}</p>
+          }
+          @if (row.error) {
+            <p class="error" role="alert">{{ row.error }}</p>
+          }
+          @if (row.provider === 'LOCAL' && row.state === 'READY') {
+            @if (row.sourceStatus === 'VERIFIED') {
+              <p class="source-badge verified" role="status">
+                Đã xác minh nguồn@if (driveFileUrl(row.sourceFile); as url) {
+                  · <a [href]="url" target="_blank" rel="noopener">{{ row.sourceFile }}</a>
                 }
-              </select></label
-            >
-            <div class="actions">
-              <button
-                type="button"
-                class="secondary"
-                [disabled]="!photos.canRemove(row)"
-                (click)="photos.remove(row.id)"
-              >
-                Gỡ ảnh
-              </button>
-              <label
-                class="replace-action"
-                [class.disabled]="writeLocked() || drive.active() || row.sourceBusy || row.commitBusy || row.state !== 'READY' || row.pendingLocal"
-              >
-                Thay ảnh
-                <input
-                  type="file"
-                  [accept]="acceptedImages()"
-                  [disabled]="row.state !== 'READY' || row.pendingLocal"
-                  (change)="replace(row.id, $event)"
-                />
-              </label>
-            </div>
-            @if (row.state === 'error') {
-              <button type="button" [disabled]="photos.expired()" (click)="photos.retry(row.id)">
-                Thử lại ảnh này
-              </button>
+              </p>
+            } @else {
+              <p class="source-badge unverified" role="status">{{ sourceStatusLabel(row.sourceStatus) }}</p>
             }
-            @if (row.previous && row.state === 'error' && !row.uncertain) {
-              <button type="button" class="secondary" (click)="photos.keepPrevious(row.id)">
-                Giữ ảnh cũ
-              </button>
-            }
-            @if (row.provider === 'LOCAL' && row.state === 'READY') {
-              <label>
-                Nguồn Drive
-                <input type="text" maxlength="1024" [value]="sourceInputs()[row.id] ?? ''"
-                  placeholder="Dán link ảnh Drive hoặc File ID"
-                  (input)="setSource(row.id, $any($event.target).value)" />
-              </label>
-              <button type="button" class="secondary" [disabled]="!sourceInputs()[row.id]?.trim()"
-                (click)="photos.verifySource(row.id, sourceInputs()[row.id] ?? '')">
-                {{ row.sourceBusy ? 'Đang xác minh…' : 'Xác minh nguồn' }}
-              </button>
+          }
+          @if (!readonly()) {
+            <fieldset [disabled]="rowLocked(row)">
+              <label class="admin-field"
+                ><span class="field-label">Vai trò ảnh</span><select (change)="photos.assignRole(row.id, $any($event.target).value)">
+                  @for (role of roles; track role) {
+                    <option [value]="role" [selected]="role === row.role">{{ labels[role] }}</option>
+                  }
+                </select></label
+              >
+              <div class="actions">
+                <label class="replace-action" [class.disabled]="rowLocked(row) || row.state !== 'READY' || row.pendingLocal">
+                  Thay ảnh
+                  <input type="file" [accept]="acceptedImages()" [disabled]="row.state !== 'READY' || row.pendingLocal" (change)="replace(row, $event)" />
+                </label>
+                <button type="button" class="secondary" [disabled]="!photos.canRemove(row)" (click)="photos.remove(row.id)">Gỡ ảnh</button>
+                @if (row.state === 'error') {
+                  <button type="button" [disabled]="photos.expired()" (click)="photos.retry(row.id)">Thử lại ảnh này</button>
+                }
+                @if (row.previous && row.state === 'error' && !row.uncertain) {
+                  <button type="button" class="secondary" (click)="keepPrevious(row)">Giữ ảnh cũ</button>
+                }
+              </div>
               @if (row.pendingLocal) {
                 <p role="status">Ảnh chờ gắn vào sách.</p>
               }
-              @if (row.sourceError) { <p class="error" role="alert">{{ row.sourceError }}</p> }
-            }
-            <details>
-              <summary>Mô tả và nguồn ảnh</summary>
-              <label
-                >Mô tả ảnh<input
+              <label class="admin-field photo-alt"
+                ><span class="field-label">Mô tả ảnh</span><input
                   [value]="row.alt"
                   maxlength="300"
                   [disabled]="row.state !== 'READY'"
                   (input)="photos.setMetadata(row.id, 'alt', $any($event.target).value)"
               /></label>
-              <label
-                >Nguồn / ghi chú nội bộ<input
+              <label class="admin-field"
+                ><span class="field-label">Nguồn / ghi chú nội bộ</span><input
                   [value]="row.sourceRef"
                   maxlength="500"
                   [disabled]="row.state !== 'READY'"
                   (input)="photos.setMetadata(row.id, 'sourceRef', $any($event.target).value)"
               /></label>
-            </details>
-          </fieldset>
-        }
-      </article>
-    }
-  </div>
-  <dialog #viewer aria-labelledby="photo-viewer-title" (cancel)="closePhoto()" (close)="selectedPhoto.set(null)">
-    <div class="viewer-heading">
-      <h3 id="photo-viewer-title">Xem ảnh chi tiết</h3>
-      <button type="button" (click)="closePhoto()" autofocus>Đóng ảnh</button>
-    </div>
-    @if(selectedPhoto();as photo) {
-      <img class="large-photo" [src]="photo.src" [alt]="photo.alt" decoding="async" (error)="viewerFailed.set(true)" (load)="viewerLoaded.set(true)" />
-      @if(!viewerLoaded() && !viewerFailed()){<p class="viewer-loading" role="status">Đang tải ảnh chi tiết…</p>}
-      @if(viewerFailed()) {
-        <p role="status">Chưa tải được ảnh chi tiết.</p>
-        <button type="button" class="secondary" (click)="retryLargePhoto()">Tải lại ảnh chi tiết</button>
-      }
+              @if (row.provider === 'LOCAL' && row.state === 'READY') {
+                <label class="admin-field"
+                  ><span class="field-label">Nguồn Drive</span><input
+                    type="text"
+                    maxlength="1024"
+                    [value]="sourceInputs()[row.id] ?? ''"
+                    placeholder="Dán link ảnh Drive hoặc File ID"
+                    (input)="setSource(row.id, $any($event.target).value)"
+                /></label>
+                <button type="button" class="secondary" [disabled]="!sourceInputs()[row.id]?.trim()" (click)="photos.verifySource(row.id, sourceInputs()[row.id] ?? '')">
+                  {{ row.sourceBusy ? 'Đang xác minh…' : 'Xác minh nguồn' }}
+                </button>
+              }
+              @if (row.sourceError) {
+                <p class="error" role="alert">{{ row.sourceError }}</p>
+              }
+            </fieldset>
+          }
+        </div>
+      </div>
     }
   </dialog>
-  @if (photos.persisted() && photos.dirty()) {
-    <p role="status">
-      Thứ tự và thông tin ảnh đang sửa sẽ áp dụng khi chọn Lưu thay đổi. Ảnh tải mới được lưu riêng
-      từng ảnh.
-    </p>
-  }
 </section>

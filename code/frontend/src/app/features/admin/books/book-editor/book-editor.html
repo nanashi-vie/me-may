@@ -1,63 +1,149 @@
-<div class="editor-layout" [class.with-queue]="(routeBookId() || book()) && editable()">
+<div class="editor-layout" [class.with-queue]="withQueue() && !queuePrefs.closed()">
 <div class="editor-main">
-<div class="heading-row">
-  <div class="admin-title-row">
-    <a
-      class="admin-back-btn"
-      routerLink="/admin/sach"
-      queryParamsHandling="preserve"
-      aria-label="Quay lại danh sách sách"
-      title="Quay lại danh sách sách"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-    </a>
-    <h1>{{ book() ? (editable() ? 'Chỉnh sửa sách' : 'Thông tin sách') : (routeBookId() ? 'Chỉnh sửa sách' : 'Thêm sách') }}</h1>
+<header class="editor-bar">
+  <a
+    class="admin-back-btn"
+    routerLink="/admin/sach"
+    queryParamsHandling="preserve"
+    aria-label="Quay lại danh sách sách"
+    title="Quay lại danh sách sách"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+  </a>
+  <div class="editor-name">
+    <h1 [title]="book()?.title ?? ''">{{ book() ? book()?.title || 'Chưa có tên' : routeBookId() ? 'Sửa sách' : 'Thêm sách' }}</h1>
+    <p>
+      @if (book(); as b) {
+        <span class="code">{{ b.bookCode }}</span>
+        <span class="chip" [class.on]="b.publication === 'PUBLISHED'">{{ publicationLabel() }}</span>
+        <span class="chip" [class.on]="b.availability === 'AVAILABLE'">{{ b.availability === 'AVAILABLE' ? 'Còn hàng' : 'Hết hàng' }}</span>
+      } @else if (!routeBookId()) {
+        Mã tự sinh khi lưu
+      }
+    </p>
   </div>
-  <span class="code">{{ book()?.bookCode || 'Mã tự sinh khi lưu' }}</span>
-</div>
+  <div class="editor-tools">
+    @if (withQueue()) {
+      <button type="button" class="secondary queue-open" [class.only-narrow]="!queuePrefs.closed()"
+        [title]="queuePrefs.next() ? 'Lưu xong sẽ mở cuốn tiếp theo' : ''" (click)="showQueue()">
+        Hàng chờ{{ queuePrefs.next() ? ' · tự mở' : '' }}
+      </button>
+    }
+    @if (editable()) {
+      <div class="save-actions">
+        <button type="submit" form="book-form" [class.secondary]="book()?.publication !== 'PUBLISHED'" [disabled]="formDisabled()">
+          {{ busy() && saveAction() === 'save' ? 'Đang lưu…' : 'Lưu' }}
+        </button>
+        @if (book()?.publication !== 'PUBLISHED') {
+          <button type="button" [disabled]="formDisabled()" (click)="save(true)">
+            {{ busy() && saveAction() === 'publish' ? 'Đang xuất bản…' : 'Lưu và xuất bản' }}
+          </button>
+        }
+      </div>
+    }
+    <app-action-menu label="Thao tác khác với sách" [items]="menuItems()" [disabled]="busy() || loading()" (pick)="pickMenu($event)" />
+  </div>
+</header>
+
 @if (loading()) {
   <p role="status">Đang tải…</p>
 }
-@if (error()) {
-  <p class="error" role="alert" tabindex="-1">{{ error() }}</p>
+@if (loadFailed()) {
+  <p class="notice">Chưa tải được sách này. <button type="button" class="secondary" [disabled]="loading()" (click)="load(routeBookId()!)">Tải lại</button></p>
 }
-@if (notice()) {
-  <p role="status">{{ notice() }}</p>
+@if (needsLogin()) {
+  <section class="admin-card reauth">
+    <h2>Đăng nhập lại</h2>
+    <p>Nội dung chưa lưu được giữ trong bộ nhớ của tab này.</p>
+    <form [formGroup]="loginForm" (ngSubmit)="loginAgain()">
+      <label class="admin-field"
+        ><span class="field-label">Email</span><input type="email" formControlName="email" autocomplete="username" required /></label
+      ><label class="admin-field"
+        ><span class="field-label">Mật khẩu</span><input
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          required /></label
+      ><button type="submit" [disabled]="busy()">Đăng nhập</button>
+    </form>
+  </section>
 }
 @if (createUncertain()) {
-  <p>
-    <a href="/admin/sach" target="_blank" rel="noopener">Mở danh sách để kiểm tra sách vừa tạo</a>.
-    Nội dung hiện tại vẫn được giữ.
-    <button type="button" [disabled]="busy()" (click)="retryCreate()">Kiểm tra và thử lại lần lưu này</button>
+  <p class="notice">
+    Chưa rõ sách đã được tạo hay chưa. <a href="/admin/sach" target="_blank" rel="noopener">Mở danh sách để kiểm tra sách vừa tạo ↗</a>
+    <button type="button" class="secondary" [disabled]="busy()" (click)="retryCreate()">Kiểm tra và thử lại lần lưu này</button>
   </p>
 }
-@if(updateUncertain()) {
-  <p role="status">Chưa xác định kết quả lưu. <button type="button" class="secondary" [disabled]="busy()" (click)="reconcileUpdate()">Kiểm tra kết quả lưu</button></p>
+@if (updateUncertain()) {
+  <p class="notice">Chưa xác định kết quả lưu. <button type="button" class="secondary" [disabled]="busy()" (click)="reconcileUpdate()">Kiểm tra kết quả lưu</button></p>
 }
-@if (book(); as b) {
-  <p>
-    Trạng thái:
-    {{ b.publication === 'PUBLISHED' ? 'Công khai' : 'Ẩn' }} ·
-    {{ b.availability === 'AVAILABLE' ? 'Còn hàng' : 'Hết hàng' }} · Phiên bản {{ b.version }}
-  </p>
-  <a [href]="'/admin/sach/' + b.id" target="_blank" rel="noopener">Mở bản đã lưu trong tab khác</a>
+@if (conflict() && book()) {
+  <p class="notice">Sách đã được sửa ở nơi khác. Nội dung đang sửa vẫn được giữ. <a [href]="'/admin/sach/' + book()!.id" target="_blank" rel="noopener">Mở bản đã lưu trong tab khác ↗</a></p>
 }
+@if (!editable() && !loadFailed()) {
+  <p class="muted">Chỉ chủ tiệm được thêm và sửa sách. Tài khoản STAFF chỉ xem.</p>
+}
+
 @if (!routeBookId() || book()) {
-<button type="button" class="secondary" [disabled]="formDisabled()" (click)="loadMetadata(true)">Làm mới thể loại và bộ sưu tập</button>
-<form [formGroup]="form" (ngSubmit)="save()" class="book-form admin-card">
-  <app-book-media-panel [readonly]="!editable()" [disabled]="formDisabled()" />
-  <fieldset [disabled]="formDisabled()">
-    <legend>Thông tin cuốn sách</legend>
+<div class="admin-card">
+  <app-book-media-panel [readonly]="!editable()" [disabled]="formDisabled()" [lacking]="bad('FRONT') || bad('BACK')" />
+  @if (book()?.publication !== 'PUBLISHED' && editable()) {
+    <label class="confirmation" [class.lacking]="bad('confirmed')"><input type="checkbox" [checked]="confirmed()" [disabled]="formDisabled()" (change)="confirmed.set($any($event.target).checked)" />Tôi xác nhận bộ ảnh đúng với mục sách này.</label>
+  }
+</div>
+<form id="book-form" [formGroup]="form" (ngSubmit)="save()">
+  <fieldset class="admin-card" [disabled]="formDisabled()">
+    <h2>Thông tin chính</h2>
     <div class="fields">
-      <label class="admin-field field-title" [class.has-error]="!!titleWarning() || !!fields()['title'] || (form.controls.title.invalid && form.controls.title.touched)"><span class="field-label">Tên sách</span><input formControlName="title" maxlength="300" aria-describedby="title-warning" /><small id="title-warning" class="helper-text" aria-live="polite">{{ fields()['title']?.join(' ') || (form.controls.title.invalid ? 'Tên sách tối đa 300 ký tự.' : titleWarning()) }}</small></label>
-      <label class="admin-field field-isbn"><span class="field-label">ISBN <small>(nếu có)</small></span><input formControlName="isbn" maxlength="32" /></label>
-      <label class="admin-field field-publisher"><span class="field-label">Nhà xuất bản <small>(nếu có)</small></span><input formControlName="publisher" maxlength="200" /></label>
-      <label class="admin-field field-author"><span class="field-label">Tác giả <small>(nếu có)</small></span><input formControlName="author" maxlength="200" /></label>
-      <label class="admin-field field-language"><span class="field-label">Ngôn ngữ</span><input formControlName="language" maxlength="50" /></label>
+      <label class="admin-field field-title" [class.has-error]="!!titleWarning() || bad('title')"><span class="field-label">Tên sách</span><input formControlName="title" maxlength="300" aria-describedby="title-warning" /><small id="title-warning" class="helper-text" aria-live="polite">{{ fields()['title']?.join(' ') || (form.controls.title.invalid ? 'Tên sách tối đa 300 ký tự.' : titleWarning()) }}</small></label>
+      <label class="admin-field field-isbn" [class.has-error]="bad('isbn')"><span class="field-label">ISBN <small>(nếu có)</small></span><input formControlName="isbn" maxlength="32" /></label>
+      <label class="admin-field field-publisher" [class.has-error]="bad('publisher')"><span class="field-label">Nhà xuất bản <small>(nếu có)</small></span><input formControlName="publisher" maxlength="200" /></label>
+      <label class="admin-field field-author" [class.has-error]="bad('author')"><span class="field-label">Tác giả <small>(nếu có)</small></span><input formControlName="author" maxlength="200" /></label>
+      <label class="admin-field field-language" [class.has-error]="bad('language')"><span class="field-label">Ngôn ngữ</span><input formControlName="language" maxlength="50" /></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="admin-card" [disabled]="formDisabled()">
+    <h2>Giá và kho</h2>
+    <div class="fields">
+      <label class="admin-field field-weight" [class.has-error]="bad('weightG')"><span class="field-label">Trọng lượng (g)</span><input type="number" formControlName="weightG" (input)="calculatePrices()" min="1" step="1" /></label>
+      <label class="admin-field field-unit-price" [class.has-error]="bad('unitPricePerKgVnd')"><span class="field-label">Đơn giá/kg (đ) <small>(nếu có)</small></span><input type="text" inputmode="numeric" appVndInput formControlName="unitPricePerKgVnd" (input)="calculatePrices()" /></label>
+      <label class="admin-field field-price-min" [class.has-error]="bad('priceMinVnd')"><span class="field-label">Giá từ (đ)</span><input type="text" inputmode="numeric" appVndInput formControlName="priceMinVnd" (input)="priceEdited('min')" (blur)="finishPrice('min')" min="1" max="999999999999" step="1" /></label>
+      <label class="admin-field field-price-max" [class.has-error]="bad('priceMaxVnd')"><span class="field-label">Giá đến (đ)</span><input type="text" inputmode="numeric" appVndInput formControlName="priceMaxVnd" (input)="priceEdited('max')" (blur)="finishPrice('max')" min="1" max="999999999999" step="1" /></label>
+      <p class="hint" [class.error]="!!pricingError()">{{ pricingError() || (form.hasError('priceMaxVnd') && form.touched ? 'Giá từ phải nhỏ hơn hoặc bằng giá đến.' : 'Đổi đơn giá hoặc trọng lượng sẽ tính lại hai mức giá. ' + priceNote) }}</p>
+      <label class="admin-field field-stock" [class.has-error]="bad('stock')"><span class="field-label">Tồn kho</span><input type="number" formControlName="stock" min="0" [max]="stockLimit()" step="1" />@if (bad('stock')) {<small class="helper-text">Nhập số nguyên từ 0 đến {{ stockLimit() }}.</small>}</label>
+      <div class="field-box">
+        <div class="admin-field">
+          <span id="book-storage-box-label" class="field-label">Nơi lưu trữ</span>
+          <select id="book-storage-box" aria-labelledby="book-storage-box-label" formControlName="storageBoxNumber">
+            <option [ngValue]="null">Chưa phân thùng</option>
+            @for (number of storageBoxes(); track number) {
+              <option [ngValue]="number">Thùng {{ number }}</option>
+            }
+          </select>
+        </div>
+        @if (editable()) {
+          @if (addingBox()) {
+            <label class="admin-field new-box"><span class="field-label">Số thùng</span><input #boxNumber id="new-storage-box" type="number" min="1" max="2147483647" step="1"
+              (keydown.enter)="$event.preventDefault(); createStorageBox(boxNumber.value)" /></label>
+            <button type="button" [disabled]="boxBusy() || busy()" (click)="createStorageBox(boxNumber.value)">Tạo thùng</button>
+            <button type="button" class="secondary" [disabled]="boxBusy()" (click)="addingBox.set(false)">Hủy</button>
+          } @else {
+            <button type="button" class="secondary" [disabled]="busy()" (click)="addingBox.set(true)">Thêm thùng</button>
+          }
+        }
+      </div>
+      <p class="hint">Tồn 0 là hết hàng. Tự cập nhật tồn sau khi bán hoặc nhập thêm sách.</p>
+    </div>
+  </fieldset>
+
+  <fieldset class="admin-card" [disabled]="formDisabled()">
+    <h2>Phân loại</h2>
+    <div class="fields">
       <div
         class="admin-field custom-dropdown field-category"
         [class.is-open]="openMenu() === 'category'"
-        [class.has-error]="(form.hasError('binding') || fields()['categoryCode'] || fields()['binding']) && form.touched"
+        [class.has-error]="bad('categoryCode') || bad('binding')"
       >
         <span class="field-label">Thể loại</span>
         <select class="sr-only-native-select" formControlName="categoryCode" tabindex="-1" aria-hidden="true">
@@ -169,84 +255,6 @@
           <small class="helper-text" id="binding-error">{{ fields()['binding'][0] }}</small>
         }
       </div>
-      <label class="admin-field field-weight"><span class="field-label">Trọng lượng sách (g)</span><input type="number" formControlName="weightG" (input)="calculatePrices()" min="1" step="1" />@if (book()?.weightG == null) { <small class="helper-text">Chưa cập nhật</small> }</label>
-      <label class="admin-field field-unit-price" [class.has-error]="form.controls.unitPricePerKgVnd.invalid && form.controls.unitPricePerKgVnd.touched"><span class="field-label">Đơn giá/kg (đ) <small>(nếu có)</small></span><input type="text" inputmode="numeric" appVndInput formControlName="unitPricePerKgVnd" (input)="calculatePrices()" /><small class="helper-text">{{ pricingError() || 'Đổi đơn giá hoặc trọng lượng sẽ tính lại hai mức giá.' }}</small></label>
-      <label class="admin-field field-price-min" [class.has-error]="form.hasError('priceMaxVnd') && form.touched"
-        ><span class="field-label">Giá từ (đ)</span><input
-          type="text" inputmode="numeric" appVndInput
-          formControlName="priceMinVnd" (input)="priceEdited('min')" (blur)="finishPrice('min')"
-          min="1"
-          max="999999999999"
-          step="1"
-        />@if (priceNote) { <small class="helper-text">{{ priceNote }}</small> }</label
-      ><label class="admin-field field-price-max" [class.has-error]="form.hasError('priceMaxVnd') && form.touched"><span class="field-label">Giá đến (đ)</span><input type="text" inputmode="numeric" appVndInput formControlName="priceMaxVnd" (input)="priceEdited('max')" (blur)="finishPrice('max')" min="1" max="999999999999" step="1" />@if (form.hasError('priceMaxVnd') && form.touched) { <small class="helper-text">Giá từ phải nhỏ hơn hoặc bằng giá đến.</small> }</label>
-    </div>
-    <div class="stock-editor">
-      <div class="stock-fields">
-        <label class="admin-field field-stock"><span class="field-label">Tồn kho</span><input type="number" formControlName="stock" min="0" [max]="stockLimit()" step="1" />
-        @if (form.controls.stock.invalid && form.controls.stock.touched) {<small class="helper-text">Nhập tồn kho nguyên từ 0 đến {{stockLimit()}}.</small>}</label>
-        <div class="storage-box-editor">
-          <div class="admin-field">
-            <span id="book-storage-box-label" class="field-label">Nơi lưu trữ</span>
-            <select id="book-storage-box" aria-labelledby="book-storage-box-label" formControlName="storageBoxNumber">
-              <option [ngValue]="null">Chưa phân thùng</option>
-              @for (number of storageBoxes(); track number) {
-                <option [ngValue]="number">Thùng {{ number }}</option>
-              }
-            </select>
-          </div>
-          @if (editable()) {
-            @if (addingBox()) {
-              <label for="new-storage-box">Số thùng</label>
-              <input #boxNumber id="new-storage-box" type="number" min="1" max="2147483647" step="1"
-                (keydown.enter)="$event.preventDefault(); createStorageBox(boxNumber.value)" />
-              @if (boxNumber.valueAsNumber > 0 && boxNumber.validity.valid) {
-                <small>Thùng {{ boxNumber.valueAsNumber }}</small>
-              }
-              <button type="button" [disabled]="boxBusy() || busy()" (click)="createStorageBox(boxNumber.value)">Tạo thùng</button>
-              <button type="button" [disabled]="boxBusy()" (click)="addingBox.set(false); boxError.set('')">Hủy</button>
-            } @else {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="addingBox.set(true)">Thêm thùng</button>
-            }
-          }
-          @if (boxError()) { <span role="alert">{{ boxError() }}</span> }
-        </div>
-      </div>
-      <small>Tồn 0 là hết hàng. Chủ tiệm tự cập nhật tồn sau khi bán hoặc nhập thêm sách.</small>
-    </div>
-    <fieldset class="choices">
-      <legend>Độ tuổi <small>(có thể chọn nhiều)</small></legend>
-      @for (age of taxonomy().ageGroups; track age.code) {
-        <label
-          ><input
-            type="checkbox"
-            [checked]="form.controls.ageGroups.value.includes(age.code)"
-            (change)="toggleAge(age.code, $any($event.target).checked)"
-          />{{ age.label }}</label
-        >
-      }
-    </fieldset>
-    <fieldset class="choices feature-choices">
-      <legend>Đặc điểm sách <small>({{form.controls.featureCodes.value.length}}/3)</small></legend>
-      @for(feature of featureOptions();track feature.code) {
-        <div class="feature-choice">
-          <label><input type="checkbox" [checked]="form.controls.featureCodes.value.includes(feature.code)"
-            [disabled]="formDisabled() || (!form.controls.featureCodes.value.includes(feature.code) && form.controls.featureCodes.value.length >= 3)"
-            (change)="toggleFeature(feature.code,$any($event.target).checked)" />{{feature.label}}</label>
-          @if(form.controls.featureCodes.value.includes(feature.code)) {
-            @if(form.controls.featureCodes.value[0] === feature.code) {<small>Nổi bật trên thẻ sách</small>}
-            @else {<button type="button" class="secondary" (click)="prioritizeFeature(feature.code)">Đặt nổi bật</button>}
-          }
-        </div>
-      }
-      <p class="muted">Nếu cơ chế tương tác bị hỏng, ghi rõ tình trạng trong mô tả sách.</p>
-    </fieldset>
-    <label class="admin-field"
-      ><span class="field-label">Ghi chú nội bộ <small>(không bắt buộc)</small></span><textarea formControlName="internalNote" maxlength="4000" rows="3"></textarea></label
-    ><label class="admin-field"
-      ><span class="field-label">Mô tả sách</span><textarea formControlName="description" maxlength="10000" rows="5"></textarea>
-    </label>
-    <div class="fields-meta">
       <div
         class="admin-field custom-dropdown field-reading"
         [class.is-open]="openMenu() === 'reading'"
@@ -301,136 +309,63 @@
             }
           </div>
         }
-        @if (readingNote) { <small class="helper-text">{{ readingNote }}</small> }
       </div>
-      <label class="admin-field field-video"
-        ><span class="field-label">Link video đọc sách <small>(không bắt buộc)</small></span><input
-          formControlName="readingVideoUrl"
-          type="url"
-          placeholder="https://…"
-          maxlength="2048"
-      /></label>
+      <p class="hint">{{ readingNote }}</p>
     </div>
-    <fieldset class="choices">
-      <legend>Chủ đề</legend>
+    <div class="pills" role="group" aria-labelledby="age-title">
+      <h3 id="age-title">Độ tuổi</h3>
+      <div>
+      @for (age of taxonomy().ageGroups; track age.code) {
+        <label class="pill"><input type="checkbox" [checked]="form.controls.ageGroups.value.includes(age.code)" (change)="toggleAge(age.code, $any($event.target).checked)" />{{ age.label }}</label>
+      }
+      </div>
+    </div>
+    <div class="pills" role="group" aria-labelledby="feature-title">
+      <h3 id="feature-title">Đặc điểm <small>{{ form.controls.featureCodes.value.length }}/3</small></h3>
+      <div>
+      @for (feature of featureOptions(); track feature.code) {
+        @let place = form.controls.featureCodes.value.indexOf(feature.code);
+        <span class="pill" [class.off]="place < 0 && form.controls.featureCodes.value.length >= 3">
+          <label><input type="checkbox" [checked]="place >= 0"
+            [disabled]="formDisabled() || (place < 0 && form.controls.featureCodes.value.length >= 3)"
+            (change)="toggleFeature(feature.code, $any($event.target).checked)" />{{ feature.label }}</label>
+          @if (place === 0) {
+            <span class="star" role="img" aria-label="Nổi bật trên thẻ sách" title="Nổi bật trên thẻ sách">★</span>
+          } @else if (place > 0) {
+            <button type="button" class="star" [attr.aria-label]="'Đặt nổi bật: ' + feature.label" title="Đặt nổi bật trên thẻ sách" (click)="prioritizeFeature(feature.code)">☆</button>
+          }
+        </span>
+      }
+      <p class="hint">★ là đặc điểm hiện trên thẻ sách. Nếu cơ chế tương tác bị hỏng, ghi rõ trong mô tả sách.</p>
+      </div>
+    </div>
+    <div class="pills" role="group" aria-labelledby="topic-title">
+      <h3 id="topic-title">Chủ đề</h3>
+      <div>
       @for (t of availableTopics(); track t.id) {
-        <label
-          ><input
-            type="checkbox"
-            [checked]="form.controls.topicIds.value.includes(t.id)"
-            (change)="toggleTopic(t.id, $any($event.target).checked)"
-          />{{ t.name }} {{ t.active ? '' : '(Ẩn)' }}</label
-        >
+        <label class="pill"><input type="checkbox" [checked]="form.controls.topicIds.value.includes(t.id)" (change)="toggleTopic(t.id, $any($event.target).checked)" />{{ t.name }}{{ t.active ? '' : ' (Ẩn)' }}</label>
       } @empty {
-        <p class="muted">Chưa có chủ đề để chọn.</p>
+        <p class="hint">Chưa có chủ đề để chọn.</p>
       }
-    </fieldset>
+      </div>
+    </div>
   </fieldset>
-  @for (entry of fieldErrors(); track entry.key) {
-    <p class="error">{{ entry.key }}: {{ entry.message }}</p>
-  }
-  @if (book()?.publication !== 'PUBLISHED' && editable()) {
-    <label class="confirmation"><input type="checkbox" [checked]="confirmed()" [disabled]="formDisabled()" (change)="confirmed.set($any($event.target).checked)" />Tôi xác nhận bộ ảnh đúng với mục sách này.</label>
-  }
-  @if (editable()) {
-  <div class="save-actions">
-    <button type="submit" [class.secondary]="book()?.publication !== 'PUBLISHED'" [disabled]="formDisabled() || photos.pending()">
-      {{ busy() && saveAction() === 'save' ? 'Đang lưu…' : 'Lưu thay đổi' }}
-    </button>
-    @if(book()) {
-      <button type="button" class="secondary" [disabled]="formDisabled() || photos.pending()" (click)="save(false,false,true)">Lưu thay đổi và quay lại</button>
-      @if(missingQueue()) {
-        <button type="button" class="secondary" [disabled]="formDisabled() || photos.pending()" (click)="save(false,true)">Lưu và mở cuốn tiếp theo</button>
-      }
-    }
-    @if(book()?.publication !== 'PUBLISHED') {
-      <button type="button" [disabled]="formDisabled() || photos.pending()" (click)="save(true)">
-        {{ busy() && saveAction() === 'publish' ? 'Đang lưu và xuất bản…' : 'Lưu và xuất bản' }}
-      </button>
-      @if(book() && !book()?.publishedAt) {
-        <button type="button" class="secondary" [disabled]="formDisabled() || photos.pending()" (click)="save(true,true)">Xuất bản và mở cuốn tiếp theo</button>
-      }
-    }
-  </div>
-  <p class="publication-state" role="status">{{publicationLabel()}}</p>
-  }
-  @if (!editable()) {
-    <p class="muted">Chỉ chủ tiệm được thêm và sửa sách. Tài khoản STAFF chỉ xem.</p>
-  }
+
+  <fieldset class="admin-card" [disabled]="formDisabled()">
+    <h2>Nội dung</h2>
+    <div class="fields">
+      <label class="admin-field field-description" [class.has-error]="bad('description')"><span class="field-label">Mô tả sách</span><textarea formControlName="description" maxlength="10000" rows="4"></textarea></label>
+      <label class="admin-field field-note" [class.has-error]="bad('internalNote')"><span class="field-label">Ghi chú nội bộ <small>(nếu có)</small></span><textarea formControlName="internalNote" maxlength="4000" rows="4"></textarea></label>
+      <label class="admin-field field-video" [class.has-error]="bad('readingVideoUrl')"><span class="field-label">Link video đọc sách <small>(nếu có)</small></span><input formControlName="readingVideoUrl" type="url" placeholder="https://…" maxlength="2048" />@if (bad('readingVideoUrl')) {<small class="helper-text">Dán link đầy đủ, bắt đầu bằng https://</small>}</label>
+    </div>
+  </fieldset>
 </form>
 }
-@if (needsLogin()) {
-  <section class="reauth">
-    <h2>Đăng nhập lại</h2>
-    <p>Nội dung chưa lưu được giữ trong bộ nhớ của tab này.</p>
-    <form [formGroup]="loginForm" (ngSubmit)="loginAgain()">
-      <label class="admin-field"
-        ><span class="field-label">Email</span><input type="email" formControlName="email" autocomplete="username" required /></label
-      ><label class="admin-field"
-        ><span class="field-label">Mật khẩu</span><input
-          type="password"
-          formControlName="password"
-          autocomplete="current-password"
-          required /></label
-      ><button type="submit" [disabled]="busy()">Đăng nhập</button>
-    </form>
-  </section>
-}
-
 @if (book(); as saved) {
-  <div class="admin-card editor-status-card">
-  <p>
-    <a [routerLink]="['/admin/sach', saved.id, 'xem-truoc']" target="_blank" rel="noopener"
-      >Xem trước nội dung đã lưu ↗</a
-    >
-  </p>
-  <app-book-status-actions
-    [allowPublish]="false"
-    [book]="saved"
-    [role]="auth.user()?.role"
-    [dirty]="form.dirty || mediaDirty()"
-    [disabled]="formDisabled() || photos.pending()"
-    (changed)="accept($event)"
-    (failed)="fail($event)"
-    (busyChange)="otherBusy.set($event)"
-  /><app-book-audit-panel [bookId]="saved.id" [version]="saved.version" (failed)="fail($event)" />
-  </div>
+  <app-book-audit-panel class="admin-card" [bookId]="saved.id" [version]="saved.version" (failed)="fail($event, 'Chưa tải được lịch sử.')" />
 }
 </div>
-@if ((routeBookId() || book()) && editable()) {
-  <aside class="unpublished-sidebar" aria-label="Hàng chờ sách">
-    <ng-container [ngTemplateOutlet]="queueContent" />
-  </aside>
-  <button type="button" class="secondary unpublished-toggle" (click)="queueDialog.showModal()">
-    Hàng chờ sách
-  </button>
-  <dialog #queueDialog class="unpublished-dialog" aria-label="Hàng chờ sách">
-    <button type="button" class="secondary" autofocus (click)="queueDialog.close()">Đóng danh sách</button>
-    <ng-container [ngTemplateOutlet]="queueContent" />
-  </dialog>
-  <ng-template #queueContent>
-    <div class="queue-tabs" role="group" aria-label="Nhóm hàng chờ">
-      <button type="button" class="secondary" [attr.aria-pressed]="!missingQueue()" (click)="chooseQueue(false)">Chưa xuất bản</button>
-      <button type="button" class="secondary" [attr.aria-pressed]="missingQueue()" (click)="chooseQueue(true)">Thiếu thông tin</button>
-    </div>
-    <h2>{{ missingQueue() ? 'Thiếu thông tin' : 'Chưa xuất bản' }} @if(queueTotal() !== null) { ({{ queueTotal() }}) }</h2>
-    <form (submit)="$event.preventDefault(); loadQueue()">
-      <label>Tên hoặc mã sách <input type="search" maxlength="200" [formControl]="queueSearch" /></label>
-      <button type="submit" class="secondary">Tìm</button>
-    </form>
-    @if (queueError()) { <p role="alert">{{ queueError() }}</p> }
-    @if (queue(); as pending) {
-      <ul>
-        @for (item of pending.items; track item.id) {
-          <li>
-            @if(item.id === book()?.id) { <strong aria-current="page">{{ item.title || 'Chưa có tên' }} · {{ item.bookCode }}</strong> }
-            @else { <a [routerLink]="['/admin/sach',item.id]" queryParamsHandling="preserve" (click)="queueDialog.close()">{{ item.title || 'Chưa có tên' }} · {{ item.bookCode }}</a> }
-            @if (item.missingFields?.length) { <small>Thiếu {{ item.missingFields?.join(' · ') }}</small> }
-          </li>
-        } @empty { <li>Không có sách phù hợp.</li> }
-      </ul>
-      <app-pagination [page]="pending.page" [totalPages]="pending.totalPages" [disabled]="queueLoading() || formDisabled()" (pageChange)="loadQueue($event)" />
-    }
-  </ng-template>
+@if (withQueue()) {
+  <app-book-queue [bookId]="routeBookId() ?? book()?.id ?? null" [disabled]="formDisabled()" />
 }
 </div>

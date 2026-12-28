@@ -5,7 +5,6 @@ import { vi } from 'vitest';
 import { BookList } from './book-list/book-list';
 import { BookApi } from './book-api';
 import { TopicApi } from '../topics/topic-api';
-import { BookStatusActions } from './book-status-actions/book-status-actions';
 import { AuthService } from '../../../core/auth/auth.service';
 import { testBook } from './book-test-fixture';
 describe('Imported books awaiting publication',()=>{
@@ -20,11 +19,5 @@ describe('Imported books awaiting publication',()=>{
     expect(list).toHaveBeenCalledWith(expect.objectContaining({unpublishedOnly:true}));
     expect(f.nativeElement.textContent).toContain('Chưa xuất bản');expect(f.nativeElement.textContent).toContain('Chưa có ảnh');
     expect(f.nativeElement.querySelector('tbody tr td:nth-child(4)').textContent.trim()).toBe('3');
-  });
-  it('distinguishes first publication from restoring a previously published book',()=>{
-    TestBed.configureTestingModule({providers:[{provide:BookApi,useValue:{ storageBoxes: () => of([]), }}]});
-    const f=TestBed.createComponent(BookStatusActions);f.componentRef.setInput('book',testBook());f.componentRef.setInput('role','OWNER');f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('Xuất bản');expect(f.nativeElement.textContent).not.toContain('Hiện sách');
-    f.componentRef.setInput('book',{...testBook(),publishedAt:'2026-10-30T00:00:00Z'});f.detectChanges();expect(f.nativeElement.textContent).toContain('Hiện sách');
   });
 });

@@ -123,3 +123,20 @@ it('keeps a message shown by the action itself', () => {
   fixture.nativeElement.querySelector('.toast-action').click();
   expect(text()).toContain('Hai');
 });
+
+it('shows what is missing in red, longer than a success, and once', () => {
+  const toast = TestBed.inject(Toast);
+  const { fixture, all } = host();
+  toast.show('Đã lưu.');
+  toast.error('Còn thiếu: Giá từ');
+  toast.error('Còn thiếu: Giá từ');
+  expect(all()).toEqual(['Còn thiếu: Giá từ', 'Đã lưu.']);
+  const [missing, saved] = [...fixture.nativeElement.querySelectorAll('.toast')] as HTMLElement[];
+  expect(missing.classList.contains('error')).toBe(true);
+  expect(missing.querySelector('.toast-icon')!.textContent).toBe('!');
+  expect(saved.classList.contains('error')).toBe(false);
+  vi.advanceTimersByTime(5000);
+  expect(all()).toEqual(['Còn thiếu: Giá từ']);
+  vi.advanceTimersByTime(3000);
+  expect(all()).toEqual([]);
+});

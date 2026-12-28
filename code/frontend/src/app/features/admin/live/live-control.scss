@@ -3,11 +3,7 @@
   --live: var(--admin-danger, #d92d20);
   --live-dark: var(--admin-danger-hover, #b42318);
   display: block;
-  position: sticky;
-  /* Sticking starts inside the padding of the sidebar. Its 1.25rem at the top (open and collapsed) must not stay a gap where the menu shows. */
-  top: -1.25rem;
-  z-index: 1; /* over the menu that scrolls under it */
-  flex-shrink: 0;
+  flex-shrink: 0; /* only the menu under it scrolls */
   margin: -0.5rem 0 0.5rem;
   padding-block: 0.5rem;
   background: #fff;
@@ -108,7 +104,7 @@ button {
   width: 40px;
   padding: 0;
 }
-/* Fixed like the submenus, because the scrolling sidebar would cut it off. */
+/* Fixed like the submenus, because the sidebar would cut it off. */
 .live-panel {
   position: fixed;
   z-index: 60;
@@ -124,7 +120,6 @@ button {
   box-shadow: 0 10px 28px rgb(16 24 40 / 16%);
 }
 :host(.is-bar) {
-  position: static; /* the bar around it sticks */
   margin: 0;
   padding: 0;
 

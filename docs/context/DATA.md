@@ -262,6 +262,8 @@ Taxonomy public/admin/form/filter và importer cùng dùng9thểloại sau migra
 FileExcel gốc user giữ nguyên; danh sách dropdown trong file đó vẫn do chủ chỉnh,
 website/API đã nhận các nhãn/code mới. Không tự sửa workbook khi đổi taxonomyDB.
 
+V60 (27/12) thêm `OTHER` "Khác" (`khac`, 9) với `order_only = true`: chỉ cho dòng Sách ngoài trong đơn, không phải thể loại của sách. [Contract](../product/ORDER_ITEMS.md).
+
 ## Đặc điểm sách và8ảnh —06/11/2026
 
 - book_feature/code và listing_feature/position là danh mục mở rộng được, không

@@ -1,0 +1,211 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.queue-column {
+  display: none;
+}
+/* The width in BookQueue.show() and in book-editor.scss is the same. */
+@media (min-width: 76rem) {
+  :host {
+    position: sticky;
+    top: 1rem;
+  }
+  .queue-column {
+    display: block;
+    max-height: calc(100dvh - 2rem);
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 1rem;
+    background: #fff;
+    border: 1px solid #eaecf0;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 5%);
+  }
+}
+.queue-dialog {
+  width: min(420px, calc(100vw - 1.5rem));
+  max-height: 85dvh;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid #eaecf0;
+  border-radius: 14px;
+
+  &::backdrop {
+    background: rgb(16 24 40 / 45%);
+  }
+}
+.queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+}
+.queue-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #667085;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #1f2328;
+  }
+}
+.queue-next {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.5rem 0 0.8rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 36px;
+    height: 20px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .track {
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: #98a2b3;
+    transition: background-color 0.15s ease;
+
+    &::after {
+      content: '';
+      display: block;
+      width: 16px;
+      height: 16px;
+      margin: 2px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s ease;
+    }
+  }
+  input:checked + .track {
+    background: var(--admin-primary, #2563eb);
+
+    &::after {
+      transform: translateX(16px);
+    }
+  }
+  input:focus-visible + .track {
+    outline: 2px solid var(--admin-primary, #2563eb);
+    outline-offset: 2px;
+  }
+}
+.queue-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #eef0f3;
+
+  button {
+    min-height: 32px;
+    padding: 0.2rem 0.3rem;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #475467;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  [aria-pressed='true'] {
+    background: #fff;
+    color: var(--admin-primary, #2563eb);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 12%);
+  }
+}
+.queue-search {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.7rem 0 0;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  button {
+    flex: none;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0.9rem;
+  }
+}
+ul {
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  border-bottom: 1px solid #f2f4f7;
+
+  a,
+  strong {
+    display: block;
+    padding: 0.45rem 0.5rem;
+    border-radius: 8px;
+    color: #1f2328;
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  a:hover {
+    background: #f3f4f6;
+  }
+  strong {
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+  span {
+    display: block;
+    color: #667085;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  /* Two lines are enough here; the whole list is in the tooltip. */
+  small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0 0.5rem 0.45rem;
+    overflow: hidden;
+    color: #667085;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+}
+.none {
+  padding: 0.5rem;
+  color: #667085;
+}
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .track::after {
+    transition: none;
+  }
+}

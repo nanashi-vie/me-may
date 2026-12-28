@@ -138,7 +138,9 @@ public class BookCommandService {
     @Transactional
     public BookDetail createFromOrder(AdminUser actor, String title, String categoryCode, Long weightG, String note, String orderCode) {
         access.requireOwner(actor);
-        var write = new BookWrite(title, null, null, null, null, null, null, note, null, null, weightG, null, categoryCode,
+        // An order-only category such as "Khác" stays on the line; the owner picks a real one before publishing.
+        String category = categoryCode == null ? null : categories.findByCode(categoryCode).filter(c -> !c.orderOnly).map(c -> c.code).orElse(null);
+        var write = new BookWrite(title, null, null, null, null, null, null, note, null, null, weightG, null, category,
                 List.of(), null, null, List.of(), List.of(new VariantWrite(null, null, 0L)));
         var aggregate = createAggregate(actor, write, null, true, null);
         var result = mapper.detail(aggregate.book(), aggregate.listing());
@@ -415,7 +417,7 @@ public class BookCommandService {
         b.weightG = w.weightG();
         l.description = w.description();
         l.categoryId = w.categoryCode() == null ? null
-                : categories.findByCode(w.categoryCode())
+                : categories.findByCode(w.categoryCode()).filter(c -> !c.orderOnly)
                         .orElseThrow(() -> AdminApiException.field("categoryCode", "Thể loại không hợp lệ")).id;
         l.readingLevel = w.readingLevel();
         l.readingVideoUrl = w.readingVideoUrl();

@@ -148,8 +148,10 @@ export class OrderItemForm {
   };
   /** The official lots; null until they load or when they failed to, the server then checks the name. */
   readonly lots = signal<string[] | null>(null);
-  /** Categories for the type-to-filter box; empty when they failed to load, the box then stays optional. */
+  /** Categories for the type-to-filter box; empty until they load. */
   readonly categories = signal<TaxonomyOption[]>([]);
+  /** The list did not load, so a category cannot be picked until it is asked for again. */
+  readonly categoriesFailed = signal(false);
   readonly categoryOpen = signal(false);
   readonly categoryActive = signal(0);
   readonly categoryTouched = signal(false);
@@ -250,10 +252,7 @@ export class OrderItemForm {
     this.categories.set([]);
     this.from = this.model.sourceType;
     this.initial = JSON.stringify(this.model);
-    this.books
-      .taxonomy()
-      .pipe(catchError(() => of(null)))
-      .subscribe((t) => this.categories.set(t?.categories ?? []));
+    this.reloadCategories();
     this.reloadLots();
     this.visible.set(true);
     this.opener = document.activeElement as HTMLElement;
@@ -279,6 +278,16 @@ export class OrderItemForm {
   soldOnChanged(day: string) {
     this.model.soldOn = day;
     this.touched('soldOn');
+  }
+  reloadCategories() {
+    this.categoriesFailed.set(false);
+    this.books
+      .taxonomy()
+      .pipe(catchError(() => of(null)))
+      .subscribe((t) => {
+        this.categories.set(t?.orderCategories ?? t?.categories ?? []);
+        this.categoriesFailed.set(!t);
+      });
   }
   reloadLots() {
     this.api
@@ -486,7 +495,7 @@ export class OrderItemForm {
       this.categoryOpen.set(false);
     }
   }
-  /** Leaving the box without picking: empty clears, a single exact label is taken, anything else is an error. */
+  /** Leaving the box without picking: a single exact label is taken, anything else is an error. */
   categoryBlurred() {
     const m = this.model;
     this.categoryOpen.set(false);
@@ -501,8 +510,7 @@ export class OrderItemForm {
     }
   }
   categoryInvalid() {
-    const m = this.model;
-    return m.sourceType === 'MANUAL' && !!m.categoryText.trim() && !m.categoryCode;
+    return this.model.sourceType === 'MANUAL' && !this.model.categoryCode;
   }
   /** An outside book entered before: the book itself is filled in, what was agreed this time (price, lot) is not. */
   titlePicked(t: ManualTitle) {
@@ -513,6 +521,7 @@ export class OrderItemForm {
     this.model.categoryText = t.categoryCode
       ? (this.categories().find((o) => o.code === t.categoryCode)?.label ?? t.categoryName ?? '')
       : '';
+    if (!t.categoryCode) this.categoryTouched.set(true);
     this.categoryOpen.set(false);
     this.lastPrice.set(t.unitPriceVnd);
     this.focusAfterRender('input[name=price]');

@@ -7455,3 +7455,50 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Chưa kiểm**: Safari, Firefox và điện thoại thật; chưa mở từng chỗ trong 32 chỗ trên trình duyệt (các chỗ còn lại chỉ có unit test). Backend không đổi nên không chạy test backend.
 - **Lưu ý local**: `ng serve` (HMR) có thể giữ template cũ sau khi đổi branch hoặc sửa nhiều file và báo lỗi như `ctx.copied is not a function`; khởi động lại server là hết. Server ở cổng 4200 đang gặp tình trạng này.
 - **Tiếp theo**: owner xem trên `dev` rồi merge `main`; deploy chỉ frontend, không cần biến môi trường.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 1 — Thể loại bắt buộc cho Sách ngoài, mục "Khác"
+
+- **Yêu cầu (owner)**: gọn sidebar và form chi tiết sách, tách phần nội bộ của tab Xuất bill và cho 15 sách mỗi bill, bắt buộc Thể loại khi thêm sách vào đơn. Hỏi trước theo skill `grilling`, owner duyệt hết ngày 27–28/12 và cho gộp, đẩy `dev` từng phần: (1) Thể loại, (2) tab Xuất bill, (3) sidebar, (4) form sách. Mọi thông báo thiếu/lỗi khi lưu form sách dùng toast chung, màu đỏ khi thiếu.
+- **Branch phần 1**: `claude/order-category-required` từ `dev` `009d27a7`, làm trong worktree riêng.
+- **Backend**: V60 thêm cột `category.order_only` và dòng `OTHER` "Khác". `OrderDraftService.writeItem` bắt buộc `categoryCode` cho dòng MANUAL (thêm, sửa, sửa đơn Hoàn tất). Nhập lại Excel đơn: dòng sách ngoài thêm mới hoặc có thay đổi mà thiếu hay sai thể loại là lỗi ở bản kiểm tra; dòng đã có thể loại mà ô ghi tên lạ vẫn chỉ cảnh báo và giữ như cũ. `GET /admin/taxonomy` thêm `orderCategories`. Sách, nhập sách và bộ lọc công khai từ chối `OTHER`; tích Lưu vào danh sách sách với "Khác" thì sách mới không có thể loại.
+- **Frontend**: ô `Thể loại *`, để trống báo tại ô; mở dòng cũ chưa có thể loại thì nhắc chọn; tải danh sách lỗi có nút Tải lại; backend chưa có `orderCategories` thì dùng `categories`. Sửa kèm: nhãn `Nhập sẵn` của Ngày bán không còn rơi xuống khi ô bên cạnh báo lỗi.
+- **Kiểm tra**: test mới đều đỏ trước khi sửa. Backend `run-local.sh verify` 1194 test, 3 live bỏ qua: 11 test ảnh (`LiveClipApiTest`, `ComboImageMediaTest`) lỗi ở lượt đầu vì worktree thiếu `code/image-worker/node_modules`, chép vào rồi chạy lại hai lớp đó đạt 17/17. Frontend 149 file, 1889 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt.
+- **Trình duyệt local** (`localhost:4231`, backend riêng cổng 18095, dữ liệu là bản sao của `me_may_dev` trong schema `ui_batch` của `me_may_test`, tắt Cloudinary): V60 chạy trên bản sao; để trống báo lỗi; gõ `khac` rồi Enter; thêm vào đơn Nháp kèm Lưu vào danh sách sách ra sách mới Chưa xuất bản, không thể loại.
+- **Chưa kiểm**: Nhập lại Excel và sửa đơn Hoàn tất trên trình duyệt (chỉ có test); điện thoại thật.
+- **Deploy**: frontend trước hoặc cùng lúc backend. V60 chỉ thêm; chưa thử chạy backend cũ sau V60, và nếu quay lại backend cũ thì form sách sẽ thấy cả "Khác".
+- **Tiếp theo**: phần 2, tab Xuất bill.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 2 — Tab Xuất bill hai cột, 15 sách, toast đỏ
+
+- **Branch**: `claude/order-bill-columns` từ `dev` `67781650`. Chỉ frontend.
+- **Bố cục**: bill bên trái, card Nội bộ bên phải dính khi cuộn, nút Lưu bill dính đáy cửa sổ; dùng container query 940px vì độ rộng vùng nội dung đổi theo sidebar. Hẹp hơn thì xếp dọc. Lỗi khi lưu chuyển vào card Nội bộ, cạnh nút.
+- **Bill**: `LINES_PER_PAGE` 12 lên 15; giữ cỡ chữ, logo 52px, ngày ở góc phải, SĐT cùng hàng Người nhận (`field-sizing: content`, trình duyệt chưa hỗ trợ thì ô tên cuộn ngang), khoảng cách dòng hẹp hơn. Điện thoại dùng chữ và lề nhỏ hơn vì bảng từng tràn khỏi khung.
+- **Toast**: thêm `toast.error` (đỏ, 8 giây). Dùng cho "Còn thiếu để đóng gói" (thay dòng trong trang) và 4 thông báo lỗi/nhắc của đơn trước đây hiện màu xanh: chép lỗi, lưu đối chiếu lỗi, bill chưa lưu khi tách đơn, chưa rõ lần tách.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước khi sửa; `ng test` 149 file, 1891 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt, vẫn 3 cảnh báo dung lượng SCSS như trước.
+- **Trình duyệt local** (bản sao dữ liệu, 1440×800, 1280×720, 375×812): bill 15 dòng có một tên dài cao 717px; 16 dòng ra trang 2; tên dài đẩy SĐT xuống hàng; thiếu địa chỉ báo toast đỏ và con trỏ vào ô Địa chỉ; đơn Hoàn tất chỉ xem; không tràn ngang.
+- **Chưa kiểm**: Safari, Firefox, điện thoại thật, đơn Khách tự lấy trên trình duyệt.
+- **Tiếp theo**: phần 3, sidebar.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 3 — Sidebar gọn
+
+- **Branch**: `claude/admin-sidebar-compact` từ `dev` `a9458f89`. Chỉ frontend.
+- **Thay đổi**: rộng 240 còn 220px, mục chính 36px, mục con 30px (menu điện thoại vẫn 44px); "Hiển thị sách nổi bật" trong menu đổi thành "Sách nổi bật"; "Xem website" thành icon cạnh Đăng xuất. Một signal `unfolded` thay hai signal mở nhóm, nên mỗi lúc chỉ mở một nhóm.
+- **Vùng cuộn**: chỉ `.sidebar-nav` cuộn, logo, nút live và tài khoản đứng yên. Vì vậy nút live không cần `position: sticky` và không cần nghe `scroll` nữa.
+- **Tài liệu**: `DESIGN.md` vượt 400 dòng nên phần form sách chuyển nguyên văn sang `product/BOOK_FORM.md`; phần tag trên trang khách ở lại.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước khi sửa; `ng test` 149 file, 1891 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt.
+- **Trình duyệt local**: 1440×800 cả menu vừa, không cuộn (trước cao 888px); 1280×560 chỉ phần menu cuộn, tài khoản vẫn thấy; dải icon 72px mở nhóm đúng; 375×812 mọi mục 44px, không tràn.
+- **Chưa kiểm**: lúc đang live thật, Safari, điện thoại thật.
+- **Tiếp theo**: phần 4, form sách.
+
+### 2026-12-28 — ADMIN-COMPACT-01 phần 4 — Form chi tiết sách
+
+- **Branch**: `claude/book-form-compact` từ `dev` `ccdc0c91`. Chỉ frontend, không migration.
+- **Form**: một trang 5 thẻ (Ảnh, Thông tin chính, Giá và kho, Phân loại, Nội dung), thanh dính có tên, trạng thái, nút lưu và menu ⋮; điện thoại ghim nút lưu ở đáy. Bỏ "Làm mới thể loại và bộ sưu tập", "Phiên bản N" và component `book-status-actions` (Ẩn sách vào menu ⋮, hỏi bằng `Confirm`).
+- **Hàng chờ**: component mới `book-queue`, cột 300px gập được, hẹp hơn 76rem thì là hộp thoại. Hai nút "…mở cuốn tiếp theo" thành một công tắc nhớ trong trình duyệt. Cuốn tiếp theo là cuốn ngay sau trong danh sách đang xem, tính theo danh sách trước khi lưu; trước đây luôn lấy cuốn đầu danh sách, bỏ qua từ khóa.
+- **Ảnh**: hàng ảnh nhỏ và ô `+`, kéo thả/dán trên cả khối, mọi thao tác của một ảnh nằm trong hộp mở khi bấm vào ảnh.
+- **Thông báo**: mọi dòng lỗi/nhắc trong trang chuyển sang toast; bấm xuất bản khi thiếu thì nêu đủ mục thiếu, tô đỏ và đưa con trỏ tới mục đầu. Khung trong trang chỉ còn ở chỗ có việc phải làm. Toast ở trang này nằm dưới thanh dính (`styles.scss`), vì vị trí cũ che nút lưu.
+- **Tài liệu**: viết lại `product/BOOK_FORM.md` theo form mới. Bỏ dòng "Hai ảnh bổ sung có checkbox Hiện trên trang sách" vì code không còn ô này từ trước.
+- **Kiểm tra** (`code/frontend`): test mới đỏ trước khi sửa; `ng test` 149 file, 1914 test đạt; `tsc -p tsconfig.spec.json`, `build`, `build:workers`, `check:workers:proxy` đạt, vẫn 3 cảnh báo dung lượng SCSS như trước.
+- **Trình duyệt local** (bản sao dữ liệu): 1440×800 trang có 3 ảnh cao khoảng 1.600px (trước 3.426px); 1100×760; 375×812 không tràn ngang. Đã thử báo thiếu, xuất bản, ẩn sách, lưu rồi mở cuốn kế tiếp, hết hàng chờ, gập cột, kéo thả ảnh và ảnh tải lỗi, rời trang khi chưa lưu.
+- **Chưa kiểm**: tải ảnh thành công, thay ảnh và xác minh Drive trên trình duyệt (bản local tắt kho ảnh, chỉ có test; ảnh xem thử là ảnh giả); tài khoản STAFF trên trình duyệt; Safari, Firefox, điện thoại thật.
+- **Tiếp theo**: owner thử trên `dev` rồi merge `main`. Deploy cả ADMIN-COMPACT-01: frontend trước hoặc cùng lúc backend (V60).

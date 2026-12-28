@@ -15,7 +15,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
  @Autowired OrderExcelExport export;@Autowired OrderSheetReader reader;@Autowired OrderImportPlanner planner;@Autowired OrderDraftService drafts;
  long line(long order,String title,long price,long qty){
   long v=jdbc.queryForObject("select version from orders where id=?",Long.class,order);
-  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"MANUAL",null,title,price,qty,250L,null,null,DAY.toString(),"L",null),owner);
+  drafts.addItem(order,new OrderDtos.ItemRequest(v,UUID.randomUUID(),"MANUAL",null,title,price,qty,250L,null,null,DAY.toString(),"L","PICTURE_BOOK"),owner);
   return jdbc.queryForObject("select max(id) from order_items where order_id=?",Long.class,order);
  }
  long catalogLine(long order,String bookId){
@@ -28,7 +28,9 @@ class OrderImportPlannerTest extends OrderTestSupport {
  byte[] exported(){return export.render(new ExportFilter(FROM,TO,null,ALL),owner);}
  Preview plan(byte[] file){return planner.plan(reader.read(file));}
  Preview plan(byte[] file,Consumer<Sheet> change){return plan(OrderSheetReaderTest.edit(file,wb->change.accept(wb.getSheet(OrderExcelFormat.MAIN))));}
+ /** An outside row gets a category unless the test sends an empty one. */
  static void add(Sheet s,int row,String order,String book,String title,String lot,String category,Object qty,Object price,Object weight){
+  if(category==null&&book==null)category="Picture book";
   var r=s.createRow(row);r.createCell(4).setCellValue(order);if(book!=null)r.createCell(6).setCellValue(book);if(lot!=null)r.createCell(7).setCellValue(lot);
   if(category!=null)r.createCell(9).setCellValue(category);if(title!=null)r.createCell(10).setCellValue(title);
   Object[] values={qty,price,weight};
@@ -73,11 +75,11 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  @Test void everyManualColumnIsAccepted(){
   long o=draft();line(o,"Alpha",1000,1);
-  var p=plan(exported(),s->{var r=s.getRow(1);r.getCell(7).setCellValue("Lô 2");r.getCell(8).setCellValue("14/11/26");r.getCell(9).setCellValue("picture book");r.getCell(10).setCellValue("Alpha 2");r.getCell(11).setCellValue(2);r.getCell(12).setCellValue(900);r.getCell(13).setCellValue(260);});
+  var p=plan(exported(),s->{var r=s.getRow(1);r.getCell(7).setCellValue("Lô 2");r.getCell(8).setCellValue("14/11/26");r.getCell(9).setCellValue("board book");r.getCell(10).setCellValue("Alpha 2");r.getCell(11).setCellValue(2);r.getCell(12).setCellValue(900);r.getCell(13).setCellValue(260);});
   assertThat(p.issues()).isEmpty();
   assertThat(changes(p)).singleElement().satisfies(c->{
-   assertThat(c.diffs()).containsExactlyInAnyOrder(diff("soldOn",DAY,DAY.minusDays(1)),diff("quantity",1,2),diff("unitPrice",1000,900),diff("weight",250,260),diff("title","Alpha","Alpha 2"),diff("lot","L","Lô 2"),diff("category",null,"Picture book"));
-   assertThat(c.categoryCode()).isEqualTo("PICTURE_BOOK");assertThat(c.lot()).isEqualTo("Lô 2");assertThat(c.title()).isEqualTo("Alpha 2");assertThat(c.weight()).isEqualTo(260);});
+   assertThat(c.diffs()).containsExactlyInAnyOrder(diff("soldOn",DAY,DAY.minusDays(1)),diff("quantity",1,2),diff("unitPrice",1000,900),diff("weight",250,260),diff("title","Alpha","Alpha 2"),diff("lot","L","Lô 2"),diff("category","Picture book","Board book"));
+   assertThat(c.categoryCode()).isEqualTo("BOARD_BOOK");assertThat(c.lot()).isEqualTo("Lô 2");assertThat(c.title()).isEqualTo("Alpha 2");assertThat(c.weight()).isEqualTo(260);});
  }
  @Test void blankCellsKeepWebValues(){
   long o=draft();line(o,"Alpha",1000,2);
@@ -102,7 +104,7 @@ class OrderImportPlannerTest extends OrderTestSupport {
  }
  @Test void nearTitleAddIsOptional(){
   long o=draft();long web=line(o,"World History atlas",1000,1);
-  var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng","Lô hàng"),new Object[]{code(o),"History atlas",1000,250,"L"}));
+  var p=plan(OrderSheetReaderTest.file("S",0,List.of("Mã đơn","Tên sách","Giá bán","Trọng lượng","Lô hàng","Thể loại"),new Object[]{code(o),"History atlas",1000,250,"L","Picture book"}));
   assertThat(changes(p)).singleElement().satisfies(c->{assertThat(c.kind()).isEqualTo(Kind.ADD);assertThat(c.optional()).isTrue();assertThat(c.warnings()).containsExactly("Có thể là \"World History atlas\" đã có trong đơn.");});
   assertThat(p.orders().getFirst().extras()).extracting(Extra::itemId).containsExactly(web);
  }
@@ -159,6 +161,26 @@ class OrderImportPlannerTest extends OrderTestSupport {
    var filled=plan(exported(),s->{s.getRow(1).getCell(8).setCellValue(DAY.minusDays(3));s.getRow(1).getCell(7).setCellValue("Lô 2");});
    assertThat(filled.issues()).isEmpty();assertThat(changes(filled)).singleElement().satisfies(c->assertThat(c.lot()).isEqualTo("Lô 2"));
   }
+ }
+ private static void categoryMissing(Preview p,int row,String message){
+  assertThat(p.issues()).singleElement().satisfies(i->{assertThat(i.row()).isEqualTo(row);assertThat(i.column()).isEqualTo("Thể loại");assertThat(i.message()).isEqualTo(message);});assertThat(changes(p)).isEmpty();
+ }
+ @Test void aNewOutsideRowNeedsAKnownCategory(){
+  var web=ready();long o=draft();line(o,"Alpha",1000,1);
+  categoryMissing(plan(exported(),s->add(s,5,code(o),null,"Outside","L","",1,1000,200)),6,"Nhập Thể loại cho sách ngoài.");
+  categoryMissing(plan(exported(),s->add(s,5,code(o),null,"Outside","L","Pic mới",1,1000,200)),6,"Không có thể loại \"Pic mới\".");
+  assertThat(changes(plan(exported(),s->add(s,5,code(o),null,"Mixed box","L","khác",1,1000,200)))).singleElement().satisfies(c->assertThat(c.categoryCode()).isEqualTo("OTHER"));
+  assertThat(plan(exported(),s->add(s,5,code(o),bookCode(web.id()),null,"L",null,1,1000,200)).issues()).isEmpty();
+ }
+ @Test void anOldOutsideLineNeedsACategoryOnlyWhenTheFileChangesIt(){
+  long o=draft();long a=line(o,"Alpha",1000,1);jdbc.update("update order_items set category_id=null where id=?",a);
+  var same=plan(exported());assertThat(same.issues()).isEmpty();assertThat(same.orders()).isEmpty();
+  categoryMissing(plan(exported(),s->s.getRow(1).getCell(12).setCellValue(900)),2,"Nhập Thể loại cho sách ngoài.");
+  categoryMissing(plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);s.getRow(1).getCell(9).setCellValue("Pic mới");}),2,"Không có thể loại \"Pic mới\".");
+  var filled=plan(exported(),s->{s.getRow(1).getCell(12).setCellValue(900);s.getRow(1).getCell(9).setCellValue("Lịch sử");});
+  assertThat(filled.issues()).isEmpty();assertThat(changes(filled)).singleElement().satisfies(c->assertThat(c.categoryCode()).isEqualTo("HISTORY"));
+  status(o,"COMPLETED");
+  var completed=plan(exported(),s->s.getRow(1).getCell(8).setCellValue(DAY.minusDays(1)));assertThat(completed.issues()).isEmpty();assertThat(changes(completed)).hasSize(1);
  }
  @Test void unknownCategoryWarnsAndKeeps(){
   long o=draft();line(o,"Alpha",1000,1);

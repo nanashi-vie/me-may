@@ -241,12 +241,16 @@ describe('AdminLayout', () => {
     expect(group?.textContent).toContain('Lịch làm việc');
     expect(group?.textContent).toContain('Bảng công');
     expect(fixture.nativeElement.querySelector('a[href="/admin/cham-cong"]')).toBeNull();
-    expect(text).toContain('Xem website');
+    const site = fixture.nativeElement.querySelector('.sidebar-footer a[href="/"]') as HTMLAnchorElement;
+    expect(site.getAttribute('aria-label')).toBe('Xem website');
+    expect(site.title).toBe('Xem website');
+    expect(site.target).toBe('_blank');
+    expect(fixture.nativeElement.querySelector('a[href="/admin/sach-noi-bat"]').textContent.trim()).toBe('Sách nổi bật');
     expect(text).toContain('owner@memay.vn');
     expect(text).toContain('OWNER');
 
     const svgIcons = fixture.nativeElement.querySelectorAll('.nav-icon svg');
-    expect(svgIcons.length).toBe(8);
+    expect(svgIcons.length).toBe(7);
     const withIcon = (label: string) =>
       Array.from(fixture.nativeElement.querySelectorAll('.nav-item') as NodeListOf<HTMLElement>).find((i) =>
         i.textContent?.includes(label),
@@ -266,7 +270,10 @@ describe('AdminLayout', () => {
     }
     expect(fixture.nativeElement.querySelector('a[href="/admin/orders"]').nextElementSibling.getAttribute('href')).toBe('/admin/livestream');
     expect(fixture.nativeElement.querySelectorAll('.sidebar-divider').length).toBe(1);
-    expect(fixture.nativeElement.querySelector('.nav-external').nextElementSibling.className).toBe('sidebar-footer');
+    // Only the menu scrolls; the logo, the live button and the account stay.
+    expect([...fixture.nativeElement.querySelector('.admin-sidebar').children].map((e: Element) => e.className || e.tagName)).toEqual([
+      'sidebar-header', 'APP-LIVE-CONTROL', 'sidebar-nav', 'sidebar-footer',
+    ]);
 
     const chevron = fixture.nativeElement.querySelector('.nav-chevron svg');
     expect(chevron).toBeTruthy();
@@ -280,7 +287,7 @@ describe('AdminLayout', () => {
 
   it('keeps Nhân viên submenu collapsed by default and toggles on click', () => {
     const { fixture, component } = setup();
-    expect(component.employeeMenuOpen()).toBe(false);
+    expect(component.groupOpen('employees')).toBe(false);
 
     const buttons = fixture.nativeElement.querySelectorAll('.nav-group-btn') as NodeListOf<HTMLButtonElement>;
     const employeeToggle = buttons[1];
@@ -291,14 +298,20 @@ describe('AdminLayout', () => {
     employeeToggle.click();
     fixture.detectChanges();
 
-    expect(component.employeeMenuOpen()).toBe(true);
+    expect(component.groupOpen('employees')).toBe(true);
     expect(employeeToggle.getAttribute('aria-expanded')).toBe('true');
     expect(submenu.classList.contains('collapsed')).toBe(false);
+    // One group at a time.
+    expect(component.groupOpen('books')).toBe(false);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(component.groupOpen('books')).toBe(true);
+    expect(submenu.classList.contains('collapsed')).toBe(true);
   });
 
   it('toggles book management accordion on button click', () => {
     const { fixture, component } = setup();
-    expect(component.bookMenuOpen()).toBe(true);
+    expect(component.groupOpen('books')).toBe(true);
 
     const toggleBtn = fixture.nativeElement.querySelector('.nav-group-btn') as HTMLButtonElement;
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
@@ -309,14 +322,14 @@ describe('AdminLayout', () => {
     toggleBtn.click();
     fixture.detectChanges();
 
-    expect(component.bookMenuOpen()).toBe(false);
+    expect(component.groupOpen('books')).toBe(false);
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
     expect(submenu.classList.contains('collapsed')).toBe(true);
 
     toggleBtn.click();
     fixture.detectChanges();
 
-    expect(component.bookMenuOpen()).toBe(true);
+    expect(component.groupOpen('books')).toBe(true);
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
     expect(submenu.classList.contains('collapsed')).toBe(false);
   });

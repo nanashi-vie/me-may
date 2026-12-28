@@ -1,0 +1,52 @@
+@if (!prefs.closed()) {
+  <aside class="queue-column" aria-label="Hàng chờ sách">
+    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ fold: 'Gập cột hàng chờ', icon: 'm6 17 5-5-5-5M13 17l5-5-5-5' }" />
+  </aside>
+}
+<dialog #dialog class="queue-dialog" aria-label="Hàng chờ sách">
+  <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ fold: 'Đóng hàng chờ', icon: 'M18 6 6 18M6 6l12 12' }" />
+</dialog>
+
+<ng-template #content let-foldLabel="fold" let-icon="icon">
+  <div class="queue-head">
+    <h2>Hàng chờ</h2>
+    <button type="button" class="queue-fold" [attr.aria-label]="foldLabel" [title]="foldLabel" (click)="fold()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="icon" /></svg>
+    </button>
+  </div>
+  <label class="queue-next">
+    <input type="checkbox" role="switch" [checked]="prefs.next()" (change)="prefs.set({ next: $any($event.target).checked })" />
+    <span class="track" aria-hidden="true"></span>
+    Lưu xong mở cuốn tiếp theo
+  </label>
+  <div class="queue-tabs" role="group" aria-label="Nhóm hàng chờ">
+    <button type="button" [attr.aria-pressed]="!missing()" (click)="choose(false)">Chưa xuất bản@if (!missing() && total() !== null) { ({{ total() }})}</button>
+    <button type="button" [attr.aria-pressed]="missing()" (click)="choose(true)">Thiếu thông tin@if (missing() && total() !== null) { ({{ total() }})}</button>
+  </div>
+  <form class="queue-search" (submit)="$event.preventDefault(); find()">
+    <input type="search" maxlength="200" aria-label="Tên hoặc mã sách" placeholder="Tên hoặc mã sách" [formControl]="search" />
+    <button type="submit" class="secondary">Tìm</button>
+  </form>
+  @if (failed()) {
+    <p class="error">Chưa tải được danh sách. <button type="button" class="secondary" (click)="refresh()">Thử lại</button></p>
+  }
+  @if (list(); as page) {
+    <ul>
+      @for (item of page.items; track item.id) {
+        <li>
+          @if (item.id === bookId()) {
+            <strong aria-current="page">{{ item.title || 'Chưa có tên' }}<span>{{ item.bookCode }}</span></strong>
+          } @else {
+            <a [routerLink]="['/admin/sach', item.id]" queryParamsHandling="preserve" (click)="dialog.close()">{{ item.title || 'Chưa có tên' }}<span>{{ item.bookCode }}</span></a>
+          }
+          @if (item.missingFields?.length) {
+            <small [title]="item.missingFields!.join(' · ')">Thiếu {{ item.missingFields!.join(' · ') }}</small>
+          }
+        </li>
+      } @empty {
+        <li class="none">Không có sách phù hợp.</li>
+      }
+    </ul>
+    <app-pagination [page]="page.page" [totalPages]="page.totalPages" [disabled]="loading() || disabled()" (pageChange)="load($event)" />
+  }
+</ng-template>
