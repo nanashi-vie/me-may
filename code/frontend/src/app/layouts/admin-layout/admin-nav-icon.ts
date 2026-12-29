@@ -1,8 +1,8 @@
 import { Component, input } from '@angular/core';
 
-export type AdminNavIconName = 'overview' | 'books' | 'customers' | 'orders' | 'live' | 'employees';
+export type AdminNavIconName = 'overview' | 'books' | 'home' | 'customers' | 'orders' | 'employees';
 
-/** Decorative sidebar icons from SVGRepo (`live` is our own), stripped to fill="currentColor" so hover/active states tint them. */
+/** Decorative sidebar icons from SVGRepo (`home` is our own), stripped to fill="currentColor" so hover/active states tint them. */
 @Component({
   selector: 'app-admin-nav-icon',
   template: `
@@ -22,6 +22,11 @@ export type AdminNavIconName = 'overview' | 'books' | 'customers' | 'orders' | '
           <path d="M506.197,35.022h-14.379c-4.195,0-8.188,1.82-10.951,4.978l-87.51,100.406 c-10.95,12.627-38.638,20.788-61.835,18.237c-23.215-2.561-33.137-14.859-22.179-27.494l82.473-86.306 c1.601-1.684,2.055-4.161,1.145-6.301c-0.918-2.123-3.024-3.521-5.34-3.521H374.33c-3.883,0-7.607,1.55-10.336,4.33l-71.548,72.499 c-14.682,15.365-13.999,23.898-13.999,47.802c0,17.066,0,276.892,0,276.892c0,20.494,25.758,37.417,48.964,39.96 c23.214,2.57,54.996-5.61,65.946-18.228L501.454,332.72c6.806-7.918,10.546-17.992,10.546-28.42V40.826 C512,37.625,509.397,35.022,506.197,35.022z" />
         </svg>
       }
+      @case ('home') {
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+          <path d="M12 3 2.5 11H5v9h5v-6h4v6h5v-9h2.5z" />
+        </svg>
+      }
       @case ('customers') {
         <svg viewBox="0 0 512 512" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
           <path d="M143.891,239.572c53.747,0,97.472-43.725,97.473-97.472c0-53.747-43.727-97.472-97.473-97.472 S46.419,88.353,46.419,142.1S90.144,239.572,143.891,239.572z" />
@@ -35,12 +40,6 @@ export type AdminNavIconName = 'overview' | 'books' | 'customers' | 'orders' | '
           <path d="M26,27c-1.7,0-3-1.3-3-3s1.3-3,3-3s3,1.3,3,3S27.7,27,26,27z" />
           <path d="M10,27c-1.7,0-3-1.3-3-3s1.3-3,3-3s3,1.3,3,3S11.7,27,10,27z" />
           <path d="M31.8,17.4l-4-5C27.6,12.1,27.3,12,27,12h-5V9c0-0.6-0.4-1-1-1H5C4.4,8,4,8.4,4,9v1h1c0.6,0,1,0.4,1,1s-0.4,1-1,1H4H3 c-0.6,0-1,0.4-1,1s0.4,1,1,1h1h2c0.6,0,1,0.4,1,1s-0.4,1-1,1H4H1c-0.6,0-1,0.4-1,1s0.4,1,1,1h3v6c0,0.6,0.4,1,1,1h0.1 C5,24.7,5,24.3,5,24c0-2.8,2.2-5,5-5s5,2.2,5,5c0,0.3,0,0.7-0.1,1H21h0.1C21,24.7,21,24.3,21,24c0-2.8,2.2-5,5-5s5,2.2,5,5 c0,0.3,0,0.7-0.1,1H31c0.6,0,1-0.4,1-1v-6C32,17.8,31.9,17.6,31.8,17.4z" />
-        </svg>
-      }
-      @case ('live') {
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
-          <path d="M4 5h9a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" />
-          <path d="M17.5 10.4l4-2.7a1 1 0 0 1 1.5.9v6.8a1 1 0 0 1-1.5.9l-4-2.7z" />
         </svg>
       }
       @case ('employees') {

@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { PageMetadata } from '../../core/page-metadata';
 import { TrashIcon } from '../../shared/trash-icon/trash-icon';
 import { ToastHost } from '../../shared/toast/toast';
@@ -11,7 +12,17 @@ import { LiveControl } from '../../features/admin/live/live-control';
 import { QuickNotes } from '../../features/admin/quick-notes/quick-notes';
 import { QuickNotesStore } from '../../features/admin/quick-notes/quick-notes-store';
 
-type NavGroup = 'books' | 'employees';
+type NavGroup = 'books' | 'home' | 'employees';
+const GROUPS: Record<NavGroup, { pages: string[]; submenu: string }> = {
+  books: { pages: ['sach', 'chu-de', 'combo'], submenu: 'book-management-submenu' },
+  home: { pages: ['sach-noi-bat', 'flash-sale', 'livestream', 'feedback'], submenu: 'home-page-submenu' },
+  employees: { pages: ['nhan-vien', 'cham-cong'], submenu: 'employee-submenu' },
+};
+/** The menu group an admin page is in. */
+export const groupOf = (url: string): NavGroup | null => {
+  const page = /^\/admin\/([^/?#]+)/.exec(url)?.[1];
+  return (Object.keys(GROUPS) as NavGroup[]).find((group) => GROUPS[group].pages.includes(page ?? '')) ?? null;
+};
 const RAIL_KEY = 'memay.admin-sidebar.v1';
 const savedRail = () => {
   try { return globalThis.localStorage?.getItem(RAIL_KEY) === 'rail'; } catch { return false; }
@@ -37,6 +48,10 @@ export class AdminLayout {
       inject(DestroyRef).onDestroy(() => small.removeEventListener?.('change', read));
     }
     inject(DestroyRef).onDestroy(() => clearTimeout(this.leaving));
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      const group = event instanceof NavigationEnd ? groupOf(event.urlAfterRedirects) : null;
+      if (group) this.unfolded.set(group);
+    });
   }
   readonly auth = inject(AuthService);
   private readonly notes = inject(QuickNotesStore);
@@ -46,9 +61,7 @@ export class AdminLayout {
   readonly busy = signal(false);
   readonly error = signal('');
   /** One group at a time, so the whole menu fits the window. */
-  private readonly unfolded = signal<NavGroup | null>(
-    /^\/admin\/(nhan-vien|cham-cong)/.test(this.router.url) ? 'employees' : 'books',
-  );
+  private readonly unfolded = signal<NavGroup | null>(groupOf(this.router.url) ?? 'books');
   readonly userInitials = computed(() => {
     const email = this.auth.user()?.email || '';
     return email.charAt(0).toUpperCase() || 'A';
@@ -160,8 +173,7 @@ export class AdminLayout {
   }
 
   private groupButton(group: NavGroup) {
-    const id = group === 'books' ? 'book-management-submenu' : 'employee-submenu';
-    return this.host.nativeElement.querySelector<HTMLElement>(`[aria-controls="${id}"]`);
+    return this.host.nativeElement.querySelector<HTMLElement>(`[aria-controls="${GROUPS[group].submenu}"]`);
   }
 
   logout() {
