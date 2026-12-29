@@ -7572,3 +7572,28 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: test mới RED→GREEN; frontend 1943/1943 ba lượt; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS như trước; `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua
   (chạy sau lần sửa backend cuối). Trình duyệt ở [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026).
 - **Tiếp theo**: owner merge `main`, rồi làm mục "Bật trên production" ở ORDER_PAYMENTS. Task tìm kiếm tự nhiên chờ owner.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Thiết kế khối Feedback của khách trên trang chủ
+
+- **Yêu cầu (owner)**: thêm khối feedback bằng ảnh thật (đã che tên) phía trên FAQ, tham khảo Reviews của Fresha và băng trôi chậm của Resend; chủ tự sửa trong admin; gom bớt mục ở sidebar.
+- **Owner chốt**: dải cao đều, ảnh ngắn xếp chồng 2 (Mẫu 2); trang admin riêng, tự che ảnh trước khi tải (cách A); nhóm sidebar `Trang chủ web` gồm Sách nổi bật, Flash sale, Livestream, Feedback khách (Cách 1).
+- **Đã làm**: viết `docs/specs/HOME_FEEDBACK.md`, đăng ký ở chỉ mục, thêm dòng PROGRESS. Bản nháp HTML chạy thử nằm ngoài repo, không commit vì có ảnh khách.
+- **Đã thử ở bản nháp**: 1440px và giả lập 375px trong trình duyệt; băng tự trôi, lặp vòng, dừng khi mở ảnh lớn. Bản cùng chiều rộng để lại khoảng trắng lớn dưới ảnh ngắn nên bị loại. Chưa thử vuốt trên điện thoại thật.
+- **Lưu ý khi code**: `HeroBannerMedia.cleanup()` phải bỏ qua ảnh feedback đang dùng; `GET /admin/**` mở cho STAFF nên phải thêm quyền OWNER riêng; audit là thứ xóa cache HTML trang chủ.
+- **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Chưa commit, thay đổi còn local trên `dev`. `docs/specs/VISUAL_SEARCH.md` là file chưa theo dõi của phiên khác, không đụng tới.
+- **Tiếp theo**: owner duyệt spec, rồi viết plan và code trên `claude/home-feedback`.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Viết plan triển khai
+
+- **Yêu cầu (owner)**: duyệt thiết kế và chuyển sang viết plan.
+- **Đã làm**: `docs/specs/HOME_FEEDBACK_PLAN.md`, 8 task: bảng và API danh sách, tải và dọn ảnh, tách phần tải ảnh dùng chung, trang admin, sidebar, ghép cột và chuyển động, khối trang chủ, kiểm thật và tài liệu. Cập nhật trạng thái spec, chỉ mục, PROGRESS.
+- **Đính chính so với checkpoint trước**: ảnh đang lưu có hạn `infinity` và khóa ngoại nên `cleanup()` không chọn tới; điều kiện `not exists` thêm vào chỉ là lớp chặn thứ hai. Spec đã sửa câu này.
+- **Bẫy tìm thấy khi đọc code**: đóng ảnh lớn trả focus về ảnh sẽ làm dải đứng yên mãi trên điện thoại nếu dừng theo mọi loại focus, nên chỉ dừng khi khớp `:focus-visible`; `/admin/sach-noi-bat` cũng bắt đầu bằng `/admin/sach` khi chọn nhóm sidebar; `ROLLOUT_CHECKS.md` đã 398 dòng nên phần rollout V61 đặt ở contract mới.
+- **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Chưa tạo branch hay worktree, chưa commit; thay đổi còn local trên `dev`.
+- **Tiếp theo**: owner duyệt plan và chọn cách thực thi.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Bắt đầu code, dọn branch cũ
+
+- **Mục tiêu/phạm vi**: owner duyệt plan, chọn code liền trong phiên (skill `executing-plans`), và yêu cầu dọn trước các branch đã gộp `dev`. Trạng thái: đang làm, bắt đầu từ Task 1.
+- **Dọn branch**: xóa 6 branch local bằng `git branch -d`, mỗi branch có 0 commit ngoài `dev`: `claude/admin-sidebar-compact` (`ee661059`), `claude/bill-amount` (`0e865ce1`), `claude/book-form-compact` (`ac28198d`), `claude/confirm-dialog` (`009d27a7`), `claude/order-bill-columns` (`e9bdfc67`), `claude/order-category-required` (`084e9545`). `origin` chỉ có `dev` và `main`, không có gì để xóa. Worktree `.claude/worktrees/ui-batch` (detached, commit đã nằm trong `dev`) để nguyên.
+- **Git**: branch `claude/home-feedback` từ `dev` (`136b2a77`), worktree `.claude/worktrees/home-feedback`. Chưa push, không đụng `main`; `docs/specs/VISUAL_SEARCH.md` để nguyên ở checkout chính.
