@@ -7,6 +7,12 @@ import { AuthService } from '../../core/auth/auth.service';
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 10 * 1024 * 1024;
 const NOT_SENT = 'Chưa tải được ảnh. Bấm Thử lại để tiếp tục.';
+/** What the server says when it did not take a file, where trying again at once cannot help. */
+const REFUSED: Record<string, string> = {
+  local_media_unavailable: 'Dịch vụ ảnh trên máy chủ chưa sẵn sàng. Thử lại sau.',
+  banner_recipe_unavailable: 'Dịch vụ ảnh trên máy chủ chưa sẵn sàng. Thử lại sau.',
+  banner_draft_limit: 'Có quá nhiều ảnh đã tải mà chưa lưu. Xóa ảnh này, lưu các ảnh đã xong rồi thêm lại.',
+};
 
 export interface UploadStatus { id: string; status: string; previewUrl: string; errorCode?: string }
 
@@ -142,10 +148,7 @@ export class PhotoUploads<R extends PhotoRow = PhotoRow> {
         },
         error: (e) => {
           if (!this.valid(row, attempt, epoch)) return;
-          const code = e.status === 503 ? e.error?.error : '';
-          this.fail(row, code === 'local_media_unavailable' || code === 'banner_recipe_unavailable'
-            ? 'Dịch vụ ảnh trên máy chủ chưa sẵn sàng. Thử lại sau.'
-            : NOT_SENT);
+          this.fail(row, REFUSED[e.error?.error] ?? NOT_SENT);
         },
       }));
   }

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpResponse } from '@angular/common/http';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PhotoRow, PhotoUploads, savedPhoto } from './photo-uploads';
 import { AdminHttp } from '../../core/auth/admin-http';
@@ -58,6 +58,13 @@ describe('PhotoUploads', () => {
     expect(upload).toHaveBeenCalledTimes(2);
     expect(problem).toHaveBeenCalledTimes(1);
     expect(problem).toHaveBeenCalledWith('Đủ ảnh rồi.');
+  });
+
+  it('says how to go on when too many photos wait to be saved', () => {
+    const { photos, upload } = setup();
+    upload.mockReturnValueOnce(throwError(() => ({ status: 429, error: { error: 'banner_draft_limit' } })) as never);
+    photos.add([photo()]);
+    expect(photos.rows()[0].error).toBe('Có quá nhiều ảnh đã tải mà chưa lưu. Xóa ảnh này, lưu các ảnh đã xong rồi thêm lại.');
   });
 
   it('offers another try when the session ends during an upload', () => {

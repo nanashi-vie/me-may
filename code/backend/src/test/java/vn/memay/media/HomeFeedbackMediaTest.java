@@ -168,6 +168,18 @@ class HomeFeedbackMediaTest extends CatalogueTestSupport {
         assertThat(reused.body()).contains("request_key_reused");
     }
 
+    /** Twenty photos, found unmasked, picked again: that must not close the page for a day. */
+    @Test void aFullListCanBeUploadedThreeTimes() throws Exception {
+        var admin = api(owner.getEmail());
+        for (int i = 1; i <= 60; i++) {
+            var response = upload(admin, ADMIN, UUID.randomUUID());
+            assertThat(response.statusCode()).as("photo %d: %s", i, response.body()).isEqualTo(202);
+        }
+        var refused = upload(admin, ADMIN, UUID.randomUUID());
+        assertThat(refused.statusCode()).isEqualTo(429);
+        assertThat(refused.body()).contains("banner_draft_limit");
+    }
+
     private void finish() throws Exception {
         var lease = worker.claim().orElseThrow();
         String script = "import {runJob} from './src/index.mjs'; const j=JSON.parse(process.argv[2]);"

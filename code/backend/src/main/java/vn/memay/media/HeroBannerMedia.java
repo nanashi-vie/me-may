@@ -18,11 +18,15 @@ import vn.memay.common.AdminApiException;
 @ConditionalOnProperty(prefix="memay.media.local",name="enabled",havingValue="true")
 public class HeroBannerMedia {
  public record Upload(UUID id,UUID jobId,String status,String previewUrl,String errorCode){}
- /** The path is the part of the admin address that the uploads of this kind have. */
+ /**
+  * The path is the part of the admin address that the uploads of this kind have. An owner may have that many
+  * unsaved uploads at a time: feedback has the longest list, and a list found unmasked is uploaded once more.
+  */
  public enum Purpose{
-  BANNER("hero-banners"),COMBO("combos"),LIVE("live"),FEEDBACK("home-feedback");
+  BANNER("hero-banners",30),COMBO("combos",30),LIVE("live",0),FEEDBACK("home-feedback",60);
   private final String path;
-  Purpose(String path){this.path=path;}
+  private final int drafts;
+  Purpose(String path,int drafts){this.path=path;this.drafts=drafts;}
  }
  /** The body is the file itself: Spring streams it and answers Range and If-None-Match. */
  public record Content(Resource body,String mime,String etag){}
@@ -84,7 +88,7 @@ public class HeroBannerMedia {
   // A live clip is published at once, so it never counts as a draft.
   if(!live){
    int drafts=jdbc.queryForObject("select count(*) from hero_banner_upload where owner_id=? and purpose=? and published_at is null and expires_at>clock_timestamp() and expires_at<>'infinity'",Integer.class,a.getId(),purpose.name());
-   if(drafts>=30)throw new AdminApiException(429,"banner_draft_limit");
+   if(drafts>=purpose.drafts)throw new AdminApiException(429,"banner_draft_limit");
   }
   String recipe=live?LocalImageStore.LIVE_RECIPE:"hero-v1";
   if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from image_recipe where version=?)",Boolean.class,recipe)))throw new AdminApiException(503,live?"live_recipe_unavailable":"banner_recipe_unavailable");
