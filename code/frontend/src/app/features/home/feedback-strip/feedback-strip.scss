@@ -1,0 +1,44 @@
+/* The sizes are repeated in strip-layout.ts for the sizes attribute. */
+:host { display: block; --h: 520px; --gap: 16px; --between: 20px; --cap: 460px; }
+:host([hidden]) { display: none; }
+section { padding-block: clamp(2rem, 5vw, 3.5rem) clamp(1.5rem, 4vw, 2.5rem); }
+h2 { margin: 0; padding-inline: 1rem; font-size: clamp(1.9rem, 4.5vw, 2.9rem); line-height: 1.2; text-align: center; }
+p { margin: .6rem 0 clamp(1.25rem, 3vw, 2rem); padding-inline: 1rem; color: var(--muted); line-height: 1.6; text-align: center; }
+
+/* No snapping and no smooth scrolling: both would fight the drift. */
+.track { overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.track::-webkit-scrollbar { display: none; }
+/* The space at the start equals the one between columns, so going back one set is not seen. */
+ul {
+  display: flex; align-items: center; justify-content: center; gap: var(--between);
+  width: max-content; min-width: 100%; height: var(--h); margin: 0; padding: 0 var(--between); list-style: none;
+}
+li {
+  display: flex; flex: none; flex-direction: column; gap: var(--gap);
+  width: min(var(--cap), calc((var(--h) - var(--gap) * (var(--n) - 1)) / var(--r)));
+}
+li button {
+  display: block; width: 100%; padding: 0; overflow: hidden; aspect-ratio: 1 / var(--ratio);
+  border: 1px solid var(--line); border-radius: 14px; background: var(--skeleton); cursor: zoom-in;
+}
+/* Inside the card: the track would cut a ring around it. */
+li button:focus-visible { outline-offset: -4px; }
+li img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+dialog {
+  width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0;
+  background: rgb(0 0 0 / 88%); overscroll-behavior: contain;
+}
+dialog[open] { display: grid; place-items: center; }
+.photo { display: flex; max-width: 92vw; max-height: 90dvh; border-radius: 10px; }
+.photo img { display: block; width: auto; height: auto; max-width: 92vw; max-height: 90dvh; border-radius: inherit; }
+.photo.long { overflow-y: auto; overscroll-behavior: contain; }
+.photo.long img { width: min(92vw, 480px); max-height: none; margin-bottom: auto; }
+.close {
+  position: absolute; z-index: 1; top: 1rem; right: 1rem; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: rgb(255 255 255 / 90%); color: #292724; font-size: 1.3rem; line-height: 1;
+}
+
+@media (max-width: 720px) {
+  :host { --h: 440px; --gap: 12px; --between: 12px; --cap: 84vw; }
+}

@@ -1,5 +1,5 @@
-/** Why the strip stands still: the mouse, the keyboard, a finger, an open photo, out of sight, or nothing to loop. */
-export type Hold = 'hover' | 'focus' | 'touch' | 'zoom' | 'away' | 'still';
+/** Why the strip stands still: the mouse, the keyboard, a finger, or an open photo. */
+export type Hold = 'hover' | 'focus' | 'touch' | 'zoom';
 
 const PIXELS_PER_MS = 30 / 1000;
 const REST_MS = 2500;

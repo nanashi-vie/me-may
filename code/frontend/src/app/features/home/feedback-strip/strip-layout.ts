@@ -3,7 +3,7 @@ import { HomeFeedbackPhoto } from '../../catalogue/public.models';
 /** Fewer photos than this stand still in the middle. */
 export const MIN_DRIFTING = 4;
 /** Height divided by width. A longer photo is cut at the bottom of its card; the zoom shows all of it. */
-const MAX_RATIO = 2.2;
+export const MAX_RATIO = 2.2;
 /** Sizes in feedback-strip.scss: height of the strip, gap inside a column, widest column. */
 const DESKTOP = { height: 520, gap: 16, cap: '460px' };
 const PHONE = { height: 440, gap: 12, cap: '84vw' };

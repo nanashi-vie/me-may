@@ -1,0 +1,46 @@
+@let t = i18n.t().home;
+<section aria-labelledby="feedback-heading">
+  <h2 id="feedback-heading">{{ t.feedbackHeading }}</h2>
+  <p>{{ t.feedbackSub }}</p>
+  <div #track class="track">
+    <ul #list role="list">
+      @for (copy of sets(); track copy) {
+        @for (column of columns(); track column.key) {
+          <li [attr.aria-hidden]="copy ? 'true' : null" [style.--n]="column.photos.length" [style.--r]="column.ratio">
+            @for (item of column.photos; track item.photo.id) {
+              <button
+                type="button"
+                [style.--ratio]="item.ratio"
+                [attr.tabindex]="copy ? -1 : null"
+                [attr.data-photo]="copy ? null : item.photo.id"
+                [attr.aria-label]="t.feedbackZoom + item.photo.alt"
+                (click)="open(item.photo, dialog)"
+              >
+                @if (near()) {
+                  <img
+                    [src]="item.photo.src"
+                    [attr.srcset]="item.photo.srcset"
+                    [sizes]="sizes(column)"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                    (error)="drop(item.photo)"
+                  />
+                }
+              </button>
+            }
+          </li>
+        }
+      }
+    </ul>
+  </div>
+</section>
+<dialog #dialog [attr.aria-label]="t.feedbackHeading" (close)="closed()" (click)="$event.target === dialog && close(dialog)">
+  <button type="button" class="close" [attr.aria-label]="t.feedbackClose" (click)="close(dialog)">✕</button>
+  @if (opened(); as photo) {
+    <div class="photo" [class.long]="long()" [attr.tabindex]="long() ? 0 : null">
+      <img [src]="photo.src" [alt]="photo.alt" [attr.width]="photo.width" [attr.height]="photo.height" />
+    </div>
+  }
+</dialog>
