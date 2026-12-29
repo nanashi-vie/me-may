@@ -1,6 +1,6 @@
 # Feedback của khách trên trang chủ (`HOME-FEEDBACK-01`)
 
-Trạng thái: **owner duyệt 29/12/2026**, đã code, chờ gộp `dev` và nghiệm thu; [plan](HOME_FEEDBACK_PLAN.md), [contract hiện hành](../product/HOME_FEEDBACK.md). Branch `claude/home-feedback` từ `dev`.
+Trạng thái: **owner duyệt 29/12/2026**, đã gộp `dev`, chờ triển khai và nghiệm thu; [plan](HOME_FEEDBACK_PLAN.md), [contract hiện hành](../product/HOME_FEEDBACK.md). Branch `claude/home-feedback` từ `dev`.
 Migration `V61__home_feedback.sql`, chỉ thêm. Nguồn quyết định: **[owner]** là owner chốt trong phiên;
 **[agent]** là lựa chọn của agent, owner sửa được.
 

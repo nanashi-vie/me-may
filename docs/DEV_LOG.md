@@ -7616,3 +7616,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: `npm test` 2015/2015; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS cũ; `verify` backend 1299 test, 0 lỗi, 3 bỏ qua.
 - **Dọn**: đã tắt backend, worker, wrangler thử; xóa container chứa bản sao `me_may_dev` và ảnh thử. Không đụng `me_may_dev`.
 - **Tiếp theo**: owner đồng ý thì gộp `claude/home-feedback` vào `dev` và push. Sau đó owner thử vuốt trên iPhone/Android thật, che thông tin và xin phép khách trước khi đăng ảnh, rồi rollout V61 theo [contract](product/HOME_FEEDBACK.md#5-rollout-v61). Giữ spec và plan tới khi nghiệm thu.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Gộp vào dev
+
+- **Yêu cầu (owner)**: "Gộp và push dev".
+- **Đã làm**: gộp `claude/home-feedback` vào `dev` bằng merge commit và push `dev`. `dev` không đổi từ lúc tách branch (`136b2a77`) nên không có xung đột, code sau gộp giống hệt bản đã kiểm.
+- **Kiểm tra**: không chạy lại test sau gộp, vì từ lần chạy đủ gần nhất (frontend 2015, backend 1299, build đạt) chỉ đổi tài liệu. Không đụng `main`, chưa deploy.
+- **Tiếp theo**: owner thử vuốt trên điện thoại thật, merge `main`, rồi rollout V61 theo [contract](product/HOME_FEEDBACK.md#5-rollout-v61). Branch và worktree `home-feedback` còn giữ.
