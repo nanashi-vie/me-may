@@ -71,6 +71,7 @@ describe('FeedbackStrip', () => {
     const show = async () => { near.see(true); seen.see(true); await fixture.whenStable(); };
     return { fixture, dialog, near, seen, show, track: el.querySelector<HTMLElement>('.track')! };
   }
+  const section = () => el.querySelector('section')!;
   const columns = () => Array.from(el.querySelectorAll<HTMLElement>('.track li'));
   const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.track button'));
   /** Runs the waiting frame at that time, as the browser would. */
@@ -288,9 +289,40 @@ describe('FeedbackStrip', () => {
     expect(frames.size).toBe(0);
     await fail();
     await fail();
-    expect(el.hidden).toBe(false);
+    expect(section().hidden).toBe(false);
     await fail();
-    expect(el.hidden).toBe(true);
+    expect(section().hidden).toBe(true);
+  });
+
+  it('keeps the large view closable when the strip behind it runs out of photos', async () => {
+    const { fixture, dialog, show } = await strip(photos('a'));
+    await show();
+    buttons()[0].click();
+    await fixture.whenStable();
+    el.querySelector('.track img')!.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    // An open dialog without a box would leave the whole page dead: only the strip may go.
+    expect(section().hidden).toBe(true);
+    expect(el.hidden).toBe(false);
+    expect(dialog.open).toBe(true);
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Đóng"]')!.click();
+    expect(dialog.open).toBe(false);
+  });
+
+  it('closes the large view and drops the photo when its file is gone', async () => {
+    const { fixture, dialog, show, track } = await strip(photos('a', 'b', 'c', 'd', 'e'));
+    await show();
+    vi.spyOn(HTMLElement.prototype, 'matches').mockReturnValue(true);
+    buttons()[0].focus();
+    buttons()[0].click();
+    await fixture.whenStable();
+    dialog.querySelector('img')!.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    expect(dialog.open).toBe(false);
+    expect(dialog.querySelector('img')).toBeNull();
+    expect(buttons()[0].getAttribute('aria-label')).toBe('Phóng to ảnh: Khách khen b');
+    // The focus went with the photo, so it cannot hold the strip any more.
+    expect(travel(track, 1000)).toBeCloseTo(3);
   });
 
   it('shows the photos at once where the browser cannot watch the scroll', async () => {

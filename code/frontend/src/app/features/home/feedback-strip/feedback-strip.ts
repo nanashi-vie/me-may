@@ -11,7 +11,6 @@ import { MAX_RATIO, MIN_DRIFTING, stripColumns, stripSizes } from './strip-layou
   selector: 'app-feedback-strip',
   templateUrl: './feedback-strip.html',
   styleUrl: './feedback-strip.scss',
-  host: { '[hidden]': '!columns().length' },
 })
 export class FeedbackStrip {
   readonly photos = input.required<readonly HomeFeedbackPhoto[]>();
@@ -152,13 +151,20 @@ export class FeedbackStrip {
     }
   }
 
+  /** The strip may still show the photo from the browser's cache when the larger file is gone. */
+  protected missing(photo: HomeFeedbackPhoto, dialog: HTMLDialogElement) {
+    this.drop(photo);
+    this.close(dialog);
+  }
+
   /** A copy may have been clicked, but only the photo itself can hold the focus. */
   protected closed() {
     const photo = this.opened();
+    const gone = !!photo && this.broken().has(photo.id);
     this.opened.set(null);
     this.drift?.hold('zoom', false);
-    if (photo) this.host.nativeElement.querySelector<HTMLElement>(`[data-photo="${photo.id}"]`)?.focus({ preventScroll: true });
+    if (photo && !gone) this.host.nativeElement.querySelector<HTMLElement>(`[data-photo="${photo.id}"]`)?.focus({ preventScroll: true });
     // Escape shows the focus ring even to someone using the mouse, and that alone must not stop the strip.
-    if (!this.byKeyboard) this.drift?.hold('focus', false);
+    if (gone || !this.byKeyboard) this.drift?.hold('focus', false);
   }
 }

@@ -1,13 +1,18 @@
 /* The sizes are repeated in strip-layout.ts for the sizes attribute. */
 :host { display: block; --h: 520px; --gap: 16px; --between: 20px; --cap: 460px; }
-:host([hidden]) { display: none; }
 section { padding-block: clamp(2rem, 5vw, 3.5rem) clamp(1.5rem, 4vw, 2.5rem); }
 h2 { margin: 0; padding-inline: 1rem; font-size: clamp(1.9rem, 4.5vw, 2.9rem); line-height: 1.2; text-align: center; }
 p { margin: .6rem 0 clamp(1.25rem, 3vw, 2rem); padding-inline: 1rem; color: var(--muted); line-height: 1.6; text-align: center; }
 
 /* No snapping and no smooth scrolling: both would fight the drift. */
 .track { overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
-.track::-webkit-scrollbar { display: none; }
+@media (hover: none), (pointer: coarse) { .track::-webkit-scrollbar { display: none; } }
+/* A finger swipes, but a mouse has only the bar. Its room is always kept; it shows while the mouse holds the strip. */
+@media (hover: hover) and (pointer: fine) {
+  .track { padding-bottom: .5rem; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .track:hover { scrollbar-color: var(--muted) transparent; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) { .track { scrollbar-color: var(--muted) transparent; } }
 /* The space at the start equals the one between columns, so going back one set is not seen. */
 ul {
   display: flex; align-items: center; justify-content: center; gap: var(--between);

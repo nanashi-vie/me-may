@@ -1,5 +1,6 @@
 @let t = i18n.t().home;
-<section aria-labelledby="feedback-heading">
+<!-- Not on the host: an open dialog without a box would leave the page behind it dead. -->
+<section aria-labelledby="feedback-heading" [hidden]="!columns().length">
   <h2 id="feedback-heading">{{ t.feedbackHeading }}</h2>
   <p>{{ t.feedbackSub }}</p>
   <div #track class="track">
@@ -40,7 +41,7 @@
   <button type="button" class="close" [attr.aria-label]="t.feedbackClose" (click)="close(dialog)">✕</button>
   @if (opened(); as photo) {
     <div class="photo" [class.long]="long()" [attr.tabindex]="long() ? 0 : null">
-      <img [src]="photo.src" [alt]="photo.alt" [attr.width]="photo.width" [attr.height]="photo.height" />
+      <img [src]="photo.src" [alt]="photo.alt" [attr.width]="photo.width" [attr.height]="photo.height" (error)="missing(photo, dialog)" />
     </div>
   }
 </dialog>
