@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpResponse } from '@angular/common/http';
 import { Subject, of } from 'rxjs';
@@ -13,13 +14,14 @@ const photo = (name = 'a.png', type = 'image/png') => new File(['x'], name, { ty
 describe('PhotoUploads', () => {
   function setup(max = 20) {
     let n = 0;
+    const epoch = signal(0);
     const upload = vi.fn((_path: string, _body: FormData) =>
       of(new HttpResponse({ body: { id: 'u' + ++n, status: 'PENDING', previewUrl: '' } })) as never);
     const get = vi.fn((path: string) => of({ id: path.split('/').pop(), status: 'READY', previewUrl: '/p/' + path.split('/').pop() }));
     TestBed.configureTestingModule({
       providers: [
         { provide: AdminHttp, useValue: { upload, get } },
-        { provide: AuthService, useValue: { epoch: () => 0 } },
+        { provide: AuthService, useValue: { epoch } },
       ],
     });
     const problem = vi.fn();
@@ -28,7 +30,7 @@ describe('PhotoUploads', () => {
       path: '/home-feedback/uploads', max, full: 'Đủ ảnh rồi.',
       make: (row) => ({ ...row, alt: '', visible: true }), problem, changed,
     }));
-    return { photos, upload, get, problem, changed };
+    return { photos, upload, get, problem, changed, epoch };
   }
 
   it('sends to its own address and keeps the extra fields of a row', async () => {
@@ -56,6 +58,19 @@ describe('PhotoUploads', () => {
     expect(upload).toHaveBeenCalledTimes(2);
     expect(problem).toHaveBeenCalledTimes(1);
     expect(problem).toHaveBeenCalledWith('Đủ ảnh rồi.');
+  });
+
+  it('offers another try when the session ends during an upload', () => {
+    const { photos, upload, epoch } = setup();
+    upload.mockReturnValueOnce(new Subject() as never);
+    photos.reset([{ ...savedPhoto('m1', '/i/1'), alt: '', visible: true }]);
+    photos.add([photo()]);
+    epoch.set(1);
+    TestBed.tick();
+    expect(photos.pending()).toBe(false);
+    expect(photos.rows().map((r) => r.error)).toEqual(['', 'Chưa tải được ảnh. Bấm Thử lại để tiếp tục.']);
+    photos.retry(photos.rows()[1]);
+    expect(upload).toHaveBeenCalledTimes(2);
   });
 
   it('forgets a removed photo that was still uploading', () => {

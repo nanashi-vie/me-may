@@ -1,0 +1,96 @@
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Cấu hình trang chủ</p>
+    <h1>Feedback khách</h1>
+    @if (loaded()) {
+      <p class="count">Đang hiện {{ shown() }} trên {{ rows().length }} ảnh, tối đa {{ max }}</p>
+    }
+  </div>
+  <div class="head-actions">
+    @if (stale()) {
+      <button type="button" class="secondary" (click)="reload()" [disabled]="loading() || saving()">Tải lại danh sách</button>
+    }
+    <label class="add" [class.disabled]="!loaded() || saving()">
+      + Thêm ảnh
+      <input type="file" multiple accept="image/jpeg,image/png,image/webp" [disabled]="!loaded() || saving()" (change)="onFiles($event)" />
+    </label>
+    <button type="button" (click)="save()" [disabled]="!canSave()">{{ saving() ? 'Đang lưu…' : 'Lưu thay đổi' }}</button>
+  </div>
+</header>
+
+<p class="hint">Che tên, số điện thoại, địa chỉ và mặt bé thẳng vào ảnh trước khi tải, và xin phép khách. Máy chủ giữ cả file gốc. JPG, PNG hoặc WebP, tối đa 10 MiB mỗi ảnh.</p>
+
+@if (hasNew()) {
+  <label class="masked">
+    <input type="checkbox" [checked]="masked()" [disabled]="saving()" (change)="masked.set($any($event.target).checked)" />
+    Ảnh mới đã che tên, số điện thoại, địa chỉ và mặt bé
+  </label>
+}
+
+@if (loading()) {
+  <p class="hint" role="status">Đang tải danh sách…</p>
+} @else if (loaded() && !rows().length) {
+  <p class="empty">Chưa có ảnh nào.{{ saved().length ? '' : ' Khối feedback chưa hiện trên trang chủ.' }}</p>
+}
+
+<fieldset [disabled]="saving()">
+  <ol class="cards">
+    @for (row of rows(); track row.key; let i = $index) {
+      <li
+        [attr.data-key]="row.key"
+        [class.dragging]="dragging() === row"
+        [class.off]="!row.visible"
+        (dragover)="dragOver($event)"
+        (drop)="drop(row, $event)"
+      >
+        <div class="frame" [attr.draggable]="saving() ? null : 'true'" (dragstart)="dragStart(row, $event)" (dragend)="dragging.set(null)">
+          @if (row.preview) {
+            <img [src]="row.preview" alt="" draggable="false" />
+          } @else if (row.pending) {
+            <span>Đang tải {{ row.progress }}%</span>
+          }
+          <span class="grip" aria-hidden="true">⠿ {{ i + 1 }}</span>
+          @if (!row.visible) {
+            <span class="badge">Đang ẩn</span>
+          }
+        </div>
+        @if (row.pending) {
+          <p class="hint" role="status">Đang tải và xử lý ảnh…</p>
+        }
+        @if (row.error) {
+          <p class="error" role="alert">{{ row.error }}</p>
+          <button type="button" class="secondary small" (click)="retry(row)">Thử lại</button>
+        }
+        <label class="alt">
+          Mô tả ảnh
+          <input
+            type="text"
+            maxlength="300"
+            placeholder="Feedback của khách Mẹ Mây"
+            [name]="'alt-' + row.key"
+            [ngModel]="row.alt"
+            (ngModelChange)="edit(row, { alt: $event })"
+          />
+        </label>
+        <div class="foot">
+          <label class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              [checked]="row.visible"
+              [attr.aria-label]="'Hiện trên trang chủ: ảnh ' + (i + 1)"
+              (change)="edit(row, { visible: $any($event.target).checked })"
+            />
+            <span class="track" aria-hidden="true"></span>
+            Hiện trên trang chủ
+          </label>
+          <div class="row-actions">
+            <button type="button" class="nudge up" [disabled]="i === 0" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' lên'" (click)="move(row, -1)">↑</button>
+            <button type="button" class="nudge down" [disabled]="i === rows().length - 1" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' xuống'" (click)="move(row, 1)">↓</button>
+            <button type="button" class="remove" [attr.aria-label]="'Xóa ảnh ' + (i + 1)" (click)="remove(row)">Xóa</button>
+          </div>
+        </div>
+      </li>
+    }
+  </ol>
+</fieldset>

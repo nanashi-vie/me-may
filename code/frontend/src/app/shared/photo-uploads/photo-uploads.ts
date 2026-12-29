@@ -1,4 +1,4 @@
-import { DestroyRef, Signal, WritableSignal, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Signal, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpEventType, HttpResponse } from '@angular/common/http';
 import { Subscription, exhaustMap, filter, take, timeout, timer } from 'rxjs';
 import { AdminHttp } from '../../core/auth/admin-http';
@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 10 * 1024 * 1024;
+const NOT_SENT = 'Chưa tải được ảnh. Bấm Thử lại để tiếp tục.';
 
 export interface UploadStatus { id: string; status: string; previewUrl: string; errorCode?: string }
 
@@ -55,6 +56,16 @@ export class PhotoUploads<R extends PhotoRow = PhotoRow> {
 
   constructor(private readonly options: PhotoUploadOptions<R>) {
     inject(DestroyRef).onDestroy(() => this.rows().forEach((r) => this.cancel(r)));
+    // Answers of an ended session are dropped, so what waited for one must not wait on.
+    let session = this.auth.epoch();
+    effect(() => {
+      if (this.auth.epoch() === session) return;
+      session = this.auth.epoch();
+      untracked(() => this.rows().filter((r) => r.pending).forEach((r) => {
+        this.cancel(r);
+        this.fail(r, NOT_SENT);
+      }));
+    });
   }
 
   reset(rows: R[]) {
@@ -134,7 +145,7 @@ export class PhotoUploads<R extends PhotoRow = PhotoRow> {
           const code = e.status === 503 ? e.error?.error : '';
           this.fail(row, code === 'local_media_unavailable' || code === 'banner_recipe_unavailable'
             ? 'Dịch vụ ảnh trên máy chủ chưa sẵn sàng. Thử lại sau.'
-            : 'Chưa tải được ảnh. Bấm Thử lại để tiếp tục.');
+            : NOT_SENT);
         },
       }));
   }
