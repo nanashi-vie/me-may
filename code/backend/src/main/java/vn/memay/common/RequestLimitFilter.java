@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 @Order(-110)
 class RequestLimitFilter extends OncePerRequestFilter {
     private static final Pattern MEDIA = Pattern.compile(
-            "/api/v1/(?:books/[^/]+/media|combos/[^/]+/images|hero-banners|live/clips)/.+");
+            "/api/v1/(?:books/[^/]+/media|combos/[^/]+/images|hero-banners|live/clips|home-feedback)/.+");
     private final RequestLimits limits;
     private final ClientAddress address;
 

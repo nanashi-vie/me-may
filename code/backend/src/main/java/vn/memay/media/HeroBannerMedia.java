@@ -18,7 +18,12 @@ import vn.memay.common.AdminApiException;
 @ConditionalOnProperty(prefix="memay.media.local",name="enabled",havingValue="true")
 public class HeroBannerMedia {
  public record Upload(UUID id,UUID jobId,String status,String previewUrl,String errorCode){}
- public enum Purpose{BANNER,COMBO,LIVE}
+ /** The path is the part of the admin address that the uploads of this kind have. */
+ public enum Purpose{
+  BANNER("hero-banners"),COMBO("combos"),LIVE("live"),FEEDBACK("home-feedback");
+  private final String path;
+  Purpose(String path){this.path=path;}
+ }
  /** The body is the file itself: Spring streams it and answers Range and If-None-Match. */
  public record Content(Resource body,String mime,String etag){}
  /** A clip on disk that no row points to yet. */
@@ -97,7 +102,7 @@ public class HeroBannerMedia {
   owner(a,false);var rows=jdbc.queryForList("select u.*,j.status,j.error_code from hero_banner_upload u join image_job j on j.id=u.job_id where u.media_id=? and u.purpose<>'LIVE' and u.expires_at>clock_timestamp()",id);
   if(rows.isEmpty())throw new AdminApiException(404,"banner_not_found");var r=rows.getFirst();
   if(((Number)r.get("owner_id")).longValue()!=a.getId()&&r.get("published_at")==null)throw new AdminApiException(403,"forbidden");
-  return new Upload(id,(UUID)r.get("job_id"),(String)r.get("status"),"/api/v1/admin/"+("COMBO".equals(r.get("purpose"))?"combos":"hero-banners")+"/uploads/"+id+"/content",(String)r.get("error_code"));
+  return new Upload(id,(UUID)r.get("job_id"),(String)r.get("status"),"/api/v1/admin/"+Purpose.valueOf((String)r.get("purpose")).path+"/uploads/"+id+"/content",(String)r.get("error_code"));
  }
  /** Takes the clip row, so call it before lockUpload: a deletion also takes the clip first and its upload second. */
  void recordSound(UUID mediaId,boolean sound){jdbc.update("update live_clip set has_sound=? where media_id=?",sound,mediaId);}
@@ -116,6 +121,13 @@ public class HeroBannerMedia {
   var variants=jdbc.query("select v.* from combo_image c join hero_banner_upload u on u.media_id=c.media_id join image_job j on j.id=u.job_id join image_variant v on v.generation_id=u.generation_id where c.media_id=? and j.status='READY' and v.name=? and v.mime=?",VARIANT,id,Integer.toString(size),mime);
   return read(id,variants,"combo_image_not_found");
  }
+ /** For visitors: only a photo that is in the list and not hidden. The largest file is never asked for. */
+ @Transactional(readOnly=true) public Content feedback(UUID id,int size,String format){
+  if(!Set.of(800,1600).contains(size)||!Set.of("jpg","webp").contains(format))throw new AdminApiException(400,"invalid_feedback_variant");
+  String mime=format.equals("jpg")?"image/jpeg":"image/webp";
+  var variants=jdbc.query("select v.* from home_feedback_item f join hero_banner_upload u on u.media_id=f.media_id join image_job j on j.id=u.job_id join image_variant v on v.generation_id=u.generation_id where f.media_id=? and f.visible and j.status='READY' and v.name=? and v.mime=?",VARIANT,id,Integer.toString(size),mime);
+  return read(id,variants,"feedback_not_found");
+ }
  /** The clip or its poster, for visitors and for the admin preview: the caller decides who may read. */
  @Transactional(readOnly=true) public Content liveContent(UUID mediaId,boolean video){
   var variants=jdbc.query("select v.* from live_clip c join hero_banner_upload u on u.media_id=c.media_id join image_job j on j.id=u.job_id join image_variant v on v.generation_id=u.generation_id where c.media_id=? and j.status='READY' and v.name='640' and v.mime=?",VARIANT,mediaId,video?"video/mp4":"image/jpeg");
@@ -130,7 +142,7 @@ public class HeroBannerMedia {
  @Transactional public void cleanup(){
   if(mode.isolated())return;
   jdbc.queryForObject("select id from hero_banner_config where id=1 for update",Integer.class);
-  var expired=jdbc.queryForList("select u.* from hero_banner_upload u join image_job j on j.id=u.job_id where u.expires_at<=clock_timestamp() and not exists(select 1 from hero_banner_item i where i.media_id=u.media_id) and not exists(select 1 from combo_image c where c.media_id=u.media_id) and not exists(select 1 from live_clip l where l.media_id=u.media_id) and not(j.status='PROCESSING' and j.lease_until>clock_timestamp()) limit 100 for update of j,u skip locked");
+  var expired=jdbc.queryForList("select u.* from hero_banner_upload u join image_job j on j.id=u.job_id where u.expires_at<=clock_timestamp() and not exists(select 1 from hero_banner_item i where i.media_id=u.media_id) and not exists(select 1 from combo_image c where c.media_id=u.media_id) and not exists(select 1 from live_clip l where l.media_id=u.media_id) and not exists(select 1 from home_feedback_item f where f.media_id=u.media_id) and not(j.status='PROCESSING' and j.lease_until>clock_timestamp()) limit 100 for update of j,u skip locked");
   for(var r:expired){
    UUID id=(UUID)r.get("media_id"),generation=(UUID)r.get("generation_id");
    try{store.discardGeneration(id,generation);store.discardStaging(UUID.fromString(((String)r.get("input_key")).split("/")[2]));}catch(IOException e){throw new IllegalStateException("banner_cleanup_deferred",e);}
