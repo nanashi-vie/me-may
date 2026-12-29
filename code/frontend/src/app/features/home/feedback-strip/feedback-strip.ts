@@ -1,5 +1,5 @@
 import {
-  Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, signal, viewChild,
+  Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, signal, viewChild, viewChildren,
 } from '@angular/core';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { HomeFeedbackPhoto } from '../../catalogue/public.models';
@@ -19,7 +19,8 @@ export class FeedbackStrip {
   protected readonly sizes = stripSizes;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
-  private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+  /** The columns on the page. While the copies are being added, `sets` is already ahead of them. */
+  private readonly drawn = viewChildren<ElementRef<HTMLElement>>('column');
   private drift?: StripDrift;
 
   /** Photos taken off the site while a cached home page still names them. */
@@ -40,6 +41,7 @@ export class FeedbackStrip {
   private readonly moving = computed(() => this.drifting() && this.inView() && this.setWidth() > 0);
 
   protected readonly opened = signal<HomeFeedbackPhoto | null>(null);
+  private byKeyboard = false;
   protected readonly long = computed(() => {
     const photo = this.opened();
     return !!photo && photo.height / photo.width > MAX_RATIO;
@@ -56,11 +58,10 @@ export class FeedbackStrip {
     // The first copy is always there while drifting, so its place gives the exact width of one set.
     afterRenderEffect({
       read: () => {
-        const count = this.columns().length;
+        const [first, copy] = [this.drawn()[0], this.drawn()[this.columns().length]];
         const view = this.viewWidth();
-        if (!this.drifting()) return;
-        const columns = this.list().nativeElement.children;
-        const width = columns[count].getBoundingClientRect().left - columns[0].getBoundingClientRect().left;
+        if (!this.drifting() || !copy) return;
+        const width = copy.nativeElement.getBoundingClientRect().left - first.nativeElement.getBoundingClientRect().left;
         this.setWidth.set(width);
         this.copies.set(width > 0 ? Math.max(1, Math.ceil(view / width)) : 1);
       },
@@ -135,8 +136,9 @@ export class FeedbackStrip {
     this.broken.update((ids) => new Set(ids).add(photo.id));
   }
 
-  protected open(photo: HomeFeedbackPhoto, dialog: HTMLDialogElement) {
+  protected open(photo: HomeFeedbackPhoto, dialog: HTMLDialogElement, event: MouseEvent) {
     this.opened.set(photo);
+    this.byKeyboard = event.detail === 0;
     this.drift?.hold('zoom', true);
     if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
     else dialog.setAttribute('open', '');
@@ -156,5 +158,7 @@ export class FeedbackStrip {
     this.opened.set(null);
     this.drift?.hold('zoom', false);
     if (photo) this.host.nativeElement.querySelector<HTMLElement>(`[data-photo="${photo.id}"]`)?.focus({ preventScroll: true });
+    // Escape shows the focus ring even to someone using the mouse, and that alone must not stop the strip.
+    if (!this.byKeyboard) this.drift?.hold('focus', false);
   }
 }

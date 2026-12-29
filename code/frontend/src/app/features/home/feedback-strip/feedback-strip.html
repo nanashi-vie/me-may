@@ -3,24 +3,24 @@
   <h2 id="feedback-heading">{{ t.feedbackHeading }}</h2>
   <p>{{ t.feedbackSub }}</p>
   <div #track class="track">
-    <ul #list role="list">
+    <ul role="list">
       @for (copy of sets(); track copy) {
-        @for (column of columns(); track column.key) {
-          <li [attr.aria-hidden]="copy ? 'true' : null" [style.--n]="column.photos.length" [style.--r]="column.ratio">
-            @for (item of column.photos; track item.photo.id) {
+        @for (col of columns(); track col.key) {
+          <li #column [attr.aria-hidden]="copy ? 'true' : null" [style.--n]="col.photos.length" [style.--r]="col.ratio">
+            @for (item of col.photos; track item.photo.id) {
               <button
                 type="button"
                 [style.--ratio]="item.ratio"
                 [attr.tabindex]="copy ? -1 : null"
                 [attr.data-photo]="copy ? null : item.photo.id"
                 [attr.aria-label]="t.feedbackZoom + item.photo.alt"
-                (click)="open(item.photo, dialog)"
+                (click)="open(item.photo, dialog, $event)"
               >
                 @if (near()) {
                   <img
                     [src]="item.photo.src"
                     [attr.srcset]="item.photo.srcset"
-                    [sizes]="sizes(column)"
+                    [sizes]="sizes(col)"
                     alt=""
                     loading="lazy"
                     decoding="async"

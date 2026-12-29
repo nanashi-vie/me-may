@@ -1,3 +1,4 @@
+import { Component, ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomeFeedbackPhoto } from '../../catalogue/public.models';
@@ -141,6 +142,20 @@ describe('FeedbackStrip', () => {
     expect(frames.size).toBe(0);
   });
 
+  it('waits for its copies before it measures them', async () => {
+    const problems = vi.fn();
+    TestBed.configureTestingModule({ providers: [{ provide: ErrorHandler, useValue: { handleError: problems } }] });
+    @Component({ imports: [FeedbackStrip], template: '@if (list(); as p) { <app-feedback-strip [photos]="p" /> }' })
+    class Page { readonly list = signal<HomeFeedbackPhoto[] | null>(null); }
+    const page = TestBed.createComponent(Page);
+    el = page.nativeElement;
+    await page.whenStable();
+    page.componentInstance.list.set(photos('a', 'b', 'c', 'd'));
+    await page.whenStable();
+    expect(problems).not.toHaveBeenCalled();
+    expect(columns()).toHaveLength(12);
+  });
+
   it('stands still and centred with three photos or reduced motion', async () => {
     const few = await strip(photos('a', 'b', 'c'));
     await few.show();
@@ -216,6 +231,26 @@ describe('FeedbackStrip', () => {
     expect(dialog.open).toBe(true);
     dialog.click();
     expect(dialog.open).toBe(false);
+  });
+
+  it('drifts on after Escape closes a photo that was opened with the mouse', async () => {
+    const { fixture, dialog, show, track } = await strip(photos('a', 'b', 'c', 'd'));
+    await show();
+    // Escape makes the browser show the focus ring, whatever opened the photo.
+    vi.spyOn(HTMLElement.prototype, 'matches').mockReturnValue(true);
+    const view = async (detail: number) => {
+      buttons()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+      await fixture.whenStable();
+      dialog.close();
+      await fixture.whenStable();
+    };
+    await view(1);
+    expect(document.activeElement).toBe(buttons()[0]);
+    expect(travel(track, 1000)).toBeCloseTo(3);
+    buttons()[0].blur();
+    await view(0);
+    expect(document.activeElement).toBe(buttons()[0]);
+    expect(travel(track, 2000)).toBe(0);
   });
 
   it('lets a very long photo scroll in the large view', async () => {
