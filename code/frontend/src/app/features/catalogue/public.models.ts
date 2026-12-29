@@ -141,8 +141,11 @@ export interface HeroBanner {
   width: number;
   height: number;
 }
+/** A customer's message as a photo; the same fields as a banner. */
+export type HomeFeedbackPhoto = HeroBanner;
 export interface HomeData {
   banners?: HeroBanner[];
+  feedback?: HomeFeedbackPhoto[];
   topicStrip?: TopicSummary[];
   shelves: { title: string; href: string; books: PublicBook[] }[];
 }
