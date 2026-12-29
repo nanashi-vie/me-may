@@ -54,9 +54,10 @@ public final class PublicCatalogueDtos {
     public record Shelf(String title, String href, List<Book> books) {
     }
 
-    public record Home(List<Shelf> shelves, List<HeroBannerService.Banner> banners, List<TopicSummary> topicStrip) {
+    public record Home(List<Shelf> shelves, List<HeroBannerService.Banner> banners, List<TopicSummary> topicStrip,
+            List<HomeFeedbackService.Photo> feedback) {
         public Home(List<Shelf> shelves, List<HeroBannerService.Banner> banners) {
-            this(shelves, banners, List.of());
+            this(shelves, banners, List.of(), List.of());
         }
     }
 

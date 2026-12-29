@@ -30,7 +30,6 @@ export interface ComboWrite {
   priceVnd: number | null; topicIds: string[]; ageGroups: string[]; bookCopyIds: string[];
   mediaIds: string[]; status: ComboStatus | null; sourceComboId: string | null;
 }
-export interface UploadStatus { id: string; status: string; previewUrl: string; errorCode?: string }
 
 export interface ComboTotals { reference: number | null; saving: number | null; percent: number | null }
 

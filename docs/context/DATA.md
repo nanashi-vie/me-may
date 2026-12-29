@@ -371,3 +371,11 @@ Xem [hành vi form và quyền](../product/CATALOGUE.md#nơi-lưu-trữ-sách).
 - V59 (24/12, chỉ thêm cột) — `live_state`: `tiktok_seen_at` (lần gần nhất thấy live), `tiktok_checked_at` (câu trả lời rõ gần
   nhất), `tiktok_off_count` (số lần liền trả lời đã tắt), `extended` (owner đã bấm `+1 giờ`), `auto_stopped_at` (lúc web tự
   tắt). Bắt đầu buổi mới thì cả năm về giá trị ban đầu. `live_clip.has_sound`: worker báo, mặc định `false`.
+
+## Feedback của khách — V61
+
+- `home_feedback_config(id = 1, version)`: khóa lạc quan của cả danh sách, cùng kiểu `hero_banner_config`.
+- `home_feedback_item`: `position` 0–19 (khóa chính), `media_id` (duy nhất, FK `hero_banner_upload`), `alt` tối đa 300 ký tự và không rỗng,
+  `visible`. Ảnh ẩn vẫn nằm trong bảng. `hero_banner_upload.purpose` thêm `FEEDBACK`.
+- Ảnh trong danh sách có `expires_at='infinity'`, kể cả ảnh ẩn; gỡ thì hết hạn ngay và lần dọn mỗi giờ xóa file. V61 chỉ thêm.
+  [Contract](../product/HOME_FEEDBACK.md).

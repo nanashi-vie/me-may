@@ -112,10 +112,11 @@ public class SecurityConfiguration {
                                                                 "/api/v1/topics", "/api/v1/topics/**",
                                                                 "/api/v1/taxonomy", "/api/v1/home", "/api/v1/contact",
                                                                 "/api/v1/flash-sale", "/api/v1/cache-policy", "/api/v1/hero-banners/**", "/api/v1/sitemap",
-                                                                "/api/v1/live", "/api/v1/live/**")
+                                                                "/api/v1/live", "/api/v1/live/**", "/api/v1/home-feedback/**")
                                                 .permitAll()
                                                 .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**", "/api/v1/admin/combos/uploads/**",
-                                                                "/api/v1/admin/live", "/api/v1/admin/live/**")
+                                                                "/api/v1/admin/live", "/api/v1/admin/live/**",
+                                                                "/api/v1/admin/home-feedback", "/api/v1/admin/home-feedback/**")
                                                 .hasRole("OWNER")
                                                 .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**", "/api/v1/admin/dashboard").hasRole("OWNER")
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
@@ -126,6 +127,7 @@ public class SecurityConfiguration {
                                         boolean publicMedia = req.getMethod().equals("GET")
                                                         && (req.getRequestURI().startsWith("/api/v1/hero-banners/")
                                                                         || req.getRequestURI().startsWith("/api/v1/live/clips/")
+                                                                        || req.getRequestURI().startsWith("/api/v1/home-feedback/")
                                                                         || req.getRequestURI().matches("/api/v1/combos/[^/]+/images/[0-9a-fA-F-]{36}/content"))
                                                         && (res.getStatus() == 200 || res.getStatus() == 206 || res.getStatus() == 304)
                                                         && res.getHeader("Cache-Control") != null;

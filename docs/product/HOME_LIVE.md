@@ -70,7 +70,7 @@ Chỉ OWNER. Có trên mọi trang admin, không có ở trang đăng nhập.
 
 ## Trang clip `/admin/livestream`
 
-Mục `Livestream` trong sidebar, dưới `Đơn hàng`. Có link `Mở phòng live` và nút `+ Thêm clip`.
+Mục `Livestream` trong sidebar, nhóm `Trang chủ web` (từ 29/12). Có link `Mở phòng live` và nút `+ Thêm clip`.
 
 - Mỗi lần một file MP4/MOV, tối đa 30 MB, từ 5 giây. Tải xong là vào danh sách, không có nút Lưu.
 - Tối đa **5 clip**, tính cả clip lỗi. Đủ 5 thì khóa nút và ghi `Xóa bớt để thêm clip mới`.

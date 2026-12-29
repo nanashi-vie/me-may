@@ -29,6 +29,7 @@ import { PublicI18n } from '../../core/i18n/public-i18n';
 import { KeepDialog } from './keep-dialog/keep-dialog';
 import { CommunityDialog, COMMUNITY_URL } from './community-dialog/community-dialog';
 import { ShippingPromoDialog } from './shipping-promo-dialog/shipping-promo-dialog';
+import { FeedbackStrip } from './feedback-strip/feedback-strip';
 import { HomeFaq } from './home-faq/home-faq';
 import { LiveFrame } from './live-frame/live-frame';
 
@@ -44,6 +45,7 @@ import { LiveFrame } from './live-frame/live-frame';
     KeepDialog,
     ShippingPromoDialog,
     CommunityDialog,
+    FeedbackStrip,
     HomeFaq,
     LiveFrame,
   ],

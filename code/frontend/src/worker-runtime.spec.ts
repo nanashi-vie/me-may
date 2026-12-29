@@ -650,6 +650,18 @@ describe('robots.txt and sitemap.xml (BOOK-URL-01)', () => {
     expect(r.status).toBe(503);
   });
 });
+describe('feedback photo proxy', () => {
+  it('keeps the one-day cache header for feedback photos', async () => {
+    const oneDay = 'public, max-age=86400, immutable';
+    const path = '/api/v1/home-feedback/00000000-0000-0000-0000-000000000001/content?size=800&format=webp';
+    vi.stubGlobal('fetch', async () => new Response('image', { headers: { 'Cache-Control': oneDay, ETag: '"photo"' } }));
+    const run = (url: string) => handleWorkerRequest(new Request(env.MEMAY_SITE_ORIGIN + url), env, async () => null);
+    const kept = await run(path);
+    expect(kept.headers.get('Cache-Control')).toBe(oneDay);
+    expect(kept.headers.get('ETag')).toBe('"photo"');
+    expect((await run(path + '&x=1')).headers.get('Cache-Control')).toBe('no-store');
+  });
+});
 describe('live clip proxy', () => {
   const id = '00000000-0000-0000-0000-000000000001';
   const clip = `/api/v1/live/clips/${id}`;

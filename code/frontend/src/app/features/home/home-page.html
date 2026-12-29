@@ -151,6 +151,9 @@
   </section>
 }
 
+@if (!error() && data()?.feedback?.length) {
+  <app-feedback-strip [photos]="data()!.feedback!" />
+}
 <app-home-faq />
 
 <app-shipping-promo-dialog #shippingPromoDialog />

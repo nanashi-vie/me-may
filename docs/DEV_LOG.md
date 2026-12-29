@@ -7572,3 +7572,54 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: test mới RED→GREEN; frontend 1943/1943 ba lượt; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS như trước; `verify` backend 1283 test, 0 lỗi, 3 live bỏ qua
   (chạy sau lần sửa backend cuối). Trình duyệt ở [ORDER_VERIFICATION](verification/ORDER_VERIFICATION.md#đọc-số-tiền-từ-ảnh-bill--28122026).
 - **Tiếp theo**: owner merge `main`, rồi làm mục "Bật trên production" ở ORDER_PAYMENTS. Task tìm kiếm tự nhiên chờ owner.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Thiết kế khối Feedback của khách trên trang chủ
+
+- **Yêu cầu (owner)**: thêm khối feedback bằng ảnh thật (đã che tên) phía trên FAQ, tham khảo Reviews của Fresha và băng trôi chậm của Resend; chủ tự sửa trong admin; gom bớt mục ở sidebar.
+- **Owner chốt**: dải cao đều, ảnh ngắn xếp chồng 2 (Mẫu 2); trang admin riêng, tự che ảnh trước khi tải (cách A); nhóm sidebar `Trang chủ web` gồm Sách nổi bật, Flash sale, Livestream, Feedback khách (Cách 1).
+- **Đã làm**: viết `docs/specs/HOME_FEEDBACK.md`, đăng ký ở chỉ mục, thêm dòng PROGRESS. Bản nháp HTML chạy thử nằm ngoài repo, không commit vì có ảnh khách.
+- **Đã thử ở bản nháp**: 1440px và giả lập 375px trong trình duyệt; băng tự trôi, lặp vòng, dừng khi mở ảnh lớn. Bản cùng chiều rộng để lại khoảng trắng lớn dưới ảnh ngắn nên bị loại. Chưa thử vuốt trên điện thoại thật.
+- **Lưu ý khi code**: `HeroBannerMedia.cleanup()` phải bỏ qua ảnh feedback đang dùng; `GET /admin/**` mở cho STAFF nên phải thêm quyền OWNER riêng; audit là thứ xóa cache HTML trang chủ.
+- **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Chưa commit, thay đổi còn local trên `dev`. `docs/specs/VISUAL_SEARCH.md` là file chưa theo dõi của phiên khác, không đụng tới.
+- **Tiếp theo**: owner duyệt spec, rồi viết plan và code trên `claude/home-feedback`.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Viết plan triển khai
+
+- **Yêu cầu (owner)**: duyệt thiết kế và chuyển sang viết plan.
+- **Đã làm**: `docs/specs/HOME_FEEDBACK_PLAN.md`, 8 task: bảng và API danh sách, tải và dọn ảnh, tách phần tải ảnh dùng chung, trang admin, sidebar, ghép cột và chuyển động, khối trang chủ, kiểm thật và tài liệu. Cập nhật trạng thái spec, chỉ mục, PROGRESS.
+- **Đính chính so với checkpoint trước**: ảnh đang lưu có hạn `infinity` và khóa ngoại nên `cleanup()` không chọn tới; điều kiện `not exists` thêm vào chỉ là lớp chặn thứ hai. Spec đã sửa câu này.
+- **Bẫy tìm thấy khi đọc code**: đóng ảnh lớn trả focus về ảnh sẽ làm dải đứng yên mãi trên điện thoại nếu dừng theo mọi loại focus, nên chỉ dừng khi khớp `:focus-visible`; `/admin/sach-noi-bat` cũng bắt đầu bằng `/admin/sach` khi chọn nhóm sidebar; `ROLLOUT_CHECKS.md` đã 398 dòng nên phần rollout V61 đặt ở contract mới.
+- **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Chưa tạo branch hay worktree, chưa commit; thay đổi còn local trên `dev`.
+- **Tiếp theo**: owner duyệt plan và chọn cách thực thi.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Bắt đầu code, dọn branch cũ
+
+- **Mục tiêu/phạm vi**: owner duyệt plan, chọn code liền trong phiên (skill `executing-plans`), và yêu cầu dọn trước các branch đã gộp `dev`. Trạng thái: đang làm, bắt đầu từ Task 1.
+- **Dọn branch**: xóa 6 branch local bằng `git branch -d`, mỗi branch có 0 commit ngoài `dev`: `claude/admin-sidebar-compact` (`ee661059`), `claude/bill-amount` (`0e865ce1`), `claude/book-form-compact` (`ac28198d`), `claude/confirm-dialog` (`009d27a7`), `claude/order-bill-columns` (`e9bdfc67`), `claude/order-category-required` (`084e9545`). `origin` chỉ có `dev` và `main`, không có gì để xóa. Worktree `.claude/worktrees/ui-batch` (detached, commit đã nằm trong `dev`) để nguyên.
+- **Git**: branch `claude/home-feedback` từ `dev` (`136b2a77`), worktree `.claude/worktrees/home-feedback`. Chưa push, không đụng `main`; `docs/specs/VISUAL_SEARCH.md` để nguyên ở checkout chính.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Code đủ 8 task, kiểm trình duyệt
+
+- **Phạm vi**: làm theo `docs/specs/HOME_FEEDBACK_PLAN.md` trên `claude/home-feedback`. Backend: V61, `HomeFeedbackService/Controller`, ảnh loại `FEEDBACK`, dọn ảnh, quyền OWNER. Frontend: `features/home/feedback-strip/`, `features/admin/home-feedback/`, `shared/photo-uploads/` (tách từ ảnh combo), nhóm sidebar `Trang chủ web`. Contract mới: `docs/product/HOME_FEEDBACK.md`.
+- **Lỗi chỉ thấy khi chạy trình duyệt thật, đã sửa kèm test đỏ rồi xanh**: (1) dải đo bề rộng trước khi bản sao được vẽ, hook đo lỗi một lần là Angular không gọi lại; (2) bấm chuột mở ảnh rồi Escape thì dải đứng yên mãi, vì Escape làm trình duyệt bật `:focus-visible`. Hai lỗi giao diện ở trang admin: ảnh dọc bị cắt trong khung thu nhỏ, `margin` chung của `label` làm lệch hàng nút.
+- **Quyết định của agent**: phiên hết hạn thì ảnh đang tải chuyển sang lỗi thay vì chờ mãi (áp dụng cả ảnh combo); ảnh dài hơn 2,2 lần chiều rộng thì cuộn dọc trong khung phóng to.
+- **Kiểm tra**: `verify` backend 1298 test, 0 lỗi, 3 bỏ qua (code backend không đổi từ lần chạy đó); `npm test` 2012/2012; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS cũ. V61 trên bản sao tạm của `me_may_dev`: 60→61, 7 dòng `hero_banner_upload` giữ nguyên. Chi tiết trình duyệt ở [contract](product/HOME_FEEDBACK.md#6-đã-kiểm-đến-đâu-29122026).
+- **Phép thử dễ nhầm**: `new Event('touchend')` không có `touches` nên hàm nhả tay lỗi giữa chừng, trông như dải không trôi lại; phải gắn `touches: []`. Bản Workers local chỉ nhận đúng host trong `MEMAY_SITE_ORIGIN`, sai host trả 400.
+- **Chưa chạy**: vuốt trên điện thoại thật; iOS Simulator (máy chưa có Xcode, đã thay bằng WebKit của Playwright); production.
+- **Tiếp theo**: review cuối cả branch, sửa một lượt, rồi hỏi owner trước khi gộp và push `dev`. Chưa push gì.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Review cuối, sửa một lượt, dọn bản thử
+
+- **Review**: một reviewer mới đọc cả branch: 0 nghiêm trọng, 3 nên sửa, 7 nhỏ. Đã kiểm lại từng điểm trong code; nâng 2 điểm nhỏ lên nên sửa vì ảnh hưởng thật tới khách và chủ.
+- **Đã sửa, test đỏ rồi xanh**: (1) mọi ảnh lỗi trong lúc đang xem lớn làm cả trang chủ không bấm được, vì `<dialog>` đang mở nằm trong khối bị `hidden`; nay chỉ ẩn `<section>`; (2) ảnh vừa bị gỡ hiện khung vỡ khi phóng to, nay tự đóng và rời dải; (3) chọn lại cả danh sách 20 ảnh thì bị chặn từ ảnh thứ 31 trong 24 giờ mà chỉ báo "Thử lại", nay `FEEDBACK` được 60 ảnh chưa lưu và có câu hướng dẫn; (4) khách dùng chuột không xem được ảnh ngoài màn hình khi dải đứng yên, nay có thanh cuộn mảnh lúc rê chuột (CSS, kiểm bằng trình duyệt: kéo tới và lui được); (5) contract nói rõ ảnh tải nhầm chưa lưu còn trên máy chủ tối đa 24 giờ.
+- **Để lại, chưa sửa**: dải có thể đứng yên sau khi chạm hai ngón mà ngón cuối nhấc ngoài dải, tới lần chạm sau; vuốt lùi bị chặn ngay sau khi vòng lặp quay lại đầu; một lần tải lỗi thì ảnh mất tới khi tải lại trang; 20 ảnh gửi cùng lúc (đo local 0,2 giây, `/home` tối đa 83ms, chưa đo đường truyền chậm); ảnh chụp rất dài hơi mờ khi phóng to.
+- **Kiểm tra**: `npm test` 2015/2015; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS cũ; `verify` backend 1299 test, 0 lỗi, 3 bỏ qua.
+- **Dọn**: đã tắt backend, worker, wrangler thử; xóa container chứa bản sao `me_may_dev` và ảnh thử. Không đụng `me_may_dev`.
+- **Tiếp theo**: owner đồng ý thì gộp `claude/home-feedback` vào `dev` và push. Sau đó owner thử vuốt trên iPhone/Android thật, che thông tin và xin phép khách trước khi đăng ảnh, rồi rollout V61 theo [contract](product/HOME_FEEDBACK.md#5-rollout-v61). Giữ spec và plan tới khi nghiệm thu.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Gộp vào dev
+
+- **Yêu cầu (owner)**: "Gộp và push dev".
+- **Đã làm**: gộp `claude/home-feedback` vào `dev` bằng merge commit và push `dev`. `dev` không đổi từ lúc tách branch (`136b2a77`) nên không có xung đột, code sau gộp giống hệt bản đã kiểm.
+- **Kiểm tra**: không chạy lại test sau gộp, vì từ lần chạy đủ gần nhất (frontend 2015, backend 1299, build đạt) chỉ đổi tài liệu. Không đụng `main`, chưa deploy.
+- **Tiếp theo**: owner thử vuốt trên điện thoại thật, merge `main`, rồi rollout V61 theo [contract](product/HOME_FEEDBACK.md#5-rollout-v61). Branch và worktree `home-feedback` còn giữ.

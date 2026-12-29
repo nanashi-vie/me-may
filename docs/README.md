@@ -17,6 +17,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 | Chạy backend/frontend, auth hoặc test trên máy mới | [Chạy local](runbooks/LOCAL.md) |
 | Sửa giao diện public/admin, wishlist, CTA, phân trang, banner | [Thiết kế](product/DESIGN.md), [phân trang](product/PAGINATION.md), [banner](product/HERO_BANNERS.md) |
 | Sửa khung live ở trang chủ, nút `Bắt đầu live`, trang `/admin/livestream`, nén clip, tự tắt theo TikTok | [Khung livestream](product/HOME_LIVE.md), [rollout V58, V59](runbooks/ROLLOUT_CHECKS.md#khung-livestream-ở-trang-chủ-v58-v59) |
+| Sửa dải feedback của khách ở trang chủ, trang `/admin/feedback`, gỡ ảnh khi khách yêu cầu | [Feedback của khách](product/HOME_FEEDBACK.md), [rollout V61](product/HOME_FEEDBACK.md#5-rollout-v61) |
 | Nhập, sửa, xuất bản, rà sách thiếu, lọc thùng | [Form sách](product/BOOK_FORM.md), [Catalogue](product/CATALOGUE.md), [import CSV/XLSX](product/BOOK_IMPORT.md), [rollout nhập sách](runbooks/BOOK_ENTRY_ROLLOUT.md) |
 | Sửa đánh dấu hết hàng, tải ảnh từ `/admin/sach` | [Thao tác danh sách](product/CATALOGUE_ACTIONS.md) |
 | Sửa thông báo khi máy chủ không phản hồi (530), màn "Tiệm tạm nghỉ", banner admin | [Máy chủ không phản hồi](product/OUTAGE.md) |
@@ -50,6 +51,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
+- [Spec Feedback của khách trên trang chủ (`HOME-FEEDBACK-01`, đã gộp `dev`, chờ triển khai và owner nghiệm thu)](specs/HOME_FEEDBACK.md), [plan](specs/HOME_FEEDBACK_PLAN.md) — dải ảnh trôi chậm trên FAQ, trang admin `Feedback khách`, nhóm sidebar `Trang chủ web`, V61
 - [Spec Đọc số tiền từ ảnh bill (`BILL-AMOUNT-01`, owner duyệt 28/12/2026, đã code, chờ bật trên production)](specs/BILL_AMOUNT.md) — model đọc bill (OpenRouter, dự phòng Gemini AI Studio) và điền sẵn ô Số tiền khi Nhận cọc/Hoàn tiền, chủ xem lại rồi lưu; setting dữ liệu và điều kiện đọc bill của khách.
 - [Spec Khung livestream nổi ở trang chủ (`HOME-LIVE-01`, đã gộp `dev`, chờ triển khai và owner nghiệm thu)](specs/HOME_LIVE.md), [plan](specs/HOME_LIVE_PLAN.md) — nút `Bắt đầu live` dính trên mọi trang admin, khung góc phải phát một clip ngẫu nhiên theo buổi (tối đa 5 clip) có tiếng rồi mờ đi, bấm sang phòng live TikTok; web tự tắt theo TikTok (V58, V59).
 - [Spec Ghi chú nhanh ở sidebar admin (`QUICK-NOTES-01`, đã code, chờ nghiệm thu)](specs/QUICK_NOTES.md), [plan](specs/QUICK_NOTES_PLAN.md) — ghi chú dưới Thùng rác, tag khách bằng `@`, chấm đỏ chưa xem, tự xóa theo hạn, polling 60 giây (V57).

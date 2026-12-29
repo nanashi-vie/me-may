@@ -137,32 +137,40 @@
           >
             Combo sách
           </a>
-
-          @if (auth.user()?.role === 'OWNER') {
-            <a
-              routerLink="/admin/flash-sale"
-              routerLinkActive="active"
-              class="nav-sub-item"
-            >
-              Flash sale
-            </a>
-
-            <a
-              routerLink="/admin/sach-noi-bat"
-              routerLinkActive="active"
-              class="nav-sub-item"
-            >
-              Sách nổi bật
-            </a>
-          }
         </div>
       </div>
+
+      @if (owner()) {
+        <div class="nav-group" routerLinkActive="group-active" (pointerenter)="hoverGroup('home', $event)" (pointerleave)="leaveGroup($event)" (focusout)="blurGroup($event)">
+          <button type="button" class="nav-item nav-group-btn"
+            (click)="toggleGroup('home')"
+            [attr.aria-expanded]="groupOpen('home')" aria-controls="home-page-submenu">
+            <span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="home" /></span>
+            <span class="nav-text">Trang chủ web</span>
+            <span class="nav-chevron" [class.open]="groupOpen('home')" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </button>
+          <div id="home-page-submenu" class="nav-sub-group" [class.collapsed]="!groupOpen('home')"
+            [style.top.px]="rail() ? flyoutTop() : null" (click)="closeRailExtras()"
+            role="region" aria-label="Các mục Trang chủ web">
+            @if (rail()) {
+              <span class="flyout-title" aria-hidden="true">Trang chủ web</span>
+            }
+            <a class="nav-sub-item" routerLink="/admin/sach-noi-bat" routerLinkActive="active">Sách nổi bật</a>
+            <a class="nav-sub-item" routerLink="/admin/flash-sale" routerLinkActive="active">Flash sale</a>
+            <a class="nav-sub-item" routerLink="/admin/livestream" routerLinkActive="active">Livestream</a>
+            <a class="nav-sub-item" routerLink="/admin/feedback" routerLinkActive="active">Feedback khách</a>
+          </div>
+        </div>
+      }
 
       <a routerLink="/admin/customers" routerLinkActive="active" class="nav-item" [attr.data-tip]="rail() ? 'Khách hàng' : null"><span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="customers" /></span><span class="nav-text">Khách hàng</span></a>
 
       @if (auth.user()?.role === 'OWNER') {
         <a routerLink="/admin/orders" routerLinkActive="active" class="nav-item" [attr.data-tip]="rail() ? 'Đơn hàng' : null"><span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="orders" /></span><span class="nav-text">Đơn hàng</span></a>
-        <a routerLink="/admin/livestream" routerLinkActive="active" class="nav-item" [attr.data-tip]="rail() ? 'Livestream' : null"><span class="nav-icon" aria-hidden="true"><app-admin-nav-icon name="live" /></span><span class="nav-text">Livestream</span></a>
         <div class="nav-group" routerLinkActive="group-active" (pointerenter)="hoverGroup('employees', $event)" (pointerleave)="leaveGroup($event)" (focusout)="blurGroup($event)">
           <button type="button" class="nav-item nav-group-btn"
             (click)="toggleGroup('employees')"

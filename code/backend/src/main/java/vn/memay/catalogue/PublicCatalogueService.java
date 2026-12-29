@@ -19,6 +19,8 @@ public class PublicCatalogueService {
     private final JdbcTemplate jdbc;
     @org.springframework.beans.factory.annotation.Autowired
     private HeroBannerService heroBanners;
+    @org.springframework.beans.factory.annotation.Autowired
+    private HomeFeedbackService feedback;
 
     private final MediaReadService mediaReader;
 
@@ -463,7 +465,7 @@ public class PublicCatalogueService {
                 (r, n) -> new FeaturedTopic(r.getString(1), r.getString(2)));
         for (FeaturedTopic tp : featuredTopics)
             shelf(shelves, "TOPIC:" + tp.slug(), tp.name(), "/chu-de/" + tp.slug(), null, tp.slug());
-        return new Home(shelves, heroBanners.published(), resolveTopics(true, null));
+        return new Home(shelves, heroBanners.published(), resolveTopics(true, null), feedback.published());
     }
 
     private List<TopicSummary> resolveTopics(boolean requireCover, String singleSlug) {
