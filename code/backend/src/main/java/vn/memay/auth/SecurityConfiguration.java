@@ -115,7 +115,8 @@ public class SecurityConfiguration {
                                                                 "/api/v1/live", "/api/v1/live/**")
                                                 .permitAll()
                                                 .requestMatchers("/api/v1/admin/owner-access", "/api/v1/admin/attendance/**", "/api/v1/admin/hero-banners", "/api/v1/admin/hero-banners/**", "/api/v1/admin/combos/uploads/**",
-                                                                "/api/v1/admin/live", "/api/v1/admin/live/**")
+                                                                "/api/v1/admin/live", "/api/v1/admin/live/**",
+                                                                "/api/v1/admin/home-feedback", "/api/v1/admin/home-feedback/**")
                                                 .hasRole("OWNER")
                                                 .requestMatchers("/api/v1/admin/orders", "/api/v1/admin/orders/**", "/api/v1/admin/dashboard").hasRole("OWNER")
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/**")
