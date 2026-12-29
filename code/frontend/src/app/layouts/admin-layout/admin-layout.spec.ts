@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AdminLayout } from './admin-layout';
+import { AdminLayout, groupOf } from './admin-layout';
 import { AuthService, CurrentAdmin } from '../../core/auth/auth.service';
 import { LiveApi } from '../../features/admin/live/live-api';
 import { AdminLive } from '../../features/admin/live/live-models';
@@ -255,20 +255,19 @@ describe('AdminLayout', () => {
       Array.from(fixture.nativeElement.querySelectorAll('.nav-item') as NodeListOf<HTMLElement>).find((i) =>
         i.textContent?.includes(label),
       )?.querySelector('.nav-icon svg');
-    for (const label of ['Khách hàng', 'Đơn hàng', 'Livestream', 'Nhân viên']) expect(withIcon(label), label).toBeTruthy();
+    for (const label of ['Trang chủ web', 'Khách hàng', 'Đơn hàng', 'Nhân viên']) expect(withIcon(label), label).toBeTruthy();
     for (const [label, viewBox] of [
       ['Tổng quan', '0 0 462.8 462.8'],
       ['Quản lý sách', '0 0 512 512'],
+      ['Trang chủ web', '0 0 24 24'],
       ['Khách hàng', '0 0 512 512'],
       ['Đơn hàng', '0 0 32 32'],
-      ['Livestream', '0 0 24 24'],
       ['Nhân viên', '0 0 512 512'],
     ] as const) {
       const icon = withIcon(label);
       expect(icon?.getAttribute('viewBox'), label).toBe(viewBox);
       expect(icon?.getAttribute('fill'), label).toBe('currentColor');
     }
-    expect(fixture.nativeElement.querySelector('a[href="/admin/orders"]').nextElementSibling.getAttribute('href')).toBe('/admin/livestream');
     expect(fixture.nativeElement.querySelectorAll('.sidebar-divider').length).toBe(1);
     // Only the menu scrolls; the logo, the live button and the account stay.
     expect([...fixture.nativeElement.querySelector('.admin-sidebar').children].map((e: Element) => e.className || e.tagName)).toEqual([
@@ -290,7 +289,7 @@ describe('AdminLayout', () => {
     expect(component.groupOpen('employees')).toBe(false);
 
     const buttons = fixture.nativeElement.querySelectorAll('.nav-group-btn') as NodeListOf<HTMLButtonElement>;
-    const employeeToggle = buttons[1];
+    const employeeToggle = buttons[2];
     const submenu = fixture.nativeElement.querySelector('#employee-submenu');
     expect(employeeToggle.getAttribute('aria-expanded')).toBe('false');
     expect(submenu.classList.contains('collapsed')).toBe(true);
@@ -307,6 +306,54 @@ describe('AdminLayout', () => {
     fixture.detectChanges();
     expect(component.groupOpen('books')).toBe(true);
     expect(submenu.classList.contains('collapsed')).toBe(true);
+  });
+
+  it('groups what the home page shows, for OWNER only', () => {
+    const { fixture, userSignal } = setup();
+    const nav = fixture.nativeElement.querySelector('.sidebar-nav') as HTMLElement;
+    const main = () => Array.from(nav.querySelectorAll('.nav-item .nav-text')).map((n) => n.textContent!.trim());
+    const links = (id: string) => Array.from(nav.querySelectorAll(`#${id} a`)).map((a) => a.getAttribute('href'));
+    expect(main()).toEqual(['Tổng quan', 'Quản lý sách', 'Trang chủ web', 'Khách hàng', 'Đơn hàng', 'Nhân viên', 'Thùng rác']);
+    expect(links('home-page-submenu')).toEqual(['/admin/sach-noi-bat', '/admin/flash-sale', '/admin/livestream', '/admin/feedback']);
+    expect(links('book-management-submenu')).toEqual(['/admin/sach', '/admin/chu-de', '/admin/combo']);
+    expect(nav.querySelector('a[href="/admin/feedback"]')!.textContent!.trim()).toBe('Feedback khách');
+    userSignal.set({ id: 2, email: 'staff@memay.vn', role: 'STAFF' });
+    fixture.detectChanges();
+    expect(nav.querySelector('#home-page-submenu')).toBeNull();
+    expect(main()).toEqual(['Tổng quan', 'Quản lý sách', 'Khách hàng']);
+    expect(links('book-management-submenu')).toEqual(['/admin/sach', '/admin/chu-de', '/admin/combo']);
+  });
+
+  it.each([
+    ['/admin/sach-noi-bat', 'home'], ['/admin/flash-sale', 'home'], ['/admin/livestream', 'home'], ['/admin/feedback?x=1', 'home'],
+    ['/admin/sach', 'books'], ['/admin/sach/12', 'books'], ['/admin/chu-de', 'books'], ['/admin/combo/moi', 'books'],
+    ['/admin/nhan-vien/3/cham-cong', 'employees'], ['/admin/cham-cong/lich', 'employees'],
+    ['/admin/orders', null], ['/admin', null], ['/', null],
+  ])('%s belongs to %s', (url, group) => expect(groupOf(url)).toBe(group));
+
+  it('unfolds the group of the page that opens', async () => {
+    @Component({ template: '' })
+    class Page {}
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'admin', component: AdminLayout, children: [{ path: '**', component: Page }] }]),
+      { provide: QuickNoteApi, useValue: { list: () => of({ serverTime: new Date().toISOString(), items: [] }) } },
+      liveApi(),
+      { provide: AuthService, useValue: { user: signal({ id: 1, email: 'owner@memay.vn', role: 'OWNER' }) } },
+    ] });
+    const harness = await RouterTestingHarness.create('/admin/feedback');
+    const layout = harness.routeDebugElement!.componentInstance as AdminLayout;
+    const open = () => (['books', 'home', 'employees'] as const).filter((group) => layout.groupOpen(group));
+    expect(open()).toEqual(['home']);
+    await harness.navigateByUrl('/admin/sach/12');
+    expect(open()).toEqual(['books']);
+    await harness.navigateByUrl('/admin/sach-noi-bat');
+    expect(open()).toEqual(['home']);
+    // A page of no group leaves the menu as it is, also when the owner folded it.
+    await harness.navigateByUrl('/admin/orders');
+    expect(open()).toEqual(['home']);
+    layout.toggleGroup('home');
+    await harness.navigateByUrl('/admin/customers');
+    expect(open()).toEqual([]);
   });
 
   it('toggles book management accordion on button click', () => {
@@ -376,6 +423,22 @@ describe('AdminLayout', () => {
       expect(open()).toBe(true);
       menu.dispatchEvent(new Event('click'));
       expect(open()).toBe(false);
+    });
+
+    it('opens the home flyout beside the rail', () => {
+      const { fixture, el } = rail();
+      document.body.append(el);
+      const button = el.querySelector<HTMLButtonElement>('[aria-controls="home-page-submenu"]')!;
+      const menu = el.querySelector('#home-page-submenu')!;
+      const open = () => { fixture.detectChanges(); return !menu.classList.contains('collapsed'); };
+      button.click();
+      expect(open()).toBe(true);
+      expect(menu.querySelector('.flyout-title')!.textContent).toBe('Trang chủ web');
+      expect(el.querySelector('#book-management-submenu')!.classList.contains('collapsed')).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(open()).toBe(false);
+      expect(document.activeElement).toBe(button);
+      el.remove();
     });
 
     it('follows the mouse, but a click keeps the submenu open', () => {

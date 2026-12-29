@@ -32,6 +32,10 @@ public final class PgTestData {
      INSERT INTO live_state(id) VALUES(1);
      DELETE FROM live_clip;
     END IF;
+    IF to_regclass('home_feedback_item') IS NOT NULL THEN
+     DELETE FROM home_feedback_item;
+     UPDATE home_feedback_config SET version = 0;
+    END IF;
     IF to_regclass('hero_banner_upload') IS NOT NULL THEN
      SELECT COALESCE(array_agg(media_id), ARRAY[]::UUID[]) INTO media_ids FROM hero_banner_upload;
      DELETE FROM hero_banner_item;

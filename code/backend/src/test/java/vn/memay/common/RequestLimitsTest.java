@@ -114,6 +114,13 @@ class RequestLimitsTest {
         assertThat(get("203.0.113.7", "/api/v1/books").statusCode()).isEqualTo(200);
     }
 
+    @Test void feedbackPhotosCountAsPhotos() throws Exception {
+        String photo = "/api/v1/home-feedback/00000000-0000-0000-0000-000000000000/content?size=800&format=webp";
+        for (int i = 0; i < 4; i++) assertThat(get("203.0.113.12", photo).statusCode()).isNotEqualTo(429);
+        assertThat(get("203.0.113.12", photo).statusCode()).isEqualTo(429);
+        assertThat(get("203.0.113.12", "/api/v1/books").statusCode()).isEqualTo(200);
+    }
+
     @Test void adminHealthAndVisitCountersAreLeftAlone() throws Exception {
         for (int i = 0; i < 15; i++) {
             assertThat(get("203.0.113.8", "/api/v1/admin/access").statusCode()).isEqualTo(401);

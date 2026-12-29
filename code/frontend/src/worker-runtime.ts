@@ -124,7 +124,7 @@ async function answer(
     onlyListParams(url);
   const banner =
     request.method === 'GET' &&
-    /^\/api\/v1\/(?:hero-banners\/|combos\/[cC][bB]-\d+\/images\/)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/content$/.test(
+    /^\/api\/v1\/(?:hero-banners\/|home-feedback\/|combos\/[cC][bB]-\d+\/images\/)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/content$/.test(
       url.pathname,
     ) &&
     ['800', '1600', '3200'].includes(url.searchParams.get('size') ?? '') &&

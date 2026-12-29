@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, Subject, of } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { HomePage } from './home-page';
 import { PublicApi } from '../catalogue/public-api';
@@ -590,5 +590,56 @@ describe('HomePage live frame', () => {
     fixture.detectChanges();
     expect(frame()?.children.length ?? 0).toBe(0);
     expect(live).not.toHaveBeenCalled();
+  });
+});
+
+describe('HomePage customer feedback', () => {
+  const photo = { id: 'p1', alt: 'Khách khen', src: '/p1', srcset: '/p1 750w', width: 750, height: 1500 };
+  const shelf = { title: 'Sách mới', href: '/sach', books: [] };
+  const NOW = '2025-12-12T12:00:00Z';
+  function setup(home: () => unknown) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: PublicApi,
+          useValue: { live: () => NEVER, home, sale: () => of({ serverNow: NOW, endsAt: null, items: [], upcoming: null }) },
+        },
+        { provide: PublicClock, useValue: { now: signal(Date.parse(NOW)), align: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, el, strip: () => el.querySelector('app-feedback-strip') };
+  }
+
+  it('puts the feedback after the shelves and before the questions', () => {
+    const { el, strip } = setup(() => of({ shelves: [shelf], feedback: [photo] }));
+    expect(strip()!.nextElementSibling).toBe(el.querySelector('app-home-faq'));
+    expect(strip()!.previousElementSibling).toBe(el.querySelector('.shelf'));
+  });
+
+  it('leaves it out without photos or when home fails', () => {
+    expect(setup(() => of({ shelves: [shelf], feedback: [] })).strip()).toBeNull();
+    TestBed.resetTestingModule();
+    expect(setup(() => of({ shelves: [shelf] })).strip()).toBeNull();
+    TestBed.resetTestingModule();
+    const home = vi.fn().mockReturnValueOnce(of({ shelves: [shelf], feedback: [photo] })).mockReturnValueOnce(throwError(() => new Error('503')));
+    const { fixture, strip } = setup(home);
+    expect(strip()).not.toBeNull();
+    fixture.componentInstance.load(true);
+    fixture.detectChanges();
+    expect(strip()).toBeNull();
+  });
+
+  it('keeps the same strip when a sale boundary reloads home', () => {
+    const { fixture, strip } = setup(() => of({ shelves: [shelf], feedback: [{ ...photo }] }));
+    const [before, button] = [strip(), strip()!.querySelector('button')];
+    fixture.componentInstance.load(true);
+    fixture.detectChanges();
+    expect(button).not.toBeNull();
+    expect(strip()).toBe(before);
+    expect(strip()!.querySelector('button')).toBe(button);
   });
 });
