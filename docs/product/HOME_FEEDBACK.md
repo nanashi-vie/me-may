@@ -29,7 +29,8 @@ dữ liệu có cấu trúc `Review`, hay chỗ cho khách tự gửi feedback.
 
 ### Chuyển động (`strip-drift.ts`)
 
-- Trôi sang trái 30px/giây bằng `scrollLeft` thật, nên khách vuốt được bất cứ lúc nào.
+- Trôi sang trái 30px/giây bằng `scrollLeft` thật, nên khách vuốt được bất cứ lúc nào. Máy dùng chuột có thanh cuộn mảnh dưới dải,
+  chỉ hiện khi rê chuột vào; máy bật giảm chuyển động thì thanh này luôn hiện.
 - Đứng yên khi: rê chuột, focus bằng bàn phím (`:focus-visible`), đang chạm, đang mở ảnh lớn, khối ngoài màn hình, tab ẩn.
   Vuốt hoặc cuộn xong 2,5 giây thì trôi tiếp từ chỗ khách dừng.
 - Đóng ảnh lớn thì focus về ảnh vừa bấm. Nếu khách mở bằng chuột hoặc chạm, focus đó không giữ dải lại; mở bằng bàn phím thì có.
@@ -41,7 +42,7 @@ dữ liệu có cấu trúc `Review`, hay chỗ cho khách tự gửi feedback.
 
 - Ảnh chỉ tải khi khối còn cách màn hình 300px. `srcset` là WebP 800 và 1600, ghi theo chiều rộng thật của biến thể.
 - Bấm ảnh mở xem lớn trên nền tối; đóng bằng ✕, bấm nền hoặc Escape. Ảnh dài hơn 2,2 lần chiều rộng thì cuộn dọc để đọc, ảnh khác
-  thu vừa màn hình. Không có nút trước/sau.
+  thu vừa màn hình. Không có nút trước/sau. Ảnh vừa bị gỡ mà khách còn mở trang cũ: khung xem lớn tự đóng, ảnh rời khỏi dải.
 
 ## 2. Trang admin `/admin/feedback`
 
@@ -50,6 +51,8 @@ Chỉ OWNER; STAFF vào thẳng link thì về `/admin/sach`. Mục `Feedback kh
 - Mỗi thẻ có ảnh thu nhỏ không cắt, **Mô tả ảnh** (tối đa 300 ký tự), công tắc **Hiện trên trang chủ**, tay nắm kéo thả, nút lên/xuống,
   **Xóa**. Mô tả để trống thì lưu `Feedback của khách Mẹ Mây`; khách dùng trình đọc màn hình nghe được mô tả này.
 - Tối đa 20 ảnh, tính cả ảnh ẩn. JPG, PNG, WebP tĩnh, tối đa 10 MiB và 25 MP. Ảnh mới nằm cuối và mặc định hiện.
+- Tối đa 60 ảnh đã tải mà chưa lưu trong 24 giờ cho mỗi OWNER, đủ để chọn lại cả danh sách hai lần. Quá số đó thì ảnh báo cách xử lý:
+  xóa ảnh lỗi, lưu các ảnh đã xong rồi thêm lại.
 - Trang chủ chỉ đổi khi bấm **Lưu thay đổi**. Ảnh đang tải hoặc lỗi thì khóa nút Lưu; ảnh lỗi có **Thử lại**.
 - Có ảnh mới thì phải tick `Ảnh mới đã che tên, số điện thoại, địa chỉ và mặt bé` mới lưu được. Ô này chỉ kiểm ở giao diện.
 - Phiên khác đã lưu trước: báo đỏ, giữ nguyên bản đang sửa, có nút tải lại danh sách. Rời trang khi chưa lưu thì hỏi lại.
@@ -79,7 +82,8 @@ Chỉ OWNER; STAFF vào thẳng link thì về `/admin/sach`. Mục `Feedback kh
 3. Còn hai nơi giữ bản cũ, không xóa ngay được: trình duyệt đã xem ảnh có thể giữ tối đa 24 giờ, và bản sao lưu cũ giữ tới khi hết hạn
    sao lưu. Trả lời khách đúng như vậy, không hứa xóa tuyệt đối.
 
-**Ẩn** cũng làm link trả 404 ngay nhưng file vẫn nằm trên máy chủ.
+**Ẩn** cũng làm link trả 404 ngay nhưng file vẫn nằm trên máy chủ. Ảnh **tải nhầm rồi xóa khi chưa lưu**: khách chưa bao giờ mở được,
+nhưng file còn trên máy chủ tối đa 24 giờ, tới lần dọn kế tiếp.
 
 **Trước khi đăng một ảnh:** xin phép khách; che thẳng vào ảnh tên, số điện thoại, địa chỉ, biển trường, tên và mặt bé. Máy chủ giữ cả
 file gốc, nên che bằng ứng dụng rồi mới tải. Nên có từ 8 ảnh để màn hình rộng không thấy lặp ngay.
@@ -103,5 +107,7 @@ frontend mới gặp backend cũ thì ẩn khối, frontend cũ bỏ qua trườ
 - Trình duyệt thật (Chromium) với 20 ảnh tự vẽ đủ loại, bản Workers local: 375, 768, 1440, 1920px, sáng/tối, Việt/Anh; 0, 1, 3, 4, 10, 20 ảnh.
   Trôi 30,0px/giây; chỗ nối vòng lặp lệch tối đa 0,5px mỗi khung hình; dải không gây nhảy bố cục; trang không cuộn ngang.
 - WebKit 27.2 (nhân của Safari) với màn hình iPhone 13: trôi, chạm phóng to, đóng, giữ khi còn ngón tay, giảm chuyển động đều đúng.
+- Hết ảnh khi đang xem lớn: vẫn đóng được, trang không bị đơ. Gỡ ảnh trên máy chủ khi trang đang mở: khung xem lớn đóng, ảnh biến mất.
+  Kéo thanh cuộn bằng chuột tới và lui đều được.
 - Admin: thêm quá 20, chưa tick, lưu, xung đột phiên, rời trang, xóa rồi 404; sidebar đầy đủ, thu gọn và điện thoại.
 - **Chưa kiểm:** vuốt bằng ngón tay trên iPhone và Android thật; iOS Simulator (máy chưa cài Xcode); production.

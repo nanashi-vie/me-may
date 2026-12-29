@@ -7607,3 +7607,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Phép thử dễ nhầm**: `new Event('touchend')` không có `touches` nên hàm nhả tay lỗi giữa chừng, trông như dải không trôi lại; phải gắn `touches: []`. Bản Workers local chỉ nhận đúng host trong `MEMAY_SITE_ORIGIN`, sai host trả 400.
 - **Chưa chạy**: vuốt trên điện thoại thật; iOS Simulator (máy chưa có Xcode, đã thay bằng WebKit của Playwright); production.
 - **Tiếp theo**: review cuối cả branch, sửa một lượt, rồi hỏi owner trước khi gộp và push `dev`. Chưa push gì.
+
+### 2026-12-29 — HOME-FEEDBACK-01 — Review cuối, sửa một lượt, dọn bản thử
+
+- **Review**: một reviewer mới đọc cả branch: 0 nghiêm trọng, 3 nên sửa, 7 nhỏ. Đã kiểm lại từng điểm trong code; nâng 2 điểm nhỏ lên nên sửa vì ảnh hưởng thật tới khách và chủ.
+- **Đã sửa, test đỏ rồi xanh**: (1) mọi ảnh lỗi trong lúc đang xem lớn làm cả trang chủ không bấm được, vì `<dialog>` đang mở nằm trong khối bị `hidden`; nay chỉ ẩn `<section>`; (2) ảnh vừa bị gỡ hiện khung vỡ khi phóng to, nay tự đóng và rời dải; (3) chọn lại cả danh sách 20 ảnh thì bị chặn từ ảnh thứ 31 trong 24 giờ mà chỉ báo "Thử lại", nay `FEEDBACK` được 60 ảnh chưa lưu và có câu hướng dẫn; (4) khách dùng chuột không xem được ảnh ngoài màn hình khi dải đứng yên, nay có thanh cuộn mảnh lúc rê chuột (CSS, kiểm bằng trình duyệt: kéo tới và lui được); (5) contract nói rõ ảnh tải nhầm chưa lưu còn trên máy chủ tối đa 24 giờ.
+- **Để lại, chưa sửa**: dải có thể đứng yên sau khi chạm hai ngón mà ngón cuối nhấc ngoài dải, tới lần chạm sau; vuốt lùi bị chặn ngay sau khi vòng lặp quay lại đầu; một lần tải lỗi thì ảnh mất tới khi tải lại trang; 20 ảnh gửi cùng lúc (đo local 0,2 giây, `/home` tối đa 83ms, chưa đo đường truyền chậm); ảnh chụp rất dài hơi mờ khi phóng to.
+- **Kiểm tra**: `npm test` 2015/2015; `build`, `build:workers`, `check:workers:proxy` đạt, 3 cảnh báo dung lượng SCSS cũ; `verify` backend 1299 test, 0 lỗi, 3 bỏ qua.
+- **Dọn**: đã tắt backend, worker, wrangler thử; xóa container chứa bản sao `me_may_dev` và ảnh thử. Không đụng `me_may_dev`.
+- **Tiếp theo**: owner đồng ý thì gộp `claude/home-feedback` vào `dev` và push. Sau đó owner thử vuốt trên iPhone/Android thật, che thông tin và xin phép khách trước khi đăng ảnh, rồi rollout V61 theo [contract](product/HOME_FEEDBACK.md#5-rollout-v61). Giữ spec và plan tới khi nghiệm thu.

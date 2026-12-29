@@ -73,7 +73,7 @@ Contract hiện hành14/11/2026, thay spec/plan đã triển khai. OWNER duyệt
   ảnh từng publish được nhận. Version stale409; no-op không tăng version/audit.
 - Version/order/metadata/audit nguyên tử, audit lỗi rollback, invalidate Home sau
   commit; không sửa home_featured_config/version hoặc dữ liệu sách/Drive.
-- Tối đa30draft còn hạn/owner, TTL24h. Key owner-scoped: cùng bytes trả cùng upload,
+- Tối đa 30 draft còn hạn/owner cho mỗi loại ảnh (`FEEDBACK`: 60), TTL24h. Key owner-scoped: cùng bytes trả cùng upload,
   khác bytes409. Upload limit dùng300attempts/10phút/owner, tối đa8inflight chung.
 - Metadata public chỉ sau READY+save. Ảnh đang dùng không hết hạn; bỏ ảnh giữ24h.
   Public content chỉ ảnh từng publish còn hạn; immutable24h/ETag/304. Private và
