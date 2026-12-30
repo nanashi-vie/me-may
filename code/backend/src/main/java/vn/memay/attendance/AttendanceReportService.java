@@ -34,7 +34,8 @@ class AttendanceReportService {
 
     /**
      * Shifts belong to the Vietnam day they start on. Rows: every active employee, plus inactive or deleted ones
-     * with a schedule or a shift in the range. Days and minutes count finished shifts only.
+     * with a schedule or a shift in the range, or a bonus of a pay month lying whole in it. Days and minutes count
+     * finished shifts only.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Report report(LocalDate from, LocalDate to) {
@@ -61,16 +62,25 @@ class AttendanceReportService {
         }, from.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime(), until.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime());
         var byEmployee = shifts.stream().collect(Collectors.groupingBy(Shift::employeeId));
         Map<Long, Integer> planned = registeredDays(from, until);
+        Set<Long> owedBonus = bonusEmployees(from, to);
         List<Summary> summary = new ArrayList<>();
         for (var employee : employees.list()) {
             var sessions = byEmployee.getOrDefault(employee.id(), List.of());
             int registered = planned.getOrDefault(employee.id(), 0);
-            if (sessions.isEmpty() && !employee.active() && registered == 0) continue;
+            if (sessions.isEmpty() && !employee.active() && registered == 0 && !owedBonus.contains(employee.id())) continue;
             var totals = AttendanceTotals.of(sessions);
             summary.add(new Summary(employee.id(), employee.code(), employee.reportName(),
                     registered, totals.days(), totals.minutes(), totals.reviewCount()));
         }
         return new Report(now, from, to, summary, shifts);
+    }
+
+    private Set<Long> bonusEmployees(LocalDate from, LocalDate to) {
+        var months = PayMonths.whole(from, to);
+        if (months.isEmpty()) return Set.of();
+        return new HashSet<>(jdbc.queryForList(
+                "select distinct employee_id from employee_month_bonus where pay_month between ? and ?", Long.class,
+                months.getFirst().atDay(1), months.getLast().atDay(1)));
     }
 
     private Map<Long, Integer> registeredDays(LocalDate from, LocalDate until) {

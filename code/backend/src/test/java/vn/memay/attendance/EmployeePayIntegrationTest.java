@@ -46,6 +46,7 @@ class EmployeePayIntegrationTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmployeePayService pays;
+    @Autowired AttendanceReportService reports;
     private AdminHttpClient owner;
     private long an;
 
@@ -167,6 +168,26 @@ class EmployeePayIntegrationTest {
     }
 
     @Test
+    void keepsSomeoneWhoLeftWithOnlyABonusToPay() throws Exception {
+        unlock();
+        saved("2027-01", "25000", "[" + bonus("Tết", 500_000) + "]", 0);
+        jdbc.update("update employee_profile set active=false where id=?", an);
+
+        assertThat(row("2027-01").path("bonuses").get(0).path("amountVnd").asLong()).isEqualTo(500_000);
+        assertThat(reported("2026-12-11", "2027-01-10")).containsExactly("An");
+        assertThat(reported("2026-11-11", "2027-01-31")).containsExactly("An");
+        // No whole pay month, no bonus in the file: nothing to list An for.
+        assertThat(reported("2026-12-01", "2026-12-31")).isEmpty();
+        assertThat(reported("2026-12-28", "2027-01-03")).as("the week page").isEmpty();
+        assertThat(reported("2026-11-11", "2026-12-10")).as("another pay month").isEmpty();
+    }
+
+    private List<String> reported(String from, String to) {
+        return reports.report(LocalDate.parse(from), LocalDate.parse(to)).summary().stream()
+                .map(AttendanceReportService.Summary::name).toList();
+    }
+
+    @Test
     void keepsAnOldMonthWhenALaterOneChanges() throws Exception {
         unlock();
         saved("2026-12", "25000", "[]", 0);
@@ -204,7 +225,7 @@ class EmployeePayIntegrationTest {
             refused(put("2026-12", an, rate, "[]", 0), 400, "validation_error");
         }
         String many = IntStream.range(0, 21).mapToObj(i -> bonus("Khoản " + i, 1)).collect(Collectors.joining(",", "[", "]"));
-        for (String bonuses : List.of("null", "[null]", "[" + bonus("\u3000", 1) + "]", "[" + bonus("Xăng xe", 0) + "]",
+        for (String bonuses : List.of("null", "[null]", "[" + bonus("\u3000", 1) + "]", "[" + bonus("\u00a0 \u202f\u2007", 1) + "]", "[" + bonus("Xăng xe", 0) + "]",
                 "[" + bonus("Xăng xe", 1_000_000_001) + "]", "[" + bonus("x".repeat(101), 1) + "]", many)) {
             refused(put("2026-12", an, "25000", bonuses, 0), 400, "validation_error");
         }
@@ -212,7 +233,7 @@ class EmployeePayIntegrationTest {
         refused(put("1899-05", an, "25000", "[]", 0), 400, "invalid_range");
         assertThat(jdbc.queryForObject("select count(*) from employee_month_pay", Integer.class)).isZero();
 
-        saved("2026-12", "10000000", "[" + bonus("  Xăng xe  ", 1_000_000_000) + "]", 0);
+        saved("2026-12", "10000000", "[" + bonus(" \u00a0Xăng xe\u00a0 ", 1_000_000_000) + "]", 0);
         assertThat(row("2026-12").path("bonuses").get(0).path("label").asString()).isEqualTo("Xăng xe");
     }
 

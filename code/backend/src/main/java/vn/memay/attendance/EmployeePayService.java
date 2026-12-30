@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -47,6 +48,8 @@ class EmployeePayService {
         }
     }
     private record Stored(YearMonth month, long rate, long version) {}
+    /** Also no-break spaces, which {@code strip()} keeps. */
+    private static final Pattern EDGE_SPACE = Pattern.compile("^[\\s\\p{Z}]+|[\\s\\p{Z}]+$");
 
     private final JdbcTemplate jdbc;
     private final EmployeeService employees;
@@ -92,7 +95,7 @@ class EmployeePayService {
         if (PayMonths.from(month).getYear() < 1900 || PayMonths.to(month).getYear() > 9998) {
             throw new AdminApiException(400, "invalid_range");
         }
-        var bonuses = input.bonuses().stream().map(bonus -> new Bonus(bonus.label().strip(), bonus.amountVnd())).toList();
+        var bonuses = input.bonuses().stream().map(bonus -> new Bonus(EDGE_SPACE.matcher(bonus.label()).replaceAll(""), bonus.amountVnd())).toList();
         if (bonuses.stream().anyMatch(bonus -> bonus.label().isEmpty())) {
             throw AdminApiException.field("bonuses", "Nhập tên khoản thưởng");
         }
@@ -136,10 +139,7 @@ class EmployeePayService {
             rates.computeIfAbsent(rs.getLong(1), id -> new TreeMap<>())
                     .put(YearMonth.from(rs.getObject(2, LocalDate.class)), rs.getLong(3));
         }, PayMonths.of(to).atDay(1));
-        List<YearMonth> months = new ArrayList<>();
-        for (var month = PayMonths.of(from); !PayMonths.to(month).isAfter(to); month = month.plusMonths(1)) {
-            if (!PayMonths.from(month).isBefore(from)) months.add(month);
-        }
+        var months = PayMonths.whole(from, to);
         Map<Long, List<BonusLine>> bonuses = new HashMap<>();
         if (!months.isEmpty()) {
             jdbc.query("""
