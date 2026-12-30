@@ -21,6 +21,13 @@ function short(day: string) {
   return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 }
 
+/** The days of a pay month (YYYY-MM), such as 11/11 – 10/12 for 2026-12. */
+export function payMonthRange(month: string) {
+  const [year, number] = month.split('-').map(Number);
+  const end = year * 12 + number - 1;
+  return `${short(date(end - 1, PAY_MONTH_END_DAY + 1))} – ${short(date(end, PAY_MONTH_END_DAY))}`;
+}
+
 /** The pay month containing `today` (YYYY-MM-DD) and the two before it. */
 export function payMonths(today: string): PayMonth[] {
   const [year, month, day] = today.split('-').map(Number);
@@ -28,7 +35,7 @@ export function payMonths(today: string): PayMonth[] {
   return (['this', 'last', 'prior'] as const).map((key, back) => {
     const from = date(end - back - 1, PAY_MONTH_END_DAY + 1);
     const to = date(end - back, PAY_MONTH_END_DAY);
-    return { key, label: `${names[key]} · ${short(from)} – ${short(to)}`, from, to };
+    return { key, label: `${names[key]} · ${payMonthRange(to.slice(0, 7))}`, from, to };
   });
 }
 

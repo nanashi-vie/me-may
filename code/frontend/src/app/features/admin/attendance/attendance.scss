@@ -73,7 +73,8 @@ button.link-button:hover:not(:disabled) { background: none; color: var(--admin-p
 .pin-input { -webkit-text-security: disc; }
 button:disabled { opacity: .5; cursor: default; }
 
-.table-wrap { overflow: auto; }
+/* Positioned, so screen-reader labels in a wide table scroll with it instead of widening the page. */
+.table-wrap { position: relative; overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { padding: .7rem .75rem; border-bottom: 1px solid #eaecf0; text-align: left; vertical-align: middle; }
 th { background: #f9fafb; font-size: .78rem; font-weight: 600; color: #667085; letter-spacing: .01em; }
@@ -137,3 +138,14 @@ dialog { max-width: min(33rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1p
 dialog::backdrop { background: rgb(16 24 40 / 45%); }
 
 .profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem; }
+
+/* Shared by the Excel and pay dialogs. */
+.export-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .25rem; }
+.export-head h2 { margin: 0; }
+.close-btn { padding: .2rem .55rem; border: 0; font-size: 1.2rem; line-height: 1; color: #667085; }
+.preset-group { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.preset-group button { padding: .4rem .8rem; font-size: .84rem; }
+.preset-group button[aria-pressed='true'] {
+  border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); color: #1d4ed8;
+}
+.export-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .75rem; }

@@ -40,7 +40,7 @@
         </nav>
         <div class="report-top-actions">
           <button type="button" class="top-action-btn" (click)="openExport()">Xuất Excel</button>
-          <button type="button" class="top-action-btn" (click)="lock()">Khóa</button>
+          <button type="button" class="top-action-btn" (click)="openPay()">Lương & thưởng</button>
         </div>
       </div>
       <div class="report-card" [class.first-open]="tab() === 'all'">
@@ -125,5 +125,6 @@
       </div>
     </form>
   </dialog>
+  <app-pay-dialog (locked)="toLocked($event)" />
   <app-shift-edit-dialog (saved)="edited()" (locked)="toLocked($event)" />
 </section>

@@ -129,6 +129,11 @@ export function errorCode(error: unknown): string | undefined {
   return error instanceof HttpErrorResponse ? error.error?.error : undefined;
 }
 
+/** The owner unlock lapsed: the page goes back to its PIN form. */
+export function isLocked(error: unknown) {
+  const code = errorCode(error);
+  return code === 'owner_locked' || code === 'owner_pin_missing';
+}
 export function errorMessage(error: unknown) {
   switch (errorCode(error)) {
     case 'incorrect_pin': return 'PIN không đúng. Vui lòng thử lại.';

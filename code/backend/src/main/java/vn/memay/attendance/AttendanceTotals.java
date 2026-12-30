@@ -1,6 +1,8 @@
 package vn.memay.attendance;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 
@@ -20,6 +22,12 @@ final class AttendanceTotals {
             left join lateral (select reason, actor_email, recorded_at from attendance_audit_log l
                 where l.session_id=s.id order by l.id desc limit 1) a on true
             """;
+
+    /** The difference of the two times as shown, so seconds go before the subtraction; null while the shift is open. */
+    static Long minutes(OffsetDateTime startedAt, OffsetDateTime endedAt) {
+        return endedAt == null ? null : ChronoUnit.MINUTES.between(
+                startedAt.truncatedTo(ChronoUnit.MINUTES), endedAt.truncatedTo(ChronoUnit.MINUTES));
+    }
 
     /** Days and minutes count finished shifts only; review counts shifts needing review. */
     static TimesheetService.Totals of(List<? extends Counted> shifts) {

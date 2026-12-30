@@ -379,3 +379,10 @@ Xem [hành vi form và quyền](../product/CATALOGUE.md#nơi-lưu-trữ-sách).
   `visible`. Ảnh ẩn vẫn nằm trong bảng. `hero_banner_upload.purpose` thêm `FEEDBACK`.
 - Ảnh trong danh sách có `expires_at='infinity'`, kể cả ảnh ẩn; gỡ thì hết hạn ngay và lần dọn mỗi giờ xóa file. V61 chỉ thêm.
   [Contract](../product/HOME_FEEDBACK.md).
+
+## Lương giờ và thưởng — V62
+
+- `employee_month_pay(employee_id, pay_month, hourly_rate_vnd, version, updated_at, updated_by)`: khóa (`employee_id`, `pay_month`), `pay_month` là ngày 01
+  của tháng chứa ngày chốt 10. Tháng chưa có dòng thì đọc mức của tháng gần nhất trước đó.
+- `employee_month_bonus(employee_id, pay_month, position, label, amount_vnd)`: `position` 0–19, khóa ngoại tới bảng trên. V62 chỉ thêm.
+  [Contract](../product/ATTENDANCE.md#8a-lương-giờ-và-thưởng-owner-duyệt-30122026).

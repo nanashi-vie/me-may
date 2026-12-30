@@ -123,7 +123,7 @@ class TimesheetService {
         String reason = rs.getString("reason");
         var lastEdit = reason == null ? null : new LastEdit(reason, rs.getString("actor_email"),
                 vietnam(rs.getObject("edited_at", OffsetDateTime.class)));
-        return new ShiftView(session.id(), start, end, end == null ? null : Duration.between(start, end).toMinutes(),
+        return new ShiftView(session.id(), start, end, AttendanceTotals.minutes(start, end),
                 session.status(now), session.outOfSchedule(), lastEdit != null, lastEdit, session.version());
     }
 

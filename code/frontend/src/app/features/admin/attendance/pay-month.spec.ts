@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { defaultPayMonth, payMonths } from './pay-month';
+import { defaultPayMonth, payMonthRange, payMonths } from './pay-month';
 
 const ranges = (today: string) => payMonths(today).map(({ key, from, to }) => ({ key, from, to }));
 
@@ -23,4 +23,9 @@ it('starts a new pay month on the 11th, across the year end', () => {
   expect(defaultPayMonth('2027-01-01')).toBe('this');
   expect(ranges('2027-01-31')[0]).toEqual({ key: 'this', from: '2027-01-11', to: '2027-02-10' });
   expect(defaultPayMonth('2027-01-31')).toBe('last');
+});
+
+it('shows the days of a pay month named after the month it ends in', () => {
+  expect(payMonthRange('2026-12')).toBe('11/11 – 10/12');
+  expect(payMonthRange('2027-01')).toBe('11/12 – 10/01');
 });
