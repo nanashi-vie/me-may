@@ -197,6 +197,23 @@ class TimesheetIntegrationTest {
     }
 
     @Test
+    void countsTheMinutesShownOnTheCardAndInExcel() throws Exception {
+        NOW.set(Instant.parse("2026-12-07T05:00:00Z"));
+        long an = employee("An", true, false);
+        shift(an, "2026-12-07T08:00:50", "2026-12-07T09:00:10");
+        unlock();
+
+        var card = get("/timesheet/week/2026-12-07/employees/" + an);
+        assertThat(card.path("week").path("minutes").asLong()).isEqualTo(60);
+        assertThat(card.path("months").get(0).path("minutes").asLong()).isEqualTo(60);
+        assertThat(get("/timesheet/week/2026-12-07").path("rows").get(0).path("minutes").asLong()).isEqualTo(60);
+        var file = owner.download(BASE + "/report.xlsx?from=2026-12-07&to=2026-12-07");
+        try (var book = new XSSFWorkbook(new ByteArrayInputStream(file.body()))) {
+            assertThat(book.getSheet("An").getRow(1).getCell(4).getNumericCellValue()).isEqualTo(60 / 1440.0);
+        }
+    }
+
+    @Test
     void excelCoversInclusiveRangeWithoutNotes() throws Exception {
         NOW.set(Instant.parse("2026-12-11T02:00:00Z"));
         long an = employee("An", true, false);

@@ -56,7 +56,7 @@ class AttendanceReportService {
             var end = session.endedAt() == null ? null : session.endedAt()
                     .atZoneSameInstant(AttendanceTime.ZONE).toOffsetDateTime();
             return new Shift(session.employeeId(), start.toLocalDate(),
-                    start, end, end == null ? null : Duration.between(start, end).toMinutes(), session.status(now),
+                    start, end, AttendanceTotals.minutes(start, end), session.status(now),
                     session.outOfSchedule(), rs.getString("reason"));
         }, from.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime(), until.atStartOfDay(AttendanceTime.ZONE).toOffsetDateTime());
         var byEmployee = shifts.stream().collect(Collectors.groupingBy(Shift::employeeId));
