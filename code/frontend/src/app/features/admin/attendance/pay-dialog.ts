@@ -113,8 +113,10 @@ export class PayDialog {
       const data = await this.api.payMonth(month);
       if (request !== this.request) return;
       this.data.set(data);
-      const row = data.rows.find((entry) => entry.employeeId === employeeId) ?? data.rows[0];
+      const row = employeeId === null ? data.rows[0] : data.rows.find((entry) => entry.employeeId === employeeId);
       if (row) this.fill(row);
+      // Never someone else instead: their pay would be saved by mistake.
+      else if (data.rows.length) this.toast.error(`Nhân viên này không có ca, lịch hay thưởng trong tháng công ${payMonthRange(month)}. Chọn tháng khác hoặc người khác.`);
     } catch (error) {
       if (request !== this.request) return;
       if (isLocked(error)) this.lock(error);

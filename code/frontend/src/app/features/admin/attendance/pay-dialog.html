@@ -19,17 +19,21 @@
         <button type="button" (click)="load()">Thử lại</button>
       } @else if (!data()) {
         <p class="muted" role="status">Đang tải lương…</p>
-      } @else if (!row()) {
+      } @else if (!data()?.rows?.length) {
         <p class="muted">Chưa có nhân viên.</p>
-      }
-      @for (current of rows(); track current) {
+      } @else {
         <label class="field"><span>Nhân viên</span>
           <select #person name="employee" (change)="pickEmployee(person)" [disabled]="saving()">
+            @if (!row()) {
+              <option value="" disabled selected>Chọn nhân viên</option>
+            }
             @for (entry of data()?.rows; track entry.employeeId) {
-              <option [value]="entry.employeeId" [selected]="entry.employeeId === current.employeeId">{{ entry.name }}</option>
+              <option [value]="entry.employeeId" [selected]="entry.employeeId === row()?.employeeId">{{ entry.name }}</option>
             }
           </select>
         </label>
+      }
+      @for (current of rows(); track current) {
         <label class="field"><span>Lương giờ</span>
           <span class="with-unit">
             <input appVndInput name="rate" type="text" inputmode="numeric" autocomplete="off" [ngModel]="rate()"

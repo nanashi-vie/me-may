@@ -180,6 +180,29 @@ it('drops the typing for another person once the owner agrees', async () => {
   expect(input('rate').value).toBe('25.000');
 });
 
+it('asks for a person when the pay month does not list the open one', async () => {
+  const { api, error, component, root, button, open, person, choose, input, settle } = await setup();
+  api.payMonth.mockImplementation(async (month) => data(month, month === '2026-12' ? [an] : [an, binh]));
+  await open(2);
+  expect(person().value).toBe('');
+  expect(person().selectedOptions[0].textContent?.trim()).toBe('Chọn nhân viên');
+  expect(input('rate')).toBeNull();
+  expect(button('Lưu').disabled).toBe(true);
+  expect(error).toHaveBeenLastCalledWith('Nhân viên này không có ca, lịch hay thưởng trong tháng công 11/11 – 10/12. Chọn tháng khác hoặc người khác.');
+
+  root.querySelector<HTMLButtonElement>('[aria-label="Tháng công"] button')!.click();
+  await settle();
+  expect(person().value).toBe('2');
+  expect(input('rate').value).toBe('30.000');
+
+  component.dismiss();
+  await open(2);
+  await choose('1');
+  expect(input('rate').value).toBe('25.000');
+  expect(person().value).toBe('1');
+  expect(person().textContent).not.toContain('Chọn nhân viên');
+});
+
 it('shows an empty rate for someone without one, whatever was typed before', async () => {
   const { api, open, input, type, choose } = await setup();
   api.payMonth.mockResolvedValue(data('2026-12', [{ ...an, hourlyRateVnd: null, rateFrom: null }, { ...binh, hourlyRateVnd: null, bonuses: [], version: 0 }]));
