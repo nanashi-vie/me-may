@@ -7668,3 +7668,10 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Dọn**: đã tắt backend, frontend thử; xóa container chứa bản sao `me_may_dev`, file sao lưu tạm và các file Excel thử. Không đụng `me_may_dev`.
 - **Git**: branch `claude/attendance-pay`, chưa gộp, chưa push. `docs/specs/VISUAL_SEARCH.md` ở checkout chính để nguyên.
 - **Tiếp theo**: owner đồng ý thì gộp vào `dev` và push, rồi rollout V62 theo [contract](product/ATTENDANCE.md#12-triển-khai-và-kiểm-tra). Giữ spec và plan tới khi owner nghiệm thu.
+
+### 2026-12-30 — ATTENDANCE-PAY-01 — Gộp vào dev
+
+- **Yêu cầu (owner)**: "Gộp và push dev".
+- **Đã làm**: gộp `claude/attendance-pay` vào `dev` bằng merge commit và push `dev`. `dev` không đổi từ lúc tách branch (`a02006c7`) nên không có xung đột, code sau gộp giống hệt bản đã kiểm.
+- **Kiểm tra**: không chạy lại test sau gộp, vì từ lần chạy đủ gần nhất (backend 1319, frontend 2036, build đạt) chỉ đổi tài liệu. Không đụng `main`, chưa deploy.
+- **Tiếp theo**: owner merge `main`, rồi rollout V62 theo [contract](product/ATTENDANCE.md#12-triển-khai-và-kiểm-tra), backend trước frontend. Branch và worktree `attendance-pay` còn giữ.

@@ -1,6 +1,6 @@
 # Lương giờ và thưởng trong Bảng công (`ATTENDANCE-PAY-01`)
 
-Trạng thái: **owner duyệt 30/12/2026, đã code**, chờ gộp `dev` và owner nghiệm thu; [plan](ATTENDANCE_PAY_PLAN.md).
+Trạng thái: **owner duyệt 30/12/2026, đã gộp `dev`**, chờ triển khai và owner nghiệm thu; [plan](ATTENDANCE_PAY_PLAN.md).
 Migration `V62`, chỉ thêm bảng. Nguồn quyết định: **[owner]** là owner chốt trong phiên;
 **[agent]** là đề xuất của agent, owner sửa được.
 
