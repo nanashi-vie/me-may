@@ -7623,3 +7623,26 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Đã làm**: gộp `claude/home-feedback` vào `dev` bằng merge commit và push `dev`. `dev` không đổi từ lúc tách branch (`136b2a77`) nên không có xung đột, code sau gộp giống hệt bản đã kiểm.
 - **Kiểm tra**: không chạy lại test sau gộp, vì từ lần chạy đủ gần nhất (frontend 2015, backend 1299, build đạt) chỉ đổi tài liệu. Không đụng `main`, chưa deploy.
 - **Tiếp theo**: owner thử vuốt trên điện thoại thật, merge `main`, rồi rollout V61 theo [contract](product/HOME_FEEDBACK.md#5-rollout-v61). Branch và worktree `home-feedback` còn giữ.
+
+### 2026-12-30 — ATTENDANCE-PAY-01 — Brainstorm lương giờ và thưởng, viết spec
+
+- **Yêu cầu (owner)**: ở Bảng công thêm hai phần nhập, lương 1 giờ và thưởng theo tháng, có thể bỏ nút Khóa để thay; Excel thêm cột Thành tiền theo ngày và cột Thưởng.
+- **Owner chốt**: mỗi nhân viên một mức lương giờ cho mỗi tháng công; tăng lương giữa kỳ thì owner tự sửa trong file đã xuất. Duyệt thiết kế trình trong chat, cột Lương giờ đặt sau cùng, bên phải Thưởng.
+- **Đã làm**: viết [spec](specs/ATTENDANCE_PAY.md), đăng ký chỉ mục, cập nhật PROGRESS. Chưa sửa code.
+- **Tìm thấy khi đọc code**: phút của ca đang trừ cả giây rồi bỏ phần lẻ (`Duration.toMinutes()` ở `AttendanceReportService` và `TimesheetService`), nên ca hiện 11:36–18:36 ra 6h 59m; cách mới bỏ giây trước khi trừ, mỗi ca giữ nguyên hoặc tăng 1 phút. `AuditService` chỉ ghi các trường trong danh sách cho phép, phải thêm trường mới. Nhãn tháng trên thẻ công tính theo tháng dương lịch, Excel theo tháng công 11–10.
+- **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Thay đổi còn local trên `dev`, chưa commit; `docs/specs/VISUAL_SEARCH.md` để nguyên.
+- **Tiếp theo**: owner duyệt spec, rồi viết plan `docs/specs/ATTENDANCE_PAY_PLAN.md` và code trên branch từ `dev`.
+
+### 2026-12-30 — ATTENDANCE-PAY-01 — Viết plan triển khai
+
+- **Yêu cầu (owner)**: duyệt spec, viết plan.
+- **Đã làm**: [plan](specs/ATTENDANCE_PAY_PLAN.md) 6 task: cách tính phút, bảng và API lương/thưởng, cột tiền trong Excel, form Lương & thưởng, gắn vào Bảng công, kiểm thật và tài liệu. Cập nhật trạng thái spec, chỉ mục, PROGRESS.
+- **Bẫy tìm thấy khi đọc code**: toast (`z-index: 50`) nằm dưới `<dialog>` mở bằng `showModal()`, nên form phải có `app-toast-host` riêng bên trong; năm lớp test xóa `employee_profile` nên test lương phải tự dọn hai bảng mới; `AuditService` bỏ trường giống nhau ở hai bên nên `payMonth` chỉ đặt trong `after`.
+- **Quyết định của agent**: người thiếu lương giờ truyền bằng header `X-Missing-Rate` (mã nhân viên) của file Excel; lưu xong form ở lại để nhập người tiếp theo.
+- **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Chưa tạo branch hay worktree, chưa commit; thay đổi còn local trên `dev`.
+- **Tiếp theo**: owner duyệt plan và chọn cách thực thi.
+
+### 2026-12-30 — ATTENDANCE-PAY-01 — Bắt đầu code
+
+- **Mục tiêu/phạm vi**: owner duyệt plan và chọn làm liền trong phiên (skill `executing-plans`). Trạng thái: đang làm, bắt đầu từ Task 1.
+- **Git**: branch `claude/attendance-pay` từ `dev` (`a02006c7`), worktree `.claude/worktrees/attendance-pay`. Chưa push, không đụng `main`; `docs/specs/VISUAL_SEARCH.md` để nguyên ở checkout chính.
