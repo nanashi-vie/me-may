@@ -7658,3 +7658,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Microsoft Excel**: mở file trọn tháng công thấy 152.083, 175.000, Tổng 327.083, Thưởng 200.000, Thực nhận 527.083; sửa Lương giờ ngày 30/12 thành 30.000 thì ra 210.000, 362.083, 562.083. Quick Look không tính công thức vẫn đủ số.
 - **Chưa kiểm**: chờ đủ 5 phút tự khóa trên trình duyệt (có test), Safari và điện thoại thật, database production.
 - **Tiếp theo**: review cuối cả branch, sửa một lượt, rồi hỏi owner trước khi gộp và push `dev`. Chưa push gì.
+
+### 2026-12-30 — ATTENDANCE-PAY-01 — Review cuối, sửa một lượt, dọn bản thử
+
+- **Review**: một reviewer mới đọc cả branch: 0 nghiêm trọng, 2 nên sửa, 6 nhỏ. Đã kiểm lại từng điểm trong code; nâng 1 điểm nhỏ lên nên sửa vì plan đã nêu rõ.
+- **Đã sửa, test đỏ rồi xanh**: (1) mở form từ tab của người không có trong tháng công thì form lặng lẽ chọn người đầu danh sách, dễ lưu lương nhầm người; nay để trống ô chọn và báo toast đỏ; (2) người đã ngừng làm, không có ca hay lịch trong kỳ, bị bỏ khỏi form và Excel dù đã lưu thưởng; nay có thưởng của tháng công trọn trong khoảng thì vẫn được liệt kê, thẻ tuần không đổi; (3) tên khoản toàn dấu cách không ngắt (U+00A0, U+202F) vẫn lưu được; nay trả `400`.
+- **Để lại, chưa sửa**: dòng thưởng gõ số không đọc được mà chưa có tên thì bị bỏ không hỏi khi Hủy hoặc đổi người; hộp hỏi "Bỏ thay đổi chưa lưu?" còn nằm trên ô PIN sau khi tự khóa; toast thiếu lương giờ hiện mã thay vì tên với người không có tab trong tuần đang xem; chưa có test hai máy cùng lưu lần đầu; trên điện thoại thứ tự phím Tab của hai nút và thanh tab ngược thứ tự nhìn.
+- **Kiểm tra**: `verify` backend 1319 test, 0 lỗi, 3 bỏ qua; frontend 2036/2036; `build`, `build:workers` đạt, 3 cảnh báo dung lượng SCSS cũ. Xem lại form trên trình duyệt 1440px; phần (2) kiểm bằng test tích hợp, chưa xuất lại file bằng tay.
+- **Dọn**: đã tắt backend, frontend thử; xóa container chứa bản sao `me_may_dev`, file sao lưu tạm và các file Excel thử. Không đụng `me_may_dev`.
+- **Git**: branch `claude/attendance-pay`, chưa gộp, chưa push. `docs/specs/VISUAL_SEARCH.md` ở checkout chính để nguyên.
+- **Tiếp theo**: owner đồng ý thì gộp vào `dev` và push, rồi rollout V62 theo [contract](product/ATTENDANCE.md#12-triển-khai-và-kiểm-tra). Giữ spec và plan tới khi owner nghiệm thu.

@@ -49,8 +49,9 @@ Thưởng      [Xăng xe   ] [100.000] ×
 
 - Ba nút tháng công dùng lại `payMonths()`, tháng chọn sẵn theo `defaultPayMonth()` như hộp Xuất Excel: ngày 01–10
   chọn Tháng này, ngày 11–31 chọn Tháng trước. Nhãn nút có ghi khoảng ngày. [agent]
-- Nhân viên chọn sẵn theo tab đang mở; tab Tất cả thì chọn người đầu danh sách. Danh sách gồm người đang hoạt động
-  và người đã ngừng/xóa có ca hoặc lịch trong tháng công đó, giống danh sách sheet Excel. [agent]
+- Nhân viên chọn sẵn theo tab đang mở; tab Tất cả thì chọn người đầu danh sách. Người của tab không có trong tháng công
+  thì để trống ô chọn và báo đỏ. Danh sách gồm người đang hoạt động và người đã ngừng/xóa có ca, lịch hoặc thưởng trong
+  tháng công đó, giống danh sách sheet Excel. [agent, sửa sau review cuối]
 - **Lương giờ**: bắt buộc khi lưu, số nguyên 1–10.000.000đ. Tháng chưa lưu thì điền sẵn mức của tháng công gần nhất
   trước đó và ghi rõ `Lấy từ tháng công 11/11 – 10/12`. [owner: lấy từ tháng trước; agent: giới hạn, câu ghi chú]
 - **Thưởng**: mỗi khoản có tên (1–100 ký tự) và số tiền nguyên 1–1.000.000.000đ, tối đa 20 khoản. Không tự chép từ

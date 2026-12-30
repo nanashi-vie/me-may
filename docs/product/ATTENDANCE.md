@@ -313,14 +313,14 @@ Hôm nay 10/12: [Tháng này · 11/11 – 10/12] [Tháng trước · 11/10 – 1
 Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 10/12] [Tháng trước nữa · 11/10 – 10/11]
 ```
 
-- `GET /api/v1/admin/attendance/report.xlsx?from=&to=` cần mở khóa. Từ ≤ đến, tối đa 366 ngày (`400 invalid_range`). Tên file `bang-cong_DD-MM-YYYY_DD-MM-YYYY.xlsx`. Danh sách nhân viên: mọi người đang hoạt động, cộng người ngừng/xóa có lịch hoặc ca trong khoảng.
+- `GET /api/v1/admin/attendance/report.xlsx?from=&to=` cần mở khóa. Từ ≤ đến, tối đa 366 ngày (`400 invalid_range`). Tên file `bang-cong_DD-MM-YYYY_DD-MM-YYYY.xlsx`. Danh sách nhân viên: mọi người đang hoạt động, cộng người ngừng/xóa có lịch, ca, hoặc khoản thưởng của tháng công nằm trọn trong khoảng (để thưởng đã lưu không biến mất khi họ nghỉ).
 - Mỗi nhân viên trong danh sách trên một sheet (owner chốt 10/12, thay hai sheet Tổng hợp/Chi tiết), kể cả người không có ca. Tên sheet là họ tên (cắt ở 31 ký tự, ký tự Excel cấm thành dấu cách); trùng tên thì thêm mã nhân viên. Không có nhân viên nào thì một sheet "Không có nhân viên".
 - Cột: **Thứ**, **Ngày**, **Giờ bắt đầu**, **Giờ kết thúc**, **Tổng giờ**, **Lý do sửa** (dữ liệu audit), rồi **Thành tiền**, **Thưởng**, **Lương giờ** (mục 8a). Đủ mọi ngày trong khoảng: mỗi ca một dòng; ngày người đó không có ca là một dòng chỉ có thứ và ngày, tô xám, kể cả ngày có đăng ký lịch. Cuối sheet là các dòng thưởng, dòng **Tổng** in đậm (số ngày làm, tổng giờ, tổng tiền; chỉ tính ca đã kết thúc) và dòng **Thực nhận**.
 - Một ngày nhiều ca vẫn là một ngày làm. Tổng giờ là tổng các ca hợp lệ. API cũ `GET /report` và `PUT /report/note` đã bị gỡ.
 
 ## 8a. Lương giờ và thưởng (owner duyệt 30/12/2026)
 
-**Form Lương & thưởng**: chọn tháng công (ba nút như Xuất Excel), chọn nhân viên (sẵn theo tab đang mở), nhập **Lương giờ** và các khoản **Thưởng** (tên + số tiền, tối đa 20 khoản). Lưu xong form ở lại để nhập người tiếp theo. Có sửa chưa lưu thì hỏi trước khi đổi người, đổi tháng hoặc đóng. Trang bị khóa thì form đóng ngay.
+**Form Lương & thưởng**: chọn tháng công (ba nút như Xuất Excel), chọn nhân viên (sẵn theo tab đang mở; người đó không có trong tháng công thì để trống ô chọn và báo toast đỏ, không tự chọn người khác), nhập **Lương giờ** và các khoản **Thưởng** (tên + số tiền, tối đa 20 khoản). Lưu xong form ở lại để nhập người tiếp theo. Có sửa chưa lưu thì hỏi trước khi đổi người, đổi tháng hoặc đóng. Trang bị khóa thì form đóng ngay.
 
 - Mỗi nhân viên **một mức lương giờ cho mỗi tháng công**. Tháng công trong API và database đặt tên theo tháng chứa ngày 10: `2027-01` là 11/12/2026–10/01/2027 (`PayMonths` ở backend, `PAY_MONTH_END_DAY` ở frontend, có test đối chiếu).
 - Tháng chưa lưu thì lấy mức của tháng công gần nhất **trước đó**, form ghi `Lấy từ tháng công …`. Tra lúc đọc, không ghi sẵn: sửa mức một tháng thì các tháng sau chưa từng lưu cũng đổi theo. Không bao giờ lấy ngược từ tháng sau. Thưởng không chép từ tháng trước.
