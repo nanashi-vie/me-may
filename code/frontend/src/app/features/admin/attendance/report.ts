@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Toast } from '../../../shared/toast/toast';
 import { AttendanceApi, ShiftView, WeekCard, WeekSummary } from './attendance-api';
 import {
-  addDays, displayDay, duration, employeeTone, errorCode, errorMessage, initials, monday, today as deviceToday,
+  addDays, displayDay, duration, employeeTone, errorCode, errorMessage, initials, isLocked, monday, today as deviceToday,
 } from './attendance-display';
 import { IdleTimer } from './idle-timer';
 import { defaultPayMonth, PayMonth, payMonths } from './pay-month';
@@ -25,11 +25,6 @@ function isMonday(value: string | null): value is string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
   return !isNaN(date.getTime()) && date.toISOString().startsWith(value) && date.getUTCDay() === 1;
-}
-
-function isLocked(error: unknown) {
-  const code = errorCode(error);
-  return code === 'owner_locked' || code === 'owner_pin_missing';
 }
 
 /** dd-mm-yyyy for the export file name. */

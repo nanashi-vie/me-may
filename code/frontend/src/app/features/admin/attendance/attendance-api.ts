@@ -109,6 +109,26 @@ export interface ShiftEdit {
   reason: string;
   version: number;
 }
+export interface PayBonus {
+  label: string;
+  amountVnd: number;
+}
+/** `rateFrom`: the pay month (YYYY-MM) the rate is carried from; null for the month's own rate or none. */
+export interface PayRow {
+  employeeId: number;
+  code: string;
+  name: string;
+  hourlyRateVnd: number | null;
+  rateFrom: string | null;
+  bonuses: PayBonus[];
+  version: number;
+}
+export interface PayMonthData {
+  month: string;
+  from: string;
+  to: string;
+  rows: PayRow[];
+}
 @Injectable({ providedIn: 'root' })
 export class AttendanceApi {
   private readonly http = inject(AdminHttp);
@@ -208,6 +228,15 @@ export class AttendanceApi {
 
   editShift(id: number, edit: ShiftEdit) {
     return this.mutate<ShiftView>('PUT', `/shifts/${id}`, edit);
+  }
+
+  /** `month` (YYYY-MM) is the pay month ending on its 10th. */
+  payMonth(month: string) {
+    return this.get<PayMonthData>(`/pay/${month}`);
+  }
+
+  savePay(month: string, employeeId: number, input: { hourlyRateVnd: number; bonuses: PayBonus[]; version: number }) {
+    return this.mutate<PayRow>('PUT', `/pay/${month}/employees/${employeeId}`, input);
   }
 
   /** The error body of a blob request arrives as a Blob; it is parsed back so `errorCode` works. */

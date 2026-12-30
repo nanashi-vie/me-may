@@ -9,13 +9,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
   const mutate = vi.fn((..._args: unknown[]) => of(undefined));
+  const get = vi.fn((..._args: unknown[]) => of(undefined));
   TestBed.configureTestingModule({
     providers: [
-      { provide: AdminHttp, useValue: { mutate } },
+      { provide: AdminHttp, useValue: { mutate, get } },
       { provide: AuthService, useValue: { csrf: () => of({ headerName: 'X-XSRF-TOKEN', token: 'csrf-token' }) } },
     ],
   });
-  return { api: TestBed.inject(AttendanceApi), mutate };
+  return { api: TestBed.inject(AttendanceApi), mutate, get };
 }
 
 it('sends owner PIN proofs in the request bodies', async () => {
@@ -55,4 +56,13 @@ it('loads the punch timesheet with the grant token', async () => {
   expect(mutate).toHaveBeenLastCalledWith('POST', '/attendance/punch/timesheet', { token: 'grant', monday: '2026-11-09' });
   await api.exitPunch();
   expect(mutate).toHaveBeenLastCalledWith('POST', '/attendance/punch/exit', null);
+});
+
+it('reads and saves pay by pay month and employee', async () => {
+  const { api, mutate, get } = setup();
+  await api.payMonth('2027-01');
+  expect(get).toHaveBeenCalledWith('/attendance/pay/2027-01');
+  const input = { hourlyRateVnd: 25_000, bonuses: [{ label: 'Xăng xe', amountVnd: 100_000 }], version: 2 };
+  await api.savePay('2027-01', 7, input);
+  expect(mutate).toHaveBeenLastCalledWith('PUT', '/attendance/pay/2027-01/employees/7', input);
 });

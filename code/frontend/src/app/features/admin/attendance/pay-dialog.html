@@ -1,0 +1,66 @@
+<dialog #dialog aria-labelledby="pay-title" (cancel)="cancel($event)" (close)="closed()">
+  @if (month()) {
+    <!-- The page's own messages lie under a modal dialog. -->
+    <app-toast-host />
+    <form (ngSubmit)="save()">
+      <div class="export-head">
+        <h2 id="pay-title">Lương & thưởng</h2>
+        <button type="button" class="close-btn" aria-label="Đóng" (click)="close()" [disabled]="saving()">×</button>
+      </div>
+      <p class="muted pay-sub">Lương giờ và thưởng tính theo tháng công, dùng cho file Excel.</p>
+      <div class="preset-group" role="group" aria-label="Tháng công">
+        @for (preset of presets(); track preset.month) {
+          <button type="button" [attr.aria-pressed]="preset.month === month()" (click)="pickMonth(preset.month)"
+            [disabled]="saving()">{{ preset.label }}</button>
+        }
+      </div>
+      @if (failed()) {
+        <p class="error" role="alert">Không tải được lương.</p>
+        <button type="button" (click)="load()">Thử lại</button>
+      } @else if (!data()) {
+        <p class="muted" role="status">Đang tải lương…</p>
+      } @else if (!row()) {
+        <p class="muted">Chưa có nhân viên.</p>
+      }
+      @for (current of rows(); track current) {
+        <label class="field"><span>Nhân viên</span>
+          <select #person name="employee" (change)="pickEmployee(person)" [disabled]="saving()">
+            @for (entry of data()?.rows; track entry.employeeId) {
+              <option [value]="entry.employeeId" [selected]="entry.employeeId === current.employeeId">{{ entry.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="field"><span>Lương giờ</span>
+          <span class="with-unit">
+            <input appVndInput name="rate" type="text" inputmode="numeric" autocomplete="off" [ngModel]="rate()"
+              (ngModelChange)="rate.set($event)" [disabled]="saving()"> đ/giờ
+          </span>
+        </label>
+        @if (current.rateFrom && rate() === current.hourlyRateVnd) {
+          <p class="muted pay-source">Lấy từ tháng công {{ range(current.rateFrom) }}</p>
+        }
+        <fieldset [disabled]="saving()">
+          <legend>Thưởng</legend>
+          @for (line of lines(); track line.id) {
+            <div class="bonus">
+              <input type="text" [attr.name]="'label-' + line.id" aria-label="Tên khoản thưởng" placeholder="Ví dụ: Xăng xe" maxlength="100"
+                autocomplete="off" [ngModel]="line.label" (ngModelChange)="editLine(line.id, { label: $event })"
+                [ngModelOptions]="standalone" [disabled]="saving()">
+              <input appVndInput type="text" [attr.name]="'amount-' + line.id" aria-label="Số tiền thưởng (đ)" placeholder="Số tiền"
+                inputmode="numeric" autocomplete="off" [ngModel]="line.amountVnd" (ngModelChange)="editLine(line.id, { amountVnd: $event })"
+                [ngModelOptions]="standalone" [disabled]="saving()">
+              <button type="button" class="close-btn" [attr.aria-label]="('Xóa khoản ' + line.label).trim()" (click)="removeLine(line.id)">×</button>
+            </div>
+          }
+          @if (lines().length < maxBonuses) {
+            <button type="button" class="link-button" (click)="addLine()">+ Thêm khoản</button>
+          }
+        </fieldset>
+      }
+      <div class="export-actions">
+        <button type="button" (click)="close()" [disabled]="saving()">Hủy</button>
+        <button class="primary" [disabled]="saving() || !row()">Lưu</button>
+      </div>
+    </form>
+  }
+</dialog>
