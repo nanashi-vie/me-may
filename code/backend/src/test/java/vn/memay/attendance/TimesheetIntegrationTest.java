@@ -3,6 +3,7 @@ package vn.memay.attendance;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.profiles.active=test", "spring.datasource.url=${TEST_DB_URL}",
@@ -73,6 +75,12 @@ class TimesheetIntegrationTest {
         assertThat(owner.send("PUT", BASE + "/owner-pin", """
                 {"password":"test-password-123","pin":"999999"}
                 """, true).statusCode()).isEqualTo(204);
+    }
+
+    /** The other attendance tests delete every profile, which these rows would block. */
+    @AfterEach
+    void clearPay() {
+        jdbc.execute("delete from employee_month_pay");
     }
 
     private void unlock() throws Exception {
@@ -214,6 +222,27 @@ class TimesheetIntegrationTest {
     }
 
     @Test
+    void excelNamesFinishedShiftsWithoutARate() throws Exception {
+        long an = employee("An", true, false);
+        long binh = employee("Bình", true, false);
+        long chau = employee("Châu", true, false);
+        shift(an, "2026-12-07T07:00:00", "2026-12-07T08:00:00");
+        shift(binh, "2026-12-07T07:00:00", "2026-12-07T08:00:00");
+        shift(chau, "2026-12-07T08:00:00", null);
+        jdbc.update("insert into employee_month_pay(employee_id, pay_month, hourly_rate_vnd) values (?, '2026-11-01', 25000)", an);
+        unlock();
+
+        String file = BASE + "/report.xlsx?from=2026-12-07&to=2026-12-07";
+        var missing = owner.download(file);
+        assertThat(missing.headers().firstValue("X-Missing-Rate")).contains(EmployeeService.code(binh));
+        try (var book = new XSSFWorkbook(new ByteArrayInputStream(missing.body()))) {
+            assertThat(book.getSheet("An").getRow(1).getCell(6).getNumericCellValue()).isEqualTo(25_000);
+        }
+        jdbc.update("insert into employee_month_pay(employee_id, pay_month, hourly_rate_vnd) values (?, '2026-12-01', 25000)", binh);
+        assertThat(owner.download(file).headers().firstValue("X-Missing-Rate")).isEmpty();
+    }
+
+    @Test
     void excelCoversInclusiveRangeWithoutNotes() throws Exception {
         NOW.set(Instant.parse("2026-12-11T02:00:00Z"));
         long an = employee("An", true, false);
@@ -236,11 +265,11 @@ class TimesheetIntegrationTest {
         try (var book = new XSSFWorkbook(new ByteArrayInputStream(response.body()))) {
             assertThat(book).extracting(org.apache.poi.ss.usermodel.Sheet::getSheetName).containsExactly("An", "Bình (đã xóa)");
             var anSheet = book.getSheet("An");
-            assertThat(anSheet.getPhysicalNumberOfRows()).isEqualTo(32);
+            assertThat(anSheet.getPhysicalNumberOfRows()).isEqualTo(33);
             assertThat(anSheet.getRow(1).getCell(1).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 11, 11));
             assertThat(anSheet.getRow(30).getCell(1).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 10));
             assertThat(anSheet.getRow(31).getCell(1).getNumericCellValue()).isEqualTo(2);
-            assertThat(anSheet.getRow(31).getCell(4).getNumericCellValue()).isEqualTo(3 / 24.0);
+            assertThat(anSheet.getRow(31).getCell(4).getNumericCellValue()).isCloseTo(3 / 24.0, within(1e-9));
             List<String> texts = new ArrayList<>();
             for (var sheet : book) for (var row : sheet) for (Cell cell : row) {
                 if (cell.getCellType() == CellType.STRING) texts.add(cell.getStringCellValue());

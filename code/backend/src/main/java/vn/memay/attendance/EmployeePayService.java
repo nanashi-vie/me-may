@@ -35,6 +35,16 @@ class EmployeePayService {
             var entry = known == null ? null : known.floorEntry(PayMonths.of(day));
             return entry == null ? null : entry.getValue();
         }
+
+        /** Codes of the employees with a finished shift that no rate covers. */
+        List<String> missing(AttendanceReportService.Report report) {
+            var unpaid = new HashSet<Long>();
+            for (var shift : report.shifts()) {
+                if (shift.minutes() != null && rate(shift.employeeId(), shift.day()) == null) unpaid.add(shift.employeeId());
+            }
+            return report.summary().stream().filter(employee -> unpaid.contains(employee.employeeId()))
+                    .map(AttendanceReportService.Summary::code).toList();
+        }
     }
     private record Stored(YearMonth month, long rate, long version) {}
 
