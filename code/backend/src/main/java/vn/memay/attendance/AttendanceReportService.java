@@ -67,7 +67,7 @@ class AttendanceReportService {
             int registered = planned.getOrDefault(employee.id(), 0);
             if (sessions.isEmpty() && !employee.active() && registered == 0) continue;
             var totals = AttendanceTotals.of(sessions);
-            summary.add(new Summary(employee.id(), employee.code(), employee.deleted() ? employee.fullName() + " (đã xóa)" : employee.fullName(),
+            summary.add(new Summary(employee.id(), employee.code(), employee.reportName(),
                     registered, totals.days(), totals.minutes(), totals.reviewCount()));
         }
         return new Report(now, from, to, summary, shifts);

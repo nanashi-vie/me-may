@@ -17,7 +17,12 @@ import vn.memay.common.AdminApiException;
 @Service
 class EmployeeService {
     record Employee(long id, String code, String fullName, String displayName, String phone,
-                    LocalDate startedOn, boolean active, boolean deleted, long version, OffsetDateTime openShiftStartedAt) {}
+                    LocalDate startedOn, boolean active, boolean deleted, long version, OffsetDateTime openShiftStartedAt) {
+        /** The name on timesheets, which keep people who have left. */
+        String reportName() {
+            return deleted ? fullName + " (đã xóa)" : fullName;
+        }
+    }
     record Create(@NotBlank @Size(max = 160) String fullName, @Size(max = 100) String displayName,
                   @Size(max = 32) String phone, LocalDate startedOn, @NotNull @Pattern(regexp = "[0-9]{6}") String pin) {}
     record Edit(@NotBlank @Size(max = 160) String fullName, @Size(max = 100) String displayName,
