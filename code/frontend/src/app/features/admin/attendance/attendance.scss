@@ -73,7 +73,8 @@ button.link-button:hover:not(:disabled) { background: none; color: var(--admin-p
 .pin-input { -webkit-text-security: disc; }
 button:disabled { opacity: .5; cursor: default; }
 
-.table-wrap { overflow: auto; }
+/* Positioned, so screen-reader labels in a wide table scroll with it instead of widening the page. */
+.table-wrap { position: relative; overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { padding: .7rem .75rem; border-bottom: 1px solid #eaecf0; text-align: left; vertical-align: middle; }
 th { background: #f9fafb; font-size: .78rem; font-weight: 600; color: #667085; letter-spacing: .01em; }

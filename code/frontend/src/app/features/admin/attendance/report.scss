@@ -46,5 +46,9 @@
 .export-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 
 @media (max-width: 640px) {
+  /* Beside the two buttons the strip would show a single tab. */
+  .report-tabs-row { flex-direction: column-reverse; align-items: stretch; gap: .5rem; }
+  .report-tabs { flex: none; }
+  .report-top-actions { justify-content: flex-end; margin-bottom: 0; }
   .export-dates { grid-template-columns: 1fr; }
 }
