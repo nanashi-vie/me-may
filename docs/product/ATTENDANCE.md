@@ -9,9 +9,9 @@ Chủ tiệm quản lý lịch và giờ làm thực tế trong khu vực `/admi
 - Nhân viên chấm công trực tiếp trên máy tính của chủ tiệm.
 - Sử dụng phiên đăng nhập OWNER hiện có.
 - Không yêu cầu tài khoản đăng nhập riêng cho nhân viên.
-- Hệ thống ghi nhận giờ làm thực tế và xuất bảng công Excel.
+- Hệ thống ghi nhận giờ làm thực tế và xuất bảng công Excel kèm thành tiền, thưởng theo lương giờ chủ nhập (mục 8a).
 
-**Ngoài phạm vi MVP:** Tính lương, GPS, nhận diện khuôn mặt, duyệt nghỉ phép, đăng ký ca theo giờ, chấm công offline và phân quyền nhân viên.
+**Ngoài phạm vi MVP:** Khoản trừ, tạm ứng, thuế và bảo hiểm, GPS, nhận diện khuôn mặt, duyệt nghỉ phép, đăng ký ca theo giờ, chấm công offline và phân quyền nhân viên.
 
 ## 2. Quyền truy cập và quy trình sử dụng
 
@@ -39,7 +39,7 @@ Owner có thể:
 - Tạo, chỉnh sửa, ngừng hoạt động và xóa hồ sơ nhân viên (sửa/xóa cần PIN chủ).
 - Tạo hoặc đặt lại PIN nhân viên; đặt PIN chủ tiệm (mục 7).
 - Đăng ký lịch làm việc chung và ghi chú tháng.
-- Xem, sửa ca và xuất Excel ở **Bảng công** sau khi mở khóa bằng PIN chủ.
+- Xem, sửa ca, nhập lương giờ và thưởng, xuất Excel ở **Bảng công** sau khi mở khóa bằng PIN chủ.
 
 ### 2.3. Nhân viên chấm công
 
@@ -281,6 +281,10 @@ Một dòng cho mỗi tài khoản OWNER: `pin_hash` (BCrypt, null = chưa đặ
 
 Khóa `month` (ngày 01), `note_text`, `version`, `updated_at`, `updated_by`. Migration nối ghi chú cũ cách nhau dòng trống, theo thứ tự: ghi chú tháng (nguyên văn), rồi ghi chú tuần (vào tháng chứa thứ Hai, tiền tố `Tuần dd/mm–dd/mm: `), rồi ghi chú theo nhân viên (vào tháng của kỳ, tiền tố tên nhân viên); trong mỗi nhóm xếp theo ngày.
 
+### `employee_month_pay`, `employee_month_bonus` (V62)
+
+`employee_month_pay`: khóa (`employee_id`, `pay_month` là ngày 01), `hourly_rate_vnd` (1–10.000.000), `version`, `updated_at`, `updated_by`. `employee_month_bonus`: khóa (`employee_id`, `pay_month`, `position` 0–19), `label` (1–100 ký tự), `amount_vnd` (1–1.000.000.000), khóa ngoại tới bảng trên. Chỉ có dòng cho tháng chủ đã bấm Lưu.
+
 Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống phân quyền Kiosk riêng trong MVP.
 
 ## 7a. PIN chủ tiệm
@@ -295,8 +299,8 @@ Không cần bảng `kiosk_device`, tài khoản nhân viên hoặc hệ thống
 
 Đường dẫn: `/admin/cham-cong/bao-cao`, chỉ chủ.
 
-- Khóa bằng PIN chủ. Trước khi mở, vùng bảng hiện ô nhập PIN chủ; chưa có PIN chủ thì hiện "Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên." kèm link. Mở một lần cho mọi tab; tự khóa sau 5 phút không thao tác (khóa cả trên server), khi rời trang hoặc bấm **Khóa**; server không nhận được lệnh Khóa thì trang báo (đóng/tải lại tab gọi `sendBeacon` lúc `pagehide`). Mọi API của trang trả `423 owner_locked` khi chưa mở khóa.
-- Bố cục tab giống Đơn hàng: **Tất cả** + một tab mỗi nhân viên (đang hoạt động, hoặc ngừng/xóa nhưng có ca hay lịch trong tuần đang xem; tên kèm "(đã xóa)"). Tab chọn giữ trong `?tab=<employeeId>`, tuần trong `?week=` (thứ Hai; ngày khác trả `invalid_week`). Góc phải thanh tab có nút **Xuất Excel** (mở modal chọn nhanh tháng công/khoảng ngày, dùng được ở mọi tab khi đã mở khóa) và **Khóa**. Mọi tab có thanh tiêu đề tuần và cụm `‹ | Tuần này | ›`.
+- Khóa bằng PIN chủ. Trước khi mở, vùng bảng hiện ô nhập PIN chủ; chưa có PIN chủ thì hiện "Chưa có PIN chủ tiệm. Đặt PIN tại Hồ sơ nhân viên." kèm link. Mở một lần cho mọi tab; tự khóa sau 5 phút không thao tác hoặc khi rời trang (khóa cả trên server; đóng/tải lại tab gọi `sendBeacon` lúc `pagehide`). Không còn nút Khóa (owner 30/12). Mọi API của trang trả `423 owner_locked` khi chưa mở khóa.
+- Bố cục tab giống Đơn hàng: **Tất cả** + một tab mỗi nhân viên (đang hoạt động, hoặc ngừng/xóa nhưng có ca hay lịch trong tuần đang xem; tên kèm "(đã xóa)"). Tab chọn giữ trong `?tab=<employeeId>`, tuần trong `?week=` (thứ Hai; ngày khác trả `invalid_week`). Góc phải thanh tab có nút **Xuất Excel** (mở modal chọn nhanh tháng công/khoảng ngày, dùng được ở mọi tab khi đã mở khóa) và **Lương & thưởng** (mục 8a); màn hẹp dưới 640px thì hai nút lên hàng riêng trên thanh tab. Mọi tab có thanh tiêu đề tuần và cụm `‹ | Tuần này | ›`.
 - **Tab Tất cả**: mỗi nhân viên một dòng 5 cột (**Nhân viên** gồm avatar chữ cái đầu + tên + mã, **Đăng ký**, **Ngày làm**, **Tổng giờ** `Xh YYm`, **Cần kiểm tra** nhấn pill đỏ nếu > 0); bấm dòng mở tab nhân viên. API `GET /timesheet/week/{monday}`.
 - **Tab nhân viên**: thẻ công tuần (mục 5.6) có nút **Sửa** mỗi ca. API `GET /timesheet/week/{monday}/employees/{id}`.
 
@@ -311,8 +315,23 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 
 - `GET /api/v1/admin/attendance/report.xlsx?from=&to=` cần mở khóa. Từ ≤ đến, tối đa 366 ngày (`400 invalid_range`). Tên file `bang-cong_DD-MM-YYYY_DD-MM-YYYY.xlsx`. Danh sách nhân viên: mọi người đang hoạt động, cộng người ngừng/xóa có lịch hoặc ca trong khoảng.
 - Mỗi nhân viên trong danh sách trên một sheet (owner chốt 10/12, thay hai sheet Tổng hợp/Chi tiết), kể cả người không có ca. Tên sheet là họ tên (cắt ở 31 ký tự, ký tự Excel cấm thành dấu cách); trùng tên thì thêm mã nhân viên. Không có nhân viên nào thì một sheet "Không có nhân viên".
-- Cột: **Thứ**, **Ngày**, **Giờ bắt đầu**, **Giờ kết thúc**, **Tổng giờ**, **Lý do sửa** (dữ liệu audit). Đủ mọi ngày trong khoảng: mỗi ca một dòng; ngày người đó không có ca là một dòng chỉ có thứ và ngày, tô xám, kể cả ngày có đăng ký lịch. Cuối sheet là dòng **Tổng** in đậm: số ngày làm và tổng giờ, chỉ tính ca đã kết thúc.
+- Cột: **Thứ**, **Ngày**, **Giờ bắt đầu**, **Giờ kết thúc**, **Tổng giờ**, **Lý do sửa** (dữ liệu audit), rồi **Thành tiền**, **Thưởng**, **Lương giờ** (mục 8a). Đủ mọi ngày trong khoảng: mỗi ca một dòng; ngày người đó không có ca là một dòng chỉ có thứ và ngày, tô xám, kể cả ngày có đăng ký lịch. Cuối sheet là các dòng thưởng, dòng **Tổng** in đậm (số ngày làm, tổng giờ, tổng tiền; chỉ tính ca đã kết thúc) và dòng **Thực nhận**.
 - Một ngày nhiều ca vẫn là một ngày làm. Tổng giờ là tổng các ca hợp lệ. API cũ `GET /report` và `PUT /report/note` đã bị gỡ.
+
+## 8a. Lương giờ và thưởng (owner duyệt 30/12/2026)
+
+**Form Lương & thưởng**: chọn tháng công (ba nút như Xuất Excel), chọn nhân viên (sẵn theo tab đang mở), nhập **Lương giờ** và các khoản **Thưởng** (tên + số tiền, tối đa 20 khoản). Lưu xong form ở lại để nhập người tiếp theo. Có sửa chưa lưu thì hỏi trước khi đổi người, đổi tháng hoặc đóng. Trang bị khóa thì form đóng ngay.
+
+- Mỗi nhân viên **một mức lương giờ cho mỗi tháng công**. Tháng công trong API và database đặt tên theo tháng chứa ngày 10: `2027-01` là 11/12/2026–10/01/2027 (`PayMonths` ở backend, `PAY_MONTH_END_DAY` ở frontend, có test đối chiếu).
+- Tháng chưa lưu thì lấy mức của tháng công gần nhất **trước đó**, form ghi `Lấy từ tháng công …`. Tra lúc đọc, không ghi sẵn: sửa mức một tháng thì các tháng sau chưa từng lưu cũng đổi theo. Không bao giờ lấy ngược từ tháng sau. Thưởng không chép từ tháng trước.
+- Tăng lương giữa kỳ: chủ tự sửa ô Lương giờ trong file đã xuất, web không đọc ngược file.
+- `GET /pay/{yyyy-MM}` và `PUT /pay/{yyyy-MM}/employees/{id}` cần mở khóa (`423`). PUT ghi lương và toàn bộ khoản thưởng trong một transaction, kiểm `version` (`409 version_conflict`), ghi `audit_event` `EMPLOYEE`. Tiền chỉ có ở form này và file Excel; API thẻ công không có trường tiền.
+
+**Trong Excel** (ô tiền là số, công thức lưu kèm kết quả tính sẵn để xem trước trên điện thoại vẫn đủ số):
+
+- `Thành tiền = ROUND(số phút × Lương giờ / 60, 0)`, đọc ô Lương giờ cùng dòng nên sửa ô đó thì Thành tiền, Tổng, Thực nhận đổi theo. Lương giờ là mức của tháng công chứa ngày bắt đầu ca. Ca chưa kết thúc để trống Thành tiền.
+- Mỗi khoản thưởng một dòng sau ngày cuối, tên ở cột Thứ. Chỉ tính thưởng của tháng công **nằm trọn** trong khoảng xuất; từ hai tháng công trọn thì tên kèm khoảng ngày, ví dụ `Xăng xe (11/11–10/12)`. **Thực nhận** = tổng Thành tiền + tổng Thưởng.
+- Chưa có lương giờ thì vẫn tải được file, Lương giờ trống và Thành tiền 0. Ai có ca đã kết thúc mà thiếu mức thì header `X-Missing-Rate` trả mã nhân viên, trang hiện toast đỏ `Chưa nhập lương giờ: …`.
 
 ## 9. Thông báo nổi và tiêu chí nghiệm thu
 
@@ -324,9 +343,10 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 - Nhân viên dùng phiên OWNER có sẵn; không cần tài khoản nhân viên. PIN đúng mới ghi công được vào hồ sơ đã chọn; hai nút bắt đầu/kết thúc đều xác nhận; giờ ghi tại server; hỗ trợ nhiều ca/ngày; cảnh báo ngoài lịch.
 - Mọi ô PIN không hiện hộp "Save password" (Chrome/Arc macOS). Trang Chấm công không tự thoát trước 5 phút không thao tác; hết hạn về ô PIN và server từ chối mã hết hạn. Thẻ công tuần đúng ca/giờ/tổng, không lộ lý do sửa.
 - Danh sách hồ sơ hiện đúng trạng thái ca; sửa/xóa hồ sơ thiếu hoặc sai PIN chủ bị từ chối; đặt lại PIN cần PIN cũ hoặc PIN chủ; 5 lần sai khóa 5 phút.
-- Bảng công không trả dữ liệu khi chưa mở khóa (kể cả gọi API trực tiếp); mở một lần cho mọi tab; khóa lại sau 5 phút/rời trang/bấm Khóa; đổi PIN chủ làm mất mở khóa cũ.
+- Bảng công không trả dữ liệu khi chưa mở khóa (kể cả gọi API trực tiếp); mở một lần cho mọi tab; khóa lại sau 5 phút/rời trang; đổi PIN chủ làm mất mở khóa cũ.
 - Sửa ca ghi audit; từ chối chồng ca, tương lai, thiếu lý do, version cũ.
 - Nút tháng công đúng ở ngày 01, 10, 11, 31 và qua năm; Excel đúng khoảng, không có ghi chú.
+- Lương 25.000đ/giờ, ca 09:10–15:15 và 11:36–18:36, thưởng 100.000 + 100.000: Thành tiền 152.083 và 175.000, Thực nhận 527.083. Lưu mức mới cho tháng sau rồi xuất lại tháng trước vẫn ra số cũ.
 - Ghi chú tháng hiện đúng tháng (tuần vắt tháng hai ô); dữ liệu cũ được chuyển đủ.
 - Thông báo thành công hiện dạng nổi trên mọi trang admin; phiên admin hết sau 60 phút không thao tác.
 
@@ -336,7 +356,7 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 - Phiên đăng nhập Kiosk riêng.
 - Phân quyền riêng cho nhân viên.
 - Xác thực hoặc đăng ký thiết bị chấm công.
-- Tính lương tự động.
+- Tăng lương giữa kỳ trên web, khoản trừ, tạm ứng, thuế, bảo hiểm.
 - Đăng ký lịch theo giờ.
 - Đăng ký nghỉ phép.
 - Duyệt lịch nhiều cấp.
@@ -362,10 +382,17 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 
 ## 12. Triển khai và kiểm tra
 
-- Flyway V21 tạo dữ liệu chấm công tách khỏi catalogue; V22/V23 ghi chú cũ; V45 xóa mềm hồ sơ; **V47** (`V47__attendance_owner_pin_month_notes.sql`) thêm `owner_pin_credential` và `attendance_month_note`, chuyển ghi chú cũ. API dưới `/api/v1/admin/attendance` yêu cầu OWNER; thao tác ghi dùng CSRF hiện hành.
+- Flyway V21 tạo dữ liệu chấm công tách khỏi catalogue; V22/V23 ghi chú cũ; V45 xóa mềm hồ sơ; **V47** (`V47__attendance_owner_pin_month_notes.sql`) thêm `owner_pin_credential` và `attendance_month_note`, chuyển ghi chú cũ; **V62** thêm hai bảng lương và thưởng. API dưới `/api/v1/admin/attendance` yêu cầu OWNER; thao tác ghi dùng CSRF hiện hành.
 - PIN 6 chữ số hash BCrypt. Sau 5 lần sai, khóa thử PIN đó 5 phút. Grant 5 phút trượt (mục 5), mở khóa PIN chủ 5 phút trượt (mục 7a). Phiên admin hết sau 60 phút không thao tác (`server.servlet.session.timeout=60m`).
 - Chỉ một ca mở mỗi nhân viên. Lịch, hồ sơ, ca và ghi chú tháng dùng phiên bản để từ chối dữ liệu cũ. Ghi chú tháng không đổi mốc chấm công.
-- Bảng công và Excel dùng chung phép tính. Số phút ca hoàn tất lấy phần nguyên của thời lượng thực tế; ca mở để trống. Excel dùng ngày dd/mm/yyyy, giờ HH:mm (bỏ phần giây như trên web, owner chốt 10/12) và thời lượng HH:mm dưới dạng số Excel; thời lượng trên 24 giờ giữ nguyên tổng giờ.
+- Bảng công và Excel dùng chung phép tính. Số phút ca hoàn tất là giờ:phút kết thúc trừ giờ:phút bắt đầu, **bỏ giây trước khi trừ** (owner 30/12), nên ca hiện 11:36–18:36 luôn là 7h 00m; ca mở để trống. Trước đó hệ thống trừ cả giây, nên ca cũ có thể tăng 1 phút; giờ lưu trong database không đổi. Excel dùng ngày dd/mm/yyyy, giờ HH:mm (bỏ phần giây như trên web, owner chốt 10/12) và thời lượng HH:mm dưới dạng số Excel; thời lượng trên 24 giờ giữ nguyên tổng giờ.
 - Kiểm local: `bash code/backend/run-local.sh -B -ntp verify` (root) và `npm test`, `npm run build` ở `code/frontend`. Rollout V47 và thứ tự deploy ở [ROLLOUT_CHECKS](../runbooks/ROLLOUT_CHECKS.md#attendance-02-v47-0712).
+
+**Rollout V62** (chỉ thêm hai bảng, không sửa dữ liệu có sẵn): sao lưu database, **deploy backend trước frontend** vì form cần API mới; frontend cũ vẫn chạy với backend mới.
+
+1. `flyway_schema_history` có dòng 62 `success = true`; số dòng `employee_profile`, `attendance_session` không đổi.
+2. Mở Bảng công, nhập lương giờ cho **tháng công cũ nhất cần xuất trước**, vì mức chỉ lấy tới các tháng sau. Chỉ nhập được trong ba tháng công có nút chọn.
+3. Xuất Excel một tháng công, đối chiếu tay một ca và dòng Thực nhận. Gọi `GET /pay/{yyyy-MM}` khi chưa mở khóa phải nhận `423`.
+4. Rollback: chỉ lùi code, không đảo V62; backend cũ không đọc hai bảng này.
 
 Bằng chứng kiểm: checkpoint `ATTENDANCE-02-C02` trong [DEV_LOG](../DEV_LOG.md). Còn kiểm trên máy tại tiệm với phiên OWNER, PIN và backend của môi trường đích.

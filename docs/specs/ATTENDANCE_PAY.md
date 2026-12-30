@@ -1,11 +1,10 @@
 # Lương giờ và thưởng trong Bảng công (`ATTENDANCE-PAY-01`)
 
-Trạng thái: **owner duyệt 30/12/2026**, đang làm trên `claude/attendance-pay`; [plan](ATTENDANCE_PAY_PLAN.md).
-Migration dự kiến `V62`, chỉ thêm bảng. Nguồn quyết định: **[owner]** là owner chốt trong phiên;
+Trạng thái: **owner duyệt 30/12/2026, đã code**, chờ gộp `dev` và owner nghiệm thu; [plan](ATTENDANCE_PAY_PLAN.md).
+Migration `V62`, chỉ thêm bảng. Nguồn quyết định: **[owner]** là owner chốt trong phiên;
 **[agent]** là đề xuất của agent, owner sửa được.
 
-Khi làm xong, spec này thay dòng "Tính lương" trong phần ngoài phạm vi của
-[Chấm công](../product/ATTENDANCE.md) (mục 1 và mục 10).
+Contract đã gộp vào [Chấm công](../product/ATTENDANCE.md) mục 8a, rollout ở mục 12; giữ spec tới khi owner nghiệm thu.
 
 ## 1. Mục đích
 

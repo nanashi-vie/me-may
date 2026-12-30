@@ -51,7 +51,7 @@ quy định cách xác minh, ghi log và bàn giao qua dev.
 ## Duy trì tài liệu
 
 Đăng ký spec/plan đang thực thi dưới `docs/specs/` tại chỉ mục này:
-- [Spec Lương giờ và thưởng trong Bảng công (`ATTENDANCE-PAY-01`, owner duyệt 30/12/2026, đang làm)](specs/ATTENDANCE_PAY.md), [plan](specs/ATTENDANCE_PAY_PLAN.md) — form Lương & thưởng thay nút Khóa, cột Thành tiền/Thưởng/Lương giờ trong Excel, cách tính phút theo giờ:phút hiển thị, V62.
+- [Spec Lương giờ và thưởng trong Bảng công (`ATTENDANCE-PAY-01`, đã code, chờ gộp `dev` và owner nghiệm thu)](specs/ATTENDANCE_PAY.md), [plan](specs/ATTENDANCE_PAY_PLAN.md) — form Lương & thưởng thay nút Khóa, cột Thành tiền/Thưởng/Lương giờ trong Excel, cách tính phút theo giờ:phút hiển thị, V62.
 - [Spec Feedback của khách trên trang chủ (`HOME-FEEDBACK-01`, đã gộp `dev`, chờ triển khai và owner nghiệm thu)](specs/HOME_FEEDBACK.md), [plan](specs/HOME_FEEDBACK_PLAN.md) — dải ảnh trôi chậm trên FAQ, trang admin `Feedback khách`, nhóm sidebar `Trang chủ web`, V61
 - [Spec Đọc số tiền từ ảnh bill (`BILL-AMOUNT-01`, owner duyệt 28/12/2026, đã code, chờ bật trên production)](specs/BILL_AMOUNT.md) — model đọc bill (OpenRouter, dự phòng Gemini AI Studio) và điền sẵn ô Số tiền khi Nhận cọc/Hoàn tiền, chủ xem lại rồi lưu; setting dữ liệu và điều kiện đọc bill của khách.
 - [Spec Khung livestream nổi ở trang chủ (`HOME-LIVE-01`, đã gộp `dev`, chờ triển khai và owner nghiệm thu)](specs/HOME_LIVE.md), [plan](specs/HOME_LIVE_PLAN.md) — nút `Bắt đầu live` dính trên mọi trang admin, khung góc phải phát một clip ngẫu nhiên theo buổi (tối đa 5 clip) có tiếng rồi mờ đi, bấm sang phòng live TikTok; web tự tắt theo TikTok (V58, V59).

@@ -7646,3 +7646,15 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - **Mục tiêu/phạm vi**: owner duyệt plan và chọn làm liền trong phiên (skill `executing-plans`). Trạng thái: đang làm, bắt đầu từ Task 1.
 - **Git**: branch `claude/attendance-pay` từ `dev` (`a02006c7`), worktree `.claude/worktrees/attendance-pay`. Chưa push, không đụng `main`; `docs/specs/VISUAL_SEARCH.md` để nguyên ở checkout chính.
+
+### 2026-12-30 — ATTENDANCE-PAY-01 — Code xong 6 task, kiểm thật
+
+- **Phạm vi**: Task 1–6 của [plan](specs/ATTENDANCE_PAY_PLAN.md) trên `claude/attendance-pay`. Backend: hàm tính phút chung, V62 hai bảng, `PayMonths`, `EmployeePayService`/`EmployeePayController`, `AttendanceWorkbook` thêm ba cột và dòng Thực nhận. Frontend: `pay-dialog`, API, `report` bỏ nút Khóa.
+- **Quyết định khi làm**: test cũ `AttendanceIntegrationTest` đếm số dòng sheet nên tăng thêm 1 cho dòng Thực nhận; `app-toast-host` trong form đặt lại hai biến vị trí của layout để hai bản toast trùng chỗ.
+- **Lỗi có sẵn, sửa kèm**: ở màn 375px, chữ dành cho trình đọc màn hình trong bảng công tràn khỏi khung cuộn làm trang rộng 616px, nên mọi hộp thoại ở tab nhân viên mở lệch khỏi màn hình. Thêm `position: relative` cho `.table-wrap`. Hai nút góc phải lên hàng riêng dưới 640px vì nút mới dài, thanh tab chỉ còn thấy một tab.
+- **Kiểm tra**: `verify` backend 1318 test, 0 lỗi, 3 bỏ qua (lần đầu 26 lỗi vì worktree mới thiếu `npm ci` ở `code/image-worker`); frontend 2035/2035, `build`, `build:workers` đạt, 3 cảnh báo dung lượng SCSS cũ.
+- **Migration**: chạy 61 → 62 trên bản sao tạm của `me_may_dev`, số dòng nhân viên, ca và nhật ký không đổi. `me_may_dev` chỉ được đọc để sao chép.
+- **Trình duyệt** (1440 và 375, dữ liệu giả trên bản sao): chọn sẵn tháng và người, lấy mức từ tháng trước, thiếu lương giờ, lưu, hỏi khi bỏ thay đổi, `409` khi hai máy cùng sửa, mất khóa lúc bấm Lưu thì form đóng và về ô PIN, toast thiếu lương giờ sau khi xuất. API trả `423` khi khóa; thẻ công không có trường tiền.
+- **Microsoft Excel**: mở file trọn tháng công thấy 152.083, 175.000, Tổng 327.083, Thưởng 200.000, Thực nhận 527.083; sửa Lương giờ ngày 30/12 thành 30.000 thì ra 210.000, 362.083, 562.083. Quick Look không tính công thức vẫn đủ số.
+- **Chưa kiểm**: chờ đủ 5 phút tự khóa trên trình duyệt (có test), Safari và điện thoại thật, database production.
+- **Tiếp theo**: review cuối cả branch, sửa một lượt, rồi hỏi owner trước khi gộp và push `dev`. Chưa push gì.
