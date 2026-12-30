@@ -239,10 +239,15 @@ export class AttendanceApi {
     return this.mutate<PayRow>('PUT', `/pay/${month}/employees/${employeeId}`, input);
   }
 
-  /** The error body of a blob request arrives as a Blob; it is parsed back so `errorCode` works. */
+  /**
+   * `missingRates`: codes of employees whose work has no hourly rate.
+   * The error body of a blob request arrives as a Blob; it is parsed back so `errorCode` works.
+   */
   async excel(from: string, to: string) {
     try {
-      return await firstValueFrom(this.http.download('/attendance/report.xlsx', new HttpParams().set('from', from).set('to', to)));
+      const response = await firstValueFrom(
+        this.http.downloadResponse('/attendance/report.xlsx', new HttpParams().set('from', from).set('to', to)));
+      return { file: response.body!, missingRates: response.headers.get('X-Missing-Rate')?.split(',') ?? [] };
     } catch (error) {
       if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) throw error;
       let body: unknown = null;

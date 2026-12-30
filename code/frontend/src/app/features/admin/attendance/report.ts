@@ -9,6 +9,7 @@ import {
 } from './attendance-display';
 import { IdleTimer } from './idle-timer';
 import { defaultPayMonth, PayMonth, payMonths } from './pay-month';
+import { PayDialog } from './pay-dialog';
 import { ShiftEditDialog } from './shift-edit-dialog';
 import { WeekCardView } from './week-card';
 
@@ -34,7 +35,7 @@ function fileDay(day: string) {
 
 /** Owner-only weekly timesheet: locked by the owner PIN, one tab for everyone and one per employee. */
 @Component({
-  imports: [FormsModule, RouterLink, WeekCardView, ShiftEditDialog],
+  imports: [FormsModule, RouterLink, WeekCardView, ShiftEditDialog, PayDialog],
   templateUrl: './report.html',
   styleUrls: ['./attendance.scss', './report.scss'],
   host: { '(window:pagehide)': 'leavePage()' },
@@ -46,6 +47,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly editor = viewChild(ShiftEditDialog);
+  private readonly payDialog = viewChild(PayDialog);
   private readonly exportDialog = viewChild<ElementRef<HTMLDialogElement>>('exportDialog');
   readonly page = PAGE;
   readonly access = signal<Access>('loading');
@@ -155,16 +157,6 @@ export class AttendanceReport implements OnInit, OnDestroy {
     }
   }
 
-  /** Locks on the server and returns to the PIN form. */
-  lock() {
-    if (this.access() !== 'open') return;
-    this.toLocked();
-    this.api.lockOwner().catch(() => {
-      if (!this.destroyed && this.access() === 'locked')
-        this.error.set('Máy chủ chưa nhận lệnh khóa. Kiểm tra mạng, rồi mở và bấm Khóa lại.');
-    });
-  }
-
   private open() {
     this.access.set('open');
     this.checkedAt = Date.now();
@@ -198,6 +190,7 @@ export class AttendanceReport implements OnInit, OnDestroy {
     clearTimeout(this.trailing);
     this.trailing = undefined;
     this.editor()?.dismiss();
+    this.payDialog()?.dismiss();
     const dialog = this.exportDialog()?.nativeElement;
     if (dialog?.open) dialog.close();
     this.access.set('locked');
@@ -259,6 +252,11 @@ export class AttendanceReport implements OnInit, OnDestroy {
     if (this.access() === 'open') void this.load();
   }
 
+  openPay() {
+    const tab = this.tab();
+    this.payDialog()?.open(this.today(), tab === 'all' ? null : tab);
+  }
+
   openExport() {
     this.exportError.set('');
     if (!this.from) {
@@ -306,22 +304,25 @@ export class AttendanceReport implements OnInit, OnDestroy {
     const to = this.to;
     this.exporting.set(true);
     this.exportError.set('');
-    let ok = false;
+    let missing: string[] | null = null;
     try {
-      const blob = await this.api.excel(from, to);
-      const url = URL.createObjectURL(blob);
+      const { file, missingRates } = await this.api.excel(from, to);
+      const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
       link.download = `bang-cong_${fileDay(from)}_${fileDay(to)}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      ok = true;
+      missing = missingRates;
     } catch (error) {
       if (isLocked(error)) this.toLocked(errorMessage(error));
       else this.exportError.set(errorMessage(error));
     } finally {
       this.exporting.set(false);
     }
-    if (ok) this.closeExport();
+    if (!missing) return;
+    this.closeExport();
+    const names = new Map(this.summary()?.rows.map((row) => [row.code, row.name]));
+    if (missing.length) this.toast.error('Chưa nhập lương giờ: ' + missing.map((code) => names.get(code) ?? code).join(', '));
   }
 }
