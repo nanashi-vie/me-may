@@ -240,7 +240,7 @@ class AttendanceIntegrationTest {
         try (var workbook = downloadReport(period)) {
             assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
             var sheet = workbook.getSheet("Nguyễn An");
-            assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(10);
+            assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(11);
             assertThat(sheet.getRow(1).getCell(5).getStringCellValue()).isEqualTo("Ghi chú cũ");
             assertThat(sheet.getRow(9).getCell(1).getNumericCellValue()).isEqualTo(1);
             assertThat(sheet.getRow(9).getCell(4).getNumericCellValue()).isEqualTo(1 / 24.0);
@@ -357,7 +357,7 @@ class AttendanceIntegrationTest {
         }
         try (var workbook = downloadReport("?from=2026-06-01&to=2026-06-30")) {
             assertThat(workbook.getSheetAt(0).getRow(31).getCell(1).getNumericCellValue()).isZero();
-            assertThat(workbook.getSheetAt(0).getPhysicalNumberOfRows()).isEqualTo(32);
+            assertThat(workbook.getSheetAt(0).getPhysicalNumberOfRows()).isEqualTo(33);
         }
     }
 

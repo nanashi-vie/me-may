@@ -41,20 +41,14 @@
 .total-cell { font-weight: 650; color: #101828; }
 
 .export-dialog { width: min(32rem, calc(100vw - 2rem)); }
-.export-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .25rem; }
-.export-head h2 { margin: 0; }
 .export-sub { margin: 0 0 .9rem; font-size: .88rem; }
-.close-btn { padding: .2rem .55rem; border: 0; font-size: 1.2rem; line-height: 1; color: #667085; }
-
-.preset-group { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
-.preset-group button { padding: .4rem .8rem; font-size: .84rem; }
-.preset-group button[aria-pressed='true'] {
-  border-color: var(--admin-primary, #2563eb); background: var(--admin-primary-soft, #eff6ff); color: #1d4ed8;
-}
 
 .export-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
-.export-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .75rem; }
 
 @media (max-width: 640px) {
+  /* Beside the two buttons the strip would show a single tab. */
+  .report-tabs-row { flex-direction: column-reverse; align-items: stretch; gap: .5rem; }
+  .report-tabs { flex: none; }
+  .report-top-actions { justify-content: flex-end; margin-bottom: 0; }
   .export-dates { grid-template-columns: 1fr; }
 }

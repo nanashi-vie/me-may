@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { Toast } from '../../../shared/toast/toast';
 import { AttendanceApi, OwnerPinStatus, WeekCard, WeekSummary } from './attendance-api';
 import { monday, today } from './attendance-display';
+import { PayDialog } from './pay-dialog';
 import { AttendanceReport } from './report';
 
 const MONDAY = '2026-12-14';
@@ -55,7 +57,8 @@ async function setup(status: OwnerPinStatus = { set: true, unlocked: false }, ur
     weekSummary: vi.fn(async (week: string) => summary(week)),
     ownerCard: vi.fn(async (week: string, id: number) => card(week, id)),
     editShift: vi.fn(),
-    excel: vi.fn(async () => new Blob(['x'])),
+    excel: vi.fn(async () => ({ file: new Blob(['x']), missingRates: [] as string[] })),
+    payMonth: vi.fn(async (month: string) => ({ month, from: '', to: '', rows: [] })),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -131,7 +134,7 @@ it('opens an employee tab from a row with an editable week card, keeps Xuất Ex
   expect(root().querySelector('app-week-card')).not.toBeNull();
   expect([...root().querySelectorAll('app-week-card button')].map((button) => button.textContent)).toContain('Sửa');
   const topButtons = [...root().querySelectorAll('.report-top-actions button')].map((b) => b.textContent?.trim());
-  expect(topButtons).toEqual(['Xuất Excel', 'Khóa']);
+  expect(topButtons).toEqual(['Xuất Excel', 'Lương & thưởng']);
 
   const show = vi.spyOn(TestBed.inject(Toast), 'show');
   component.edited();
@@ -153,17 +156,16 @@ it('moves between weeks and falls back to this week for a bad week', async () =>
   expect(api.weekSummary).toHaveBeenLastCalledWith('2026-12-21');
 });
 
-it('locks with the Khóa button (closing export dialog if open) and on any 423', async () => {
-  const { api, root, unlock, settle } = await setup();
+it('closes the export dialog when it locks, and locks on any 423', async () => {
+  const { api, component, root, unlock, settle } = await setup();
   await unlock();
   [...root().querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Xuất Excel')!.click();
   await settle();
   const dialog = root().querySelector<HTMLDialogElement>('dialog.export-dialog')!;
   expect(dialog.open).toBe(true);
 
-  [...root().querySelectorAll('button')].find((button) => button.textContent === 'Khóa')!.click();
+  component.toLocked();
   await settle();
-  expect(api.lockOwner).toHaveBeenCalled();
   expect(dialog.open).toBe(false);
   expect(root().querySelector('input.pin-input')).not.toBeNull();
   expect(root().querySelector('table')).toBeNull();
@@ -243,14 +245,43 @@ it('locks again when the page is left while the PIN is being checked', async () 
   expect(api.lockOwner).toHaveBeenCalledTimes(1);
 });
 
-it('says so when the server did not take the lock', async () => {
+it('opens the pay form for the open tab', async () => {
+  const { harness, root, unlock, settle, router } = await setup();
+  await unlock();
+  const open = vi.spyOn(harness.fixture.debugElement.query(By.directive(PayDialog)).componentInstance as PayDialog, 'open');
+  const press = async () => {
+    [...root().querySelectorAll<HTMLButtonElement>('.report-top-actions button')].find((b) => b.textContent?.trim() === 'Lương & thưởng')!.click();
+    await settle();
+  };
+  await press();
+  expect(open).toHaveBeenLastCalledWith('2026-12-15', null);
+  expect(root().querySelector<HTMLDialogElement>('app-pay-dialog dialog')!.open).toBe(true);
+  root().querySelector<HTMLDialogElement>('app-pay-dialog dialog')!.open = false;
+  await router.navigateByUrl(`/admin/cham-cong/bao-cao?week=${MONDAY}&tab=1`);
+  await settle();
+  await press();
+  expect(open).toHaveBeenLastCalledWith('2026-12-15', 1);
+});
+
+it('takes the pay form away when the page locks, and locks when the form finds the unlock gone', async () => {
   const { api, component, root, unlock, settle } = await setup();
   await unlock();
-  api.lockOwner.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
-  component.lock();
+  component.openPay();
   await settle();
+  const dialog = root().querySelector<HTMLDialogElement>('app-pay-dialog dialog')!;
+  expect(dialog.textContent).toContain('Lương & thưởng');
+  component.toLocked();
+  await settle();
+  expect(dialog.open).toBe(false);
+  expect(dialog.textContent).not.toContain('Lương & thưởng');
+
+  await unlock();
+  api.payMonth.mockRejectedValueOnce(locked());
+  component.openPay();
+  await settle();
+  expect(dialog.open).toBe(false);
   expect(root().querySelector('input.pin-input')).not.toBeNull();
-  expect(root().querySelector('[role="alert"]')?.textContent).toContain('Máy chủ chưa nhận lệnh khóa');
+  expect(root().textContent).toContain('Cần nhập PIN chủ tiệm để tiếp tục.');
 });
 
 it('takes the shift dialog away when the page locks during a save', async () => {
@@ -312,7 +343,7 @@ it('keeps the export dialog for the answer when a second Escape closes it during
   const { api, root, unlock, settle } = await setup();
   await unlock();
   let refuse: (error: unknown) => void = () => undefined;
-  api.excel.mockImplementation(() => new Promise<Blob>((_, reject) => { refuse = reject; }));
+  api.excel.mockImplementation(() => new Promise<never>((_, reject) => { refuse = reject; }));
   const dialog = root().querySelector<HTMLDialogElement>('dialog.export-dialog')!;
   const press = async (text: string) => {
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!.click();
@@ -329,4 +360,25 @@ it('keeps the export dialog for the answer when a second Escape closes it during
   await press('Hủy');
   dialog.dispatchEvent(new Event('close'));
   expect(dialog.open).toBe(false);
+});
+
+it('names employees without a rate after the export', async () => {
+  const { api, component, root, unlock, settle } = await setup();
+  await unlock();
+  Object.assign(URL, { createObjectURL: () => 'blob:report', revokeObjectURL: () => undefined });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  const error = vi.spyOn(TestBed.inject(Toast), 'error');
+  component.openExport();
+  await component.download();
+  expect(error).not.toHaveBeenCalled();
+
+  api.excel.mockResolvedValueOnce({ file: new Blob(['x']), missingRates: ['EMP-002', 'EMP-009'] });
+  component.openExport();
+  await component.download();
+  await settle();
+  expect(click).toHaveBeenCalledTimes(2);
+  expect(root().querySelector<HTMLDialogElement>('dialog.export-dialog')!.open).toBe(false);
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(error).toHaveBeenCalledWith('Chưa nhập lương giờ: Trần Bình (đã xóa), EMP-009');
+  click.mockRestore();
 });

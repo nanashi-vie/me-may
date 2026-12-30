@@ -1,0 +1,16 @@
+dialog { width: min(32rem, calc(100vw - 2rem)); }
+.pay-sub { margin: 0 0 .9rem; font-size: .88rem; }
+.field { margin-bottom: .85rem; }
+.with-unit { display: flex; align-items: center; gap: .6rem; font-weight: 400; white-space: nowrap; }
+.with-unit input { max-width: 11rem; text-align: right; font-variant-numeric: tabular-nums; }
+.pay-source { margin: -.5rem 0 .85rem; font-size: .86rem; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: .35rem; font-size: .88rem; font-weight: 600; color: #344054; }
+.bonus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem) auto; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.bonus input + input { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Exactly over the page's own copy, which the backdrop dims. */
+app-toast-host { --toast-left: var(--sidebar-w); }
+@media (max-width: 768px) {
+  app-toast-host { --toast-left: 0; --toast-top: 4.25rem; }
+}
