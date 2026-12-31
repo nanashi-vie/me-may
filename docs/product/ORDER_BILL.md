@@ -53,7 +53,8 @@ cột, tab Xuất bill). Phần mở rộng của [đơn nội bộ](ORDERS.md);
   (màu cảnh báo)/Cần hoàn/Đã thanh toán đủ (xanh lá) đậm cỡ thường; đơn Đã hủy không thu thêm:
   tiền còn giữ là Cần hoàn, không giữ thì "Không còn giữ tiền") · Lịch sử thu/hoàn luôn mở.
 - **Phải:** Thời gian giữ sách (Đang keep) hoặc dòng tóm tắt keep đã bàn giao · Khách hàng
-  (2 dòng không nhãn: tên đậm link hồ sơ không gạch chân + chip 1 kênh TikTok → Threads → Zalo → Facebook → Instagram;
+  (2 dòng không nhãn: tên đậm link hồ sơ không gạch chân + chip 1 kênh TikTok → Threads → Zalo → Facebook → Instagram,
+  [màu theo mạng](#màu-chip-mạng-xã-hội-owner-chốt-31122026);
   "mã · SĐT" chữ mờ) · Giao hàng (đã chốt hiện snapshot; đã lưu bill nháp ở Nháp/Đang keep hiện
   thông tin đã lưu kèm "Đã lưu bill · chưa đóng gói" và "Mở tab Xuất bill →"; chưa có hiện
   "Chưa chốt bill" + "Xuất bill →"; lịch sử giao và hàng hoàn thu gọn; đơn đã mở lại ghi
@@ -217,3 +218,19 @@ gọi sau ~250 ms ngừng gõ; tiền sách/đã nhận đọc từ đơn đã l
 `completedAt`, `cancelledAt`, `customerChannel`, `customerProfile` (`{fullName, phone, defaultAddress}` từ hồ sơ sống để form bill biết phần trống/khác). Frontend chịu được khi thiếu các field này.
 Kênh và hồ sơ khách lấy trong cùng câu truy vấn của API xem chi tiết (`left join customer`); các lần đọc
 đơn nội bộ trong thao tác ghi không truy vấn kênh.
+
+## Màu chip mạng xã hội (owner chốt 31/12/2026)
+
+Chip kênh của khách ở card Khách hàng (chi tiết đơn) và ở gợi ý `@` của Ghi chú nhanh dùng chung `app-channel-chip`:
+nền đặc màu thương hiệu, chữ trắng, tương phản từ 4,5:1.
+
+| Mạng | Nền |
+|---|---|
+| Zalo | `#0068ff` |
+| Facebook | `#0866ff` |
+| TikTok, Threads | `#000` (chữ trắng trên hồng TikTok `#fe2c55` chỉ 3,7:1) |
+| Instagram | chuyển `#833ab4` → `#c13584` → `#d62976` |
+
+- Zalo và Facebook gần trùng màu, TikTok và Threads cùng đen: phân biệt bằng tên mạng ở đầu chip, không thêm logo.
+- Danh sách đơn và danh sách khách giữ chữ thường `Zalo: …`, không tô màu.
+- Chip là tài khoản đầu tiên có trong hồ sơ, **không phải** nơi khách tìm đến tiệm. Muốn lưu nguồn khách thật cần thêm trường riêng.

@@ -1164,7 +1164,7 @@
           <p class="customer-name">
             <a [routerLink]="['/admin/customers', d.customerId]">{{ d.customerNameSnapshot }}</a>
             @if (d.customerChannel; as ch) {
-              <span class="channel-chip">{{ channelLabels[ch.type] }} · {{ ch.value }}</span>
+              <app-channel-chip [channel]="ch" />
             }
           </p>
           <p class="muted customer-meta">

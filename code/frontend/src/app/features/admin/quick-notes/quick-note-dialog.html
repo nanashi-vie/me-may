@@ -39,8 +39,8 @@
               (click)="pick(c)"
             >
               <span class="who">{{ c.fullName }}</span>
-              @if (channel(c); as chip) {
-                <span class="channel-chip">{{ chip }}</span>
+              @if (channelOf(c); as ch) {
+                <app-channel-chip [channel]="ch" />
               }
               <span class="code">{{ c.customerCode }}</span>
             </li>

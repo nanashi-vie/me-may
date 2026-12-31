@@ -37,13 +37,13 @@ import {
   Page,
   statusLabel,
   statusTone,
-  CHANNEL_LABELS,
   CARRIER_LABELS,
   Carrier,
   carrierOf,
   JntQuote,
   ComboItemsWrite,
 } from '../order-models';
+import { ChannelChip } from '../channel-chip/channel-chip';
 import { normalizePhone } from '../../customers/customer-validation';
 import { OrderItemForm } from '../order-item-form/order-item-form';
 import { grams, OrderShippingForm, ShippingDraft } from '../order-shipping-form/order-shipping-form';
@@ -130,6 +130,7 @@ type Panel =
     OrderCorrectionDialog,
     OrderSplitDialog,
     FileUpload,
+    ChannelChip,
   ],
   templateUrl: './order-detail.html',
   styleUrls: [
@@ -235,7 +236,6 @@ export class OrderDetailPage {
     document.getElementById(bill ? 'order-bill-tab' : 'order-detail-tab')?.focus();
   }
   readonly statusTone = statusTone;
-  readonly channelLabels = CHANNEL_LABELS;
   readonly carrierLabels = CARRIER_LABELS;
   readonly carriers = Object.entries(CARRIER_LABELS) as [Carrier, string][];
   readonly carrierOf = carrierOf;

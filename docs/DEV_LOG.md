@@ -7683,3 +7683,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: chỉ đổi tài liệu nên không chạy lại test; đã kiểm link và giới hạn 400 dòng.
 - **Còn mở**: rollout V62 theo [mục 12](product/ATTENDANCE.md#12-triển-khai-và-kiểm-tra) khi owner merge `main`; các điểm nhỏ chưa sửa ghi ở checkpoint "Review cuối, sửa một lượt, dọn bản thử".
 - **Tiếp theo**: chờ owner nêu task nhỏ mới.
+
+### 2026-12-31 — ORDER-CHANNEL-COLOR-01 — Chip mạng xã hội của khách theo màu từng mạng
+
+- **Yêu cầu (owner)**: "đổi màu badge nguồn khách ở đây theo đúng màu của mạng xã hội đó" (`/grill-me`); đồng ý cả bốn đề xuất: nền đặc chữ trắng, phân biệt bằng tên không logo, chỉ áp cho chi tiết đơn và Ghi chú nhanh, giữ thứ tự chọn kênh.
+- **Đã làm**: component `orders/channel-chip` thay hai đoạn CSS `.channel-chip` chép giống nhau ở `order-detail` và `quick-note-dialog`. Bo góc 12px thay `999px`: tên dài nhiều dòng thì góc tròn cắt mất chữ trắng. [Bảng màu](product/ORDER_BILL.md#màu-chip-mạng-xã-hội-owner-chốt-31122026).
+- **Kiểm tra** (`code/frontend`): test màu viết trước, thấy đỏ rồi xanh; `npm test` 2041/2041 (157 file); `build`, `build:workers` đạt, 3 cảnh báo dung lượng SCSS cũ. Trình duyệt 1440px và 375px với đơn thật ở local có Zalo, TikTok, Threads; Facebook và Instagram xem bằng cách đổi thuộc tính trên trang vì local không có khách loại này. Chưa kiểm Safari và máy thật.
+- **Môi trường**: backend thử chạy với `SPRING_FLYWAY_ENABLED=false` nên `me_may_dev` vẫn ở V61, không ghi dữ liệu nghiệp vụ.
+- **Git**: owner xem ảnh rồi yêu cầu "Push lên dev"; commit thẳng trên `dev` và push. Không đụng `main`, chưa deploy.
+- **Tiếp theo**: owner merge `main` rồi deploy frontend; không cần đổi backend cho phần này.

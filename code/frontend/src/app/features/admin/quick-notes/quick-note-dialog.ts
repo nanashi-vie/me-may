@@ -7,7 +7,7 @@ import { catchError, map, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CustomerApi } from '../customers/customer-api';
 import { CustomerSummary } from '../customers/customer-models';
-import { CHANNEL_LABELS } from '../orders/order-models';
+import { ChannelChip } from '../orders/channel-chip/channel-chip';
 import { QuickNoteApi } from './quick-note-api';
 import { NOTE_MAX, NoteMention, QuickNote, QuickNoteWrite, Ttl, TTL_LABELS } from './quick-note-models';
 import { channelOf, insertMention, mentionLabel, mentionQuery, splitMention } from './quick-note-text';
@@ -21,6 +21,7 @@ type Typed = { start: number; query: string; caret: number };
 /** Writes a note. Typing "@" suggests customers; the chosen one is linked for as long as its tag stays in the words. */
 @Component({
   selector: 'app-quick-note-dialog',
+  imports: [ChannelChip],
   templateUrl: './quick-note-dialog.html',
   styleUrl: './quick-note-dialog.scss',
   host: { '(window:focus)': 'findUser()' },
@@ -38,6 +39,7 @@ export class QuickNoteDialog {
 
   readonly max = NOTE_MAX;
   readonly ttlLabels = TTL_LABELS;
+  readonly channelOf = channelOf;
   readonly text = signal('');
   readonly ttl = signal<Ttl | null>(24);
   readonly editing = signal<{ id: string; version: number } | null>(null);
@@ -203,11 +205,6 @@ export class QuickNoteDialog {
   closeSuggestions() {
     this.typed = null;
     this.asks.next(null);
-  }
-
-  channel(c: CustomerSummary) {
-    const channel = channelOf(c);
-    return channel && `${CHANNEL_LABELS[channel.type]} · ${channel.value}`;
   }
 
   pick(c: CustomerSummary) {

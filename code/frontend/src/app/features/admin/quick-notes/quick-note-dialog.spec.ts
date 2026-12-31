@@ -151,7 +151,9 @@ it('suggests customers after @ with the channel chip', () => {
   expect(t.customers.list).toHaveBeenCalledWith({ q: 'le', status: 'ACTIVE', page: 0, size: 6 });
   expect(t.options()).toHaveLength(2);
   expect(t.options()[0].textContent).toContain('Phạm Lan');
-  expect(t.options()[0].querySelector('.channel-chip')!.textContent!.trim()).toBe('TikTok · Leo');
+  const chip = t.options()[0].querySelector('.channel-chip')!;
+  expect(chip.textContent!.trim()).toBe('TikTok · Leo');
+  expect(getComputedStyle(chip).backgroundColor).toBe('rgb(0, 0, 0)');
   expect(t.options()[0].textContent).toContain('KH-000012');
   expect(t.area.getAttribute('aria-activedescendant')).toBe(t.options()[0].id);
 });
