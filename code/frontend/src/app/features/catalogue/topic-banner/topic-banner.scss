@@ -1,0 +1,138 @@
+:host {
+  --scene: min(50vw - 200px, 480px);
+  position: relative;
+  display: grid;
+  height: 206px;
+  overflow: hidden;
+  isolation: isolate;
+  text-align: center;
+}
+.scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 8px;
+}
+:host-context([data-theme='dark']) .scene {
+  filter: brightness(0.68);
+}
+img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--scene);
+  height: auto;
+  & + img {
+    left: auto;
+    right: 0;
+  }
+}
+/* Clouds in the colour of the page, so the band melts into what follows it. The tile ends in an
+   empty row: an opaque one bleeds into the top edge as a faint line when the browser scales it. */
+:host::after {
+  --cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 -2 340 48'%3E%3Cpath d='M0 44V30a26 26 0 0 1 40-8 34 34 0 0 1 62-4 24 24 0 0 1 38 8 20 20 0 0 1 30 0 38 38 0 0 1 70-6 26 26 0 0 1 42 6 22 22 0 0 1 30 2 24 24 0 0 1 28 2V44z'/%3E%3C/svg%3E");
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 -1px;
+  height: 48px;
+  background: var(--page);
+  mask: var(--cloud) 0 100% / 340px 48px repeat-x;
+}
+.text {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.15rem;
+  /* The scenes leave their inner edge almost empty, so the text may reach a little over them. */
+  max-width: min(720px, calc(100vw - 1.7 * var(--scene)));
+  margin: 0 auto;
+  padding-bottom: 42px;
+  color: #fff;
+}
+h1,
+h2 {
+  max-width: none;
+  margin: 0;
+  color: inherit;
+  font: 700 2.25rem/1.2 var(--font-display);
+  letter-spacing: normal;
+  text-transform: none;
+  text-wrap: balance;
+}
+h1,
+h2 a,
+p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+/* Room for the marks on a capital such as Ẫ, which stand above the line and would be clipped. */
+h1,
+h2 a {
+  margin-top: -0.25em;
+  padding-top: 0.25em;
+}
+h2 a {
+  color: inherit;
+  text-decoration: none;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  &:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  &:focus-visible {
+    outline-color: #fff;
+    outline-offset: 0;
+  }
+}
+p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+/* No room beside the text: it moves above the scenes. */
+@media (max-width: 1080px) {
+  :host {
+    --scene: clamp(240px, 30vw, 310px);
+  }
+  :host::after {
+    height: 29px;
+    mask-size: 205px 29px;
+  }
+  .text {
+    align-content: start;
+    max-width: 640px;
+    padding: 14px 12px 0;
+  }
+  h1,
+  h2 {
+    font-size: 1.9rem;
+  }
+}
+@media (max-width: 720px) {
+  :host {
+    --scene: min(57vw, 230px);
+    height: 150px;
+  }
+  img {
+    left: -12px;
+    & + img {
+      right: -12px;
+    }
+  }
+  h1,
+  h2 {
+    font-size: 1.44rem;
+  }
+  p {
+    display: none;
+  }
+}

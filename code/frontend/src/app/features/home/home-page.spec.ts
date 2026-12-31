@@ -450,7 +450,7 @@ describe('HomePage Flash Sale strip', () => {
     expect(el.querySelector('.flash-section')!.textContent).not.toMatch(/còn hàng|hết hàng/i);
   });
 
-  it('renders TopicStrip directly below Flash Sale and styles TOPIC shelves with centered uppercase title', () => {
+  it('renders TopicStrip directly below Flash Sale and heads TOPIC shelves with the banner of their topic', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -466,7 +466,7 @@ describe('HomePage Flash Sale strip', () => {
                     id: '1',
                     slug: 'the-thao',
                     name: 'Thể thao',
-                    description: null,
+                    description: 'Vận động mỗi ngày',
                     bookCount: 2,
                     cover: { role: 'FRONT', alt: 'Sport', contentPath: '/api/v1/books/a/media/FRONT' },
                   },
@@ -499,12 +499,47 @@ describe('HomePage Flash Sale strip', () => {
     expect(el.querySelector('app-topic-strip h2')?.textContent?.trim()).toBe('Khám phá sách theo chủ đề');
     const topicShelf = el.querySelector('section.shelf.shelf--topic')!;
     expect(topicShelf).toBeTruthy();
-    expect(topicShelf.querySelector('h2')?.textContent?.trim()).toBe('Thể thao');
+    const title = topicShelf.querySelector<HTMLAnchorElement>('app-topic-banner h2 a');
+    expect(title?.textContent?.trim()).toBe('Thể thao');
+    expect(title?.getAttribute('href')).toBe('/chu-de/the-thao');
+    expect(topicShelf.querySelector('app-topic-banner p')?.textContent?.trim()).toBe('Vận động mỗi ngày');
     expect(topicShelf.querySelector('app-book-card')).toBeTruthy();
     expect(topicShelf.textContent).not.toMatch(/còn hàng|hết hàng/i);
-    const topicMore = topicShelf.querySelector<HTMLAnchorElement>('.shelf-more a');
-    expect(topicMore?.textContent?.trim()).toBe('Xem tất cả »');
-    expect(topicMore?.getAttribute('href')).toBe('/chu-de/the-thao');
+    expect(topicShelf.querySelector('.shelf-more')).toBeNull();
+  });
+
+  it('shows only the name of a TOPIC shelf the topic strip does not describe, and leaves other shelves alone', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: PublicApi,
+          useValue: {
+            live: () => NEVER,
+            home: () =>
+              of({
+                topicStrip: [
+                  { id: '1', slug: 'the-thao', name: 'Thể thao', description: 'Vận động', bookCount: 1, cover: null },
+                ],
+                shelves: [
+                  { title: 'Khủng long', href: '/chu-de/khung-long', books: [] },
+                  { title: 'Sách mới đăng', href: '/sach', books: [] },
+                ],
+              }),
+            sale: () => of({ serverNow: NOW, endsAt: null, items: [], upcoming: null }),
+          },
+        },
+      ],
+    });
+    const f = TestBed.createComponent(HomePage);
+    f.detectChanges();
+    const [topic, newest] = (f.nativeElement as HTMLElement).querySelectorAll('section.shelf');
+    expect(topic.querySelector('app-topic-banner h2')?.textContent?.trim()).toBe('Khủng long');
+    expect(topic.querySelector('app-topic-banner p')).toBeNull();
+    expect(newest.querySelector('app-topic-banner')).toBeNull();
+    expect(newest.querySelector('header h2')?.textContent?.trim()).toBe('Sách mới đăng');
+    expect(newest.querySelector('.shelf-more a')?.getAttribute('href')).toBe('/sach');
   });
 
   it('translates home boxes, shelves, and FAQ to English without altering DB topic names', () => {

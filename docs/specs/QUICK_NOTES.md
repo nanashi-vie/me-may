@@ -106,7 +106,7 @@ khi đang rê hoặc bấm.
   so ở dạng Unicode NFC nên tên cũ lưu dấu tách rời vẫn tìm ra. Khách lưu từ 23/12 luôn ở dạng NFC.
 - **Quy tắc tên** giống `OrderRepository.CHANNEL`: TikTok → Threads → Zalo → Facebook → Instagram, lấy kênh đầu tiên không
   rỗng, bỏ `@` ở đầu; không có kênh thì dùng `fullName`. `CustomerSummary` đã trả đủ năm kênh nên tính ở client. Chip gợi
-  ý dùng lại kiểu `.channel-chip` và `CHANNEL_LABELS`.
+  ý dùng chung `app-channel-chip` với chi tiết đơn (màu theo mạng, owner 31/12).
 - **Chọn** bằng chuột, hoặc ↑/↓ rồi Enter/Tab: thay `@le` bằng `@Leo ` và nhớ `customerId`. Esc chỉ đóng gợi ý, không đóng hộp.
 - **Bỏ tag** bằng cách sửa hoặc xóa chữ `@Leo`: khi nội dung không còn đúng chuỗi đó thì liên kết tự bỏ. Đã có tag thì `@`
   tiếp theo không mở gợi ý. Gõ `@abc` mà không chọn thì chỉ là chữ thường. `@Leona`, `@leo.shop`, `@Leo-2` là tên khác;

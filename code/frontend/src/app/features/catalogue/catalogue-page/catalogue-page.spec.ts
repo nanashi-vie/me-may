@@ -1,8 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subject, of } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { CataloguePage } from './catalogue-page';
 import { BookCard } from '../book-card/book-card';
@@ -226,7 +227,7 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     expect(router.url).toContain('category=BOARD_BOOK');
   });
 
-  it('renders /chu-de/:slug with centered heading, description, age filter, and supports multi-select ?topic= on /sach', async () => {
+  it('heads /chu-de/:slug with the banner of the topic, keeps the tools in one row, and supports multi-select ?topic= on /sach', async () => {
     const booksSpy = vi.fn(() =>
       of({
         topic: { id: '1', slug: 'the-thao', name: 'Thể thao', description: 'Mô tả chủ đề', bookCount: 0, cover: null },
@@ -260,8 +261,13 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     h.detectChanges();
     const el = h.routeNativeElement!;
     expect(topicComp.isTopic()).toBe(true);
-    expect(el.querySelector('.catalogue-heading.is-topic h1')?.textContent?.trim()).toBe('Thể thao');
-    expect(el.querySelector('.topic-desc')?.textContent?.trim()).toBe('Mô tả chủ đề');
+    expect(el.querySelector('app-topic-banner h1')?.textContent?.trim()).toBe('Thể thao');
+    expect(el.querySelectorAll('h1')).toHaveLength(1);
+    expect(el.querySelector('app-topic-banner p')?.textContent?.trim()).toBe('Mô tả chủ đề');
+    const tools = el.querySelector('.catalogue-heading')!;
+    expect(tools.querySelectorAll('.binding-chips a')).toHaveLength(3);
+    expect(tools.querySelector('.book-count')?.textContent?.trim()).toBe('0 cuốn sách');
+    expect(tools.querySelector('select[name="sort"]')).toBeTruthy();
     expect(el.querySelector('.category-links')).toBeNull();
     expect(booksSpy).toHaveBeenLastCalledWith(expect.anything(), 'the-thao');
 
@@ -270,9 +276,74 @@ describe('Catalogue category sidebar, binding chips and age apply', () => {
     h.detectChanges();
     const sachEl = h.routeNativeElement!;
     expect(sachComp.isTopic()).toBe(false);
+    expect(sachEl.querySelector('app-topic-banner')).toBeNull();
+    expect(sachEl.querySelector('.catalogue-heading h1')?.textContent?.trim()).toBe('Tất cả sách');
+    expect(sachEl.querySelector('.catalogue-heading .binding-chips')).toBeNull();
+    expect(sachEl.querySelectorAll('.binding-chips a')).toHaveLength(3);
     sachEl.querySelector<HTMLInputElement>('aside [data-group="topic"] input[value="the-thao"]')!.click();
     await h.fixture.whenStable();
     expect(TestBed.inject(Router).url).toContain('topic=the-thao');
+  });
+  describe('topic banner while the books load', () => {
+    const topicResult = (slug: string, name: string) => ({
+      topic: { id: slug, slug, name, description: 'Mô tả ' + name, bookCount: 0, cover: null },
+      books: emptyPage,
+    });
+
+    async function open(books: ReturnType<typeof vi.fn>, topics: { code: string; label: string; sortOrder: number }[]) {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'chu-de/:slug', data: { mode: 'topic' }, component: CataloguePage }]),
+          {
+            provide: PublicApi,
+            useValue: {
+              books,
+              taxonomy: () => of({ categories: [], ageGroups: [], bindings: [], readingLevels: [], topics }),
+            },
+          },
+        ],
+      });
+      const h = await RouterTestingHarness.create();
+      await h.navigateByUrl('/chu-de/khung-long', CataloguePage);
+      h.detectChanges();
+      return h;
+    }
+    const titles = (h: RouterTestingHarness) =>
+      [...h.routeNativeElement!.querySelectorAll('h1')].map((e) => e.textContent?.trim());
+
+    it('names the topic from the taxonomy before its books arrive', async () => {
+      const h = await open(vi.fn(() => NEVER), [{ code: 'khung-long', label: 'Khủng long', sortOrder: 0 }]);
+      expect(h.routeNativeElement!.querySelector('app-topic-banner')).toBeTruthy();
+      expect(titles(h)).toEqual(['Khủng long']);
+      expect(h.routeNativeElement!.querySelector('.book-count')).toBeNull();
+    });
+
+    it('drops the name and description of the topic it leaves', async () => {
+      const next = new Subject<ReturnType<typeof topicResult>>();
+      const books = vi.fn((_: unknown, slug: string) =>
+        slug === 'khung-long' ? of(topicResult('khung-long', 'Khủng long')) : next,
+      );
+      const h = await open(books, []);
+      expect(titles(h)).toEqual(['Khủng long']);
+
+      await h.navigateByUrl('/chu-de/giang-sinh', CataloguePage);
+      h.detectChanges();
+      expect(titles(h)).toEqual(['']);
+      expect(h.routeNativeElement!.querySelector('app-topic-banner p')).toBeNull();
+      expect(h.routeNativeElement!.querySelector('app-topic-banner img')?.getAttribute('src')).toContain('giang-sinh');
+
+      next.next(topicResult('giang-sinh', 'Giáng Sinh'));
+      h.detectChanges();
+      expect(titles(h)).toEqual(['Giáng Sinh']);
+    });
+
+    it.each([404, 503])('has no banner and still one title when the topic answers %i', async (status) => {
+      const h = await open(vi.fn(() => throwError(() => new HttpErrorResponse({ status }))), []);
+      expect(h.routeNativeElement!.querySelector('app-topic-banner')).toBeNull();
+      expect(h.routeNativeElement!.querySelector('app-public-error')).toBeTruthy();
+      expect(titles(h)).toHaveLength(1);
+      expect(titles(h)[0]).not.toBe('');
+    });
   });
   it('opens all filter groups by default, keeps manual collapse, reopens active ones, and applies dialog ticks only on confirm', async () => {
     const proto = HTMLDialogElement.prototype;

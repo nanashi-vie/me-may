@@ -1679,7 +1679,9 @@ describe('OrderDetail', () => {
     expect(el.querySelector('[data-item="3"] .cover')).toBeNull();
     const customer = text(el.querySelector('.customer-card'));
     for (const part of ['Reader', 'KH-000007', '0909999999', 'TikTok · tt.reader']) expect(customer).toContain(part);
-    expect(el.querySelector('.customer-card .channel-chip')!.closest('.customer-name')).not.toBeNull();
+    const chip = el.querySelector<HTMLElement>('.customer-card .channel-chip')!;
+    expect(chip.closest('.customer-name')).not.toBeNull();
+    expect(getComputedStyle(chip).backgroundColor).toBe('rgb(0, 0, 0)');
     expect(el.querySelector('.customer-card dt')).toBeNull();
     expect(text(el.querySelector('.delivery-card'))).toContain('Chưa chốt bill');
     buttonNamed(f, 'Xuất bill →')!.click();

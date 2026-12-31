@@ -1,0 +1,23 @@
+<div class="scene" [style.background-color]="scene().colour">
+  @for (picture of [scene().left, scene().right]; track $index) {
+    <img
+      [attr.loading]="level() === 1 ? 'eager' : 'lazy'"
+      [src]="picture"
+      alt=""
+      width="480"
+      height="206"
+    />
+  }
+</div>
+<div class="text">
+  @if (level() === 1) {
+    <h1>{{ name() }}</h1>
+  } @else {
+    <h2>
+      <a [routerLink]="['/chu-de', slug()]">{{ name() }}</a>
+    </h2>
+  }
+  @if (description()) {
+    <p>{{ description() }}</p>
+  }
+</div>
