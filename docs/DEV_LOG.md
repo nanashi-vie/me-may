@@ -7696,7 +7696,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 ### 2026-12-31 — TOPIC-BANNER-01 — Thiết kế dải tranh cho Chủ đề
 
 - **Yêu cầu (owner)**: brainstorm title kệ Chủ đề ở trang chủ, tham khảo NXB Kim Đồng nhưng không giống hoàn toàn. Owner bỏ `Xem tất cả` ở kệ, xem thử nền chìm từ ảnh bìa rồi chọn tranh minh họa riêng, và muốn dải này có cả ở trang `/chu-de/:slug`.
-- **Đã làm**: mockup tĩnh bằng dữ liệu thật của API công khai, 3 tranh SVG (Gia đình, Công chúa, Giáng Sinh), [spec](specs/TOPIC_BANNER.md) và dòng chỉ mục. Nguồn mockup ở `.local/topic-banner-preview/` (Git bỏ qua). Chưa sửa code.
+- **Đã làm**: mockup tĩnh bằng dữ liệu thật của API công khai, 3 tranh SVG (Gia đình, Công chúa, Giáng Sinh), spec và dòng chỉ mục. Nguồn mockup ở `.local/topic-banner-preview/` (Git bỏ qua). Chưa sửa code.
 - **Phát hiện**: `/taxonomy` production có 12 chủ đề đang mở, không phải 16 như lúc nhập 27/12; 4 chủ đề không mở dùng cảnh mặc định.
 - **Kiểm tra**: xem mockup 1400px và khung 375px, sáng/tối; tương phản chữ trắng trên 13 màu nền từ 6,1:1. Chưa xem ở 768, 1024, 1920px.
 - **Git**: tài liệu chưa commit, còn ở checkout `dev`. `docs/specs/VISUAL_SEARCH.md` có sẵn, không thuộc đầu việc này.
@@ -7711,3 +7711,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra** (`code/frontend`): test viết trước, thấy đỏ rồi xanh; `npm test` 2064/2064 (158 file); `build`, `build:workers` đạt, 3 cảnh báo dung lượng SCSS cũ. SSR bản build với dữ liệu công khai của site: `/`, `/chu-de/giang-sinh`, `/sach` trả 200, slug sai trả 404 không có dải, mỗi trang một `<h1>`. Chromium 375, 768, 1024, 1100, 1200, 1440, 1920px. WebKit 27.2 ở 375, 768, 1024, 1440, 1920px, sáng và tối: không tràn ngang, chữ cách mây ít nhất 30px. Chưa kiểm trên điện thoại thật.
 - **Git**: branch `claude/topic-banner`, worktree `.claude/worktrees/topic-banner`; chưa gộp `dev`, chưa push, chưa deploy.
 - **Tiếp theo**: owner xem `.local/topic-banner-preview/13-canh.html`, đồng ý thì gộp `dev`; nghiệm thu xong thì xóa spec, plan và gỡ dòng chỉ mục.
+
+### 2026-12-31 — TOPIC-BANNER-01 — Gộp vào `dev`
+
+- **Yêu cầu (owner)**: "Gộp và push dev", sau khi nhận trang xem 13 cảnh.
+- **Đã làm**: chuyển phần quyết định còn lại của spec sang [DESIGN](product/DESIGN.md#dải-tranh-chủ-đề-topic-banner-01-31122026), xóa spec và plan, gỡ dòng chỉ mục.
+- **Kiểm tra**: `dev` không có commit mới từ lúc tách branch nên code sau khi gộp giống hệt bản đã test 2064/2064. `build:workers` chạy lại sau các sửa CSS cuối: đạt, 3 cảnh báo dung lượng SCSS cũ.
+- **Git**: merge `claude/topic-banner` vào `dev` và push. Không đụng `main`, chưa deploy.
+- **Tiếp theo**: owner merge `main` rồi deploy frontend; không cần đổi backend. Xem dải trên điện thoại thật.

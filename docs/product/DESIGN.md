@@ -138,6 +138,7 @@ Dùng chung cho title kệ Chủ đề ở Home và đầu trang `/chu-de/:slug`
 - **`/chu-de/:slug`:** breadcrumb → dải (chứa `<h1>`) → hàng công cụ: chip kiểu bìa bên trái, số cuốn và sắp xếp bên phải. Đang tải: dải giữ chỗ, tên lấy từ `/taxonomy`. Lỗi 404/503: không có dải.
 - **Thêm tranh cho chủ đề mới:** thêm màu theo slug ở `topic-scenes.ts`, thêm hàm vẽ ở `code/frontend/scripts/topic-scenes.py`, chạy script để ghi `public/topic-scenes/`. Slug chưa có tranh, kể cả sau khi đổi slug trong admin, dùng cảnh mặc định.
 - `Peppa Pig` dùng chú heo tượng trưng theo ý owner, không vẽ theo nhân vật có bản quyền.
+- Không làm: tải tranh hoặc chọn màu trong admin, tranh chuyển động, dải cho `/sach`, combo và các kệ khác. Owner đã loại dải màu sáng kèm bìa sách, ruy băng đỏ, chữ trái và nền ghép từ ảnh bìa (rối vì nền vải, watermark).
 
 ## Chi tiết cuốn — khách mobile
 
