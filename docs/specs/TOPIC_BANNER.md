@@ -1,6 +1,6 @@
 # Dải tranh Chủ đề (`TOPIC-BANNER-01`)
 
-Trạng thái: **owner duyệt 31/12/2026**, đang làm. Chỉ frontend, không migration, không đổi API.
+Trạng thái: **owner duyệt 31/12/2026**, đã code ở branch `claude/topic-banner`, chờ owner xem đủ 13 cảnh. Chỉ frontend, không migration, không đổi API.
 Nguồn quyết định: **[owner]** là owner chốt; **[agent]** là lựa chọn của agent, owner sửa được.
 
 Khi làm xong, bản này thay đoạn "Tiêu đề kệ chủ đề" ở [TOPICS §4.3](TOPICS.md) và phần `<h1>` ở §4.4.
@@ -47,29 +47,30 @@ Một component dùng cho cả hai trang, nhận slug, tên, mô tả.
 | Mô tả | Có | Ẩn |
 | Tranh | Hai cảnh neo hai mép, rộng tối đa 480px | Tên ở trên, hai cảnh ở dưới |
 
-- Từ 721px tới khoảng 1180px: cảnh thu nhỏ theo chỗ trống hai bên, không đè chữ. [agent]
+- Từ 721px tới 1080px: chữ ở trên, cảnh rộng 240–310px ở dưới; đặt chữ ở giữa thì cảnh chỉ còn 184px và bị mây che gần hết. [agent]
+- Từ 1081px tới 1360px: cảnh thu nhỏ theo chỗ trống hai bên, không đè chữ. [agent]
 - Tên dài nhất hiện có là `Quái vật, Phù thủy & Halloween`; tên xuống 2 dòng thì chữ vẫn nằm trên viền mây.
 - Chữ trắng trên nền dải đạt tương phản ít nhất 6:1. Chế độ tối giảm sáng cả dải, không cần bộ tranh thứ hai.
 
 ### Tranh và màu
 
 Tranh là SVG tĩnh trong `code/frontend/public/`, màu đặt sẵn trong file, chọn theo slug; khoảng 2KB gzip mỗi chủ đề.
-Kích thước khai báo trước nên không nhảy bố cục. Nguồn nháp 3 tranh đã duyệt ở `.local/topic-banner-preview/`.
+Kích thước khai báo trước nên không nhảy bố cục. Script sinh tranh: `code/frontend/scripts/topic-scenes.py`.
 
 API ngày 31/12 có 12 chủ đề đang mở. Mỗi chủ đề đều có trang riêng nên vẽ đủ 12, thêm 1 cảnh mặc định. [agent]
 
 | Slug | Màu | Tranh |
 |---|---|---|
-| `gia-dinh-ban-be-cam-xuc` | `#a5432a` | Nhà, gia đình gấu; thỏ, mèo và 3 bóng bay cảm xúc. **Đã vẽ** |
-| `cong-chua-tien-phep-thuat` | `#543a96` | Lâu đài, trăng; nàng tiên, kỳ lân, nấm. **Đã vẽ** |
-| `giang-sinh` | `#1c5a45` | Nhà gỗ, rừng thông, tuần lộc; cây thông, người tuyết, quà. **Đã vẽ** |
+| `gia-dinh-ban-be-cam-xuc` | `#a5432a` | Nhà, gia đình gấu; thỏ, mèo và 3 bóng bay cảm xúc. |
+| `cong-chua-tien-phep-thuat` | `#543a96` | Lâu đài, trăng; nàng tiên, kỳ lân, nấm. |
+| `giang-sinh` | `#1c5a45` | Nhà gỗ, rừng thông, tuần lộc; cây thông, người tuyết, quà. |
 | `peppa-pig` | `#9b2f63` | Chú heo tượng trưng [owner], nét riêng cùng kiểu gấu và thỏ, không theo hình nhân vật Peppa vì có bản quyền; đồi cỏ, nhà nhỏ, vũng bùn, ô |
 | `ky-nang-dau-doi-truong-hoc` | `#1f5f7a` | Trường học, xe buýt; khối chữ, bút chì, đồng hồ |
 | `khung-long` | `#4c6320` | Khủng long cổ dài, núi lửa; T-Rex nhỏ, trứng, dương xỉ |
-| `phuong-tien-xe-co` | `#23549c` | Tàu hỏa, xe tải; máy bay, máy xúc, thuyền |
+| `phuong-tien-xe-co` | `#23549c` | Tàu hỏa chở thú; máy bay, xe tải, máy xúc, thuyền |
 | `co-tich-dong-dao` | `#7a3b78` | Cây đậu thần, nhà ba chú heo; sách mở, trăng, nốt nhạc |
 | `hai-huoc-tinh-nghich` | `#8f4a12` | Khỉ tung hứng, vỏ chuối; vịt đội mũ, bóng bay |
-| `quai-vat-phu-thuy-halloween` | `#45405f` | Nhà ma, dơi, trăng; bí ngô, bóng ma, quái vật nhỏ |
+| `quai-vat-phu-thuy-halloween` | `#45405f` | Nhà ma, dơi, trăng; bí ngô, bóng ma đội mũ phù thủy, quái vật nhỏ |
 | `cuop-bien-phieu-luu` | `#0f6068` | Tàu cướp biển, sóng; đảo dừa, rương, bản đồ |
 | `vu-tru-khoa-hoc-kham-pha` | `#2a3a7c` | Tên lửa, hành tinh; robot, kính thiên văn |
 | Mặc định | `#3d5f80` | Mây, sao, chồng sách, sách mở |

@@ -7701,3 +7701,13 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Kiểm tra**: xem mockup 1400px và khung 375px, sáng/tối; tương phản chữ trắng trên 13 màu nền từ 6,1:1. Chưa xem ở 768, 1024, 1920px.
 - **Git**: tài liệu chưa commit, còn ở checkout `dev`. `docs/specs/VISUAL_SEARCH.md` có sẵn, không thuộc đầu việc này.
 - **Tiếp theo**: owner duyệt spec, rồi viết plan và làm trên branch phụ từ `dev`.
+
+### 2026-12-31 — TOPIC-BANNER-01 — Code dải tranh Chủ đề
+
+- **Yêu cầu (owner)**: duyệt thiết kế; Peppa Pig chỉ cần chú heo tượng trưng.
+- **Đã làm**: 13 cảnh SVG (12 chủ đề đang mở và cảnh mặc định) sinh từ `scripts/topic-scenes.py`; component `catalogue/topic-banner`; gắn vào kệ Chủ đề ở Home và trang `/chu-de/:slug`; cập nhật DESIGN, TOPICS, spec.
+- **Quyết định khi làm**: 721–1080px xếp chữ trên, tranh dưới vì cách trong spec làm tranh còn 184px và bị mây che. Trang chủ đề bị lỗi trước đây có hai `<h1>`, cái trên ghi sai "Tất cả sách"; đã bỏ cái đó, giữ màn hình lỗi và mã trạng thái. Bảng màu nằm ở `topic-scenes.ts`, script đọc từ đó.
+- **Lỗi tìm thấy khi xem thật và đã sửa**: tên bị ngắt dòng do `max-width` chung của `h1`; vệt mờ trên đỉnh mây khi trình duyệt co giãn ô mask; dấu trên `Ẫ`, `Ẵ` bị cắt ở dòng đầu.
+- **Kiểm tra** (`code/frontend`): test viết trước, thấy đỏ rồi xanh; `npm test` 2064/2064 (158 file); `build`, `build:workers` đạt, 3 cảnh báo dung lượng SCSS cũ. SSR bản build với dữ liệu công khai của site: `/`, `/chu-de/giang-sinh`, `/sach` trả 200, slug sai trả 404 không có dải, mỗi trang một `<h1>`. Chromium 375, 768, 1024, 1100, 1200, 1440, 1920px. WebKit 27.2 ở 375, 768, 1024, 1440, 1920px, sáng và tối: không tràn ngang, chữ cách mây ít nhất 30px. Chưa kiểm trên điện thoại thật.
+- **Git**: branch `claude/topic-banner`, worktree `.claude/worktrees/topic-banner`; chưa gộp `dev`, chưa push, chưa deploy.
+- **Tiếp theo**: owner xem `.local/topic-banner-preview/13-canh.html`, đồng ý thì gộp `dev`; nghiệm thu xong thì xóa spec, plan và gỡ dòng chỉ mục.

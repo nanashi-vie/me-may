@@ -128,6 +128,17 @@ Header tìm kiếm và Quan tâm dùng chung với Home. URL: `q`, `category`, `
 
 Trang khách `/sach` không hiện tổng số sách (duyệt14/11), trừ khi đang tìm kiếm (26/12); vẫn giữ phân trang. Đổi bộ lọc cập nhật URL và giữ vị trí cuộn; browser back giữ query/filter/page. Xóa tất cả có thể trở lại catalogue mặc định. Khi đổi filter, page về 1. Page/filter không hợp lệ được chuẩn hóa hoặc báo lỗi có hướng dẫn, không crash. Không kết quả: có nút `Hỏi tiệm qua Zalo`, chỉ gợi ý bỏ bớt bộ lọc khi đang lọc (26/12). Chữ trang khách nhỏ nhất 12px, link cao ít nhất 24px (26/12); lỗi tải có nút thử lại; loading không giả thành “0 cuốn”.
 
+### Dải tranh Chủ đề (`TOPIC-BANNER-01`, 31/12/2026)
+
+Dùng chung cho title kệ Chủ đề ở Home và đầu trang `/chu-de/:slug`: component `catalogue/topic-banner`, tràn ngang, nền màu đậm theo chủ đề, tranh SVG một tông màu ở hai mép, chữ trắng căn giữa, viền mây dưới theo màu nền trang.
+
+- Cao 206px (`≤720px`: 150px). Tên Baloo 2 đậm, giữ chữ hoa như dữ liệu, tối đa 2 dòng; mô tả tối đa 2 dòng, ẩn ở `≤720px`. Từ 1080px trở xuống chữ nằm trên, tranh nằm dưới.
+- Chữ trắng trên nền đạt ít nhất 6:1. Chế độ tối giảm sáng lớp tranh, không có bộ tranh thứ hai.
+- **Home:** tên là link sang `/chu-de/:slug`, vùng bấm phủ cả dải; kệ Chủ đề không có `Xem tất cả »` và đường kẻ ngăn. Mô tả lấy từ `topicStrip`.
+- **`/chu-de/:slug`:** breadcrumb → dải (chứa `<h1>`) → hàng công cụ: chip kiểu bìa bên trái, số cuốn và sắp xếp bên phải. Đang tải: dải giữ chỗ, tên lấy từ `/taxonomy`. Lỗi 404/503: không có dải.
+- **Thêm tranh cho chủ đề mới:** thêm màu theo slug ở `topic-scenes.ts`, thêm hàm vẽ ở `code/frontend/scripts/topic-scenes.py`, chạy script để ghi `public/topic-scenes/`. Slug chưa có tranh, kể cả sau khi đổi slug trong admin, dùng cảnh mặc định.
+- `Peppa Pig` dùng chú heo tượng trưng theo ý owner, không vẽ theo nhân vật có bản quyền.
+
 ## Chi tiết cuốn — khách mobile
 
 Breadcrumb → cột ảnh/CTA (cập nhật 24/11): ảnh lớn và thumbnail dùng khung `3:4` `object-fit: cover` không padding thừa (FRONT eager/high priority, gắn native `title="Click để xem"`, bỏ icon kính lúp góc) và cột thumbnail 2–8 ảnh bên trái trên desktop (5 ô co giãn khớp mép trên/dưới ảnh chính, cách ảnh 32px, >5 ảnh có nút cuộn `^`/`v` không tự đổi ảnh chính; cả cụm căn giữa cột; ảnh đang chọn sáng rõ bỏ viền đỏ, ảnh khác mờ nhẹ; mobile giữ hàng ngang cuộn gọn 54×72px không tràn trang) → kính lúp chấm caro tròn mờ giới hạn trong mép khung ảnh mở popup vuông phóng đại (~2.6x–2.8x, hiện nhẹ scale `0.96 → 1` và mất thu nhỏ về giữa `1 → 0.5` trong `240ms`, tôn trọng reduced-motion) bên phải ngang chiều cao khung ảnh trên desktop → bấm/chạm ảnh mở Lightbox `<dialog>` toàn màn hình hiển thị đủ 100% ảnh gốc `contain` (zoom 1x–3x, double-tap/pinch/wheel/nút `±`, pan khi zoom, kéo trượt song song có khoảng đen ngăn cách 24px và đàn hồi biên đầu/cuối kiểu iOS Photos, nút `‹`/`›`, bấm vùng đen ngoài ảnh/`✕`/Escape đóng). Bên dưới là hai nút `Quan tâm`/`Đã quan tâm` và `Liên hệ` (desktop rộng đúng bằng cụm thumbnail + ảnh; sách một ảnh bằng ảnh) → link cộng đồng và ghi chú “Liên hệ không giữ sách”. Cột phải: `<h1>` chỉ hiển thị `Tên sách` (SEO `<title>` giữ đủ NXB/Tác giả) → mã/khả dụng/thể loại/định dạng → Flash Sale/giá → khối `<dl>` thông số cơ bản → mô tả sách. Desktop: cột ảnh sticky; mobile: một cột, nút `Quan tâm`/`Liên hệ` dính thanh dưới màn hình. `Liên hệ` luôn bấm được trừ lúc xác minh; không chọn bản.
@@ -297,7 +308,7 @@ File7/16/20cột cũ vẫn nhận, giữ giá/receipt, không tự gộp dòng t
 
 - **Trang chủ (`/`) & Kệ carousel (`app-book-carousel`)**:
   - Tất cả các kệ sách (`Sách mới đăng`, `Board books cho bé nhỏ`, `Picture books`, và khối `Flash Sale`; kệ `Bộ sưu tập` đã gỡ 21/12) hiển thị tối đa **10 cuốn** trên một thanh trượt ngang (`scroll-snap-type: x mandatory`).
-  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn 100% mép-tới-mép (`width: 100%`, không bo góc, ngăn cách bằng đường kẻ `--line`) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả →` ở góc phải tiêu đề kệ). Từ 29/11 (owner chọn phương án 3) nền Home dưới banner là trắng `--surface` (tối giữ `--page`); kệ desktop bỏ thẻ trắng, bo góc và bóng, các kệ ngăn bằng đường kẻ `--line`, kệ cuối không kẻ.
+  - Khung nhìn hiển thị 5 thẻ trên Desktop, 3 thẻ trên Tablet (`≤ 850px`), `2.2`–`2.25` thẻ trên Mobile (`≤ 720px`, ló cuốn thứ 3 bên phải); trên Mobile kệ `.shelf` tràn 100% mép-tới-mép (`width: 100%`, không bo góc, ngăn cách bằng đường kẻ `--line`) và thẻ sách trong carousel có viền mảnh + bo góc `8px` tách bạch rõ từng cuốn (giữ `Xem tất cả »`, trừ kệ Chủ đề từ 31/12). Từ 29/11 (owner chọn phương án 3) nền Home dưới banner là trắng `--surface` (tối giữ `--page`); kệ desktop bỏ thẻ trắng, bo góc và bóng, các kệ ngăn bằng đường kẻ `--line`, kệ cuối không kẻ.
   - Nút mũi tên tròn hai bên (`‹` / `›`): mỗi lần bấm trượt đúng **1 cuốn sách** (`1 card width + gap`); tự động làm mờ và khóa (`disabled`) nút trái khi ở đầu dãy hoặc nút phải khi ở cuối dãy; ẩn nút nếu kệ có từ 5 cuốn trở xuống.
   - Ảnh bìa trong kệ chỉ tải khi kệ còn cách màn hình 300px (17/12); trước đó, kể cả HTML SSR, là khung trống đúng cỡ.
 - **Quản trị `/admin/sach-noi-bat` ("Hiển thị sách nổi bật")**:
