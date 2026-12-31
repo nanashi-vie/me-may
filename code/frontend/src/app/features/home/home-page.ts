@@ -22,6 +22,7 @@ import {
   countdownParts,
 } from '../catalogue/catalogue-state';
 import { BookCarousel } from '../catalogue/book-carousel/book-carousel';
+import { TopicBanner } from '../catalogue/topic-banner/topic-banner';
 import { TopicStrip } from './topic-strip/topic-strip';
 import { PublicError } from '../catalogue/public-error';
 import { PageMetadata } from '../../core/page-metadata';
@@ -40,6 +41,7 @@ import { LiveFrame } from './live-frame/live-frame';
     PublicSkeleton,
     RouterLink,
     BookCarousel,
+    TopicBanner,
     TopicStrip,
     PublicError,
     KeepDialog,
@@ -114,6 +116,13 @@ export class HomePage {
           this.syncMetadata();
         },
       });
+  }
+  /** The topic behind a shelf that opens `/chu-de/:slug`, described when the topic strip knows it. */
+  topicOf(href: string): { slug: string; description: string | null } | null {
+    if (!href.startsWith('/chu-de/')) return null;
+    const slug = href.slice('/chu-de/'.length);
+    const known = this.data()?.topicStrip?.find((t) => t.slug === slug);
+    return { slug, description: known?.description ?? null };
   }
   private syncMetadata() {
     if (this.error()) {

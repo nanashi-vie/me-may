@@ -78,11 +78,11 @@ Trạng thái: **Đã triển khai & merge vào `dev` (chưa push, chờ kiểm 
 
 ### 4.3 Kệ carousel `TOPIC:<slug>` trên Trang chủ
 - Các chủ đề có đồng thời `active = true` và `featured_on_home = true` được xuất hiện thành kệ carousel tối đa **10 sách** (`TOPIC:<slug>`), ưu tiên sách ghim + `AVAILABLE` mới nhất giống cơ chế `HomeFeaturedService`.
-- **Tiêu đề kệ chủ đề trên Trang chủ**: trình bày **IN ĐẬM (`font-weight: 700`), IN HOA (`text-transform: uppercase`), căn giữa** giống mẫu tham chiếu (`DORAEMON`), phía dưới là dải sách cuộn ngang có nút mũi tên trái/phải và liên kết `Xem tất cả »` ở góc dưới bên phải dẫn tới `/chu-de/:slug` (đồng bộ vị trí và nhãn với mọi kệ sách trên Trang chủ và trang chi tiết sách).
+- **Tiêu đề kệ chủ đề trên Trang chủ** (thay 31/12/2026): [dải tranh theo chủ đề](../product/DESIGN.md#dải-tranh-chủ-đề-topic-banner-01-31122026), tên là link tới `/chu-de/:slug`; không còn `Xem tất cả »` ở kệ này. Bên dưới là dải sách cuộn ngang có nút mũi tên trái/phải như các kệ khác.
 - Thứ tự mặc định trong `shelves`: sau `NEWEST`, `CATEGORY:BOARD_BOOK`, `CATEGORY:PICTURE_BOOK`, **trước các kệ `COLLECTION:<slug>`**.
 
 ### 4.4 Trang `/chu-de/:slug`
-- Hiển thị `<h1>` tên chủ đề **IN ĐẬM và căn giữa**, đoạn mô tả ngắn (`description`, nếu có), tổng số đầu sách khớp, bộ lọc **Độ tuổi**, sắp xếp (`Mới nhất`, `Giá tăng dần`, `Giá giảm dần`), phân trang 20 sách/trang.
+- `<h1>` tên chủ đề và mô tả (`description`, nếu có) nằm trong [dải tranh](../product/DESIGN.md#dải-tranh-chủ-đề-topic-banner-01-31122026) (31/12/2026). Hàng công cụ có chip kiểu bìa, tổng số đầu sách khớp, bộ lọc **Độ tuổi**, sắp xếp (`Mới nhất`, `Giá tăng dần`, `Giá giảm dần`), phân trang 20 sách/trang.
 - **SEO & 404**: `<title>` `<Tên chủ đề> | Mẹ Mây`, `meta description` ưu tiên `description` (fallback theo mẫu chuẩn của `/bo-suu-tap/:slug`), `canonical` `/chu-de/:slug`, thẻ OpenGraph. Nếu `slug` không tồn tại hoặc `active = false`, hiển thị trạng thái không tìm thấy (và status 404 đồng bộ hành vi SSR `/bo-suu-tap/:slug`).
 
 ### 4.5 Lọc, tìm kiếm `/sach` & chi tiết `/sach/:slug`
@@ -152,7 +152,7 @@ Trạng thái: **Đã triển khai & merge vào `dev` (chưa push, chờ kiểm 
 
 ### Tiêu chí nghiệm thu chính
 1. Migration `V49__topics.sql` chạy sạch trên PostgreSQL; `BookTrashService.purge(...)` xóa sạch liên kết `listing_topic` và không vướng FK `cover_book_copy_id`.
-2. Trên `/`, khối **`"Khám phá sách theo chủ đề"`** nằm ngay dưới Flash Sale (hoặc dưới 4 ô tiện ích khi không có Flash Sale), hiển thị mặc định 8 ô/hàng trên desktop kèm mũi tên cuộn ngang, tên từng chủ đề **in đậm và căn giữa**, dùng ảnh bìa `FRONT` theo đúng 4 tầng ưu tiên và ẩn chủ đề chưa có ảnh bìa hợp lệ; kệ `TOPIC:<slug>` chỉ hiện khi bật `featured_on_home` với tiêu đề **in đậm, in hoa, căn giữa** và mũi tên cuộn ngang.
+2. Trên `/`, khối **`"Khám phá sách theo chủ đề"`** nằm ngay dưới Flash Sale (hoặc dưới 4 ô tiện ích khi không có Flash Sale), hiển thị mặc định 8 ô/hàng trên desktop kèm mũi tên cuộn ngang, tên từng chủ đề **in đậm và căn giữa**, dùng ảnh bìa `FRONT` theo đúng 4 tầng ưu tiên và ẩn chủ đề chưa có ảnh bìa hợp lệ; kệ `TOPIC:<slug>` chỉ hiện khi bật `featured_on_home` với dải tranh theo chủ đề và mũi tên cuộn ngang.
 3. Desktop nav `Chủ đề ▾` và mobile sidebar ẩn chủ đề chưa có sách `PUBLISHED`; `/chu-de/:slug` (tiêu đề in đậm căn giữa, 20 sách/trang, lọc tuổi, sort, SEO/OG, 404 khi inactive/không tồn tại), `/sach?topic=...` (OR nội bộ, AND bộ lọc khác), `q` & `/suggest` và chip trên `/sach/:slug` hoạt động đồng nhất cả CSR lẫn SSR/Workers.
 4. Phân quyền & CRUD backend: `STAFF` nhận `403` khi gọi tạo/sửa/xóa/gán hàng loạt ở `/admin/chu-de`, nhưng vẫn gắn/bỏ chủ đề khi sửa sách và lọc `"Chưa có chủ đề"` ở `/admin/sach`. `OWNER` xóa chủ đề dọn sạch `listing_topic` và `home_featured_item` mà không xóa sách; đổi `slug` cập nhật đồng bộ `home_featured_item.shelf_key`.
 5. Excel V5 xuất 25 cột có `chu_de`; import đọc chuẩn cả 25 cột và file 24 cột legacy, báo lỗi rõ khi `chu_de` không tồn tại; gán/gỡ hàng loạt > 200 mã bị từ chối với `400`.
@@ -169,5 +169,5 @@ Trạng thái: **Đã triển khai & merge vào `dev` (chưa push, chờ kiểm 
 1. **Tiêu đề khối Trang chủ**: `"Khám phá sách theo chủ đề"`.
 2. **Bố cục desktop khối Trang chủ**: mặc định **8 ô mỗi hàng**, **cuộn ngang có nút mũi tên trái/phải** khi vượt quá 8 chủ đề.
 3. **Menu điều hướng (`Chủ đề ▾`)**: **ẩn chủ đề chưa có sách `PUBLISHED` nào** (tương đồng quy tắc lọc rỗng ở khối Trang chủ).
-4. **Kiểu chữ tiêu đề chủ đề**: tên từng chủ đề trong khối Fahasa (và `<h1>` `/chu-de/:slug`) **in đậm, căn giữa**; tiêu đề kệ carousel `TOPIC:<slug>` **in đậm, in hoa, căn giữa** kèm mũi tên cuộn ngang theo mẫu `DORAEMON`.
+4. **Kiểu chữ tiêu đề chủ đề**: tên từng chủ đề trong khối Fahasa **in đậm, căn giữa**; tiêu đề kệ carousel `TOPIC:<slug>` và `<h1>` `/chu-de/:slug` là dải tranh theo chủ đề (31/12/2026, thay kiểu in hoa theo mẫu `DORAEMON`).
 5. **Xóa chủ đề (`OWNER`)**: hỗ trợ xóa chủ đề tạo nhầm với hộp thoại xác nhận, dọn sạch `listing_topic` và `home_featured_item` mà không xóa sách; khi đổi `slug` cập nhật đồng bộ `home_featured_item.shelf_key`.

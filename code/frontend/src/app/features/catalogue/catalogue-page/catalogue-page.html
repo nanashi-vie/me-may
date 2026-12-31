@@ -38,7 +38,32 @@
     </details>
   }
 </ng-template>
+<ng-template #bindingChips>
+  @if (applied().category !== 'BOARD_BOOK') {
+    <nav class="binding-chips" [attr.aria-label]="i18n.t().catalogue.bindingAria">
+      @for (b of bindings(); track b.code) {
+        <a
+          [routerLink]="[]"
+          [queryParams]="bindingParams(b.code)"
+          [attr.rel]="b.code || isFacetOrSearch() ? 'nofollow' : null"
+          [class.active]="applied().binding === b.code"
+          [attr.aria-current]="applied().binding === b.code ? 'page' : null"
+          >{{ b.label }}</a
+        >
+      }
+    </nav>
+  }
+</ng-template>
+<ng-template #bookCount>
+  @if (!loading() && !error()) {
+    @let total = page()?.totalElements ?? 0;
+    <p class="book-count">{{ total }} {{ total === 1 ? i18n.t().catalogue.bookCountOne : i18n.t().catalogue.bookCountMany }}</p>
+  }
+</ng-template>
 <app-breadcrumb [items]="breadcrumbs()" />
+@if (isTopic() && !error()) {
+  <app-topic-banner [level]="1" [slug]="topicSlug()" [name]="title()" [description]="topicDescription()" />
+}
 <div class="catalogue-layout">
   <aside class="catalogue-sidebar" [attr.aria-label]="i18n.t().catalogue.sidebarAria">
     @if (filterCount()) {
@@ -63,23 +88,24 @@
       </div>
     }
     <header class="catalogue-heading" [class.is-topic]="isTopic()">
-      <div class="heading-title">
-        <h1 [class.words]="searching()">{{ title() }}</h1>
-        @if ((isTopic() || searching()) && !loading() && !error()) {
-          @let total = page()?.totalElements ?? 0;
-          <p class="book-count">{{ total }} {{ total === 1 ? i18n.t().catalogue.bookCountOne : i18n.t().catalogue.bookCountMany }}</p>
-        }
-        @if (searching()) {
-          <button type="button" class="clear-query secondary" (click)="clearQuery()">{{ i18n.t().catalogue.clearQuery }}</button>
-        }
-        @if (isTopic() && topicDescription() && !loading() && !error()) {
-          <p class="topic-desc">{{ topicDescription() }}</p>
-        }
-      </div>
+      @if (isTopic()) {
+        <ng-container [ngTemplateOutlet]="bindingChips" />
+      } @else {
+        <div class="heading-title">
+          <h1 [class.words]="searching()">{{ title() }}</h1>
+          @if (searching()) {
+            <ng-container [ngTemplateOutlet]="bookCount" />
+            <button type="button" class="clear-query secondary" (click)="clearQuery()">{{ i18n.t().catalogue.clearQuery }}</button>
+          }
+        </div>
+      }
       <div class="heading-tools">
       <button type="button" class="open-filters" aria-haspopup="dialog" (click)="openFilters()">
         {{ i18n.t().catalogue.filterButton }}@if (filterCount()) { ({{ filterCount() }})}
       </button>
+      @if (isTopic()) {
+        <ng-container [ngTemplateOutlet]="bookCount" />
+      }
       <label class="sort-control">
         <span>{{ i18n.t().catalogue.sortLabel }}</span>
         <select name="sort" [value]="applied().sort" (change)="changeSort($any($event.target).value)">
@@ -90,19 +116,8 @@
       </label>
       </div>
     </header>
-    @if (applied().category !== 'BOARD_BOOK') {
-      <nav class="binding-chips" [attr.aria-label]="i18n.t().catalogue.bindingAria">
-        @for (b of bindings(); track b.code) {
-          <a
-            [routerLink]="[]"
-            [queryParams]="bindingParams(b.code)"
-            [attr.rel]="b.code || isFacetOrSearch() ? 'nofollow' : null"
-            [class.active]="applied().binding === b.code"
-            [attr.aria-current]="applied().binding === b.code ? 'page' : null"
-            >{{ b.label }}</a
-          >
-        }
-      </nav>
+    @if (!isTopic()) {
+      <ng-container [ngTemplateOutlet]="bindingChips" />
     }
     @if (isTopic() && applied().q) {
       <div class="search-query-bar">
