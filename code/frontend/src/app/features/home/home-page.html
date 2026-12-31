@@ -117,13 +117,11 @@
   <app-public-error (retry)="load()" />
 } @else if (data()?.shelves?.length) {
   @for (s of data()!.shelves; track s.href) {
-    @let isTopicShelf = s.href.startsWith('/chu-de/');
+    @let topic = topicOf(s.href);
     @let shelfHeading = i18n.shelfTitle(s);
-    <section class="shelf" [class.shelf--topic]="isTopicShelf">
-      @if (isTopicShelf) {
-        <header class="topic-shelf-head">
-          <h2>{{ shelfHeading }}</h2>
-        </header>
+    <section class="shelf" [class.shelf--topic]="topic">
+      @if (topic) {
+        <app-topic-banner [slug]="topic.slug" [name]="shelfHeading" [description]="topic.description" />
       } @else {
         <header>
           <h2>{{ shelfHeading }}</h2>
@@ -135,13 +133,15 @@
         [books]="s.books.slice(0, 10)"
         [now]="clock.now()"
       />
-      <div class="shelf-more">
-        <a
-          [routerLink]="s.href.split('?')[0]"
-          [queryParams]="s.href.includes('?') ? { category: s.href.split('=')[1] } : {}"
-          >{{ i18n.t().home.shelfSeeAll }}</a
-        >
-      </div>
+      @if (!topic) {
+        <div class="shelf-more">
+          <a
+            [routerLink]="s.href.split('?')[0]"
+            [queryParams]="s.href.includes('?') ? { category: s.href.split('=')[1] } : {}"
+            >{{ i18n.t().home.shelfSeeAll }}</a
+          >
+        </div>
+      }
     </section>
   }
 } @else {
