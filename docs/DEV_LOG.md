@@ -7628,7 +7628,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 - **Yêu cầu (owner)**: ở Bảng công thêm hai phần nhập, lương 1 giờ và thưởng theo tháng, có thể bỏ nút Khóa để thay; Excel thêm cột Thành tiền theo ngày và cột Thưởng.
 - **Owner chốt**: mỗi nhân viên một mức lương giờ cho mỗi tháng công; tăng lương giữa kỳ thì owner tự sửa trong file đã xuất. Duyệt thiết kế trình trong chat, cột Lương giờ đặt sau cùng, bên phải Thưởng.
-- **Đã làm**: viết [spec](specs/ATTENDANCE_PAY.md), đăng ký chỉ mục, cập nhật PROGRESS. Chưa sửa code.
+- **Đã làm**: viết spec `ATTENDANCE_PAY.md`, đăng ký chỉ mục, cập nhật PROGRESS. Chưa sửa code.
 - **Tìm thấy khi đọc code**: phút của ca đang trừ cả giây rồi bỏ phần lẻ (`Duration.toMinutes()` ở `AttendanceReportService` và `TimesheetService`), nên ca hiện 11:36–18:36 ra 6h 59m; cách mới bỏ giây trước khi trừ, mỗi ca giữ nguyên hoặc tăng 1 phút. `AuditService` chỉ ghi các trường trong danh sách cho phép, phải thêm trường mới. Nhãn tháng trên thẻ công tính theo tháng dương lịch, Excel theo tháng công 11–10.
 - **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Thay đổi còn local trên `dev`, chưa commit; `docs/specs/VISUAL_SEARCH.md` để nguyên.
 - **Tiếp theo**: owner duyệt spec, rồi viết plan `docs/specs/ATTENDANCE_PAY_PLAN.md` và code trên branch từ `dev`.
@@ -7636,7 +7636,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 ### 2026-12-30 — ATTENDANCE-PAY-01 — Viết plan triển khai
 
 - **Yêu cầu (owner)**: duyệt spec, viết plan.
-- **Đã làm**: [plan](specs/ATTENDANCE_PAY_PLAN.md) 6 task: cách tính phút, bảng và API lương/thưởng, cột tiền trong Excel, form Lương & thưởng, gắn vào Bảng công, kiểm thật và tài liệu. Cập nhật trạng thái spec, chỉ mục, PROGRESS.
+- **Đã làm**: plan `ATTENDANCE_PAY_PLAN.md` 6 task: cách tính phút, bảng và API lương/thưởng, cột tiền trong Excel, form Lương & thưởng, gắn vào Bảng công, kiểm thật và tài liệu. Cập nhật trạng thái spec, chỉ mục, PROGRESS.
 - **Bẫy tìm thấy khi đọc code**: toast (`z-index: 50`) nằm dưới `<dialog>` mở bằng `showModal()`, nên form phải có `app-toast-host` riêng bên trong; năm lớp test xóa `employee_profile` nên test lương phải tự dọn hai bảng mới; `AuditService` bỏ trường giống nhau ở hai bên nên `payMonth` chỉ đặt trong `after`.
 - **Quyết định của agent**: người thiếu lương giờ truyền bằng header `X-Missing-Rate` (mã nhân viên) của file Excel; lưu xong form ở lại để nhập người tiếp theo.
 - **Kiểm tra**: chưa chạy test/build vì chỉ sửa tài liệu. Chưa tạo branch hay worktree, chưa commit; thay đổi còn local trên `dev`.
@@ -7649,7 +7649,7 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 
 ### 2026-12-30 — ATTENDANCE-PAY-01 — Code xong 6 task, kiểm thật
 
-- **Phạm vi**: Task 1–6 của [plan](specs/ATTENDANCE_PAY_PLAN.md) trên `claude/attendance-pay`. Backend: hàm tính phút chung, V62 hai bảng, `PayMonths`, `EmployeePayService`/`EmployeePayController`, `AttendanceWorkbook` thêm ba cột và dòng Thực nhận. Frontend: `pay-dialog`, API, `report` bỏ nút Khóa.
+- **Phạm vi**: Task 1–6 của plan `ATTENDANCE_PAY_PLAN.md` trên `claude/attendance-pay`. Backend: hàm tính phút chung, V62 hai bảng, `PayMonths`, `EmployeePayService`/`EmployeePayController`, `AttendanceWorkbook` thêm ba cột và dòng Thực nhận. Frontend: `pay-dialog`, API, `report` bỏ nút Khóa.
 - **Quyết định khi làm**: test cũ `AttendanceIntegrationTest` đếm số dòng sheet nên tăng thêm 1 cho dòng Thực nhận; `app-toast-host` trong form đặt lại hai biến vị trí của layout để hai bản toast trùng chỗ.
 - **Lỗi có sẵn, sửa kèm**: ở màn 375px, chữ dành cho trình đọc màn hình trong bảng công tràn khỏi khung cuộn làm trang rộng 616px, nên mọi hộp thoại ở tab nhân viên mở lệch khỏi màn hình. Thêm `position: relative` cho `.table-wrap`. Hai nút góc phải lên hàng riêng dưới 640px vì nút mới dài, thanh tab chỉ còn thấy một tab.
 - **Kiểm tra**: `verify` backend 1318 test, 0 lỗi, 3 bỏ qua (lần đầu 26 lỗi vì worktree mới thiếu `npm ci` ở `code/image-worker`); frontend 2035/2035, `build`, `build:workers` đạt, 3 cảnh báo dung lượng SCSS cũ.
@@ -7675,3 +7675,11 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Đã làm**: gộp `claude/attendance-pay` vào `dev` bằng merge commit và push `dev`. `dev` không đổi từ lúc tách branch (`a02006c7`) nên không có xung đột, code sau gộp giống hệt bản đã kiểm.
 - **Kiểm tra**: không chạy lại test sau gộp, vì từ lần chạy đủ gần nhất (backend 1319, frontend 2036, build đạt) chỉ đổi tài liệu. Không đụng `main`, chưa deploy.
 - **Tiếp theo**: owner merge `main`, rồi rollout V62 theo [contract](product/ATTENDANCE.md#12-triển-khai-và-kiểm-tra), backend trước frontend. Branch và worktree `attendance-pay` còn giữ.
+
+### 2026-12-31 — ATTENDANCE-PAY-01 — Owner nghiệm thu, dọn
+
+- **Yêu cầu (owner)**: "đã ổn, hãy dọn và tiếp task nhỏ mới".
+- **Đã làm**: đối chiếu spec với [contract](product/ATTENDANCE.md#8a-lương-giờ-và-thưởng-owner-duyệt-30122026), bổ sung hai ý còn thiếu (danh sách người trong form, lý do lưu lương theo tháng công); xóa `ATTENDANCE_PAY.md` và `ATTENDANCE_PAY_PLAN.md`, gỡ khỏi chỉ mục; gỡ worktree và branch `claude/attendance-pay` (đã nằm trọn trong `dev`).
+- **Kiểm tra**: chỉ đổi tài liệu nên không chạy lại test; đã kiểm link và giới hạn 400 dòng.
+- **Còn mở**: rollout V62 theo [mục 12](product/ATTENDANCE.md#12-triển-khai-và-kiểm-tra) khi owner merge `main`; các điểm nhỏ chưa sửa ghi ở checkpoint "Review cuối, sửa một lượt, dọn bản thử".
+- **Tiếp theo**: chờ owner nêu task nhỏ mới.

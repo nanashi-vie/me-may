@@ -320,9 +320,9 @@ Hôm nay 15/12: [Tháng này · 11/12 – 10/01] [Tháng trước · 11/11 – 1
 
 ## 8a. Lương giờ và thưởng (owner duyệt 30/12/2026)
 
-**Form Lương & thưởng**: chọn tháng công (ba nút như Xuất Excel), chọn nhân viên (sẵn theo tab đang mở; người đó không có trong tháng công thì để trống ô chọn và báo toast đỏ, không tự chọn người khác), nhập **Lương giờ** và các khoản **Thưởng** (tên + số tiền, tối đa 20 khoản). Lưu xong form ở lại để nhập người tiếp theo. Có sửa chưa lưu thì hỏi trước khi đổi người, đổi tháng hoặc đóng. Trang bị khóa thì form đóng ngay.
+**Form Lương & thưởng**: chọn tháng công (ba nút như Xuất Excel), chọn nhân viên (sẵn theo tab đang mở; người đó không có trong tháng công thì để trống ô chọn và báo toast đỏ, không tự chọn người khác; danh sách người giống danh sách sheet Excel ở mục 8), nhập **Lương giờ** và các khoản **Thưởng** (tên + số tiền, tối đa 20 khoản). Lưu xong form ở lại để nhập người tiếp theo. Có sửa chưa lưu thì hỏi trước khi đổi người, đổi tháng hoặc đóng. Trang bị khóa thì form đóng ngay.
 
-- Mỗi nhân viên **một mức lương giờ cho mỗi tháng công**. Tháng công trong API và database đặt tên theo tháng chứa ngày 10: `2027-01` là 11/12/2026–10/01/2027 (`PayMonths` ở backend, `PAY_MONTH_END_DAY` ở frontend, có test đối chiếu).
+- Mỗi nhân viên **một mức lương giờ cho mỗi tháng công** (owner chọn thay cho một mức chung trên hồ sơ: tăng lương rồi xuất lại tháng cũ vẫn ra đúng số cũ). Tháng công trong API và database đặt tên theo tháng chứa ngày 10: `2027-01` là 11/12/2026–10/01/2027 (`PayMonths` ở backend, `PAY_MONTH_END_DAY` ở frontend, có test đối chiếu).
 - Tháng chưa lưu thì lấy mức của tháng công gần nhất **trước đó**, form ghi `Lấy từ tháng công …`. Tra lúc đọc, không ghi sẵn: sửa mức một tháng thì các tháng sau chưa từng lưu cũng đổi theo. Không bao giờ lấy ngược từ tháng sau. Thưởng không chép từ tháng trước.
 - Tăng lương giữa kỳ: chủ tự sửa ô Lương giờ trong file đã xuất, web không đọc ngược file.
 - `GET /pay/{yyyy-MM}` và `PUT /pay/{yyyy-MM}/employees/{id}` cần mở khóa (`423`). PUT ghi lương và toàn bộ khoản thưởng trong một transaction, kiểm `version` (`409 version_conflict`), ghi `audit_event` `EMPLOYEE`. Tiền chỉ có ở form này và file Excel; API thẻ công không có trường tiền.
