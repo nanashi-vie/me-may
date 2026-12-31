@@ -7692,3 +7692,12 @@ giữ điều kiện nghiệm thu và kiểm tra đường dẫn sau di chuyển
 - **Môi trường**: backend thử chạy với `SPRING_FLYWAY_ENABLED=false` nên `me_may_dev` vẫn ở V61, không ghi dữ liệu nghiệp vụ.
 - **Git**: owner xem ảnh rồi yêu cầu "Push lên dev"; commit thẳng trên `dev` và push. Không đụng `main`, chưa deploy.
 - **Tiếp theo**: owner merge `main` rồi deploy frontend; không cần đổi backend cho phần này.
+
+### 2026-12-31 — TOPIC-BANNER-01 — Thiết kế dải tranh cho Chủ đề
+
+- **Yêu cầu (owner)**: brainstorm title kệ Chủ đề ở trang chủ, tham khảo NXB Kim Đồng nhưng không giống hoàn toàn. Owner bỏ `Xem tất cả` ở kệ, xem thử nền chìm từ ảnh bìa rồi chọn tranh minh họa riêng, và muốn dải này có cả ở trang `/chu-de/:slug`.
+- **Đã làm**: mockup tĩnh bằng dữ liệu thật của API công khai, 3 tranh SVG (Gia đình, Công chúa, Giáng Sinh), [spec](specs/TOPIC_BANNER.md) và dòng chỉ mục. Nguồn mockup ở `.local/topic-banner-preview/` (Git bỏ qua). Chưa sửa code.
+- **Phát hiện**: `/taxonomy` production có 12 chủ đề đang mở, không phải 16 như lúc nhập 27/12; 4 chủ đề không mở dùng cảnh mặc định.
+- **Kiểm tra**: xem mockup 1400px và khung 375px, sáng/tối; tương phản chữ trắng trên 13 màu nền từ 6,1:1. Chưa xem ở 768, 1024, 1920px.
+- **Git**: tài liệu chưa commit, còn ở checkout `dev`. `docs/specs/VISUAL_SEARCH.md` có sẵn, không thuộc đầu việc này.
+- **Tiếp theo**: owner duyệt spec, rồi viết plan và làm trên branch phụ từ `dev`.
