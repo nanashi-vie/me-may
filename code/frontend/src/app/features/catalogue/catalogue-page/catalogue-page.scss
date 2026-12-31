@@ -196,29 +196,18 @@ h1.words {
   text-transform: none;
   overflow-wrap: anywhere;
 }
+/* A topic is titled by its banner, which leaves the column of the page. */
+app-topic-banner {
+  width: 100vw;
+  margin: 0 calc(50% - 50vw) 1.25rem;
+}
 .catalogue-heading.is-topic {
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  .heading-title {
-    flex-direction: column;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  h1 {
-    font-weight: 700;
-    text-align: center;
+  .binding-chips {
+    margin-bottom: 0;
   }
   .heading-tools {
-    align-self: flex-end;
+    margin-left: auto;
   }
-}
-.topic-desc {
-  margin: 0;
-  max-width: 68ch;
-  color: var(--muted);
-  font-size: 0.94rem;
-  line-height: 1.5;
 }
 .book-count,
 .sort-control {

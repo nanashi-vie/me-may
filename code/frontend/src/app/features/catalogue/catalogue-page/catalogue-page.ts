@@ -24,6 +24,7 @@ import { breadcrumbList, writeStructuredData } from '../../../core/structured-da
 import { PageMetadata, siteTitle } from '../../../core/page-metadata';
 import { PublicI18n } from '../../../core/i18n/public-i18n';
 import { TaxonomyOption } from '../../admin/books/book.models';
+import { TopicBanner } from '../topic-banner/topic-banner';
 import { Breadcrumb, BreadcrumbItem } from '../../../shared/breadcrumb/breadcrumb';
 
 type GroupKey = 'price' | 'age' | 'level' | 'feature' | 'topic';
@@ -35,7 +36,7 @@ interface FilterGroup {
 
 @Component({
   selector: 'app-catalogue-page',
-  imports: [NgTemplateOutlet, Pagination, PublicSkeleton, RouterLink, BookCard, PublicError, Breadcrumb],
+  imports: [NgTemplateOutlet, Pagination, PublicSkeleton, RouterLink, BookCard, PublicError, Breadcrumb, TopicBanner],
   templateUrl: './catalogue-page.html',
   styleUrl: './catalogue-page.scss',
 })
@@ -53,6 +54,7 @@ export class CataloguePage {
   readonly loading = signal(true);
   readonly error = signal(0);
   readonly page = signal<Page<PublicBook> | null>(null);
+  readonly topicSlug = signal('');
   readonly topicName = signal<string | null>(null);
   readonly isTopic = signal(false);
   readonly topicDescription = signal<string | null>(null);
@@ -74,7 +76,10 @@ export class CataloguePage {
       const t = this.i18n.t().catalogue;
       return t.resultsForPrefix + this.applied().q + t.resultsForSuffix;
     }
-    if (this.isTopic() && this.topicName()) return this.topicName()!;
+    if (this.isTopic()) {
+      const name = this.topicName() ?? this.topics().find((o) => o.code === this.topicSlug())?.label;
+      if (name || this.loading()) return name ?? '';
+    }
     const cat = this.applied().category;
     if (!cat) return this.i18n.t().catalogue.allBooksTitle;
     const match = this.categories().find((c) => c.code === cat);
@@ -191,7 +196,8 @@ export class CataloguePage {
           this.applied.set(f);
           this.draft.set(f);
           this.openSelected(f);
-          if (!slug) {
+          if (this.topicSlug() !== (slug ?? '')) {
+            this.topicSlug.set(slug ?? '');
             this.topicDescription.set(null);
             this.topicName.set(null);
           }
