@@ -17,3 +17,13 @@ export const TOPIC_COLOURS: Readonly<Record<string, string>> = {
   'vu-tru-khoa-hoc-kham-pha': '#2a3a7c',
   default: '#3d5f80',
 };
+
+/** The band behind a topic's title; a topic without its own pictures gets the default ones. */
+export function topicScene(slug: string): { colour: string; left: string; right: string } {
+  const key = Object.hasOwn(TOPIC_COLOURS, slug) ? slug : 'default';
+  return {
+    colour: TOPIC_COLOURS[key],
+    left: `/topic-scenes/${key}-left.svg`,
+    right: `/topic-scenes/${key}-right.svg`,
+  };
+}
